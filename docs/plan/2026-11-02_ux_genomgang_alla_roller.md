@@ -148,6 +148,16 @@ omaskerade originalet. OSL reglerar vad som får lämnas ut till andra, inte vad
 ekonomin, inte elevuppgifter. Användarens regel 2026-11-16: om ingen lag ger revisorn rätten ska det maskas som för
 styrelsen och allmänheten. Senioren har läst lagtexten, inte en jurist; ändras bedömningen ska RV2 tas upp igen.
 
-Test: `tests/test_sekretess_kontroll.py` (fyra prov: AI-texten för revisorn, rättelseförslagets skäl, ett markerat
-dokument utan maskerad version, och den maskerade versionen i stället för originalet). Proven fäller utan ändringen i
-`ui.py` och går igenom med den.
+Granskningen 2026-11-18 hittade fler vägar till innehållet. Nu gäller för revisorn:
+- Sök, Bläddra och ärendesökningen träffar inte dolda fält, dokumentets text eller filnamn i en markerad handling, och
+  visar inget utdrag ur den (`soklista.SKYDDA_INNEHALL`, satt i `auth.eht_grind`).
+- Rättelseförslagen syns inte, varken på handlingens eller ärendets sida. I loggexporten står AI-stödets skäl som
+  `[AI-stödets skäl]`.
+- RV2 skärps: bara en maskerad version som får visas för vem som helst, samma regel som portalen
+  (`bladdra.publika_maskade`: beslut om allmän handling där sekretessen inte lämnades ut). En version maskerad för en
+  part (vårdnadshavaren) kan ha kvar elevens uppgifter. Samma skydd när AI-stödet har föreslagit en markering som ingen
+  har prövat än (`service.revisor_skyddad`). Filnamnet visas inte.
+- `/api/formulera` läser handlingens text bara för ADMIN, BESLUTSFATTARE och SYSADMIN (elevhälsan fick den förut).
+
+Test: `tests/test_sekretess_kontroll.py` och `tests/test_revisor_maskerad.py` (hela vägen genom HTTP: maskning, beslut,
+revisorn öppnar filen). Varje prov fäller på koden före rättningen.

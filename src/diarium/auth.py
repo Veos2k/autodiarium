@@ -266,6 +266,10 @@ def eht_grind(user, request):
         # Elevärendena bara anonymiserade, i en egen lista (användaren 2026-10-25, soklista.UTAN_ELEVARENDEN).
         from .soklista import UTAN_ELEVARENDEN
         UTAN_ELEVARENDEN.set(True)
+    if user and user.get("roll") == "REVISOR":
+        # Revisorn ser diariet, inte innehållet: sökningen skyddar de markerade handlingarna (granskningen 2026-11-18).
+        from .soklista import SKYDDA_INNEHALL
+        SKYDDA_INNEHALL.set(True)
     if not user or user.get("roll") not in ("EHT", "HUVUDMAN"):
         return user
     path = request.scope.get("path", "")

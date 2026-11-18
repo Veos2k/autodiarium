@@ -112,6 +112,8 @@ def test_en_anmalan_via_sidorna_syns_och_siffrorna_stammer(env):
     logga_in(client, "HUVUDMAN")
     fore = _sida(client)
     n0 = int(_jamfor(fore, "Anmälda kränkningar")[0])
+    # Utan något med en tidsfrist visar sidan ingen tabell: då pågår inget.
+    r0 = int(_rad(fore, "anmalan-redovisning", "Rektorns redovisningar")[3]) if fore.select_one("#anmalan-redovisning") else 0
     _aid, rid = anmalt_arende(client, db)
     byt(client, "HUVUDMAN")
     assert begar(client, rid).status_code == 200
@@ -120,11 +122,16 @@ def test_en_anmalan_via_sidorna_syns_och_siffrorna_stammer(env):
     manad = IDAG.strftime("%Y-%m")
     n = c.execute("SELECT COUNT(*) FROM huvudman_anmalan WHERE sort = 'KRANKNING' AND substr(skickad_at, 1, 7) = ?",
                   (manad,)).fetchone()[0]
+    larm = c.execute("SELECT COUNT(*) FROM huvudman_anmalan WHERE sort = 'LARM' AND substr(skickad_at, 1, 7) = ?",
+                     (manad,)).fetchone()[0]
     c.close()
     assert n == n0 + 1
     assert _jamfor(s, "Anmälda kränkningar")[0] == str(n)
     assert _kpi(s, "Anmälda kränkningar") == str(n)
-    assert int(_rad(s, "anmalan-redovisning", "Rektorns redovisningar")[3]) >= 1  # pågår
+    # Ändrat medvetet (2026-11-18, granskningen F7): räkningen är exakt igen, och larmen räknas (förut tabellen
+    # anmalan-sort, nu raden Larm i jämförelsen). Begäran om redovisning pågår.
+    assert _jamfor(s, "Larm")[0] == str(larm)
+    assert int(_rad(s, "anmalan-redovisning", "Rektorns redovisningar")[3]) == r0 + 1
 
 
 def test_ett_klagomal_via_sidorna_syns_i_siffrorna(env):
@@ -163,15 +170,22 @@ def test_inga_namn_eller_rubriker(env):
     assert namn and rubriker
     for x in namn + rubriker:
         assert x not in text, x
+    # ST6: ingen uppdelning per klass, kön eller årskurs. Ändrat medvetet (2026-11-18, granskningen F7): kontrollen
+    # föll bort i a2b39a0 och är tillbaka, för alla tre.
+    s = _sida(client, "?skala=ar")
+    rubr = {th.get_text(strip=True) for th in s.select("th")}
+    assert not rubr & {"Klass", "Kön", "Årskurs"}, rubr
 
 
 @pytest.mark.parametrize("roll", ["BESLUTSFATTARE", "REVISOR", "EHT"])
 def test_andra_roller_far_403(env, roll):
-    """ST1, T3."""
+    """ST1, T3: rektorn, revisorn och elevhälsan ser inte styrelsens statistik, och har inget menyval. Ändrat medvetet
+    (2026-11-18, granskningen F7): kontrollen av menyn föll bort i a2b39a0 och är tillbaka."""
     client, _ = env
     logga_in(client, roll)
     assert client.get(SIDA).status_code == 403
     assert client.get(SIDA + "/export?format=xlsx").status_code == 403
+    assert f'href="{SIDA}"' not in client.get("/hjalp", follow_redirects=True).text
 
 
 def test_utan_inloggning_ingen_statistik(env):

@@ -123,8 +123,9 @@ def _filter(conn, publik, process=None, ar=None, taggar=(), q=""):
     if q:
         # Portalen söker inte i dokumentens text: en träff på ett namn skulle visa att namnet står i handlingen.
         lik = "%" + q.replace("%", "").replace("_", "") + "%"
-        text = ("EXISTS (SELECT 1 FROM fil f WHERE f.handling_id = h.id AND f.roll IN ('ORIGINAL', 'BILAGA') "
-                "AND f.extraherad_text LIKE ?)")
+        from .soklista import _skyddat
+        text = _skyddat("EXISTS (SELECT 1 FROM fil f WHERE f.handling_id = h.id AND f.roll IN ('ORIGINAL', 'BILAGA') "
+                        "AND f.extraherad_text LIKE ?)")
         sql += (" AND (h.beskrivning LIKE ? OR h.lopnr LIKE ? OR a.arende_nr LIKE ? OR "
                 + ("(a.sekretess_lagrum IS NULL OR a.sekretess_lagrum IN ('[]', '')) "
                    f"AND COALESCE(a.typ, '') NOT IN ({', '.join(repr(t) for t in _DOLD_RUBRIK)}) AND a.rubrik LIKE ?"

@@ -9,7 +9,8 @@
 <p class="styr-topp-rad">{{ rad }}</p>
 {% if caller is defined %}{{ caller() }}{% endif %}
 {% if tal %}<ul class="styr-tal">
-{% for t in tal %}<li class="{{ t.amne or 'amne-ingen' }}{{ ' ' ~ t.klass if t.klass }}"><a href="{{ t.href }}"><span class="styr-tal-n">{{ t.n }}</span><span class="styr-tal-text">{{ t.text }}</span>{% if t.not %}<small class="styr-tal-not">{{ t.not }}</small>{% endif %}</a></li>
+{# Utan href (det finns inget att leda till, till exempel en tom lista): en ruta utan länk (granskningen 2026-11-18). #}
+{% for t in tal %}{% set inne %}<span class="styr-tal-n">{{ t.n }}</span><span class="styr-tal-text">{{ t.text }}</span>{% if t.not %}<small class="styr-tal-not">{{ t.not }}</small>{% endif %}{% endset %}<li class="{{ t.amne or 'amne-ingen' }}{{ ' ' ~ t.klass if t.klass }}">{% if t.href %}<a href="{{ t.href }}">{{ inne }}</a>{% else %}<span class="styr-tal-ruta">{{ inne }}</span>{% endif %}</li>
 {% endfor %}</ul>{% endif %}
 </div>
 {% endmacro %}

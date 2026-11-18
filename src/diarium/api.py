@@ -1454,7 +1454,9 @@ async def formulera_text(request: Request):
         raise HTTPException(400, "Okänt fält.")
     sammanhang = str(form.get("sammanhang", ""))[:3000]
     hid = str(form.get("handling_id", ""))
-    if hid.isdecimal() and not sammanhang:
+    # Bara den som får läsa diariets handlingar: elevhälsan och huvudmannen får inte, och AI-svaret kan återge texten
+    # (granskningen 2026-11-18).
+    if hid.isdecimal() and not sammanhang and user["roll"] in ("ADMIN", "BESLUTSFATTARE", "SYSADMIN"):
         # Beskrivningen av en handling: AI-stödet läser början av handlingens text.
         from .intake import handling_text
         conn = get_db()
@@ -3392,7 +3394,9 @@ async def anvandare_inaktivera(request: Request, id: int):
         from .delegation import aterkallelse_ta_bort_person
         far = conn.execute("SELECT far_besluta FROM anvandare WHERE id = ?", (rad["id"],)).fetchone()[0]
         # Beslutsrätten upphör med avstängningen och kommer inte tillbaka vid aktivera, bara med ett nytt delegationsbeslut.
-        conn.execute("UPDATE anvandare SET aktiv = 0, far_besluta = 0 WHERE id = ?", (rad["id"],))
+        # Genvägen förbi koden efter aktiveringslänken försvinner också (granskningen 2026-11-18).
+        conn.execute("UPDATE anvandare SET aktiv = 0, far_besluta = 0, forsta_inlogg_utan_kod_till = NULL WHERE id = ?",
+                     (rad["id"],))
         avsluta_alla(conn, rad["id"])
         aterkallelse_ta_bort_person(conn, rad["id"], user)
         return {"aktiv": rad["aktiv"], "far_besluta": far}, {"aktiv": 0, "far_besluta": 0}
@@ -4156,6 +4160,10 @@ async def arende_avsluta_endpoint(request: Request, id: int):
         # utreddes och vad som gjordes) och utan öppna uppgifter. Förut krävdes ett beslut, men ett elevärende
         # kan inte få ett beslut i systemet, så ärendet gick aldrig att avsluta.
         from .service import ELEVARENDE_TYPER
+        # Ett klagomål till skolan avslutas när rektorns uppgifter är gjorda (K12, granskningen 2026-11-18, F4).
+        if a["typ"] == "KLAGOMAL_SKOLA" and conn.execute(
+                "SELECT 1 FROM arende_uppgift WHERE arende_id = ? AND klar_at IS NULL", (id,)).fetchone():
+            raise HTTPException(409, "Ärendet har uppgifter som inte är gjorda. Markera dem som gjorda först.")
         if a["typ"] in ELEVARENDE_TYPER:
             if conn.execute("SELECT 1 FROM arende_uppgift WHERE arende_id = ? AND klar_at IS NULL", (id,)).fetchone():
                 raise HTTPException(409, "Ärendet har uppgifter som inte är gjorda. Markera dem som gjorda först.")

@@ -21,6 +21,9 @@ FORRA = {"manad": "förra månaden", "vecka": "förra veckan", "ar": "förra år
 DEN_HAR = {"manad": "den här månaden", "vecka": "den här veckan", "ar": "det här året", "intervall": "fram till i dag"}
 # ST14: egna datum (användaren 2026-11-16: styrelsen möts mitt i månaden, inte alltid samma datum). Längst fem år.
 LANGST_DAGAR = 5 * 365 + 1
+# Granskningen 2026-11-18: år 0001–0099 gav 500 (datumet hamnade före år 1 när perioderna räknades bakåt). Ett datum
+# före 2000 är ett fel datum: sidan visar den här perioden. Samma gräns som min i fälten.
+FORSTA_DAG = date(2000, 1, 1)
 # SU2, regel F7 (docs/plan/2026-11-14_utseende.md): en färg per ämne på styrelsens sidor. Samma som --amne-* i app.css.
 AMNE_FARG = {"krankning": "#db2777", "klagomal": "#0d9488", "franvaro": "#ea580c", "uppfoljning": "#4f46e5",
              "incident": "#a21caf", "handlingar": "#0369a1"}
@@ -130,7 +133,7 @@ def namn(skala, fran):
     return str(fran.year) if skala == "ar" else f"{MANADER[fran.month - 1]} {fran.year}"
 
 
-def _tolka(v):
+def _tolka_kod(v):
     """Periodens kod i adressen -> (första, sista dagen, skala) eller None. 2026-03, 2026-W10, 2026 eller ett datum."""
     s = str(v or "").strip()
     try:
@@ -147,6 +150,12 @@ def _tolka(v):
     except ValueError:
         return None
     return None
+
+
+def _tolka(v):
+    """Som _tolka_kod, men en period före 2000 är fel (None)."""
+    t = _tolka_kod(v)
+    return t if t and t[0] >= FORSTA_DAG else None
 
 
 FINHET = {"dag": 0, "vecka": 1, "manad": 2, "ar": 3}
@@ -198,6 +207,8 @@ def valj_intervall(qp, idag):
     try:
         f, s = date.fromisoformat(str(fran or till)), date.fromisoformat(str(till or fran))
     except ValueError:
+        return None
+    if f < FORSTA_DAG or s < FORSTA_DAG:
         return None
     f, s = min(f, idag), min(s, idag)
     if f > s:
@@ -357,9 +368,13 @@ def _serie(D, skala, fran, idag, nycklar, till=None):
     senaste perioderna med samma längd."""
     n = ANTAL_STAPLAR[skala]
     if skala == "intervall":
+        # Granskningen 2026-11-18: tolv fönster om ett år gick tolv år bakåt, och etiketterna utan år upprepades.
+        # Nu går diagrammet högst LANGST_DAGAR bakåt, och etiketten har året när fönstren täcker mer än ett år.
         d = (till - fran).days + 1
+        n = max(1, min(n, LANGST_DAGAR // d))
         fonstren = [(fran - timedelta(days=d * k), till - timedelta(days=d * k)) for k in range(n - 1, -1, -1)]
-        labels = [kort_datum(f, False) for f, _ in fonstren]
+        med_ar = fonstren[0][0].year != fonstren[-1][1].year
+        labels = [kort_datum(f, med_ar) for f, _ in fonstren]
         fjol = [(ett_ar_innan(f), ett_ar_innan(t)) for f, t in fonstren]
     else:
         starter = [flytta(skala, fran, -k) for k in range(n - 1, -1, -1)]
@@ -468,10 +483,10 @@ def sammanfattning(c):
     """ST3: perioden i några meningar, med fasta texter (ingen AI). Jämfört med föregående period och året innan."""
     s, m = c["s"], []
     a, b, x = s["matt"]
-    forra, fjol = c["forra"], c["kol"][2]
+    forra, fjol = c["forra"], (c["kol"][2] if len(c["kol"]) > 2 else None)  # utan året innan: se vy
 
     def jmf(k):
-        return f"{_skillnad(a[k], b[k], forra)}, och {_skillnad(a[k], x[k], fjol)}"
+        return _skillnad(a[k], b[k], forra) + (f", och {_skillnad(a[k], x[k], fjol)}" if fjol else "")
     m.append(f"Styrelsen fick {_antal(a['kr_anm'], 'anmälan', 'anmälningar')} om kränkande behandling, {jmf('kr_anm')}.")
     m.append(f"{_antal(a['kl_h'], 'klagomål', 'klagomål').capitalize()} kom till huvudmannen, {jmf('kl_h')}.")
     if a["kl_s"] or x["kl_s"] or b["kl_s"]:
@@ -549,7 +564,9 @@ def vy(conn, qp, idag):
         nasta_namn = intervall_namn(nasta_f, nasta_t)
         qs = urlencode([("skala", skala), ("fran", f.isoformat()), ("till", t.isoformat())])
         period, nu_lank, pagar = f"{f.isoformat()}_{t.isoformat()}", None, False
-        lbl_nu = f"De senaste 12 perioderna med {dagar} {'dag' if dagar == 1 else 'dagar'}"
+        antal = len(s["labels"])
+        lbl_nu = (f"De senaste {antal} perioderna med {dagar} {'dag' if dagar == 1 else 'dagar'}" if antal > 1
+                  else f"{dagar} {'dag' if dagar == 1 else 'dagar'}")
     else:
         kol = [namn(skala, f), namn(skala, bf), namn(skala, xf)]
 
@@ -563,11 +580,16 @@ def vy(conn, qp, idag):
         nu_lank = lank(idag) if f != period_for(skala, idag)[0] else None
         lbl_nu = "Senaste " + {"manad": "12 månaderna", "vecka": "12 veckorna", "ar": "6 åren"}[skala]
     kol_not = [not_(f, t), not_(bf, bt), not_(xf, xt)]
+    # Granskningen 2026-11-18: för ett år eller längre är samma datum året innan samma dagar som perioden innan, eller
+    # en del av perioden. Då visas bara perioden innan (kolumnen, texterna och serien i diagrammen).
+    visa_fjol = (xf, xt) != (bf, bt) and xt < f
+    if not visa_fjol:
+        kol, kol_not = kol[:2], kol_not[:2]
     lbl_fore = "Samma period året innan"
 
     def dia(nycklar, titel, amne, namn_=None, jamfor=True):
         serier = [(namn_[i] if namn_ else lbl_nu, s["nu"][k]) for i, k in enumerate(nycklar)]
-        if jamfor and skala != "ar" and len(nycklar) == 1:
+        if jamfor and skala != "ar" and len(nycklar) == 1 and visa_fjol:
             serier.append((lbl_fore, s["fore"][nycklar[0]]))
         return stapel(serier, s["labels"], titel, staplad=not jamfor and len(nycklar) > 1, rubrik=False, bredd=900,
                       palette=palett(amne))
@@ -598,8 +620,8 @@ def vy(conn, qp, idag):
     c["sammanfattning"] = sammanfattning(c)
     c["nyckeltal"] = nyckeltal(c)
     a, b, x = s["matt"]
-    c["jamfor"] = [(r, a[k], b[k], x[k]) for r, k in JAMFOR] + [
-        ("Klart inom tidsfristen", *[("–" if v is None else f"{v} %") for v in s["andel"]])]
+    c["jamfor"] = [(r, a[k], b[k], x[k])[:len(kol) + 1] for r, k in JAMFOR] + [
+        ("Klart inom tidsfristen", *[("–" if v is None else f"{v} %") for v in s["andel"][:len(kol)]])]
     return c
 
 
@@ -610,7 +632,8 @@ def nyckeltal(c):
     ut = []
     for e, k in (("Anmälda kränkningar", "kr_anm"), ("Klagomål till huvudmannen", "kl_h"),
                  ("Klagomål till skolan", "kl_s")):
-        ut.append((e, a[k], f"{c['forra']}: {b[k]} · {c['kol'][2]}: {x[k]}", gnista(s["nu"][k], f"{e}, de senaste perioderna")))
+        fjol = f" · {c['kol'][2]}: {x[k]}" if len(c["kol"]) > 2 else ""
+        ut.append((e, a[k], f"{c['forra']}: {b[k]}{fjol}", gnista(s["nu"][k], f"{e}, de senaste perioderna")))
     andel = s["andel"]
     fs = s["forsenade_nu"]
     ut.append(("Klart inom tidsfristen", "–" if andel[0] is None else f"{andel[0]} %",

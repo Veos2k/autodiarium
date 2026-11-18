@@ -122,7 +122,9 @@ def logg_utan_namn(conn):
                 except (ValueError, TypeError):
                     r[k] = text(r[k])
         if r.get("orsak"):
-            r["orsak"] = text(r["orsak"])
+            # AI-stödets skäl kan bära namn som inte finns i registret, till exempel en förälder. Det är AI-stödets
+            # kommentar, för dem som arbetar i diariet (användaren 2026-11-16; granskningen 2026-11-18).
+            r["orsak"] = "[AI-stödets skäl]" if r.get("aktor_typ") == "AI" else text(r["orsak"])
         return r
     return rad
 
@@ -463,8 +465,8 @@ ALLOWED_SEKRETESS_FALT = {"avsandare", "mottagare"}
 
 
 def sekretessmarkerad(rad):
-    """Sant om handlingen (eller raden) har en sekretessmarkering: ett lagrum eller dolda fält. Används där en vy
-    måste avgöra om beskrivningen får visas (användaren 2026-11-16)."""
+    """Sant om handlingen (eller raden) har en sekretessmarkering: ett lagrum eller dolda fält. Används där revisorn
+    bara får se en maskerad version (RV2, docs/plan/2026-11-02_ux_genomgang_alla_roller.md)."""
     def vard(namn):
         try:
             return rad[namn]
@@ -477,6 +479,18 @@ def sekretessmarkerad(rad):
         except (TypeError, ValueError):
             return []
     return bool(ladd(vard("sekretess_lagrum")) or ladd(vard("sekretess_falt")))
+
+
+def revisor_skyddad(conn, handling_id):
+    """Sant om revisorn bara får en maskerad version av handlingens filer: den är sekretessmarkerad, eller AI-stödet
+    har föreslagit en markering som ingen har prövat än (granskningen 2026-11-18). Samma regel för filen och namnet."""
+    h = conn.execute("SELECT sekretess_lagrum, sekretess_falt FROM handling WHERE id = ?", (handling_id,)).fetchone()
+    if h is None or sekretessmarkerad(h):
+        return True
+    return conn.execute("SELECT 1 FROM rattelse WHERE handling_id = ? AND status = 'FORSLAG' "
+                        "AND falt IN ('sekretess_lagrum', 'sekretess_falt')", (handling_id,)).fetchone() is not None
+
+
 DOLD_BESKRIVNING_TEXT = "Beskrivningen kan inte döljas i diariet. Skriv den neutralt, utan namn och känsliga uppgifter."
 ALLOWED_ALLMAN_STATUS = {"ALLMAN", "RINGA_BETYDELSE", "EJ_ALLMAN", "FORE_2027"}
 ALLOWED_RIKTNING = {"INKOMMEN", "UPPRATTAD"}
@@ -1446,7 +1460,8 @@ def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None,
         arende_bevaras_till_uppdatera(conn, arende_id)  # samma regel som överallt annars (golvet för typen, B1)
         ansvarig = _elevarende_ansvarig(conn, typ, aktor)
         logg(conn, aktor[0], "CREATE", "arende", arende_id,
-             efter=json.dumps({"nr": arende_nr, "typ": typ, **({"tilldelad_id": ansvarig} if ansvarig else {})}),
+             efter=json.dumps({"nr": arende_nr, "typ": typ, **({"tilldelad_id": ansvarig} if ansvarig else {}),
+                               **({"omrade": omrade} if omrade and typ in KLAGOMAL_TYPER else {})}),
              aktor_id=aktor[1])
         _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor)
         if typ == "PU_INCIDENT":
@@ -1469,7 +1484,11 @@ def _klagomal_till_skolan(conn, arende_id, nu, aktor):
     rektor = rektor_id(conn)
     if not rektor:
         return
-    conn.execute("UPDATE arende SET tilldelad_id = COALESCE(tilldelad_id, ?) WHERE id = ?", (rektor, arende_id))
+    if conn.execute("SELECT tilldelad_id FROM arende WHERE id = ?", (arende_id,)).fetchone()[0] is None:
+        conn.execute("UPDATE arende SET tilldelad_id = ? WHERE id = ?", (rektor, arende_id))
+        # Att rektorn blir ansvarig är en ändring och ska stå i loggen (granskningen 2026-11-18, F2).
+        logg(conn, aktor[0], "UPDATE", "arende", arende_id, fore=json.dumps({"tilldelad_id": None}),
+             efter=json.dumps({"tilldelad_id": rektor}), kanal="klagomal_skola", aktor_id=aktor[1])
     finns = {r[0] for r in conn.execute("SELECT mall FROM arende_uppgift WHERE arende_id = ?", (arende_id,))}
     for text, dagar, mall in KLAGOMAL_SKOLA_UPPGIFTER:
         if mall in finns:
@@ -1479,6 +1498,23 @@ def _klagomal_till_skolan(conn, arende_id, nu, aktor):
                            "VALUES (?, ?, ?, ?, ?, ?, ?)", (arende_id, text, rektor, dag, rektor, nu.isoformat(), mall))
         logg(conn, aktor[0], "CREATE", "arende_uppgift", cur.lastrowid, aktor_id=aktor[1],
              efter=json.dumps({"text": text, "ansvarig": rektor, "tidsmal_at": dag, "mall": mall}, ensure_ascii=False))
+
+
+def _klagomal_inte_till_skolan(conn, arende_id, ny_typ, tilldelad_id, aktor):
+    """K10 (granskningen 2026-11-18, F1): ett klagomål till skolan byter typ. Rektorns öppna uppgifter från K9 tas bort,
+    med en rad i loggen var; gjorda uppgifter står kvar. Lyfts det till huvudmannen tar styrelsens process över, och
+    rektorn är inte längre ansvarig (ett klagomål till huvudmannen har ingen ansvarig, som när det skapas så).
+    Körs i en transaktion."""
+    for r in conn.execute("SELECT id, mall FROM arende_uppgift WHERE arende_id = ? AND klar_at IS NULL AND mall IN (%s)"
+                          % ",".join("?" * len(KLAGOMAL_SKOLA_UPPGIFTER)),
+                          (arende_id, *(m for _t, _d, m in KLAGOMAL_SKOLA_UPPGIFTER))).fetchall():
+        conn.execute("DELETE FROM arende_uppgift WHERE id = ?", (r["id"],))
+        logg(conn, aktor[0], "DELETE", "arende_uppgift", r["id"], fore=json.dumps({"mall": r["mall"]}),
+             orsak="Ärendet är inte längre ett klagomål till skolan (K10)", kanal="arende_uppgift", aktor_id=aktor[1])
+    if ny_typ == "KLAGOMAL" and tilldelad_id is not None:
+        conn.execute("UPDATE arende SET tilldelad_id = NULL WHERE id = ?", (arende_id,))
+        logg(conn, aktor[0], "UPDATE", "arende", arende_id, fore=json.dumps({"tilldelad_id": tilldelad_id}),
+             efter=json.dumps({"tilldelad_id": None}), kanal="klagomal_skola", aktor_id=aktor[1])
 
 
 def _incident_klocka(conn, arende_id, kannedom, aktor):
@@ -4398,6 +4434,8 @@ def arende_andra(conn, arende_id, rubrik=None, aktor=("SYSTEM", None), typ=None,
             raise ValueError("omrade: Välj vad klagomålet gäller i listan.")
         if omrade != a["omrade"]:
             nya["omrade"] = omrade
+    if "typ" in nya and nya["typ"] not in KLAGOMAL_TYPER and a["omrade"]:
+        nya["omrade"] = None  # ett område har bara ett klagomål (K11, granskningen 2026-11-18, F10)
     if not nya:
         return {}
     with conn:
@@ -4407,9 +4445,19 @@ def arende_andra(conn, arende_id, rubrik=None, aktor=("SYSTEM", None), typ=None,
              kanal="arende_andra", aktor_id=aktor[1])
         if "typ" in nya:
             arende_bevaras_till_uppdatera(conn, arende_id)
+        if a["typ"] == "KLAGOMAL_SKOLA" and "typ" in nya:
+            _klagomal_inte_till_skolan(conn, arende_id, nya["typ"], a["tilldelad_id"], aktor)
+        if a["typ"] == "KLAGOMAL" and "typ" in nya:
+            # Styrelsens notis om det nya klagomålet gäller inte längre: länken ger 404 för styrelsen (K10, F1).
+            conn.execute("UPDATE notis SET lest = 1 WHERE skal = 'klagomal_nytt' AND lank = ? AND lest = 0",
+                         (f"/klagomal/{arende_id}",))
     if nya.get("typ") == "KLAGOMAL":
         from . import klagomal
+        fanns = conn.execute("SELECT 1 FROM klagomal WHERE arende_id = ?", (arende_id,)).fetchone()
         klagomal.oppna(conn, arende_id, aktor=aktor)  # processen finns direkt, inte först när någon öppnar sidan
+        if fanns:
+            # Processen fanns från förut (typen byttes fram och tillbaka): styrelsen får veta det igen (K10, F1).
+            klagomal.till_styrelsen(conn, arende_id, "klagomal_nytt", "Ett klagomål till huvudmannen har kommit in")
     if nya.get("typ") == "KLAGOMAL_SKOLA":
         with conn:
             _klagomal_till_skolan(conn, arende_id, stockholm_now(), aktor)

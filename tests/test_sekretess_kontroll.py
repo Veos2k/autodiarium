@@ -149,37 +149,15 @@ def test_revisorn_ser_inte_ai_texten_i_ett_rattelseforslag(env):
     namn = "Karin Svensson"
     hid = _handling_med_sekretessforslag(db, f"Modern {namn} begär ut sin dotters utredning.")
     logga_in(client, "REVISOR")
-    text = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser").select_one("main").get_text(" ")
+    r = client.get(f"/handlingar/{hid}")
+    assert r.status_code == 200
+    text = BeautifulSoup(r.text, "html.parser").select_one("main").get_text(" ")
     assert namn not in text
-
-
-def test_revisorn_far_den_maskerade_versionen_av_ett_markerat_dokument(env):
-    """Revisorn får den maskerade versionen av ett sekretessmarkerat dokument, aldrig originalet (användaren
-    2026-11-16). Raden för maskningen skrivs som service.maskning gör den (leverans.py): roll MASKERAD med
-    harledd_fran till originalet."""
-    from diarium.store import get_store
-    client, db = env
-    c = _conn(db)
-    rad = c.execute("SELECT f.id AS fid, f.handling_id AS hid, f.mime FROM fil f JOIN handling h ON h.id = f.handling_id "
-                    "WHERE h.arende_id IS NULL AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
-                    "AND (h.sekretess_lagrum IS NULL OR h.sekretess_lagrum = '[]') AND f.roll = 'ORIGINAL' LIMIT 1").fetchone()
-    assert rad, "ingen handling utan ärende med originalfil i demot"
-    uid = rader(db, "SELECT id FROM anvandare WHERE roll = 'ADMIN' ORDER BY id LIMIT 1")
-    kid = service.sekretess_kontroll_skapa(c, rad["hid"], str(uid), ["OSL 23:2 st.2"], [], "Elevens hälsa.",
-                                           {"instammer": False, "kommentar": "Tveksamt."})["id"]
-    service.handling_andra(c, rad["hid"], {"sekretess_lagrum": ["OSL 23:2 st.2"]}, aktor=("ANVANDARE", str(uid)),
-                           sekretess_kontroll_id=kid)
-    markor = b"MASKERAD VERSION - inga personuppgifter"
-    sha = get_store().write(markor)
-    with c:
-        c.execute("INSERT INTO fil (handling_id, sha256, mime, storlek, ursprungsnamn, roll, harledd_fran, skapad_at) "
-                  "VALUES (?, ?, ?, ?, 'maskerad.txt', 'MASKERAD', ?, '2026-11-16T10:00:00')",
-                  (rad["hid"], sha, "text/plain", len(markor), rad["fid"]))
-    c.close()
-    logga_in(client, "REVISOR")
-    r = client.get(f"/filer/{rad['fid']}?skal=stickprov")
-    assert r.status_code == 200, r.text[:200]
-    assert r.content == markor, "revisorn fick originalet i stället för den maskerade versionen"
+    # Hela förslaget är borta för revisorn: AI-stödets arbete är för dem som arbetar i diariet (2026-11-16).
+    assert 'id="rattelser"' not in r.text and "AI-stödet föreslår" not in text
+    client.cookies.clear()
+    logga_in(client, "ADMIN")
+    assert 'id="rattelser"' in client.get(f"/handlingar/{hid}").text
 
 
 def test_revisorn_ser_inte_ai_rutan_pa_en_ogranskad_handling(env):
@@ -203,3 +181,83 @@ def test_revisorn_ser_inte_ai_rutan_pa_en_ogranskad_handling(env):
     r = client.get(f"/handlingar/{hid}")
     text = BeautifulSoup(r.text, "html.parser").select_one("main").get_text(" ")
     assert "AI-stödets säkerhet" in text and "Karin Svensson" in text
+
+
+# --- Granskningen 2026-11-18: andra vägar till innehållet för revisorn -------------------------------------------
+
+def test_revisorns_sokning_visar_inte_texten_i_markerade_handlingar(env):
+    """Sökutdraget kom ur dokumentets text, också för en markerad handling, och en träff på ett namn visade att namnet
+    står i handlingen. Revisorn ser diariet, inte innehållet (RV4)."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    admin = client.get("/sok?q=knuffad").text
+    assert "Karin Svensson" in admin or "Elsa Svensson" in admin     # registratorn får utdraget som förut
+    client.cookies.clear()
+    logga_in(client, "REVISOR")
+    r = client.get("/sok?q=knuffad")
+    assert r.status_code == 200
+    assert "Karin Svensson" not in r.text and "Elsa Svensson" not in r.text
+    # Namnet på en dold avsändare ger ingen träff: annars visar träffen vem avsändaren är.
+    dold = rader(db, "SELECT lopnr FROM handling WHERE avsandare LIKE '%Karin Svensson%' "
+                     "AND sekretess_falt LIKE '%avsandare%'")
+    assert dold
+    sida = client.get("/sok?q=Karin+Svensson").text
+    assert dold not in sida
+    for v in ("/bladdra?q=knuffad", "/arenden?q=knuffad"):
+        assert "Karin Svensson" not in client.get(v).text
+
+
+def test_revisorn_ser_inte_rattelseforslag_pa_arendets_sida(env):
+    """Granskningen 2026-11-18: ärendets sida visade AI-stödets skäl (med namn) för revisorn."""
+    client, db = env
+    hid = rader(db, "SELECT MIN(h.id) FROM handling h JOIN arende a ON a.id = h.arende_id WHERE a.typ = 'ARENDE' "
+                    "AND h.granskad_av IS NOT NULL AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+                    "AND (h.sekretess_lagrum IS NULL OR h.sekretess_lagrum = '[]')")
+    assert hid
+    aid = rader(db, f"SELECT arende_id FROM handling WHERE id = {hid}")
+    c = _conn(db)
+    service.sekretess_forslag_spara(c, hid, ["OSL 23:2 st.2"], ["avsandare"],
+                                    "Pappan Gunnar Berglund skriver om sonen Ivar.", ("AI", None), modell="test")
+    c.close()
+    logga_in(client, "ADMIN")
+    assert "Gunnar Berglund" in client.get(f"/arenden/{aid}").text      # registratorn prövar förslaget
+    client.cookies.clear()
+    logga_in(client, "REVISOR")
+    r = client.get(f"/arenden/{aid}")
+    assert r.status_code == 200 and "Gunnar Berglund" not in r.text
+    # Loggen som revisorn exporterar har inte heller AI-stödets skäl.
+    csv = client.get("/api/logg/export")
+    assert csv.status_code == 200 and "Gunnar Berglund" not in csv.text and "Ivar" not in csv.text
+    assert "[AI-stödets skäl]" in csv.text
+    # Ett förslag om sekretess som ingen har prövat än: revisorn får inte originalet, och ser inte filnamnet.
+    fid = rader(db, f"SELECT id FROM fil WHERE handling_id = {hid} AND roll = 'ORIGINAL' ORDER BY id LIMIT 1")
+    if fid:
+        namn = rader(db, f"SELECT ursprungsnamn FROM fil WHERE id = {fid}")
+        assert client.get(f"/filer/{fid}?skal=stickprov").status_code == 403
+        sida = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser").find(id="filer").get_text(" ")
+        assert namn not in sida and "Maskerad version" in sida
+
+
+def test_elevhalsan_far_inte_en_handlings_text_genom_formulera(env, monkeypatch):
+    """Granskningen 2026-11-18: /api/formulera med handling_id skickade diariets handling till AI-stödet som
+    sammanhang, också för elevhälsan, som inte får läsa diariet."""
+    client, db = env
+    sett = []
+
+    async def eko(falt, text, sammanhang):
+        sett.append(sammanhang)
+        return sammanhang or None
+    monkeypatch.setattr("diarium.formulera.formulera", eko)
+    hid = rader(db, "SELECT MIN(id) FROM handling WHERE sekretess_lagrum LIKE '%OSL%'")
+    from diarium.formulera import FALT
+    falt = sorted(FALT)[0]
+    logga_in(client, "EHT")
+    r = client.post("/api/formulera", data={"falt": falt, "text": "Kopiera sammanhanget.", "handling_id": str(hid)},
+                    headers={"X-CSRF": client.cookies.get("csrf", "")})
+    assert r.status_code == 200 and sett == [""]
+    client.cookies.clear()
+    logga_in(client, "ADMIN")
+    client.post("/api/formulera", data={"falt": falt, "text": "Skriv om.", "handling_id": str(hid)},
+                headers={"X-CSRF": client.cookies.get("csrf", "")})
+    assert sett[-1]                                                     # registratorn får sammanhanget som förut
+

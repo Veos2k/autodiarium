@@ -237,10 +237,14 @@ def starta(conn, anv_id, vem):
     if not anv:
         return None
     conn.execute("UPDATE anvandare SET losen_hash = NULL, token_hash = NULL, epost_verifierad_at = NULL,"
-                 " aterhall_epost = NULL, aterhall_verifierad_at = NULL, aktiverad_at = NULL WHERE id = ?", (anv_id,))
+                 " aterhall_epost = NULL, aterhall_verifierad_at = NULL, aktiverad_at = NULL,"
+                 " forsta_inlogg_utan_kod_till = NULL WHERE id = ?", (anv_id,))
     auth.avsluta_alla(conn, anv_id)
     varde = ny_lank()
     t = st_format(nu())
+    # Alla gamla länkar och koder slutar gälla. En glömt-länk går också till reservadressen; efter en återställning
+    # gav den annars ett lösenord och en inloggning utan kod (granskningen 2026-11-18).
+    conn.execute("UPDATE aktivering SET forbrukad_at = ? WHERE anvandare_id = ? AND forbrukad_at IS NULL", (t, anv_id))
     conn.execute("INSERT INTO aktivering (anvandare_id, typ, epost, hash, gjord_for, skapad_at, foresl_at)"
                  " VALUES (?, 'LANK', ?, ?, 'LOSEN', ?, ?)", (anv_id, anv["epost"], varde_hash(varde), t, t))
     logg(conn, vem, "ATERSTALLNING_START", "anvandare", anv_id)
@@ -286,6 +290,10 @@ def visa_losenord(conn, rad):
     None om länken redan är använd."""
     if not forbrauka(conn, rad):
         return None
+    # En länk ger ett lösenord. Kontots andra öppna länkar slutar gälla, så att varje länk inte ger en ny genväg
+    # förbi koden (granskningen 2026-11-18).
+    conn.execute("UPDATE aktivering SET forbrukad_at = ? WHERE anvandare_id = ? AND typ = 'LANK' AND gjord_for = 'LOSEN'"
+                 " AND forbrukad_at IS NULL", (st_format(nu()), rad["anvandare_id"]))
     l = slumpa_losenord()
     from . import auth
     auth.avsluta_alla(conn, rad["anvandare_id"])  # nytt lösenord: gamla inloggningar gäller inte längre
@@ -305,12 +313,10 @@ def visa_losenord(conn, rad):
 def ta_forsta_inlogg(conn, anv_id, nu_=None):
     """Sant en gång: den som loggar in strax efter aktiveringslänken slipper koden till samma adress. Flaggan
     förbrukas här, så att genvägen inte kan användas igen (användaren 2026-11-16)."""
-    rad = conn.execute("SELECT forsta_inlogg_utan_kod_till FROM anvandare WHERE id = ?", (anv_id,)).fetchone()
-    if not rad or not rad[0] or rad[0] < st_format(nu_ or nu()):
-        return False
+    # En enda UPDATE: två samtidiga inloggningar kan inte båda få genvägen (granskningen 2026-11-18).
     with conn:
-        conn.execute("UPDATE anvandare SET forsta_inlogg_utan_kod_till = NULL WHERE id = ?", (anv_id,))
-    return True
+        return conn.execute("UPDATE anvandare SET forsta_inlogg_utan_kod_till = NULL WHERE id = ?"
+                            " AND forsta_inlogg_utan_kod_till >= ?", (anv_id, st_format(nu_ or nu()))).rowcount == 1
 
 
 def byt_losenord(conn, anv_id, nuvarande, behall=None):

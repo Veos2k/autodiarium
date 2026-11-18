@@ -34,6 +34,20 @@ FILTER = ("fran", "till", "riktning", "granskning", "allman", "process", "sekret
 import contextvars  # noqa: E402
 
 UTAN_ELEVARENDEN = contextvars.ContextVar("utan_elevarenden", default=False)
+# Revisorn ser diariet och loggen, inte innehållet (RV4; granskningen 2026-11-18). auth.eht_grind sätter SKYDDA_INNEHALL för
+# revisorn. Då träffar en sökning inte dolda fält, dokumentets text eller filnamnen i en sekretessmarkerad handling, och
+# visar inget utdrag ur dokumentet. Annars visade utdraget namnen, och en träff visade att ett namn står i handlingen.
+SKYDDA_INNEHALL = contextvars.ContextVar("skydda_innehall", default=False)
+MARKERAD_SQL = ("(COALESCE(h.sekretess_lagrum, '[]') NOT IN ('', '[]') OR COALESCE(h.sekretess_falt, '[]') NOT IN ('', '[]'))")
+
+
+def _skyddat(villkor):
+    """Villkoret gäller bara handlingar utan markering när innehållet ska skyddas (SKYDDA_INNEHALL)."""
+    return f"({villkor} AND NOT {MARKERAD_SQL})" if SKYDDA_INNEHALL.get() else villkor
+
+
+def _markerad(r):
+    return any((r.get(k) or "[]").strip() not in ("", "[]") for k in ("sekretess_lagrum", "sekretess_falt"))
 _ELEV = "(SELECT id FROM arende WHERE typ IN ('KRANKNING', 'ELEVHALSA', 'FRANVARO'))"  # ELEVARENDE_TYPER
 
 
@@ -303,8 +317,8 @@ def _term_sql(t):
     p = _like(t)
     delar = [
         "ulower(COALESCE(h.beskrivning, '')) LIKE ? ESCAPE '\\'",
-        "ulower(COALESCE(h.avsandare, '')) LIKE ? ESCAPE '\\'",
-        "ulower(COALESCE(h.mottagare, '')) LIKE ? ESCAPE '\\'",
+        _skyddat("ulower(COALESCE(h.avsandare, '')) LIKE ? ESCAPE '\\'"),
+        _skyddat("ulower(COALESCE(h.mottagare, '')) LIKE ? ESCAPE '\\'"),
         "ulower(COALESCE(h.sekretess_lagrum, '')) LIKE ? ESCAPE '\\'",
         "ulower(COALESCE(a.arende_nr, '') || ' ' || COALESCE(a.rubrik, '')) LIKE ? ESCAPE '\\'",
         "ulower(COALESCE(h.process_kod, '') || ' ' || COALESCE(p.namn, '')) LIKE ? ESCAPE '\\'",
@@ -319,13 +333,13 @@ def _term_sql(t):
     delar += [
         "EXISTS (SELECT 1 FROM handling_tagg ht JOIN tagg tg ON tg.id = ht.tagg_id "
         "WHERE ht.handling_id = h.id AND ulower(tg.namn) LIKE ? ESCAPE '\\')",
-        "EXISTS (SELECT 1 FROM fil f WHERE f.handling_id = h.id AND ulower(COALESCE(f.ursprungsnamn, '')) LIKE ? ESCAPE '\\')",
+        _skyddat("EXISTS (SELECT 1 FROM fil f WHERE f.handling_id = h.id AND ulower(COALESCE(f.ursprungsnamn, '')) LIKE ? ESCAPE '\\')"),
     ]
     param = [p] * len(delar)
     # Billiga villkor först: SQLite slutar pröva när ett villkor i OR-listan är sant.
     fts = _UTOKAD.get().get(t) or _fts(t)
     if fts:
-        delar.insert(0, "h.id IN (SELECT rowid FROM fts_handling WHERE fts_handling MATCH ?)")
+        delar.insert(0, _skyddat("h.id IN (SELECT rowid FROM fts_handling WHERE fts_handling MATCH ?)"))
         param.insert(0, fts)
     nr = re.fullmatch(r"(?:handling\s*|h-?)?(\d+)", t)
     if nr:
@@ -466,7 +480,8 @@ def sok_lista(conn, params, sida=1, per_sida=PER_SIDA, inom=None):
         r["taggar"] = taggar.get(r["id"], [])
         r["lagrum"] = json.loads(r["sekretess_lagrum"] or "[]")
         r["dolda"] = json.loads(r["sekretess_falt"] or "[]")
-        r["utdrag"] = _utdrag(conn, r["id"], alla_pos_term, texter.get(r["id"])) if alla_pos_term else None
+        r["utdrag"] = (_utdrag(conn, r["id"], alla_pos_term, texter.get(r["id"]))
+                       if alla_pos_term and not (SKYDDA_INNEHALL.get() and _markerad(r)) else None)
     if alla_pos_term and rader:
         _traff_i_for_rader(conn, rader, alla_pos_term)
     return {"rader": rader, "antal": antal, "sida": sida, "sidor": max(1, -(-antal // per_sida)),
@@ -502,13 +517,18 @@ def _traff_i_for_rader(conn, rader, termer):
 
     # För varje rad: alla fält där varje term finns (inte bara det första). Inget av dem: "ovrigt"
     # (lagrum, process, koder, datum eller handlingsnummer).
+    if SKYDDA_INNEHALL.get():  # ingen ledtråd om texten eller filnamnet i en markerad handling (granskningen 2026-11-18)
+        dolda = {r["id"] for r in rader if _markerad(r)}
+        fts_traff = {k: v for k, v in fts_traff.items() if k not in dolda}
+        filnamn = {t: s - dolda for t, s in filnamn.items()}
     for r in rader:
         traff_i = set()
         for t in termer:
             falt = set()
             if t in (r.get("beskrivning") or "").lower():
                 falt.add("beskrivning")
-            if t in (r.get("avsandare") or "").lower() or t in (r.get("mottagare") or "").lower():
+            if (t in (r.get("avsandare") or "").lower() or t in (r.get("mottagare") or "").lower()) and not (
+                    SKYDDA_INNEHALL.get() and _markerad(r)):
                 falt.add("avsandare_mottagare")
             if t in fts_traff.get(r["id"], ()):
                 falt.add("dokumentets_text")
@@ -584,7 +604,8 @@ def _arende_villkor(q="", status="", process="", typ="", beslut=""):
         fts = _fts(t.lower())
         villkor.append("(ulower(a.arende_nr || ' ' || a.rubrik) LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM handling h "
                        "WHERE h.arende_id = a.id AND (ulower(COALESCE(h.beskrivning, '')) LIKE ? ESCAPE '\\'"
-                       + (" OR h.id IN (SELECT rowid FROM fts_handling WHERE fts_handling MATCH ?)" if fts else "") + ")))")
+                       + (" OR " + _skyddat("h.id IN (SELECT rowid FROM fts_handling WHERE fts_handling MATCH ?)")
+                          if fts else "") + ")))")
         par += [_like(t.lower()), _like(t.lower())] + ([fts] if fts else [])
     if status in ("OPPEN", "AVSLUTAD"):
         villkor.append("a.status = ?"); par.append(status)

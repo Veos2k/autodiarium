@@ -193,6 +193,9 @@ def att_gora(conn, user, now=None):
                 continue
         elif not (beslutar and a["typ"] in ELEVARENDE_TYPER):
             continue
+        if a["typ"] == "KLAGOMAL_SKOLA" and conn.execute(
+                "SELECT 1 FROM arende_uppgift WHERE arende_id = ? AND ansvarig = ? AND klar_at IS NULL", (a["id"], uid)).fetchone():
+            continue  # uppgiften nedan är raden för klagomålet: en rad, inte tre (granskningen 2026-11-18, F3)
         tid, prio, niva = _tid(a, now)
         fas_nr = arende_fas(conn, a["id"])
         vad = f"Ärende {a['arende_nr']}: {a['rubrik']}"
@@ -210,7 +213,7 @@ def att_gora(conn, user, now=None):
                        vad + ("" if a["tilldelad_id"] else ". Ingen ansvarar för det än"),
                        f"/arenden/{a['id']}", tid, prio, f"a{a['id']}"))
     from . import eht_mallar as M
-    huvudman, huvudman_typer = [], set()
+    huvudman, huvudman_typer, skola_klagomal = [], set(), set()
     for u in conn.execute("SELECT u.id, u.arende_id, u.text, u.tidsmal_at, u.mall, a.arende_nr, a.typ FROM arende_uppgift u "
                           "JOIN arende a ON a.id = u.arende_id WHERE u.ansvarig = ? AND u.klar_at IS NULL "
                           "AND a.status = 'OPPEN' ORDER BY u.tidsmal_at", (uid,)):
@@ -233,6 +236,11 @@ def att_gora(conn, user, now=None):
                              f"{u['tidsmal_at'][:16].replace('T', ' kl. ')}, eller skriv varför det inte behövs",
                        f"/arenden/{u['arende_id']}#uppgifter-lista", tid, -1, f"u{u['id']}"))
             continue
+        if u["typ"] == "KLAGOMAL_SKOLA" and (u["mall"] or "").startswith("SKOLA_"):
+            # Ett klagomål till skolan står en gång: som nästa uppgift (K9, granskningen 2026-11-18, F3).
+            if u["arende_id"] in skola_klagomal:
+                continue
+            skola_klagomal.add(u["arende_id"])
         ut.append(("samla", f"Uppgift i ärende {u['arende_nr']}: {u['text']}",
                    f"/arenden/{u['arende_id']}#uppgifter-lista", tid, prio, f"u{u['id']}"))
     # Klagomål där rektorn har något att göra (skollagen 4 kap. 8 §, användaren 2026-11-10): yttrandet till styrelsen,

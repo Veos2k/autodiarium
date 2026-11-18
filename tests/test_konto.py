@@ -183,6 +183,11 @@ def _ny_anvandare(db, epost="vera@skola.se", roll="BESLUTSFATTARE"):
     return c, cur.lastrowid, lank
 
 
+def _kodsidan(r):
+    """Inloggningen stannar vid koden: koden står på sidan när ingen e-postserver finns, ingen session."""
+    return r.status_code == 200 and "Koden är" in r.text and "token" not in r.cookies
+
+
 def test_webb_hela_resan_fran_lank_till_aktivt_konto(tmp_path, monkeypatch):
     client, db = _webb(tmp_path, monkeypatch)
     c, aid, lank = _ny_anvandare(db)
@@ -228,8 +233,8 @@ def test_webb_hela_resan_fran_lank_till_aktivt_konto(tmp_path, monkeypatch):
     # Nästa inloggning kräver mejlet igen: tvåfaktorn gäller som förut (användaren 2026-10-15).
     client.post("/loggut")
     r = client.post("/inlogg", data={"epost": "vera@skola.se", "losenord": losen}, follow_redirects=False)
-    # Kodsidan (303 till /inlogg/kod), eller koden på sidan när ingen e-postserver finns. Inte inloggad.
-    assert r.status_code in (200, 303) and "token" not in r.cookies
+    # Ingen e-postserver i provet: koden står på sidan. Inte inloggad.
+    assert _kodsidan(r), (r.status_code, r.headers.get("location"))
 
 
 def test_webb_tio_fel_koder_dodar_koden(tmp_path, monkeypatch):
@@ -419,8 +424,7 @@ def test_tvafaktor_varje_inloggning_kraver_mejlet(tmp_path, monkeypatch):
     with c:
         c.execute("UPDATE anvandare SET forsta_inlogg_utan_kod_till = NULL WHERE id = ?", (aid,))
     r = client.post("/inlogg", data={"epost": "vera@skola.se", "losenord": losen}, follow_redirects=False)
-    # Kodsidan (303 till /inlogg/kod), eller koden på sidan när ingen e-postserver finns. Inte inloggad.
-    assert r.status_code in (200, 303) and "token" not in r.cookies and "token" not in r.cookies
+    assert r.status_code == 303 and r.headers["location"] == "/inlogg/kod" and "token" not in r.cookies
     # Länken öppnas från Gmail, ett annat webbställe: kakan måste vara lax, annars blir det en inloggningsloop.
     kaka = next(h for h in r.headers.get_list("set-cookie") if h.startswith("inlogg2="))
     assert "samesite=lax" in kaka.lower() and "httponly" in kaka.lower()
@@ -504,7 +508,7 @@ def test_koden_hoppas_bara_over_en_gang(tmp_path, monkeypatch):
     client.post("/loggut")
     # Andra inloggningen: koden krävs igen (kakan/token är borta och flaggan förbrukad).
     r = client.post("/inlogg", data={"epost": "vera@skola.se", "losenord": losen}, follow_redirects=False)
-    assert not (r.status_code == 303 and r.headers.get("location") == "/epost-verifiera")
+    assert _kodsidan(r), (r.status_code, r.headers.get("location"))
     assert c.execute("SELECT forsta_inlogg_utan_kod_till FROM anvandare WHERE id = ?", (aid,)).fetchone()[0] is None
 
 
@@ -515,7 +519,7 @@ def test_flaggan_galler_inte_efter_trettio_minuter(tmp_path, monkeypatch):
     with c:
         c.execute("UPDATE anvandare SET forsta_inlogg_utan_kod_till = '2020-01-01T00:00:00+00:00' WHERE id = ?", (aid,))
     r = client.post("/inlogg", data={"epost": "vera@skola.se", "losenord": losen}, follow_redirects=False)
-    assert not (r.status_code == 303 and r.headers.get("location") == "/epost-verifiera")
+    assert _kodsidan(r), (r.status_code, r.headers.get("location"))
 
 
 def test_en_aterstallningslank_ger_inte_hopp_over_koden(tmp_path, monkeypatch):
@@ -531,7 +535,7 @@ def test_en_aterstallningslank_ger_inte_hopp_over_koden(tmp_path, monkeypatch):
     losen = BeautifulSoup(client.post(f"/aktivering/{ny}").text, "html.parser").find("code").text
     assert c.execute("SELECT forsta_inlogg_utan_kod_till FROM anvandare WHERE id = ?", (aid,)).fetchone()[0] is None
     r = client.post("/inlogg", data={"epost": "vera@skola.se", "losenord": losen}, follow_redirects=False)
-    assert not (r.status_code == 303 and r.headers.get("location") == "/epost-verifiera")
+    assert _kodsidan(r), (r.status_code, r.headers.get("location"))
 
 
 def test_fel_losenord_forbrukar_inte_genvagen(tmp_path, monkeypatch):
@@ -542,3 +546,82 @@ def test_fel_losenord_forbrukar_inte_genvagen(tmp_path, monkeypatch):
                        follow_redirects=False).status_code == 401
     r = client.post("/inlogg", data={"epost": "vera@skola.se", "losenord": losen}, follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "/epost-verifiera"
+
+
+
+# --- Granskningen 2026-11-18: gamla länkar och genvägen förbi koden -------------------------------------------
+
+
+def test_aterstallning_gor_gamla_lankar_ogiltiga(tmp_path, monkeypatch):
+    """Granskningen 2026-11-18 (F1): en glömt-länk går också till reservadressen. Efter "Återställ konto" fick den
+    som hade en sådan gammal länk ett lösenord och en inloggning utan kod, och kunde sedan sätta en egen
+    reservadress. Återställningen ska göra alla gamla länkar ogiltiga."""
+    from test_ui_flows import logga_in
+    client, db = _webb(tmp_path, monkeypatch)
+    c, aid, lank = _ny_anvandare(db)
+    # Ett färdigt konto med bekräftad reservadress (samma läge som efter hela resan i provet ovan).
+    with c:
+        c.execute("UPDATE anvandare SET epost_verifierad_at = '2026-01-01T00:00:00Z', aterhall_epost = 'vera@hemma.se',"
+                  " aterhall_verifierad_at = '2026-01-01T00:00:00Z', aktiverad_at = '2026-01-01T00:00:00Z',"
+                  " losen_hash = 'x' WHERE id = ?", (aid,))
+    monkeypatch.setenv("DIARIUM_SMTP_HOST", "smtp.example")
+    skickat = []
+    monkeypatch.setattr("diarium.epost.skicka", lambda till, amne, text, **k: skickat.append((till, text)))
+    client.post("/glomt", data={"epost": "vera@skola.se"})
+    till_reserv = [t for a, t in skickat if a == "vera@hemma.se"]
+    assert till_reserv, "glömt-länken går också till reservadressen"
+    gammal = re.search(r"/aktivering/(\S+)", till_reserv[0]).group(1)
+    logga_in(client, "SYSADMIN")
+    r = client.post(f"/api/anvandare/{aid}/aterhallning", headers={"X-CSRF": client.cookies.get("csrf")})
+    assert r.status_code == 200, r.text
+    ny = re.search(r"/aktivering/(\S+)", skickat[-1][1]).group(1)
+    client.cookies.clear()
+    r = client.post(f"/aktivering/{gammal}")
+    assert r.status_code == 410 and BeautifulSoup(r.text, "html.parser").find("code") is None
+    assert c.execute("SELECT forsta_inlogg_utan_kod_till FROM anvandare WHERE id = ?", (aid,)).fetchone()[0] is None
+    # Den nya länken från återställningen fungerar, och ger den avsedda genvägen (plan: konto_spec).
+    losen = BeautifulSoup(client.post(f"/aktivering/{ny}").text, "html.parser").find("code").text
+    monkeypatch.delenv("DIARIUM_SMTP_HOST")
+    r = client.post("/inlogg", data={"epost": "vera@skola.se", "losenord": losen}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/epost-verifiera"
+
+
+def test_bara_en_lank_ger_ett_losenord(tmp_path, monkeypatch):
+    """Granskningen 2026-11-18 (F3): när en länk har gett ett nytt lösenord gäller inte kontots andra öppna länkar.
+    Annars ger varje länk en ny genväg förbi koden."""
+    client, db = _webb(tmp_path, monkeypatch)
+    c, aid, lank = _ny_anvandare(db)
+    with c:
+        andra = konto.glomt_lank(c, aid)           # samma funktion som POST /glomt
+    assert BeautifulSoup(client.post(f"/aktivering/{lank}").text, "html.parser").find("code")
+    r = client.post(f"/aktivering/{andra}")
+    assert r.status_code == 410 and BeautifulSoup(r.text, "html.parser").find("code") is None
+
+
+def test_avstangning_tar_bort_genvagen(tmp_path, monkeypatch):
+    """Granskningen 2026-11-18 (F4): stängs kontot av och aktiveras igen inom 30 minuter krävs koden."""
+    from test_ui_flows import logga_in
+    client, db = _webb(tmp_path, monkeypatch)
+    c, aid, lank = _ny_anvandare(db)
+    losen = BeautifulSoup(client.post(f"/aktivering/{lank}").text, "html.parser").find("code").text
+    logga_in(client, "SYSADMIN")
+    h = {"X-CSRF": client.cookies.get("csrf")}
+    assert client.post(f"/api/anvandare/{aid}/inaktivera", headers=h).status_code == 200
+    assert client.post(f"/api/anvandare/{aid}/aktivera", headers=h).status_code == 200
+    client.cookies.clear()
+    r = client.post("/inlogg", data={"epost": "vera@skola.se", "losenord": losen}, follow_redirects=False)
+    assert _kodsidan(r), (r.status_code, r.headers.get("location"))
+
+
+def test_genvagen_galler_i_trettio_minuter(tmp_path, monkeypatch):
+    """Granskningen 2026-11-18 (F8): fönstret är 30 minuter, inte längre."""
+    from datetime import timedelta
+    client, db = _webb(tmp_path, monkeypatch)
+    c, aid, lank = _ny_anvandare(db)
+    fore = konto.nu()
+    client.post(f"/aktivering/{lank}")
+    till = c.execute("SELECT forsta_inlogg_utan_kod_till FROM anvandare WHERE id = ?", (aid,)).fetchone()[0]
+    assert konto.st_format(fore + timedelta(minutes=29)) <= till <= konto.st_format(konto.nu() + timedelta(minutes=30))
+    assert konto.ta_forsta_inlogg(c, aid, nu_=fore + timedelta(minutes=31)) is False
+    assert konto.ta_forsta_inlogg(c, aid, nu_=fore + timedelta(minutes=29)) is True
+    assert konto.ta_forsta_inlogg(c, aid, nu_=fore + timedelta(minutes=29)) is False     # en gång

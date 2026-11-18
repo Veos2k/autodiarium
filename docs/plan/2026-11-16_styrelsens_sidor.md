@@ -25,6 +25,8 @@ en sammanställning av resten för att följa upp verksamheten.
 | K8 | Till huvudmannen när: klaganden vänder sig till huvudmannen eller styrelsen, klagomålet gäller rektorn eller ledningen, klaganden inte är nöjd med skolans svar, eller det gäller en allvarlig brist (till exempel elevers trygghet, särskilt stöd eller kränkningar som skolan inte har hanterat). Annars till skolan: till exempel maten, schemat, lokalerna, parkeringen, var eleverna ställer skorna, eller en enskild lärares undervisning första gången. Registratorn väljer typ; texten står vid valet. |
 | K9 | Ett klagomål till skolan får rektorn som ansvarig och två uppgifter: bekräfta till den som klagade (2 arbetsdagar) och utreda och svara (10 arbetsdagar). |
 | K10 | Lyft till huvudmannen: rektorn eller registratorn byter typen till Klagomål till huvudmannen (Ändra rubrik, typ och process). Då startar styrelsens process. Ett klagomål till huvudmannen som har börjat byter inte typ (som förut). |
+| K10b | Granskningen 2026-11-18: när ett klagomål till skolan byter typ tas rektorns öppna uppgifter från K9 bort (en rad i loggen var; gjorda uppgifter står kvar). Lyfts det till huvudmannen är rektorn inte längre ansvarig. Byter ett klagomål till huvudmannen till en annan typ räknas styrelsens notis som läst; byts det tillbaka får styrelsen en ny notis. En annan typ än klagomål har inget område. |
+| K12 | Granskningen 2026-11-18: ett klagomål till skolan avslutas inte medan det har uppgifter som inte är gjorda (409, som för elevärenden). I rektorns Väntar på dig står klagomålet en gång, som nästa uppgift. |
 | K11 | Båda typerna har ett område (`arende.omrade`): Undervisning och bedömning, Bemötande, Trygghet och studiero, Stöd och elevhälsa, Måltider, Lokaler och miljö, Schema och organisation, Annat. Statistiken räknar per område. |
 
 ## Styrelsens meny
@@ -54,7 +56,7 @@ ha färg på alla sidorna ("think like an ad").
 |---|---|
 | ST13 | Rutorna med fakta (under diagrammen): talet överst och i linje i alla rutor, texten under. |
 | ST14 | **Egna datum**: Visa per har ett fjärde val, Egna datum, med Från och Till (till exempel från förra styrelsemötet till i dag). Jämförelsen är lika många dagar närmast före och samma datum året innan. Diagrammen visar de 12 senaste perioderna med samma längd. Pilarna flyttar intervallet lika många dagar. Till efter i dag blir i dag; Från efter Till byter plats. Längst fem år. Exporten heter `styrelsen-statistik-<från>_<till>`. |
-| SU1 | Styrelsens sidor har en egen topp: en färgad yta med sidans namn, en kort rad om vad sidan är till för och de viktigaste talen som färgade rutor som leder till rätt del (Idag, Sök och Statistik). Personer och Elevärenden har samma topp utan tal. |
+| SU1 | Styrelsens sidor har en egen topp: en färgad yta med sidans namn, en kort rad om vad sidan är till för och de viktigaste talen som färgade rutor som leder till rätt del (Idag, Sök och Statistik). Personer och Elevärenden har samma topp, också med tal (rättat efter granskningen 2026-11-18: koden och testet visar tal). Ett tal utan något att leda till (en tom lista) är en ruta utan länk. |
 | SU2 | **Ämnesfärger** (regel F7 i `2026-11-14_utseende.md`): på styrelsens sidor har varje ämne en egen färg, samma på alla sidorna: kränkande behandling rosa, klagomål blågrönt, frånvaro och larm orange, styrelsens uppföljning indigo, personuppgiftsincidenter plommon, allmänna handlingar och registerutdrag himmelsblått. Färgen står på delens ikon, kanten, talet, diagrammet och etiketten i Sök. Alltid med text (F5). Statusfärgerna (F4) används som förut. |
 | SU3 | Statistiken: nyckeltalen som stora färgade kort i ämnets färg, diagrammen i ämnets färg (året innan i en ljusare ton). |
 | SU4 | Idag: Att göra som kort i ämnets färg; delarna med ämnets färg. Sök: sökrutan i toppen, etiketten för sort i ämnets färg. |
@@ -73,3 +75,8 @@ Inga nya beroenden, ingen ny JavaScript. Ingen ändring av vad som visas eller v
 - 2026-11-16: committat a2b39a0 (full189: 1958 passed), driftsatt på demon. Live: styrelsens meny och Idag, Sök med träffar, statistiken med alla delar, PowerPoint går att ladda ner, rektorn får 403 på Sök och Statistik, registratorn ser båda typerna av klagomål och texten vid valet.
 - 2026-11-16: andra omgången (ST13, ST14, SU1–SU4) byggd. Egna datum i statistiken, talen i rutorna överst, styrelsens topp och ämnesfärger (F7) på Idag, Sök, Statistik, Personer och Elevärenden. Test: `tests/test_styrelsen_utseende.py`. full190: 1975 passed.
 - 2026-11-16: committat 302c140, driftsatt på demon. Live som styrelsen: toppen med talen på alla fem sidorna, egna datum 15 okt–16 nov med jämförelse, PowerPoint heter 2026-10-15_2026-11-16. Rektorn får 403, revisorns Elevärenden utan topp.
+- 2026-11-18: granskningen (rev-styrelse1) åtgärdad, inte committad: K10b och K12 byggda (`service.arende_andra`,
+  `_klagomal_inte_till_skolan`, loggrad när rektorn blir ansvarig och området i loggraden när ärendet skapas,
+  `guide.att_gora`, `/api/arenden/{id}/avsluta`). Test: `tests/test_klagomal_skola_granskning.py`; Sök-testet har data;
+  statistiktestet har sina kontroller tillbaka. Kvar: klassnamn ur registret i tvättningen (F5), redan avslutade
+  klagomål till skolan med öppna uppgifter i statistiken.

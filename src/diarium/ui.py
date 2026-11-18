@@ -1741,6 +1741,8 @@ def register_ui_routes(app):
                 JOIN handling h ON r.handling_id = h.id
                 WHERE h.arende_id = ? AND r.status = 'FORSLAG'
             """, (id,)).fetchall()
+            if user["roll"] == "REVISOR":  # AI-stödets förslag är för dem som arbetar i diariet (granskningen 2026-11-18)
+                rattelser = []
             begaran = conn.execute("SELECT * FROM begaran WHERE arende_id = ? ORDER BY id DESC LIMIT 1",
                                    (id,)).fetchone()
             if begaran:
@@ -2145,6 +2147,8 @@ def register_ui_routes(app):
         fran = _date.fromisoformat(datum_param(qp.get("fran"), s_fran.isoformat()))
         if fran > till:
             fran, till = till, fran
+        if fran.year < 2000 or till.year < 2000:  # som styrelsens statistik: ett datum före 2000 är fel (granskningen 2026-11-18)
+            fran, till = s_fran, s_till
         conn = get_db()
         try:
             typ_namn = {k: ARENDE_TYPER[k] for k in ELEVARENDE_TYPER}
@@ -3692,6 +3696,12 @@ def register_ui_routes(app):
                 WHERE f.handling_id = ?
                 ORDER BY f.id
             """, (id,)).fetchall()
+            if user["roll"] == "REVISOR":
+                from .service import revisor_skyddad
+                if revisor_skyddad(conn, id):
+                    # Filnamnet kan ha ett namn, som i portalen (granskningen 2026-11-18). Revisorn får bara den
+                    # maskerade versionen, så länken visar inte originalets namn.
+                    files = [dict(f, filename="Maskerad version") for f in files if f["roll"] in ("ORIGINAL", "BILAGA")]
             
             # Förhandsvisning av filen på en godkänd handling: PDF som bilder av sidorna, en bild som den är,
             # annars texten. Ingen inbäddning (X-Frame-Options DENY), så filen kan aldrig köra något i sidan.
@@ -3755,7 +3765,9 @@ def register_ui_routes(app):
                     handling["ai_sakerhet_skal"] = json.dumps(["[sekretess]"], ensure_ascii=False)
                 if handling.get("ai_skal"):
                     handling["ai_skal"] = "[sekretess]"
-                rattelser = [dict(r, orsak="[sekretess]" if r["orsak"] else "") for r in rattelser]
+                # Rättelseförslagen är AI-stödets arbete för dem som arbetar i diariet (användaren 2026-11-16: "ta bort
+                # hela AI-stödets kommentar ur revisorns vy"). Skälet och det nya värdet kan bära det som är dolt.
+                rattelser = []
 
             andringar = []
             if handling["granskad_at"]:
@@ -3850,7 +3862,7 @@ def register_ui_routes(app):
 
     @app.get("/filer/{fil_id}")
     async def fil_page(request: Request, fil_id: int):
-        from .service import sekretessmarkerad
+        from .service import revisor_skyddad
         user = require_user(request)
         conn = get_db()
         try:
@@ -3865,12 +3877,17 @@ def register_ui_routes(app):
                 # revisorn rätt till det omaskerade originalet: OSL reglerar vad som lämnas ut, GDPR 5.1 c och 25
                 # kräver att bara den som behöver uppgiften ser den, och skollagens revisor (2 kap. 26-27 §§) gäller
                 # ekonomin, inte elevdata.
-                h = conn.execute("SELECT sekretess_lagrum, sekretess_falt FROM handling WHERE id = ?",
-                                 (fil["handling_id"],)).fetchone()
-                if h and sekretessmarkerad(dict(h)):
-                    maskad = fil if fil["roll"] == "MASKERAD" else conn.execute(
-                        "SELECT * FROM fil WHERE roll = 'MASKERAD' AND harledd_fran = ? ORDER BY id LIMIT 1",
-                        (fil_id,)).fetchone()
+                if revisor_skyddad(conn, fil["handling_id"]):
+                    # Bara en maskerad version som får visas för vem som helst: samma regel som i portalen. En
+                    # maskerad version till en vårdnadshavare kan ha kvar elevens uppgifter (granskningen 2026-11-18).
+                    from .bladdra import publika_maskade
+                    tillatna = set(publika_maskade(conn).get(fil["handling_id"], []))
+                    kalla = {fil["id"]} | ({fil["harledd_fran"]} if fil["roll"] == "PDF" and fil["harledd_fran"] else set())
+                    maskad = fil if fil["roll"] == "MASKERAD" and fil["id"] in tillatna else None
+                    if not maskad and fil["roll"] != "MASKERAD" and tillatna:
+                        maskad = conn.execute(
+                            f"SELECT * FROM fil WHERE id IN ({','.join('?' * len(tillatna))}) AND harledd_fran IN "
+                            f"({','.join('?' * len(kalla))}) ORDER BY id DESC LIMIT 1", (*tillatna, *kalla)).fetchone()
                     if not maskad:
                         raise HTTPException(403, "Handlingen är sekretessmarkerad och det finns ingen maskerad version. "
                                                  "Revisorn ser diariet och loggen men inte innehållet. Behöver du det? "
@@ -3882,7 +3899,7 @@ def register_ui_routes(app):
                     # Show reason form
                     html = render_template("granskning_fil.html", {
                         "active": "sok", "user": user, "fil_id": fil_id,
-                        "fil_namn": fil["ursprungsnamn"] or "fil",
+                        "fil_namn": "fil" if revisor_skyddad(conn, fil["handling_id"]) else (fil["ursprungsnamn"] or "fil"),
                     })
                     return Response(html, media_type="text/html")
                 # Log the access with reason
@@ -3894,6 +3911,8 @@ def register_ui_routes(app):
             if not fil:
                 raise HTTPException(404, "Filen finns inte.")
             fil = dict(fil)
+            if user["roll"] == "REVISOR" and revisor_skyddad(conn, fil["handling_id"]):
+                fil["ursprungsnamn"] = "maskerad-version.pdf"  # filnamnet kan ha ett namn (granskningen 2026-11-18)
             
             # Get the file content from the store
             from .store import get_store

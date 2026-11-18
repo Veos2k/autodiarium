@@ -32,10 +32,10 @@
 <thead><tr><th scope="col">{{ kolumn }}</th><th scope="col">Antal</th></tr></thead>
 <tbody>{% for k, n in rader %}<tr><th scope="row">{{ k }}</th><td>{{ n }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
 {% endmacro %}
-{% macro jmf(nu, fore, fjol) %}<span class="stat-jmf">{{ forra }}: {{ fore }} · {{ kol[2] }}: {{ fjol }}</span>{% endmacro %}
+{% macro jmf(nu, fore, fjol) %}<span class="stat-jmf">{{ forra }}: {{ fore }}{% if kol | length > 2 %} · {{ kol[2] }}: {{ fjol }}{% endif %}</span>{% endmacro %}
 {% set s_ = s %}{% set a = s_.matt[0] %}{% set b = s_.matt[1] %}{% set x = s_.matt[2] %}{% set g = s_.tider[0].grupper %}
 {% set periodtext = (kol[0] | capitalize) ~ (", till och med i dag" if pagar else "") %}
-{% call styr_topp("Statistik för styrelsen", "Siffrorna som styrelsen följer upp, till exempel på styrelsemötet. Varje siffra jämförs med " ~ forra ~ " och med samma period året innan. Bara antal, inga namn.", "stapel") %}
+{% call styr_topp("Statistik för styrelsen", "Siffrorna som styrelsen följer upp, till exempel på styrelsemötet. Varje siffra jämförs med " ~ forra ~ (" och med samma period året innan" if kol | length > 2 else "") ~ ". Bara antal, inga namn.", "stapel") %}
 <form method="get" action="/huvudman/statistik" class="styr-urval" aria-labelledby="urval-rubrik">
     <h2 id="urval-rubrik" class="visually-hidden">Välj period</h2>
     <p class="styr-period">{{ periodtext }}{% if skala == "intervall" %} <small>({{ dagar }} {{ "dag" if dagar == 1 else "dagar" }})</small>{% endif %}</p>
@@ -48,14 +48,14 @@
         </div>
         {% if skala == "intervall" %}
         <input type="hidden" name="period" value="{{ till }}">
-        <div class="form-row"><label for="fran">Från</label><input type="date" id="fran" name="fran" value="{{ fran }}" max="{{ idag_kod }}" required></div>
-        <div class="form-row"><label for="till">Till</label><input type="date" id="till" name="till" value="{{ till }}" max="{{ idag_kod }}" required></div>
+        <div class="form-row"><label for="fran">Från</label><input type="date" id="fran" name="fran" value="{{ fran }}" min="2000-01-01" max="{{ idag_kod }}" required></div>
+        <div class="form-row"><label for="till">Till</label><input type="date" id="till" name="till" value="{{ till }}" min="2000-01-01" max="{{ idag_kod }}" required></div>
         <div class="form-row styr-visa"><button type="submit">Visa</button></div>
         {% else %}
         <div class="form-row">
             <label for="period">{{ skala_namn | capitalize }}</label>
-            {% if skala == "manad" %}<input type="month" id="period" name="period" value="{{ period }}" max="{{ idag_kod }}" placeholder="ÅÅÅÅ-MM" data-skicka-direkt>
-            {% elif skala == "vecka" %}<input type="week" id="period" name="period" value="{{ period }}" max="{{ idag_kod }}" placeholder="ÅÅÅÅ-Wvv" data-skicka-direkt>
+            {% if skala == "manad" %}<input type="month" id="period" name="period" value="{{ period }}" min="2000-01" max="{{ idag_kod }}" placeholder="ÅÅÅÅ-MM" data-skicka-direkt>
+            {% elif skala == "vecka" %}<input type="week" id="period" name="period" value="{{ period }}" min="2000-W01" max="{{ idag_kod }}" placeholder="ÅÅÅÅ-Wvv" data-skicka-direkt>
             {% else %}<input type="number" id="period" name="period" value="{{ period }}" min="2000" max="{{ idag_kod }}" data-skicka-direkt>{% endif %}
         </div>
         <noscript><button type="submit" class="sekundar">Visa</button></noscript>
@@ -85,11 +85,11 @@
 <div class="kort styr-sammanfattning" id="sammanfattning">
 <ul>{% for m in sammanfattning %}<li>{{ m }}</li>{% endfor %}</ul>
 </div>
-<h3 class="stat-underrubrik">Jämförelse{% call hjalp(etikett="Om jämförelsen") %}Siffrorna för perioden, för {{ forra }} och för samma period året innan.{% if pagar %} Perioden pågår: jämförelsen gäller lika många dagar från periodens början.{% endif %} Klart inom tidsfristen är andelen steg med en sista dag som blev klara i tid: rektorns anmälan och utredning när en elev har blivit kränkt, rektorns redovisning till styrelsen, rektorns yttrande och återrapport om ett klagomål, svaret på en begäran om handlingar och anmälan av en personuppgiftsincident.{% endcall %}</h3>
+<h3 class="stat-underrubrik">Jämförelse{% call hjalp(etikett="Om jämförelsen") %}Siffrorna för perioden, för {{ forra }}{% if kol | length > 2 %} och för samma period året innan{% else %}. Perioden är ett år eller längre: samma datum året innan är samma dagar som {{ forra }}, och visas inte{% endif %}.{% if pagar %} Perioden pågår: jämförelsen gäller lika många dagar från periodens början.{% endif %} Klart inom tidsfristen är andelen steg med en sista dag som blev klara i tid: rektorns anmälan och utredning när en elev har blivit kränkt, rektorns redovisning till styrelsen, rektorns yttrande och återrapport om ett klagomål, svaret på en begäran om handlingar och anmälan av en personuppgiftsincident.{% endcall %}</h3>
 <div class="tabellram"><table class="tabell eht-stat-tabell styr-jamfor" id="jamforelse">
-<caption class="visually-hidden">Jämförelse med {{ forra }} och året innan</caption>
+<caption class="visually-hidden">Jämförelse med {{ forra }}{% if kol | length > 2 %} och året innan{% endif %}</caption>
 <thead><tr><th scope="col"><span class="visually-hidden">Vad</span></th>{% for k in kol %}<th scope="col">{{ k }}{% if kol_not[loop.index0] %}<br><small class="stat-jmf">{{ kol_not[loop.index0] }}</small>{% endif %}</th>{% endfor %}</tr></thead>
-<tbody>{% for r, v0, v1, v2 in jamfor %}<tr{% if loop.last %} class="styr-jamfor-andel"{% endif %}><th scope="row">{{ r }}</th><td>{{ v0 }}</td><td>{{ v1 }}</td><td>{{ v2 }}</td></tr>{% endfor %}</tbody>
+<tbody>{% for r in jamfor %}<tr{% if loop.last %} class="styr-jamfor-andel"{% endif %}><th scope="row">{{ r[0] }}</th>{% for v in r[1:] %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody>
 </table></div>
 </details>
 

@@ -84,15 +84,39 @@ def test_sok_hittar_det_styrelsen_ser(env):
 
 
 def test_sok_visar_inga_namn(env):
+    """M10: Sök visar inga namn. Ändrat medvetet (2026-11-18, granskningen F6): förut fanns inga träffar i testet, så
+    det kunde inte bli fel. Nu finns en anmälan och ett klagomål med en elevs och en vårdnadshavares namn i rubriken
+    och som deltagare, och testet kräver träffar innan det letar efter namnen."""
+    from test_elevarende_p0 import DELTAGARE_VAG
+    from test_huvudman_ansvar import anmalt_arende
     client, db = env
-    logga_in(client, "HUVUDMAN")
-    text = BeautifulSoup(client.get("/huvudman/sok").text, "html.parser").select_one("main").get_text(" ")
+    _aid, _rid = anmalt_arende(client, db)
+    _byt(client, "ADMIN")
+    c = sqlite3.connect(db)
+    elev = c.execute("SELECT namn FROM person WHERE typ = 'ELEV' AND aktiv = 1 AND length(namn) > 4 ORDER BY id").fetchone()[0]
+    vh = c.execute("SELECT namn FROM person WHERE typ = 'VARDNADSHAVARE' AND aktiv = 1 AND length(namn) > 4 "
+                   "ORDER BY id").fetchone()[0]
+    c.close()
+    kid, _knr = _klagomal(client, rubrik=f"Klagomål från {vh} om bemötandet av {elev}")
+    for roll, n in (("ELEV", elev), ("VARDNADSHAVARE", vh)):
+        r = client.post(DELTAGARE_VAG.format(aid=kid), data={"roll": roll, "namn": n}, headers=_h(client))
+        assert r.status_code == 200, r.text[:200]
+    _byt(client, "HUVUDMAN")
+    s = BeautifulSoup(client.get("/huvudman/sok").text, "html.parser")
+    rader = s.select("#sok-traffar tbody tr")
+    assert len(rader) >= 2, s.get_text(" ")[:800]
+    assert s.select_one(f'#sok-traffar a[href="/klagomal/{kid}"]')
+    text = s.select_one("main").get_text(" ")
     c = sqlite3.connect(db)
     namn = [r[0] for r in c.execute("SELECT namn FROM person WHERE length(namn) > 4")]
+    namn += [r[0] for r in c.execute("SELECT namn FROM arende_deltagare WHERE namn IS NOT NULL AND length(namn) > 4")]
     c.close()
-    assert namn
+    assert elev in namn and vh in namn
     for n in namn:
         assert n not in text, n
+    # Att söka på namnet ger ingen träff.
+    s = BeautifulSoup(client.get("/huvudman/sok", params={"q": elev}).text, "html.parser")
+    assert not s.select("#sok-traffar tbody tr")
 
 
 @pytest.mark.parametrize("roll", ["BESLUTSFATTARE", "REVISOR", "EHT"])

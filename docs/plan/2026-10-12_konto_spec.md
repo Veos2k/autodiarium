@@ -90,4 +90,8 @@ fortfarande. Flaggan ligger i databasen (`anvandare.forsta_inlogg_utan_kod_till`
 `konto.ta_forsta_inlogg`, stängs vid varje avslutad inloggning, och loggas som `INLOGG_UTAN_KOD` i granskningsloggen.
 En återställningslänk till ett färdigt konto ger ingen genväg. En omstart av kontot (systemadministratörens
 "Återställ konto") gör kontot oaktiverat igen och ger därför en ny genväg; det är avsiktligt.
+Granskningen 2026-11-18: en gammal glömt-länk (den går också till reservadressen) gav efter en omstart lösenord och
+genväg åt den som hade länken. Nu gäller: omstarten gör alla gamla länkar och koder ogiltiga; när en länk har gett ett
+lösenord gäller inte kontots andra öppna länkar; avstängning tar bort genvägen; genvägen tas med en enda UPDATE.
+Öppet (förslag, inte beslutat): binda genvägen till webbläsaren som klickade på länken, med en kaka.
 
