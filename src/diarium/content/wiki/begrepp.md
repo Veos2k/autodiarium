@@ -61,7 +61,7 @@ En sak som skolan handlägger, med ett eget ärendenummer (till exempel 2027-000
 Ett ärende där någon har begärt att få ta del av en allmän handling och där vi prövar om den kan lämnas ut. I Autodiarium heter det **begäran**. Det har ett eget ärendenummer som andra ärenden.
 
 ## Tjänstemannaprövning {#tjanstemannaprovning}
-Att en tjänsteman först svarar på en begäran, och säger nej eller lämnar ut med förbehåll. Sökanden kan sedan begära att huvudmannen prövar saken och fattar ett skriftligt beslut som går att överklaga (6 kap. 3 § OSL). Hos oss finns inget sådant mellansteg. En beslutsfattare med delegation beslutar direkt, och beslutet går att överklaga. Se [Utlämnande och överklagande](/wiki/osl-6).
+Att en tjänsteman först svarar på en begäran, och säger nej eller lämnar ut med förbehåll. Sökanden kan sedan begära att huvudman prövar saken och fattar ett skriftligt beslut som går att överklaga (6 kap. 3 § OSL). Hos oss finns inget sådant mellansteg. En beslutsfattare med delegation beslutar direkt, och beslutet går att överklaga. Se [Utlämnande och överklagande](/wiki/osl-6).
 
 ## Ombud och fullmakt {#ombud}
 Ett ombud begär handlingar för någon annans räkning. Fullmakten är den skriftliga behörigheten. Vi kontrollerar alltid att fullmakten gäller. Vi får fråga efter kontaktuppgifter om vi ska skicka handlingarna (29 kap. 16 c § skollagen).
@@ -88,13 +88,13 @@ En frist som räknas i veckor eller dagar och tar slut på en lördag, söndag, 
 En hänvisning mellan två ärenden som hör ihop. Ett överklagande registreras som ett nytt ärende med korshänvisning till begäran det gäller, och tvärtom.
 
 ## Delegation {#delegation}
-Ett beslut av styrelsen om vem som får fatta vissa beslut för huvudmannens räkning. I systemet får bara en beslutsfattare med delegation besluta om maskning och avslag. Delegationen står i beslutet.
+Ett beslut av styrelsen om vem som får fatta vissa beslut för huvudmans räkning. I systemet får bara en beslutsfattare med delegation besluta om maskning och avslag. Delegationen står i beslutet.
 
 ## Gallring {#gallring}
 Att förstöra allmänna handlingar enligt en plan. Allmänna handlingar ska bevaras i minst sju år, om inte kommunen har kortare tid för motsvarande verksamhet (29 kap. 16 f § skollagen).
 
 ## Huvudman och mindre huvudman {#huvudman}
-Huvudmannen är den juridiska person som driver skolan. En mindre huvudman har högst 450 elever (29 kap. 15 § skollagen). Vi är inte en mindre huvudman.
+Huvudman är den juridiska person som driver skolan. En mindre huvudman har högst 450 elever (29 kap. 15 § skollagen). Vi är inte en mindre huvudman.
 
 ## Sammanställning {#sammanstallning}
 En ny lista eller rapport som tas fram ur en databas. Under 2027–2028 behöver vi inte göra sådana för att svara på en begäran (29 kap. 16 d § skollagen).

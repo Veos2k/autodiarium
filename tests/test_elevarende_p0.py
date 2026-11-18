@@ -16,6 +16,7 @@ Kontraktet som P0 bygger mot (mvp_elevarende.md + datamodellen i ids/db.py):
 - En utomstående = REVISOR i testerna: ser /sok och /statistik men ska aldrig se ett
   deltagarnamn. Diarieutdraget (diarieutdrag.csv) är den offentliga ytan, extraherad av registratorn.
 """
+# Ändrat medvetet (2026-11-18, användaren: "it should say huvudman everywhere"): testerna läser "huvudman" i stället för "huvudmannen".
 import os
 import re
 import sqlite3
@@ -234,12 +235,12 @@ def test_p0_05_rektor_ser_att_uppgift_ar_tre_dagar_sen(env):
     client, db = env
     logga_in(client, "ADMIN")
     aid = skapa_elevarende(client)
-    lagg_uppgift(db, aid, "Skicka åtgärdsplanen till huvudmannen", id_for_roll(db, "BESLUTSFATTARE"),
+    lagg_uppgift(db, aid, "Skicka åtgärdsplanen till huvudman", id_for_roll(db, "BESLUTSFATTARE"),
                  tidsmal_tre_dagar_sen())
     client.cookies.clear()
     logga_in(client, "BESLUTSFATTARE")
     text = att_gora_sida(client).get_text()
-    assert "Skicka åtgärdsplanen till huvudmannen" in text, \
+    assert "Skicka åtgärdsplanen till huvudman" in text, \
         "En försenad uppgift med beslutsfattaren som ansvarig ska synas på Idag"
     assert re.search(r"försenad", text, re.IGNORECASE), "Den försenade uppgiften ska vara markerad som försenad"
     assert re.search(r"(3|tre) (arbets)?dagar", text, re.IGNORECASE), \

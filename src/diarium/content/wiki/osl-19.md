@@ -13,7 +13,7 @@ relaterade: ["osl-2-3a", "osl-39"]
 > Den här sidan sammanfattar lagen för vårt arbete. Den är inte juridisk rådgivning. Lagtexten gäller alltid.
 
 ## Kort sagt
-En fristående skola konkurrerar med andra skolor. 19 kap. 1 § kan skydda huvudmannens affärs- och driftförhållanden. Från 2027 finns en lista med uppgifter som ändå alltid är offentliga hos oss (1 a §).
+En fristående skola konkurrerar med andra skolor. 19 kap. 1 § kan skydda huvudmans affärs- och driftförhållanden. Från 2027 finns en lista med uppgifter som ändå alltid är offentliga hos oss (1 a §).
 
 ## 19 kap. 1 § – affärs- eller driftförhållanden {#p1}
 **Vad lagen säger:** Sekretess gäller i affärsverksamhet för uppgift om affärs- eller driftförhållanden, om det kan antas att någon som driver likartad rörelse gynnas på vår bekostnad om uppgiften röjs. Sekretessen gäller i högst tjugo år.

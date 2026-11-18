@@ -3,7 +3,7 @@
 {% from "_hjalp.html" import hjalp %}
 {% from "_alias.html" import alias_lankar %}
 <section class="kort klagomal" id="klagomal">
-<h2><span class="del-ikon">{{ ikon("chatt") }}</span>Klagomålet hos huvudmannen</h2>
+<h2><span class="del-ikon">{{ ikon("chatt") }}</span>Klagomålet hos huvudman</h2>
 {% set k_klara = laget | selectattr(3) | list | length %}
 <p class="lage-rad klagomal-lage" id="klagomal-lage"><span class="badge">{{ k_klara }} av {{ laget | length }} steg klara</span>
 {% if k.yttrande_senast and not k.yttrande_at %} <span class="badge badge-varning">Yttrandet senast {{ k.yttrande_senast | dag }}</span>{% endif %}</p>

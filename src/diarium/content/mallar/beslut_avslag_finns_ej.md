@@ -2,7 +2,7 @@ id: beslut_avslag_finns_ej
 kategori: beslut
 taggar: ["beslut", "avslag", "finns-ej"]
 variabler: ["diarienummer", "sokande_eller_anonym", "begaran_datum", "begarda_handlingar", "sokta_system", "skolans_overvaganden", "beslutsfattare", "delegationsbeslut_ref", "beslutsdatum", "besvarshanvisning"]
-nar_anvands: När sökanden vill ha ett överklagbart beslut trots att den begärda handlingen inte finns hos huvudmannen.
+nar_anvands: När sökanden vill ha ett överklagbart beslut trots att den begärda handlingen inte finns hos huvudman.
 ---
 
 # Beslut om avslag – handlingen finns inte

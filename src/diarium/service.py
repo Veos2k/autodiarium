@@ -1155,7 +1155,7 @@ def ai_traffsakerhet(conn):
 ARENDE_TYPER = {
     "ARENDE": "Allmän",
     "KRANKNING": "Kränkande behandling",
-    "KLAGOMAL": "Klagomål till huvudmannen",
+    "KLAGOMAL": "Klagomål till huvudman",
     "KLAGOMAL_SKOLA": "Klagomål till skolan",
     "ELEVHALSA": "Elevhälsa och särskilt stöd",
     "FRANVARO": "Frånvaro",
@@ -1333,7 +1333,7 @@ def _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor, ansvarig=None):
                      "AND mall = 'ANMAL_HUVUDMAN' AND klar_at IS NULL",
                      (h["skickad_at"], h["skickad_av"], json.dumps({
                          "varden": json.loads(h["data"] or "{}"), "handling_id": h["handling_id"], "av": h["skickad_av"],
-                         "at": h["skickad_at"], "resultat": f"Rektorn anmälde kränkningen till huvudmannen {h['skickad_at'][:10]}."},
+                         "at": h["skickad_at"], "resultat": f"Rektorn anmälde kränkningen till huvudman {h['skickad_at'][:10]}."},
                          ensure_ascii=False), arende_id))
 
 
@@ -2618,7 +2618,7 @@ UTDRAG_SKAL = {
     "FRANVARO": ("avsändare och mottagare i ärenden om kränkande behandling och frånvaro", "OSL 23:2 st.2"),
     # Klagomål till huvudmannen (K5 i docs/plan/2026-11-15_huvudmannens_ansvar.md): klaganden är nästan alltid en
     # vårdnadshavare, och namnet bredvid ärendets sort pekar ut ett barn i en tvist med skolan (OSL 23:2 st.3, 5:2).
-    "KLAGOMAL": ("avsändare och mottagare i klagomål till huvudmannen", "OSL 23:2 st.3"),
+    "KLAGOMAL": ("avsändare och mottagare i klagomål till huvudman", "OSL 23:2 st.3"),
     "KLAGOMAL_SKOLA": ("avsändare och mottagare i klagomål till skolan", "OSL 23:2 st.3"),
 }
 UTDRAG_EGNA = "uppgifter som är dolda i diariet"
@@ -2835,16 +2835,16 @@ NOTIS_TEXT = {
     "eht_komplettering_nej": "Anmälaren har inget mer att lägga till i anmälan.",
     "eht_uppfoljning_svar": "Anmälaren har följt upp: svaret står i steget Följ upp.",
     "eht_larm": "Elevhälsan larmar om ett allvarligt elevärende. Läs i ärendet.",
-    "huvudman_krankning": "Rektorn har anmält en kränkning till huvudmannen.",
-    "eht_huvudman_anmald": "Rektorn har anmält kränkningen i ditt ärende till huvudmannen.",
-    "eht_klar_att_avsluta": "Rektorn har anmält kränkningen till huvudmannen. Alla uppgifter är gjorda: avsluta ärendet.",
+    "huvudman_krankning": "Rektorn har anmält en kränkning till huvudman.",
+    "eht_huvudman_anmald": "Rektorn har anmält kränkningen i ditt ärende till huvudman.",
+    "eht_klar_att_avsluta": "Rektorn har anmält kränkningen till huvudman. Alla uppgifter är gjorda: avsluta ärendet.",
     "huvudman_franvaro": "Rektorn har anmält att en utredning av en elevs frånvaro har börjat.",
     "huvudman_larm": "Elevhälsan larmar om ett allvarligt elevärende.",
     # Styrelsens uppföljning (huvudman_ansvar.py, 2026-11-15).
-    "huvudman_begaran": "Huvudmannen begär en redovisning. Svara i uppgiften.",
+    "huvudman_begaran": "Huvudman begär en redovisning. Svara i uppgiften.",
     "huvudman_svar": "Rektorn har svarat på din begäran. Läs svaret och skriv din bedömning.",
-    "huvudman_bedomning": "Huvudmannen har skrivit sin bedömning av ärendet. Den finns bland handlingarna.",
-    "klagomal_nytt": "Ett klagomål till huvudmannen har kommit in.",
+    "huvudman_bedomning": "Huvudman har skrivit sin bedömning av ärendet. Den finns bland handlingarna.",
+    "klagomal_nytt": "Ett klagomål till huvudman har kommit in.",
     "huvudman_incident": "En personuppgiftsincident har registrerats. Se 72-timmarsgränsen på din startsida.",
     "klagomal_yttrande": "Rektorns yttrande i ett klagomål har kommit in. Ta fram underlaget till styrelsen.",
     "klagomal_atgardad": "Rektorn har återrapporterat åtgärden i ett klagomål. Bedöm om bristen är åtgärdad.",
@@ -4457,7 +4457,7 @@ def arende_andra(conn, arende_id, rubrik=None, aktor=("SYSTEM", None), typ=None,
         klagomal.oppna(conn, arende_id, aktor=aktor)  # processen finns direkt, inte först när någon öppnar sidan
         if fanns:
             # Processen fanns från förut (typen byttes fram och tillbaka): styrelsen får veta det igen (K10, F1).
-            klagomal.till_styrelsen(conn, arende_id, "klagomal_nytt", "Ett klagomål till huvudmannen har kommit in")
+            klagomal.till_styrelsen(conn, arende_id, "klagomal_nytt", "Ett klagomål till huvudman har kommit in")
     if nya.get("typ") == "KLAGOMAL_SKOLA":
         with conn:
             _klagomal_till_skolan(conn, arende_id, stockholm_now(), aktor)
@@ -4817,11 +4817,18 @@ def deltagar_lista(conn, arende_id):
         "WHERE d.arende_id = ? ORDER BY d.id", (arende_id,))]
 
 
+_HUVUDMANNEN = re.compile(r"\b([Hh])uvudmannen(s?)\b")
+
+
+def huvudman_ord(text):
+    """Det heter huvudman, inte huvudmannen (användaren 2026-11-18: "it should say huvudman everywhere"). Text som
+    sparades före i dag (stegens namn, notiser) skrivs inte om: ordet byts när texten visas."""
+    return _HUVUDMANNEN.sub(lambda m: m.group(1) + "uvudman" + m.group(2), text) if text else text
+
+
 def uppgift_text(text):
-    """Stegets namn som det visas. Steg sparade före 2026-11-18 heter "Anmäl till huvudmannen"; användaren 2026-11-18:
-    "It should be 'Anmäl till huvudman'". Det sparade skrivs inte om, namnet byts när det visas."""
-    t = text or ""
-    return "Anmäl till huvudman" + t[len("Anmäl till huvudmannen"):] if t.startswith("Anmäl till huvudmannen") else text
+    """Stegets namn som det visas (huvudman_ord)."""
+    return huvudman_ord(text)
 
 
 def uppgift_lista(conn, arende_id):

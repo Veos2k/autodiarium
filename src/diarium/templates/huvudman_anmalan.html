@@ -48,8 +48,8 @@ arbetsgivare. Elevernas namn visas aldrig. Det loggas att du såg namnet, och va
 {# Styrelsens uppföljning (docs/plan/2026-11-15_huvudmannens_ansvar.md): begära en redovisning, läsa svaret utan namn och
    skriva sin bedömning. Allt blir handlingar i ärendet. #}
 <section class="kort" aria-labelledby="uppfoljning-rubrik" id="uppfoljning">
-<h2 id="uppfoljning-rubrik"><span class="del-ikon">{{ ikon("klubba") }}</span>Huvudmannens uppföljning</h2>
-<p class="ledtext">Huvudmannen ska se till att skolan utreder och gör det som behövs (skollagen {{ "6 kap. 10 a §, " if r.sort == "KRANKNING" else "7 kap. 19 a §, " if r.sort == "FRANVARO" else "" }}4 kap. 7 §).
+<h2 id="uppfoljning-rubrik"><span class="del-ikon">{{ ikon("klubba") }}</span>Huvudmans uppföljning</h2>
+<p class="ledtext">Huvudman ska se till att skolan utreder och gör det som behövs (skollagen {{ "6 kap. 10 a §, " if r.sort == "KRANKNING" else "7 kap. 19 a §, " if r.sort == "FRANVARO" else "" }}4 kap. 7 §).
 Här begär du en redovisning av rektorn, läser svaret och skriver din bedömning. Det du skriver sparas som en handling i
 ärendet. Skriv aliaset, till exempel Elev 17, om du menar en person. Rektorn ser personens namn.</p>
 {% if not styrelsen %}<p class="notis" id="for-in-styrelsen">Du för in styrelsens beslut. Skriv som styrelsen beslutade. Skriver du
@@ -86,7 +86,7 @@ ett namn, ser styrelsen aliaset i stället. Handlingen visar att du förde in de
 {% endif %}
 {% if upp.kan_bedoma %}
 <form id="huvudman-bedomning" hx-post="/api/huvudman/{{ r.id }}/bedomning" hx-disabled-elt="find button">
-<h3>Skriv huvudmannens bedömning</h3>
+<h3>Skriv huvudmans bedömning</h3>
 <fieldset><legend>Räcker det skolan har gjort?</legend>
 {% for k, t in bedomningar.items() %}<label><input type="radio" name="bedomning" value="{{ k }}" required> {{ t }}</label>{% endfor %}
 </fieldset>

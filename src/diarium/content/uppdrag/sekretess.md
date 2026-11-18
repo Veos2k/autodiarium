@@ -46,7 +46,7 @@ känsliga uppgifter en gång till och lägger till det som saknas.
 | En anställds hälsa, sjukskrivning, rehabilitering, omplacering, pension | OSL 39:2 | läkarintyg för en lärare |
 | Personalsocial verksamhet: företagshälsovård, personalkonsulent | OSL 39:1 | samtal med företagshälsovården |
 | Personalens adress eller telefon när det finns risk för våld eller allvarligt men | OSL 39:3 | en lärare som hotats |
-| Huvudmannens affärsförhållanden, när ett avslöjande kan skada huvudmannen: pågående upphandling, förhandling, kalkyler | OSL 19:1 | anbud i en pågående upphandling |
+| Huvudmans affärsförhållanden, när ett avslöjande kan skada huvudman: pågående upphandling, förhandling, kalkyler | OSL 19:1 | anbud i en pågående upphandling |
 
 Välj alltid den mest precisa raden. OSL 23:1 gäller bara förskolan och OSL 23:3 bara fritidshemmet, aldrig
 grundskolan. OSL 25:1 gäller bara skolsköterska och skolläkare. Ett läkarintyg som en vårdnadshavare skickar till

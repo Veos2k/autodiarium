@@ -10,6 +10,7 @@
 - Rader går att ta bort och lägga till; självkontrollen visas inte; Utökad utredning i ett gjort steg är inte tom.
 
 Allt via HTTP (AGENTS.md T1), med fel roll (T3), avgränsat till sin del av sidan (T4)."""
+# Ändrat medvetet (2026-11-18, användaren: "it should say huvudman everywhere"): testerna läser "huvudman" i stället för "huvudmannen".
 import json
 import os
 import sys
@@ -74,9 +75,9 @@ def test_rektorn_anmaler_med_ett_klick_och_mejlet_har_bara_lanken(env, mejl):
     assert "huvudman" not in idag.select_one("#fas-samla").get_text().lower()
     mejl.clear()
     r = client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client))
-    assert r.status_code == 200 and "Huvudmannen har fått ett mejl" in r.json()["text"]
+    assert r.status_code == 200 and "Huvudman har fått ett mejl" in r.json()["text"]
     till, amne, text, avs = next(m for m in mejl if m[0] == "huvudman@kommunen.se")
-    assert amne == "En kränkning har anmälts till huvudmannen" and avs == "Anmälan till huvudmannen"
+    assert amne == "En kränkning har anmälts till huvudman" and avs == "Anmälan till huvudman"
     rid = rader(db, "SELECT id FROM huvudman_anmalan WHERE arende_id = ?", (aid,))
     assert f"/huvudman/{rid}" in text
     for hemligt in ("Vera", "Vaskadotter", INFORMERA["vad"][:20], rader(db, "SELECT arende_nr FROM arende WHERE id = ?", (aid,))):
@@ -97,7 +98,7 @@ def test_huvudmannen_ser_bara_anmalan_och_lage(env, mejl):
     # Ändrat medvetet (S4, docs/plan/2026-11-13_sex_beslut.md): andra sidor förklarar i stället för att tyst skicka vidare.
     for vag in (f"/eht/arenden/{aid}", "/sok", "/eht", "/installningar"):
         r = client.get(vag, follow_redirects=False, headers={"accept": "text/html"})
-        assert r.status_code == 403 and "Huvudmannen arbetar på sin egen sida" in r.text and 'href="/"' in r.text, vag
+        assert r.status_code == 403 and "Huvudman arbetar på sin egen sida" in r.text and 'href="/"' in r.text, vag
     assert client.post("/api/arenden", data={"typ": "ELEVHALSA", "rubrik": "Elevärende, åk 7", "larm": "Annat allvarligt"},
                        headers=cid(client)).status_code == 403
     lista = html(client, "/huvudman")
@@ -107,12 +108,12 @@ def test_huvudmannen_ser_bara_anmalan_och_lage(env, mejl):
     text = s.select_one("#huvudman-anmalan").get_text()
     assert "Har utredningen börjat?" in text and "Utred vad som har hänt" in s.select_one("#huvudman-steg").get_text()
     for namn in ("Vera", "Vaskadotter", "Max"):
-        assert namn not in s.select_one("main").get_text(), "inga namn för huvudmannen"
+        assert namn not in s.select_one("main").get_text(), "inga namn för huvudman"
     assert client.post(f"/api/huvudman/{rid}/last", headers=cid(client)).status_code == 204
     assert html(client, f"/huvudman/{rid}").select_one("#huvudman-last")
     # Rektorn ser att huvudmannen har läst.
     logga_in(client, "BESLUTSFATTARE")
-    assert "Huvudmannen läste anmälan" in html(client, f"/eht/arenden/{aid}").select_one("#huvudman-gjord").get_text()
+    assert "Huvudman läste anmälan" in html(client, f"/eht/arenden/{aid}").select_one("#huvudman-gjord").get_text()
     # Fel roll: rektorn kan inte läsa huvudmannens sida eller kvittera.
     assert client.get("/huvudman", follow_redirects=False).status_code in (303, 403)
     assert client.post(f"/api/huvudman/{rid}/last", headers=cid(client)).status_code == 403
@@ -161,7 +162,7 @@ def test_larm_valjs_vid_registreringen_och_syns_som_symbol(env, mejl):
     s = html(client, f"/eht/arenden/{aid}")
     m = s.select_one("#huvudman-ruta #larm-markering")
     assert m and m.select_one(".eht-larm-symbol") and "Risk för elevens liv eller hälsa" in m.get_text()
-    assert "Huvudmannen har inte läst larmet än" in m.get_text()
+    assert "Huvudman har inte läst larmet än" in m.get_text()
     assert not s.select_one("details#larm") and not s.select_one('form[hx-post$="/larm"]')
     assert client.post(f"/api/eht/arenden/{aid}/larm", data={"skal": "Annat allvarligt"}, headers=cid(client)).status_code == 404
     som_huvudmannen(client)

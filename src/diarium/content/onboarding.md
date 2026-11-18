@@ -48,7 +48,7 @@ Alla som arbetar med systemet ska ha tillräcklig AI-kunnighet ([artikel 4 AI-f�
 7. **Vad gör du om du misstänker att ett barn far illa?** Anmäler själv genast till socialnämnden. Du väntar inte på diariet.
 8. **Gäller offentlighetsprincipen handlingar från 2026?** Nej, bara handlingar som kom in eller upprättades från 2027-01-01.
 9. **Vad ändras 2029-01-01 för oss?** Vi är en stor huvudman, så då gäller fulla regler: registrering, skyndsam handläggning, arkivlagen med kommunen som arkivmyndighet och gallring bara efter arkivmyndighetens beslut.
-10. **Får huvudmannen ta reda på vem som har tipsat en journalist?** Nej. Det är förbjudet att efterforska meddelare.
+10. **Får huvudman ta reda på vem som har tipsat en journalist?** Nej. Det är förbjudet att efterforska meddelare.
 
 ## Vem du frågar
 - Om systemet och inloggning: systemadminen.

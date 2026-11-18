@@ -2,7 +2,7 @@ id: beskrivning_delgivning
 kategori: beskrivning
 taggar: ["beskrivning"]
 variabler: ["avsandare", "amne"]
-nar_anvands: Handling som har delgetts huvudmannen av domstol eller myndighet.
+nar_anvands: Handling som har delgetts huvudman av domstol eller myndighet.
 ---
 
 # Beskrivning: Delgivning

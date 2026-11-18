@@ -95,10 +95,10 @@
 
 {% set kr = s_.kr %}
 <details class="kort fallbar stat-del styr-del amne-krankning" id="st-krankning" open>
-<summary><span class="del-ikon">{{ ikon("skold") }}</span><span class="sum-rubrik">Kränkande behandling</span><span class="kort-om"><strong class="stat-del-tal">{{ a.kr_anm }}</strong> anmälda till huvudmannen · {{ jmf(a.kr_anm, b.kr_anm, x.kr_anm) }}</span></summary>
-<p class="tom-text">Rektorn anmäler till huvudmannen när en elev kan ha blivit kränkt (skollagen 6 kap. 10 §). Huvudmannen ska se till att det utreds och att det som behövs görs (6 kap. 10 a §).</p>
+<summary><span class="del-ikon">{{ ikon("skold") }}</span><span class="sum-rubrik">Kränkande behandling</span><span class="kort-om"><strong class="stat-del-tal">{{ a.kr_anm }}</strong> anmälda till huvudman · {{ jmf(a.kr_anm, b.kr_anm, x.kr_anm) }}</span></summary>
+<p class="tom-text">Rektorn anmäler till huvudman när en elev kan ha blivit kränkt (skollagen 6 kap. 10 §). Huvudman ska se till att det utreds och att det som behövs görs (6 kap. 10 a §).</p>
 <div class="diagram">{{ d_kr | safe }}</div>
-{{ fakta("krankning-fakta", [("Anmälda till huvudmannen", kr.anm), ("Nya ärenden", kr.nya), ("Öppna just nu", kr.oppna), ("Dagar till avslutat (median)", kr.tid_median), ("Elever som är utsatta i fler än ett ärende", kr.flera)], "Kränkande behandling") }}
+{{ fakta("krankning-fakta", [("Anmälda till huvudman", kr.anm), ("Nya ärenden", kr.nya), ("Öppna just nu", kr.oppna), ("Dagar till avslutat (median)", kr.tid_median), ("Elever som är utsatta i fler än ett ärende", kr.flera)], "Kränkande behandling") }}
 <h3 class="stat-underrubrik">Klart inom tidsfristen</h3>
 {{ tidtabell("krankning-tid", g.krankning) }}
 {% if kr.platser or kr.former %}
@@ -111,19 +111,19 @@
 
 {% set kl = s_.kl %}
 <details class="kort fallbar stat-del styr-del amne-klagomal" id="st-klagomal" open>
-<summary><span class="del-ikon">{{ ikon("brev") }}</span><span class="sum-rubrik">Klagomål</span><span class="kort-om"><strong class="stat-del-tal">{{ a.kl_h }}</strong> till huvudmannen · {{ a.kl_s }} till skolan · {{ jmf(a.kl_h, b.kl_h, x.kl_h) }}</span></summary>
-<p class="tom-text">Klagomål till huvudmannen hanterar styrelsen. Klagomål till skolan hanterar rektorn enligt huvudmannens rutin. Styrelsen ser bara antalet och vad de gäller (skollagen 4 kap. 7–8 §§).</p>
+<summary><span class="del-ikon">{{ ikon("brev") }}</span><span class="sum-rubrik">Klagomål</span><span class="kort-om"><strong class="stat-del-tal">{{ a.kl_h }}</strong> till huvudman · {{ a.kl_s }} till skolan · {{ jmf(a.kl_h, b.kl_h, x.kl_h) }}</span></summary>
+<p class="tom-text">Klagomål till huvudman hanterar styrelsen. Klagomål till skolan hanterar rektorn enligt huvudmans rutin. Styrelsen ser bara antalet och vad de gäller (skollagen 4 kap. 7–8 §§).</p>
 <div class="diagram">{{ d_kl | safe }}</div>
-{{ fakta("klagomal-fakta", [("Till huvudmannen", kl.antal), ("Har fått ett kvitto", kl.kvitterade), ("Dagar till kvitto (median)", kl.kvitto_dagar), ("Har ett beslut", kl.beslutade), ("Dagar till beslut (median)", kl.beslut_dagar), ("Klaganden har fått besked", kl.besked), ("Öppna hos huvudmannen just nu", kl.oppna), ("Äldsta öppna, dagar", kl.aldst_dagar), ("Till skolan", kl.skola), ("Till skolan, avslutade", kl.skola_avslutade)], "Klagomål") }}
+{{ fakta("klagomal-fakta", [("Till huvudman", kl.antal), ("Har fått ett kvitto", kl.kvitterade), ("Dagar till kvitto (median)", kl.kvitto_dagar), ("Har ett beslut", kl.beslutade), ("Dagar till beslut (median)", kl.beslut_dagar), ("Klaganden har fått besked", kl.besked), ("Öppna hos huvudman just nu", kl.oppna), ("Äldsta öppna, dagar", kl.aldst_dagar), ("Till skolan", kl.skola), ("Till skolan, avslutade", kl.skola_avslutade)], "Klagomål") }}
 <div class="eht-stat-par">
 <div><h3 class="stat-underrubrik">Vad klagomålen gäller</h3>
 {% if kl.antal or kl.skola %}<div class="tabellram"><table class="tabell eht-stat-tabell" id="klagomal-omrade"><caption class="visually-hidden">Vad klagomålen gäller</caption>
-<thead><tr><th scope="col">Område</th><th scope="col">Till huvudmannen</th><th scope="col">Till skolan</th></tr></thead>
+<thead><tr><th scope="col">Område</th><th scope="col">Till huvudman</th><th scope="col">Till skolan</th></tr></thead>
 <tbody>{% for n, h, sk in kl.omraden if h or sk %}<tr><th scope="row">{{ n }}</th><td>{{ h }}</td><td>{{ sk }}</td></tr>{% endfor %}</tbody></table></div>
 {% else %}<p class="tom-text">Inga klagomål under perioden.</p>{% endif %}</div>
-<div><h3 class="stat-underrubrik">Beslut om klagomålen till huvudmannen</h3><div class="diagram diagram-ring">{{ d_utfall | safe }}</div></div>
+<div><h3 class="stat-underrubrik">Beslut om klagomålen till huvudman</h3><div class="diagram diagram-ring">{{ d_utfall | safe }}</div></div>
 </div>
-<h3 class="stat-underrubrik">Hur klagomålen till huvudmannen kom in</h3>
+<h3 class="stat-underrubrik">Hur klagomålen till huvudman kom in</h3>
 {{ antal("klagomal-kanal", "Hur klagomålen kom in", "Hur", kl.kanaler | selectattr(1) | list) }}
 <h3 class="stat-underrubrik">Klart inom tidsfristen</h3>
 {{ tidtabell("klagomal-tid", g.klagomal) }}
@@ -131,7 +131,7 @@
 
 <details class="kort fallbar stat-del styr-del amne-franvaro" id="st-franvaro">
 <summary><span class="del-ikon">{{ ikon("ringklocka") }}</span><span class="sum-rubrik">Frånvaro och larm</span><span class="kort-om"><strong class="stat-del-tal">{{ a.fr + a.larm }}</strong> anmälningar · {{ jmf(a.fr + a.larm, b.fr + b.larm, x.fr + x.larm) }}</span></summary>
-<p class="tom-text">Rektorn anmäler till huvudmannen när en elevs frånvaro utreds (skollagen 7 kap. 19 a §), och larmar om något allvarligt i ett elevärende.</p>
+<p class="tom-text">Rektorn anmäler till huvudman när en elevs frånvaro utreds (skollagen 7 kap. 19 a §), och larmar om något allvarligt i ett elevärende.</p>
 <div class="diagram">{{ d_fr | safe }}</div>
 {{ fakta("franvaro-fakta", [("Anmäld frånvaro", a.fr), ("Larm", a.larm)], "Frånvaro och larm") }}
 </details>
@@ -148,7 +148,7 @@
 
 <details class="kort fallbar stat-del styr-del amne-incident" id="st-incident">
 <summary><span class="del-ikon">{{ ikon("las") }}</span><span class="sum-rubrik">Personuppgiftsincidenter</span><span class="kort-om"><strong class="stat-del-tal">{{ a.inc }}</strong> registrerade · {{ jmf(a.inc, b.inc, x.inc) }}</span></summary>
-<p class="tom-text">Huvudmannen är personuppgiftsansvarig. En incident anmäls till IMY inom 72 timmar, eller så skrivs det varför det inte behövs (dataskyddsförordningen artikel 33).</p>
+<p class="tom-text">Huvudman är personuppgiftsansvarig. En incident anmäls till IMY inom 72 timmar, eller så skrivs det varför det inte behövs (dataskyddsförordningen artikel 33).</p>
 <div class="diagram">{{ d_inc | safe }}</div>
 <h3 class="stat-underrubrik">Klart inom tidsfristen</h3>
 {{ tidtabell("incident-tid", g.incident) }}

@@ -1,4 +1,5 @@
 """Fel som hittades i genomgången 2026-11-15 (användaren: gå igenom alla nya flöden som varje roll, och rätta felen)."""
+# Ändrat medvetet (2026-11-18, användaren: "it should say huvudman everywhere"): testerna läser "huvudman" i stället för "huvudmannen".
 from pathlib import Path
 
 from bs4 import BeautifulSoup
@@ -59,7 +60,7 @@ def test_racker_inte_i_ett_avslutat_arende_oppnar_det_igen(env, klagomal_ai):
     # Rektorn ser uppgiften i Väntar på dig.
     byt(client, "BESLUTSFATTARE")
     att = html(client, "/").find(id="att-gora").get_text(" ", strip=True)
-    assert f"Uppgift i ärende {_nr(db, aid)}: Svara huvudmannen: åtgärda och återrapportera" in att, att
+    assert f"Uppgift i ärende {_nr(db, aid)}: Svara huvudman: åtgärda och återrapportera" in att, att
 
 
 def test_racker_i_ett_avslutat_arende_oppnar_det_inte(env, klagomal_ai):
@@ -209,9 +210,9 @@ def test_fel_roll_far_en_hel_mening():
     """C11: "Det här gör registratorn och systemadministratören och huvudmannen"."""
     from diarium.api import behorighet_text
     t = behorighet_text({"roll": "BESLUTSFATTARE"}, ("ADMIN", "HUVUDMAN"))
-    assert t.startswith("Det här gör registratorn, systemadministratören och huvudmannen."), t
+    assert t.startswith("Det här gör registratorn, systemadministratören och huvudman."), t
     t = behorighet_text({"roll": "BESLUTSFATTARE"}, ("HUVUDMAN", "ADMIN", "SYSADMIN"))
-    assert t.startswith("Det här gör huvudmannen, registratorn och systemadministratören."), t
+    assert t.startswith("Det här gör huvudman, registratorn och systemadministratören."), t
 
 
 

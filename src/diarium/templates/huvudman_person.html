@@ -12,13 +12,13 @@
 Vem personen är står inte här. Behöver du veta mer: öppna anmälan i ärendet och begär en redovisning av rektorn.</p>
 {% if rader %}
 <table class="kortlista staplad" id="person-arenden" aria-labelledby="person-rubrik">
-<thead><tr><th scope="col">Ärende</th><th scope="col">Sort</th><th scope="col">Personens del</th><th scope="col">Inkom</th><th scope="col">Läge</th><th scope="col">Till huvudmannen</th></tr></thead>
+<thead><tr><th scope="col">Ärende</th><th scope="col">Sort</th><th scope="col">Personens del</th><th scope="col">Inkom</th><th scope="col">Läge</th><th scope="col">Till huvudman</th></tr></thead>
 <tbody>
 {% for r in rader %}
 <tr><td class="s-namn nowrap">{% if r.lank %}<a href="{{ r.lank }}">{{ r.arende_nr }}</a>{% else %}{{ r.arende_nr }}{% endif %}</td>
     <td data-etikett="Sort">{{ r.typ }}</td><td data-etikett="Personens del">{{ r.del or "–" }}</td><td data-etikett="Inkom" class="nowrap">{{ r.inkom | dag }}</td>
     <td data-etikett="Läge">{% if r.oppet %}Pågår{% else %}Avslutat {{ r.avslutad | dag }}{% endif %}</td>
-    <td data-etikett="Till huvudmannen">{% for h in r.anmalningar %}<a href="/huvudman/{{ h.id }}">{{ "Larm" if h.larm else "Anmälan" }}</a>{{ ", " if not loop.last }}{% else %}–{% endfor %}</td></tr>
+    <td data-etikett="Till huvudman">{% for h in r.anmalningar %}<a href="/huvudman/{{ h.id }}">{{ "Larm" if h.larm else "Anmälan" }}</a>{{ ", " if not loop.last }}{% else %}–{% endfor %}</td></tr>
 {% endfor %}
 </tbody>
 </table>

@@ -298,7 +298,7 @@ KODER.update(ARENDE_TYPER)
 KODER.update(BEGARAN_TYPER)
 jinja_env.globals["arende_typer"] = ARENDE_TYPER
 # Två sorters klagomål och vad de gäller (K7–K11, docs/plan/2026-11-16_styrelsens_sidor.md).
-from .service import KLAGOMAL_TYPER, OMRADEN  # noqa: E402
+from .service import KLAGOMAL_TYPER, OMRADEN, huvudman_ord  # noqa: E402
 jinja_env.globals["klagomal_typer"] = KLAGOMAL_TYPER
 jinja_env.globals["klagomal_omraden"] = OMRADEN
 
@@ -559,7 +559,7 @@ jinja_env.globals["sakerhet_text"] = _SAKERHET_TEXT
 # Rollens namn i listor med användare (användaren 2026-10-23). api.ROLLNAMN har samma ord, men api importerar ui,
 # så en import hit skulle bli cirkulär: därför en egen dict här. Håll dem lika.
 ROLL_TEXT = {"SYSADMIN": "systemadmin", "ADMIN": "registrator", "BESLUTSFATTARE": "beslutsfattare",
-             "REVISOR": "revisor", "EHT": "elevhälsoteamet", "HUVUDMAN": "huvudmannen"}
+             "REVISOR": "revisor", "EHT": "elevhälsoteamet", "HUVUDMAN": "huvudman"}
 
 
 def roll_text(roll):
@@ -1975,7 +1975,7 @@ def register_ui_routes(app):
             vantar_grupper = {}
             for v in vantar:
                 v["kvar"] = _dag_kvar(v["tidsmal_at"])
-                v["sort"], v["sort_text"], v["titel"], v["forklaring"] = _uppgift_rad(v["text"], v["mall"])
+                v["sort"], v["sort_text"], v["titel"], v["forklaring"] = _uppgift_rad(huvudman_ord(v["text"]), v["mall"])
                 g = vantar_grupper.setdefault(v["arende_id"], {
                     "id": v["arende_id"], "arende_nr": v["arende_nr"], "rubrik": v["rubrik"], "typ": v["typ"],
                     "alla": v["alla"], "klara": v["klara"], "uppgifter": [], "elever": []})
@@ -2288,7 +2288,7 @@ def register_ui_routes(app):
                 u["rektorns"] = bara_rektorn(u["mall"], user)
                 u["kvar"] = None if u["klar_at"] else _dag_kvar(u["tidsmal_at"])
                 d = json.loads(u["data"]) if u.get("data") else {}
-                u["resultat"], u["ai_utkast"] = d.get("resultat"), d.get("utkast_av") == "AI"
+                u["resultat"], u["ai_utkast"] = huvudman_ord(d.get("resultat")), d.get("utkast_av") == "AI"
             # Anmälarens svar kom efter att steget gjordes (användaren 2026-11-03): steget står kvar som gjort, och
             # människan ser över det.
             from .eht_komplettera import nytt_underlag as _nytt_underlag

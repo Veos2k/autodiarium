@@ -4,6 +4,7 @@ Styrelsen (rollen HUVUDMAN) begär en redovisning av rektorn, läser svaret utan
 handlingar i ärendet. Via HTTP (AGENTS.md T1), med rollerna som inte får (T3), och med kontroll att namnen inte står på
 styrelsens sidor (T4). AI-stödet är falskt (conftest klagomal_ai): det hittar inget mer att ta bort.
 """
+# Ändrat medvetet (2026-11-18, användaren: "it should say huvudman everywhere"): testerna läser "huvudman" i stället för "huvudmannen".
 import json
 import os
 import sqlite3
@@ -64,7 +65,7 @@ def test_styrelsen_begar_redovisning_och_rektorn_svarar(env, klagomal_ai):
     assert r.status_code == 200, r.text[:300]
     assert "rektorn" in r.json()["text"].lower()
     # Begäran är en handling i ärendet, och en uppgift för rektorn med datumet.
-    assert "Huvudmannens begäran om redovisning" in handlingar(db, aid)
+    assert "Huvudmans begäran om redovisning" in handlingar(db, aid)
     uid = uppgift(db, aid, "SVAR_HUVUDMAN")
     assert rader(db, "SELECT tidsmal_at FROM arende_uppgift WHERE id = ?", (uid,))[:10] == SENAST
     # Styrelsens sida visar texten som styrelsen skrev den (aliaset), och inga namn.
@@ -74,7 +75,7 @@ def test_styrelsen_begar_redovisning_och_rektorn_svarar(env, klagomal_ai):
     assert ELEV not in s.get_text() and "Vaskadotter" not in s.get_text()
     # Rektorn: uppgiften står i Väntar på dig, och i uppgiften står styrelsens fråga med namnet (H9), inte aliaset.
     byt(client, "BESLUTSFATTARE")
-    assert "Svara huvudmannen" in html(client, "/").find(id="att-gora").get_text()
+    assert "Svara huvudman" in html(client, "/").find(id="att-gora").get_text()
     fraga = html(client, f"/eht/arenden/{aid}/uppgifter/{uid}").select_one("#huvudmannens-fraga").get_text(" ", strip=True)
     assert f"Hur mår {ELEV} nu?" in fraga and "Elev A" not in fraga
     # Ärendet går inte att avsluta förrän rektorn har svarat (R4).
@@ -83,7 +84,7 @@ def test_styrelsen_begar_redovisning_och_rektorn_svarar(env, klagomal_ai):
     r = skicka(client, aid, uid, {"svar": f"Vi har pratat med {ELEV} och vårdnadshavarna. Det har slutat.",
                                   "atgarder": "Mer vuxennärvaro på rasterna. Uppföljning om två veckor."})
     assert r.status_code == 200, r.text[:300]
-    assert "Redovisning till huvudmannen" in handlingar(db, aid)
+    assert "Redovisning till huvudman" in handlingar(db, aid)
     # Styrelsen läser svaret tvättat: namnet är aliaset. Första gången kan texten vänta på kontrollen.
     byt(client, "HUVUDMAN")
     html(client, f"/huvudman/{rid}")
@@ -107,14 +108,14 @@ def test_bedomningen_ar_en_handling_och_raecker_inte_ger_ny_begaran(env, klagoma
     r = bedom(client, rid, bedomning="RACKER_INTE", text="Åtgärderna räcker inte. Elev A behöver stöd.", senast=SENAST,
               beslutsform="SAMMANTRADE", protokoll="2026-11-20 § 7")
     assert r.status_code == 200, r.text[:300]
-    assert "Huvudmannens bedömning" in handlingar(db, aid)
+    assert "Huvudmans bedömning" in handlingar(db, aid)
     # Räcker inte: rektorn får en ny uppgift att åtgärda och återrapportera.
     uid = uppgift(db, aid, "SVAR_HUVUDMAN")
     assert uid
     # Handlingen har ärendets sekretess (elevärende: OSL 23 kap. 2 §) och namnet i stället för aliaset (H9).
     c = sqlite3.connect(db)
     hid, sek = c.execute("SELECT id, sekretess_lagrum FROM handling WHERE arende_id = ? AND beskrivning = "
-                         "'Huvudmannens bedömning'", (aid,)).fetchone()
+                         "'Huvudmans bedömning'", (aid,)).fetchone()
     c.close()
     assert sek and "23" in sek, sek
     s = html(client, f"/huvudman/{rid}")
@@ -150,7 +151,7 @@ def test_bedomning_efter_att_arendet_ar_avslutat(env, klagomal_ai):
     assert begar(client, rid).status_code == 409  # ingen uppgift i ett avslutat ärende
     r = bedom(client, rid, bedomning="RACKER", beslutsform="SAMMANTRADE", protokoll="2026-11-20 § 3")
     assert r.status_code == 200, r.text[:300]
-    assert "Huvudmannens bedömning" in handlingar(db, aid)
+    assert "Huvudmans bedömning" in handlingar(db, aid)
     assert "skriv din bedömning" not in html(client, "/huvudman").find(id="att-gora").get_text(" ", strip=True).lower()
 
 
@@ -284,7 +285,7 @@ def test_styrelsen_far_veta_om_en_personuppgiftsincident(env):
     byt(client, "HUVUDMAN")
     s = html(client, "/huvudman")
     inc = s.select_one("#incidenter")
-    assert inc, "incidenterna står på huvudmannens sida"
+    assert inc, "incidenterna står på huvudmans sida"
     t = inc.get_text(" ", strip=True)
     assert rader(db, "SELECT arende_nr FROM arende WHERE id = ?", (aid,)) in t
     assert "timmar kvar" in t and "Inte gjort" in t

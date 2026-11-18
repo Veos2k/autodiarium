@@ -9,7 +9,7 @@ nar_anvands: Intern notis när en handling kan gälla hot. Aldrig namn eller det
 
 Handlingen kan innehålla ett hot mot personal, barn eller elever.
 
-Bedöm om polis ska kontaktas och om skyddsåtgärder behövs. Följ huvudmannens rutin för hot och våld.
+Bedöm om polis ska kontaktas och om skyddsåtgärder behövs. Följ huvudmans rutin för hot och våld.
 
 Öppna handlingen: {{lank}}
 Enhet: {{enhet}}

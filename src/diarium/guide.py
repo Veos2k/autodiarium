@@ -224,7 +224,8 @@ def att_gora(conn, user, now=None):
                 huvudman.append(u["id"])  # en rad: "N kränkningar att anmäla till huvudmannen", nedan
                 huvudman_typer.add(u["typ"])
                 continue
-            ut.append(("eht", f"Uppgift i ärende {u['arende_nr']}: {u['text']}",
+            from .service import huvudman_ord
+            ut.append(("eht", f"Uppgift i ärende {u['arende_nr']}: {huvudman_ord(u['text'])}",
                        f"/eht/arenden/{u['arende_id']}/uppgifter/{u['id']}" if u["mall"]
                        else f"/eht/arenden/{u['arende_id']}#eht-uppgifter", tid, prio, f"u{u['id']}"))
             continue

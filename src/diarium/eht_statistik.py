@@ -15,7 +15,7 @@ from statistics import median
 from .eht_mallar import SORT
 
 # Lagkraven, i den ordning de kommer i ett ärende. (sort i eht_mallar.SORT, text på sidan)
-LAGKRAV = [("informera", "Dokumentera vad som hände"), ("anmala", "Anmäla till huvudmannen"),
+LAGKRAV = [("informera", "Dokumentera vad som hände"), ("anmala", "Anmäla till huvudman"),
            ("utreda", "Utreda"), ("besluta", "Besluta åtgärder"), ("folja", "Följa upp"), ("svara", "Bekräfta och svara")]
 
 

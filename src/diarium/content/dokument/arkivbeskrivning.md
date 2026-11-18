@@ -1,7 +1,7 @@
 id: arkivbeskrivning
 kategori: dokument
 variabler: ["huvudman", "organisationsnummer", "kommun", "skolenheter", "system", "organisationshistorik", "arkivets_plats", "kontaktperson"]
-nar_anvands: En översikt över huvudmannens arkiv: innehåll, ordning, förvaring och hur man tar del av det.
+nar_anvands: En översikt över huvudmans arkiv: innehåll, ordning, förvaring och hur man tar del av det.
 ---
 
 # Arkivbeskrivning
@@ -9,7 +9,7 @@ nar_anvands: En översikt över huvudmannens arkiv: innehåll, ordning, förvari
 ## Syfte
 Beskrivningen ger en översikt över vilka slags handlingar arkivet innehåller och hur det är ordnat. Kravet finns i arkivlagen 6 § 2 och gäller oss från 2029. Beskrivningen är ändå nyttig redan från 2027, när offentlighetsprincipen börjar gälla hos oss.
 
-## Huvudmannen och verksamheten
+## Huvudman och verksamheten
 {{huvudman}}, organisationsnummer {{organisationsnummer}}, bedriver förskola och skola i {{kommun}}. Verksamheten består av: {{skolenheter}}.
 
 ## Verksamhetens historia

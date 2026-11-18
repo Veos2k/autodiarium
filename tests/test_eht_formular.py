@@ -3,6 +3,7 @@
 Allt via HTTP som en människa gör (AGENTS.md T1); varje väg prövas också med fel roll (T3). Läget nås genom sidorna:
 ärendet skapas i EHT-portalen och mallens uppgifter kommer av sig själva.
 """
+# Ändrat medvetet (2026-11-18, användaren: "it should say huvudman everywhere"): testerna läser "huvudman" i stället för "huvudmannen".
 import asyncio
 import json
 import os
@@ -118,10 +119,10 @@ def test_anmalan_till_huvudmannen_ar_rektorns_och_ifylld(env):
     assert rader(db, "SELECT klar_at FROM arende_uppgift WHERE id = ?", (uid,)) and d["handling_id"]
     assert d["varden"]["allvar"] == INFORMERA["allvar"] and d["varden"]["datum"] == INFORMERA["datum"]
     assert rader(db, "SELECT beskrivning FROM handling WHERE id = ?", (d["handling_id"],)) == \
-        "Anmälan till huvudmannen om kränkande behandling"
+        "Anmälan till huvudman om kränkande behandling"
     assert client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client)).status_code == 409
     s = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser")
-    assert "Huvudmannen har inte läst den än" in s.select_one("#huvudman-gjord").get_text()
+    assert "Huvudman har inte läst den än" in s.select_one("#huvudman-gjord").get_text()
 
 
 def test_atgarder_blir_uppgifter(env):

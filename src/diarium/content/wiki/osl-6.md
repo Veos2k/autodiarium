@@ -19,9 +19,9 @@ relaterade: ["tf-2-kap", "skollagen-29", "osl-23", "begrepp"]
 Från 2027-01-01 får regeringen bestämma hur mycket en enskild huvudman får ta betalt för kopior och för elektroniskt utlämnande. Beloppet står i systemets inställningar, aldrig i texter.
 
 ## 6 kap. 3 § – vem prövar en begäran {#p3}
-Den anställda som ansvarar för handlingen prövar i första hand om den ska lämnas ut. I tveksamma fall ska hen låta huvudmannen pröva frågan, om det kan ske utan onödig fördröjning.
+Den anställda som ansvarar för handlingen prövar i första hand om den ska lämnas ut. I tveksamma fall ska hen låta huvudman pröva frågan, om det kan ske utan onödig fördröjning.
 
-Huvudmannen ska pröva frågan om den anställda säger nej, eller lämnar ut med förbehåll, och sökanden begär det. **Sökanden ska få veta att hen kan begära huvudmannens prövning, och att det krävs ett skriftligt beslut för att kunna överklaga.**
+Huvudman ska pröva frågan om den anställda säger nej, eller lämnar ut med förbehåll, och sökanden begär det. **Sökanden ska få veta att hen kan begära huvudmans prövning, och att det krävs ett skriftligt beslut för att kunna överklaga.**
 
 **I systemet:** en registrator får lämna ut handlingar i sin helhet. Allt annat – maskning, delvis avslag och avslag – beslutas av den som har delegation att besluta. Det är oftast beslutsfattaren, men registratorn eller systemadminen kan också ingå i delegationsbeslutet. Beslutet blir ett skriftligt dokument med lagrum och besvärshänvisning.
 
@@ -49,7 +49,7 @@ När ett beslut av en huvudman enligt 2 kap. 3 a § överklagas, gäller 43–47
 **I systemet (omprövning):** ett beslut att lämna ut kan inte överklagas (6 kap. 7 § OSL), och sökanden kan alltid göra en ny begäran. Därför får skolan alltid ändra beslutet så att mer lämnas ut, aldrig så att mindre lämnas ut. Förvaltningslagens regler om att ändra ett beslut (37–39 §§) gäller troligen inte direkt för en enskild huvudman, eftersom 6 kap. 11 § OSL bara nämner 43–47 §§. Den som får besluta kan välja **Ompröva beslutet** innan paketet görs. Beslutet fattas på sidan Beslut, och Diariet nekar ett beslut som avslår eller maskar något som det första beslutet lämnade ut. Lämnas allt som begärdes ut förfaller överklagandet: status Förföll – skolan lämnade ut, ärendet avslutas och sökanden får ett brev (mallen `svar_overklagande_forfallet`). Hade överklagandet redan skickats visas en påminnelse att underrätta kammarrätten (mallen `underrattelse_kammarratten_omprovning`). Lämnas en del ut går överklagandet vidare, och paketet och följebrevet tar med det nya beslutet. Omprövningen får inte fördröja överlämnandet: det ska ske skyndsamt (46 § FL, 2 kap. 19 § TF).
 
 ## Hur systemet hjälper till
-- Varje beslut om avslag eller delvis avslag får en besvärshänvisning från mallen `besvarshanvisning`, med huvudmannens namn och adress från inställningarna.
+- Varje beslut om avslag eller delvis avslag får en besvärshänvisning från mallen `besvarshanvisning`, med huvudmans namn och adress från inställningarna.
 - Beslutet sparas som allmän handling i ärendet.
 - Ett överklagande registreras som ett nytt ärende med korshänvisning till ärendet med beslutet. Ärendena visar varandra under Hör ihop med.
 

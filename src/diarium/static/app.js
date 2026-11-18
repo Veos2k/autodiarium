@@ -2239,7 +2239,7 @@ document.addEventListener('click', e => {
     k.parentElement.querySelectorAll('[data-klassknapp]').forEach(b => b.setAttribute('aria-pressed', String(b === k)));
 });
 
-// Huvudmannens uppgifter från Skolverkets register (användaren 2026-10-23): de valda förslagen fylls i formuläret,
+// Huvudmans uppgifter från Skolverkets register (användaren 2026-10-23): de valda förslagen fylls i formuläret,
 // som sparar sig självt (data-autospara lyssnar på input och change).
 document.addEventListener('click', e => {
     const k = e.target.closest && e.target.closest('[data-hamta-fyll]');

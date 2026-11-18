@@ -63,7 +63,7 @@
 </section>
 
 <section class="kort">
-<h2><span class="del-ikon">{{ ikon("skola") }}</span>Uppgifter om huvudmannen</h2>
+<h2><span class="del-ikon">{{ ikon("skola") }}</span>Uppgifter om huvudman</h2>
 {% for k, namn, fraga in uppgifter %}
 <div class="form-row"><label for="u-{{ k }}">{{ namn }}</label>
     {% if k in ("skolenheter", "system", "utbyte") %}<textarea id="u-{{ k }}" name="{{ k }}" rows="2" maxlength="1000">{{ plan.uppgifter[k] }}</textarea>

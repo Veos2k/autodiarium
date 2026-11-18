@@ -9,7 +9,7 @@ nar_anvands: Intern notis när en handling kan gälla vald. Aldrig namn eller de
 
 Handlingen kan gälla våld mot eller mellan barn, elever eller personal.
 
-Bedöm akuta åtgärder, anmälan och dokumentation enligt huvudmannens rutin.
+Bedöm akuta åtgärder, anmälan och dokumentation enligt huvudmans rutin.
 
 Öppna handlingen: {{lank}}
 Enhet: {{enhet}}

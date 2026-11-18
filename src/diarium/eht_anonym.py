@@ -29,7 +29,7 @@ _PNR = re.compile(r"\b(?:19|20)?\d{6}[-+]?\d{4}\b")
 _TEL = re.compile(r"(?<!\d)(?:\+46|0)[\d\s-]{7,13}\d(?!\d)")
 _ROLL_NAMN = {"ELEV": "Elev", "PERSONAL": "Personal", "VARDNADSHAVARE": "Vårdnadshavare", "MOTPART": "Motpart"}
 _FLERTAL = {"Elev": "elever", "Personal": "personal", "Vårdnadshavare": "vårdnadshavare", "Motpart": "motparter"}
-SYSTEM = ("Du hjälper en skola att anonymisera ett avslutat elevärende innan huvudmannen och revisorn läser det. "
+SYSTEM = ("Du hjälper en skola att anonymisera ett avslutat elevärende innan huvudman och revisorn läser det. "
           "Svara bara med JSON.")
 
 

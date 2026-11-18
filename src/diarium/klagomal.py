@@ -121,7 +121,7 @@ def oppna(conn, arende_id, aktor=("SYSTEM", None), **falt):
         logg(conn, aktor[0], "CREATE", "klagomal", arende_id, efter=_logg_falt(falt), aktor_id=aktor[1])
     if not falt.get("inkom_at"):
         inkom_fran_handlingar(conn, arende_id)  # ett ärende som blev ett klagomål har redan sina handlingar (D3)
-    till_styrelsen(conn, arende_id, "klagomal_nytt", "Ett klagomål till huvudmannen har kommit in")
+    till_styrelsen(conn, arende_id, "klagomal_nytt", "Ett klagomål till huvudman har kommit in")
     return hamta(conn, arende_id)
 
 
@@ -394,7 +394,7 @@ def till_styrelsen(conn, arende_id, skal, amne):
             _notis(conn, h["id"], "HUVUDMAN", skal, lank)
     for a in huvudman_mottagare(conn):
         _mejla(a, amne, f"{amne}.\n\nLogga in och läs: {_lank(lank)}\n\nAv hänsyn till sekretessen står inga namn i mejlet.",
-               "Klagomål till huvudmannen")
+               "Klagomål till huvudman")
 
 
 def beslut_handling(conn, store, arende_id, user):
@@ -839,12 +839,12 @@ def underlag_markdown(conn, arende_id, idag=None):
         raise Last("AI-stödet har inte kontrollerat texten i klagomålet än. Försök igen om en stund.")
     a = {**dict(a), "rubrik": tvattad(conn, arende_id)[0].get("rubrik") or ""}
     h = conn.execute("SELECT varde FROM installning WHERE nyckel = 'huvudman_namn'").fetchone()
-    huvudman = h["varde"] if h else "Huvudmannen"
+    huvudman = h["varde"] if h else "Huvudman"
     idag = idag or _nu().date().isoformat()
     L = ["# Underlag till styrelsen – klagomål", "",
          f"{huvudman.rstrip('.')}. Styrelsen i rollen som huvudman.", "",
          f"Underlag daterat {idag}", "", f"## {a['rubrik']}", "",
-         f"Ärende: {a['arende_nr']}. Klagomål till huvudmannen, inkom {_datum(k['inkom_at'])}"
+         f"Ärende: {a['arende_nr']}. Klagomål till huvudman, inkom {_datum(k['inkom_at'])}"
          + (f" via {k['kanal']}" if k["kanal"] else "") + ".", ""]
     L += [f"Vad det gäller: {k['vad'] or '[ … ]'}"
           + (f", {k['enhet']}" if k["enhet"] else "") + (f", årskurs {k['arskurs']}" if k["arskurs"] else "") + ".", ""]

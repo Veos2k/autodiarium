@@ -15,6 +15,6 @@ Vi har inte hittat någon sådan handling hos oss. Vi är inte skyldiga att skap
 
 Har du mer information, till exempel datum, avsändare eller ämne? Då söker vi igen.
 
-Är du inte nöjd med svaret kan du be att huvudmannen prövar din begäran. Då får du ett skriftligt beslut. Det är bara ett skriftligt beslut som går att överklaga.
+Är du inte nöjd med svaret kan du be att huvudman prövar din begäran. Då får du ett skriftligt beslut. Det är bara ett skriftligt beslut som går att överklaga.
 
 Frågor? Kontakta {{kontaktperson}}.

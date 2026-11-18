@@ -3,6 +3,7 @@ Via HTTP (AGENTS.md T1): det som skolan gör syns i styrelsens siffror. Fel roll
 
 Ändrat medvetet (2026-11-16, användaren): perioden är en månad, vecka eller ett år med jämförelse (ST9), delarna går att
 fälla ihop (ST12), "Lagens steg i tid" heter "Klart inom tidsfristen" (ST11), och Att göra står på Idag (M9)."""
+# Ändrat medvetet (2026-11-18, användaren: "it should say huvudman everywhere"): testerna läser "huvudman" i stället för "huvudmannen".
 import json
 import os
 import sqlite3
@@ -139,7 +140,7 @@ def test_ett_klagomal_via_sidorna_syns_i_siffrorna(env):
     client, db = env
     logga_in(client, "HUVUDMAN")
     fore = _sida(client)
-    n0 = int(_jamfor(fore, "Klagomål till huvudmannen")[0])
+    n0 = int(_jamfor(fore, "Klagomål till huvudman")[0])
     client.cookies.clear()
     logga_in(client, "ADMIN")
     r = client.post("/api/arenden", data={"rubrik": "Klagomål på undervisningen", "typ": "KLAGOMAL"}, headers=_h(client))
@@ -151,10 +152,10 @@ def test_ett_klagomal_via_sidorna_syns_i_siffrorna(env):
     client.cookies.clear()
     logga_in(client, "HUVUDMAN")
     s = _sida(client)
-    assert int(_jamfor(s, "Klagomål till huvudmannen")[0]) == n0 + 1
-    assert int(_kpi(s, "Klagomål till huvudmannen")) == n0 + 1
+    assert int(_jamfor(s, "Klagomål till huvudman")[0]) == n0 + 1
+    assert int(_kpi(s, "Klagomål till huvudman")) == n0 + 1
     assert int(_rad(s, "klagomal-kanal", "Brev")[0]) >= 1
-    assert f"{n0 + 1} till huvudmannen" in " ".join(s.select_one("#st-klagomal summary").get_text(" ").split())
+    assert f"{n0 + 1} till huvudman" in " ".join(s.select_one("#st-klagomal summary").get_text(" ").split())
 
 
 def test_inga_namn_eller_rubriker(env):

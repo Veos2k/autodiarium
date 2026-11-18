@@ -39,6 +39,8 @@ def _uppgift(conn, arende_id, uid):
         raise HTTPException(404, "Uppgiften har inget formulär.")
     u = dict(u)
     u["data_"] = json.loads(u["data"]) if u["data"] else {}
+    from .service import huvudman_ord
+    u["text"] = huvudman_ord(u["text"])  # ett steg sparat före 2026-11-18 (användaren: "huvudman everywhere")
     return u
 
 
@@ -283,7 +285,7 @@ def ta_bort_onodig_anmalan(conn, aid, aktor=("SYSTEM", None)):
         for uid in bort:
             conn.execute("DELETE FROM arende_uppgift WHERE id = ?", (uid,))
             logg(conn, aktor[0], "DELETE", "arende_uppgift", uid, fore=json.dumps({"mall": "ANMAL_HUVUDMAN"}),
-                 orsak="Lagen kräver ingen anmälan till huvudmannen (skollagen 6 kap. 10 §)", kanal="arende_uppgift",
+                 orsak="Lagen kräver ingen anmälan till huvudman (skollagen 6 kap. 10 §)", kanal="arende_uppgift",
                  aktor_id=aktor[1])
     return len(bort)
 
@@ -300,11 +302,11 @@ def larma(conn, user, aid, skal):
 # till huvudmannen med ett klick; elevhälsan eller rektorn kan larma om ett allvarligt elevärende. Huvudmannen får ett
 # mejl med bara vad det gäller och en länk, och loggar in med rollen HUVUDMAN. Där syns bara anmälan och ärendets läge
 # (stegen och om det är avslutat): inga namn, ingen fritext (dataminimering, OSL 23 kap. 2 §).
-HUVUDMAN_AMNE = {"KRANKNING": "En kränkning har anmälts till huvudmannen",
+HUVUDMAN_AMNE = {"KRANKNING": "En kränkning har anmälts till huvudman",
                  "FRANVARO": "En utredning av en elevs frånvaro har börjat",
                  "LARM": "Skolan larmar om ett allvarligt elevärende"}
 HUVUDMAN_SORT = {"KRANKNING": "Kränkande behandling", "FRANVARO": "Frånvaro", "LARM": "Larm"}
-HUVUDMAN_AVSANDARE = {"KRANKNING": "Anmälan till huvudmannen", "FRANVARO": "Anmälan till huvudmannen", "LARM": "Larm"}
+HUVUDMAN_AVSANDARE = {"KRANKNING": "Anmälan till huvudman", "FRANVARO": "Anmälan till huvudman", "LARM": "Larm"}
 LARM_SKAL = ("Risk för elevens liv eller hälsa", "Våld, hot eller brott", "Sexuella trakasserier eller övergrepp",
              "Någon i personalen har kränkt en elev", "Allvarlig eller upprepad kränkning", "Annat allvarligt")
 # Fälten i anmälan som huvudmannen ser (valen, aldrig fritexten).
@@ -356,14 +358,14 @@ def till_huvudmannen(conn, user, arende, sort, data=None, skal=None, handling_id
     for r in rektorer:
         _mejla(r["epost"], larm_amne, f"{larm_amne}.\n\n{_lank(f'/eht/arenden/{aid}')}", "Larm")
     if not till:
-        text = ("Det är sparat, men huvudmannen har ingen e-postadress än (Inställningar, Elevhälsan). Huvudmannen ser det "
+        text = ("Det är sparat, men huvudman har ingen e-postadress än (Inställningar, Elevhälsan). Huvudman ser det "
                 "när hen loggar in." if conn.execute("SELECT 1 FROM anvandare WHERE roll = 'HUVUDMAN' AND aktiv = 1").fetchone()
-                else "Det är sparat i ärendet, men huvudmannen har varken e-postadress eller konto än. Be systemadmin lägga "
-                     "in dem under Inställningar, och meddela huvudmannen själv så länge.")
+                else "Det är sparat i ärendet, men huvudman har varken e-postadress eller konto än. Be systemadmin lägga "
+                     "in dem under Inställningar, och meddela huvudman själv så länge.")
     elif fel:
-        text = f"Det är sparat, men mejlet till huvudmannen kunde inte skickas ({fel[0]}). Meddela huvudmannen själv."
+        text = f"Det är sparat, men mejlet till huvudman kunde inte skickas ({fel[0]}). Meddela huvudman själv."
     else:
-        text = "Huvudmannen har fått ett mejl med länk. Inga namn står i mejlet."
+        text = "Huvudman har fått ett mejl med länk. Inga namn står i mejlet."
     if sort == "LARM" and rektorer:
         text += " Rektorn har fått en notis."
     return rid, text
@@ -393,9 +395,9 @@ def anmal_krankning(conn, user, aid):
     from .service import uppgift_klar
     arende = _arende(conn, aid)
     if arende["typ"] != "KRANKNING":
-        raise HTTPException(400, "Bara en kränkning anmäls till huvudmannen här.")
+        raise HTTPException(400, "Bara en kränkning anmäls till huvudman här.")
     if huvudman_anmalan(conn, aid):
-        raise HTTPException(409, "Kränkningen är redan anmäld till huvudmannen.")
+        raise HTTPException(409, "Kränkningen är redan anmäld till huvudman.")
     data = _krankningens_varden(conn, arende)
     hid = _spara_handling(conn, user, arende, "ANMAL_HUVUDMAN", data)
     rid, text = till_huvudmannen(conn, user, arende, "KRANKNING", data, handling_id=hid)
@@ -483,7 +485,7 @@ def verkan(conn, user, arende, uppgift, data):
         # Huvudmannen ser anmälan när hen loggar in (roll HUVUDMAN) och får ett mejl med bara länken (2026-10-24 kväll).
         hsort = "FRANVARO" if uppgift["mall"] == "ANMAL_HUVUDMAN_FRANVARO" else "KRANKNING"
         if huvudman_anmalan(conn, aid, hsort):
-            return "Anmälan till huvudmannen var redan gjord."
+            return "Anmälan till huvudman var redan gjord."
         return "Anmälan är sparad. " + till_huvudmannen(conn, user, arende, hsort, data,
                                                         handling_id=uppgift.get("handling_id"))[1]
     if sort == "atgarder":
@@ -1452,7 +1454,7 @@ def register(app):
             except FileNotFoundError:
                 raise HTTPException(404, "Filen är borttagen (makulerad eller gallrad).")
             logg(conn, "ANVANDARE", "READ", "fil", fil_id, kanal="WEBB", aktor_id=str(user["id"]),
-                 orsak=f"Huvudmannen läste en fil i klagomålet (ärende {arende_id})")
+                 orsak=f"Huvudman läste en fil i klagomålet (ärende {arende_id})")
             conn.commit()
             return fil_svar(dict(fil), data)
         finally:
@@ -1510,6 +1512,8 @@ def register(app):
                      aktor_id=str(user["id"]))
             from . import eht_anonym
             kopia, personer = eht_anonym.utan_klassnamn(conn, json.loads(r["anonym"])), []
+            from .service import huvudman_ord  # stegens namn i en kopia från före 2026-11-18
+            kopia["steg"] = [{**s, "titel": huvudman_ord(s.get("titel"))} for s in kopia.get("steg") or []]
             if user["roll"] == "HUVUDMAN":  # alias i stället för bokstäver, bara för huvudmannen (2026-11-12)
                 kopia = eht_anonym.med_alias(conn, id, kopia)
                 personer = eht_anonym.arende_alias(conn, [id])[id]
@@ -2088,6 +2092,7 @@ def register(app):
 
     # --- Elever och personal: skolregistret, Elevkortet och personalkortet (användaren 2026-10-21) ---------------
     def _historik(conn, arende_ids, max_antal=40):
+        from .service import huvudman_ord
         """Det som har hänt i ärendena, nyast först: öppnat, uppgifter gjorda, handlingar, avslutat."""
         if not arende_ids:
             return []
@@ -2102,7 +2107,8 @@ def register(app):
         for u in conn.execute(f"SELECT u.arende_id, a.arende_nr, u.text, u.klar_at, u.klar_av FROM arende_uppgift u "
                               f"JOIN arende a ON a.id = u.arende_id WHERE u.arende_id IN ({q}) AND u.klar_at IS NOT NULL", arende_ids):
             h.append({"at": u["klar_at"], "arende": u["arende_nr"], "arende_id": u["arende_id"],
-                      "text": u["text"] + (f" ({namn.get(u['klar_av'])})" if u["klar_av"] in namn else ""), "slag": "samla"})
+                      "text": huvudman_ord(u["text"]) + (f" ({namn.get(u['klar_av'])})" if u["klar_av"] in namn else ""),
+                      "slag": "samla"})
         for d in conn.execute(f"SELECT h.arende_id, a.arende_nr, h.beskrivning, COALESCE(h.inkom_at, h.upprattad_at) AS at, h.riktning "
                               f"FROM handling h JOIN arende a ON a.id = h.arende_id WHERE h.arende_id IN ({q}) "
                               f"AND h.makulerad_at IS NULL AND h.gallrad_at IS NULL", arende_ids):

@@ -9,16 +9,16 @@
 <div class="notis" role="status">Förhandsvisning – temat är inte sparat.</div>
 {% endif %}
 
-{% set ROLLNAMN = {"SYSADMIN": "Systemadmin", "ADMIN": "Registrator", "BESLUTSFATTARE": "Beslutsfattare", "REVISOR": "Revisor (läser loggen)", "EHT": "Elevhälsoteamet (bara EHT)", "HUVUDMAN": "Huvudmannen (bara anmälningarna)"} %}
+{% set ROLLNAMN = {"SYSADMIN": "Systemadmin", "ADMIN": "Registrator", "BESLUTSFATTARE": "Beslutsfattare", "REVISOR": "Revisor (läser loggen)", "EHT": "Elevhälsoteamet (bara EHT)", "HUVUDMAN": "Huvudman (bara anmälningarna)"} %}
 
 <section class="installning-grupp" aria-labelledby="grupp-skolan">
 <h2 class="grupp-rubrik" id="grupp-skolan">Skolan och utseende</h2>
 <p class="grupp-text">Uppgifterna om skolan och hur diariet ser ut.</p>
 <details class="installning">
-<summary><span class="del-ikon">{{ ikon("skola") }}</span><h3>Huvudman</h3><span class="kort-om">Skolans och huvudmannens uppgifter</span></summary>
+<summary><span class="del-ikon">{{ ikon("skola") }}</span><h3>Huvudman</h3><span class="kort-om">Skolans och huvudmans uppgifter</span></summary>
 <p>Uppgifterna står i besluten och på de publika sidorna under Hjälp (till exempel beskrivningen enligt 29 kap. 16 e §
     skollagen). Det som saknas visas där som "uppgift saknas".</p>
-<p class="ledtext">Huvudmannens storlek: <strong>{{ huvudman_storlek or "inte satt" }}</strong>. Den styr vilka regler som gäller och
+<p class="ledtext">Huvudmans storlek: <strong>{{ huvudman_storlek or "inte satt" }}</strong>. Den styr vilka regler som gäller och
     ändras bara efter beslut av styrelsen.</p>
 {# Användaren 2026-10-23: AI-stödet hämtar uppgifterna, till exempel från organisationsnumret. #}
 <div class="hamta-ruta">
@@ -468,7 +468,7 @@ gröna snabbare. Gula och röda ska alltid granskas noga.</p>
 {% if user.sysadmin %}
 <details class="installning" id="brave">
 <summary><span class="del-ikon">{{ ikon("sok") }}</span><h3>Webbsökning</h3><span class="kort-om">Brave Search: {{ "på" if brave.pa else "av" }}</span></summary>
-<p>AI-stödet kan söka på webben med Brave Search, till exempel efter skolans öppettider när huvudmannens uppgifter
+<p>AI-stödet kan söka på webben med Brave Search, till exempel efter skolans öppettider när huvudmans uppgifter
     hämtas. Sökningen skickar bara skolans namn till Brave, aldrig något ur diariet.</p>
 <p class="ledtext">Nyckeln får du på <code>brave.com/search/api</code>. Det finns en gratisnivå. Nyckeln provas innan den sparas.</p>
 {% if brave.sparad %}<p class="notis klar" role="status">En nyckel är sparad (slutar på <code>{{ brave.slut }}</code>).</p>
@@ -495,21 +495,21 @@ gröna snabbare. Gula och röda ska alltid granskas noga.</p>
 {% if user.roll in ("ADMIN", "SYSADMIN") %}
 <section class="installning-grupp" aria-labelledby="grupp-elevhalsa">
 <h2 class="grupp-rubrik" id="grupp-elevhalsa">Elevhälsan</h2>
-<p class="grupp-text">Anmälningar till huvudmannen, och skolregistret: elever, personal och mentorer från Google Workspace.</p>
+<p class="grupp-text">Anmälningar till huvudman, och skolregistret: elever, personal och mentorer från Google Workspace.</p>
 {# Användaren 2026-10-24 kväll: huvudmannens adress ska gå att lägga in under inställningarna för systemadmin. Förut
    stod den i skolregistrets formulär. #}
 <details class="installning" id="huvudman-anmalan">
-<summary><span class="del-ikon">{{ ikon("skicka") }}</span><h3>Anmälningar till huvudmannen</h3><span class="kort-om">Vart rektorns anmälningar och larmen går</span></summary>
-<p>Rektorn anmäler kränkningar och frånvaroutredningar till huvudmannen, och elevhälsan eller rektorn kan larma om ett
-allvarligt elevärende. Huvudmannen får ett mejl med bara en länk, inga namn. För att läsa behöver huvudmannen ett konto
-med rollen <strong>Huvudmannen</strong> (under Konton och system). Med det kontot ser hen bara anmälningarna och larmen:
+<summary><span class="del-ikon">{{ ikon("skicka") }}</span><h3>Anmälningar till huvudman</h3><span class="kort-om">Vart rektorns anmälningar och larmen går</span></summary>
+<p>Rektorn anmäler kränkningar och frånvaroutredningar till huvudman, och elevhälsan eller rektorn kan larma om ett
+allvarligt elevärende. Huvudman får ett mejl med bara en länk, inga namn. För att läsa behöver huvudman ett konto
+med rollen <strong>Huvudman</strong> (under Konton och system). Med det kontot ser hen bara anmälningarna och larmen:
 vad det gäller, när, och hur långt skolan har kommit.</p>
 <form data-autospara hx-post="/api/installningar/skolregister" hx-trigger="change" hx-target="#sparat-huvudman-anmalan" data-kraver-inmatning>
     <span id="sparat-huvudman-anmalan" class="sparat" role="status" aria-live="polite"></span>
     <div class="form-row">
-        <label for="eht_huvudman_epost">Huvudmannens e-postadress</label>
+        <label for="eht_huvudman_epost">Huvudmans e-postadress</label>
         <input type="email" id="eht_huvudman_epost" name="eht_huvudman_epost" value="{{ skolregister.eht_huvudman_epost }}" placeholder="huvudman@kommunen.se">
-        <small>Mejlen om anmälningar och larm går hit, och till huvudmannens konton som har en e-postadress.</small>
+        <small>Mejlen om anmälningar och larm går hit, och till huvudmans konton som har en e-postadress.</small>
     </div>
 </form>
 {# Anmälan på webben bara från skolans e-postdomän (användaren 2026-11-01). Anmälaren verifierar adressen med en länk. #}
@@ -521,7 +521,7 @@ vad det gäller, när, och hur långt skolan har kommit.</p>
         <small>Personalen anmäler med sin e-postadress på jobbet och bekräftar den med en länk. Tomt: alla adresser godtas.</small>
     </div>
 </form>
-<p id="huvudman-konton">{% set hk = anvandare | selectattr("roll", "equalto", "HUVUDMAN") | selectattr("aktiv") | list %}{% if hk %}Huvudmannens konton: {{ hk | map(attribute="namn") | join(", ") }}.{% else %}Huvudmannen har inget konto än.{% endif %}</p>
+<p id="huvudman-konton">{% set hk = anvandare | selectattr("roll", "equalto", "HUVUDMAN") | selectattr("aktiv") | list %}{% if hk %}Huvudmans konton: {{ hk | map(attribute="namn") | join(", ") }}.{% else %}Huvudman har inget konto än.{% endif %}</p>
 </details>
 <details class="installning" id="skolregister">
 <summary><span class="del-ikon">{{ ikon("personer") }}</span><h3>Skolregister</h3><span class="kort-om">Elever, personal och mentorer från Google</span></summary>

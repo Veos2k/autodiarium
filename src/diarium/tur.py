@@ -12,7 +12,7 @@ korta meningar, vanliga ord, säg vad man ser och vad man gör ("Klicka …"), i
 """
 
 ROLL_NAMN = {"ADMIN": "registrator", "SYSADMIN": "systemadministratör", "BESLUTSFATTARE": "rektor (beslutsfattare)",
-             "REVISOR": "revisor", "EHT": "elevhälsoteamet", "HUVUDMAN": "huvudmannen"}
+             "REVISOR": "revisor", "EHT": "elevhälsoteamet", "HUVUDMAN": "huvudman"}
 
 
 def _s(sida, mal, rubrik, text):
@@ -83,7 +83,7 @@ TURER = {
            "ändrar om du vill och klickar Fatta beslut. Beslutet sparas i diariet och svaret skickas."),
         _s("/eht", "#vantar", "Elevärenden",
            "Här arbetar elevhälsoteamet med elevärenden, till exempel kränkande behandling. Som rektor får du "
-           "uppgifter här när lagen kräver det, till exempel att anmäla till huvudmannen."),
+           "uppgifter här när lagen kräver det, till exempel att anmäla till huvudman."),
         _s("/statistik", "form.stat-urval", "Statistik",
            "Hur många handlingar och begäranden som kommer in, och hur många som blir klara i tid. Välj period här."),
         _FRAGA_AI, _HJALP,

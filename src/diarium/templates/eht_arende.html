@@ -32,23 +32,23 @@
    Huvudmannen får bara ett mejl med länk och ser, när hen loggar in, valen i anmälan och ärendets läge, inga namn. #}
 {% if arende.typ == "KRANKNING" or larm %}
 <section class="kort eht-sektion fas-ram fas-in" id="huvudman-ruta" aria-labelledby="huvudman-ruta-rubrik">
-<h2 id="huvudman-ruta-rubrik"><span class="del-ikon">{{ ikon("skicka") }}</span>{% if arende.typ == "KRANKNING" %}Anmälan till huvudman{% else %}Larm till rektorn och huvudmannen{% endif %}{% call hjalp(etikett="Om anmälan till huvudman") %}Skollagen 6 kap. 10 §: rektorn anmäler en allvarlig eller upprepad kränkning, eller en kränkning från någon i personalen, till huvudmannen, skyndsamt. Huvudmannen får ett mejl med bara en länk. När huvudmannen loggar in ser hen att en kränkning har anmälts, när den hände, vad den gäller och hur långt skolan har kommit. Namn och vad som har hänt står bara här i elevärendet. Ett larm väljs när ärendet registreras.{% endcall %}</h2>
+<h2 id="huvudman-ruta-rubrik"><span class="del-ikon">{{ ikon("skicka") }}</span>{% if arende.typ == "KRANKNING" %}Anmälan till huvudman{% else %}Larm till rektorn och huvudman{% endif %}{% call hjalp(etikett="Om anmälan till huvudman") %}Skollagen 6 kap. 10 §: rektorn anmäler en allvarlig eller upprepad kränkning, eller en kränkning från någon i personalen, till huvudman, skyndsamt. Huvudman får ett mejl med bara en länk. När huvudman loggar in ser hen att en kränkning har anmälts, när den hände, vad den gäller och hur långt skolan har kommit. Namn och vad som har hänt står bara här i elevärendet. Ett larm väljs när ärendet registreras.{% endcall %}</h2>
 {# Larmet väljs vid registreringen och syns här som en symbol (användaren 2026-10-25). #}
 {% for l in larm %}<p class="eht-larm-markering" id="larm-markering"><span class="badge badge-fel eht-larm-symbol"><span aria-hidden="true">🔔</span> Larm</span>
-Larmet skickades {{ (l.skickad_at | datum).split(" ")[0] }}: {{ l.skal }}. Rektorn och huvudmannen fick en notis.
-{% if l.sedd_at %}Huvudmannen läste larmet {{ (l.sedd_at | datum).split(" ")[0] }}.{% else %}Huvudmannen har inte läst larmet än.{% endif %}</p>{% endfor %}
+Larmet skickades {{ (l.skickad_at | datum).split(" ")[0] }}: {{ l.skal }}. Rektorn och huvudman fick en notis.
+{% if l.sedd_at %}Huvudman läste larmet {{ (l.sedd_at | datum).split(" ")[0] }}.{% else %}Huvudman har inte läst larmet än.{% endif %}</p>{% endfor %}
 {% if arende.typ == "KRANKNING" %}
 {% if huvudman_anm %}
 <p class="notis klar" role="status" id="huvudman-gjord">Rektorn anmälde kränkningen till huvudman {{ (huvudman_anm.skickad_at | datum).split(" ")[0] }}.
-{% if huvudman_anm.sedd_at %}Huvudmannen läste anmälan {{ (huvudman_anm.sedd_at | datum).split(" ")[0] }}.{% else %}Huvudmannen har inte läst den än.{% endif %}</p>
+{% if huvudman_anm.sedd_at %}Huvudman läste anmälan {{ (huvudman_anm.sedd_at | datum).split(" ")[0] }}.{% else %}Huvudman har inte läst den än.{% endif %}</p>
 {% elif lagkrav is sameas false %}
 <p id="huvudman-behovs-inte">Ingen anmälan behövs. Lagen kräver den bara när kränkningen är allvarlig, upprepad eller gjord av någon i personalen. Ändras det, skriv det i steget Dokumentera vad som hände.</p>
 {% elif lagkrav is none %}
-<p id="huvudman-oklart">Det står inte än vad kränkningen gäller. Fyll i Vad gäller det? i steget Dokumentera vad som hände. Är kränkningen allvarlig, upprepad eller gjord av någon i personalen anmäler rektorn den till huvudmannen.</p>
+<p id="huvudman-oklart">Det står inte än vad kränkningen gäller. Fyll i Vad gäller det? i steget Dokumentera vad som hände. Är kränkningen allvarlig, upprepad eller gjord av någon i personalen anmäler rektorn den till huvudman.</p>
 {% elif user.roll == "BESLUTSFATTARE" and oppet %}
 <p>Läs ärendet. Skicka sedan anmälan till huvudman. Du behöver inte fylla i något: anmälan säger när det hände,
 vad det gäller och om utredningen har börjat. Den sparas som en handling i ärendet.</p>
-{% if not huvudman_adress %}<p class="notis varning" id="huvudman-ingen-adress">Huvudmannen har ingen e-postadress än. Anmälan sparas ändå, och huvudmannen ser den med ett eget konto. Systemadmin lägger in adressen under Inställningar, Elevhälsan.</p>{% endif %}
+{% if not huvudman_adress %}<p class="notis varning" id="huvudman-ingen-adress">Huvudman har ingen e-postadress än. Anmälan sparas ändå, och huvudman ser den med ett eget konto. Systemadmin lägger in adressen under Inställningar, Elevhälsan.</p>{% endif %}
 <button type="button" id="huvudman-skicka" hx-post="/api/eht/arenden/{{ arende.id }}/huvudman" hx-disabled-elt="this">Skicka till huvudman</button>
 {% else %}
 <p id="huvudman-vantar">Rektorn anmäler kränkningen till huvudman. Rektorn har fått en notis.</p>

@@ -18,12 +18,12 @@ Från 2027-01-01 gäller offentlighetsprincipen hos fristående skolor. Alla få
 ## 2 kap. 3 a § – vad paragrafen säger {#p3a}
 - Det som tryckfrihetsförordningen säger om rätten att ta del av allmänna handlingar hos myndigheter gäller i tillämpliga delar också hos enskilda huvudmän inom skolväsendet.
 - Det gäller handlingar som hör till den verksamhet som godkännandet omfattar.
-- Huvudmannen ska jämställas med en myndighet när OSL tillämpas.
+- Huvudman ska jämställas med en myndighet när OSL tillämpas.
 - För mindre huvudmän (se 29 kap. 15 § skollagen) gäller lättnadsreglerna i 29 kap. 16–16 e §§ skollagen i stället för vissa regler i tryckfrihetsförordningen och OSL.
 
 ## Övergångsbestämmelser (SFS 2026:714) {#overgang}
 1. Lagen gäller från 2027-01-01.
-2. 2 kap. 3 a § gäller **inte** handlingar som kom in eller upprättades hos huvudmannen före 2027-01-01.
+2. 2 kap. 3 a § gäller **inte** handlingar som kom in eller upprättades hos huvudman före 2027-01-01.
 3. Under 2027 och 2028 gäller lättnadsreglerna i skollagen för **alla** enskilda huvudmän, också de större.
 
 ## Vad det betyder för oss

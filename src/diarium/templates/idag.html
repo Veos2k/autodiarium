@@ -64,7 +64,7 @@
 <section class="kort{% if not huvudman_lista %} tom{% endif %}" id="huvudman-kort" aria-labelledby="huvudman-kort-rubrik">
 <div class="rubrik-rad"><h2 id="huvudman-kort-rubrik"><span class="del-ikon">{{ ikon("skicka") }}</span>Att anmäla till huvudman</h2>{% if huvudman_lista %}<span class="antal">{{ huvudman_lista | length }} {{ "anmälan" if huvudman_lista | length == 1 else "anmälningar" }}</span>{% endif %}</div>
 {% if huvudman_lista %}
-<p class="ledtext">{% set n = huvudman_lista | selectattr("sort", "equalto", "Kränkning") | list | length %}{% set m = huvudman_lista | length %}{% if n and n < m %}{{ n }} av dem {{ "är en kränkning" if n == 1 else "är kränkningar" }}. {% elif n %}Det finns {{ n }} {{ "kränkning" if n == 1 else "kränkningar" }} att anmäla till huvudman. {% endif %}Öppna ärendet, läs och klicka Skicka till huvudman. Huvudmannen får bara en länk, inga namn.</p>
+<p class="ledtext">{% set n = huvudman_lista | selectattr("sort", "equalto", "Kränkning") | list | length %}{% set m = huvudman_lista | length %}{% if n and n < m %}{{ n }} av dem {{ "är en kränkning" if n == 1 else "är kränkningar" }}. {% elif n %}Det finns {{ n }} {{ "kränkning" if n == 1 else "kränkningar" }} att anmäla till huvudman. {% endif %}Öppna ärendet, läs och klicka Skicka till huvudman. Huvudman får bara en länk, inga namn.</p>
 <table class="kortlista" id="huvudman-att-anmala" aria-labelledby="huvudman-kort-rubrik">
 <thead><tr><th scope="col">Ärende</th><th scope="col">Vad</th><th scope="col">Sedan</th><th scope="col"><span class="visually-hidden">Öppna</span></th></tr></thead>
 <tbody>

@@ -460,7 +460,7 @@ def yttrande_text(conn, ov, user):
     """Yttrandet som markdown (till PDF), ifyllt ur utkastet."""
     nr_beslut = _arendenr(conn, conn.execute("SELECT arende_id FROM begaran WHERE id = ?", (ov["begaran_id"],)).fetchone()[0])
     return _mall("yttrande_overklagande", {
-        "huvudman": _inst(conn, "huvudman_namn", "Huvudmannen"), "diarienummer": nr_beslut,
+        "huvudman": _inst(conn, "huvudman_namn", "Huvudman"), "diarienummer": nr_beslut,
         "kammarratt": kammarratt(conn), "overklagande_nr": _arendenr(conn, ov["arende_id"]),
         "beslutet": (ov.get("yttrande_beslutet") or "").strip(), "skolans_uppfattning": (ov.get("yttrande_asikt") or "").strip(),
         "skal": (ov.get("yttrande_skal") or "").strip(), "beslutsfattare": user["namn"],
@@ -613,7 +613,7 @@ def skapa_paket(conn, store, ov_id, user):
                "eller går inte att skicka som PDF. Skolan har dem och skickar dem om kammarrätten ber om det."
                if ej else "Alla handlingar som begäran gäller följer med.")
     foljebrev = pdf_fran_markdown(_mall("oversandelse_kammarratten", {
-        "huvudman": _inst(conn, "huvudman_namn", "Huvudmannen"), "kammarratt": domstol, "diarienummer": nr_beslut,
+        "huvudman": _inst(conn, "huvudman_namn", "Huvudman"), "kammarratt": domstol, "diarienummer": nr_beslut,
         "overklagande_nr": nr, "beslutsdatum": beslut["beslutat_at"][:10], "fick_del": ov["fick_del_at"],
         "inkom": ov["inkom_at"], "rattid": rattid, "omprovning": omprovning, "bilagor": "\n".join(rader), "ej_med": ej_text,
         "postadress": _inst(conn, "huvudman_postadress", "[uppgift saknas: postadress]"),
@@ -911,7 +911,7 @@ def efter_omprovning(conn, store, ov, user, beslut_id):
         return "DELVIS"
     beg = conn.execute("SELECT sokande, sokande_kontakt FROM begaran WHERE id = ?", (ov["begaran_id"],)).fetchone()
     brev = pdf_fran_markdown(_mall("svar_overklagande_forfallet", {
-        "huvudman": _inst(conn, "huvudman_namn", "Huvudmannen"), "diarienummer": nr_beslut, "overklagande_nr": nr,
+        "huvudman": _inst(conn, "huvudman_namn", "Huvudman"), "diarienummer": nr_beslut, "overklagande_nr": nr,
         "beslutsdatum": conn.execute("SELECT beslutat_at FROM beslut WHERE id = ?", (ov["beslut_id"],)).fetchone()[0][:10],
         "nytt_beslutsdatum": beslut["beslutat_at"][:10],
         "till_domstol": (f"Överklagandet hade redan skickats till {domstol}. Vi underrättar domstolen om att vi har ändrat beslutet."
@@ -960,7 +960,7 @@ def kr_underrattelse_text(conn, ov):
               "Skolan lämnar nu ut mer än förut, men inte allt. Det nya beslutet är bifogat. Överklagandet ska anses omfatta det "
               "nya beslutet (46 § andra stycket förvaltningslagen).")
     return _mall("underrattelse_kammarratten_omprovning", {
-        "huvudman": _inst(conn, "huvudman_namn", "Huvudmannen"), "kammarratt": ov["kammarratt"] or kammarratt(conn),
+        "huvudman": _inst(conn, "huvudman_namn", "Huvudman"), "kammarratt": ov["kammarratt"] or kammarratt(conn),
         "diarienummer": _arendenr(conn, conn.execute("SELECT arende_id FROM begaran WHERE id = ?", (ov["begaran_id"],)).fetchone()[0]),
         "overklagande_nr": _arendenr(conn, ov["arende_id"]), "overlamnad_datum": ov["overlamnad_at"],
         "nytt_beslutsdatum": nytt["beslutat_at"][:10], "besked": besked,

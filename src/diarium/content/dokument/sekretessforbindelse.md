@@ -10,7 +10,7 @@ nar_anvands: Undertecknas av anställda och av IT-leverantörers personal som ka
 Bekräftar att den som undertecknar känner till sekretessen och tystnadsplikten.
 
 ## Lagstöd
-- 2 kap. 1 § OSL och 2 kap. 3 a § OSL: sekretess gäller för den som arbetar hos huvudmannen.
+- 2 kap. 1 § OSL och 2 kap. 3 a § OSL: sekretess gäller för den som arbetar hos huvudman.
 - 23 kap. 1–3 §§ och 25 kap. 1 § OSL: sekretess för barns och elevers personliga förhållanden och elevhälsa.
 - 13 kap. 2 § OSL: meddelarfrihet.
 

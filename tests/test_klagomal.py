@@ -3,6 +3,7 @@
 Ett klagomål är ett ärende av typen KLAGOMAL. Processen håller kvittot, jävet, frågorna till rektor, yttrandet,
 underlaget till styrelsen, beslutet och återkopplingen. Via HTTP (AGENTS.md T1), med fel roll (T3).
 """
+# Ändrat medvetet (2026-11-18, användaren: "it should say huvudman everywhere"): testerna läser "huvudman" i stället för "huvudmannen".
 import os
 import sqlite3
 import sys
@@ -132,7 +133,7 @@ def test_huvudmannen_ser_klagomalen_men_inte_diariet(env):
     # Huvudmannen ser inte diariets ärendesida. Ändrat medvetet (S4): sidan förklarar varför, i stället för att tyst
     # skicka till huvudmannens sida.
     r = client.get(f"/arenden/{aid}", follow_redirects=False, headers={"accept": "text/html"})
-    assert r.status_code == 403 and "Huvudmannen arbetar på sin egen sida" in r.text, r.status_code
+    assert r.status_code == 403 and "Huvudman arbetar på sin egen sida" in r.text, r.status_code
 
 
 def test_bara_huvudman_och_skolan_ser_klagomalssidan(env):

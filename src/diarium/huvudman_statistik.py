@@ -45,7 +45,7 @@ STATUS_TEXT = (("i_tid", "Klart i tid"), ("sent", "Klart för sent"), ("forsenad
 ANTAL_STAPLAR = {"manad": 12, "vecka": 12, "ar": 6, "intervall": 12}
 # Jämförelsetabellen (ST9), det viktigaste först: (rubrik, nyckel i _matt).
 JAMFOR = (("Anmälda kränkningar", "kr_anm"), ("Ärenden om kränkande behandling", "kr_nya"),
-          ("Klagomål till huvudmannen", "kl_h"), ("Klagomål till skolan", "kl_s"),
+          ("Klagomål till huvudman", "kl_h"), ("Klagomål till skolan", "kl_s"),
           ("Anmäld frånvaro", "fr"), ("Larm", "larm"), ("Personuppgiftsincidenter", "inc"),
           ("Begäran om allmänna handlingar", "tf"), ("Begäran om registerutdrag", "gdpr"),
           ("Överklagade beslut", "ov"))
@@ -491,7 +491,7 @@ def sammanfattning(c):
     def jmf(k):
         return _skillnad(a[k], b[k], forra) + (f", och {_skillnad(a[k], x[k], fjol)}" if fjol else "")
     m.append(f"Styrelsen fick {_antal(a['kr_anm'], 'anmälan', 'anmälningar')} om kränkande behandling, {jmf('kr_anm')}.")
-    m.append(f"{_antal(a['kl_h'], 'klagomål', 'klagomål').capitalize()} kom till huvudmannen, {jmf('kl_h')}.")
+    m.append(f"{_antal(a['kl_h'], 'klagomål', 'klagomål').capitalize()} kom till huvudman, {jmf('kl_h')}.")
     if a["kl_s"] or x["kl_s"] or b["kl_s"]:
         m.append(f"Skolan tog emot {_antal(a['kl_s'], 'klagomål', 'klagomål')} som rektorn hanterar, {jmf('kl_s')}.")
     ovr = [_antal(a["fr"], "anmälan om frånvaro", "anmälningar om frånvaro")] if a["fr"] else []
@@ -607,7 +607,7 @@ def vy(conn, qp, idag):
         "skalor": [(k, n, "/huvudman/statistik?" + urlencode([("skala", k), ("period", t.isoformat())]))
                    for k, n in SNABBVAL_SKALA],
         "d_kr": dia(("kr_anm",), "Anmälda kränkningar", "krankning"),
-        "d_kl": dia(("kl_h", "kl_s"), "Klagomål", "klagomal", ("Till huvudmannen", "Till skolan"), jamfor=False),
+        "d_kl": dia(("kl_h", "kl_s"), "Klagomål", "klagomal", ("Till huvudman", "Till skolan"), jamfor=False),
         "d_fr": dia(("fr", "larm"), "Frånvaro och larm", "franvaro", ("Frånvaro", "Larm"), jamfor=False),
         "d_inc": dia(("inc",), "Personuppgiftsincidenter", "incident"),
         "d_ha": dia(("tf", "gdpr"), "Begäran", "handlingar", ("Allmänna handlingar", "Registerutdrag"), jamfor=False),
@@ -633,7 +633,7 @@ def nyckeltal(c):
     s = c["s"]
     a, b, x = s["matt"]
     ut = []
-    for e, k in (("Anmälda kränkningar", "kr_anm"), ("Klagomål till huvudmannen", "kl_h"),
+    for e, k in (("Anmälda kränkningar", "kr_anm"), ("Klagomål till huvudman", "kl_h"),
                  ("Klagomål till skolan", "kl_s")):
         fjol = f" · {c['kol'][2]}: {x[k]}" if len(c["kol"]) > 2 else ""
         ut.append((e, a[k], f"{c['forra']}: {b[k]}{fjol}", gnista(s["nu"][k], f"{e}, de senaste perioderna")))
@@ -670,19 +670,19 @@ def rapport(c):
          R.del_("Kränkande behandling", None, c["d_kr"],
                 [_tidtabell(R, "Klart inom tidsfristen", g["krankning"]),
                  T("Var", ["Plats", "Antal"], kr["platser"]), T("Hur", ["Form", "Antal"], kr["former"])],
-                [("Anmälda till huvudmannen", kr["anm"]), ("Nya ärenden", kr["nya"]), ("Öppna just nu", kr["oppna"]),
+                [("Anmälda till huvudman", kr["anm"]), ("Nya ärenden", kr["nya"]), ("Öppna just nu", kr["oppna"]),
                  ("Dagar från öppnat till avslutat (median)", _streck(kr["tid_median"])),
                  ("Elever som är utsatta i fler än ett ärende", kr["flera"])]),
          R.del_("Klagomål", None, c["d_kl"],
-                [T("Vad klagomålen gäller", ["Område", "Till huvudmannen", "Till skolan"],
+                [T("Vad klagomålen gäller", ["Område", "Till huvudman", "Till skolan"],
                    [list(r) for r in kl["omraden"] if r[1] or r[2]]),
-                 T("Hur klagomålen till huvudmannen kom in", ["Kanal", "Antal"], [r for r in kl["kanaler"] if r[1]]),
+                 T("Hur klagomålen till huvudman kom in", ["Kanal", "Antal"], [r for r in kl["kanaler"] if r[1]]),
                  T("Beslut", ["Beslut", "Antal"], kl["utfall"]),
                  _tidtabell(R, "Klart inom tidsfristen", g["klagomal"])],
-                [("Till huvudmannen", kl["antal"]), ("Till skolan", kl["skola"]), ("Har fått ett kvitto", kl["kvitterade"]),
+                [("Till huvudman", kl["antal"]), ("Till skolan", kl["skola"]), ("Har fått ett kvitto", kl["kvitterade"]),
                  ("Dagar till kvitto (median)", _streck(kl["kvitto_dagar"])), ("Har ett beslut", kl["beslutade"]),
                  ("Dagar till beslut (median)", _streck(kl["beslut_dagar"])), ("Klaganden har fått besked", kl["besked"]),
-                 ("Öppna hos huvudmannen just nu", kl["oppna"]), ("Äldsta öppna, dagar", _streck(kl["aldst_dagar"]))]),
+                 ("Öppna hos huvudman just nu", kl["oppna"]), ("Äldsta öppna, dagar", _streck(kl["aldst_dagar"]))]),
          R.del_("Frånvaro och larm", None, c["d_fr"], (),
                 [("Anmäld frånvaro", s["matt"][0]["fr"]), ("Larm", s["matt"][0]["larm"])]),
          R.del_("Styrelsens uppföljning", None, c["d_upp"],

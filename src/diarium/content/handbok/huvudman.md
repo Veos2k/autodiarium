@@ -1,10 +1,10 @@
-# Handbok för huvudmannen
+# Handbok för huvudman
 
-Den här handboken är för dig som har rollen HUVUDMAN: du sitter i styrelsen. Du ser det huvudmannen behöver för sitt ansvar: anmälningar och larm från skolan, klagomålen till huvudmannen, de avslutade elevärendena och statistiken. Namn ser du inte, av hänsyn till sekretessen.
+Den här handboken är för dig som har rollen HUVUDMAN: du sitter i styrelsen. Du ser det huvudman behöver för sitt ansvar: anmälningar och larm från skolan, klagomålen till huvudman, de avslutade elevärendena och statistiken. Namn ser du inte, av hänsyn till sekretessen.
 
 ## Idag och Sök
 
-Din startsida är **Idag**. Överst står **Att göra**: det som väntar på dig. Sedan kommer **Anmälningar och larm**, **Klagomål till huvudmannen** och personuppgiftsincidenterna.
+Din startsida är **Idag**. Överst står **Att göra**: det som väntar på dig. Sedan kommer **Anmälningar och larm**, **Klagomål till huvudman** och personuppgiftsincidenterna.
 
 Under **Sök** söker du i allt som du ser på Idag, under Elevärenden och i klagomålen: ett ärendenummer, ett alias som Elev 17, eller ett ord ur rubriken. Välj *Visa* för en sort, till exempel bara klagomål, och *År* eller *Läge* för att göra sökningen smalare. Du hittar inga namn och inga handlingar.
 
@@ -16,7 +16,7 @@ Klicka på en rad för att läsa den. Där står vad det gäller, när det skick
 
 ## Följ upp: begär en redovisning och bedöm
 
-Huvudmannen ska se till att skolan utreder och gör det som behövs (skollagen 6 kap. 10 a § och 4 kap. 7 §). Det gör du under **Huvudmannens uppföljning** på anmälan. Allt du skriver där sparas som en handling i ärendet.
+Huvudman ska se till att skolan utreder och gör det som behövs (skollagen 6 kap. 10 a § och 4 kap. 7 §). Det gör du under **Huvudmans uppföljning** på anmälan. Allt du skriver där sparas som en handling i ärendet.
 
 1. **Begär en redovisning av rektorn.** Skriv vad rektorn ska svara på och välj ett datum. Menar du en person: skriv aliaset, till exempel Elev 17. Rektorn ser personens namn. Rektorn får en uppgift med datumet, och ärendet kan inte avslutas förrän rektorn har svarat.
 2. **Läs svaret.** Du får ett mejl med en länk när rektorn har svarat. Svaret står utan namn och klasser: AI-stödet tar bort dem först. Står det att texten kontrolleras: ladda om sidan om någon minut.
@@ -24,7 +24,7 @@ Huvudmannen ska se till att skolan utreder och gör det som behövs (skollagen 6
 
 Ärendet kan vara avslutat innan du bedömer det. Då skriver du bedömningen ändå; den läggs i ärendet. Räcker det inte, eller finns en brist, öppnas ärendet igen, och rektorn får uppgiften att åtgärda och återrapportera senast det datum du skriver. Rektorn kan inte svara på en ny begäran förrän den förra är besvarad: du skickar en begäran åt gången.
 
-Överst på Idag står **Att göra**: anmälningar att läsa, svar att bedöma, svar som är sena, avslutade kränkningsärenden som väntar på din bedömning och klagomål där styrelsen har nästa steg. Lagen kräver att huvudmannen själv utreder en anmäld kränkning (6 kap. 10 a §). Därför står bara de som Bedöma. En anmälan om frånvaro eller ett larm läser du. Du kan ändå begära en redovisning och skriva en bedömning.
+Överst på Idag står **Att göra**: anmälningar att läsa, svar att bedöma, svar som är sena, avslutade kränkningsärenden som väntar på din bedömning och klagomål där styrelsen har nästa steg. Lagen kräver att huvudman själv utreder en anmäld kränkning (6 kap. 10 a §). Därför står bara de som Bedöma. En anmälan om frånvaro eller ett larm läser du. Du kan ändå begära en redovisning och skriva en bedömning.
 
 **Beslutar styrelsen på ett sammanträde?** Registratorn kan föra in beslutet åt styrelsen i samma formulär. Det blir en handling i ärendet, och det står vem som förde in det. Rektorn kan aldrig skriva styrelsens beslut.
 
@@ -36,18 +36,18 @@ Personerna står med ett alias, till exempel Elev 17. Samma person har samma ali
 
 En person som inte finns i skolans register har inget alias. Den står med en bokstav, till exempel Elev A, och bokstaven gäller bara i det ärendet.
 
-## Klagomål till huvudmannen
+## Klagomål till huvudman
 
-Huvudmannen ska ta emot klagomål mot utbildningen, bekräfta dem, utreda skyndsamt och återkoppla till den som har klagat (skollagen 4 kap. 8 §). Under **Klagomål** på **Idag** står klagomålen till huvudmannen, med nästa steg och vem som gör det.
+Huvudman ska ta emot klagomål mot utbildningen, bekräfta dem, utreda skyndsamt och återkoppla till den som har klagat (skollagen 4 kap. 8 §). Under **Klagomål** på **Idag** står klagomålen till huvudman, med nästa steg och vem som gör det.
 
-Ett klagomål som rektorn kan ta hand om direkt, till exempel om maten, schemat eller parkeringen, registreras som **Klagomål till skolan**. Det kommer inte till dig. Rektorn bekräftar, utreder och svarar. Under **Statistik** ser du hur många det är och vad de gäller. Är den som klagade inte nöjd med skolans svar, eller gäller det en allvarlig brist, blir det ett klagomål till huvudmannen.
+Ett klagomål som rektorn kan ta hand om direkt, till exempel om maten, schemat eller parkeringen, registreras som **Klagomål till skolan**. Det kommer inte till dig. Rektorn bekräftar, utreder och svarar. Under **Statistik** ser du hur många det är och vad de gäller. Är den som klagade inte nöjd med skolans svar, eller gäller det en allvarlig brist, blir det ett klagomål till huvudman.
 
 Öppna ett klagomål. Överst står stegen. Det steg som är nu har den fyllda knappen. Styrelsens steg:
 1. **Utse den som bereder ärendet.**
 2. **Kontrollera jäv.** En ledamot som har koppling till saken deltar inte. Klicka **Anteckna jäv**, eller **Ingen ledamot har jäv**.
 3. **Frågor till rektor.** Skriv frågorna, en i taget, och klicka **Lägg till frågan**. Klicka sedan **Begär yttrande från rektor** och välj ett datum.
 4. När rektorn har svarat: läs svaren och **Rektorns yttrande**, och klicka **Skapa underlag till styrelsen**. Underlaget är en handling i ärendet, och yttrandet står i det.
-5. **Styrelsens beslut:** välj Inga brister eller Brist konstaterad, och skriv motiveringen. Huvudmannen ska se till att en brist åtgärdas (skollagen 4 kap. 7 §). Därför skriver du vad bristen består i, så att rektorn vet vad som ska göras, och väljer ett datum för återrapporten. Välj också hur beslutet fattades: på ett sammanträde eller enligt delegation. Skriv protokollet om det finns.
+5. **Styrelsens beslut:** välj Inga brister eller Brist konstaterad, och skriv motiveringen. Huvudman ska se till att en brist åtgärdas (skollagen 4 kap. 7 §). Därför skriver du vad bristen består i, så att rektorn vet vad som ska göras, och väljer ett datum för återrapporten. Välj också hur beslutet fattades: på ett sammanträde eller enligt delegation. Skriv protokollet om det finns.
 6. När klaganden har fått det skriftliga beskedet: klicka **Klaganden har fått beskedet**. Sedan går beslutet inte att ändra. Beslutet sparas då som en handling i ärendet.
 7. Har styrelsen konstaterat en brist: när rektorn har åtgärdat och återrapporterat får du ett mejl. Läs återrapporten och välj **Räcker** eller **Räcker inte**. Räcker den inte: skriv vad som saknas. Rektorn får steget tillbaka och återrapporterar igen. Klagomålet kan inte avslutas förrän åtgärden räcker.
 
@@ -59,7 +59,7 @@ Rektorn gör aldrig styrelsens steg: klagomålet gäller rektorns skola. Registr
 
 ## Kom ett klagomål direkt till dig?
 
-Ibland mejlar någon ett klagomål direkt till dig, till exempel till ordföranden. Klagomålet har då kommit in till huvudmannen den dagen du fick det. Tiden för att bekräfta det räknas därifrån.
+Ibland mejlar någon ett klagomål direkt till dig, till exempel till ordföranden. Klagomålet har då kommit in till huvudman den dagen du fick det. Tiden för att bekräfta det räknas därifrån.
 
 1. **Vidarebefordra mejlet samma dag** till diariets adress. Skriv inte om texten och ta inte bort något: diariet ska ha klagomålet som det kom. Du kan också bifoga mejlet, då följer allt med.
 2. **Registratorn tar emot det** och gör ett klagomål av det. Datumet när du fick mejlet står i det vidarebefordrade mejlet, och Autodiarium hämtar det därifrån. Registratorn kan ändra datumet om det blev fel.
@@ -83,7 +83,7 @@ Statistiken har bara antal, andelar och dagar. Inga namn, och ingen fördelning 
 
 ## Personuppgiftsincidenter
 
-Huvudmannen är personuppgiftsansvarig. När skolan registrerar en personuppgiftsincident får du ett mejl med en länk. Längst ner på startsidan står incidenterna: när de registrerades, när 72 timmar har gått och om steget till IMY är gjort (anmälan, eller varför den inte behövs). Registratorn gör steget. Vad incidenten gäller står inte här, av hänsyn till sekretessen.
+Huvudman är personuppgiftsansvarig. När skolan registrerar en personuppgiftsincident får du ett mejl med en länk. Längst ner på startsidan står incidenterna: när de registrerades, när 72 timmar har gått och om steget till IMY är gjort (anmälan, eller varför den inte behövs). Registratorn gör steget. Vad incidenten gäller står inte här, av hänsyn till sekretessen.
 
 ## Elevärenden
 

@@ -1,5 +1,6 @@
 """Styrelsens sidor, andra omgången (docs/plan/2026-11-16_styrelsens_sidor.md, ST13, ST14, SU1–SU4, regel F7 i
 docs/plan/2026-11-14_utseende.md). Via HTTP (AGENTS.md T1), det användaren ser (T4) och fel roll (T3)."""
+# Ändrat medvetet (2026-11-18, användaren: "it should say huvudman everywhere"): testerna läser "huvudman" i stället för "huvudmannen".
 import os
 import re
 import sys
@@ -70,18 +71,18 @@ def test_egna_datum_raknar_det_som_hander_via_sidorna(env):
     client, _ = env
     logga_in(client, "HUVUDMAN")
     fran = IDAG - timedelta(days=9)
-    n0 = int(_jamfor(_sida(client, _intervall(fran, IDAG)), "Klagomål till huvudmannen")[0])
+    n0 = int(_jamfor(_sida(client, _intervall(fran, IDAG)), "Klagomål till huvudman")[0])
     i_gar = int(_jamfor(_sida(client, _intervall(fran - timedelta(days=1), IDAG - timedelta(days=1))),
-                        "Klagomål till huvudmannen")[0])
+                        "Klagomål till huvudman")[0])
     client.cookies.clear()
     logga_in(client, "ADMIN")
     r = client.post("/api/arenden", data={"rubrik": "Klagomål på rasterna", "typ": "KLAGOMAL"}, headers=_h(client))
     assert r.status_code == 200, r.text
     client.cookies.clear()
     logga_in(client, "HUVUDMAN")
-    assert int(_jamfor(_sida(client, _intervall(fran, IDAG)), "Klagomål till huvudmannen")[0]) == n0 + 1
+    assert int(_jamfor(_sida(client, _intervall(fran, IDAG)), "Klagomål till huvudman")[0]) == n0 + 1
     assert int(_jamfor(_sida(client, _intervall(fran - timedelta(days=1), IDAG - timedelta(days=1))),
-                       "Klagomål till huvudmannen")[0]) == i_gar
+                       "Klagomål till huvudman")[0]) == i_gar
 
 
 def test_egna_datum_pilarna_flyttar_lika_manga_dagar(env):
@@ -200,7 +201,7 @@ def test_amnesfarger_pa_delarna(env):
     k = _sida(client, "/huvudman/sok?q=klagom")
     etiketter = k.select("#sok-traffar .amne-etikett")
     assert etiketter and all("amne-klagomal" in e["class"] for e in etiketter)
-    assert all(e.get_text(strip=True) == "Klagomål till huvudmannen" for e in etiketter)
+    assert all(e.get_text(strip=True) == "Klagomål till huvudman" for e in etiketter)
 
 
 def test_varje_amne_har_en_farg_i_css():
@@ -328,7 +329,7 @@ def test_aret_innan_doljs_nar_det_ar_perioden_innan(env):
     s = _sida(client, _intervall(fran, IDAG))
     huvud = [th.get_text(" ", strip=True) for th in s.select("#jamforelse thead th")][1:]
     assert len(huvud) == 2, huvud
-    assert len(_jamfor(s, "Klagomål till huvudmannen")) == 2
+    assert len(_jamfor(s, "Klagomål till huvudman")) == 2
     assert "Samma period året innan" not in str(s.select_one("#st-krankning"))
     # Kortare än ett år: tre kolumner som förut.
     s = _sida(client, _intervall(IDAG - timedelta(days=30), IDAG))

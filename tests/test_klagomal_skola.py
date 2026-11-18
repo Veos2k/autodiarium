@@ -1,6 +1,7 @@
 """Två sorters klagomål (docs/plan/2026-11-16_styrelsens_sidor.md, K7–K11, användaren 2026-11-16: "Klagomål som är
 relevanta för styrelsen ska synas och skickas till styrelsen, men inte andra, och de ska ha olika namn").
 Via HTTP (AGENTS.md T1), med rollen som inte ska se klagomålet till skolan (T3), och det användaren ser (T4)."""
+# Ändrat medvetet (2026-11-18, användaren: "it should say huvudman everywhere"): testerna läser "huvudman" i stället för "huvudmannen".
 import os
 import sqlite3
 import sys
@@ -35,7 +36,7 @@ def test_tva_namn_och_vagledning_nar_man_valjer(env):
     logga_in(client, "ADMIN")
     s = BeautifulSoup(client.get("/skapa").text, "html.parser")
     val = [o.get_text(strip=True) for o in s.select("#nytt-arende-typ option")]
-    assert "Klagomål till huvudmannen" in val and "Klagomål till skolan" in val, val
+    assert "Klagomål till huvudman" in val and "Klagomål till skolan" in val, val
     assert "Klagomål" not in val
     rad = s.select_one("#nytt-arende-klagomal")
     assert rad and "maten" in rad.get_text() and "rektorn" in rad.get_text()
@@ -123,14 +124,14 @@ def test_rubriken_ar_dold_i_det_oppna_diariet():
     """Klagomålet till skolan har samma skydd som klagomålet till huvudmannen (OSL 23:2)."""
     from diarium.bladdra import publik_rubrik
     assert publik_rubrik("KLAGOMAL_SKOLA", "Klagomål från en förälder") == "Klagomål till skolan"
-    assert publik_rubrik("KLAGOMAL", "Klagomål från en förälder") == "Klagomål till huvudmannen"
+    assert publik_rubrik("KLAGOMAL", "Klagomål från en förälder") == "Klagomål till huvudman"
 
 
 def test_handbockerna(env):
     client, _ = env
     logga_in(client, "ADMIN")
     t = BeautifulSoup(client.get("/hjalp/handbok/admin").text, "html.parser").get_text(" ")
-    assert "Klagomål till skolan" in t and "Klagomål till huvudmannen" in t
+    assert "Klagomål till skolan" in t and "Klagomål till huvudman" in t
     _byt(client, "HUVUDMAN")
     t = BeautifulSoup(client.get("/hjalp/handbok/huvudman").text, "html.parser").get_text(" ")
     assert "Klagomål till skolan" in t

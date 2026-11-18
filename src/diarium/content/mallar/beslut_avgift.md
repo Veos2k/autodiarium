@@ -14,7 +14,7 @@ Begäran inkom: {{begaran_datum}}
 Begärda handlingar: {{begarda_handlingar}}
 
 ## Beslut
-Avgiften för kopior i ärendet är {{avgift_belopp}} enligt huvudmannens fastställda avgift.
+Avgiften för kopior i ärendet är {{avgift_belopp}} enligt huvudmans fastställda avgift.
 
 ## Skäl
 Du har rätt att läsa handlingarna på plats utan avgift (29 kap. 16 b § skollagen). För kopior och elektroniskt utlämnande tar vi ut avgift enligt fastställd avgift. Beloppet har beräknats så här: {{berakning}}

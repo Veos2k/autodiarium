@@ -18,8 +18,8 @@ Skollagen har enklare regler för allmänna handlingar hos mindre huvudmän. Und
 ## 29 kap. 15 § – vem är en mindre huvudman {#p15}
 En enskild mindre huvudman har högst 450 barn eller elever, också räknat tillsammans i en koncern. Den som bara driver förskola räknas som mindre om den har högst 100 barn.
 
-## 29 kap. 16 § – om huvudmannen växer {#p16}
-Blir en huvudman större, gäller inte registreringskravet i 5 kap. 1 § OSL eller arkivlagen för handlingar från den tid då huvudmannen var mindre.
+## 29 kap. 16 § – om huvudman växer {#p16}
+Blir en huvudman större, gäller inte registreringskravet i 5 kap. 1 § OSL eller arkivlagen för handlingar från den tid då huvudman var mindre.
 
 ## 29 kap. 16 a § – rimlig tid {#p16a}
 En begäran ska behandlas inom rimlig tid, med hänsyn till vad begäran omfattar, verksamhetens storlek och organisation och andra särskilda omständigheter.

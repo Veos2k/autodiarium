@@ -30,9 +30,9 @@ Du kan också börja från en elev: sök fram eleven under **Sök**, öppna Elev
 
 Skolsköterskans och psykologens journaler finns inte i Autodiarium. De hör till patientdatalagen.
 
-## Anmälan till huvudmannen
+## Anmälan till huvudman
 
-En allvarlig eller upprepad kränkning, eller en kränkning från någon i personalen, anmäler rektorn till huvudmannen, skyndsamt (skollagen 6 kap. 10 §). Rektorn gör det i ärendet med knappen **Anmäl** i stegen eller **Skicka till huvudman**. Du behöver inte göra något, men säg till rektorn om du ser att det behövs. Huvudmannen ser vad det gäller, när det hände och hur långt skolan har kommit. Namn och vad som har hänt står bara i elevärendet.
+En allvarlig eller upprepad kränkning, eller en kränkning från någon i personalen, anmäler rektorn till huvudman, skyndsamt (skollagen 6 kap. 10 §). Rektorn gör det i ärendet med knappen **Anmäl** i stegen eller **Skicka till huvudman**. Du behöver inte göra något, men säg till rektorn om du ser att det behövs. Huvudman ser vad det gäller, när det hände och hur långt skolan har kommit. Namn och vad som har hänt står bara i elevärendet.
 
 ## Avsluta ärendet
 

@@ -73,9 +73,9 @@ def _handling(conn, user, arende, rubrik, md):
     from .api import get_store
     nu = _nu()
     if user.get("roll") == "HUVUDMAN":
-        md += f"\n\nUpprättad {nu.strftime('%Y-%m-%d')} av {user['namn']} (huvudmannen).\n"
+        md += f"\n\nUpprättad {nu.strftime('%Y-%m-%d')} av {user['namn']} (huvudman).\n"
     else:  # registratorn för in styrelsens beslut (HB2)
-        md += f"\n\nUpprättad {nu.strftime('%Y-%m-%d')} för huvudmannen. Införd av {user['namn']}.\n"
+        md += f"\n\nUpprättad {nu.strftime('%Y-%m-%d')} för huvudman. Införd av {user['namn']}.\n"
     hid = ingest(conn, get_store(), pdf_fran_markdown(md), f"huvudman_{nu.strftime('%Y-%m-%d')}.pdf", "application/pdf",
                  aktor=("ANVANDARE", str(user["id"])))
     with conn:
@@ -84,7 +84,7 @@ def _handling(conn, user, arende, rubrik, md):
                      (nu.isoformat(timespec="seconds"), rubrik, user["namn"], hid))
         fts_uppdatera(conn, hid, rubrik)
         logg(conn, "ANVANDARE", "UPDATE", "handling", hid, efter=json.dumps({"riktning": "UPPRATTAD", "beskrivning": rubrik},
-             ensure_ascii=False), orsak="Huvudmannens uppföljning", aktor_id=str(user["id"]))
+             ensure_ascii=False), orsak="Huvudmans uppföljning", aktor_id=str(user["id"]))
     handling_koppla(conn, hid, arende["id"], aktor=("ANVANDARE", str(user["id"])))
     return hid
 
@@ -104,7 +104,7 @@ def _till_rektorn(conn, aid, skal, lank, amne):
             _notis(conn, r["id"], "BESLUTSFATTARE", skal, lank)
     for r in rektorer:
         _mejla(r["epost"], amne, f"{amne}.\n\n{_lank(lank)}\n\nAv hänsyn till sekretessen står inga namn i mejlet.",
-               "Huvudmannen")
+               "Huvudman")
 
 
 def _till_styrelsen(conn, rid, skal, amne):
@@ -115,7 +115,7 @@ def _till_styrelsen(conn, rid, skal, amne):
             _notis(conn, h["id"], "HUVUDMAN", skal, lank)
     for a in huvudman_mottagare(conn):
         _mejla(a, amne, f"{amne}.\n\nLogga in och läs: {_lank(lank)}\n\nAv hänsyn till sekretessen står inga namn i mejlet.",
-               "Till huvudmannen")
+               "Till huvudman")
 
 
 def _oppen_begaran(conn, rid):
@@ -145,7 +145,7 @@ def _text(v, falt="text", krav=True):
     return v
 
 
-def begara(conn, user, rid, text, senast, rubrik="Huvudmannens begäran om redovisning", sort_text=None):
+def begara(conn, user, rid, text, senast, rubrik="Huvudmans begäran om redovisning", sort_text=None):
     """HA1: styrelsen begär en redovisning av rektorn senast ett datum. Rektorn får uppgiften Svara huvudmannen (R4).
     Returnerar texten till styrelsen."""
     from .db import logg
@@ -170,7 +170,7 @@ def begara(conn, user, rid, text, senast, rubrik="Huvudmannens begäran om redov
     with conn:
         uid = conn.execute("INSERT INTO arende_uppgift (arende_id, text, ansvarig, tidsmal_at, skapad_av, skapad_at, mall, data) "
                            "VALUES (?, ?, ?, ?, ?, ?, 'SVAR_HUVUDMAN', ?)",
-                           (arende["id"], sort_text or "Svara huvudmannen: redovisa det huvudmannen frågar om", rektor,
+                           (arende["id"], sort_text or "Svara huvudman: redovisa det huvudman frågar om", rektor,
                             senast, user["id"], nu, json.dumps({"huvudmannens_fraga": for_skolan}, ensure_ascii=False))
                            ).lastrowid
         logg(conn, "ANVANDARE", "CREATE", "arende_uppgift", uid, efter=json.dumps(
@@ -183,7 +183,7 @@ def begara(conn, user, rid, text, senast, rubrik="Huvudmannens begäran om redov
         if not a.get("sedd_at"):  # den som begär något har läst anmälan
             conn.execute("UPDATE huvudman_anmalan SET sedd_at = ?, sedd_av = ? WHERE id = ?", (nu, user["id"], rid))
     _till_rektorn(conn, arende["id"], "huvudman_begaran", f"/eht/arenden/{arende['id']}/uppgifter/{uid}",
-                  "Huvudmannen begär en redovisning")
+                  "Huvudman begär en redovisning")
     return f"Rektorn har fått en uppgift att svara senast {senast}. Begäran är sparad som en handling i ärendet."
 
 
@@ -195,8 +195,8 @@ def svar_mottaget(conn, user, uppgift, hid):
     with conn:
         conn.execute("UPDATE huvudman_steg SET svar_at = ?, svar_handling_id = ? WHERE id = ?",
                      (_nu().isoformat(timespec="seconds"), hid, s["id"]))
-    _till_styrelsen(conn, s["anmalan_id"], "huvudman_svar", "Rektorn har svarat huvudmannen")
-    return "Svaret är skickat till huvudmannen. Huvudmannen ser det utan namn och klasser."
+    _till_styrelsen(conn, s["anmalan_id"], "huvudman_svar", "Rektorn har svarat huvudman")
+    return "Svaret är skickat till huvudman. Huvudman ser det utan namn och klasser."
 
 
 def bedoma(conn, user, rid, form):
@@ -228,17 +228,17 @@ def bedoma(conn, user, rid, form):
             conn.execute("UPDATE arende SET status = 'OPPEN', avslutad_at = NULL, anonym = NULL, anonymiserad_at = NULL "
                          "WHERE id = ?", (arende["id"],))
             logg(conn, "ANVANDARE", "UPDATE", "arende", arende["id"], efter=json.dumps({"status": "OPPEN"}),
-                 orsak="Huvudmannen bedömde att mer behöver göras", aktor_id=str(user["id"]))
+                 orsak="Huvudman bedömde att mer behöver göras", aktor_id=str(user["id"]))
         arende = _arende(conn, a["arende_id"])
     text = till_alias(conn, arende["id"], user, text)
-    md = [f"# Huvudmannens bedömning", "", f"Ärende: {arende['arende_nr']} – {arende['rubrik']}", "",
+    md = [f"# Huvudmans bedömning", "", f"Ärende: {arende['arende_nr']} – {arende['rubrik']}", "",
           f"Bedömning: {BEDOMNING[bed]}", ""]
     if text:
         md += [alias_till_namn(conn, arende["id"], text), ""]
     md.append(BESLUTSFORM[form_] + (f", {protokoll}" if protokoll else "") + ".")
     if senast:
         md.append(f"\nRektorn åtgärdar och återrapporterar senast {senast}.")
-    hid = _handling(conn, user, arende, "Huvudmannens bedömning", "\n".join(md))
+    hid = _handling(conn, user, arende, "Huvudmans bedömning", "\n".join(md))
     nu = _nu().isoformat(timespec="seconds")
     with conn:
         sid = conn.execute("INSERT INTO huvudman_steg (anmalan_id, arende_id, sort, text, bedomning, beslutsform, protokoll, "
@@ -254,10 +254,10 @@ def bedoma(conn, user, rid, form):
             logg(conn, "ANVANDARE", "UPDATE", "huvudman_anmalan", rid, efter=json.dumps({"avslutad": True}),
                  kanal="huvudman", aktor_id=str(user["id"]))
     if senast:
-        begara(conn, user, rid, "Åtgärda och återrapportera: " + text, senast, rubrik="Huvudmannens begäran om åtgärder",
-               sort_text="Svara huvudmannen: åtgärda och återrapportera")
+        begara(conn, user, rid, "Åtgärda och återrapportera: " + text, senast, rubrik="Huvudmans begäran om åtgärder",
+               sort_text="Svara huvudman: åtgärda och återrapportera")
         return f"Bedömningen är sparad som en handling. Rektorn ska åtgärda och återrapportera senast {senast}."
-    _till_rektorn(conn, arende["id"], "huvudman_bedomning", f"/eht/arenden/{arende['id']}", "Huvudmannen har bedömt ärendet")
+    _till_rektorn(conn, arende["id"], "huvudman_bedomning", f"/eht/arenden/{arende['id']}", "Huvudman har bedömt ärendet")
     if bed == "RACKER":
         return "Bedömningen är sparad som en handling. Din uppföljning av ärendet är klar."
     return "Bedömningen är sparad som en handling. Rektorn har fått en notis."
@@ -267,7 +267,7 @@ def bedoma(conn, user, rid, form):
 def _kallor(conn, s):
     u = conn.execute("SELECT data FROM arende_uppgift WHERE id = ?", (s["uppgift_id"],)).fetchone() if s["uppgift_id"] else None
     v = ((json.loads(u["data"]) if u and u["data"] else {}) or {}).get("varden") or {}
-    return [(n, e, str(v.get(n) or "")) for n, e in (("svar", "Svar till huvudmannen"),
+    return [(n, e, str(v.get(n) or "")) for n, e in (("svar", "Svar till huvudman"),
                                                        ("atgarder", "Åtgärder och uppföljning")) if str(v.get(n) or "").strip()]
 
 
@@ -408,7 +408,7 @@ def incident_till_styrelsen(conn, aid):
             _notis(conn, h["id"], "HUVUDMAN", "huvudman_incident", "/huvudman#incidenter")
     amne = "En personuppgiftsincident har registrerats"
     for a in huvudman_mottagare(conn):
-        _mejla(a, amne, f"{amne}.\n\nLogga in och läs: {_lank('/huvudman#incidenter')}", "Till huvudmannen")
+        _mejla(a, amne, f"{amne}.\n\nLogga in och läs: {_lank('/huvudman#incidenter')}", "Till huvudman")
 
 
 def incidenter(conn, antal=50):
@@ -439,7 +439,7 @@ def amne(kod):
 
 # --- Sök för styrelsen (M10, docs/plan/2026-11-16_styrelsens_sidor.md, användaren 2026-11-16) ------------------------
 SOK_SORTER = {"KRANKNING": "Anmälan om kränkande behandling", "FRANVARO": "Anmälan om frånvaro", "LARM": "Larm",
-              "KLAGOMAL": "Klagomål till huvudmannen", "ELEVARENDE": "Elevärende", "INCIDENT": "Personuppgiftsincident"}
+              "KLAGOMAL": "Klagomål till huvudman", "ELEVARENDE": "Elevärende", "INCIDENT": "Personuppgiftsincident"}
 SOK_LAGE = {"oppna": "Pågår", "avslutade": "Avslutade"}
 
 

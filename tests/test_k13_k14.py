@@ -6,6 +6,7 @@ originalet (T3), och det användaren ser (T4). AI-stödet är falskt och hittar 
 klassnamnet och styrelsen.
 
 K14: "Klart inom tidsfristen" räknar bara uppgifter i öppna ärenden och gjorda uppgifter."""
+# Ändrat medvetet (2026-11-18, användaren: "it should say huvudman everywhere"): testerna läser "huvudman" i stället för "huvudmannen".
 import os
 import sqlite3
 import sys

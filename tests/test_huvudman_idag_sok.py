@@ -1,5 +1,6 @@
 """Styrelsens Idag och Sök (docs/plan/2026-11-16_styrelsens_sidor.md, M8–M10, användaren 2026-11-16). Via HTTP (T1),
 fel roll (T3) och det användaren ser (T4)."""
+# Ändrat medvetet (2026-11-18, användaren: "it should say huvudman everywhere"): testerna läser "huvudman" i stället för "huvudmannen".
 import os
 import sqlite3
 import sys
@@ -52,7 +53,7 @@ def test_idag_har_att_gora_anmalningar_och_klagomal(env):
     assert ids[:4] == ["att-gora", "anmalningar", "klagomal-idag", "incidenter"], ids
     kl = s.find(id="klagomal-idag")
     assert kl.find("a", href=f"/klagomal/{aid}", string=nr), kl
-    assert "Klagomål till huvudmannen" in kl.get_text(" ")
+    assert "Klagomål till huvudman" in kl.get_text(" ")
     assert "Väntar på styrelsen" not in s.get_text(" ")
 
 
@@ -76,7 +77,7 @@ def test_sok_hittar_det_styrelsen_ser(env):
     # Bara klagomål.
     s = BeautifulSoup(client.get("/huvudman/sok", params={"sort": "KLAGOMAL"}).text, "html.parser")
     sorter = {tr.select_one(".sok-sort").get_text(strip=True) for tr in s.select("#sok-traffar tbody tr")}
-    assert sorter == {"Klagomål till huvudmannen"}, sorter
+    assert sorter == {"Klagomål till huvudman"}, sorter
     assert s.select_one("#sok-sort option[selected]")["value"] == "KLAGOMAL"
     # Ingen träff säger det.
     s = BeautifulSoup(client.get("/huvudman/sok", params={"q": "finnsintenagonstans"}).text, "html.parser")

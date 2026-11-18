@@ -16,7 +16,7 @@ relaterade: ["osl-23", "osl-21"]
 Från 2027-01-01 har våra anställda meddelarskydd. De får lämna uppgifter till medier för publicering. Skolan får inte ta reda på vem som har gjort det, och får inte straffa den som gjort det. Det gäller inte vd, vice vd eller styrelsen.
 
 ## 13 kap. 2 § – meddelarfrihet och efterforskningsförbud {#p2}
-**Vad lagen säger:** Mellan huvudmannen och de anställda eller uppdragstagarna gäller det som tryckfrihetsförordningen och yttrandefrihetsgrundlagen säger om:
+**Vad lagen säger:** Mellan huvudman och de anställda eller uppdragstagarna gäller det som tryckfrihetsförordningen och yttrandefrihetsgrundlagen säger om:
 
 1. rätten att lämna uppgifter i vilket ämne som helst för offentliggörande,
 2. förbudet mot att ingripa mot den som använder sin tryckfrihet eller yttrandefrihet, och

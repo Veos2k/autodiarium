@@ -28,7 +28,7 @@ Se registerförteckningen. Särskilt: stora mängder uppgifter om barn, känslig
 | Logg används för att spåra sökande eller meddelare | {{risk4_sannolikhet}} | Hög | Förbud i rutin, revisorns kontroll |
 | Felaktig gallring | {{risk5_sannolikhet}} | Medel | Beslut krävs; ingen gallring före sju år; från 2029 gallringsbeslut |
 | Modellbyte ändrar beteendet | {{risk6_sannolikhet}} | Medel | Ändringskontroll och test före byte |
-| Uppgifter i ett elevärende når fel person | {{risk7_sannolikhet}} | Hög | Bara elevhälsan och rektorn ser elevärendena; varje visning loggas; huvudmannen och revisorn läser bara anonymiserade ärenden; mejl innehåller bara en länk |
+| Uppgifter i ett elevärende når fel person | {{risk7_sannolikhet}} | Hög | Bara elevhälsan och rektorn ser elevärendena; varje visning loggas; huvudman och revisorn läser bara anonymiserade ärenden; mejl innehåller bara en länk |
 | Var en elev med skyddade personuppgifter bor eller går röjs | {{risk8_sannolikhet}} | Hög | Markering på elevkortet; varning på varje sida om personen; bara den med delegation beslutar om utlämnande |
 
 ## Samråd

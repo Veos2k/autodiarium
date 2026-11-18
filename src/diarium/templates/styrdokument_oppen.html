@@ -7,7 +7,7 @@
    Personuppgiftsbiträdesavtalet visas bara om skolan har valt det; annars finns det i diariet och lämnas ut efter en begäran. #}
 {% block tillbaka %}{% if user %}{% if user.roll in ("EHT", "BESLUTSFATTARE") and not diariet %}{{ tillbaka_lank("/eht", "Till Elevärenden") }}{% elif user.roll == "HUVUDMAN" %}{{ tillbaka_lank("/huvudman", "Till anmälningarna") }}{% elif admin %}{{ tillbaka_lank("/installningar/styrdokument", "Till Styrdokument i Inställningar") }}{% else %}{{ tillbaka_lank("/", "Till Idag") }}{% endif %}{% endif %}{% endblock %}
 {% block content %}
-<p class="ledtext">Skolans planer, rutiner och beslut som gäller nu. Huvudmannen har fastställt dem, och de är allmänna handlingar.</p>
+<p class="ledtext">Skolans planer, rutiner och beslut som gäller nu. Huvudman har fastställt dem, och de är allmänna handlingar.</p>
 <section class="kort" id="gallande" aria-labelledby="gallande-rubrik">
 <h2 id="gallande-rubrik">Gäller nu</h2>
 {% if dok %}

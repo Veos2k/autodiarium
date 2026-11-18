@@ -4,6 +4,7 @@ HB1 Styrelsens bedömning bara där lagen kräver den (kränkning, skollagen 6 k
 elevärenden: registratorn får föra in styrelsens beslut, rektorn aldrig. HB3 Styrelsen kan se namnet på personalen i en
 anmälan om kränkning, men aldrig elevernas. Via HTTP (AGENTS.md T1), med rollerna som inte får (T3).
 """
+# Ändrat medvetet (2026-11-18, användaren: "it should say huvudman everywhere"): testerna läser "huvudman" i stället för "huvudmannen".
 import json
 import os
 import sqlite3
@@ -129,7 +130,7 @@ def test_bedomning_inford_av_registratorn_ar_en_handling(env, klagomal_ai):
     assert html(client, "/huvudman").find(id="att-gora")
     r = bedom(client, rid, bedomning="RACKER", beslutsform="SAMMANTRADE", protokoll="2026-11-20 § 3")
     assert r.status_code == 200, r.text[:300]
-    assert "Huvudmannens bedömning" in handlingar(db, aid)
+    assert "Huvudmans bedömning" in handlingar(db, aid)
     byt(client, "HUVUDMAN")
     assert "skriv din bedömning" not in _att_gora(client, _nr(db, aid)).lower()
     byt(client, "ADMIN")

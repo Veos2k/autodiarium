@@ -122,7 +122,7 @@ def kontrollkod(d):
 def utkast_text(conn, d):
     """Beslutets text (markdown till PDF). Juridiken står i docs/juridik/kontrollista.md."""
     s = {r["nyckel"]: r["varde"] for r in conn.execute("SELECT nyckel, varde FROM installning")}
-    huvudman = s.get("huvudman_namn") or "Huvudmannen"
+    huvudman = s.get("huvudman_namn") or "Huvudman"
     orgnr = f" (org.nr {s['huvudman_orgnr']})" if s.get("huvudman_orgnr") else ""
     galler_fran = d.get("galler_fran") or "den dag beslutet skrivs under"
     personer = "\n".join(f"- {p['namn']}, {ROLLNAMN.get(p['roll'], p['roll'])}" for p in d["personer"])
@@ -134,7 +134,7 @@ def utkast_text(conn, d):
 Kontrollkod: {kontrollkod(d)}
 
 ## Beslut
-Styrelsen för {huvudman} beslutar att personerna nedan får pröva en begäran om att ta del av allmänna handlingar och i huvudmannens namn besluta att
+Styrelsen för {huvudman} beslutar att personerna nedan får pröva en begäran om att ta del av allmänna handlingar och i huvudmans namn besluta att
 
 1. lämna ut handlingen,
 2. lämna ut handlingen med maskning (delvis avslag),
@@ -182,7 +182,7 @@ def _handlingsnr_gallande(conn):
 def aterkallelse_text(conn, d):
     """Beslut om återkallelse (markdown till PDF). Styrelsens underskrift räcker. Juridiken står i docs/juridik/kontrollista.md."""
     s = {r["nyckel"]: r["varde"] for r in conn.execute("SELECT nyckel, varde FROM installning")}
-    huvudman = s.get("huvudman_namn") or "Huvudmannen"
+    huvudman = s.get("huvudman_namn") or "Huvudman"
     orgnr = f" (org.nr {s['huvudman_orgnr']})" if s.get("huvudman_orgnr") else ""
     personer = "\n".join(f"- {p['namn']}, {ROLLNAMN.get(p['roll'], p['roll'])}" for p in d["personer"])
     nr = _handlingsnr_gallande(conn)
@@ -194,7 +194,7 @@ def aterkallelse_text(conn, d):
 Kontrollkod: {kontrollkod(d)}
 
 ## Beslut
-Styrelsen för {huvudman} beslutar att återkalla rätten för personerna nedan att pröva en begäran om att ta del av allmänna handlingar och i huvudmannens namn besluta om utlämnande, maskning och avslag.{tidigare}
+Styrelsen för {huvudman} beslutar att återkalla rätten för personerna nedan att pröva en begäran om att ta del av allmänna handlingar och i huvudmans namn besluta om utlämnande, maskning och avslag.{tidigare}
 
 Beslutet gäller från den dag det registreras i diariet. Från den dagen får personerna inte längre besluta. Alla andra som har delegation behåller den.
 

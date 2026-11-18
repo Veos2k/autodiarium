@@ -2,7 +2,7 @@ id: beskrivning_utredning_krankning
 kategori: beskrivning
 taggar: ["beskrivning"]
 variabler: ["klass_eller_grupp"]
-nar_anvands: Huvudmannens utredning av en anmäld kränkning.
+nar_anvands: Huvudmans utredning av en anmäld kränkning.
 ---
 
 # Beskrivning: Utredning

@@ -17,7 +17,7 @@ Enligt artikel 5.2 ansvarar den personuppgiftsansvarige för att principerna fö
 Personuppgifter får sparas längre om de bara behandlas för arkivändamål av allmänt intresse, i enlighet med artikel 89.1. Det är därför en allmän handling kan bevaras även efter att ändamålet med den har upphört.
 
 ## Ansvar och roller
-- **Huvudmannen** är personuppgiftsansvarig och bestämmer varför och hur uppgifterna behandlas.
+- **Huvudman** är personuppgiftsansvarig och bestämmer varför och hur uppgifterna behandlas.
 - **Dataskyddsombudet** ({{dataskyddsombud}}) övervakar att vi följer reglerna, ger råd och är kontaktperson för de registrerade.
 - **Registratorn** ({{kontaktperson}}) ser till att diariet sköts rätt: beskrivningar utan onödiga personuppgifter, dolda avsändare där det behövs och loggade åtgärder.
 - **Systemadministratören** sköter konton, roller, behörigheter, säkerhetskopior och att loggningen fungerar.

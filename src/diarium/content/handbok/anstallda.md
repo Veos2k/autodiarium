@@ -31,10 +31,10 @@ Diariet gör resten: AI-stödet föreslår en beskrivning och klassning, och en 
 Uppgifter om barns och elevers personliga förhållanden omfattas ofta av sekretess (23 kap. 1–3 §§ OSL). Det gäller särskilt uppgifter från elevhälsan (23 kap. 2 § och 25 kap. 1 § OSL). Sekretess betyder att du inte får lämna ut uppgiften, varken muntligt eller skriftligt. Frågan om en uppgift får lämnas ut prövas av beslutsfattaren, aldrig av dig eller av AI-stödet.
 
 ## Meddelarfrihet
-Du har rätt att lämna uppgifter till journalister för publicering, med vissa undantag för sekretess. Huvudmannen får inte försöka ta reda på vem som har lämnat uppgifter, och får inte straffa någon för det (13 kap. 2 § OSL). Det gäller inte verkställande direktör, vice verkställande direktör eller styrelseledamöter.
+Du har rätt att lämna uppgifter till journalister för publicering, med vissa undantag för sekretess. Huvudman får inte försöka ta reda på vem som har lämnat uppgifter, och får inte straffa någon för det (13 kap. 2 § OSL). Det gäller inte verkställande direktör, vice verkställande direktör eller styrelseledamöter.
 
 ## Kränkningar och oro för barn
-- **Kränkande behandling:** du ska alltid se till att kränkningar och trakasserier hanteras. Du ska informera rektorn om ett barn eller en elev upplever sig ha blivit utsatt för allvarlig eller upprepad kränkning, eller för kränkning av någon i personalen. Rektorn anmäler till huvudmannen (6 kap. 10 § skollagen). Följ vår rutin för kränkningsanmälan.
+- **Kränkande behandling:** du ska alltid se till att kränkningar och trakasserier hanteras. Du ska informera rektorn om ett barn eller en elev upplever sig ha blivit utsatt för allvarlig eller upprepad kränkning, eller för kränkning av någon i personalen. Rektorn anmäler till huvudman (6 kap. 10 § skollagen). Följ vår rutin för kränkningsanmälan.
 - **Oro för att ett barn far illa:** du ska själv genast anmäla till socialnämnden (19 kap. 1 § socialtjänstlagen (2025:400), se 29 kap. 13 § skollagen). Vänta aldrig på diariet eller på AI-stödet.
 
 Diariet ger larm till beslutsfattaren när en inkommen handling kan gälla kränkning, hot, våld eller oro. Larmet ersätter inte din egen skyldighet att agera.

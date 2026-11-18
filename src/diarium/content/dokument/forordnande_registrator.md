@@ -31,7 +31,7 @@ Delegationsordningen för allmänna handlingar. Offentlighets- och sekretesslage
 ## Underskrifter
 {{ort}} den {{datum}}
 
-För huvudmannen: ______________________ {{underskrift_namn}}
+För huvudman: ______________________ {{underskrift_namn}}
 
 Mottaget: ______________________ {{namn}}
 

@@ -80,7 +80,7 @@ SORT = {
     "UTRED_SKADA": ("utreda", "Utreda"),
     "ATGARDER": ("besluta", "Besluta åtgärder"), "ATGARDER_SKADA": ("besluta", "Besluta åtgärder"),
     "FOLJ_UPP": ("folja", "Följa upp"), "FOLJ_UPP_FRANVARO": ("folja", "Följa upp"), "FOLJ_UPP_SKADA": ("folja", "Följa upp"),
-    "BEKRAFTA": ("svara", "Bekräfta"), "SVARA": ("svara", "Svara"), "SVAR_HUVUDMAN": ("anmala", "Svara huvudmannen"),
+    "BEKRAFTA": ("svara", "Bekräfta"), "SVARA": ("svara", "Svara"), "SVAR_HUVUDMAN": ("anmala", "Svara huvudman"),
 }
 ANNAN_SORT = ("annan", "Uppgift")
 
@@ -123,8 +123,8 @@ MALLAR = {
         ]},
     "ANMAL_HUVUDMAN": {
         "titel": "Anmäl till huvudman", "knapp": "Skicka anmälan till huvudman",
-        "dokument": "Anmälan till huvudmannen om kränkande behandling",
-        "hjalp": "Anmälan sparas i ärendet och huvudmannen får ett mejl med länk (adressen står under Inställningar).",
+        "dokument": "Anmälan till huvudman om kränkande behandling",
+        "hjalp": "Anmälan sparas i ärendet och huvudman får ett mejl med länk (adressen står under Inställningar).",
         "falt": [
             {"namn": "datum", "typ": "datum", "etikett": "När hände det?", "krav": True},
             {"namn": "allvar", "typ": "val", "etikett": "Vad gäller det?", "val": ALLVAR, "krav": True},
@@ -135,11 +135,11 @@ MALLAR = {
     # Styrelsen begär en redovisning (huvudman_ansvar.py, docs/plan/2026-11-15_huvudmannens_ansvar.md). Rektorn svarar
     # här; styrelsen läser svaret tvättat, utan namn (regel H5).
     "SVAR_HUVUDMAN": {
-        "titel": "Svara huvudmannen", "knapp": "Skicka svaret till huvudmannen", "dokument": "Redovisning till huvudmannen",
-        "hjalp": "Huvudmannen har bett om en redovisning. Svaret sparas som en handling i ärendet, och huvudmannen får ett "
-                 "mejl med länk. Huvudmannen ser svaret utan namn och klasser: AI-stödet tar bort dem först.",
+        "titel": "Svara huvudman", "knapp": "Skicka svaret till huvudman", "dokument": "Redovisning till huvudman",
+        "hjalp": "Huvudman har bett om en redovisning. Svaret sparas som en handling i ärendet, och huvudman får ett "
+                 "mejl med länk. Huvudman ser svaret utan namn och klasser: AI-stödet tar bort dem först.",
         "falt": [
-            {"namn": "svar", "typ": "text", "etikett": "Svar till huvudmannen", "renskriv": True, "krav": True},
+            {"namn": "svar", "typ": "text", "etikett": "Svar till huvudman", "renskriv": True, "krav": True},
             {"namn": "atgarder", "typ": "text", "etikett": "Åtgärder och uppföljning", "renskriv": True},
         ]},
     "UTRED": {
@@ -213,7 +213,7 @@ MALLAR = {
         ]},
     "ANMAL_HUVUDMAN_FRANVARO": {
         "titel": "Anmäl till huvudman", "knapp": "Skicka anmälan till huvudman",
-        "dokument": "Anmälan till huvudmannen om utredning av frånvaro",
+        "dokument": "Anmälan till huvudman om utredning av frånvaro",
         "falt": [
             {"namn": "omfattning", "typ": "val", "etikett": "Hur stor är frånvaron?", "val": FRANVARO_OMFATTNING, "krav": True},
             {"namn": "sammanfattning", "typ": "text", "etikett": "Kort om läget", "renskriv": True, "krav": True},
@@ -253,7 +253,7 @@ MALLAR = {
                       "också en sådan utredning."},
             {"namn": "ersattning", "typ": "val", "etikett": "Begär skolan ersättning för skadan?", "val": VET_INTE,
              "hjalp": "Vårdnadshavare kan bli skyldiga att ersätta en skada som barnet orsakar genom ett brott "
-                      "(skadeståndslagen 3 kap. 5 §). Det är huvudmannen som begär ersättningen."},
+                      "(skadeståndslagen 3 kap. 5 §). Det är huvudman som begär ersättningen."},
             {"namn": "polis", "typ": "val", "etikett": "Polisanmäler skolan?", "val": VET_INTE},
             {"namn": "bedomning", "typ": "text", "etikett": "Skolans bedömning", "renskriv": True, "krav": True},
         ]},
@@ -338,7 +338,7 @@ SYFTE = {
     "direkt": "vad personalen gjorde på plats direkt efteråt.",
     "fragor.svar": "svaret på en fråga i utredningen, med den tillfrågades egna ord så långt det går.",
     "svar": "svaret till den som klagade: vad som utreddes, vad skolan kom fram till och vad skolan gör.",
-    "sammanfattning": "en kort sammanfattning av vad som har hänt, till huvudmannen.",
+    "sammanfattning": "en kort sammanfattning av vad som har hänt, till huvudman.",
     "atgarder": "vad skolan har gjort hittills.",
 }
 SAMTAL_SYFTE = "en anteckning om ett samtal{med}: vad som sades och av vem, i den ordning det sades, och vad ni kom överens om."

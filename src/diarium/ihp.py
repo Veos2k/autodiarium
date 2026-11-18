@@ -21,13 +21,13 @@ SEKRETESS = {
     "3.2": "OSL 23 kap. 2 § andra stycket (särskilt elevstöd, tillrättaförande), OSL 23 kap. 1 § (förskola), OSL 23 kap. 3 § (fritidshem).",
     "3.3": "OSL 23 kap. 2 § första stycket (elevhälsans psykologiska, psykosociala och specialpedagogiska insatser), OSL 25 kap. 1 § (elevhälsans medicinska insats).",
     "3.4": "OSL 39 kap. 1–3 §§ (personalsocial verksamhet, hälsotillstånd, personliga förhållanden).",
-    "3.5": "OSL 19 kap. 1 § (huvudmannens affärs- och driftförhållanden).",
+    "3.5": "OSL 19 kap. 1 § (huvudmans affärs- och driftförhållanden).",
     "9.9": "Oftast ingen sekretess. OSL 21 kap. 3 § för skyddade adressuppgifter.",
 }
 
 UPPGIFTER = [
-    ("huvudman", "Huvudmannens namn", "Vilket namn har huvudmannen (bolaget, föreningen eller stiftelsen)?"),
-    ("organisationsnummer", "Organisationsnummer", "Vilket organisationsnummer har huvudmannen?"),
+    ("huvudman", "Huvudmans namn", "Vilket namn har huvudman (bolaget, föreningen eller stiftelsen)?"),
+    ("organisationsnummer", "Organisationsnummer", "Vilket organisationsnummer har huvudman?"),
     ("skolenheter", "Skolenheter och verksamheter", "Vilka skolenheter, förskolor och fritidshem omfattar planen?"),
     ("kommun", "Kommun (arkivmyndighet från 2029)", "I vilken kommun bedriver ni verksamheten? Från 2029 har kommunens arkivmyndighet tillsyn över arkivet (arkivlagen 8 §)."),
     ("arkivansvarig", "Arkivansvarig", "Vem ansvarar för arkivet och för att planen följs (roll, inte bara namn)?"),
@@ -40,7 +40,7 @@ UPPGIFTER = [
 
 RUTINER = [
     ("syfte", "Syfte och omfattning",
-     "Planen visar vilka allmänna handlingar huvudmannen har, hur de hanteras och hur länge de bevaras. Den gäller alla "
+     "Planen visar vilka allmänna handlingar huvudman har, hur de hanteras och hur länge de bevaras. Den gäller alla "
      "enheter och alla handlingar, på papper och digitalt, som har kommit in eller upprättats från den 1 januari 2027. "
      "Handlingar från före 2027 är inte allmänna handlingar. Planen är inte ett gallringsbeslut. Gallring sker enligt "
      "styrelsens beslut om gallring."),
@@ -406,18 +406,18 @@ def som_markdown(plan, version):
     """Planen som text, för PDF:en som styrelsen skriver under och för läsvyn."""
     u = plan.get("uppgifter", {})
     r = plan.get("rutiner", {})
-    rader = [f"# Informationshanteringsplan för {u.get('huvudman') or 'huvudmannen'}", ""]
+    rader = [f"# Informationshanteringsplan för {u.get('huvudman') or 'huvudman'}", ""]
     if u.get("organisationsnummer"):
         rader += [f"Organisationsnummer: {u['organisationsnummer']}", ""]
     rader += [f"Version {version.get('id') or '–'}."
               + (f" Fastställd {str(version['fastslagen_at'])[:10]} av styrelsen." if version.get("fastslagen_at") else ""), ""]
     if plan.get("egen_plan"):
-        rader += ["Huvudmannen har en egen informationshanteringsplan: " + (plan.get("egen_plan_ref") or "–") + ".",
+        rader += ["Huvudman har en egen informationshanteringsplan: " + (plan.get("egen_plan_ref") or "–") + ".",
                   "Den här sammanställningen visar bevarandetiderna som diariet använder. Typen av handling styr tiden. "
                   "En handling utan typ bevaras lika länge som den längsta tiden i processen.", ""]
     for k, namn, _ in RUTINER[:2]:
         rader += [f"## {namn}", "", r.get(k) or "–", ""]
-    rader += ["## Uppgifter om huvudmannen", ""]
+    rader += ["## Uppgifter om huvudman", ""]
     for k, namn, _ in UPPGIFTER:
         if k not in ("huvudman", "organisationsnummer", "beslutad_av", "beslutsdatum"):
             rader += [f"{namn}: {u.get(k) or '–'}", ""]

@@ -12,8 +12,8 @@ Rutinen hör till planen mot kränkande behandling. Planen säger hur personalen
 eller upprepad.
 
 ## Lagstöd
-- 6 kap. 10 § skollagen: personalen informerar rektorn, och rektorn anmäler till huvudmannen.
-- 6 kap. 10 a § skollagen: huvudmannen utreder skyndsamt och gör det som skäligen kan krävas.
+- 6 kap. 10 § skollagen: personalen informerar rektorn, och rektorn anmäler till huvudman.
+- 6 kap. 10 a § skollagen: huvudman utreder skyndsamt och gör det som skäligen kan krävas.
 - 23 kap. 1–3 §§ OSL: sekretess för barns och elevers personliga förhållanden.
 
 ## Steg
@@ -23,10 +23,10 @@ eller upprepad.
 2. Anmälan blir ett elevärende hos elevhälsan. Bara elevhälsan och rektorn ser namnen och vad som hände. Diariet
    visar ärendets nummer och en rubrik utan namn.
 3. Är kränkningen allvarlig eller upprepad, eller gjord av någon i personalen, får rektorn uppgiften **Anmäl till
-   huvudman** i ärendet. Rektorn läser och klickar **Anmäl** eller **Skicka till huvudman** samma dag. Huvudmannen får ett mejl
+   huvudman** i ärendet. Rektorn läser och klickar **Anmäl** eller **Skicka till huvudman** samma dag. Huvudman får ett mejl
    med bara en länk, och ser vad det gäller, när och hur långt skolan har kommit, men inga namn.
 4. Registratorn granskar att anmälans beskrivning i diariet inte innehåller namn eller händelsedetaljer.
-5. Skolan utreder skyndsamt på huvudmannens uppdrag. Utredningen, åtgärderna och uppföljningen läggs i samma ärende.
+5. Skolan utreder skyndsamt på huvudmans uppdrag. Utredningen, åtgärderna och uppföljningen läggs i samma ärende.
 6. Ärendet avslutas när åtgärderna är följda upp och kränkningen har upphört.
 
 ## Viktigt

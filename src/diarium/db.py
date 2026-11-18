@@ -406,7 +406,7 @@ CREATE TABLE IF NOT EXISTS arende_inbjudan (
     PRIMARY KEY (arende_id, anvandare_id)
 );
 
--- Klagomål till huvudmannen (användaren 2026-11-10, skollagen 4 kap. 7-8 §§). Ett klagomål är ett ärende av typen
+-- Klagomål till huvudman (användaren 2026-11-10, skollagen 4 kap. 7-8 §§). Ett klagomål är ett ärende av typen
 -- KLAGOMAL, och den här raden håller processen: vad klagomålet gäller, vem som bereder det, jäv, rektors yttrande och
 -- beslutet. Handlingarna i klagomålet ligger som vanliga handlingar i ärendet.
 CREATE TABLE IF NOT EXISTS klagomal (
@@ -416,7 +416,7 @@ CREATE TABLE IF NOT EXISTS klagomal (
     arskurs TEXT NOT NULL DEFAULT '',
     kanal TEXT NOT NULL DEFAULT '',        -- hur klagomålet kom in (mejl, brev, webb, telefon)
     kontakt TEXT NOT NULL DEFAULT '',      -- hur klaganden nås. Aldrig namn i det öppna diariet
-    inkom_at TEXT,                         -- när klagomålet kom till huvudmannen
+    inkom_at TEXT,                         -- när klagomålet kom till huvudman
     bekraftad_at TEXT,                     -- när klaganden fick kvitto (4 kap. 8 §)
     beredare_id INTEGER REFERENCES anvandare(id),
     jav TEXT,                              -- JSON: [{"namn": ..., "skal": ...}] ledamöter som inte deltar
@@ -431,11 +431,11 @@ CREATE TABLE IF NOT EXISTS klagomal (
     aterkoppling_at TEXT,                  -- när klaganden fick det skriftliga beskedet
     atgardad_at TEXT,                      -- när rektorn har åtgärdat och återrapporterat
     skapad_at TEXT NOT NULL,
-    -- Den tvättade texten som huvudmannen ser (2026-11-12, docs/plan/2026-11-12_huvudmannen_anonymt.md, regel H5):
+    -- Den tvättade texten som huvudman ser (2026-11-12, docs/plan/2026-11-12_huvudmannen_anonymt.md, regel H5):
     -- JSON {nyckel: {"h": kontrollsumma av originalet och namnkartan, "t": tvättad text}}. Originalet ändras aldrig.
     anonym TEXT,
     anonym_at TEXT,
-    underlag_anonymt INTEGER NOT NULL DEFAULT 0,  -- 1: underlaget är byggt av den tvättade texten (huvudmannen får öppna det)
+    underlag_anonymt INTEGER NOT NULL DEFAULT 0,  -- 1: underlaget är byggt av den tvättade texten (huvudman får öppna det)
     beslut_handling_id INTEGER REFERENCES handling(id),  -- styrelsens beslut som handling, skapad vid beskedet (2026-11-15)
     atgard_bedomd_at TEXT,                 -- när styrelsen bedömde att bristen är åtgärdad (4 kap. 7 §, 2026-11-15)
     -- K1–K4 i docs/plan/2026-11-15_huvudmannens_ansvar.md: texterna styrelsen läser (tvättade) och hur beslutet fattades.
@@ -479,8 +479,8 @@ CREATE TABLE IF NOT EXISTS arende_borttaget (
     roll TEXT
 );
 
--- Personens alias för huvudmannen (användaren 2026-11-12, docs/plan/2026-11-12_huvudmannen_anonymt.md, regel H2):
--- Elev 17, Personal 4. Huvudmannen ser aldrig namn, men känner igen samma person i flera ärenden. Numret sätts när
+-- Personens alias för huvudman (användaren 2026-11-12, docs/plan/2026-11-12_huvudmannen_anonymt.md, regel H2):
+-- Elev 17, Personal 4. Huvudman ser aldrig namn, men känner igen samma person i flera ärenden. Numret sätts när
 -- personen första gången läggs i ett ärende (utlösarna nedan) och ändras aldrig. typ är personens typ i registret.
 CREATE TABLE IF NOT EXISTS huvudman_alias (
     person_id INTEGER PRIMARY KEY REFERENCES person(id),
@@ -503,11 +503,11 @@ BEGIN
     FROM person p WHERE p.id = NEW.person_id;
 END;
 
--- Anmälningar och larm till huvudmannen (användaren 2026-10-24 kväll, docs/plan/2026-10-24_natt_huvudman_larm.md).
+-- Anmälningar och larm till huvudman (användaren 2026-10-24 kväll, docs/plan/2026-10-24_natt_huvudman_larm.md).
 -- sort: KRANKNING (rektorns anmälan, skollagen 6 kap. 10 §), FRANVARO (7 kap. 19 a §) eller LARM (elevhälsan eller
--- rektorn larmar om ett allvarligt elevärende; skal är skälet ur eht.LARM_SKAL). Huvudmannen (roll HUVUDMAN) ser bara
+-- rektorn larmar om ett allvarligt elevärende; skal är skälet ur eht.LARM_SKAL). Huvudman (roll HUVUDMAN) ser bara
 -- de här raderna och ärendets läge, aldrig namn eller fritext. handling_id: anmälan som handling i ärendet.
--- sedd_at/sedd_av: huvudmannen har läst den.
+-- sedd_at/sedd_av: huvudman har läst den.
 CREATE TABLE IF NOT EXISTS huvudman_anmalan (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     arende_id INTEGER NOT NULL REFERENCES arende(id),

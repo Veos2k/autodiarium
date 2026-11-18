@@ -12,7 +12,7 @@
     <small class="hjalp" id="hamta-skolenhet-hjalp">Då hämtas också skolans besöksadress, telefon och öppettider.</small>
     <select id="hamta-skolenhet" name="skolenhet" aria-describedby="hamta-skolenhet-hjalp">
         {% for kod, namn in svar.skolor %}<option value="{{ kod }}">{{ namn }}</option>{% endfor %}
-        <option value="">Ingen skola: bara huvudmannens uppgifter</option>
+        <option value="">Ingen skola: bara huvudmans uppgifter</option>
     </select></div>
     <button type="submit">Visa uppgifterna</button>
     <p class="notis ai-arbetar skickar" role="status"><span class="snurra" aria-hidden="true"></span><span>Hämtar från Skolverket och skolans webbplats …</span></p>

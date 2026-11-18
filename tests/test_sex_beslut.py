@@ -1,4 +1,5 @@
 """Sex beslut från UX-svepet (docs/plan/2026-11-13_sex_beslut.md)."""
+# Ändrat medvetet (2026-11-18, användaren: "it should say huvudman everywhere"): testerna läser "huvudman" i stället för "huvudmannen".
 import sqlite3
 
 from bs4 import BeautifulSoup
@@ -15,7 +16,7 @@ def _cid(client):
 def test_s4_eht_och_huvudman_far_en_forklaring_pa_andras_sidor(env):
     client, db = env
     for roll, start, text in (("EHT", "/eht", "Elevhälsoteamet arbetar i Elevärenden"),
-                              ("HUVUDMAN", "/huvudman", "Huvudmannen arbetar på sin egen sida")):
+                              ("HUVUDMAN", "/huvudman", "Huvudman arbetar på sin egen sida")):
         logga_in(client, roll)
         # Startsidan leder fortfarande till rollens egen startsida.
         r = client.get("/", follow_redirects=False)
@@ -259,7 +260,7 @@ def test_s5b_nytt_losenord_pa_mitt_konto(env):
 def test_s5c_elevhalsan_och_huvudmannen_har_en_egen_handbok(env):
     client, db = env
     for roll, namn, rubrik, annan in (("EHT", "eht", "Handbok för elevhälsan", "huvudman"),
-                                      ("HUVUDMAN", "huvudman", "Handbok för huvudmannen", "eht")):
+                                      ("HUVUDMAN", "huvudman", "Handbok för huvudman", "eht")):
         logga_in(client, roll)
         s = BeautifulSoup(client.get("/" if roll == "EHT" else "/huvudman").text, "html.parser")
         assert s.select_one('nav a[href="/hjalp"]'), roll  # Hjälp i menyn

@@ -30,7 +30,7 @@ Klicka **Verifiera loggen nu** på startsidan. Svaret visar antal rader och om k
 Verifiera minst en gång i månaden och alltid efter återläsning av säkerhetskopia.
 
 ## Förbud att spåra källor
-Du får aldrig använda loggen för att ta reda på vem som har lämnat uppgifter till media eller vem som har begärt ut handlingar. Huvudmannen får inte efterforska meddelare (13 kap. 2 § OSL) och inte heller den som begär en handling, mer än vad som behövs för sekretessprövningen (29 kap. 16 c § skollagen). Det gäller också dig. Om någon ber dig om en sådan sökning: säg nej och dokumentera frågan.
+Du får aldrig använda loggen för att ta reda på vem som har lämnat uppgifter till media eller vem som har begärt ut handlingar. Huvudman får inte efterforska meddelare (13 kap. 2 § OSL) och inte heller den som begär en handling, mer än vad som behövs för sekretessprövningen (29 kap. 16 c § skollagen). Det gäller också dig. Om någon ber dig om en sådan sökning: säg nej och dokumentera frågan.
 
 ## Kontroller enligt dataskyddsförordningen
 Gå igenom detta minst en gång per termin. De gällande styrdokumenten (registerförteckningen, konsekvensbedömningen, policyn och rutinerna) finns på den öppna sidan [Styrdokument](/styrdokument), med den underskrivna originalfilen.

@@ -36,7 +36,7 @@
 
 <section class="kort" id="text">
 <h2>{% if sd %}Texten som väntar på underskrift{% elif g %}Gör en ny version{% else %}Skriv dokumentet{% endif %}</h2>
-{% if luckor %}<p class="notis varning" role="status">Fyll i det här innan dokumentet kan skrivas ut: {% for l in luckor %}<code>{{ "{{" }}{{ l }}{{ "}}" }}</code>{% if not loop.last %}, {% endif %}{% endfor %}. Det står markerat i texten. Uppgifter om huvudmannen fylls i av sig själva när de finns under Inställningar.</p>{% endif %}
+{% if luckor %}<p class="notis varning" role="status">Fyll i det här innan dokumentet kan skrivas ut: {% for l in luckor %}<code>{{ "{{" }}{{ l }}{{ "}}" }}</code>{% if not loop.last %}, {% endif %}{% endfor %}. Det står markerat i texten. Uppgifter om huvudman fylls i av sig själva när de finns under Inställningar.</p>{% endif %}
 <p>{% if g or sd %}Ändra det som behöver ändras.{% else %}Mallen är ett förslag. Ändra det som inte stämmer för er.{% endif %} Diariet lägger till underskrifter och kontrollkod på PDF:en.{% if sd %} Gör du dokumentet för underskrift igen, tas utkastet som väntar bort.{% endif %}</p>
 <form hx-post="/api/styrdokument/{{ d.nyckel }}/utkast" hx-disabled-elt="find button" data-kraver-inmatning>
     {# Redigeraren (app.js MKD, användaren 2026-11-03) ersätter textrutan; Markdown visar texten som den sparas. #}

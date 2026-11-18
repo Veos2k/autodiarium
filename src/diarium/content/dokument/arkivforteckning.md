@@ -1,7 +1,7 @@
 id: arkivforteckning
 kategori: dokument
 variabler: ["huvudman", "forteckning"]
-nar_anvands: Den systematiska arkivförteckningen för huvudmannens arkiv. Tabellen fylls i av systemet.
+nar_anvands: Den systematiska arkivförteckningen för huvudmans arkiv. Tabellen fylls i av systemet.
 ---
 
 # Systematisk arkivförteckning

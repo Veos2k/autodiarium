@@ -256,7 +256,7 @@
    "slug": "beslut",
    "namn": "Beslut",
    "facett": "dokumenttyp",
-   "beskrivning": "Beslut som har fattats av huvudmannen eller en delegat."
+   "beskrivning": "Beslut som har fattats av huvudman eller en delegat."
   },
   {
    "slug": "blankett",
@@ -274,7 +274,7 @@
    "slug": "delgivning",
    "namn": "Delgivning",
    "facett": "dokumenttyp",
-   "beskrivning": "Handling som har delgetts huvudmannen av domstol eller myndighet."
+   "beskrivning": "Handling som har delgetts huvudman av domstol eller myndighet."
   },
   {
    "slug": "e-postmeddelande",
@@ -286,7 +286,7 @@
    "slug": "faktura",
    "namn": "Faktura",
    "facett": "dokumenttyp",
-   "beskrivning": "Faktura till eller från huvudmannen."
+   "beskrivning": "Faktura till eller från huvudman."
   },
   {
    "slug": "gdpr-begaran",
@@ -358,7 +358,7 @@
    "slug": "statistik",
    "namn": "Statistik",
    "facett": "dokumenttyp",
-   "beskrivning": "Statistik eller sammanställning som huvudmannen har upprättat."
+   "beskrivning": "Statistik eller sammanställning som huvudman har upprättat."
   },
   {
    "slug": "utredning",
@@ -622,7 +622,7 @@
    "slug": "sekretess-osl-19-1",
    "namn": "Sekretess OSL 19:1",
    "facett": "sekretess",
-   "beskrivning": "Handlingen kan innehålla uppgifter om huvudmannens affärs- eller driftförhållanden (OSL 19:1)."
+   "beskrivning": "Handlingen kan innehålla uppgifter om huvudmans affärs- eller driftförhållanden (OSL 19:1)."
   },
   {
    "slug": "sekretess-osl-21-1",
@@ -700,7 +700,7 @@
    "slug": "central-administration",
    "namn": "Central administration",
    "facett": "verksamhet",
-   "beskrivning": "Handlingen rör huvudmannens centrala administration."
+   "beskrivning": "Handlingen rör huvudmans centrala administration."
   },
   {
    "slug": "elevhalsan",
@@ -748,7 +748,7 @@
    "slug": "styrelsen",
    "namn": "Styrelsen",
    "facett": "verksamhet",
-   "beskrivning": "Handlingen rör huvudmannens styrelse."
+   "beskrivning": "Handlingen rör huvudmans styrelse."
   }
  ]
 }

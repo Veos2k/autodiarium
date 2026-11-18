@@ -2,7 +2,7 @@ id: beskrivning_yttrande
 kategori: beskrivning
 taggar: ["beskrivning"]
 variabler: ["mottagare", "amne"]
-nar_anvands: Yttrande eller remissvar från huvudmannen.
+nar_anvands: Yttrande eller remissvar från huvudman.
 ---
 
 # Beskrivning: Yttrande

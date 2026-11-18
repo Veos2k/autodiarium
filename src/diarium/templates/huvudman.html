@@ -62,8 +62,8 @@ alla ärenden. Behöver {{ "du" if styrelsen else "styrelsen" }} veta mer: öppn
 </section>
 
 <section class="kort styr-del amne-klagomal" aria-labelledby="klagomal-idag-rubrik" id="klagomal-idag">
-<h2 id="klagomal-idag-rubrik"><span class="del-ikon">{{ ikon("chatt") }}</span>Klagomål till huvudmannen</h2>
-<p class="ledtext">Klagomål som kommer till huvudmannen eller styrelsen, gäller rektorn eller ledningen, eller gäller en
+<h2 id="klagomal-idag-rubrik"><span class="del-ikon">{{ ikon("chatt") }}</span>Klagomål till huvudman</h2>
+<p class="ledtext">Klagomål som kommer till huvudman eller styrelsen, gäller rektorn eller ledningen, eller gäller en
 allvarlig brist (skollagen 4 kap. 7–8 §§). Klagomål som rektorn tar hand om direkt kommer inte hit: {{ "du" if styrelsen else "styrelsen" }} ser antalet under <a href="/huvudman/statistik">Statistik</a>.</p>
 {% include "_klagomal_tabell.html" %}
 </section>
@@ -71,7 +71,7 @@ allvarlig brist (skollagen 4 kap. 7–8 §§). Klagomål som rektorn tar hand om
 {# Personuppgiftsincidenter (HA7, 2026-11-15): huvudmannen är personuppgiftsansvarig. Rubriken står inte här: den kan ha namn. #}
 <section class="kort styr-del amne-incident" aria-labelledby="incidenter-rubrik" id="incidenter">
 <h2 id="incidenter-rubrik"><span class="del-ikon">{{ ikon("las") }}</span>Personuppgiftsincidenter</h2>
-<p class="ledtext">Huvudmannen är personuppgiftsansvarig. En incident ska anmälas till IMY inom 72 timmar, eller så skrivs
+<p class="ledtext">Huvudman är personuppgiftsansvarig. En incident ska anmälas till IMY inom 72 timmar, eller så skrivs
 det ner varför det inte behövs (dataskyddsförordningen artikel 33). Registratorn gör det; här ser {{ "du" if styrelsen else "styrelsen" }} att det blir gjort.</p>
 {% if incidenter %}
 <table class="kortlista staplad" aria-labelledby="incidenter-rubrik">

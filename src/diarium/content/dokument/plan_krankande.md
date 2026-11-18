@@ -15,11 +15,11 @@ Planen ska förebygga och förhindra att barn och elever blir kränkta. Den säg
 elev blir kränkt, vem som ansvarar för vad och hur det dokumenteras. Planen är levande: den används i det dagliga arbetet.
 
 ## Lagstöd
-- 6 kap. 6–8 §§ skollagen: huvudmannen ska förebygga och förhindra kränkande behandling, och se till att det varje år
+- 6 kap. 6–8 §§ skollagen: huvudman ska förebygga och förhindra kränkande behandling, och se till att det varje år
   upprättas en plan för varje verksamhet.
 - 6 kap. 10 § skollagen (från 1 augusti 2026): all personal ska uppmärksamma och motverka kränkande behandling och se
   till att den hanteras. Personalen informerar rektorn om allvarlig eller upprepad kränkande behandling, och alltid om
-  kränkning från någon i personalen. Rektorn anmäler till huvudmannen, som utreder skyndsamt.
+  kränkning från någon i personalen. Rektorn anmäler till huvudman, som utreder skyndsamt.
 - Förordning (2006:1083) om barns och elevers deltagande i arbetet med en plan mot kränkande behandling.
 - Diskrimineringslagen 3 kap.: aktiva åtgärder mot diskriminering.
 
@@ -43,7 +43,7 @@ följer den som anmälde upp på en dag hen väljer. När allt finns och det har
 ärendet avslutas. Ingen i elevhälsan behöver granska det.
 
 **En allvarlig eller upprepad kränkning, eller en kränkning från någon i personalen,** går till rektorn och elevhälsan.
-Rektorn anmäler till huvudmannen. Skolan utreder och gör det som behövs för att det ska upphöra.
+Rektorn anmäler till huvudman. Skolan utreder och gör det som behövs för att det ska upphöra.
 
 Diariet varnar om eleven redan finns i en annan anmälan om kränkning samma läsår. Då får den som anmälde frågan om det
 är en upprepad kränkning, och avgör det.
@@ -73,10 +73,10 @@ rektorn, också om ett enstaka tillfälle, särskilt om det kan hända igen.
 
 ## Ansvar
 - All personal: uppmärksammar, stoppar och anmäler. Avgör om det är allvarligt eller upprepat.
-- Rektorn: tar emot information om allvarliga och upprepade kränkningar, anmäler till huvudmannen och ser till att
+- Rektorn: tar emot information om allvarliga och upprepade kränkningar, anmäler till huvudman och ser till att
   skolan utreder och gör åtgärder.
 - Elevhälsan: utreder allvarliga och upprepade kränkningar tillsammans med rektorn, och följer upp.
-- Huvudmannen: utreder skyndsamt och ser till att planen finns och följs.
+- Huvudman: utreder skyndsamt och ser till att planen finns och följs.
 - Registratorn: granskar att anmälan är rätt registrerad i diariet.
 
 ## Dokumentation

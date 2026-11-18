@@ -1,5 +1,6 @@
 """Ärendets typ (användaren 2026-10-09): ARENDE heter Allmän, en begäran heter Begäran, och skolans vanliga typer går
 att välja när ärendet startas och att ändra. Sök visar Visa typ. AI-stödet föreslår skolans överväganden på Beslut."""
+# Ändrat medvetet (2026-11-18, användaren: "it should say huvudman everywhere"): testerna läser "huvudman" i stället för "huvudmannen".
 from bs4 import BeautifulSoup
 
 from diarium import formulera as fm
@@ -31,7 +32,7 @@ def test_typer_skapa_andra_och_sok(env):
     assert rad.get_text().startswith("Visa typ:") and namn[:2] == ["Alla", "Allmän"] and "Begäran" in namn
     # Ändrat medvetet (2026-11-16, användaren: två sorters klagomål med olika namn, K7): typen heter Klagomål till
     # huvudmannen, förut Klagomål.
-    assert "Klagomål till huvudmannen" in namn and "Olycka och tillbud" not in namn
+    assert "Klagomål till huvudman" in namn and "Olycka och tillbud" not in namn
     s = BeautifulSoup(client.get("/sok?visa=arenden&typ=KLAGOMAL").text, "html.parser")
     assert [a.get_text() for a in s.select("table.arenden tbody tr:not(.fler-rad) td.beskrcell a")] == \
         ["Anmälan om kränkande behandling"]

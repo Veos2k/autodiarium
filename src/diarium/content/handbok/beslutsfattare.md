@@ -118,11 +118,11 @@ Du gallrar på sidan **Gallring** (länken finns i Kalendariet). Sidan visar bar
 
 Ett klagomål som du kan ta hand om direkt, till exempel om maten, schemat, lokalerna eller parkeringen, registreras som **Klagomål till skolan**. Det kommer inte till styrelsen. Du blir ansvarig och får två uppgifter under Väntar på dig: bekräfta att klagomålet har kommit in (inom 2 arbetsdagar), och utreda och svara (inom 10 arbetsdagar). Markera uppgiften som gjord när den är klar.
 
-Gäller klagomålet dig eller ledningen, är det en allvarlig brist, eller är den som klagade inte nöjd med ditt svar: byt typen till **Klagomål till huvudmannen** under *Ändra rubrik och typ*. Då får styrelsen klagomålet.
+Gäller klagomålet dig eller ledningen, är det en allvarlig brist, eller är den som klagade inte nöjd med ditt svar: byt typen till **Klagomål till huvudman** under *Ändra rubrik och typ*. Då får styrelsen klagomålet.
 
-### Klagomål till huvudmannen: dina steg
+### Klagomål till huvudman: dina steg
 
-När någon klagar till huvudmannen sköter styrelsen klagomålet, och du svarar. På **Idag** står klagomålet under Väntar på dig när styrelsen har begärt ditt yttrande, eller när du ska åtgärda en brist.
+När någon klagar till huvudman sköter styrelsen klagomålet, och du svarar. På **Idag** står klagomålet under Väntar på dig när styrelsen har begärt ditt yttrande, eller när du ska åtgärda en brist.
 
 - Öppna ärendet. Överst står **Ditt yttrande till styrelsen** med styrelsens frågor. Skriv ett svar på varje fråga och klicka **Spara svaret**.
 - Skriv ditt yttrande i rutan **Ditt yttrande**: vad du har utrett och vad skolan gör. Har du svarat på alla frågor kan rutan vara tom. Styrelsen läser texten utan namn.
@@ -132,9 +132,9 @@ När någon klagar till huvudmannen sköter styrelsen klagomålet, och du svarar
 
 Du kan inte göra styrelsens steg: utse beredare, anteckna jäv, ställa frågorna, ta fram underlaget eller fatta beslutet. Klagomålet gäller din skola, och därför beslutar styrelsen.
 
-### Huvudmannen begär en redovisning
+### Huvudman begär en redovisning
 
-Styrelsen kan begära en redovisning i ett ärende som du har anmält till huvudmannen. Då får du uppgiften **Svara huvudmannen** under Väntar på dig, med ett datum. Öppna uppgiften. Överst står vad huvudmannen frågar. Skriv svaret och klicka **Skicka svaret till huvudmannen**. Svaret blir en handling i ärendet, och huvudmannen läser det utan namn. Ärendet kan inte avslutas förrän du har svarat. Bara du som rektor kan svara.
+Styrelsen kan begära en redovisning i ett ärende som du har anmält till huvudman. Då får du uppgiften **Svara huvudman** under Väntar på dig, med ett datum. Öppna uppgiften. Överst står vad huvudman frågar. Skriv svaret och klicka **Skicka svaret till huvudman**. Svaret blir en handling i ärendet, och huvudman läser det utan namn. Ärendet kan inte avslutas förrän du har svarat. Bara du som rektor kan svara.
 
 ## Fastställa dokument
 Det gäller beskrivningen enligt 29 kap. 16 e § skollagen, informationshanteringsplanen och nya versioner av AI-manualen. Läs ändringarna. Fatta sedan beslutet i diariet, så att det blir en egen handling.

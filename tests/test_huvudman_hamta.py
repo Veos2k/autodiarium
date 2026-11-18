@@ -1,4 +1,5 @@
 """Hämta huvudmannens uppgifter (användaren 2026-10-23). Skolverkets API och webben ersätts med påhittade svar."""
+# Ändrat medvetet (2026-11-18, användaren: "it should say huvudman everywhere"): testerna läser "huvudman" i stället för "huvudmannen".
 import os
 import sys
 
@@ -52,7 +53,7 @@ def test_hamta_huvudmannen_och_skolan(env, monkeypatch):
     # Skolan väljs först: ingen tabell med rutor än (2026-10-24: att välja skola sedan bockade i allt igen).
     assert not f.select("[data-hamta-falt]")
     assert [o.get_text() for o in f.select("#hamta-skolenhet option")] == [
-        "Askskolan", "Björkskolan", "Ingen skola: bara huvudmannens uppgifter"]
+        "Askskolan", "Björkskolan", "Ingen skola: bara huvudmans uppgifter"]
     assert f.select_one("form.hamta-skola input[name=hela][value='1']")
     r = client.get("/api/installningar/huvudman/hamta", params={"orgnr": "212000-0142", "hela": "1", "skolenhet": ""})
     f = BeautifulSoup(r.text, "html.parser")
