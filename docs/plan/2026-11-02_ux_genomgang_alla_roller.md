@@ -137,7 +137,7 @@ med känsliga uppgifter.
 
 | # | Regel |
 |---|---|
-| RV1 | Revisorn ser att AI-stödet har föreslagit en markering, inte motiveringen: `ai_sakerhet_skal`, `ai_skal` och `rattelse.orsak` visas som [sekretess]. Registratorn och rektorn ser dem som förut; de behöver dem för att kunna pröva markeringen. |
+| RV1 | AI-stödets bedömning vid intaget syns inte alls för revisorn: rutan "AI-stödets säkerhet vid intaget" med sina skäl visas bara för dem som arbetar i diariet (ADMIN, SYSADMIN, BESLUTSFATTARE). `ai_skal` och ett rättelseförslags skäl (`rattelse.orsak`) visas som [sekretess] (användaren 2026-11-16: "ta bort hela AI-stödets kommentar ur revisorns vy"). |
 | RV2 | Av ett sekretessmarkerat dokument får revisorn den **maskerade versionen** (`fil.roll = 'MASKERAD'`, `harledd_fran` till originalet), med skäl och logg som förut. Finns ingen maskerad version lämnas inget ut: 403 med samma svar som `/begaran`. Originalet lämnas aldrig ut. |
 | RV3 | Beskrivningen maskas inte som helhet. Den kontrolleras när den skrivs (personnummer, e-postadress, ord ur de dolda fälten). Namn på förälder eller elev som ändå står där hör till det som `validate_beskrivning` och sekretessprövningen ska fånga. |
 | RV4 | Revisorn ser diariet och loggen, inte det omaskerade innehållet. Samma regel på alla vägar. |

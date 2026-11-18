@@ -39,8 +39,9 @@
 {% set sekr_forslag = (rattelser or []) | selectattr("status", "equalto", "FORSLAG") | selectattr("falt", "in", ["sekretess_lagrum", "sekretess_falt"]) | list %}
 {% set ns = namespace(foreslagna=[]) %}{% for r in sekr_forslag if r.falt == "sekretess_lagrum" %}{% set ns.foreslagna = ns.foreslagna + (r.nytt_varde | fran_json) %}{% endfor %}
 {% set visa_sekretess = user.roll in ("ADMIN", "SYSADMIN", "BESLUTSFATTARE") and not handling.gallrad_at and not handling.makulerad_at %}
-{# Färgmarkeringen gäller bedömningen vid intaget. När handlingen är godkänd visas den inte (användaren 2026-10-08). #}
-{% set visa_farg = handling.ai_sakerhet and not handling.granskad_av %}
+{# Färgmarkeringen gäller bedömningen vid intaget. När handlingen är godkänd visas den inte (användaren 2026-10-08).
+   AI-stödets bedömning och dess skäl är för dem som arbetar i diariet, inte för revisorn (användaren 2026-11-16). #}
+{% set visa_farg = handling.ai_sakerhet and not handling.granskad_av and user.roll in ("ADMIN", "SYSADMIN", "BESLUTSFATTARE") %}
 {% if (visa_farg or visa_sekretess) and not handling.gallrad_at %}
 <div class="sakerhet-ruta sakerhet-ruta-{{ handling.ai_sakerhet if visa_farg else 'INGEN' }}">
 {% if visa_farg %}

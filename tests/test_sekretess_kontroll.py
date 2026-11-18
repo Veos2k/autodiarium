@@ -136,11 +136,12 @@ def test_revisorn_ser_inte_namn_i_ai_stodets_text(env):
     assert r.status_code == 200, r.text[:300]
     text = BeautifulSoup(r.text, "html.parser").select_one("main").get_text(" ")
     assert namn not in text and "Elsa" not in text, text[:600]
-    assert "[sekretess]" in text
+    # Hela AI-stödets ruta är borta för revisorn, inte bara skälet (användaren 2026-11-16).
+    assert "AI-stödets säkerhet" not in text and "sakerhet-ruta" not in r.text
     client.cookies.clear()
     logga_in(client, "ADMIN")
     text = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser").select_one("main").get_text(" ")
-    assert namn in text                                    # registratorn behöver texten för att kunna pröva
+    assert namn in text                                    # registratorn behöver skälet för att kunna pröva
 
 
 def test_revisorn_ser_inte_ai_texten_i_ett_rattelseforslag(env):
@@ -179,3 +180,26 @@ def test_revisorn_far_den_maskerade_versionen_av_ett_markerat_dokument(env):
     r = client.get(f"/filer/{rad['fid']}?skal=stickprov")
     assert r.status_code == 200, r.text[:200]
     assert r.content == markor, "revisorn fick originalet i stället för den maskerade versionen"
+
+
+def test_revisorn_ser_inte_ai_rutan_pa_en_ogranskad_handling(env):
+    """AI-stödets bedömning vid intaget (rutan med sina skäl) är för dem som arbetar i diariet. Revisorn ser den inte
+    alls (användaren 2026-11-16). AI:ts nattliga prövning sätter den på en ogranskad handling."""
+    client, db = env
+    hid = rader(db, "SELECT MIN(id) FROM handling WHERE granskad_av IS NULL AND gallrad_at IS NULL "
+                    "AND makulerad_at IS NULL AND (sekretess_lagrum IS NULL OR sekretess_lagrum = '[]')")
+    assert hid, "demon ska ha en ogranskad handling"
+    c = _conn(db)
+    argv = "Modern Karin Svensson begär ut sin dotters utredning."
+    service.sekretess_forslag_spara(c, hid, ["OSL 23:2 st.2"], ["avsandare"], argv, ("AI", None), modell="test")
+    c.close()
+    logga_in(client, "REVISOR")
+    r = client.get(f"/handlingar/{hid}")
+    text = BeautifulSoup(r.text, "html.parser").select_one("main").get_text(" ")
+    assert "AI-stödets säkerhet" not in text and "Karin Svensson" not in text, text[:400]
+    assert "sakerhet-ruta" not in r.text
+    client.cookies.clear()
+    logga_in(client, "ADMIN")
+    r = client.get(f"/handlingar/{hid}")
+    text = BeautifulSoup(r.text, "html.parser").select_one("main").get_text(" ")
+    assert "AI-stödets säkerhet" in text and "Karin Svensson" in text
