@@ -23,6 +23,7 @@ En handling kan komma in på flera sätt. Alla hamnar i samma inkorg och granska
 | Skolans egen mapp | EGEN | Dokument som skolan själv har lagt där. |
 | **Skapa**, uppladdning | UPLOAD eller den kanal du väljer | Du väljer riktning, kanal och datum för filerna. |
 | **Skapa**, tjänsteanteckning | EGEN | Anteckningen blir en upprättad handling, med dig som upprättad av. |
+| **Lämna in** (`/lamna-in`) | INLAMNING | Personalen lämnar in filer utan konto och bekräftar med sin e-post. AI-stödet bedömer först om filen ska sparas i diariet. Ja: den registreras och du granskar den som vanligt. Nej eller osäkert: du bestämmer på sidan **Inlämnade filer** (punkten står under Väntar på dig). **Spara inte** mejlar skälet till personen och tar bort filen. **Diarieför ändå** registrerar den. |
 | Anmälan på webben | WEBB | Anmälan blir ett ärende med en handling i, deltagarna kopplas in och elevhälsan och rektorn får ett meddelande. |
 | Brev, telefon, besök, USB, Google Drive, Google Chat, Nextcloud, Infomentor | motsvarande kanal | Du registrerar själv och fyller i allt. |
 

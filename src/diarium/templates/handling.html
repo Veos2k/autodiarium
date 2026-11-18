@@ -17,6 +17,12 @@
 {% if dubbletter %}
 <p class="notis" role="status">Samma fil finns också i {% for d in dubbletter %}<a href="/handlingar/{{ d }}">handling {{ d | diarienr }}</a>{{ ", " if not loop.last }}{% endfor %}. Kontrollera om handlingen har registrerats två gånger. Om det är samma försändelse: skriv det i beskrivningen, eller makulera den ena som felregistrering.</p>
 {% endif %}
+{% if inlamning %}
+{# Filen kom in på /lamna-in (docs/plan/2026-11-19_lamna_in.md, L5). Raden tas bort efter 90 dagar. #}
+<p class="notis" role="note" id="inlamnad">Lämnades in på <a href="/lamna-in">Lämna in</a> av {{ inlamning.namn or inlamning.epost }}
+({{ inlamning.epost }}) {{ inlamning.inlamnad_at | datum }}. Personen skrev: ”{{ inlamning.vad }}”.
+{% if inlamning.beslut_av == "AI" %}AI-stödet bedömde att den ska sparas: {{ inlamning.ai_skal }}{% else %}Registratorn bestämde att den ska sparas.{% endif %}</p>
+{% endif %}
 {% if handling.makulerad_at %}
 <div class="notis varning" role="status" id="makulerad">
     <p><strong>Registreringen är makulerad</strong> {{ handling.makulerad_at | datum }}: {{ handling.makulering.skal_text if handling.makulering else "felregistrering" }}.

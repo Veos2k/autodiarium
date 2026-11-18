@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Inlämnade filer - Autodiarium{% endblock %}
+{% block heading %}Inlämnade filer{% endblock %}
+{# Det som personalen lämnade in på /lamna-in och som registratorn ska bestämma om (L6, docs/plan/2026-11-19_lamna_in.md).
+   AI-stödets förslag först, sedan två knappar. Personens namn syns bara här och på handlingens sida (L8). #}
+{% block content %}
+<section class="kort" id="li-besluta" aria-labelledby="li-besluta-rubrik">
+<h2 id="li-besluta-rubrik">Att bestämma ({{ att_besluta|length }})</h2>
+<p class="hjalp">Filerna kom in på sidan <a href="/lamna-in">Lämna in</a>. AI-stödet registrerar själv det som ska sparas.
+Här står det som AI-stödet föreslår att inte spara, eller är osäkert på.</p>
+{% for i in att_besluta %}
+<article class="li-rad" id="inlamning-{{ i.id }}" aria-labelledby="li-titel-{{ i.id }}">
+<h3 id="li-titel-{{ i.id }}"><a href="/inlamningar/{{ i.id }}/fil">{{ i.filnamn }}</a> <small>({% if i.storlek < 1000 %}under 1 kB{% else %}{{ (i.storlek / 1000) | round(0) | int }} kB{% endif %})</small></h3>
+<p class="li-fran">Från {{ i.namn or i.epost }} ({{ i.epost }}), {{ i.inlamnad_at | datum }}. {{ riktningar[i.riktning] }}.</p>
+<p class="li-vad"><strong>Personen skrev:</strong> {{ i.vad }}</p>
+{% if i.status == "BEDOMD" %}
+<p class="li-ai"><span class="badge{% if i.ai_forslag == 'OSAKER' %} badge-varning{% endif %}">AI-stödet: {{ forslag[i.ai_forslag] }}</span> {{ i.ai_skal }}</p>
+<p class="li-fraga"><strong>{% if i.ai_forslag == "OSAKER" %}AI-stödet är osäkert. Ska filen sparas i diariet?{% else %}AI-stödet föreslår att filen inte sparas i diariet. Stämmer det?{% endif %}</strong></p>
+{% else %}
+<p class="li-ai"><span class="badge badge-vantar">AI-stödet har inte svarat</span> Bestäm själv, eller vänta en stund.</p>
+{% endif %}
+{% if i.text %}<details class="li-text"><summary>Läs början av filen</summary><pre>{{ i.text }}</pre></details>{% endif %}
+<div class="li-knappar">
+<form hx-post="/api/inlamningar/{{ i.id }}/avvisa" hx-disabled-elt="find button" hx-target="#li-svar-{{ i.id }}" class="li-avvisa">
+    <label for="li-skal-{{ i.id }}">Skäl i mejlet till {{ i.epost }}</label>
+    <textarea id="li-skal-{{ i.id }}" name="skal" rows="2" maxlength="1000" required>{{ i.ai_skal or "" }}</textarea>
+    <button type="submit" class="sekundar">Spara inte, och mejla skälet</button>
+</form>
+<form hx-post="/api/inlamningar/{{ i.id }}/diarifor" hx-disabled-elt="find button" hx-target="#li-svar-{{ i.id }}">
+    <button type="submit">Diarieför ändå</button>
+</form>
+</div>
+<div id="li-svar-{{ i.id }}" aria-live="polite"></div>
+</article>
+{% else %}
+<p class="notis klar" id="li-inget">Inget att bestämma just nu.</p>
+{% endfor %}
+</section>
+<section class="kort" id="li-beslutade" aria-labelledby="li-beslutade-rubrik">
+<h2 id="li-beslutade-rubrik">Senaste besluten</h2>
+{% if beslutade %}
+<div class="tabellram"><table class="traffar">
+<thead><tr><th scope="col">Fil</th><th scope="col">Från</th><th scope="col">AI-stödet</th><th scope="col">Beslut</th><th scope="col">När</th></tr></thead>
+<tbody>{% for b in beslutade %}<tr>
+<td data-etikett="Fil">{% if b.handling_id %}<a href="/handlingar/{{ b.handling_id }}">{{ b.filnamn }}</a>{% else %}{{ b.filnamn }}{% endif %}</td>
+<td data-etikett="Från">{{ b.namn or "–" }}</td>
+<td data-etikett="AI-stödet">{{ forslag[b.ai_forslag] if b.ai_forslag else "–" }}</td>
+<td data-etikett="Beslut">{% if b.status == "REGISTRERAD" %}Diarieförd{% elif b.status == "FANNS" %}Fanns redan i diariet{% else %}Sparas inte{% if b.mejl_fel %} <small class="fel">(mejlet kom inte iväg: {{ b.mejl_fel }})</small>{% endif %}{% endif %}{% if b.beslut_av == "AI" %} <small>(AI-stödet)</small>{% endif %}</td>
+<td data-etikett="När">{{ b.beslut_at | datum }}</td>
+</tr>{% endfor %}</tbody></table></div>
+<p class="hjalp">Raderna tas bort efter {{ dagar }} dagar. Filerna som inte sparades är redan borttagna.</p>
+{% else %}<p>Inga beslut än.</p>{% endif %}
+</section>
+{% endblock %}

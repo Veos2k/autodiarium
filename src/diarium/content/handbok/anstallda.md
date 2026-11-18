@@ -18,6 +18,7 @@ Formatet spelar ingen roll. Ett sms kan vara en allmän handling, lika väl som 
 3. **Papper:** skriv dagens datum på handlingen och lägg den i skannerfacket samma dag.
 4. **Viktiga uppgifter som du får muntligt:** skriv en kort tjänsteanteckning och skicka den till arkiv@.
 5. **Privata meddelanden:** håll dem utanför tjänstens kanaler. Använd inte tjänstemejlen för privata ärenden.
+6. **Filer, och mejl med känsliga uppgifter:** lämna in dem på sidan [Lämna in](/lamna-in). Ett mejl sparar du som PDF först. Skicka aldrig känsliga uppgifter vidare med e-post. Du behöver inte logga in, men du bekräftar med din e-post på skolan. AI-stödet bedömer om filen ska sparas i diariet. Sparas den inte får du ett mejl med skälet. På sidan finns lathunden för lärare: grönt lämnar du inte in, gult och rött lämnar du in.
 
 Diariet gör resten: AI-stödet föreslår en beskrivning och klassning, och en registrator granskar förslaget.
 

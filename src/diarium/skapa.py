@@ -11,6 +11,8 @@ RIKTNINGAR = {"INKOMMEN": "Den kom in till skolan utifrån", "UPPRATTAD": "Skola
 KANALER_IN = {"MEJL": "E-post", "BREV": "Brev med post", "BESOK": "Lämnades på plats", "TELEFON": "Telefon",
               "DIGITAL": "Lärplattform, chatt eller annan digital kanal", "USB": "USB-minne eller liknande",
               "UPLOAD": "Annat eller vet inte"}
+# Källor som inte väljs i Skapa: filer som personalen lämnade in på /lamna-in (inlamning.py).
+KALLOR = {"INLAMNING": "Lämna in (personalen)"}
 ANTECKNINGAR = {"TELEFON": "Telefonsamtal", "MOTE": "Möte", "BESOK": "Besök", "ANNAT": "Annat"}
 MAX_FILER = 50
 
@@ -46,18 +48,21 @@ def textstatus(conn, handling_id):
     return "EJ_SOKBAR"
 
 
-def registrera_fil(conn, store, data, namn, mime, user, riktning="INKOMMEN", datum=None, kanal="UPLOAD"):
-    """Registrera en fil som en ny handling. Returnerar (handling_id, None) eller (None, id för dubletten)."""
+def registrera_fil(conn, store, data, namn, mime, user, riktning="INKOMMEN", datum=None, kanal="UPLOAD", aktor=None,
+                   orsak="Registrerad i Skapa"):
+    """Registrera en fil som en ny handling. Returnerar (handling_id, None) eller (None, id för dubletten).
+    aktor: vem som registrerar, om det inte är user (till exempel ("AI", "AI") för Lämna in, inlamning.py)."""
+    aktor = aktor or ("ANVANDARE", str(user["id"]))
     if riktning not in RIKTNINGAR:
         raise ValueError("Välj om handlingen kom in utifrån eller om skolan har skrivit den.")
-    if riktning == "INKOMMEN" and kanal not in KANALER_IN:
+    if riktning == "INKOMMEN" and kanal not in KANALER_IN and kanal not in KALLOR:
         raise ValueError("Välj hur handlingen kom in.")
     finns = dublett(conn, data)
     if finns:
         return None, finns
     fore = conn.execute("SELECT COALESCE(MAX(id), 0) FROM handling").fetchone()[0]
     hid = ingest(conn, store, data, namn or "fil", mime or "application/octet-stream",
-                 aktor=("ANVANDARE", str(user["id"])))
+                 aktor=aktor)
     if hid <= fore:  # samma mejl (Message-ID) fanns redan
         return None, hid
     nar = (datum or _nu().strftime("%Y-%m-%d")) + ("" if datum is None else "T12:00:00")
@@ -74,8 +79,8 @@ def registrera_fil(conn, store, data, namn, mime, user, riktning="INKOMMEN", dat
                 conn.execute("UPDATE handling SET inkom_at = ?, datum_osaker = 0 WHERE id = ?", (nar, hid))
             conn.execute("UPDATE handling SET kanal = ? WHERE id = ?", (kanal, hid))
             efter = {"riktning": "INKOMMEN", "kanal": kanal, **({"datum": datum} if datum else {})}
-        logg(conn, "ANVANDARE", "UPDATE", "handling", hid, efter=json.dumps(efter, ensure_ascii=False),
-             orsak="Registrerad i Skapa", aktor_id=str(user["id"]))
+        logg(conn, aktor[0], "UPDATE", "handling", hid, efter=json.dumps(efter, ensure_ascii=False),
+             orsak=orsak, aktor_id=aktor[1])
     return hid, None
 
 

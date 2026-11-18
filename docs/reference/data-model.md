@@ -188,6 +188,28 @@ reporter sends the report from the link, and by the agent loop (`eht_utkast.rens
 
 All columns: `id`, `token_hash`, `epost`, `data`, `skapad_at`, `giltig_till`
 
+
+### `inlamning`
+
+A file that staff handed in on `/lamna-in` (`inlamning.py`, docs/plan/2026-11-19_lamna_in.md). Working material, not an
+official document: the file is kept in `data` until it is decided, not in the file store. When it is registered it
+becomes a `handling` (`handling_id`) and `data` is emptied; when it is not kept `data` and `vad` are emptied at once.
+The agent loop (`inlamning.rensa`) deletes drafts after 24 hours and decided rows after 90 days.
+
+| Column | Meaning |
+|---|---|
+| `token_hash` | SHA-256 of the link's code, while `UTKAST`. One code for all files handed in together |
+| `status` | `UTKAST`, `VANTAR_AI`, `BEDOMD` (the registrar decides), `REGISTRERAD`, `FANNS` (the file was already in the diary) or `AVVISAD` |
+| `epost`, `namn` | The verified work e-mail, and the name from the school register (or from the address) |
+| `vad`, `riktning` | What the person wrote about the file, and `INKOMMEN` or `UPPRATTAD` |
+| `filnamn`, `mime`, `storlek`, `sha256`, `data` | The file |
+| `ai_forslag`, `ai_skal`, `ai_at` | The AI's proposal (`SPARA`, `SPARA_INTE`, `OSAKER`) and short reason, no names |
+| `beslut_av`, `beslut_at`, `beslut_skal`, `mejl_fel` | Who decided (`AI` or a user id), when, the reason mailed to the person, and the mail error if any |
+| `handling_id` | The document, when registered (or the one that already had the same file) |
+
+All columns: `id`, `token_hash`, `status`, `epost`, `namn`, `vad`, `riktning`, `filnamn`, `mime`, `storlek`, `sha256`,
+`data`, `skapad_at`, `giltig_till`, `inlamnad_at`, `ai_forslag`, `ai_skal`, `ai_at`, `beslut_av`, `beslut_at`,
+`beslut_skal`, `mejl_fel`, `handling_id`
 ### `huvudman_anmalan`
 
 A report or an alarm to the governing body (user decision 2026-10-24). The principal reports a kränkning

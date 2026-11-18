@@ -57,7 +57,7 @@ FALT_NAMN = {"beskrivning": "Beskrivning", "avsandare": "Avsändare", "mottagare
 KODER.update({"RINGA_BETYDELSE": "Allmän, av ringa betydelse", "FORE_2027": "Från före 2027 (inte allmän)", "EXPEDIERAD": "Expedierad", "AVVISNING": "Avvisning av överklagande", "MEJL": "E-post",
               "TELEFON": "Telefon", "BESOK": "Besök", "BREV": "Brev", "SKANNER": "Skanner",
               "UPPLADDNING": "Uppladdning", "INTAKE": "Okänt sätt", "AUTO": "Via AI-stödet", "UPLOAD": "Uppladdning", "AVSLUTAD": "Avslutad", "ARENDE": "Ärende",
-              "EGEN": "Skolan skrev den själv", "DIGITAL": "Lärplattform eller chatt", "USB": "USB-minne", "WEBB": "Öppet diarium (webben)",
+              "EGEN": "Skolan skrev den själv", "DIGITAL": "Lärplattform eller chatt", "USB": "USB-minne", "WEBB": "Öppet diarium (webben)", "INLAMNING": "Lämna in (personalen)",
               "GOOGLE_DRIVE": "Google Drive", "GOOGLE_CHAT": "Google Chat", "INFOMENTOR": "InfoMentor",
               "NEXTCLOUD": "Nextcloud"})
 
@@ -299,6 +299,7 @@ KODER.update(BEGARAN_TYPER)
 jinja_env.globals["arende_typer"] = ARENDE_TYPER
 # Två sorters klagomål och vad de gäller (K7–K11, docs/plan/2026-11-16_styrelsens_sidor.md).
 from .service import KLAGOMAL_TYPER, OMRADEN, huvudman_ord  # noqa: E402
+from . import inlamning as _inlamning  # noqa: E402
 jinja_env.globals["klagomal_typer"] = KLAGOMAL_TYPER
 jinja_env.globals["klagomal_omraden"] = OMRADEN
 
@@ -3816,6 +3817,8 @@ def register_ui_routes(app):
                 "active": aktiv,
                 "user": user,
                 "handling": handling,
+                # Vem som lämnade in filen på /lamna-in och vad hen skrev (L5), bara för registratorn och rektorn.
+                "inlamning": _inlamning.for_handling(conn, handling["id"]) if user["roll"] in ("ADMIN", "BESLUTSFATTARE") else None,
                 # "Lägg i ett ärende" (UX-svepet 2026-11-13): de öppna ärendena att välja bland, nyast först.
                 # Bara vanliga ärenden: en begäran och ett elevärende har egna vägar in.
                 "oppna_arenden": [dict(r) for r in conn.execute(

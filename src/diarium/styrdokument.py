@@ -120,6 +120,20 @@ def _forteckning(conn):
     return "\n".join(rader)
 
 
+def _handlingsbestand(conn):
+    """Typerna av allmänna handlingar per process och var de finns, ur informationshanteringsplanen (L10,
+    docs/plan/2026-11-19_lamna_in.md). Det svarar på "hålla ordnade" i 29 kap. 16 e § skollagen."""
+    from . import ihp
+    rader = ["| Process | Typer av handlingar | Var de finns |", "|---|---|---|"]
+    for p in conn.execute("SELECT kod, namn FROM process ORDER BY kod").fetchall():
+        typer = ihp.typer(conn, p["kod"])
+        namn = [t.get("namn") for t in typer if t.get("namn")]
+        var = sorted({t.get("forvaring") for t in typer if t.get("forvaring")})
+        text = ", ".join(namn[:6]) + (" med flera" if len(namn) > 6 else "") if namn else "–"
+        rader.append(f"| {p['kod']} {p['namn']} | {text} | {', '.join(var) or 'Diariet'} |")
+    return "\n".join(rader)
+
+
 def varden(conn):
     """Uppgifter som mallarna kan använda, från Inställningar."""
     s = {r[0]: r[1] for r in conn.execute("SELECT nyckel, varde FROM installning")}
@@ -134,6 +148,9 @@ def varden(conn):
     v["avgift_text"] = avgift_text(s)
     v["system"] = v.get("system") or "Diariet (Autodiarium), e-post"
     v["forteckning"] = _forteckning(conn)
+    v["handlingsbestand"] = _handlingsbestand(conn)
+    from .eht import _lank
+    v["lamna_in"] = _lank("/lamna-in")
     return {k: x for k, x in v.items() if x}
 
 

@@ -9,6 +9,13 @@ Styrelsen leder verksamheten. Rektorer leder förskole- och skolenheterna. Den c
 ## Vem kan lämna upplysningar om våra allmänna handlingar
 Registrator: {{kontakt_epost}}, {{kontakt_telefon}}. Besök: {{besoksadress}}.
 
+## Vilka allmänna handlingar vi har och hur de är ordnade
+Allmänna handlingar som kommer in eller som vi upprättar registreras i diariet (Autodiarium). Varje handling får ett diarienummer, ett datum, avsändare eller mottagare och en kort beskrivning. Diariet visar om handlingen har kommit in eller upprättats. Handlingar som hör ihop samlas i ett ärende. Handlingarna är ordnade efter verksamhetens processer i informationshanteringsplanen, som också säger hur länge de bevaras:
+
+{{handlingsbestand}}
+
+Handlingar som uppenbart är av ringa betydelse för verksamheten behöver inte hållas ordnade (29 kap. 16 e § andra stycket skollagen). Personalen lämnar in handlingar till diariet på {{lamna_in}}.
+
 ## Sekretess som vi vanligen tillämpar
 - 23 kap. 1 § offentlighets- och sekretesslagen: förskolan: enskildas personliga förhållanden
 - 23 kap. 2 § offentlighets- och sekretesslagen: elevhälsans psykologiska, psykosociala eller specialpedagogiska insatser

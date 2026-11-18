@@ -1641,6 +1641,18 @@ async def main():
                 c.close()
         except Exception as e:
             print(f"eht_vanlig error: {e}")
+        # Lämna in: filer som AI-stödet inte hann bedöma, och utkast och gamla rader som tas bort (inlamning.py, L3, L4).
+        try:
+            from . import inlamning
+            from .db import connect, db_sokvag
+            c = connect(db_sokvag())
+            try:
+                inlamning.rensa(c)
+                await inlamning.vantande(c)
+            finally:
+                c.close()
+        except Exception as e:
+            print(f"inlamning error: {e}")
         time.sleep(interval)
 
 

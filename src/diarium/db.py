@@ -585,6 +585,39 @@ CREATE TABLE IF NOT EXISTS anmal_utkast (
     giltig_till TEXT NOT NULL
 );
 
+-- Filer som personalen lämnar in på /lamna-in (inlamning.py, docs/plan/2026-11-19_lamna_in.md). Arbetsmaterial, inte en
+-- handling: filen (data) ligger här tills den är bedömd. Diarieförs den blir den en handling (handling_id) och data
+-- töms; sparas den inte töms data och vad. Raden tas bort 90 dagar efter beslutet, ett utkast efter 24 timmar.
+-- status: UTKAST (väntar på att personen bekräftar från länken), VANTAR_AI, BEDOMD (registratorn bestämmer),
+-- REGISTRERAD, FANNS (filen fanns redan i diariet) eller AVVISAD. ai_forslag: SPARA, SPARA_INTE eller OSAKER.
+CREATE TABLE IF NOT EXISTS inlamning (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    token_hash TEXT,
+    status TEXT NOT NULL,
+    epost TEXT NOT NULL,
+    namn TEXT,
+    vad TEXT,
+    riktning TEXT NOT NULL,
+    filnamn TEXT NOT NULL,
+    mime TEXT,
+    storlek INTEGER,
+    sha256 TEXT,
+    data BLOB,
+    skapad_at TEXT NOT NULL,
+    giltig_till TEXT,
+    inlamnad_at TEXT,
+    ai_forslag TEXT,
+    ai_skal TEXT,
+    ai_at TEXT,
+    beslut_av TEXT,
+    beslut_at TEXT,
+    beslut_skal TEXT,
+    mejl_fel TEXT,
+    handling_id INTEGER REFERENCES handling(id)
+);
+CREATE INDEX IF NOT EXISTS idx_inlamning_status ON inlamning(status);
+CREATE INDEX IF NOT EXISTS idx_inlamning_token ON inlamning(token_hash);
+
 
 -- Överklagande av ett beslut om avslag eller maskning (overklagande.py). status: OVERKLAGAD (rättidsprövas, yttrande
 -- och paket), OVERLAMNAD (till kammarrätten), AVVISAD, FORFALLEN (skolan ändrade beslutet och lämnade ut allt) eller

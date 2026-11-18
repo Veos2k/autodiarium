@@ -301,6 +301,13 @@ def att_gora(conn, user, now=None):
         ut.append(("in", f"Granska {n} {'ny handling' if n == 1 else 'nya handlingar'} som AI-stödet har föreslagit uppgifter för",
                    "/#granska-kort", "", 3, "granska"))
     if roll == "ADMIN":
+        # Filer från /lamna-in som AI-stödet inte registrerade själv (L6, docs/plan/2026-11-19_lamna_in.md).
+        from .inlamning import att_besluta
+        n = len(att_besluta(conn))
+        if n:
+            ut.append(("in", f"Bestäm om {n} {'inlämnad fil' if n == 1 else 'inlämnade filer'} ska sparas i diariet",
+                       "/inlamningar", "", 3, "inlamningar"))
+    if roll == "ADMIN":
         n = conn.execute("SELECT COUNT(*) FROM rattelse WHERE status = 'FORSLAG'").fetchone()[0]
         if n:
             ut.append(("in", f"Godkänn eller avslå {n} {'rättelse' if n == 1 else 'rättelser'}", "/#rattelser", "", 3, "rattelser"))
@@ -559,6 +566,10 @@ KLART_API = [
     ("POST", r"/api/granska", "Klart. Handlingen är granskad och godkänd."),
     ("POST", r"/api/upload", "Klart. Filen är uppladdad och registrerad."),
     ("POST", r"/api/skapa/filer", "Klart. Filerna är registrerade som handlingar."),
+    ("POST", r"/api/inlamningar/\d+/diarifor", "Klart. Filen är diarieförd."),
+    ("POST", r"/api/inlamningar/\d+/avvisa", "Klart. Filen sparas inte i diariet."),
+    ("POST", r"/lamna-in/bekrafta/[\w-]+", "Tack. Filen har kommit in."),
+    ("POST", r"/lamna-in", "Klart. Öppna länken i mejlet för att lämna in."),
     ("POST", r"/api/skapa/anteckning", "Klart. Tjänsteanteckningen är sparad."),
     ("POST", r"/api/rattelser/\d+/godkann", "Klart. Rättelsen är godkänd och införd."),
     ("POST", r"/api/rattelser/\d+/avsla", "Klart. Rättelseförslaget är avslaget."),

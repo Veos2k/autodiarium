@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}{% if lage == "skickat" %}Bekräfta din e-postadress{% elif lage == "ogiltig" %}Länken gäller inte{% elif lage == "tack" %}Tack, filen har kommit in{% else %}Lämna in en handling{% endif %} - Autodiarium{% endblock %}
+{% block heading %}{% if lage == "skickat" %}Nästan klart: bekräfta din e-postadress{% elif lage == "ogiltig" %}Länken gäller inte{% elif lage == "tack" %}Tack, {{ "filen har" if antal == 1 else "filerna har" }} kommit in{% elif lage == "bekrafta" %}Lämna in {{ "filen" if filer|length == 1 else "filerna" }}{% else %}Lämna in en handling{% endif %}{% endblock %}
+{# Lämna in utan konto (inlamning.py, docs/plan/2026-11-19_lamna_in.md). Ett vanligt formulär: fungerar utan JavaScript.
+   Lathunden är en utfällbar del och en PDF, så att den inte tar fokus (L9). #}
+{% macro fel_vid(namn) %}{% if falt == namn %}<p class="fel" id="fel-{{ namn }}" role="alert">{{ fel }}</p>{% endif %}{% endmacro %}
+{% macro kb(n) %}{% if n < 1000 %}under 1 kB{% else %}{{ (n / 1000) | round(0) | int }} kB{% endif %}{% endmacro %}
+{% macro lathund(oppen=False) %}
+<details class="kort lathund" id="lathund"{% if oppen %} open{% endif %}>
+<summary>Lathund för lärare: vad ska lämnas in?</summary>
+<div class="lathund-text">
+<p>Sortera efter trafikljuset. Det gäller handlingar som kommer in eller skrivs från och med 1 januari 2027.</p>
+<dl class="lathund-ljus">
+<dt><span class="badge badge-ok">Grönt</span> Vardag och arbetsmaterial, nästan allt</dt>
+<dd>Frågor om läxor, prov, tider och borttappade kläder. Anmälan om tandläkarbesök eller kort frånvaro. Egna
+planeringar, utkast och minnesanteckningar. Listor som du raderar efteråt. <strong>Lämna inte in det.</strong> Svara och
+radera mejlet när frågan är klar.</dd>
+<dt><span class="badge badge-varning">Gult</span> Du är osäker</dt>
+<dd>Ett missnöjt mejl där det är oklart om det är ett klagomål. Du vet inte om ärendet är avslutat.
+<strong>Lämna in det här.</strong> AI-stödet och registratorn bedömer. Att skicka en fil för bedömning gör den inte till
+en allmän handling.</dd>
+<dt><span class="badge badge-fel">Rött</span> Ska in i diariet</dt>
+<dd>Formella klagomål på skolan eller undervisningen. Beslut och underlag om särskilt stöd eller längre ledighet. Brev
+och mejl till och från myndigheter. Nya mejl i en tråd som redan är ett ärende. <strong>Lämna in det här.</strong>
+Kränkande behandling och oro för en elev anmäler du till elevhälsan.</dd>
+</dl>
+<p><strong>Ett mejl med känsliga uppgifter</strong> (hälsa, diagnoser, kränkningar): skicka det inte vidare med e-post.
+Spara det som PDF (Skriv ut, Spara som PDF), lämna in PDF:en här och radera sedan mejlet och töm papperskorgen. Svara
+kort utan att upprepa innehållet: ”Tack för ditt mejl. Jag har tagit emot uppgifterna och hanterar ärendet i vårt säkra
+system.”</p>
+<p><a href="{{ lathund_pdf }}" download>Ladda ner lathunden som PDF</a></p>
+</div>
+</details>
+{% endmacro %}
+{% block content %}
+<section class="kort anmal-enkel lamna-in" aria-labelledby="li-rubrik">
+{% if lage == "skickat" %}
+<h2 id="li-rubrik">{% if demo_lank %}Öppna länken{% else %}Öppna länken i mejlet{% endif %}</h2>
+{% if demo_lank %}
+{# Demon har ingen e-postserver (S6). I drift kommer länken bara med e-post. #}
+<p class="notis" role="note">Det här är en demo utan e-postserver. I drift kommer länken med e-post till
+<strong>{{ epost }}</strong>, så att skolan vet att adressen är din. Här står den på sidan i stället.</p>
+<p><a class="knapp" id="li-demo-lank" href="{{ demo_lank }}">Öppna länken</a></p>
+{% else %}
+<p id="li-mejlat">Vi har skickat ett mejl till <strong>{{ epost }}</strong>. Öppna länken i mejlet inom {{ timmar }} timmar
+och klicka Lämna in. Hittar du inte mejlet, titta i skräpposten.</p>
+{% endif %}
+<p>Skolan gör ingenting med filen förrän du har bekräftat. Bekräftar du inte tas den bort.</p>
+<p><a href="/lamna-in">Skrev du fel adress? Börja om</a></p>
+{% elif lage == "ogiltig" %}
+<h2 id="li-rubrik">Länken är använd eller för gammal</h2>
+<p class="notis" id="li-ogiltig">Länken gäller i 24 timmar och går bara att använda en gång. Har du inte lämnat in filen
+än, gör det igen.</p>
+<p><a href="/lamna-in">Lämna in en handling</a></p>
+{% elif lage == "bekrafta" %}
+<h2 id="li-rubrik" class="visually-hidden">Bekräfta</h2>
+<p class="notis klar" id="li-verifierad" role="status"><strong>Din e-postadress är verifierad:</strong> {{ filer[0].epost }}.</p>
+<ul class="li-filer" id="li-filer">{% for f in filer %}<li>{{ f.filnamn }} <small>({{ kb(f.storlek) }})</small></li>{% endfor %}</ul>
+<p><strong>Vad det är:</strong> {{ filer[0].vad }}</p>
+<form method="post" action="/lamna-in/bekrafta/{{ token_url }}">
+<button type="submit" id="li-bekrafta">Lämna in</button>
+</form>
+<p class="hjalp">AI-stödet bedömer först om {{ "filen" if filer|length == 1 else "filerna" }} ska sparas i diariet.
+Ska {{ "den" if filer|length == 1 else "de" }} inte sparas får du ett mejl med skälet.</p>
+{% elif lage == "tack" %}
+<h2 id="li-rubrik">Vad händer nu?</h2>
+<p id="li-tack">AI-stödet bedömer om {{ "filen" if antal == 1 else "filerna" }} ska sparas i diariet. Ska
+{{ "den" if antal == 1 else "de" }} sparas registrerar diariet {{ "den" if antal == 1 else "dem" }}, och registratorn
+granskar uppgifterna. Föreslår AI-stödet att {{ "den" if antal == 1 else "de" }} inte sparas bestämmer registratorn.
+Sparas {{ "den" if antal == 1 else "de" }} inte får du ett mejl med skälet.</p>
+<p>Nu kan du ta bort {{ "filen" if antal == 1 else "filerna" }} hos dig, om du inte behöver {{ "den" if antal == 1 else "dem" }} i ditt arbete.</p>
+<p><a href="/lamna-in">Lämna in något mer</a></p>
+{% else %}
+<p class="ledtext" id="li-rubrik">Här lämnar du in mejl och filer som ska sparas i skolans diarium. Du behöver inte logga
+in. AI-stödet bedömer först om de ska sparas, och registratorn tar hand om dem.</p>
+{% if anmal %}<p class="hjalp" id="li-anmal">Gäller det kränkande behandling eller oro för en elev? <a href="/anmal">Anmäl till elevhälsan</a> i stället.</p>{% endif %}
+{% if fel and not falt %}<p class="fel" role="alert">{{ fel }}</p>{% endif %}
+<form method="post" action="/lamna-in" enctype="multipart/form-data" class="li-form" novalidate>
+    <div class="visually-hidden" aria-hidden="true"><label for="webbplats">Lämna tomt</label>
+        <input type="text" id="webbplats" name="webbplats" tabindex="-1" autocomplete="off"></div>
+    <div class="form-row"><label for="li-filer-in">Fil eller filer *</label>
+        <small class="hjalp" id="li-filer-hjalp">Högst {{ max_filer }} filer, högst {{ max_mb }} MB per fil. Ett mejl: spara det som PDF först.</small>
+        <input type="file" id="li-filer-in" name="filer" multiple required aria-describedby="li-filer-hjalp{% if falt == 'filer' %} fel-filer{% endif %}"{% if falt == 'filer' %} aria-invalid="true"{% endif %}>
+        {{ fel_vid("filer") }}</div>
+    <div class="form-row"><label for="li-vad">Vad är det, och var kommer det ifrån? *</label>
+        <textarea id="li-vad" name="vad" rows="3" maxlength="{{ max_text }}" required placeholder="Till exempel: Mejl från en vårdnadshavare som klagar på betygssättningen i svenska."
+            {% if falt == 'vad' %}aria-invalid="true" aria-describedby="fel-vad"{% endif %}>{{ v.vad or "" }}</textarea>{{ fel_vid("vad") }}</div>
+    <fieldset class="form-row"><legend>Kom den till skolan utifrån? *</legend>
+        {% for k, t in riktningar.items() %}<label class="val"><input type="radio" name="riktning" value="{{ k }}"{% if v.riktning == k %} checked{% endif %}> {{ t }}</label>{% endfor %}
+        {{ fel_vid("riktning") }}</fieldset>
+    <div class="form-row"><label for="li-epost">Din e-postadress på skolan *</label>
+        <small class="hjalp" id="li-epost-hjalp">Du får en länk för att bekräfta. Sparas filen inte får du skälet hit.</small>
+        <input type="email" id="li-epost" name="epost" required autocomplete="email" value="{{ v.epost or '' }}" placeholder="fornamn.efternamn@{{ doman }}"
+            aria-describedby="li-epost-hjalp{% if falt == 'epost' %} fel-epost{% endif %}"{% if falt == 'epost' %} aria-invalid="true"{% endif %}>
+        {{ fel_vid("epost") }}</div>
+    <button type="submit" id="li-skicka">Lämna in</button>
+</form>
+{% endif %}
+</section>
+{% if lage in ("form", "tack") %}{{ lathund(oppen=oppen_lathund) }}{% endif %}
+{% endblock %}
