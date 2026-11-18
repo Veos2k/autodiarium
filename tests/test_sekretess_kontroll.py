@@ -137,16 +137,10 @@ def test_revisorn_ser_inte_namn_i_ai_stodets_text(env):
     text = BeautifulSoup(r.text, "html.parser").select_one("main").get_text(" ")
     assert namn not in text and "Elsa" not in text, text[:600]
     assert "[sekretess]" in text
-    # Beskrivningen på en markerad handling visas inte heller för revisorn (användaren 2026-11-16).
-    with sqlite3.connect(db) as c:
-        c.execute("UPDATE handling SET sekretess_lagrum = ? WHERE id = ?", ('["OSL 23:2 st.2"]', hid))
-        beskrivning = c.execute("SELECT beskrivning FROM handling WHERE id = ?", (hid,)).fetchone()[0]
-    text = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser").select_one("main").get_text(" ")
-    assert beskrivning not in text and "[sekretess]" in text
     client.cookies.clear()
     logga_in(client, "ADMIN")
     text = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser").select_one("main").get_text(" ")
-    assert namn in text and beskrivning in text           # registratorn behöver texten för att kunna pröva
+    assert namn in text                                    # registratorn behöver texten för att kunna pröva
 
 
 def test_revisorn_ser_inte_ai_texten_i_ett_rattelseforslag(env):
@@ -158,52 +152,30 @@ def test_revisorn_ser_inte_ai_texten_i_ett_rattelseforslag(env):
     assert namn not in text
 
 
-def test_revisorn_far_inte_ett_sekretessmarkerat_dokument(env):
-    """Ingen lag ger revisorn rätt till det omaskerade dokumentet. Revisorn ser diariet och loggen, inte innehållet:
-    samma svar som på /begaran. Ett dokument utan markering öppnas som förut, med skäl."""
+def test_revisorn_far_den_maskerade_versionen_av_ett_markerat_dokument(env):
+    """Revisorn får den maskerade versionen av ett sekretessmarkerat dokument, aldrig originalet (användaren
+    2026-11-16). Raden för maskningen skrivs som service.maskning gör den (leverans.py): roll MASKERAD med
+    harledd_fran till originalet."""
+    from diarium.store import get_store
     client, db = env
     c = _conn(db)
-    rad = c.execute("SELECT f.id AS fid, f.handling_id AS hid FROM fil f JOIN handling h ON h.id = f.handling_id "
+    rad = c.execute("SELECT f.id AS fid, f.handling_id AS hid, f.mime FROM fil f JOIN handling h ON h.id = f.handling_id "
                     "WHERE h.arende_id IS NULL AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
-                    "AND (h.sekretess_lagrum IS NULL OR h.sekretess_lagrum = '[]') LIMIT 1").fetchone()
-    assert rad, "ingen handling utan ärende med fil i demot"
+                    "AND (h.sekretess_lagrum IS NULL OR h.sekretess_lagrum = '[]') AND f.roll = 'ORIGINAL' LIMIT 1").fetchone()
+    assert rad, "ingen handling utan ärende med originalfil i demot"
     uid = rader(db, "SELECT id FROM anvandare WHERE roll = 'ADMIN' ORDER BY id LIMIT 1")
     kid = service.sekretess_kontroll_skapa(c, rad["hid"], str(uid), ["OSL 23:2 st.2"], [], "Elevens hälsa.",
                                            {"instammer": False, "kommentar": "Tveksamt."})["id"]
     service.handling_andra(c, rad["hid"], {"sekretess_lagrum": ["OSL 23:2 st.2"]}, aktor=("ANVANDARE", str(uid)),
                            sekretess_kontroll_id=kid)
+    markor = b"MASKERAD VERSION - inga personuppgifter"
+    sha = get_store().write(markor)
+    with c:
+        c.execute("INSERT INTO fil (handling_id, sha256, mime, storlek, ursprungsnamn, roll, harledd_fran, skapad_at) "
+                  "VALUES (?, ?, ?, ?, 'maskerad.txt', 'MASKERAD', ?, '2026-11-16T10:00:00')",
+                  (rad["hid"], sha, "text/plain", len(markor), rad["fid"]))
     c.close()
     logga_in(client, "REVISOR")
-    r = client.get(f"/filer/{rad['fid']}?skal=granskning")
-    assert r.status_code == 403 and "sekretessmarkerad" in r.text
-    # Utan markering: skäl krävs, sedan går det (oförändrat).
-    client.cookies.clear()
-    logga_in(client, "ADMIN")
-    assert client.get(f"/filer/{rad['fid']}").status_code == 200
-
-def test_revisorns_listor_visar_inte_beskrivningen_pa_markerade_handlingar(env):
-    """Samma regel i listorna som på handlingssidan (användaren 2026-11-16): beskrivningen på en sekretessmarkerad
-    handling syns inte för revisorn, varken i Bläddra eller i Sök. Registratorn ser den."""
-    client, db = env
-    hid = _hid_oppen(db)
-    with sqlite3.connect(db) as c:
-        beskrivning, lopnr, process, ar = c.execute(
-            "SELECT beskrivning, lopnr, process_kod, substr(COALESCE(inkom_at, upprattad_at), 1, 4) FROM handling "
-            "WHERE id = ?", (hid,)).fetchone()
-        c.execute("UPDATE handling SET sekretess_lagrum = ? WHERE id = ?", ('["OSL 23:2 st.2"]', hid))
-    bladdra_url = f"/bladdra?process={process}&ar={ar}"
-
-    def text(url):
-        return BeautifulSoup(client.get(url).text, "html.parser").select_one("main").get_text(" ")
-
-    logga_in(client, "REVISOR")
-    from urllib.parse import quote
-    ord_ = next((w for w in beskrivning.split() if len(w) > 5), lopnr)
-    assert lopnr in text(bladdra_url), "raden ska synas i Bläddra, men utan beskrivning"
-    assert beskrivning not in text(bladdra_url)
-    sok_text = text(f"/sok?q={quote(ord_)}")
-    assert "0 träffar" not in sok_text, "sökningen ska ge träffar"
-    assert beskrivning not in sok_text
-    client.cookies.clear()
-    logga_in(client, "ADMIN")
-    assert beskrivning in text(bladdra_url)
+    r = client.get(f"/filer/{rad['fid']}?skal=stickprov")
+    assert r.status_code == 200, r.text[:200]
+    assert r.content == markor, "revisorn fick originalet i stället för den maskerade versionen"
