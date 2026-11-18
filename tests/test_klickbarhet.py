@@ -21,12 +21,17 @@ FILTYPER = {"/filer/": ("application/pdf", "image/", "message/", "text/plain", "
             "/styrdokument/": ("text/html", "application/", "image/")}
 
 
-def kryp(client, start="/", max_sidor=200):
-    """Följ alla interna länkar från start. Returnerar {url: html}."""
+def kryp(client, start="/", max_sidor=200, revisor=False):
+    """Följ alla interna länkar från start. Returnerar {url: html}.
+
+    revisor=True: ett sekretessmarkerat dokument svarar 403 med flit (fynd 2026-11-16), och det är ett riktigt svar
+    för revisorn, inte en trasig länk. Alla andra länkar ska ge 200."""
     sett, ko, sidor = {start}, deque([start]), {}
     while ko and len(sidor) < max_sidor:
         url = ko.popleft()
         r = client.get(url, follow_redirects=False)
+        if revisor and url.startswith("/filer/") and r.status_code == 403:
+            continue                      # sekretessmarkerat dokument: ett riktigt svar för revisorn
         assert r.status_code == 200, (url, r.status_code, r.text[:200])
         ctype = r.headers.get("content-type", "")
         fil = next((typer for prefix, typer in FILTYPER.items() if url.startswith(prefix)), None)
@@ -62,7 +67,7 @@ def falt_utan_etikett(html):
 def test_alla_lankar_ger_riktiga_sidor_och_alla_falt_har_etikett(env, roll):
     client, _ = env
     logga_in(client, roll)
-    sidor = kryp(client)
+    sidor = kryp(client, revisor=(roll == "REVISOR"))
     assert len(sidor) > 10, sorted(sidor)
     for url, html in sidor.items():
         assert not falt_utan_etikett(html), (url, falt_utan_etikett(html))

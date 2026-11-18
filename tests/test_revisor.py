@@ -35,7 +35,10 @@ def test_revisor_fil_krav_skale(env):
     """REVISOR behöver ange skäl för att se filinnehåll (C1)."""
     client, db = env
     logga_in(client, "REVISOR")
-    fil_id = rader(db, "SELECT id FROM fil LIMIT 1")
+    # Ändrat medvetet (2026-11-16): ett sekretessmarkerat dokument ger 403 (fynd 2026-11-16, se
+    # tests/test_sekretess_kontroll.py), så provet väljer ett dokument utan markering. Påståendena är oförändrade.
+    fil_id = rader(db, "SELECT f.id FROM fil f JOIN handling h ON h.id = f.handling_id "
+                       "WHERE (h.sekretess_lagrum IS NULL OR h.sekretess_lagrum = '[]') LIMIT 1")
     # Utan skäl: formulär
     r = client.get(f"/filer/{fil_id}")
     assert r.status_code == 200
@@ -43,6 +46,11 @@ def test_revisor_fil_krav_skale(env):
     # Med skäl: filen visas och loggas
     r = client.get(f"/filer/{fil_id}?skal=teststickprov")
     assert r.status_code == 200
+    # Ett markerat dokument lämnas inte ut, med eller utan skäl.
+    markerad = rader(db, "SELECT f.id FROM fil f JOIN handling h ON h.id = f.handling_id "
+                         "WHERE h.sekretess_lagrum IS NOT NULL AND h.sekretess_lagrum <> '[]' LIMIT 1")
+    assert markerad, "demon ska ha ett sekretessmarkerat dokument"
+    assert client.get(f"/filer/{markerad}?skal=teststickprov").status_code == 403
 
 
 def test_revisor_skriver_inte(env):

@@ -117,8 +117,11 @@ def test_revisor_far_inte_se_handling_eller_fil(env):
     logga_in(client, "REVISOR")
     # Metadata syns
     assert client.get("/handlingar/1", follow_redirects=False).status_code == 200
-    # Filinnehåll kräver skäl
-    fil = rader(env[1], "SELECT id FROM fil LIMIT 1")
+    # Filinnehåll kräver skäl. Ändrat medvetet (2026-11-16): provet väljer ett dokument vars handling inte är
+    # sekretessmarkerad, eftersom ett markerat dokument nu ger 403 (fynd 2026-11-16, se
+    # tests/test_sekretess_kontroll.py). Påståendet om skälformuläret är oförändrat.
+    fil = rader(env[1], "SELECT f.id FROM fil f JOIN handling h ON h.id = f.handling_id "
+                        "WHERE (h.sekretess_lagrum IS NULL OR h.sekretess_lagrum = '[]') LIMIT 1")
     r = client.get(f"/filer/{fil}", follow_redirects=False)
     # Skall visa "Öppna för granskning"-formulär, inte 403
     assert r.status_code == 200

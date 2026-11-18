@@ -460,6 +460,23 @@ EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 # 5 kap. 2 § OSL). Äldre handlingar kan ha "beskrivning" i sekretess_falt: det värdet bevaras tills registratorn sparar
 # formuläret (se handling_andra och klassa), annars skulle något som var dolt bli offentligt.
 ALLOWED_SEKRETESS_FALT = {"avsandare", "mottagare"}
+
+
+def sekretessmarkerad(rad):
+    """Sant om handlingen (eller raden) har en sekretessmarkering: ett lagrum eller dolda fält. Används där en vy
+    måste avgöra om beskrivningen får visas (användaren 2026-11-16)."""
+    def vard(namn):
+        try:
+            return rad[namn]
+        except (KeyError, IndexError):  # sqlite3.Row och dict svarar olika på en kolumn som inte är hämtad
+            return None
+
+    def ladd(v):
+        try:
+            return json.loads(v or "[]")
+        except (TypeError, ValueError):
+            return []
+    return bool(ladd(vard("sekretess_lagrum")) or ladd(vard("sekretess_falt")))
 DOLD_BESKRIVNING_TEXT = "Beskrivningen kan inte döljas i diariet. Skriv den neutralt, utan namn och känsliga uppgifter."
 ALLOWED_ALLMAN_STATUS = {"ALLMAN", "RINGA_BETYDELSE", "EJ_ALLMAN", "FORE_2027"}
 ALLOWED_RIKTNING = {"INKOMMEN", "UPPRATTAD"}

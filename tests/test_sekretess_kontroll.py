@@ -1,6 +1,8 @@
 """En människa som ändrar sekretessen skriver varför, och AI-stödet kontrollerar först (användaren 2026-10-08)."""
 import re
 import sqlite3
+
+from bs4 import BeautifulSoup
 from datetime import timedelta
 
 import pytest
@@ -12,6 +14,15 @@ from test_ui_flows import env, logga_in, rader, sekretess_kontroll  # noqa: F401
 def _hid(db):
     return rader(db, "SELECT MIN(id) FROM handling WHERE granskad_av IS NOT NULL AND gallrad_at IS NULL AND makulerad_at IS NULL "
                      "AND (sekretess_lagrum IS NULL OR sekretess_lagrum = '[]')")
+
+
+def _hid_oppen(db):
+    """En granskad handling utan sekretess som inte hör till ett elevärende: revisorn kommer åt den (auth.revisor_grind
+    skickar elevärendena till /elevarenden)."""
+    return rader(db, "SELECT MIN(h.id) FROM handling h LEFT JOIN arende a ON a.id = h.arende_id "
+                     "WHERE h.granskad_av IS NOT NULL AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+                     "AND (h.sekretess_lagrum IS NULL OR h.sekretess_lagrum = '[]') "
+                     "AND (a.id IS NULL OR a.typ NOT IN ('KRANKNING','ELEVHALSA','FRANVARO'))")
 
 
 def _conn(db):
@@ -102,3 +113,97 @@ def test_tom_anledning_visar_serverns_meddelande(env):
     assert "meddela(" in kropp and "'fel'" in kropp, "meddelandet ska visas i app.js meddelanderuta"
     assert servertext in kropp, "samma ord som servern börjar med, inte en tyst retur"
     assert "skal.focus()" in kropp, "fokus ska stanna i fältet"
+
+# --- Revisorn ser inte det som är dolt i diariet, inte heller i AI-stödets texter (fynd 2026-11-16) ---------------
+def _handling_med_sekretessforslag(db, motivering):
+    """AI:ts nattliga prövning på en granskad handling: den sparar motiveringen och föreslår en rättelse.
+    Samma väg som i drift (service.sekretess_forslag_spara), ingen handskriven rad."""
+    hid = _hid_oppen(db)
+    c = _conn(db)
+    service.sekretess_forslag_spara(c, hid, ["OSL 23:2 st.2"], ["avsandare"], motivering, ("AI", None), modell="test")
+    c.close()
+    return hid
+
+
+def test_revisorn_ser_inte_namn_i_ai_stodets_text(env):
+    """Revisorn ser att AI-stödet har föreslagit en markering, inte motiveringen: den kan bära namn ur det som är
+    dolt i diariet (fynd 2026-11-16). Registratorn ser den som förut."""
+    client, db = env
+    namn = "Karin Svensson"
+    hid = _handling_med_sekretessforslag(db, f"Modern {namn} begär utredningen om sin dotter Elsa i 4B.")
+    logga_in(client, "REVISOR")
+    r = client.get(f"/handlingar/{hid}")
+    assert r.status_code == 200, r.text[:300]
+    text = BeautifulSoup(r.text, "html.parser").select_one("main").get_text(" ")
+    assert namn not in text and "Elsa" not in text, text[:600]
+    assert "[sekretess]" in text
+    # Beskrivningen på en markerad handling visas inte heller för revisorn (användaren 2026-11-16).
+    with sqlite3.connect(db) as c:
+        c.execute("UPDATE handling SET sekretess_lagrum = ? WHERE id = ?", ('["OSL 23:2 st.2"]', hid))
+        beskrivning = c.execute("SELECT beskrivning FROM handling WHERE id = ?", (hid,)).fetchone()[0]
+    text = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser").select_one("main").get_text(" ")
+    assert beskrivning not in text and "[sekretess]" in text
+    client.cookies.clear()
+    logga_in(client, "ADMIN")
+    text = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser").select_one("main").get_text(" ")
+    assert namn in text and beskrivning in text           # registratorn behöver texten för att kunna pröva
+
+
+def test_revisorn_ser_inte_ai_texten_i_ett_rattelseforslag(env):
+    client, db = env
+    namn = "Karin Svensson"
+    hid = _handling_med_sekretessforslag(db, f"Modern {namn} begär ut sin dotters utredning.")
+    logga_in(client, "REVISOR")
+    text = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser").select_one("main").get_text(" ")
+    assert namn not in text
+
+
+def test_revisorn_far_inte_ett_sekretessmarkerat_dokument(env):
+    """Ingen lag ger revisorn rätt till det omaskerade dokumentet. Revisorn ser diariet och loggen, inte innehållet:
+    samma svar som på /begaran. Ett dokument utan markering öppnas som förut, med skäl."""
+    client, db = env
+    c = _conn(db)
+    rad = c.execute("SELECT f.id AS fid, f.handling_id AS hid FROM fil f JOIN handling h ON h.id = f.handling_id "
+                    "WHERE h.arende_id IS NULL AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+                    "AND (h.sekretess_lagrum IS NULL OR h.sekretess_lagrum = '[]') LIMIT 1").fetchone()
+    assert rad, "ingen handling utan ärende med fil i demot"
+    uid = rader(db, "SELECT id FROM anvandare WHERE roll = 'ADMIN' ORDER BY id LIMIT 1")
+    kid = service.sekretess_kontroll_skapa(c, rad["hid"], str(uid), ["OSL 23:2 st.2"], [], "Elevens hälsa.",
+                                           {"instammer": False, "kommentar": "Tveksamt."})["id"]
+    service.handling_andra(c, rad["hid"], {"sekretess_lagrum": ["OSL 23:2 st.2"]}, aktor=("ANVANDARE", str(uid)),
+                           sekretess_kontroll_id=kid)
+    c.close()
+    logga_in(client, "REVISOR")
+    r = client.get(f"/filer/{rad['fid']}?skal=granskning")
+    assert r.status_code == 403 and "sekretessmarkerad" in r.text
+    # Utan markering: skäl krävs, sedan går det (oförändrat).
+    client.cookies.clear()
+    logga_in(client, "ADMIN")
+    assert client.get(f"/filer/{rad['fid']}").status_code == 200
+
+def test_revisorns_listor_visar_inte_beskrivningen_pa_markerade_handlingar(env):
+    """Samma regel i listorna som på handlingssidan (användaren 2026-11-16): beskrivningen på en sekretessmarkerad
+    handling syns inte för revisorn, varken i Bläddra eller i Sök. Registratorn ser den."""
+    client, db = env
+    hid = _hid_oppen(db)
+    with sqlite3.connect(db) as c:
+        beskrivning, lopnr, process, ar = c.execute(
+            "SELECT beskrivning, lopnr, process_kod, substr(COALESCE(inkom_at, upprattad_at), 1, 4) FROM handling "
+            "WHERE id = ?", (hid,)).fetchone()
+        c.execute("UPDATE handling SET sekretess_lagrum = ? WHERE id = ?", ('["OSL 23:2 st.2"]', hid))
+    bladdra_url = f"/bladdra?process={process}&ar={ar}"
+
+    def text(url):
+        return BeautifulSoup(client.get(url).text, "html.parser").select_one("main").get_text(" ")
+
+    logga_in(client, "REVISOR")
+    from urllib.parse import quote
+    ord_ = next((w for w in beskrivning.split() if len(w) > 5), lopnr)
+    assert lopnr in text(bladdra_url), "raden ska synas i Bläddra, men utan beskrivning"
+    assert beskrivning not in text(bladdra_url)
+    sok_text = text(f"/sok?q={quote(ord_)}")
+    assert "0 träffar" not in sok_text, "sökningen ska ge träffar"
+    assert beskrivning not in sok_text
+    client.cookies.clear()
+    logga_in(client, "ADMIN")
+    assert beskrivning in text(bladdra_url)

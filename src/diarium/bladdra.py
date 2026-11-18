@@ -159,7 +159,9 @@ def trad(conn, publik=False, process=None, ar=None, taggar=(), q=""):
     if not ((process and ar) or q or taggar):
         if not process:  # startsidan: de senaste handlingarna, så att sidan inte är tom (2026-10-11)
             sql, par = _filter(conn, publik)
-            ut["senaste"] = [dict(r, markerad=bool(json.loads(r["sekretess_lagrum"] or "[]"))) for r in conn.execute(
+            ut["senaste"] = [dict(r, markerad=bool(json.loads(r["sekretess_lagrum"] or "[]")),
+                                  beskrivning=_beskrivning(r) if publik else r["beskrivning"])
+                             for r in conn.execute(
                 "SELECT h.id, h.lopnr, h.beskrivning, h.riktning, h.process_kod, " + _datum_sql() + " AS datum, "
                 "h.sekretess_lagrum, a.arende_nr " + bas + sql + " ORDER BY datum DESC, h.id DESC LIMIT 6", par)]
         return ut
@@ -173,6 +175,8 @@ def trad(conn, publik=False, process=None, ar=None, taggar=(), q=""):
     arenden = {}
     for r in rader:
         r["markerad"] = bool(json.loads(r["sekretess_lagrum"] or "[]"))
+        if publik:  # inne i huset ser personalen beskrivningen som förut; portalen gör det inte
+            r["beskrivning"] = _beskrivning(r)
         # Portalen visar inte ett ärende med egen sekretessmarkering: handlingen står då utan ärende.
         if r["a_id"] and not (publik and json.loads(r["a_sekretess"] or "[]")):
             rubrik = publik_rubrik(r["a_typ"], r["a_rubrik"]) if publik else r["a_rubrik"]
@@ -184,6 +188,26 @@ def trad(conn, publik=False, process=None, ar=None, taggar=(), q=""):
             ut["fria"].append(r)
     ut["arenden"] = list(arenden.values())
     return ut
+
+
+from .service import sekretessmarkerad
+
+DOLD_BESKRIVNING = "[sekretess]"
+
+
+def _beskrivning(r):
+    """Beskrivningen som portalen får visa. Är handlingen sekretessmarkerad visas den inte: beskrivningen kan röja
+    det som markeringen skyddar, till exempel att det finns en utredning om en elev i en klass, och då vore resten av
+    maskningen utan verkan (användaren 2026-11-16)."""
+    return DOLD_BESKRIVNING if sekretessmarkerad(r) else r["beskrivning"]
+
+
+def maska_beskrivningar(ut):
+    """Revisorn ser inte beskrivningen på en sekretessmarkerad handling, varken på handlingssidan eller i listorna
+    (användaren 2026-11-16)."""
+    for r in ut.get("fria", []) + [h for a in ut.get("arenden", []) for h in a["handlingar"]] + ut.get("senaste", []):
+        if sekretessmarkerad(r):
+            r["beskrivning"] = DOLD_BESKRIVNING
 
 
 def publik_handling(conn, hid):
@@ -202,6 +226,7 @@ def publik_handling(conn, hid):
         h["a_id"] = h["arende_nr"] = h["a_rubrik"] = None
     h["filer"] = [f for f in publika_filer(conn, hid) if publik_pdf(conn, f["id"])]
     h["maskerad"] = bool(json.loads(h["sekretess_lagrum"] or "[]"))
+    h["beskrivning"] = _beskrivning(h)
     return h
 
 

@@ -230,3 +230,48 @@ def test_oppna_sidor_har_egen_meny(env):
     assert anonym.get(wikisida, follow_redirects=False).status_code == 200
     _sql(db, "UPDATE installning SET varde = 'av' WHERE nyckel = 'portal'")
     assert 'href="/oppet"' not in anonym.get("/hjalp").text.split("<main")[0]
+
+# --- Beskrivningen får inte röja det som markeringen skyddar (användaren 2026-11-16) ------------------------------
+def _rader_ur(ut):
+    return ut["fria"] + sum((a["handlingar"] for a in ut["arenden"]), [])
+
+
+def test_portalen_visar_inte_beskrivningen_pa_en_markerad_handling(env):
+    """En sekretessmarkerad handling visas i portalen utan sin beskrivning: beskrivningen kan säga att det finns en
+    utredning om en elev i en klass, och då vore resten av maskningen utan verkan. Inne i huset står den kvar."""
+    from diarium import bladdra
+    from diarium.db import connect
+    client, db = env
+    hid = _publik_handling(db)
+    with sqlite3.connect(db) as c:
+        beskrivning = c.execute("SELECT beskrivning FROM handling WHERE id = ?", (hid,)).fetchone()[0]
+        process = c.execute("SELECT process_kod FROM handling WHERE id = ?", (hid,)).fetchone()[0]
+        ar = c.execute("SELECT substr(COALESCE(inkom_at, upprattad_at), 1, 4) FROM handling WHERE id = ?",
+                       (hid,)).fetchone()[0]
+        c.execute("UPDATE handling SET sekretess_lagrum = ?, sekretess_falt = NULL WHERE id = ?",
+                  ('["OSL 23:2 st.2"]', hid))
+    conn = connect(db)
+    try:
+        # Inne i huset: personalen ser beskrivningen som förut.
+        inne = [r for r in _rader_ur(bladdra.trad(conn, publik=False, process=process, ar=ar)) if r["id"] == hid]
+        assert inne and inne[0]["beskrivning"] == beskrivning
+        # Portalen: handlingen syns bara med en maskerad version, och då utan beskrivning. Utan version syns den inte.
+        for r in _rader_ur(bladdra.trad(conn, publik=True, process=process, ar=ar)):
+            assert r["beskrivning"] != beskrivning, "beskrivningen på en markerad handling läcker i portalen"
+        # Utan markering står beskrivningen kvar i portalen.
+        with sqlite3.connect(db) as c:
+            c.execute("UPDATE handling SET sekretess_lagrum = NULL WHERE id = ?", (hid,))
+        utan = [r for r in _rader_ur(bladdra.trad(conn, publik=True, process=process, ar=ar)) if r["id"] == hid]
+        assert utan and utan[0]["beskrivning"] == beskrivning
+    finally:
+        conn.close()
+
+
+def test_beskrivningen_maskas_bara_nar_handlingen_ar_markerad():
+    from diarium import bladdra
+    assert bladdra._beskrivning({"sekretess_lagrum": '["OSL 23:2 st.2"]', "sekretess_falt": None,
+                                 "beskrivning": "Utredning åk 4B"}) == bladdra.DOLD_BESKRIVNING
+    assert bladdra._beskrivning({"sekretess_lagrum": None, "sekretess_falt": '["avsandare"]',
+                                 "beskrivning": "Begäran om registerutdrag"}) == bladdra.DOLD_BESKRIVNING
+    assert bladdra._beskrivning({"sekretess_lagrum": "[]", "sekretess_falt": "[]",
+                                 "beskrivning": "Kvalitetsrapport"}) == "Kvalitetsrapport"

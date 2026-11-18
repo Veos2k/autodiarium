@@ -119,3 +119,33 @@ Bilderna finns i `/tmp/natt/v3/ux2/` (`ROLL_dator_sida.png`, `ROLL_mobil_sida.pn
   `/granskning` (3,3 s).
 - Inga JavaScript-fel, utom 403/404 på sidor som rollen inte har.
 - Fält utan etikett: inga riktiga. Datumfälten har ett dolt kalenderfält som redan är `aria-hidden`.
+
+## Fynd 2026-11-16: revisorn och portalen såg det som var dolt i diariet
+
+Användaren: "i notisen om AI-stödets säkerhet vid intaget … nämner AI-stödet Karin Svensson och Elsa, men avsändaren är
+sekretessmarkerad … ska revisorn komma åt varje handling och ärende i full, inklusive känsliga GDPR-uppgifter?"
+
+Fynd (handling 2026-00017 på demon): `handling.ai_sakerhet_skal` innehöll AI-stödets motivering ordagrant, med namn.
+Sidan `/handlingar/{id}` skrev ut den till alla som får öppna handlingen. Maskeringen för revisorn gällde bara
+`avsandare`, `mottagare` och `beskrivning`, och beskrivningen kunde inte ens markeras. Samma läcka fanns i `ai_skal`
+(ogranskad handling) och i `rattelse.orsak` (ett rättelseförslags skäl är samma AI-mening).
+
+Användaren 2026-11-16 (andra varvet): "du borde förstås också maska/anonymisera beskrivningen, annars är alla andra
+maskningar utan verkan eftersom de riktiga namnen ändå läcker."
+
+| # | Regel |
+|---|---|
+| RV1 | Revisorn ser att AI-stödet har föreslagit en markering, inte motiveringen: `ai_sakerhet_skal`, `ai_skal` och `rattelse.orsak` visas som [sekretess]. Registratorn och rektorn ser dem som förut; de behöver dem för att kunna pröva markeringen. |
+| RV2 | Revisorn får inte ett dokument vars handling är sekretessmarkerad: 403 med samma svar som `/begaran`. Ett dokument utan markering öppnas som förut, med skäl, och läses in i loggen. |
+| RV3 | En sekretessmarkerad handling visar inte sin beskrivning för revisorn, varken på handlingssidan, i Bläddra eller i Sök, och inte heller i det öppna diariet (`bladdra._beskrivning`, `bladdra.maska_beskrivningar`). Beskrivningen kan röja det markeringen skyddar, till exempel att det finns en utredning om en elev i en klass. Inne i huset ser personalen den som förut. |
+| RV4 | Revisorn ser diariet och loggen, inte innehållet. Det står i `docs/reference/roles.md` och är nu samma regel på alla vägar. |
+
+Lagtexten (kontrollerad 2026-11-16 i `docs/lagkallor/`): ingen av texterna ger revisorn i autodiarium rätt till det
+omaskerade originalet. OSL reglerar vad som får lämnas ut till andra, inte vad en intern roll får se; GDPR 5.1 c, 25 och
+32 kräver att bara den som behöver uppgiften ser den; skollagens revisor (2 kap. 26–27 §§, fristående skolor) gäller
+ekonomin, inte elevuppgifter. Användarens regel 2026-11-16: om ingen lag ger revisorn rätten ska det maskas som för
+styrelsen och allmänheten. RV1–RV4 är den regeln. Senioren har läst lagtexten, inte en jurist; ändras bedömningen ska
+RV2 tas upp igen.
+
+Test: `tests/test_sekretess_kontroll.py` (fyra prov: AI-texten för revisorn, rättelseförslagets skäl, det
+sekretessmarkerade dokumentet, listorna) och `tests/test_bladdra.py` (beskrivningen i portalen).

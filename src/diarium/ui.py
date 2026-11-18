@@ -1211,9 +1211,15 @@ def register_ui_routes(app):
             if visa == "handlingar" or not bara_rader:
                 res = sok_lista(conn, p, sida=1, per_sida=visade) if visade and visa == "handlingar" else sok_lista(conn, p, sida=sida)
                 if user["roll"] == "REVISOR":
-                    # Fält som är dolda i diariet visas inte för revisorn (säkerhetsgranskningen 2026-10-21).
+                    # Fält som är dolda i diariet visas inte för revisorn (säkerhetsgranskningen 2026-10-21). På en
+                    # sekretessmarkerad handling gäller det också beskrivningen: den kan röja det markeringen skyddar
+                    # (användaren 2026-11-16).
+                    from .service import sekretessmarkerad
                     for r in res["rader"]:
-                        for falt in set(r.get("dolda") or ()) & {"avsandare", "mottagare", "beskrivning"}:
+                        dolda = set(r.get("dolda") or ())
+                        if sekretessmarkerad(r):
+                            dolda.add("beskrivning")
+                        for falt in dolda & {"avsandare", "mottagare", "beskrivning"}:
                             if r.get(falt):
                                 r[falt] = "[sekretess]"
             arenden = []
@@ -3368,6 +3374,8 @@ def register_ui_routes(app):
             if publik and not bladdra.portal_pa(conn):
                 raise HTTPException(404, "Det öppna diariet är inte påslaget.")
             trad = bladdra.trad(conn, publik=publik, process=process, ar=ar, taggar=taggar, q=q)
+            if not publik and user["roll"] == "REVISOR":
+                bladdra.maska_beskrivningar(trad)
             portal = bladdra.portal_pa(conn)
             pnamn = next((p["namn"] for p in trad["processer"] if p["kod"] == process), process)
             if publik:
@@ -3718,6 +3726,7 @@ def register_ui_routes(app):
             handling["riktning"] = KODER.get(handling["riktning"], handling["riktning"])
             handling["allman_status"] = KODER.get(handling["allman_status"], handling["allman_status"])
             from .katalog import LAGRUM
+            from .service import sekretessmarkerad
             from zoneinfo import ZoneInfo
             from datetime import datetime as _dt
             d = handling["inkom_at"] or handling["upprattad_at"]
@@ -3733,7 +3742,14 @@ def register_ui_routes(app):
             handling["dolda"] = json.loads(handling["sekretess_falt"] or "[]")
             # Revisorn granskar diariet, inte personerna: fält som är dolda i diariet visas som [sekretess] för
             # revisorn, också i ändringshistoriken nedan (säkerhetsgranskningen 2026-10-21).
-            rev_dolda = set(handling["dolda"]) if user["roll"] == "REVISOR" else set()
+            revisor = user["roll"] == "REVISOR"
+            rev_dolda = set()
+            if revisor:
+                # En sekretessmarkerad handling visar inte heller sin beskrivning för revisorn: den kan röja det som
+                # markeringen skyddar (användaren 2026-11-16, samma regel som i det öppna diariet).
+                rev_dolda = set(handling["dolda"])
+                if sekretessmarkerad(handling):
+                    rev_dolda.add("beskrivning")
             for falt in rev_dolda & {"avsandare", "mottagare", "beskrivning"}:
                 if handling.get(falt):
                     handling[falt] = "[sekretess]"
@@ -3745,6 +3761,16 @@ def register_ui_routes(app):
             if not handling["granskad_av"]:
                 from .chatt import ai_klassning
                 handling["ai_skal"] = (ai_klassning(conn, id) or {}).get("motivering")
+            if revisor:
+                # AI-stödets texter är skrivna för registratorn och kan bära namn ur det som är dolt i diariet: den
+                # som sekretessen gäller, eller en elev (fynd 2026-11-16, användaren: "kommentaren innehåller
+                # maskerade namn i vyer som inte ska ha dem"). Revisorn ser att det finns en markering och ett
+                # förslag, inte motiveringen. Registratorn och rektorn ser den som förut.
+                if handling.get("ai_sakerhet_skal"):
+                    handling["ai_sakerhet_skal"] = json.dumps(["[sekretess]"], ensure_ascii=False)
+                if handling.get("ai_skal"):
+                    handling["ai_skal"] = "[sekretess]"
+                rattelser = [dict(r, orsak="[sekretess]" if r["orsak"] else "") for r in rattelser]
 
             andringar = []
             if handling["granskad_at"]:
@@ -3848,6 +3874,14 @@ def register_ui_routes(app):
             fil = dict(fil)
             # REVISOR: "Öppna för granskning" flow
             if user["roll"] == "REVISOR":
+                # Ett sekretessmarkerat dokument lämnas inte ut (fynd 2026-11-16, användaren): revisorn ser diariet
+                # och loggen, inte innehållet, samma regel som /begaran. Ingen lag ger revisorn rätt till det
+                # omaskerade originalet: OSL reglerar vad som lämnas ut, GDPR 5.1 c och 25 kräver att bara den som
+                # behöver uppgiften ser den, och skollagens revisor (2 kap. 26-27 §§) gäller ekonomin, inte elevdata.
+                h = conn.execute("SELECT sekretess_lagrum FROM handling WHERE id = ?", (fil["handling_id"],)).fetchone()
+                if h and (h["sekretess_lagrum"] or "").strip() not in ("", "[]"):
+                    raise HTTPException(403, "Handlingen är sekretessmarkerad. Revisorn ser diariet och loggen men inte "
+                                             "innehållet. Behöver du det? Fråga registratorn.")
                 skal = request.query_params.get("skal", "").strip()
                 if not skal:
                     # Show reason form
