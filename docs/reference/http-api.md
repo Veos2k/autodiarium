@@ -78,7 +78,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/inlogg` | public | Log in with a login code. After login (also after step two and the demo login) the person goes to the page they tried to open while logged out (cookie `efter_inlogg`, set by the redirect to `/inlogg`, only a same-site path without `?` or `//`, 30 minutes), otherwise to `/` |
 | `POST` | `/inlogg/demo` | public (demo mode only) | One-click login (only with DIARIUM_DEMO=1) |
 | `GET` | `/aktivering/{varde}` | public | The one-time link page: only a button. Opening the link does nothing, because mail programs may open links |
-| `POST` | `/aktivering/{varde}` | public | The click: shows the new password once, or confirms an e-mail address. Never cached, no referrer, no third-party assets |
+| `POST` | `/aktivering/{varde}` | public | The click: shows the new password once, or confirms an e-mail address. Never cached, no referrer, no third-party assets. On an account that is not active yet it also sets the httponly cookie `forsta_inlogg` (path `/inlogg`, 30 minutes): the first login in this browser skips the code |
 | `GET` | `/inlogg/kod` | public | Login step two: the code field. Every password login needs it (two-factor, IMY), except the first login within 30 minutes after the activation link on an account that is not active yet |
 | `POST` | `/inlogg/kod` | public | The code from the mail. Right code starts the session; ten wrong codes kill the step |
 | `POST` | `/inlogg/kod/ny` | public | A new mail with code and link, at most five per hour per account |
@@ -323,6 +323,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/tur/klar` | logged in | The tour is finished or closed: sets `anvandare.tur_klar_at`, so it no longer starts by itself at login. 204 |
 | `POST` | `/api/konto/notiser` | logged in (not REVISOR) | The person's e-mail choices: `epost_ny` (mail when something new waits for them) and `epost_paminn` (a reminder each working day about what is overdue), `1` or `0`. Turning on `epost_ny` marks what already waits as seen (`epostnotis.py`) |
 | `POST` | `/api/konto/oppna-delar` | logged in | Remember if a collapsible part (`details[data-minns="key"]`) is open: `nyckel` (`[a-z0-9-]`, at most 60 characters) and `oppen` `1` or `0`. Saved per person in `ui_minne` (at most 200 keys), so the choice follows the person across logins and devices. Not audit-logged (a display choice). 204 |
+| `POST` | `/api/konto/farg-topp` | logged in | The coloured header on or off for the person: `farg_topp` `PA` or `AV` (SU9 in `docs/plan/2026-11-14_utseende.md`). Before the person chooses, the role decides (on for HUVUDMAN, ADMIN, BESLUTSFATTARE, EHT, REVISOR; off for SYSADMIN, `ui.farg_topp`). 400 with `X-Fel-Falt: farg_topp` for another value. Audit row without names. Answer: `Sparat kl. HH.MM.` |
 | `POST` | `/api/konto/rorelse` | logged in | Should the theme picture move on every page: `PA` (all themes), `AV` (never) or empty (as the theme says: only Enhörning) |
 | `POST` | `/api/konto/tema` | logged in | Save my theme |
 | `POST` | `/api/notiser/lasta` | logged in | Mark my notices as read |

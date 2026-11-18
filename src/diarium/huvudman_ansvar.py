@@ -48,7 +48,7 @@ def alias_till_namn(conn, aid, text):
     from . import eht_anonym
     namn_for = {}
     for namn, alias in eht_anonym.alias_karta(conn, aid).items():
-        if alias != "[namn]" and len(namn) > len(namn_for.get(alias, "")):
+        if alias not in ("[namn]", eht_anonym.KLASS) and len(namn) > len(namn_for.get(alias, "")):  # [klass] står kvar (K13)
             namn_for[alias] = namn
     for alias in sorted(namn_for, key=len, reverse=True):
         text = re.sub(r"(?<!\w)" + re.escape(alias) + r"(?!\w)", namn_for[alias], text)
@@ -283,7 +283,8 @@ def tvattat(conn, s):
     for n, _e, text in _kallor(conn, s):
         rad = kopia.get(n) or {}
         ut[n] = rad.get("t") if rad.get("h") == _summa(text, ks) else None
-    return ut, any(v is None for v in ut.values())
+    from .eht_anonym import utan_klassnamn  # en tvätt från före K13 (granskningen 2026-11-18)
+    return utan_klassnamn(conn, ut), any(v is None for v in ut.values())
 
 
 async def anonymisera(conn, sid, llm=None):

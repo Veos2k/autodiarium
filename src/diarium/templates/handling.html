@@ -6,6 +6,7 @@
 {% from "_zoom.html" import zoom_bar %}
 {% block title %}Handling {{ handling | diarienr }} - Autodiarium{% endblock %}
 {% block heading %}Handling {{ handling | diarienr }}{% endblock %}
+{% set arbetssida = true %}{# SU6: bara en tunn linje när den färgade toppen är på (base.html) #}
 {% block tillbaka %}{% if skapa_lista %}{{ tillbaka_lank("/skapa?nya=" ~ skapa_lista ~ "#steg2", "Till listan på Skapa") }}{% elif arende_tillbaka %}{{ tillbaka_lank("/arenden/" ~ arende_tillbaka ~ "#handlingar", "Till ärendet") }}{% else %}{% set tb = tillbaka("/", "Till Idag") %}{{ tillbaka_lank(tb[0], tb[1]) }}{% endif %}{% endblock %}
 {% block content %}
 {% set h_nu = 2 if not handling.granskad_av else 3 %}

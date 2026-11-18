@@ -13,7 +13,9 @@
     <script src="{{ statisk('htmx.min.js') }}" defer></script>
     <script src="{{ statisk('app.js') }}" defer></script>
 </head>
-<body{% if tur_auto(user) %} data-tur-auto="1"{% endif %}{% if user and user.inlogg %} data-inlogg="{{ user.inlogg }}"{% endif %}{% if user and user.visa_som_av %} class="visa-som" data-visa-som="{{ user.namn }}"{% endif %}>
+{# farg-topp-av: personen har slagit av den färgade toppen (SU9). Styrelsens topp visas då i neutrala färger (app.css). #}
+{% set body_klass = (["visa-som"] if user and user.visa_som_av else []) + (["farg-topp-av"] if user and not farg_topp|default(false) else []) %}
+<body{% if tur_auto(user) %} data-tur-auto="1"{% endif %}{% if user and user.inlogg %} data-inlogg="{{ user.inlogg }}"{% endif %}{% if body_klass %} class="{{ body_klass | join(' ') }}"{% endif %}{% if user and user.visa_som_av %} data-visa-som="{{ user.namn }}"{% endif %}>
     <a class="hoppa" href="#innehall">Hoppa till innehållet</a>
     {% set now = now() %}
     {% if now >= "2028-07-01" and now < "2029-01-01" %}
@@ -107,12 +109,16 @@
         </div>
     </header>
 
-    <main id="innehall" class="container">
+    {# SU6: arbetssidorna (mallen sätter arbetssida) har bara en tunn linje när den färgade toppen är på. SU7: de öppna
+       sidorna (oppet, eller ingen inloggning) har alltid en lugn rubrikyta, utan inställning. #}
+    {% set oppen_sida = oppet|default(false) or not user %}
+    <main id="innehall" class="container{% if oppen_sida %} oppen-sida{% endif %}">
+        {% if arbetssida|default(false) and farg_topp|default(false) and not oppen_sida %}<div class="arbets-linje" aria-hidden="true"></div>{% endif %}
         {% if klart_text %}<div class="notis klar" role="status" data-kvitto>{{ klart_text }}</div>{% endif %}
         {% block tillbaka %}{% endblock %}
         {% set eht_sida = eht_anv or (active or "").startswith("eht") %}
         {% if visar_rubrik|default(true) %}{% if (eht_sida or instruktion_ikon|default(false)) and instruktion %}<div class="rubrik-med-hjalp"><h1>{{ self.heading() }}</h1>{% call hjalp_ikon(etikett="Så gör du på den här sidan") %}{% if instruktion.text %}<p>{{ instruktion.text }}</p>{% endif %}{% if instruktion.steg %}<ol>{% for s in instruktion.steg %}<li>{{ s }}</li>{% endfor %}</ol>{% endif %}{% if not eht_anv %}<p class="instruktion-mer"><a href="/hjalp">Mer i hjälpen</a>{% if instruktion.rutin %} · <a href="/hjalp/dokument/rutin_begaran">Läs rutinen för begäran</a>{% endif %}</p>{% endif %}{% endcall %}</div>{% else %}<h1>{% block heading %}Autodiarium{% endblock %}</h1>{% endif %}{% endif %}
-        {% if instruktion and not eht_sida and not instruktion_ikon|default(false) %}<details class="instruktion" id="instruktion">
+        {% if instruktion and not eht_sida and not instruktion_ikon|default(false) and not instruktion_i_topp|default(false) %}<details class="instruktion" id="instruktion">
             <summary>Instruktioner</summary>
             <div class="instruktion-text">
             {% if instruktion.text %}<p>{{ instruktion.text }}</p>{% endif %}

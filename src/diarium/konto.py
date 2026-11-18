@@ -310,13 +310,28 @@ def visa_losenord(conn, rad):
     return l
 
 
-def ta_forsta_inlogg(conn, anv_id, nu_=None):
+def forsta_inlogg_kaka(conn, anv_id):
+    """Kakan som binder genvägen till webbläsaren som klickade på länken (användaren 2026-11-18, konto_spec). Bara när
+    länken gav en genväg. Databasen sparar bara kakans hash. Returnerar kakans värde, eller None. Ingen commit."""
+    if not conn.execute("SELECT 1 FROM anvandare WHERE id = ? AND forsta_inlogg_utan_kod_till IS NOT NULL",
+                        (anv_id,)).fetchone():
+        return None
+    kaka = secrets.token_urlsafe(32)
+    conn.execute("UPDATE anvandare SET forsta_inlogg_hash = ? WHERE id = ?", (varde_hash(kaka), anv_id))
+    return kaka
+
+
+def ta_forsta_inlogg(conn, anv_id, kaka=None, nu_=None):
     """Sant en gång: den som loggar in strax efter aktiveringslänken slipper koden till samma adress. Flaggan
-    förbrukas här, så att genvägen inte kan användas igen (användaren 2026-11-16)."""
+    förbrukas här, så att genvägen inte kan användas igen (användaren 2026-11-16). Bara i webbläsaren som klickade på
+    länken: kakan ska stämma (användaren 2026-11-18). En annan webbläsare får koden som vanligt."""
+    if not kaka:
+        return False
     # En enda UPDATE: två samtidiga inloggningar kan inte båda få genvägen (granskningen 2026-11-18).
     with conn:
-        return conn.execute("UPDATE anvandare SET forsta_inlogg_utan_kod_till = NULL WHERE id = ?"
-                            " AND forsta_inlogg_utan_kod_till >= ?", (anv_id, st_format(nu_ or nu()))).rowcount == 1
+        return conn.execute("UPDATE anvandare SET forsta_inlogg_utan_kod_till = NULL, forsta_inlogg_hash = NULL"
+                            " WHERE id = ? AND forsta_inlogg_utan_kod_till >= ? AND forsta_inlogg_hash = ?",
+                            (anv_id, st_format(nu_ or nu()), varde_hash(kaka))).rowcount == 1
 
 
 def byt_losenord(conn, anv_id, nuvarande, behall=None):

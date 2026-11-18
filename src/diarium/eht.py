@@ -1509,7 +1509,7 @@ def register(app):
                 logg(conn, "ANVANDARE", "READ", "arende", id, efter=json.dumps({"anonym": True}), kanal="anonym",
                      aktor_id=str(user["id"]))
             from . import eht_anonym
-            kopia, personer = json.loads(r["anonym"]), []
+            kopia, personer = eht_anonym.utan_klassnamn(conn, json.loads(r["anonym"])), []
             if user["roll"] == "HUVUDMAN":  # alias i stället för bokstäver, bara för huvudmannen (2026-11-12)
                 kopia = eht_anonym.med_alias(conn, id, kopia)
                 personer = eht_anonym.arende_alias(conn, [id])[id]

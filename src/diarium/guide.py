@@ -591,6 +591,7 @@ KLART_API = [
     ("POST", r"/api/konto/nytt-losenord", "Klart. Du har ett nytt lösenord. Skriv upp det."),
     ("POST", r"/api/konto/datumformat", "Klart. Datumformatet är sparat."),
     ("POST", r"/api/konto/rorelse", "Klart. Valet om rörelse är sparat."),
+    ("POST", r"/api/konto/farg-topp", "Klart. Valet om färgad topp är sparat."),
     ("POST", r"/api/konto/oppna-delar", "Klart. Sidan kommer ihåg om delen är öppen."),
     ("POST", r"/api/installningar/brave", "Klart. Inställningen för webbsökningen är sparad."),
     ("POST", r"/api/konto/notiser", "Klart. Ditt val om e-post är sparat."),

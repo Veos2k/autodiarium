@@ -22,6 +22,7 @@ from . import eht_mallar as M
 
 VANTA = 240  # sekunder för AI-stödets svar
 BORTTAGET = "[borttaget]"
+KLASS = "[klass]"
 _KLASS = re.compile(r"\b(?:(?:åk|årskurs|klass)\s?)?\d{1,2}\s?[A-ZÅÄÖ]{1,2}\b")
 _EPOST = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _PNR = re.compile(r"\b(?:19|20)?\d{6}[-+]?\d{4}\b")
@@ -54,7 +55,33 @@ def pseudonymer(conn, aid):
         for x in [p["namn"]] + [y for y in (p["fornamn"], p["efternamn"]) if y] + re.split(r"\s+", p["namn"] or ""):
             if x and len(x) >= 2 and x[:1].isupper():
                 karta.setdefault(x.strip(), "[namn]")
+    # Klassnamn ur skolregistret ("Förskola Ekorren") kan peka ut en elev, som 7A. De blir [klass] i all anonymisering
+    # (K13, granskningen 2026-11-18, F5). _KLASS hittar bara klasser som 7A och åk 7.
+    for (k,) in conn.execute("SELECT DISTINCT klass FROM person WHERE klass IS NOT NULL"):
+        if k and len(k.strip()) >= 2:
+            karta.setdefault(k.strip(), KLASS)
     return dict(sorted(karta.items(), key=lambda kv: -len(kv[0])))
+
+
+def utan_klassnamn(conn, varde):
+    """En sparad kopia (anonymiserat elevärende, tvättad klagomålstext) från före K13 kan ha kvar ett klassnamn ur
+    registret. Det byts mot [klass] när kopian visas: inget sparat skrivs om och AI-stödet behövs inte (granskningen
+    2026-11-18). Strängar, listor och dict, som json.loads ger dem."""
+    klasser = sorted({k.strip() for (k,) in conn.execute("SELECT DISTINCT klass FROM person WHERE klass IS NOT NULL")
+                      if k and len(k.strip()) >= 2}, key=len, reverse=True)
+    if not klasser:
+        return varde
+    monster = re.compile("|".join(re.escape(k) for k in klasser), re.IGNORECASE)
+
+    def byt(v):
+        if isinstance(v, str):
+            return monster.sub(KLASS, v)
+        if isinstance(v, list):
+            return [byt(x) for x in v]
+        if isinstance(v, dict):
+            return {k: byt(x) for k, x in v.items()}
+        return v
+    return byt(varde)
 
 
 def tvatta(text, karta):
@@ -67,8 +94,9 @@ def tvatta(text, karta):
         t = _ersatt_ord(t, namn, pseudo)
     # Ett annat förnamn framför ett efternamn som en deltagare har: en annan person i samma familj ("Lena Rask" blev
     # "[namn] Elev 3", H4 i genomgången 2026-11-15). Hela namnet blir [namn].
-    t = re.sub(r"\[namn\] (?:" + "|".join(re.escape(p) for p in sorted(set(karta.values()) - {"[namn]"}, key=len, reverse=True))
-               + r")(?![\wÅÄÖåäö])", "[namn]", t) if set(karta.values()) - {"[namn]"} else t
+    egna = set(karta.values()) - {"[namn]", KLASS}
+    t = re.sub(r"\[namn\] (?:" + "|".join(re.escape(p) for p in sorted(egna, key=len, reverse=True))
+               + r")(?![\wÅÄÖåäö])", "[namn]", t) if egna else t
     # Förnamn och efternamn som bytts var för sig blir ett [namn], inte "[namn] [namn]" (genomgången 2026-11-15, K1).
     t = re.sub(r"\[namn\](?: \[namn\])+", "[namn]", t)
     return _KLASS.sub("[klass]", t)
@@ -76,7 +104,7 @@ def tvatta(text, karta):
 
 def tvatta_rubrik(conn, rubrik):
     """Rubriken i listan över elevärenden som inte är anonymiserade än: utan klass och namn ur skolregistret."""
-    karta = {k: "[namn]" for k in pseudonymer(conn, 0)}
+    karta = pseudonymer(conn, 0)  # utan ärende: bara [namn] och [klass] (K13)
     return tvatta(rubrik, karta)
 
 
@@ -296,7 +324,7 @@ def lista(conn, alias=False):
     """Elevärendena för huvudmannen och revisorn: (anonymiserade, övriga). De övriga bara med nummer, tvättad rubrik,
     typ och datum. alias: för huvudmannen, personernas alias i varje ärende (regel H2), och rubriken med alias."""
     from .service import ARENDE_TYPER, ELEVARENDE_TYPER
-    karta = {k: "[namn]" for k in pseudonymer(conn, 0)}
+    karta = pseudonymer(conn, 0)  # utan ärende: bara [namn] och [klass] (K13)
     rader = conn.execute(f"SELECT id, arende_nr, rubrik, typ, status, oppnad_at, avslutad_at, anonymiserad_at, anonym "
                          f"FROM arende WHERE typ IN ({','.join('?' * len(ELEVARENDE_TYPER))}) ORDER BY id DESC",
                          ELEVARENDE_TYPER).fetchall()
@@ -307,7 +335,7 @@ def lista(conn, alias=False):
                "inkom": (r["oppnad_at"] or "")[:10], "avslutad": (r["avslutad_at"] or "")[:10],
                "oppet": r["status"] == "OPPEN", "personer": personer_i.get(r["id"], [])}
         if r["anonymiserad_at"]:
-            kopia = json.loads(r["anonym"]) or {}
+            kopia = utan_klassnamn(conn, json.loads(r["anonym"]) or {})
             klara.append({**rad, "rubrik": (med_alias(conn, r["id"], {"rubrik": kopia.get("rubrik", "")})["rubrik"]
                                             if alias else kopia.get("rubrik", ""))})
         else:

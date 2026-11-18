@@ -163,4 +163,4 @@ Tänk på det här:
 
 ## Mitt konto
 
-Klicka på ditt namn uppe till höger. Där väljer du tema och hur datum visas, och du kan logga ut på alla enheter. Valen sparas på ditt konto.
+Klicka på ditt namn uppe till höger. Där väljer du tema och hur datum visas, och du kan logga ut på alla enheter. Valen sparas på ditt konto. Under Utseende kan du slå av eller på den färgade toppen med dina tal på Idag.

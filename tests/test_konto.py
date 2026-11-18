@@ -622,6 +622,29 @@ def test_genvagen_galler_i_trettio_minuter(tmp_path, monkeypatch):
     client.post(f"/aktivering/{lank}")
     till = c.execute("SELECT forsta_inlogg_utan_kod_till FROM anvandare WHERE id = ?", (aid,)).fetchone()[0]
     assert konto.st_format(fore + timedelta(minutes=29)) <= till <= konto.st_format(konto.nu() + timedelta(minutes=30))
-    assert konto.ta_forsta_inlogg(c, aid, nu_=fore + timedelta(minutes=31)) is False
-    assert konto.ta_forsta_inlogg(c, aid, nu_=fore + timedelta(minutes=29)) is True
-    assert konto.ta_forsta_inlogg(c, aid, nu_=fore + timedelta(minutes=29)) is False     # en gång
+    kaka = client.cookies.get("forsta_inlogg")
+    assert kaka
+    assert konto.ta_forsta_inlogg(c, aid, kaka, nu_=fore + timedelta(minutes=31)) is False
+    assert konto.ta_forsta_inlogg(c, aid, "fel-kaka", nu_=fore + timedelta(minutes=29)) is False
+    assert konto.ta_forsta_inlogg(c, aid, kaka, nu_=fore + timedelta(minutes=29)) is True
+    assert konto.ta_forsta_inlogg(c, aid, kaka, nu_=fore + timedelta(minutes=29)) is False     # en gång
+
+
+def test_genvagen_galler_bara_i_webblasaren_som_klickade(tmp_path, monkeypatch):
+    """Användaren 2026-11-18: den som ser lösenordet på skärmen och loggar in från en annan dator får koden som vanligt.
+    Bara webbläsaren som klickade på länken slipper koden (kakan forsta_inlogg)."""
+    from fastapi.testclient import TestClient
+    from diarium.api import app
+    client, db = _webb(tmp_path, monkeypatch)
+    c, aid, lank = _ny_anvandare(db)
+    r = client.post(f"/aktivering/{lank}")
+    losen = BeautifulSoup(r.text, "html.parser").find("code").text
+    kaka = next(h for h in r.headers.get_list("set-cookie") if h.startswith("forsta_inlogg="))
+    assert "httponly" in kaka.lower() and "path=/inlogg" in kaka.lower() and "samesite=lax" in kaka.lower()
+    assert client.cookies.get("forsta_inlogg") not in str(c.execute("SELECT * FROM anvandare WHERE id = ?", (aid,)).fetchone()[:])
+    annan = TestClient(app)
+    r = annan.post("/inlogg", data={"epost": "vera@skola.se", "losenord": losen}, follow_redirects=False)
+    assert _kodsidan(r), (r.status_code, r.headers.get("location"))
+    # Samma webbläsare som klickade: genvägen gäller fortfarande (den andra datorns försök förbrukade den inte).
+    r = client.post("/inlogg", data={"epost": "vera@skola.se", "losenord": losen}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/epost-verifiera"

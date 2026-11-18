@@ -4,6 +4,7 @@
 {% from "_ikoner.html" import ikon %}
 {% block title %}Skapa - Autodiarium{% endblock %}
 {% block heading %}Skapa{% endblock %}
+{% set arbetssida = true %}{# SU6: bara en tunn linje när den färgade toppen är på (base.html) #}
 {% block content %}
 
 {% set alla_klara = nya and not (nya | rejectattr("granskad_av") | rejectattr("gallrad_at") | list) %}

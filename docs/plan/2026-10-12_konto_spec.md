@@ -93,5 +93,5 @@ En återställningslänk till ett färdigt konto ger ingen genväg. En omstart a
 Granskningen 2026-11-18: en gammal glömt-länk (den går också till reservadressen) gav efter en omstart lösenord och
 genväg åt den som hade länken. Nu gäller: omstarten gör alla gamla länkar och koder ogiltiga; när en länk har gett ett
 lösenord gäller inte kontots andra öppna länkar; avstängning tar bort genvägen; genvägen tas med en enda UPDATE.
-Öppet (förslag, inte beslutat): binda genvägen till webbläsaren som klickade på länken, med en kaka.
+Användaren 2026-11-18 ("do as suggested"): genvägen binds till webbläsaren som klickade på länken. Svaret på POST /aktivering/{v} sätter en slumpad kaka (`forsta_inlogg`, httponly, samesite lax, bara för /inlogg, 30 minuter); databasen sparar bara dess hash (`anvandare.forsta_inlogg_hash`). Genvägen gäller bara när kakan finns och stämmer. Den som ser lösenordet på skärmen och loggar in från en annan dator får koden som vanligt.
 

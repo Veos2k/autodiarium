@@ -3117,6 +3117,72 @@ ul#huvudman-att-gora > li { margin: 0; padding: .6rem .85rem; border-radius: cal
 ul#huvudman-att-gora > li a { font-weight: 600; }
 .att-gora-nr { color: var(--muted); font-size: .9rem; white-space: nowrap; }
 
+/* Personalens topp (SU5, SU8 i docs/plan/2026-11-14_utseende.md, granskningen 2026-11-18). Samma mörka botten som
+   styrelsens topp, lite mörkare mot slutet, så att stegets ljusa toner når 4,5:1 (tests/test_farg_topp.py räknar).
+   Inget skimmer i ämnenas färger: ämnesfärgerna (F7) hör till styrelsen. Lägre än styrelsens topp, så att arbetet inte
+   skjuts ner. Talen har stegets färg (F1) i de ljusa tonerna, samma som stegen i mörka teman (/tema.css). */
+.roll-topp { margin: -1rem 0 1.5rem; padding: clamp(1rem, .8rem + 1vw, 1.6rem) clamp(1.1rem, .9rem + 1.2vw, 1.9rem);
+  background: linear-gradient(135deg, #1e1b4b 0%, #2b2876 52%, #1c3277 100%); box-shadow: 0 18px 36px -20px rgba(30, 27, 75, .55); }
+.roll-topp h1 { font-size: clamp(1.7rem, 1.3rem + 1.4vw, 2.4rem); margin-bottom: .3rem; }
+.roll-topp .styr-topp-rad { margin-bottom: .2rem; font-size: 1rem; }
+.roll-topp .styr-topp-bild { right: .5rem; top: .5rem; }
+.roll-topp .styr-topp-bild .ikon-svg { width: 8rem; height: 8rem; }
+.roll-topp .styr-tal { margin-top: .9rem; gap: .6rem; grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); }
+.roll-topp .styr-tal a, .roll-topp .styr-tal .styr-tal-ruta { padding: .75rem .9rem .7rem; }
+.roll-topp .styr-tal a:hover { background: rgba(255, 255, 255, .14); }
+.roll-topp .styr-tal-n { font-size: clamp(1.7rem, 1.4rem + 1vw, 2.2rem); }
+.roll-topp .styr-tal > li.fas-in { --amne: #93c5fd; --amne-ljus: #93c5fd; }
+.roll-topp .styr-tal > li.fas-samla { --amne: #c4b5fd; --amne-ljus: #c4b5fd; }
+.roll-topp .styr-tal > li.fas-prova { --amne: #fcd34d; --amne-ljus: #fcd34d; }
+.roll-topp .styr-tal > li.fas-skicka { --amne: #86efac; --amne-ljus: #86efac; }
+.roll-topp .styr-tal > li.fas-klar { --amne: #cbd5e1; --amne-ljus: #cbd5e1; }
+/* Försenat: statusfärgen (F4), i en ljus ton som syns på den mörka botten. Alltid med text (F5). */
+.roll-topp .styr-tal > li.kpi-varning a { border-color: rgba(254, 202, 202, .6); }
+.roll-topp .styr-tal > li.kpi-varning .styr-tal-n { color: #fecaca; }
+.roll-topp .styr-tal > li.kpi-varning a::before { background: #fecaca; }
+/* Personalens topp klipper inget: ?-ikonens ruta vid rubriken (elevhälsan) ska synas utanför. Den stora bilden står
+   därför helt inne i toppen. */
+.roll-topp { overflow: visible; }
+.roll-topp .rubrik-med-hjalp { margin: 0 0 .3rem; }
+.roll-topp .rubrik-med-hjalp h1 { margin: 0; }
+.styr-topp details.hjalp > summary { color: #fff; }
+.styr-topp .hjalp-text { color: var(--text); }
+.styr-topp .hjalp-text a { color: var(--primary); }
+/* Sidans instruktion i toppen (Idag, revisorn): fälls ut i toppen, som raden under rubriken förut. */
+.styr-topp details.topp-instruktion { width: auto; max-width: 72ch; margin: .6rem 0 0; color: #fff;
+  background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .22); }
+.styr-topp details.topp-instruktion > summary { color: #fff; }
+@media (max-width: 600px) { .roll-topp .styr-tal-n { font-size: 1.6rem; } }
+
+/* SU6: arbetssidorna har bara en tunn linje i toppens mörka färg, ovanför rubriken. */
+.arbets-linje { height: 6px; margin: -1.5rem 0 1.25rem; border-radius: 999px;
+  background: linear-gradient(90deg, #1e1b4b 0%, #2b2876 52%, #1c3277 100%); }
+
+/* SU7: de öppna sidorna, lugna och neutrala. Rubriken på temats yta, med en tunn mörk kant överst (samma mörka ton
+   som toppen, SU8). Ingen stegfärg och ingen ämnesfärg. */
+main.oppen-sida > h1 { max-width: none; margin: -1rem 0 1.75rem; padding: 1rem 1.35rem 1.1rem;
+  font-size: clamp(1.6rem, 1.25rem + 1.2vw, 2.2rem); color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); border-top: 5px solid #2b2876; border-radius: var(--radie); }
+
+/* SU9, av: styrelsens topp i neutrala färger. Samma innehåll (rubrik, rad, tal med länkar), i temats text och yta. */
+.farg-topp-av .styr-topp { color: var(--text); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--skugga); }
+.farg-topp-av .styr-topp :is(h1, a, label, .form-row > label, .styr-tal-text) { color: var(--text); }
+.farg-topp-av .styr-topp :is(.styr-topp-ovan, .styr-topp-rad, small, .stat-ladda, .styr-tips, .styr-tal-not, .kpi-text) { color: var(--muted); }
+.farg-topp-av .styr-topp-bild { color: var(--text); opacity: .05; }
+.farg-topp-av .styr-tal a, .farg-topp-av .styr-tal .styr-tal-ruta { background: var(--surface); border-color: var(--border-strong); }
+.farg-topp-av .styr-tal a:hover { background: color-mix(in srgb, var(--text) 4%, var(--surface)); }
+.farg-topp-av .styr-tal a::before, .farg-topp-av .styr-tal .styr-tal-ruta::before { background: var(--border-strong); }
+.farg-topp-av .styr-tal > li .styr-tal-n { color: var(--text); }
+.farg-topp-av .styr-tal a:focus-visible { outline-color: var(--focus); }
+.farg-topp-av .styr-tal > li.vald a { background: color-mix(in srgb, var(--text) 8%, var(--surface)); border-color: var(--text); }
+.farg-topp-av .styr-tal > li.vald :is(.styr-tal-text, .styr-tal-n) { color: var(--text); }
+.farg-topp-av .styr-tal > li.vald .styr-tal-not { color: var(--muted); }
+.farg-topp-av .styr-tal .gnista-fore { fill: color-mix(in srgb, var(--text) 25%, var(--surface)); }
+.farg-topp-av .styr-tal .gnista-nu { fill: var(--text); }
+.farg-topp-av .styr-topp .styr-bladdra a { background: var(--surface); border-color: var(--border-strong); }
+.farg-topp-av .styr-visa button, .farg-topp-av .styr-sok .knapprad button { background: var(--primary); color: var(--on-primary); }
+@media (forced-colors: active) { .styr-topp { border: 1px solid CanvasText; } }
+
 /* Utseende på hela webbplatsen (användaren 2026-11-14, docs/plan/2026-11-14_utseende.md, regler F1–F6).
    --ton är delens färg: färgen för delens steg (--fas-farg), annars textens färg (en del utan steg är grå, F2).
    Allt inne i en del får delens färg (F3). Statusfärgerna används inte här (F4). */

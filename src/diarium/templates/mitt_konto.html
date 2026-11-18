@@ -57,6 +57,23 @@
     {% endfor %}
     </div>
 </form>
+{# SU9 (docs/plan/2026-11-14_utseende.md): var och en väljer den färgade toppen. Innan man har valt gäller rollens val. #}
+<div class="farg-topp-val" id="farg-topp" role="group" aria-labelledby="farg-topp-rubrik">
+<h3 id="farg-topp-rubrik">Färgad topp</h3>
+<p>Överst på Idag står en färgad yta med dina viktigaste tal. Arbetssidorna får en tunn färgad linje. Slår du av den ser
+    sidorna ut som förut. Styrelsens sidor behåller talen, men utan färg.</p>
+<form data-autospara hx-post="/api/konto/farg-topp" data-kraver-inmatning hx-trigger="change" hx-target="#sparat-konto-farg-topp">
+    <span id="sparat-konto-farg-topp" class="sparat" role="status" aria-live="polite"></span>
+    <label class="temakort">
+        <input type="radio" name="farg_topp" value="PA" {% if farg_topp %}checked{% endif %}>
+        <strong>På</strong>
+    </label>
+    <label class="temakort">
+        <input type="radio" name="farg_topp" value="AV" {% if not farg_topp %}checked{% endif %}>
+        <strong>Av</strong>
+    </label>
+</form>
+</div>
 </details>
 
 <details class="installning" id="rorelse">

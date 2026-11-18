@@ -3084,6 +3084,29 @@ async def konto_rorelse(request: Request):
     return resp
 
 
+@app.post("/api/konto/farg-topp")
+async def konto_farg_topp(request: Request):
+    """Den färgade toppen på eller av för personen: PA eller AV (SU9 i docs/plan/2026-11-14_utseende.md). Innan
+    personen har valt gäller rollens val (ui.farg_topp). Loggraden har inget namn, bara kontots id."""
+    user = get_user(request)
+    form = await request.form()
+    val = str(form.get("farg_topp", "")).strip()
+    if val not in ("PA", "AV"):
+        raise HTTPException(400, "Välj på eller av.", headers={"X-Fel-Falt": "farg_topp"})
+    conn = get_db()
+    try:
+        with conn:
+            fore = conn.execute("SELECT farg_topp FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
+            conn.execute("UPDATE anvandare SET farg_topp = ? WHERE id = ?", (1 if val == "PA" else 0, user["id"]))
+            logg(conn, "ANVANDARE", "UPDATE", "anvandare", user["id"], kanal="konto/farg-topp",
+                 aktor_id=str(user["id"]), fore=json.dumps({"farg_topp": fore[0] if fore else None}),
+                 efter=json.dumps({"farg_topp": val}))
+    finally:
+        conn.close()
+    from datetime import datetime
+    return Response(f"Sparat kl. {datetime.now().strftime('%H.%M')}. Gäller från nästa sida.", media_type="text/plain")
+
+
 @app.post("/api/konto/oppna-delar")
 async def konto_oppna_delar(request: Request):
     """Kom ihåg om en hopfällbar del är öppen eller stängd, för personen och mellan inloggningarna (användaren

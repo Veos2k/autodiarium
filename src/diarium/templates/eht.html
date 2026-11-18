@@ -5,10 +5,23 @@
 {% from "_eht_registrering.html" import allvar_och_larm %}
 {% block title %}Elevärenden - Autodiarium{% endblock %}
 {% block heading %}Elevärenden{% endblock %}
+{% from "_styr_topp.html" import styr_topp %}
+{# Med den färgade toppen (SU5, SU9) står rubriken och instruktionen i toppen. Av: som förut. #}
+{% set visar_rubrik = not farg_topp %}
+{% set instruktion_i_topp = farg_topp %}
 {# Elevhälsoteamets portal (användaren 2026-10-21, docs/plan/2026-10-21_eht.md). Här finns bara elevärenden. Namn på
    elever står bara bland deltagarna i ärendet, aldrig i rubriken. Samma byggstenar som Idag: kort, ledtext, brickor.
    Användaren 2026-10-22: förklaringarna ligger bakom ?-ikonen, inte som en rad text (B3). #}
 {% block content %}
+{% if farg_topp %}
+{# SU5 (docs/plan/2026-11-14_utseende.md): elevhälsans tal i toppen. Färgen är delens steg: Väntar på dig är Pröva (F1, F3).
+   Försenat har statusfärgen (F4). #}
+{{ styr_topp("Elevärenden", "Dina elevärenden och det som ska göras. Klicka på ett tal för att komma dit.", "mapp", [
+    topp_tal("Mina ärenden", vantar_grupper | length, fas="prova", href="#vantar", not_="Ärenden som du ansvarar för eller har uppgifter i"),
+    topp_tal("Steg i veckan", tal.vantar_veckan, fas="prova", href="#vantar", not_="Uppgifter som ska vara klara senast på söndag"),
+    topp_tal("Försenat", tal.vantar_sena, fas="prova", href="#vantar", varning=true)], ovan="Elevhälsan", klass="roll-topp",
+    hjalp=instruktion, hjalp_mer=user.roll != "EHT") }}
+{% endif %}
 {% if user.roll != "EHT" %}<p class="eht-lankar"><a href="/eht/sok">Sök</a> · <a href="/eht/statistik">Statistik för elevhälsan</a> · <a href="/plan-mot-krankande-behandling">Plan mot kränkande behandling</a></p>
 {% else %}<p class="eht-lankar"><a href="/plan-mot-krankande-behandling">Plan mot kränkande behandling</a></p>{% endif %}
 {# Planen mot kränkande behandling ses över varje år (6 kap. 8 § skollagen, användaren 2026-11-01). #}

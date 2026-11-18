@@ -267,7 +267,10 @@ def _data(conn):
                  "AND u.mall = 'IMY_72H' ORDER BY u.id LIMIT 1) AS klar_at FROM arende a WHERE a.typ = 'PU_INCIDENT'"),
         "ov": q("SELECT inkom_at, dom_utfall FROM overklagande"),
         "kls_uppg": q("SELECT u.arende_id, u.mall, u.tidsmal_at, u.klar_at FROM arende_uppgift u JOIN arende a "
-                      "ON a.id = u.arende_id WHERE a.typ = 'KLAGOMAL_SKOLA'"),
+                      "ON a.id = u.arende_id WHERE a.typ = 'KLAGOMAL_SKOLA' "
+                      # K14 (granskningen 2026-11-18, F4): en öppen uppgift i ett avslutat ärende räknas inte. Före
+                      # K12 gick ett sådant ärende att avsluta. Uppgiften själv ändras inte.
+                      "AND (a.status = 'OPPEN' OR u.klar_at IS NOT NULL)"),
     }
 
 

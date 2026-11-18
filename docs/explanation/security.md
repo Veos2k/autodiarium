@@ -9,7 +9,8 @@ How Autodiarium protects the register, and why each measure is there.
 - **E-mail and password.** An account can log in with its e-mail address and a password instead. Every password login
   also needs a code or a link from a mail to that address (two-factor). One exception: the first login within 30
   minutes after the activation link, on an account that is not active yet, skips the code — the click on the link
-  already proved the address (2026-11-16). The skip is one-shot. A new link, a reset or a deactivation ends every older
+  already proved the address (2026-11-16). The skip is one-shot and works only in the browser that clicked the link
+  (an httponly cookie `forsta_inlogg`; the database keeps only its hash, 2026-11-18). A new link, a reset or a deactivation ends every older
   link and the skip (review 2026-11-18). The password is stored only as a hash.
 - **Lockout.** Ten wrong tries within 15 minutes lock the login for 15 minutes.
 - **Sessions.** The cookie holds only a random session id; the database stores only its hash. A session ends after two

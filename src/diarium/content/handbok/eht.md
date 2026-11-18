@@ -55,4 +55,4 @@ Klicka **Fråga AI** längst ner till höger. AI-stödet kan söka bland elevär
 
 ## Mitt konto
 
-Klicka på ditt namn uppe till höger och välj **Mitt konto**. Där väljer du tema och datumformat, får ett nytt lösenord och kan logga ut på alla enheter.
+Klicka på ditt namn uppe till höger och välj **Mitt konto**. Där väljer du tema och datumformat, får ett nytt lösenord och kan logga ut på alla enheter. Under Utseende kan du slå av eller på den färgade toppen med dina tal överst i Elevärenden.

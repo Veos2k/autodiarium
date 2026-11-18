@@ -80,3 +80,14 @@ Inga nya beroenden, ingen ny JavaScript. Ingen ändring av vad som visas eller v
   `guide.att_gora`, `/api/arenden/{id}/avsluta`). Test: `tests/test_klagomal_skola_granskning.py`; Sök-testet har data;
   statistiktestet har sina kontroller tillbaka. Kvar: klassnamn ur registret i tvättningen (F5), redan avslutade
   klagomål till skolan med öppna uppgifter i statistiken.
+- 2026-11-18: K13 och K14 byggda, inte committade. K13: `eht_anonym.pseudonymer` byter klassnamn ur registret mot
+  `[klass]`, och `huvudman_ansvar.alias_till_namn` låter `[klass]` stå kvar. Klagomålens texter tvättas om en gång
+  (AI-stödet), och väntar under tiden. K14: `huvudman_statistik._data` (`kls_uppg`). Test: `tests/test_k13_k14.py`.
+  Kvar: anonyma kopior av elevärenden som redan är gjorda tvättas inte om.
+
+## Granskningen 2026-11-18: två öppna frågor (användaren 2026-11-18: "do as suggested")
+
+| # | Regel |
+|---|---|
+| K13 | Klassnamn ur skolregistret (`person.klass`, till exempel "Förskola Ekorren") räknas som uppgifter som kan peka ut en elev. Tvätten av rubriker och texter (`eht_anonym.pseudonymer`) byter dem mot `[klass]`, som andra klassbeteckningar. Det gäller all anonymisering, också elevärendena: strängare, inte svagare. En kopia eller tvätt sparad före K13 skrivs inte om: klassnamnet byts när den visas (`eht_anonym.utan_klassnamn`), utan AI-stödet, så att inget döljs i väntan på en ny tvätt. |
+| K14 | "Klart inom tidsfristen" och "Försenat" räknar bara uppgifter i öppna ärenden och gjorda uppgifter. En öppen uppgift i ett ärende som redan är avslutat (före K12 gick det att avsluta så) räknas inte. Inga sparade uppgifter skrivs om. |

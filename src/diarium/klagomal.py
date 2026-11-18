@@ -643,7 +643,9 @@ def _karta(conn, arende_id):
     import hashlib
     from . import eht_anonym
     karta = eht_anonym.alias_karta(conn, arende_id)
-    egna = sorted((n, p) for n, p in karta.items() if p != "[namn]")
+    # Klassnamnen ur registret ([klass], K13) räknas inte heller: de byts i tvattad() utan AI-stödet, så att en ändring
+    # i registret inte döljer texterna tills de är tvättade igen (granskningen 2026-11-18).
+    egna = sorted((n, p) for n, p in karta.items() if p not in ("[namn]", "[klass]"))
     return karta, hashlib.sha256(json.dumps(egna, ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
@@ -654,12 +656,14 @@ def tvattad(conn, arende_id):
         kopia = json.loads(r["anonym"]) if r and r["anonym"] else {}
     except ValueError:
         kopia = {}
+    from .eht_anonym import utan_klassnamn
     _, ks = _karta(conn, arende_id)
     ut = {}
     for nyckel, _e, text in _kallor(conn, arende_id):
         rad = kopia.get(nyckel) or {}
         ut[nyckel] = rad.get("t") if rad.get("h") == _summa(text, ks) else None
-    return ut, any(v is None for v in ut.values())
+    # Ett klassnamn ur registret byts här, också i en tvätt från före K13 (granskningen 2026-11-18).
+    return utan_klassnamn(conn, ut), any(v is None for v in ut.values())
 
 
 async def anonymisera(conn, arende_id, llm=None):
