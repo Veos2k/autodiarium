@@ -184,8 +184,7 @@ CREATE TABLE IF NOT EXISTS anvandare (
     aterhall_verifierad_at TEXT,
     aktiverad_at TEXT,
     forsta_inlogg_utan_kod_till TEXT,
-    forsta_inlogg_hash TEXT,
-    farg_topp INTEGER
+    forsta_inlogg_hash TEXT
 );
 
 -- Inloggade sessioner (bara hash av sessions-id; se auth.py)
@@ -1031,8 +1030,8 @@ def _nya_kolumner(conn):
     for col in ("losen_hash TEXT", "aterhall_epost TEXT", "epost_verifierad_at TEXT",
                 "aterhall_verifierad_at TEXT", "aktiverad_at TEXT", "forsta_inlogg_utan_kod_till TEXT",
                 # forsta_inlogg_hash: genvägen gäller bara i webbläsaren som klickade på länken (konto_spec, 2026-11-18).
-                # farg_topp: den färgade toppen på eller av för personen, NULL = rollens val (SU9, 2026-11-14_utseende.md).
-                "forsta_inlogg_hash TEXT", "farg_topp INTEGER"):
+                # farg_topp (v2026.11.18.2) togs bort med den färgade toppen; databaser som fick den behåller den.
+                "forsta_inlogg_hash TEXT"):
         if anv_cols and col.split()[0] not in anv_cols:
             conn.execute(f"ALTER TABLE anvandare ADD COLUMN {col}")
 

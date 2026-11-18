@@ -25,7 +25,8 @@ def test_bara_rektorn_skickar_anmalan_till_huvudmannen(env):
     # EHT: steget står kvar i Uppgifter, men går inte att skicka, spara eller fylla i.
     from bs4 import BeautifulSoup
     tabell = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser").find(id="eht-uppgifter")
-    rad = next(r for r in tabell.select("tbody tr") if "Anmäl till huvudmannen" in r.get_text())
+    # Ändrat medvetet (användaren 2026-11-18): "It should be 'Anmäl till huvudman' not ...mannen".
+    rad = next(r for r in tabell.select("tbody tr") if "Anmäl till huvudman (" in r.get_text())
     assert rad.select_one(".badge").get_text(strip=True) == "Rektorn gör den" and not rad.select_one("a.knapp")
     s = sida(client, aid, uid)
     assert "Det här steget gör rektorn" in s.select_one("#rektorns-steg").get_text()

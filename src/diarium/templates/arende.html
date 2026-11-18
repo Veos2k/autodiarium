@@ -4,7 +4,6 @@
 {% from "_hjalp.html" import hjalp %}
 {% block title %}Ärende {{ arende.arende_nr }} - Autodiarium{% endblock %}
 {% block heading %}Ärende {{ arende.arende_nr }}{% endblock %}
-{% set arbetssida = true %}{# SU6: bara en tunn linje när den färgade toppen är på (base.html) #}
 {% from "_steg.html" import stegrad %}
 {% from "_lage.html" import lage_ruta %}
 {% block tillbaka %}{% set tb = tillbaka("/", "Till Idag") %}{{ tillbaka_lank(tb[0], tb[1]) }}{% endblock %}

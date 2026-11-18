@@ -6,7 +6,6 @@
 {# Ärendets nummer, inte begärans interna nummer (användaren 2026-10-09: en begäran är ett ärende av typen Begäran). #}
 {% block title %}Begäran {{ b.arende_nr or b.id }} - Autodiarium{% endblock %}
 {% block heading %}Begäran {{ b.arende_nr or b.id }}{% endblock %}
-{% set arbetssida = true %}{# SU6: bara en tunn linje när den färgade toppen är på (base.html) #}
 {# Instruktionerna bakom ?-ikonen vid rubriken, inte som en rad över sidan (regel N1, docs/plan/2026-11-12_begaran_i_niva.md). #}
 {% set instruktion_ikon = true %}
 {% macro rad_handling(t) -%}

@@ -1,33 +1,16 @@
 {# Styrelsens topp (SU1, docs/plan/2026-11-16_styrelsens_sidor.md): sidans namn, vad sidan är till för och de viktigaste
    talen. Varje tal i ämnets färg (SU2, regel F7) och alltid med text (F5). Talen leder till rätt del på sidan. #}
 {% from "_ikoner.html" import ikon %}
-{% from "_hjalp.html" import hjalp as hjalp_ikon %}
-{# Personalens topp (SU5, docs/plan/2026-11-14_utseende.md) använder samma makro: ovan är rollen, klass "roll-topp",
-   och talen har stegets färg (fas-in, fas-samla …, regel F1) i stället för ämnets. Ett tal utan n (revisorns
-   sammanfattning) är bara en länk med text. hjalp: sidans instruktion bakom ?-ikonen vid rubriken, som på elevhälsans
-   sidor (användaren 2026-10-22, base.html); hjalp_mer: länken till hjälpen. #}
-{% macro styr_topp(rubrik, rad, ikon_namn, tal=[], ovan="Styrelsen", klass="", hjalp=none, hjalp_mer=true) %}
-<div class="styr-topp{{ ' ' ~ klass if klass }}">
+{% macro styr_topp(rubrik, rad, ikon_namn, tal=[]) %}
+<div class="styr-topp">
 <span class="styr-topp-bild" aria-hidden="true">{{ ikon(ikon_namn) }}</span>
-<p class="styr-topp-ovan">{{ ovan }}</p>
-{% if hjalp %}<div class="rubrik-med-hjalp"><h1>{{ rubrik }}</h1>{% call hjalp_ikon(etikett="Så gör du på den här sidan") %}{% if hjalp.text %}<p>{{ hjalp.text }}</p>{% endif %}{% if hjalp.steg %}<ol>{% for s in hjalp.steg %}<li>{{ s }}</li>{% endfor %}</ol>{% endif %}{% if hjalp_mer %}<p class="instruktion-mer"><a href="/hjalp">Mer i hjälpen</a>{% if hjalp.rutin %} · <a href="/hjalp/dokument/rutin_begaran">Läs rutinen för begäran</a>{% endif %}</p>{% endif %}{% endcall %}</div>
-{% else %}<h1>{{ rubrik }}</h1>{% endif %}
+<p class="styr-topp-ovan">Styrelsen</p>
+<h1>{{ rubrik }}</h1>
 <p class="styr-topp-rad">{{ rad }}</p>
 {% if caller is defined %}{{ caller() }}{% endif %}
 {% if tal %}<ul class="styr-tal">
 {# Utan href (det finns inget att leda till, till exempel en tom lista): en ruta utan länk (granskningen 2026-11-18). #}
-{% for t in tal %}{% set inne %}{% if t.n is not none %}<span class="styr-tal-n">{{ t.n }}</span>{% endif %}<span class="styr-tal-text">{{ t.text }}</span>{% if t.not %}<small class="styr-tal-not">{{ t.not }}</small>{% endif %}{% endset %}<li class="{{ t.amne or 'amne-ingen' }}{{ ' ' ~ t.klass if t.klass }}">{% if t.href %}<a href="{{ t.href }}">{{ inne }}</a>{% else %}<span class="styr-tal-ruta">{{ inne }}</span>{% endif %}</li>
+{% for t in tal %}{% set inne %}<span class="styr-tal-n">{{ t.n }}</span><span class="styr-tal-text">{{ t.text }}</span>{% if t.not %}<small class="styr-tal-not">{{ t.not }}</small>{% endif %}{% endset %}<li class="{{ t.amne or 'amne-ingen' }}{{ ' ' ~ t.klass if t.klass }}">{% if t.href %}<a href="{{ t.href }}">{{ inne }}</a>{% else %}<span class="styr-tal-ruta">{{ inne }}</span>{% endif %}</li>
 {% endfor %}</ul>{% endif %}
 </div>
 {% endmacro %}
-{# Sidans instruktion i personalens topp, när toppen har sidans rubrik (base.html visar den annars under rubriken).
-   Fälls ut i toppen, inte som en ruta ovanpå (toppen klipper det som går utanför). mer: länkarna till hjälpen. #}
-{% macro topp_instruktion(instruktion, mer=true) %}{% if instruktion %}
-<details class="instruktion topp-instruktion" id="instruktion">
-<summary>Instruktioner</summary>
-<div class="instruktion-text">
-{% if instruktion.text %}<p>{{ instruktion.text }}</p>{% endif %}
-{% if instruktion.steg %}<ol>{% for s in instruktion.steg %}<li>{{ s }}</li>{% endfor %}</ol>{% endif %}
-{% if mer %}<p class="instruktion-mer"><a href="/hjalp">Mer i hjälpen</a> · <a href="/sa-arbetar-vi">Så arbetar vi</a>{% if instruktion.rutin %} · <a href="/hjalp/dokument/rutin_begaran">Läs rutinen för begäran</a>{% endif %}</p>{% endif %}
-</div>
-</details>{% endif %}{% endmacro %}

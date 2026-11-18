@@ -122,7 +122,7 @@ MALLAR = {
             {"namn": "direkt", "typ": "text", "etikett": "Vad gjorde personalen direkt?", "renskriv": True},
         ]},
     "ANMAL_HUVUDMAN": {
-        "titel": "Anmäl till huvudmannen", "knapp": "Skicka anmälan till huvudmannen",
+        "titel": "Anmäl till huvudman", "knapp": "Skicka anmälan till huvudman",
         "dokument": "Anmälan till huvudmannen om kränkande behandling",
         "hjalp": "Anmälan sparas i ärendet och huvudmannen får ett mejl med länk (adressen står under Inställningar).",
         "falt": [
@@ -212,7 +212,7 @@ MALLAR = {
             {"namn": "plan", "typ": "text", "etikett": "Vad gör skolan nu?", "renskriv": True, "krav": True},
         ]},
     "ANMAL_HUVUDMAN_FRANVARO": {
-        "titel": "Anmäl till huvudmannen", "knapp": "Skicka anmälan till huvudmannen",
+        "titel": "Anmäl till huvudman", "knapp": "Skicka anmälan till huvudman",
         "dokument": "Anmälan till huvudmannen om utredning av frånvaro",
         "falt": [
             {"namn": "omfattning", "typ": "val", "etikett": "Hur stor är frånvaron?", "val": FRANVARO_OMFATTNING, "krav": True},

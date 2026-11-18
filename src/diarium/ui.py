@@ -656,7 +656,6 @@ def render_template(name, context):
         ctx["tema_mork"] = _tema_mork(ctx.get("user"), ctx.get("tema_forhand") or "")
     if "minns" not in ctx:
         ctx["minns"] = _minns(ctx.get("user"))
-    ctx.setdefault("farg_topp", farg_topp(ctx.get("user")))
     if "instruktion" not in ctx:
         ctx["instruktion"] = _instruktion(ctx.get("user"))
     if not ctx.get("user") and "portal_pa" not in ctx:
@@ -704,46 +703,6 @@ def _tema_mork(user, forhand=""):
         return bool(_valt_tema(user, forhand).get("mork"))
     except Exception:
         return False
-
-
-# SU9 (docs/plan/2026-11-14_utseende.md): rollerna som har den färgade toppen när personen inte har valt själv.
-# Rollernas val står bara här. SYSADMIN är inte med i SU5 och har toppen av.
-FARG_TOPP_ROLLER = frozenset({"HUVUDMAN", "ADMIN", "BESLUTSFATTARE", "EHT", "REVISOR"})
-
-
-def farg_topp(user):
-    """Har personen den färgade toppen (SU5, SU6, SU9)? Personens eget val (anvandare.farg_topp: 1 på, 0 av), annars
-    rollens val. Utan inloggning: av. De öppna sidorna har en egen lugn variant utan val (SU7)."""
-    if not user:
-        return False
-    if user.get("farg_topp") is not None:
-        return bool(user["farg_topp"])
-    return (user.get("rollkod") or user.get("roll")) in FARG_TOPP_ROLLER
-
-
-_STEG_ID = ("in", "samla", "prova", "skicka", "klar")
-
-
-def _topp_tal(text, punkter, fas=None, href=None, not_="", varning=False):
-    """Ett tal i personalens topp (SU5): antalet punkter i rutan, i stegets färg (F1). fas och href: steget och delen
-    som talet leder till. Annars räknas de ut: är alla punkter i samma steg (guide.att_gora) leder talet dit, i stegets
-    färg; blandade steg har ingen färg (F2) och leder till Väntar på dig. varning: statusfärgen när talet inte är noll
-    (F4, till exempel Försenat). Inget att leda till (noll): en ruta utan länk (som SU1)."""
-    if isinstance(punkter, int):  # bara ett antal (elevhälsans tal i ui.eht_sida)
-        n, punkter = punkter, []
-    else:
-        punkter = list(punkter or [])
-        n = len(punkter)
-    if fas is None:
-        faser = {p.get("fas") for p in punkter}
-        fas = faser.pop() if len(faser) == 1 else None
-        href = href or (f"#fas-{fas}" if fas else "#att-gora")
-    klass = f"fas-{fas}" if fas in _STEG_ID else "amne-ingen"
-    return {"n": n, "text": text, "not": not_, "amne": klass, "href": href if n else None,
-            "klass": "kpi-varning" if varning and n else ""}
-
-
-jinja_env.globals["topp_tal"] = _topp_tal
 
 
 def _minns(user):
@@ -2079,17 +2038,8 @@ def register_ui_routes(app):
             # som är försenat eller ska vara klart i dag.
             def _niva(rader, niva):
                 return sum(1 for x in rader if x.get("kvar") and x["kvar"]["niva"] == niva)
-
-            def _i_veckan(rader):
-                from .service import stockholm_now as _nu_v
-                idag_ = _nu_v().date()
-                fran, till = idag_.isoformat(), (idag_ + timedelta(days=6 - idag_.weekday())).isoformat()
-                return sum(1 for x in rader if x.get("tidsmal_at") and fran <= str(x["tidsmal_at"])[:10] <= till)
             tal = {
                 "vantar_sena": _niva(vantar, "fel"), "vantar_idag": _niva(vantar, "idag"),
-                # Steg i veckan (SU5): uppgifter som ska vara klara från i dag till och med söndag. De försenade
-                # räknas för sig.
-                "vantar_veckan": _i_veckan(vantar),
                 "vantar_avsluta": sum(1 for g in vantar_grupper if g.get("avsluta")),
                 "utan_aldsta": max((a.get("dagar") or 0 for a in utan), default=0),
                 "oppna_sena": _niva([a for a in arenden if a["status"] == "OPPEN"], "fel"),

@@ -277,7 +277,7 @@ def att_gora(conn, user, now=None):
         n = len(huvudman)
         # "kränkning" bara när alla är kränkningar: listan kan också ha frånvaro (UX-svepet 2026-11-13).
         ord_ = ("kränkning", "kränkningar") if huvudman_typer <= {"KRANKNING"} else ("ärende", "ärenden")
-        ut.append(("eht", f"Anmäl {n} {ord_[0] if n == 1 else ord_[1]} till huvudmannen",
+        ut.append(("eht", f"Anmäl {n} {ord_[0] if n == 1 else ord_[1]} till huvudman",
                    "/#huvudman-kort", "", 0, f"huvudman{max(huvudman)}"))
     # Beslutsfattare utan delegation: begärandena syns under Allt som pågår men är inte hens att pröva.
     # Säg varför, så att listan inte bara är tom (användaren 2026-10-15).
@@ -591,7 +591,6 @@ KLART_API = [
     ("POST", r"/api/konto/nytt-losenord", "Klart. Du har ett nytt lösenord. Skriv upp det."),
     ("POST", r"/api/konto/datumformat", "Klart. Datumformatet är sparat."),
     ("POST", r"/api/konto/rorelse", "Klart. Valet om rörelse är sparat."),
-    ("POST", r"/api/konto/farg-topp", "Klart. Valet om färgad topp är sparat."),
     ("POST", r"/api/konto/oppna-delar", "Klart. Sidan kommer ihåg om delen är öppen."),
     ("POST", r"/api/installningar/brave", "Klart. Inställningen för webbsökningen är sparad."),
     ("POST", r"/api/konto/notiser", "Klart. Ditt val om e-post är sparat."),
@@ -681,7 +680,7 @@ KLART_API = [
     ("POST", r"/api/arenden/\d+/avsluta", "Klart. Ärendet är avslutat."),
     ("POST", r"/api/arenden/\d+/oppna", "Klart. Ärendet är öppnat igen."),
     ("POST", r"/api/eht/arenden/\d+/ta", "Klart. Du ansvarar nu för ärendet och har fått dess uppgifter."),
-    ("POST", r"/api/eht/arenden/\d+/huvudman", "Klart. Kränkningen är anmäld till huvudmannen."),
+    ("POST", r"/api/eht/arenden/\d+/huvudman", "Klart. Kränkningen är anmäld till huvudman."),
     ("POST", r"/api/huvudman/\d+/last", "Klart. Det står att du har läst den."),
     ("POST", r"/api/huvudman/\d+/begaran", "Klart. Begäran är skickad till rektorn och sparad som en handling."),
     ("POST", r"/api/huvudman/\d+/bedomning", "Klart. Bedömningen är sparad som en handling i ärendet."),

@@ -278,7 +278,7 @@ Då förlorar personerna i beslutet rätten att besluta. Alla andra behåller de
 ![Sidan Inställningar med val av tema](/static/hjalp/admin_installningar.png)
 Under **Inställningar** fyller du i huvudmannens uppgifter och avgifter. Systemadminen ser också delarna Utseende (standardtemat för alla), Användare och Säkerhetskopia. Varje ändring loggas.
 
-**Mitt konto.** Klicka på ditt namn uppe till höger. Där väljer du ditt eget tema och hur datum visas, och du kan logga ut på alla enheter. Valen sparas på ditt konto. Under Utseende kan du slå av eller på den färgade toppen med dina tal på Idag.
+**Mitt konto.** Klicka på ditt namn uppe till höger. Där väljer du ditt eget tema och hur datum visas, och du kan logga ut på alla enheter. Valen sparas på ditt konto.
 Under **Användare** lägger systemadminen till nya användare. En användare som slutar stängs av med **Stäng av**. Hen loggas ut direkt, och allt hen har gjort finns kvar i loggen. Du kan inte stänga av dig själv, och det måste alltid finnas minst en aktiv systemadmin.
 **Byt roll** vid personen byter roll. Den nya rollen gäller direkt, och loggen visar rollen före och efter. Du kan inte byta din egen roll, och den sista aktiva systemadminen kan inte få en annan roll. Får personen en roll utan beslutsrätt (revisor) tas rätten att besluta bort. Har någon glömt sin kod, eller kan någon annan känna till den: öppna **Ny kod** och skriv en ny kod. Den gamla slutar gälla direkt.
 Huvudmannens uppgifter (till exempel telefon, besöksadress och öppettider) visas på besluten och på de externa sidorna under Hjälp. En uppgift som saknas syns där som "uppgift saknas".

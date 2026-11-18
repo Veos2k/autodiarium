@@ -85,7 +85,7 @@ def fran_session(conn, sid):
     try:
         rad = conn.execute(
             "SELECT s.id_hash, s.skapad_at, s.senast_at, s.visa_som, a.id, a.namn, a.roll, a.aktiv, "
-            "a.far_besluta, a.delegation_ref, a.farg_topp FROM session s "
+            "a.far_besluta, a.delegation_ref FROM session s "
             "JOIN anvandare a ON a.id = s.anvandare_id WHERE s.id_hash = ? AND a.aktiv = 1",
             (_h(sid),)).fetchone()
     except Exception:
@@ -104,7 +104,6 @@ def fran_session(conn, sid):
             conn.execute("UPDATE session SET senast_at = ? WHERE id_hash = ?", (_iso(nu), rad["id_hash"]))
     user = _med_roll({"id": rad["id"], "namn": rad["namn"], "roll": rad["roll"], "aktiv": rad["aktiv"],
                       "far_besluta": rad["far_besluta"], "delegation_ref": rad["delegation_ref"],
-                      "farg_topp": rad["farg_topp"],  # SU9: färgad topp, None = rollens val (ui.farg_topp)
                       # Märke för den här inloggningen (hash av hashen): chatten i webbläsaren hör till en inloggning.
                       "inlogg": _h(rad["id_hash"])[:16]})
     if rad["visa_som"] and user["sysadmin"]:
@@ -116,7 +115,7 @@ def _som(conn, sysadmin, anvandar_id):
     """Systemadministratören ser Autodiarium som en annan användare ser det (användaren 2026-10-23): samma sidor och
     samma rättigheter att läsa, men inget kan ändras (anvandare stoppar allt utom att läsa). visa_som_av säger vem
     som egentligen tittar; loggen skriver systemadministratören som den som läste (db.VISA_SOM_AV)."""
-    mal = conn.execute("SELECT id, namn, roll, aktiv, far_besluta, delegation_ref, farg_topp FROM anvandare WHERE id = ? AND aktiv = 1",
+    mal = conn.execute("SELECT id, namn, roll, aktiv, far_besluta, delegation_ref FROM anvandare WHERE id = ? AND aktiv = 1",
                        (anvandar_id,)).fetchone()
     if not mal or mal["id"] == sysadmin["id"]:
         return None
@@ -147,7 +146,6 @@ def fran_kod(conn, kod):
     """Användaren för en inloggningskod (Bearer eller inloggningsformulär)."""
     if not kod:
         return None
-    # Utan farg_topp: en kod används av program (Bearer), som inte har någon topp. Sessionen läser valet (SU9).
     rad = rad_for_kod(conn, kod, "id, namn, roll, aktiv, far_besluta, delegation_ref")
     if not rad:
         return None
@@ -228,7 +226,7 @@ EHT_VAGAR = re.compile(
     r"|api/eht/.*|api/formulera|api/chat(/steg)?|api/sidhjalp|wiki(/[\w-]+)?"
     r"|api/arenden"
     r"|api/arenden/\d+/(deltagare|uppgift|uppgift/\d+/klar|tilldela|avsluta)"
-    r"|mitt-konto|api/konto/(tema|rorelse|farg-topp|datumformat|loggut-overallt|notiser|oppna-delar|nytt-losenord)|api/visa-som|api/tur(/klar)?"
+    r"|mitt-konto|api/konto/(tema|rorelse|datumformat|loggut-overallt|notiser|oppna-delar|nytt-losenord)|api/visa-som|api/tur(/klar)?"
     r"|plan-mot-krankande-behandling|styrdokument(/[a-z_0-9]+(/fil)?)?"
     r"|hjalp|hjalp/handbok/eht"
     r"|loggut|epost-verifiera(/skicka|/kod)?|tema\.css)$")
@@ -244,7 +242,7 @@ HUVUDMAN_VAGAR = re.compile(
     # handling som redan finns i diariet gör registratorn eller rektorn (beslut B6 2026-11-11).
     r"|api/arenden/\d+/bilaga"
     r"|elevarenden(/\d+)?"
-    r"|mitt-konto|api/konto/(tema|rorelse|farg-topp|datumformat|loggut-overallt|notiser|oppna-delar|nytt-losenord)|api/tur(/klar)?"
+    r"|mitt-konto|api/konto/(tema|rorelse|datumformat|loggut-overallt|notiser|oppna-delar|nytt-losenord)|api/tur(/klar)?"
     r"|plan-mot-krankande-behandling|styrdokument(/[a-z_0-9]+(/fil)?)?"
     r"|hjalp|hjalp/handbok/huvudman"
     r"|loggut|epost-verifiera(/skicka|/kod)?|tema\.css)$")

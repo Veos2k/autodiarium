@@ -28,7 +28,8 @@ def test_krankning_far_lagens_steg_som_uppgifter(env):
     assert [t for _, t, _, _ in u] == [m[0] for m in UPPGIFTSMALLAR["KRANKNING"]]
     # Det första steget sa förut "(rektorn har fått en notis)"; nu får rektorn notisen bara när lagen kräver det
     # (användaren 2026-10-25), så texten säger det inte längre.
-    assert u[0][1].startswith("Dokumentera") and "huvudmannen" in u[1][1] and "Utred" in u[2][1]
+    # Ändrat medvetet (användaren 2026-11-18): "It should be 'Anmäl till huvudman' not ...mannen".
+    assert u[0][1].startswith("Dokumentera") and u[1][1].startswith("Anmäl till huvudman (") and "Utred" in u[2][1]
     eva = id_for_roll(db, "EHT")
     # Anmälan till huvudmannen är rektorns (skollagen 6 kap. 10 § fjärde stycket); seniorn 2026-10-21 på användarens
     # uppdrag ("gör det du tycker är bäst"). De andra stegen ligger på den som skapade ärendet.
@@ -65,7 +66,8 @@ def test_franvaro_far_sina_steg_men_inte_elevhalsa_klagomal_eller_olycka(env):
     from diarium.service import UPPGIFTSMALLAR
     client, db = env
     logga_in(client, "BESLUTSFATTARE")
-    for typ, ord_ in (("FRANVARO", "huvudmannen"),):
+    # Ändrat medvetet (användaren 2026-11-18): "It should be 'Anmäl till huvudman' not ...mannen".
+    for typ, ord_ in (("FRANVARO", "Anmäl till huvudman att"),):
         aid = skapa_elevarende(client, typ)
         u = _uppgifter(db, aid)
         assert len(u) == len(UPPGIFTSMALLAR[typ]) and any(ord_ in t for _, t, _, _ in u), typ

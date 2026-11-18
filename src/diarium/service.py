@@ -1260,14 +1260,14 @@ def far_arbeta_i_arende(roll, typ):
 UPPGIFTSMALLAR = {
     "KRANKNING": (
         ("Dokumentera vad som hände", 0, "INFORMERA_REKTOR", None),
-        ("Anmäl till huvudmannen (skollagen 6 kap. 10 §, rektorn gör det)", 1, "ANMAL_HUVUDMAN", "rektor"),
+        ("Anmäl till huvudman (skollagen 6 kap. 10 §, rektorn gör det)", 1, "ANMAL_HUVUDMAN", "rektor"),
         ("Utred vad som har hänt: prata med eleven, de inblandade och vårdnadshavarna (6 kap. 10 a §)", 5, "UTRED", None),
         ("Bestäm och gör åtgärder som hindrar att det händer igen (6 kap. 10 a §)", 10, "ATGARDER", None),
         ("Följ upp att åtgärderna fungerar, och prata med eleven igen", 25, "FOLJ_UPP", None),
     ),
     "FRANVARO": (
         ("Börja utreda frånvaron med eleven, vårdnadshavarna och elevhälsan (skollagen 7 kap. 19 a §)", 2, "UTRED_FRANVARO", None),
-        ("Anmäl till huvudmannen att en utredning har börjat (7 kap. 19 a §)", 3, "ANMAL_HUVUDMAN_FRANVARO", "rektor"),
+        ("Anmäl till huvudman att en utredning har börjat (7 kap. 19 a §)", 3, "ANMAL_HUVUDMAN_FRANVARO", "rektor"),
         ("Följ upp att eleven är i skolan igen", 25, "FOLJ_UPP_FRANVARO", None),
     ),
     # Skadegörelse (5 kap. 9–10 §§) var ett elevärende 2026-10-23–24. Användaren 2026-10-24 kväll: "skadegörelse är inget
@@ -2824,8 +2824,8 @@ def begaran_sokord(conn, begaran_id, q):
                     (json.dumps(words, ensure_ascii=False), begaran_id))
 
 NOTIS_TEXT = {
-    "eht_krankning": "En kränkning har anmälts. Läs i ärendet och anmäl till huvudmannen.",
-    "eht_informera_rektor": "Elevhälsoteamet informerar dig om kränkande behandling. Anmäl till huvudmannen.",
+    "eht_krankning": "En kränkning har anmälts. Läs i ärendet och anmäl till huvudman.",
+    "eht_informera_rektor": "Elevhälsoteamet informerar dig om kränkande behandling. Anmäl till huvudman.",
     "eht_informera_rektor_skada": "Elevhälsoteamet informerar dig om skadegörelse. Se till att saken utreds (skollagen 5 kap. 9 §).",
     "eht_ny_anmalan": "En ny anmälan om en elev har kommit in. Ta ärendet i EHT.",
     "eht_inbjuden": "Rektorn har bjudit in dig till ett ärende. Du kan läsa handlingarna och lägga till anteckningar och filer.",
@@ -4817,9 +4817,16 @@ def deltagar_lista(conn, arende_id):
         "WHERE d.arende_id = ? ORDER BY d.id", (arende_id,))]
 
 
+def uppgift_text(text):
+    """Stegets namn som det visas. Steg sparade före 2026-11-18 heter "Anmäl till huvudmannen"; användaren 2026-11-18:
+    "It should be 'Anmäl till huvudman'". Det sparade skrivs inte om, namnet byts när det visas."""
+    t = text or ""
+    return "Anmäl till huvudman" + t[len("Anmäl till huvudmannen"):] if t.startswith("Anmäl till huvudmannen") else text
+
+
 def uppgift_lista(conn, arende_id):
     """Uppgifterna i ärendet: de öppna först, i den ordningen de ska göras, sedan de klarade."""
-    return [dict(r) for r in conn.execute(
+    return [{**dict(r), "text": uppgift_text(r["text"])} for r in conn.execute(
         "SELECT id, text, ansvarig, tidsmal_at, klar_at, skapad_at, mall, data FROM arende_uppgift WHERE arende_id = ? "
         "ORDER BY klar_at IS NOT NULL, tidsmal_at, id", (arende_id,))]
 

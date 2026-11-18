@@ -3,31 +3,7 @@
 {% from "_hjalp.html" import hjalp %}
 {% block title %}Idag - Autodiarium{% endblock %}
 {% block heading %}Idag{% endblock %}
-{% from "_styr_topp.html" import styr_topp, topp_instruktion %}
-{# SU5 (docs/plan/2026-11-14_utseende.md): den färgade toppen med rollens egna tal, i stegets färg (F1). Av (SU9): sidan
-   som förut, med rubriken från base.html. #}
-{% set visar_rubrik = not farg_topp %}
-{% set instruktion_i_topp = farg_topp %}
 {% block content %}
-{% if farg_topp %}
-{% set ns = namespace(kort=[], sena=[]) %}
-{% for p in att_gora %}{% if (p.tid or "").startswith("Försenad") %}{% set ns.sena = ns.sena + [p] %}{% elif (p.id | string).startswith("b") and p.tid in ("Senast i dag", "1 arbetsdag kvar") %}{% set ns.kort = ns.kort + [p] %}{% endif %}{% endfor %}
-{% if user.sysadmin %}
-{% set tal = [topp_tal("Att göra i systemet", att_gora)] %}
-{% set ovan, rad = "Systemet", "Det som systemet behöver av dig: e-posten, säkerhetskopian, kontona och AI-stödet." %}
-{% elif user.roll == "ADMIN" %}
-{% set tal = [topp_tal("Att granska", ogranskade, fas="in", href="#granska-kort", not_="Nya handlingar med AI-stödets förslag"),
-              topp_tal("Begäran med kort tid kvar", ns.kort, not_="Senast i dag eller nästa arbetsdag"),
-              topp_tal("Försenat", ns.sena, varning=true)] %}
-{% set ovan, rad = "Registratorn", "Det som väntar på dig. Klicka på ett tal för att komma dit." %}
-{% else %}
-{% set tal = [topp_tal("Beslut som väntar", att_gora | selectattr("fas", "equalto", "prova") | list),
-              topp_tal("Att göra i elevärenden", att_gora | selectattr("fas", "equalto", "eht") | list),
-              topp_tal("Att anmäla till huvudmannen", huvudman_lista or [], fas="skicka", href="#huvudman-kort")] %}
-{% set ovan, rad = "Rektorn", "Det som väntar på dig. Klicka på ett tal för att komma dit." %}
-{% endif %}
-{% call styr_topp("Idag", rad, "inkorg", tal, ovan=ovan, klass="roll-topp") %}{{ topp_instruktion(instruktion) }}{% endcall %}
-{% endif %}
 <section class="kort" id="att-gora" aria-labelledby="att-gora-rubrik">
 <h2 id="att-gora-rubrik"><span class="del-ikon">{{ ikon("inkorg") }}</span>Väntar på dig</h2>
 <p class="ledtext">Det som du ska göra, efter din roll och det som är tilldelat dig. Det som är mest bråttom står först. Allt annat som pågår på skolan står längre ned.</p>
@@ -86,9 +62,9 @@
 {% if huvudman_lista is not none %}
 {# Rektorn (användaren 2026-10-24 kväll, som Att granska): kränkningar att anmäla till huvudmannen. #}
 <section class="kort{% if not huvudman_lista %} tom{% endif %}" id="huvudman-kort" aria-labelledby="huvudman-kort-rubrik">
-<div class="rubrik-rad"><h2 id="huvudman-kort-rubrik"><span class="del-ikon">{{ ikon("skicka") }}</span>Att anmäla till huvudmannen</h2>{% if huvudman_lista %}<span class="antal">{{ huvudman_lista | length }} {{ "anmälan" if huvudman_lista | length == 1 else "anmälningar" }}</span>{% endif %}</div>
+<div class="rubrik-rad"><h2 id="huvudman-kort-rubrik"><span class="del-ikon">{{ ikon("skicka") }}</span>Att anmäla till huvudman</h2>{% if huvudman_lista %}<span class="antal">{{ huvudman_lista | length }} {{ "anmälan" if huvudman_lista | length == 1 else "anmälningar" }}</span>{% endif %}</div>
 {% if huvudman_lista %}
-<p class="ledtext">{% set n = huvudman_lista | selectattr("sort", "equalto", "Kränkning") | list | length %}{% set m = huvudman_lista | length %}{% if n and n < m %}{{ n }} av dem {{ "är en kränkning" if n == 1 else "är kränkningar" }}. {% elif n %}Det finns {{ n }} {{ "kränkning" if n == 1 else "kränkningar" }} att anmäla till huvudmannen. {% endif %}Öppna ärendet, läs och klicka Skicka till huvudmannen. Huvudmannen får bara en länk, inga namn.</p>
+<p class="ledtext">{% set n = huvudman_lista | selectattr("sort", "equalto", "Kränkning") | list | length %}{% set m = huvudman_lista | length %}{% if n and n < m %}{{ n }} av dem {{ "är en kränkning" if n == 1 else "är kränkningar" }}. {% elif n %}Det finns {{ n }} {{ "kränkning" if n == 1 else "kränkningar" }} att anmäla till huvudman. {% endif %}Öppna ärendet, läs och klicka Skicka till huvudman. Huvudmannen får bara en länk, inga namn.</p>
 <table class="kortlista" id="huvudman-att-anmala" aria-labelledby="huvudman-kort-rubrik">
 <thead><tr><th scope="col">Ärende</th><th scope="col">Vad</th><th scope="col">Sedan</th><th scope="col"><span class="visually-hidden">Öppna</span></th></tr></thead>
 <tbody>

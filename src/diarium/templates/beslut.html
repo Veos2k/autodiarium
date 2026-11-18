@@ -9,7 +9,6 @@
 {% block title %}Beslut i ärende {{ begaraner[0].arende_nr or begaraner[0].id }} - Autodiarium{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/", "Till Idag") }}{% endblock %}
 {% block heading %}Beslut i ärende {{ begaraner[0].arende_nr or begaraner[0].id }}{% endblock %}
-{% set arbetssida = true %}{# SU6: bara en tunn linje när den färgade toppen är på (base.html) #}
 {% block content %}
 {% set TYPER = [("UTLAMNANDE", "Lämna ut allt"), ("DELVIS_AVSLAG", "Lämna ut med maskning (delvis avslag)"), ("AVSLAG", "Avslå helt")] %}
 {% for b in begaraner %}

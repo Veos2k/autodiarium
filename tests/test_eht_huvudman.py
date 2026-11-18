@@ -69,7 +69,8 @@ def test_rektorn_anmaler_med_ett_klick_och_mejlet_har_bara_lanken(env, mejl):
     idag = html(client, "/")
     assert "1 kränkning att anmäla" in idag.select_one("#huvudman-kort").get_text()
     assert idag.select_one("#huvudman-att-anmala a")["href"] == f"/eht/arenden/{aid}#huvudman-ruta"
-    assert "Anmäl 1 kränkning till huvudmannen" in idag.select_one("#fas-eht").get_text()
+    # Ändrat medvetet (användaren 2026-11-18): "It should be 'Anmäl till huvudman' not ...mannen".
+    assert "Anmäl 1 kränkning till huvudman" in idag.select_one("#fas-eht").get_text()
     assert "huvudman" not in idag.select_one("#fas-samla").get_text().lower()
     mejl.clear()
     r = client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client))
