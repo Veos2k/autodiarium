@@ -172,6 +172,24 @@ def lathund_md():
         return fh.read()
 
 
+_LJUS = {"Grönt": "GRON", "Gult": "GUL", "Rött": "ROD"}
+
+
+def lathund_delar():
+    """Lathunden delad vid ##-rubrikerna för sidan (LH1, docs/plan/2026-11-19_lathund.md). Ger inledningen och en del
+    per rubrik: rubriken, trafikljuset (GRON, GUL, ROD eller None), ordet i brickan och resten av rubriken, texten
+    (markdown) och om texten är numrerade steg. Huvudrubriken står i summary på sidan."""
+    import re
+    bitar = re.split(r"^## +(.+?) *$", re.sub(r"\A# .*\n+", "", lathund_md()), flags=re.M)
+    delar = []
+    for rubrik, text in zip(bitar[1::2], bitar[2::2]):
+        ordet, _, resten = rubrik.partition(": ")
+        ljus = _LJUS.get(ordet) if resten else None
+        delar.append({"rubrik": rubrik, "ljus": ljus, "ord": ordet if ljus else "", "resten": resten if ljus else rubrik,
+                      "text": text.strip(), "steg": bool(re.search(r"^1\. ", text, re.M))})
+    return {"intro": bitar[0].strip(), "delar": delar}
+
+
 def system_text():
     return ("Du hjälper skolans registrator. Personal har lämnat in en fil till skolans diarium. Bedöm om filen behöver "
             "sparas (diarieföras) i diariet. Skolan följer den här lathunden för personalen:\n\n" + lathund_md() +

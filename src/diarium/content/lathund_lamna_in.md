@@ -44,7 +44,7 @@ Dokument och andra filer:
 - tjänsteanteckningar om viktiga samtal, i telefon eller på plats
 - sms och meddelanden i lärplattformen eller en chatt om något av det här: ta en skärmbild eller spara som PDF
 
-Kränkande behandling och oro för en elev anmäler du till elevhälsan, på sidan Anmäl till elevhälsan.
+Kränkande behandling och oro för en elev anmäler du till elevhälsan: välj Något har hänt en elev på sidan Lämna in.
 
 ## Mejl och filer med känsliga uppgifter
 

@@ -8,12 +8,30 @@
 {% macro fel_vid(namn) %}{% if falt == namn %}<p class="fel" id="fel-{{ namn }}" role="alert">{{ fel }}</p>{% endif %}{% endmacro %}
 {% macro kb(n) %}{% if n < 1000 %}under 1 kB{% else %}{{ (n / 1000) | round(0) | int }} kB{% endif %}{% endmacro %}
 {% macro lathund_del(oppen=False) %}
-{# Samma text som PDF:en och AI-stödets instruktion: content/lathund_lamna_in.md. #}
+{# Samma text som PDF:en och AI-stödets instruktion: content/lathund_lamna_in.md, delad vid rubrikerna (LH1–LH7 i
+   docs/plan/2026-11-19_lathund.md). Trafikljuset har brickornas färger från Idag → Att granska; övriga rutor är grå (F2). #}
 <details class="kort lathund" id="lathund"{% if oppen %} open{% endif %}>
-<summary>Lathund för lärare: vad ska lämnas in?</summary>
+<summary><span class="del-ikon">{{ ikon("lista_bock") }}</span><h3>Lathund för lärare</h3><span class="kort-om">Vad ska lämnas in till diariet?</span></summary>
 <div class="lathund-text">
-{{ lathund | markdown | safe }}
-<p><a href="{{ lathund_pdf }}" download>Ladda ner lathunden som PDF</a></p>
+<div class="lathund-intro">{{ lathund.intro | markdown | safe }}</div>
+{% for d in lathund.delar %}{% set hid = "lathund-del-" ~ loop.index %}
+{% if d.ljus %}
+<section class="lathund-del lathund-ljus lathund-{{ d.ljus }}" aria-labelledby="{{ hid }}">
+<h2 id="{{ hid }}"><span class="sakerhet sakerhet-{{ d.ljus }}">{{ d.ord }}<span class="visually-hidden">:</span></span> <span class="lathund-vad">{{ d.resten }}</span></h2>
+<div class="lathund-kropp">{{ d.text | markdown | safe }}</div>
+{% if d.ljus == "ROD" and anmal %}<p class="lathund-lank"><a class="lathund-elev" href="/lamna-in?val=elev">{{ ikon("person_fraga") }}Något har hänt en elev</a></p>{% endif %}
+</section>
+{% else %}
+<section class="lathund-del {{ 'lathund-steg' if d.steg else 'lathund-info' }}" aria-labelledby="{{ hid }}">
+<h2 id="{{ hid }}"><span class="del-ikon">{{ ikon("las" if d.steg else "hjalp") }}</span>{{ d.rubrik }}</h2>
+<div class="lathund-kropp">{{ d.text | markdown | safe }}</div>
+</section>
+{% endif %}
+{% endfor %}
+<div class="lathund-fot">
+<a class="knapp sekundar" href="{{ lathund_pdf }}" download>{{ ikon("ladda_ner") }}Ladda ner lathunden som PDF</a>
+<span class="ledtext">Att skriva ut eller sätta upp i personalrummet.</span>
+</div>
 </div>
 </details>
 {% endmacro %}

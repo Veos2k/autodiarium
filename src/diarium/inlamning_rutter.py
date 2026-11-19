@@ -33,18 +33,13 @@ def registrera_rutter(app):
     from .skapa import KANALER_IN
     from .ui import render_template
 
-    def _lathund_utan_rubrik():
-        # Rubriken står i summary på sidan.
-        import re
-        return re.sub(r"\A# .*\n+", "", li.lathund_md())
-
     def _sida(conn, lage="form", status=200, background=None, **ctx):
         # Inget kvitto överst: sidan säger själv vad som har hänt (rubriken), och i demon kommer inget mejl.
         from .eht import _anmal_doman, anmal_pa
         html = render_template("lamna_in.html", {
             "active": None, "user": None, "lage": lage, "v": {}, "riktningar": li.RIKTNINGAR, "max_filer": li.MAX_FILER,
             "max_mb": MAX_FIL // 1_000_000, "max_text": li.MAX_TEXT, "doman": _anmal_doman(conn), "anmal": anmal_pa(conn),
-            "lathund_pdf": li.LATHUND, "oppen_lathund": False, "lathund": _lathund_utan_rubrik(),
+            "lathund_pdf": li.LATHUND, "oppen_lathund": False, "lathund": li.lathund_delar(),
             "kanaler_in": KANALER_IN, "idag": stockholm_now().date().isoformat(), **ctx})
         return Response(html, media_type="text/html", status_code=status, headers={**_UTAN_SPAR, **kvitto(None)},
                         background=background)

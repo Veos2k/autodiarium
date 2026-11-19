@@ -3284,10 +3284,36 @@ dl.kompakt-fakta dd small { font-weight: 400; color: var(--muted); }
 /* Lämna in (docs/plan/2026-11-19_lamna_in.md): formuläret, lathunden och registratorns sida. */
 .lamna-in fieldset.form-row { border: 0; padding: 0; margin-inline: 0; }
 .lamna-in fieldset.form-row legend { padding: 0; }
+/* Lathunden för lärare (LH1–LH7, docs/plan/2026-11-19_lathund.md): trafikljuset i tre rutor med brickornas färger
+   (.sakerhet-*, samma som Idag → Att granska), långa listor i två spalter, känsliga mejl som numrerade steg. */
 .lathund { margin-top: 1rem; }
-.lathund > summary { cursor: pointer; font-weight: 600; }
-.lathund-text h2 { font-size: 1.05rem; margin: 1.2rem 0 .3rem; }
-.lathund-text ul, .lathund-text ol { margin-top: .2rem; }
+.lathund-text { display: grid; gap: .9rem; }
+.lathund-intro p { margin: 0; max-width: 72ch; color: var(--muted); }
+.lathund-del { border: 1px solid var(--border); border-radius: var(--radie); padding: .85rem 1.1rem 1rem; background: var(--surface); }
+.lathund-ljus { border-left: 8px solid var(--lj); background: color-mix(in srgb, var(--lj) 5%, var(--surface)); }
+.lathund-GRON { --lj: #16c35a; } .lathund-GUL { --lj: #ffd000; } .lathund-ROD { --lj: #ef2b2b; }
+.lathund-info { background: var(--surface-2); }
+.lathund-del > h2 { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; font-size: 1.05rem; margin: 0 0 .55rem; }
+.lathund-del > h2 > .sakerhet { font-size: .9rem; padding: .25em .75em .25em .4em; }
+.lathund-vad { display: inline-block; } .lathund-vad::first-letter { text-transform: uppercase; }
+.lathund-kropp > :first-child { margin-top: 0; } .lathund-kropp > :last-child { margin-bottom: 0; }
+.lathund-kropp p { margin: .5rem 0 .25rem; max-width: 72ch; }
+.lathund-kropp p:has(+ :is(ul, ol)) { font-weight: 600; }
+.lathund-kropp ul { margin: .2rem 0 .6rem; padding-left: 1.2rem; }
+.lathund-kropp ul:has(> li:nth-child(6)) { columns: 2 19rem; column-gap: 2.5rem; }
+.lathund-kropp li { break-inside: avoid; margin-bottom: .25rem; }
+.lathund-ljus .lathund-kropp li::marker { color: color-mix(in srgb, var(--lj) 75%, var(--text)); }
+/* Raden efter listan säger vad man gör: skild från listan med en tunn linje. */
+.lathund-kropp ul + p { max-width: none; margin-top: .7rem; padding-top: .6rem; border-top: 1px dashed var(--border); }
+.lathund-kropp ol { list-style: none; counter-reset: lh; padding: 0; margin: .4rem 0 0; display: grid; gap: .5rem; }
+.lathund-kropp ol > li { counter-increment: lh; position: relative; padding: .2rem 0 0 2.4rem; min-height: 1.8rem; max-width: 72ch; }
+.lathund-kropp ol > li::before { content: counter(lh); position: absolute; left: 0; top: 0; display: grid; place-items: center;
+  width: 1.8rem; height: 1.8rem; border-radius: 50%; border: 2px solid var(--border-strong); background: var(--surface);
+  font-size: .85rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.lathund-lank { margin: .7rem 0 0; }
+.lathund-elev { display: inline-flex; align-items: center; gap: .4rem; font-weight: 600; }
+.lathund-fot { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding-top: .2rem; }
+.lathund-fot .ledtext { margin: 0; }
 .li-dolj:has(#skapa-filer:invalid) .efter-filer { display: none; }
 /* E1: valet först på Lämna in. Två stora rutor, en per väg. */
 .li-val { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; margin: 1rem 0 .5rem; }
