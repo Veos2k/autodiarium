@@ -1151,6 +1151,12 @@ dl.uppgifter dd, dl.nyckeltal dd { min-width: 0; overflow-wrap: anywhere; }
 #chatt { --ai-ansikte: url("/static/ai-ansikte.svg"); }
 #chatt.chatt-eht { --ai-ansikte: url("/static/ai-ansikte-eht.svg"); }
 .chatt-ansikte { flex: none; width: 2rem; height: 2rem; display: block; }
+/* Öppen: ett större ansikte i rubriken, så att det syns (användaren 2026-11-19). Negativ marginal: rubriken blir bara
+   lite högre. Gäller alla chattar: diariet, EHT och Lämna in. */
+/* Inte som en skärmbild (main img:not(.sida) ovan): på Lämna in ligger chatten i main. */
+#chatt .chatt-ansikte { border: 0; border-radius: 0; box-shadow: none; margin: 0; max-width: none; }
+#chatt[open] .chatt-ansikte { width: 3.25rem; height: 3.25rem; margin: -.45rem 0; }
+@media (max-width: 640px) { #chatt[open] .chatt-ansikte { width: 2.75rem; height: 2.75rem; margin: -.35rem 0; } }
 #chatt:not([open]) > summary { width: 4.25rem; height: 4.25rem; padding: 0; justify-content: center; background: transparent;
   box-shadow: none; border-radius: 50%; }
 #chatt:not([open]) > summary > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

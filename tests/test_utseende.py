@@ -280,3 +280,23 @@ def test_faktarutorna_ar_lika_hoga():
     align-items: baseline; fakta-rad måste sätta stretch, annars blir en ruta med en extra rad högre."""
     regler = re.findall(r"dl\.uppgifter\.fakta-rad \{([^}]*)\}", CSS)
     assert regler and "align-items: stretch" in regler[-1]              # den sista regeln gäller
+
+
+def test_ansiktet_i_den_oppna_chatten_ar_stort(env):
+    """Användaren 2026-11-19: "make her face icon bigger in the header in the chat window across the board". Samma
+    regel för alla chattar (diariet, EHT och Lämna in använder #chatt): i den öppna rubriken minst 3rem, på mobilen
+    minst 2.5rem. Ansiktet finns i rubriken både för inloggade och på Lämna in (test_porten)."""
+    def rem(regel, prop):
+        m = re.search(re.escape(regel) + r"\s*\{([^}]*)\}", CSS)
+        assert m, regel
+        return float(re.search(prop + r":\s*([\d.]+)rem", m.group(1)).group(1))
+    assert rem("#chatt[open] .chatt-ansikte", "width") >= 3 and rem("#chatt[open] .chatt-ansikte", "height") >= 3
+    mobil = re.search(r"@media \(max-width: 640px\) \{\s*#chatt\[open\] \.chatt-ansikte\s*\{([^}]*)\}", CSS)
+    assert mobil and float(re.search(r"width:\s*([\d.]+)rem", mobil.group(1)).group(1)) >= 2.5
+    # Ingen ram som en skärmbild (main img:not(.sida)): på Lämna in ligger chatten i main.
+    nollst = re.search(r"#chatt \.chatt-ansikte\s*\{([^}]*)\}", CSS)
+    assert nollst and "border: 0" in nollst.group(1) and "box-shadow: none" in nollst.group(1)
+    client, _ = env
+    logga_in(client, "ADMIN")
+    s = _sida(client, "/")
+    assert s.select_one("details#chatt > summary img.chatt-ansikte")
