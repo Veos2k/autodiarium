@@ -4455,7 +4455,7 @@ def register_ui_routes(app):
             from . import skolregister as _skolregister
             skolregister_varde = {n: settings.get(n, "") for n in
                                   ("google_admin", "google_elev_ou", "google_personal_ou",
-                                   "google_mentor_prefix", "eht_huvudman_epost", "eht_anmal_doman")}
+                                   "google_mentor_prefix", "eht_huvudman_epost", "eht_anmal_doman", "lamna_in")}
             skolregister_nyckel_sparat = bool(settings.get("google_nyckel"))
             skolregister_senast = _skolregister.senast(conn)
             # Vårdnadshavarna från InfoMentor (import av en fil).

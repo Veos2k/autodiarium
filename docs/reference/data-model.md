@@ -202,12 +202,13 @@ The agent loop (`inlamning.rensa`) deletes drafts after 24 hours and decided row
 | `status` | `UTKAST`, `VANTAR_AI`, `BEDOMD` (the registrar decides), `REGISTRERAD`, `FANNS` (the file was already in the diary) or `AVVISAD` |
 | `epost`, `namn` | The verified work e-mail, and the name from the school register (or from the address) |
 | `vad`, `riktning` | What the person wrote about the file, and `INKOMMEN` or `UPPRATTAD` |
+| `kanal`, `datum` | How and when it came to the school, as in Skapa → Filer (added 2026-11-19 by migration; empty date: today) |
 | `filnamn`, `mime`, `storlek`, `sha256`, `data` | The file |
 | `ai_forslag`, `ai_skal`, `ai_at` | The AI's proposal (`SPARA`, `SPARA_INTE`, `OSAKER`) and short reason, no names |
 | `beslut_av`, `beslut_at`, `beslut_skal`, `mejl_fel` | Who decided (`AI` or a user id), when, the reason mailed to the person, and the mail error if any |
 | `handling_id` | The document, when registered (or the one that already had the same file) |
 
-All columns: `id`, `token_hash`, `status`, `epost`, `namn`, `vad`, `riktning`, `filnamn`, `mime`, `storlek`, `sha256`,
+All columns: `id`, `token_hash`, `status`, `epost`, `namn`, `vad`, `riktning`, `kanal`, `datum`, `filnamn`, `mime`, `storlek`, `sha256`,
 `data`, `skapad_at`, `giltig_till`, `inlamnad_at`, `ai_forslag`, `ai_skal`, `ai_at`, `beslut_av`, `beslut_at`,
 `beslut_skal`, `mejl_fel`, `handling_id`
 ### `huvudman_anmalan`

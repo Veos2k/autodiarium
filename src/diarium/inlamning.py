@@ -13,13 +13,15 @@ kvar (L3). Loggraderna har inga namn och inga adresser.
 """
 import hashlib
 import json
+import os
 import secrets
 from datetime import timedelta
 
 from .db import logg
 
 GILTIG_TIMMAR = 24
-MAX_FILER = 10
+MAX_FILER = 50  # som Skapa → Filer (användaren 2026-11-19: många filer samtidigt)
+MAX_TOTAL = 200_000_000  # byte för alla filer i en inlämning: allt läses in i minnet
 MAX_TEXT = 1000
 VANTA_PA_AI_MINUTER = 15  # sedan står filen hos registratorn också, och registratorn kan bestämma själv (L6)
 SPARAS_DAGAR = 90  # raden utan fil och text, efter beslutet (L3)
@@ -29,7 +31,8 @@ RIKTNINGAR = {"INKOMMEN": "Den kom till skolan utifrån, till exempel ett mejl e
               "UPPRATTAD": "Skolan har skrivit den"}
 BEKRAFTA_AMNE = "Bekräfta att du lämnar in"
 AVVISAD_AMNE = "Filen sparas inte i diariet"
-LATHUND = "/static/dokument/lathund-allmanna-handlingar.pdf"
+LATHUND = "/lamna-in/lathund.pdf"
+LATHUND_FIL = os.path.join(os.path.dirname(__file__), "content", "lathund_lamna_in.md")
 
 
 def _nu():
@@ -50,15 +53,19 @@ def pa(conn):
 def las(form, filer, doman=""):
     """Pröva formuläret. Returnerar (v, fel, falt). filer: [(namn, data, mime)]."""
     import re
+    from .skapa import KANALER_IN
     v = {"epost": " ".join(str(form.get("epost", "")).split()).lower(),
          "vad": str(form.get("vad", "")).strip()[:MAX_TEXT + 1],
-         "riktning": str(form.get("riktning", "")).strip()}
+         "riktning": str(form.get("riktning", "")).strip(),
+         "kanal": str(form.get("kanal", "")).strip(), "datum": str(form.get("datum", "")).strip()[:20]}
     if str(form.get("webbplats", "")).strip():  # fältet som bara robotar fyller i
         return v, "Inlämningen gick inte att ta emot.", None
     if not filer:
         return v, "Välj en fil.", "filer"
     if len(filer) > MAX_FILER:
         return v, f"Högst {MAX_FILER} filer åt gången.", "filer"
+    if sum(len(d) for _n, d, _m in filer) > MAX_TOTAL:
+        return v, f"Filerna är för stora tillsammans. Lämna in högst {MAX_TOTAL // 1_000_000} MB åt gången.", "filer"
     for namn, data, _mime in filer:
         if not data:
             return v, f"Filen {namn} är tom.", "filer"
@@ -68,6 +75,18 @@ def las(form, filer, doman=""):
         return v, f"Skriv högst {MAX_TEXT} tecken.", "vad"
     if v["riktning"] not in RIKTNINGAR:
         return v, "Välj om den kom till skolan utifrån eller om skolan har skrivit den.", "riktning"
+    if v["riktning"] == "UPPRATTAD":
+        v["kanal"] = ""
+    elif v["kanal"] not in KANALER_IN:
+        return v, "Välj hur de kom till skolan.", "kanal"
+    if v["datum"]:
+        from datetime import date
+        try:
+            d = date.fromisoformat(v["datum"])
+        except ValueError:
+            return v, "Skriv datumet som år-månad-dag, till exempel 2027-03-14.", "datum"
+        if d > _nu().date():
+            return v, "Datumet kan inte vara i framtiden.", "datum"
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[a-z]{2,}", v["epost"]):
         return v, "Skriv din e-postadress på skolan.", "epost"
     if doman and not v["epost"].endswith("@" + doman):
@@ -86,9 +105,10 @@ def skapa_utkast(conn, v, filer, mejla=True):
     with conn:
         for fnamn, data, mime in filer:
             cur = conn.execute(
-                "INSERT INTO inlamning (token_hash, status, epost, namn, vad, riktning, filnamn, mime, storlek, sha256, data, "
-                "skapad_at, giltig_till) VALUES (?, 'UTKAST', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (_hash(token), v["epost"], namn, v["vad"], v["riktning"], fnamn, mime or "application/octet-stream",
+                "INSERT INTO inlamning (token_hash, status, epost, namn, vad, riktning, kanal, datum, filnamn, mime, storlek, "
+                "sha256, data, skapad_at, giltig_till) VALUES (?, 'UTKAST', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (_hash(token), v["epost"], namn, v["vad"], v["riktning"], v.get("kanal") or None, v.get("datum") or None,
+                 fnamn, mime or "application/octet-stream",
                  len(data), hashlib.sha256(data).hexdigest(), data, nu.isoformat(timespec="seconds"),
                  (nu + timedelta(hours=GILTIG_TIMMAR)).isoformat(timespec="seconds")))
             ids.append(cur.lastrowid)
@@ -111,7 +131,7 @@ def hitta(conn, token):
     """Utkastets filer för en giltig länk: [{id, filnamn, storlek, epost, vad, riktning}], annars []."""
     if not token or len(token) > 100:
         return []
-    rader = conn.execute("SELECT id, filnamn, storlek, epost, namn, vad, riktning, giltig_till FROM inlamning "
+    rader = conn.execute("SELECT id, filnamn, storlek, epost, namn, vad, riktning, kanal, datum, giltig_till FROM inlamning "
                          "WHERE token_hash = ? AND status = 'UTKAST' ORDER BY id", (_hash(token),)).fetchall()
     nu = _nu().isoformat(timespec="seconds")
     return [dict(r) for r in rader if r["giltig_till"] >= nu]
@@ -144,18 +164,19 @@ def _filtext(rad):
         return ""
 
 
-SYSTEM = """Du hjälper skolans registrator. Personal har lämnat in en fil till skolans diarium. Bedöm om filen behöver
-sparas (diarieföras) i diariet. Skolan följer lathunden för lärare (trafikljuset):
-- RÖTT, ska sparas: formella klagomål på skolan eller undervisningen; uppgifter eller anmälan om kränkande behandling;
-  beslut och underlag om särskilt stöd eller längre ledighet; orosanmälningar; brev och mejl till och från myndigheter;
-  avtal, beslut och andra handlingar av vikt för verksamheten; nya mejl i en tråd som redan är ett ärende i diariet.
-- GRÖNT, ska inte sparas: föräldrafrågor om läxor, prov, tider eller borttappade kläder; anmälan om tandläkarbesök eller
-  kortare frånvaro; egna lektionsplaneringar, utkast, kladdar och minnesanteckningar; tillfälliga listor som raderas;
-  reklam och nyhetsbrev; föräldraföreningens egen post; sådant som är av ringa betydelse för verksamheten.
-- GULT, osäkert: ett missnöjt mejl där det är oklart om det är ett formellt klagomål; oklart om ett ärende är avslutat.
-Svara SPARA för rött, SPARA_INTE för grönt och OSAKER för gult eller när filen inte går att läsa. Skälet: en eller två
-korta meningar på svenska till den som lämnade in, sakligt och vänligt, som förklarar varför. Skriv inga namn, inga
-personnummer och inga uppgifter om hälsa ur filen i skälet."""
+def lathund_md():
+    """Lathunden för lärare (L9): samma text på sidan, i PDF:en och i AI-stödets instruktion."""
+    with open(LATHUND_FIL, encoding="utf-8") as fh:
+        return fh.read()
+
+
+def system_text():
+    return ("Du hjälper skolans registrator. Personal har lämnat in en fil till skolans diarium. Bedöm om filen behöver "
+            "sparas (diarieföras) i diariet. Skolan följer den här lathunden för personalen:\n\n" + lathund_md() +
+            "\nSvara SPARA för rött, SPARA_INTE för grönt och OSAKER för gult eller när filen inte går att läsa. Skälet: en "
+            "eller två korta meningar på svenska till den som lämnade in, sakligt och vänligt, som förklarar varför. Skriv "
+            "inga namn, inga personnummer och inga uppgifter om hälsa ur filen i skälet.")
+
 
 SCHEMA = {"type": "object", "properties": {
     "forslag": {"type": "string", "enum": list(FORSLAG)},
@@ -175,7 +196,7 @@ async def bedom(conn, iid, llm=None):
               f"Det här skrev personen som lämnade in den: {rad['vad']}\n\n"
               f"Filens text (början):\n{text[:6000] or '(ingen text att läsa: en bild eller en skannad fil)'}")
     try:
-        svar = await (llm or agent.ask_llm)(prompt, SYSTEM, SCHEMA)
+        svar = await (llm or agent.ask_llm)(prompt, system_text(), SCHEMA)
     except Exception as e:  # noqa: BLE001 – AI-stödet svarade inte: agentens slinga försöker igen
         print(f"inlamning: ingen bedömning för {iid}: {type(e).__name__}: {e}")
         return False
@@ -210,7 +231,7 @@ def att_besluta(conn):
     svarat på 15 minuter."""
     grans = (_nu() - timedelta(minutes=VANTA_PA_AI_MINUTER)).isoformat(timespec="seconds")
     return [dict(r) for r in conn.execute(
-        "SELECT id, status, epost, namn, vad, riktning, filnamn, mime, storlek, inlamnad_at, ai_forslag, ai_skal "
+        "SELECT id, status, epost, namn, vad, riktning, kanal, datum, filnamn, mime, storlek, inlamnad_at, ai_forslag, ai_skal "
         "FROM inlamning WHERE status = 'BEDOMD' OR (status = 'VANTAR_AI' AND inlamnad_at <= ?) ORDER BY inlamnad_at, id",
         (grans,))]
 
@@ -247,9 +268,14 @@ def diarifor(conn, store, iid, aktor):
     from . import skapa
     rad = _oppen(conn, iid)
     hid, fanns = skapa.registrera_fil(conn, store, rad["data"], rad["filnamn"], rad["mime"], None, rad["riktning"],
-                                      None, "INLAMNING", aktor=aktor, orsak="Inlämnad på Lämna in")
+                                      rad["datum"], rad["kanal"] or "INLAMNING", aktor=aktor, orsak="Inlämnad på Lämna in")
     status = "REGISTRERAD" if hid else "FANNS"
     with conn:
+        if hid:
+            # Det personen skrev är en ledtråd till AI-stödet när det föreslår uppgifterna, som inlämningsmappens
+            # beskrivning (kolumnen handling.inlamning). Den visas inte i diariet.
+            conn.execute("UPDATE handling SET inlamning = ? WHERE id = ?",
+                         (f"Personalen lämnade in filen på sidan Lämna in och skrev: {rad['vad']}"[:1200], hid))
         conn.execute("UPDATE inlamning SET status = ?, handling_id = ?, data = NULL, beslut_av = ?, beslut_at = ? "
                      "WHERE id = ?", (status, hid or fanns, aktor[1], _nu().isoformat(timespec="seconds"), iid))
         logg(conn, aktor[0], "UPDATE", "inlamning", iid, efter=json.dumps({"status": status, "handling_id": hid or fanns}),

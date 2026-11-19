@@ -29,7 +29,14 @@ def registrera_rutter(app):
     from . import inlamning as li
     from .api import MAX_FIL, get_db, kvitto, require_role
     from .store import get_store
+    from .service import pdf_fran_markdown, stockholm_now
+    from .skapa import KANALER_IN
     from .ui import render_template
+
+    def _lathund_utan_rubrik():
+        # Rubriken står i summary på sidan.
+        import re
+        return re.sub(r"\A# .*\n+", "", li.lathund_md())
 
     def _sida(conn, lage="form", status=200, background=None, **ctx):
         # Inget kvitto överst: sidan säger själv vad som har hänt (rubriken), och i demon kommer inget mejl.
@@ -37,7 +44,8 @@ def registrera_rutter(app):
         html = render_template("lamna_in.html", {
             "active": None, "user": None, "lage": lage, "v": {}, "riktningar": li.RIKTNINGAR, "max_filer": li.MAX_FILER,
             "max_mb": MAX_FIL // 1_000_000, "max_text": li.MAX_TEXT, "doman": _anmal_doman(conn), "anmal": anmal_pa(conn),
-            "lathund_pdf": li.LATHUND, "oppen_lathund": False, **ctx})
+            "lathund_pdf": li.LATHUND, "oppen_lathund": False, "lathund": _lathund_utan_rubrik(),
+            "kanaler_in": KANALER_IN, "idag": stockholm_now().date().isoformat(), **ctx})
         return Response(html, media_type="text/html", status_code=status, headers={**_UTAN_SPAR, **kvitto(None)},
                         background=background)
 
@@ -64,15 +72,21 @@ def registrera_rutter(app):
         conn = get_db()
         try:
             _pa(conn)
-            filer = []
+            filer, total = [], 0
             for f in form.getlist("filer"):
                 if not hasattr(f, "read") or not (f.filename or "").strip():
                     continue
+                if len(filer) >= li.MAX_FILER:  # fler läses inte in; las() säger att det är för många
+                    filer.append((f.filename.strip()[:200], b"x", None))
+                    break
                 data = await f.read(MAX_FIL + 1)
-                if len(data) > MAX_FIL:
+                total += len(data)
+                if len(data) > MAX_FIL or total > li.MAX_TOTAL:
                     v, _, _ = li.las(form, [("x", b"x", None)])
-                    return _sida(conn, v=v, fel=f"Filen {f.filename} är för stor. Största storlek är "
-                                 f"{MAX_FIL // 1_000_000} MB.", falt="filer", status=413)
+                    fel = (f"Filen {f.filename} är för stor. Största storlek är {MAX_FIL // 1_000_000} MB."
+                           if len(data) > MAX_FIL else
+                           f"Filerna är för stora tillsammans. Lämna in högst {li.MAX_TOTAL // 1_000_000} MB åt gången.")
+                    return _sida(conn, v=v, fel=fel, falt="filer", status=413)
                 filer.append((f.filename.strip()[:200], data, f.content_type))
             v, fel, falt = li.las(form, filer, doman=anmal_doman_krav(conn))
             ip = request.client.host if request.client else "?"
@@ -93,6 +107,17 @@ def registrera_rutter(app):
                          demo_lank=f"/lamna-in/bekrafta/{token}" if demo else None)
         finally:
             conn.close()
+
+    @app.get("/lamna-in/lathund.pdf")
+    async def lamna_in_lathund(request: Request):
+        """Lathunden för lärare som PDF, ur samma text som sidan (L9)."""
+        conn = get_db()
+        try:
+            _pa(conn)
+        finally:
+            conn.close()
+        return Response(pdf_fran_markdown(li.lathund_md()), media_type="application/pdf", headers={
+            "Content-Disposition": "inline; filename=lathund-lamna-in.pdf", "Cache-Control": "no-cache"})
 
     @app.get("/lamna-in/bekrafta/{token}")
     async def lamna_in_bekrafta_sida(request: Request, token: str):
@@ -130,7 +155,7 @@ def registrera_rutter(app):
                 i["text"] = li.text_for(conn, i["id"])
             html = render_template("inlamningar.html", {
                 "active": None, "user": user, "att_besluta": att, "beslutade": li.beslutade(conn),
-                "forslag": li.FORSLAG, "riktningar": li.RIKTNINGAR, "dagar": li.SPARAS_DAGAR})
+                "forslag": li.FORSLAG, "riktningar": li.RIKTNINGAR, "kanaler": KANALER_IN, "dagar": li.SPARAS_DAGAR})
         finally:
             conn.close()
         return Response(html, media_type="text/html")

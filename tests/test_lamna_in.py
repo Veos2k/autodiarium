@@ -1,5 +1,8 @@
 """Lämna in en handling (/lamna-in), docs/plan/2026-11-19_lamna_in.md (L1–L11). Hela vägen genom sidorna (T1), och de
-roller som inte får se inlämningarna (T3)."""
+roller som inte får se inlämningarna (T3).
+Ändrat medvetet (2026-11-19, användaren: samma formulär och process som Skapa → Filer): formuläret frågar också hur
+filerna kom till skolan (kanal, krävs för inkomna) och datumet; testerna skickar kanal. Lathunden är en PDF som görs ur
+content/lathund_lamna_in.md (förut en fast fil)."""
 import re
 import sqlite3
 
@@ -41,17 +44,18 @@ def ai(monkeypatch, forslag, skal="Skälet."):
 
 
 def lamna_in(client, mejl, data=TEXT, namn="klagomal.txt", epost="lisa.larare@skolan.se", vad="Ett klagomål från en förälder",
-             riktning="INKOMMEN"):
+             riktning="INKOMMEN", filer=None, **falt):
     """Formuläret och länken i mejlet, som personen gör det. Returnerar svaret på bekräftelsen."""
-    r = client.post("/lamna-in", data={"epost": epost, "vad": vad, "riktning": riktning},
-                    files=[("filer", (namn, data, "text/plain"))])
+    r = client.post("/lamna-in", data={"epost": epost, "vad": vad, "riktning": riktning, "kanal": "MEJL", **falt},
+                    files=filer or [("filer", (namn, data, "text/plain"))])
     assert r.status_code == 200, r.text[:500]
     assert "Öppna länken i mejlet" in r.text
     till, amne, text = mejl[-1]
     assert till == epost and amne == "Bekräfta att du lämnar in"
     lank = re.search(r"/lamna-in/bekrafta/[\w-]+", text).group(0)
     s = BeautifulSoup(client.get(lank).text, "html.parser")
-    assert namn in s.select_one("#li-filer").get_text() and epost in s.select_one("#li-verifierad").get_text()
+    assert (filer or [(0, (namn,))])[0][1][0] in s.select_one("#li-filer").get_text()
+    assert epost in s.select_one("#li-verifierad").get_text()
     return client.post(lank)
 
 
@@ -69,22 +73,41 @@ def test_sidan_ar_oppen_och_har_lathunden(env):
     r = client.get("/lamna-in")
     assert r.status_code == 200
     s = BeautifulSoup(r.text, "html.parser")
-    assert s.select_one("input[type=file][name=filer]") and s.select_one("input[name=epost][required]")
+    # Samma utseende som Skapa → Filer: rutan att dra filerna till, listan, och sedan frågorna.
+    assert s.select_one("label.slapp#slapp input#skapa-filer[type=file][name=filer][multiple]")
+    assert s.select_one("ul#skapa-fillista") and s.select_one(".efter-filer select#skapa-kanal")
+    assert s.select_one("input[name=epost][required]") and s.select_one("input#skapa-datum[type=date]")
+    assert "registratorn tar hand om dem" not in s.get_text() and "AI-stödet bedömer först" not in s.get_text()
     lat = s.select_one("details#lathund")
-    assert lat and not lat.has_attr("open") and "Grönt" in lat.get_text() and "Rött" in lat.get_text()
-    assert lat.select_one('a[href="/static/dokument/lathund-allmanna-handlingar.pdf"]')
-    assert client.get("/static/dokument/lathund-allmanna-handlingar.pdf").content[:4] == b"%PDF"
+    assert lat and not lat.has_attr("open")
+    text = lat.get_text(" ")
+    assert "Grönt" in text and "Rött" in text and "Registratorn bedömer." in text and "AI-stödet och registratorn" not in text
+    # Inte bara e-post: protokoll, avtal, skannade papper, skärmbilder av sms.
+    assert "protokoll" in text and "avtal" in text and "skannade" in text and "sms" in text
+    # Markdown blir rubriker och listor, inte text med <h2> i (T4).
+    assert [h.get_text() for h in lat.select("h2")][:3] == ["Grönt: lämna inte in", "Gult: du är osäker, lämna in",
+                                                           "Rött: lämna in"]
+    assert "<h2>" not in text and lat.select("li")
+    assert lat.select_one('a[href="/lamna-in/lathund.pdf"]')
+    pdf = client.get("/lamna-in/lathund.pdf")
+    assert pdf.status_code == 200 and pdf.content[:4] == b"%PDF"
     assert BeautifulSoup(client.get("/lamna-in?lathund=1").text, "html.parser").select_one("details#lathund").has_attr("open")
 
 
 def test_e_post_kravs_och_ingenting_sparas_utan_den(env, mejl):
     client, db = env
-    for data, falt in (({"vad": "x", "riktning": "INKOMMEN"}, "epost"),
-                       ({"epost": "inte-en-adress", "vad": "x", "riktning": "INKOMMEN"}, "epost"),
-                       ({"epost": "a.b@skolan.se", "riktning": "INKOMMEN"}, "vad"),
-                       ({"epost": "a.b@skolan.se", "vad": "x"}, "riktning")):
+    for data, falt in (({"vad": "x", "riktning": "INKOMMEN", "kanal": "MEJL"}, "epost"),
+                       ({"epost": "inte-en-adress", "vad": "x", "riktning": "INKOMMEN", "kanal": "MEJL"}, "epost"),
+                       ({"epost": "a.b@skolan.se", "riktning": "INKOMMEN", "kanal": "MEJL"}, "vad"),
+                       ({"epost": "a.b@skolan.se", "vad": "x"}, "riktning"),
+                       ({"epost": "a.b@skolan.se", "vad": "x", "riktning": "INKOMMEN"}, "kanal"),
+                       ({"epost": "a.b@skolan.se", "vad": "x", "riktning": "INKOMMEN", "kanal": "MEJL",
+                         "datum": "2999-01-01"}, "datum")):
         r = client.post("/lamna-in", data=data, files=[("filer", ("a.txt", TEXT, "text/plain"))])
-        assert r.status_code == 400 and BeautifulSoup(r.text, "html.parser").select_one(f"#fel-{falt}"), (data, r.text[:300])
+        s = BeautifulSoup(r.text, "html.parser")
+        assert r.status_code == 400 and s.select_one(f"#fel-{falt}"), (data, r.text[:300])
+        # Efter ett fel syns frågorna direkt, och personen får veta att filerna ska väljas igen.
+        assert "li-dolj" not in s.select_one("form.li-form")["class"] and s.select_one("#li-valj-igen")
     r = client.post("/lamna-in", data={"epost": "a.b@skolan.se", "vad": "x", "riktning": "INKOMMEN"})
     assert r.status_code == 400 and "Välj en fil" in r.text
     assert rader(db, "SELECT id FROM inlamning") == [] and mejl == []
@@ -100,7 +123,8 @@ def test_ai_sager_spara_och_filen_blir_en_handling(env, mejl, monkeypatch):
     i = rader(db, "SELECT * FROM inlamning")[0]
     assert i["status"] == "REGISTRERAD" and i["data"] is None and i["beslut_av"] == "AI" and i["handling_id"]
     h = rader(db, "SELECT * FROM handling WHERE id = ?", (i["handling_id"],))[0]
-    assert h["kanal"] == "INLAMNING" and h["riktning"] == "INKOMMEN" and h["granskad_av"] is None
+    # Ändrat medvetet (2026-11-19): kanalen är den personen valde (MEJL), som i Skapa → Filer, inte INLAMNING.
+    assert h["kanal"] == "MEJL" and h["riktning"] == "INKOMMEN" and h["granskad_av"] is None
     assert rader(db, "SELECT COUNT(*) AS n FROM handling")[0]["n"] == fore + 1
     # Registratorn ser varifrån den kom, och granskar den som vanligt (L5).
     logga_in(client, "ADMIN")
@@ -196,13 +220,13 @@ def test_lanken_galler_en_gang_och_utkastet_tas_bort(env, mejl):
     from diarium import inlamning
     from diarium.db import connect
     client, db = env
-    client.post("/lamna-in", data={"epost": "a.b@skolan.se", "vad": "x", "riktning": "INKOMMEN"},
+    client.post("/lamna-in", data={"epost": "a.b@skolan.se", "vad": "x", "riktning": "INKOMMEN", "kanal": "MEJL"},
                 files=[("filer", ("a.txt", TEXT, "text/plain"))])
     lank = re.search(r"/lamna-in/bekrafta/[\w-]+", mejl[-1][2]).group(0)
     assert client.post(lank).status_code == 200
     assert client.post(lank).status_code == 404 and client.get(lank).status_code == 404
     assert client.get("/lamna-in/bekrafta/fel-kod").status_code == 404
-    client.post("/lamna-in", data={"epost": "a.b@skolan.se", "vad": "x", "riktning": "INKOMMEN"},
+    client.post("/lamna-in", data={"epost": "a.b@skolan.se", "vad": "x", "riktning": "INKOMMEN", "kanal": "MEJL"},
                 files=[("filer", ("b.txt", b"annat", "text/plain"))])
     c = connect(db)
     try:
@@ -217,7 +241,7 @@ def test_lanken_galler_en_gang_och_utkastet_tas_bort(env, mejl):
 def test_hogst_tio_per_timme(env, mejl):
     client, db = env
     for i in range(11):
-        r = client.post("/lamna-in", data={"epost": "a.b@skolan.se", "vad": "x", "riktning": "INKOMMEN"},
+        r = client.post("/lamna-in", data={"epost": "a.b@skolan.se", "vad": "x", "riktning": "INKOMMEN", "kanal": "MEJL"},
                         files=[("filer", (f"{i}.txt", TEXT + bytes([i]), "text/plain"))])
     assert r.status_code == 400 and "många gånger" in r.text
     assert len(rader(db, "SELECT id FROM inlamning")) == 10
@@ -228,7 +252,7 @@ def test_skolans_doman_och_avstangd_sida(env, mejl):
     c = sqlite3.connect(db)
     c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('eht_anmal_doman', 'skolan.se')")
     c.commit()
-    r = client.post("/lamna-in", data={"epost": "a.b@gmail.com", "vad": "x", "riktning": "INKOMMEN"},
+    r = client.post("/lamna-in", data={"epost": "a.b@gmail.com", "vad": "x", "riktning": "INKOMMEN", "kanal": "MEJL"},
                     files=[("filer", ("a.txt", TEXT, "text/plain"))])
     assert r.status_code == 400 and "@skolan.se" in r.text
     c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('lamna_in', 'av')")
@@ -275,3 +299,52 @@ def test_beskrivningen_16e_har_handlingarna_och_ordningen(env):
         c.close()
     assert "## Vilka allmänna handlingar vi har och hur de är ordnade" in t
     assert "| Process |" in t and "{{handlingsbestand}}" not in t and "/lamna-in" in t
+
+
+def test_manga_filer_pa_en_gang_med_kanal_och_datum(env, mejl, monkeypatch):
+    """Användaren 2026-11-19: många filer samtidigt, som i Skapa. Varje fil bedöms och registreras för sig, med hur och
+    när den kom till skolan. Det personen skrev blir en ledtråd till AI-stödet."""
+    client, db = env
+    ai(monkeypatch, "SPARA")
+    filer = [("filer", (f"brev{i}.txt", TEXT + f" nr {i}".encode(), "text/plain")) for i in range(12)]
+    r = lamna_in(client, mejl, filer=filer, kanal="BREV", datum="2026-11-02", vad="Brev från Skolinspektionen")
+    assert r.status_code == 200 and "Tack, filerna har kommit in" in r.text
+    rad = rader(db, "SELECT status, handling_id FROM inlamning ORDER BY id")
+    assert len(rad) == 12 and {x["status"] for x in rad} == {"REGISTRERAD"}
+    h = rader(db, "SELECT kanal, inkom_at, inlamning FROM handling WHERE id = ?", (rad[0]["handling_id"],))[0]
+    assert h["kanal"] == "BREV" and h["inkom_at"].startswith("2026-11-02")
+    assert "Brev från Skolinspektionen" in h["inlamning"]
+
+
+def test_for_manga_filer(env, mejl):
+    from diarium import inlamning
+    client, db = env
+    filer = [("filer", (f"{i}.txt", bytes([65 + i % 20]) * 3, "text/plain")) for i in range(inlamning.MAX_FILER + 1)]
+    r = client.post("/lamna-in", data={"epost": "a.b@skolan.se", "vad": "x", "riktning": "INKOMMEN", "kanal": "MEJL"},
+                    files=filer)
+    assert r.status_code == 400 and f"Högst {inlamning.MAX_FILER} filer" in r.text
+    assert rader(db, "SELECT id FROM inlamning") == []
+
+
+def test_registratorn_stanger_och_oppnar_sidan_i_installningar(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    s = BeautifulSoup(client.get("/installningar").text, "html.parser")
+    assert s.select_one("#kallor select#lamna_in") and "Lämna in (personalen)" in s.select_one("#kallor").get_text()
+    h = {"X-CSRF": client.cookies.get("csrf", "")}
+    assert client.post("/api/installningar/skolregister", data={"lamna_in": "kanske"}, headers=h).status_code == 400
+    assert client.post("/api/installningar/skolregister", data={"lamna_in": "av"}, headers=h).status_code < 300
+    assert client.get("/lamna-in").status_code == 404 and client.get("/lamna-in/lathund.pdf").status_code == 404
+    assert "Stängd" in BeautifulSoup(client.get("/installningar").text, "html.parser").select_one("#kallor").get_text()
+    assert client.post("/api/installningar/skolregister", data={"lamna_in": "pa"}, headers=h).status_code < 300
+    assert client.get("/lamna-in").status_code == 200
+    logga_in(client, "REVISOR")
+    h = {"X-CSRF": client.cookies.get("csrf", "")}
+    assert client.post("/api/installningar/skolregister", data={"lamna_in": "av"}, headers=h).status_code == 403
+    assert client.get("/lamna-in").status_code == 200
+
+
+def test_ai_stodet_far_lathunden():
+    from diarium import inlamning
+    t = inlamning.system_text()
+    assert inlamning.lathund_md().strip() in t and "SPARA_INTE" in t

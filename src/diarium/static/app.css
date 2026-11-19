@@ -3286,8 +3286,9 @@ dl.kompakt-fakta dd small { font-weight: 400; color: var(--muted); }
 .lamna-in fieldset.form-row legend { padding: 0; }
 .lathund { margin-top: 1rem; }
 .lathund > summary { cursor: pointer; font-weight: 600; }
-.lathund-ljus dt { margin-top: .9rem; font-weight: 600; }
-.lathund-ljus dd { margin: .25rem 0 0; }
+.lathund-text h2 { font-size: 1.05rem; margin: 1.2rem 0 .3rem; }
+.lathund-text ul, .lathund-text ol { margin-top: .2rem; }
+.li-dolj:has(#skapa-filer:invalid) .efter-filer { display: none; }
 .li-rad { border-top: 1px solid var(--border); padding-top: 1rem; margin-top: 1rem; }
 .li-rad h3 { margin: 0 0 .3rem; }
 .li-knappar { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; }

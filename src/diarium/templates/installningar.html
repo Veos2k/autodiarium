@@ -280,6 +280,18 @@
     {% endfor %}
     </tbody>
 </table>
+{# Sidan Lämna in (docs/plan/2026-11-19_lamna_in.md, L11). Samma krav på e-postdomän som anmälan. #}
+<form data-autospara hx-post="/api/installningar/skolregister" hx-trigger="change" hx-target="#sparat-lamna-in" data-kraver-inmatning>
+    <span id="sparat-lamna-in" class="sparat" role="status" aria-live="polite"></span>
+    <div class="form-row">
+        <label for="lamna_in">Sidan <a href="/lamna-in">Lämna in</a>, där personalen lämnar in filer till diariet</label>
+        <select id="lamna_in" name="lamna_in">
+            <option value="pa"{% if skolregister.lamna_in != "av" %} selected{% endif %}>Öppen</option>
+            <option value="av"{% if skolregister.lamna_in == "av" %} selected{% endif %}>Stängd</option>
+        </select>
+        <small>Personalen bekräftar sin e-postadress med en länk. Domänen under Anmälningar till huvudman, för anmälan till elevhälsan, gäller också här.</small>
+    </div>
+</form>
 </details>
 {% if user.sysadmin %}
 <details class="installning" id="inlamningsmappar">

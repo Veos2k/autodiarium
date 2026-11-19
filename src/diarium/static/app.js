@@ -853,7 +853,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
     document.querySelectorAll("input[name=riktning]").forEach(function (r) {
         r.addEventListener("change", function () {
             var egen = r.value === "UPPRATTAD" && r.checked;
-            rad.hidden = egen;
+            if (rad) rad.hidden = egen;
             if (kanal) kanal.required = !egen;
         });
     });

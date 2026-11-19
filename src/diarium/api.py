@@ -723,7 +723,7 @@ async def installningar_epost_prov_post(request: Request):
 
 
 SKOLREGISTER_NYCKLAR = ("google_admin", "google_elev_ou", "google_personal_ou", "google_mentor_prefix",
-                         "eht_huvudman_epost", "eht_anmal_doman")
+                         "eht_huvudman_epost", "eht_anmal_doman", "lamna_in")
 
 
 def _skolregister_fel(nyckel, val):
@@ -734,6 +734,8 @@ def _skolregister_fel(nyckel, val):
     # Anmälan bara från adresser på skolans domän (användaren 2026-11-01), till exempel birkaskolan.se.
     if nyckel == "eht_anmal_doman" and val and not re.fullmatch(r"@?[a-z0-9-]+(\.[a-z0-9-]+)+", val.lower()):
         return "Skriv bara domänen, till exempel birkaskolan.se.", nyckel
+    if nyckel == "lamna_in" and val not in ("pa", "av"):
+        return "Välj öppen eller stängd.", nyckel
     if nyckel in ("google_elev_ou", "google_personal_ou") and val and not val.startswith("/"):
         return "Organisationenheten börjar med ett snedstreck, till exempel /Elever.", nyckel
     return None

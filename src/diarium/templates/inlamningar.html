@@ -11,7 +11,7 @@ Här står det som AI-stödet föreslår att inte spara, eller är osäkert på.
 {% for i in att_besluta %}
 <article class="li-rad" id="inlamning-{{ i.id }}" aria-labelledby="li-titel-{{ i.id }}">
 <h3 id="li-titel-{{ i.id }}"><a href="/inlamningar/{{ i.id }}/fil">{{ i.filnamn }}</a> <small>({% if i.storlek < 1000 %}under 1 kB{% else %}{{ (i.storlek / 1000) | round(0) | int }} kB{% endif %})</small></h3>
-<p class="li-fran">Från {{ i.namn or i.epost }} ({{ i.epost }}), {{ i.inlamnad_at | datum }}. {{ riktningar[i.riktning] }}.</p>
+<p class="li-fran">Från {{ i.namn or i.epost }} ({{ i.epost }}), {{ i.inlamnad_at | datum }}. {{ riktningar[i.riktning] }}{% if i.kanal %} ({{ kanaler[i.kanal] | default(i.kanal) | lower }}{% if i.datum %}, {{ i.datum }}{% endif %}){% elif i.datum %} ({{ i.datum }}){% endif %}.</p>
 <p class="li-vad"><strong>Personen skrev:</strong> {{ i.vad }}</p>
 {% if i.status == "BEDOMD" %}
 <p class="li-ai"><span class="badge{% if i.ai_forslag == 'OSAKER' %} badge-varning{% endif %}">AI-stödet: {{ forslag[i.ai_forslag] }}</span> {{ i.ai_skal }}</p>

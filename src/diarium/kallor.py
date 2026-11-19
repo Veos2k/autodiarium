@@ -54,6 +54,18 @@ class Skanner(Kalla):
         return "AKTIV" if self.conn is not None and mappar(self.conn) else "EJ_INSTALLD"
 
 
+class LamnaIn(Kalla):
+    id, namn, kanal = "LAMNA_IN", "Lämna in (personalen)", "INLAMNING"
+    beskrivning = ("Personalen lämnar in filer utan konto på sidan Lämna in. AI-stödet bedömer först om de ska sparas; "
+                   "det som inte ska sparas bestämmer registratorn om.")
+    conn = None
+
+    @property
+    def status(self):
+        from .inlamning import pa
+        return "AKTIV" if self.conn is None or pa(self.conn) else "AVSTANGD"
+
+
 class GoogleDrive(Kalla):
     id, namn, kanal = "GOOGLE_DRIVE", "Google Drive-mapp", "GOOGLE_DRIVE"
     beskrivning = "Filer som läggs i en delad mapp i Google Drive."
@@ -74,14 +86,15 @@ class Nextcloud(Kalla):
     beskrivning = "Filer som läggs i en delad mapp i Nextcloud."
 
 
-KALLOR = [Uppladdning(), Epost(), Skanner(), GoogleDrive(), GoogleChat(), InfoMentor(), Nextcloud()]
+KALLOR = [Uppladdning(), Epost(), Skanner(), LamnaIn(), GoogleDrive(), GoogleChat(), InfoMentor(), Nextcloud()]
 
-STATUS_TEXT = {"AKTIV": "Aktiv", "EJ_INSTALLD": "Inte inställd", "KOMMER": "Kommer senare"}
+STATUS_TEXT = {"AKTIV": "Aktiv", "EJ_INSTALLD": "Inte inställd", "KOMMER": "Kommer senare", "AVSTANGD": "Stängd"}
 
 
 def lista(conn=None):
     """Källorna för sidorna: id, namn, beskrivning, status och statustext."""
     KALLOR[2].conn = conn
+    KALLOR[3].conn = conn
     return [{"id": k.id, "namn": k.namn, "beskrivning": k.beskrivning, "status": k.status,
              "status_text": STATUS_TEXT[k.status]} for k in KALLOR]
 

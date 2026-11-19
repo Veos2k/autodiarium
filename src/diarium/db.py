@@ -590,6 +590,7 @@ CREATE TABLE IF NOT EXISTS anmal_utkast (
 -- töms; sparas den inte töms data och vad. Raden tas bort 90 dagar efter beslutet, ett utkast efter 24 timmar.
 -- status: UTKAST (väntar på att personen bekräftar från länken), VANTAR_AI, BEDOMD (registratorn bestämmer),
 -- REGISTRERAD, FANNS (filen fanns redan i diariet) eller AVVISAD. ai_forslag: SPARA, SPARA_INTE eller OSAKER.
+-- kanal och datum: hur och när filen kom till skolan, som i Skapa → Filer (tomt datum: i dag).
 CREATE TABLE IF NOT EXISTS inlamning (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     token_hash TEXT,
@@ -598,6 +599,8 @@ CREATE TABLE IF NOT EXISTS inlamning (
     namn TEXT,
     vad TEXT,
     riktning TEXT NOT NULL,
+    kanal TEXT,
+    datum TEXT,
     filnamn TEXT NOT NULL,
     mime TEXT,
     storlek INTEGER,
@@ -1067,6 +1070,11 @@ def _nya_kolumner(conn):
                 "forsta_inlogg_hash TEXT"):
         if anv_cols and col.split()[0] not in anv_cols:
             conn.execute(f"ALTER TABLE anvandare ADD COLUMN {col}")
+    # Lämna in (2026-11-19): hur filen kom till skolan och när, som i Skapa → Filer. Tabellen fick dem efter v2026.11.19.2.
+    li_cols = [r[1] for r in conn.execute("PRAGMA table_info(inlamning)")]
+    for col in ("kanal TEXT", "datum TEXT"):
+        if li_cols and col.split()[0] not in li_cols:
+            conn.execute(f"ALTER TABLE inlamning ADD COLUMN {col}")
 
 
 def _roll_sysadmin(conn):
