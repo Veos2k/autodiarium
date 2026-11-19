@@ -70,8 +70,9 @@ def test_formularet_har_sa_fa_falt_som_mojligt(env):
     # ur de frivilliga frågorna och är obligatorisk, med en dag för uppföljningen.
     # Ändrat medvetet (användaren 2026-11-01): anmälaren väljer vad det är (allvar, obligatoriskt), eftersom det är
     # personalen som avgör om kränkningen är allvarlig eller upprepad (skollagen 6 kap. 10 §).
+    # Ändrat medvetet (2026-11-19, E2 i docs/plan/2026-11-19_en_sida_samtal_notiser.md): frivilliga filer.
     assert {f["name"] for f in form.find_all(["input", "textarea", "select"])} == {
-        "webbplats", "vad", "epost", "hur", "samtal", "lost", "uppfoljning", "allvar"}
+        "webbplats", "vad", "epost", "hur", "samtal", "lost", "uppfoljning", "allvar", "filer"}
     assert all(x.has_attr("required") for x in form.select("fieldset.anmal-allvar input[name=allvar]"))
     assert {f["name"] for f in form.select("details.anmal-mer input, details.anmal-mer textarea")} == {"hur", "samtal"}
     assert not form.select("details.anmal-mer [required]"), "de ledande frågorna är frivilliga"

@@ -70,9 +70,16 @@ def rader(db, sql, args=()):
 
 def test_sidan_ar_oppen_och_har_lathunden(env):
     client, _ = env
-    r = client.get("/lamna-in")
+    # Ändrat medvetet (2026-11-19, E1 i docs/plan/2026-11-19_en_sida_samtal_notiser.md): /lamna-in börjar med valet,
+    # och filerna har sin väg på ?val=fil.
+    s = BeautifulSoup(client.get("/lamna-in").text, "html.parser")
+    assert s.select_one('a#li-val-elev[href="/lamna-in?val=elev"]') and s.select_one('a#li-val-fil[href="/lamna-in?val=fil"]')
+    assert "AI" not in s.select_one("main").get_text(), "ingen text för den som lämnar in nämner AI (E3)"
+    r = client.get("/lamna-in?val=fil")
     assert r.status_code == 200
     s = BeautifulSoup(r.text, "html.parser")
+    assert "AI" not in s.select_one("section.lamna-in").get_text()
+    assert s.select_one('#li-anmal a[href="/lamna-in?val=elev"]')
     # Samma utseende som Skapa → Filer: rutan att dra filerna till, listan, och sedan frågorna.
     assert s.select_one("label.slapp#slapp input#skapa-filer[type=file][name=filer][multiple]")
     assert s.select_one("ul#skapa-fillista") and s.select_one(".efter-filer select#skapa-kanal")
@@ -118,7 +125,14 @@ def test_ai_sager_spara_och_filen_blir_en_handling(env, mejl, monkeypatch):
     fragor = ai(monkeypatch, "SPARA", "Ett formellt klagomål på undervisningen ska sparas.")
     fore = rader(db, "SELECT COUNT(*) AS n FROM handling")[0]["n"]
     r = lamna_in(client, mejl)
-    assert r.status_code == 200 and "AI-stödet bedömer" in r.text
+    # Ändrat medvetet (2026-11-19, E3 i docs/plan/2026-11-19_en_sida_samtal_notiser.md): sidan nämner inte AI.
+    s = BeautifulSoup(r.text, "html.parser")
+    assert r.status_code == 200 and "Registratorn ser till" in s.select_one("#li-tack").get_text()
+    assert "AI" not in s.select_one("section.lamna-in").get_text()
+    # E9: ett fast kvitto, utan AI och utan filen.
+    till, amne, text = mejl[-1]
+    assert till == "lisa.larare@skolan.se" and amne.startswith("Kvitto") and "klagomal.txt" in text and "AI" not in text
+    assert "Ett kvitto är skickat" in s.select_one("#li-kvitto").get_text()
     assert "Ett klagomål från en förälder" in fragor[0] and "klaga formellt" in fragor[0]
     i = rader(db, "SELECT * FROM inlamning")[0]
     assert i["status"] == "REGISTRERAD" and i["data"] is None and i["beslut_av"] == "AI" and i["handling_id"]
@@ -258,7 +272,10 @@ def test_skolans_doman_och_avstangd_sida(env, mejl):
     c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('lamna_in', 'av')")
     c.commit()
     c.close()
-    assert client.get("/lamna-in").status_code == 404
+    # Ändrat medvetet (2026-11-19, E1): /lamna-in har också elevvägen. Är filvägen stängd visas anmälan direkt, utan val.
+    assert client.get("/lamna-in?val=fil").status_code == 404
+    s = BeautifulSoup(client.get("/lamna-in").text, "html.parser")
+    assert s.select_one('form[action="/anmal"]') and not s.select_one("#li-val-fil") and not s.select_one("#anmal-byt")
     assert client.post("/lamna-in", data={"epost": "a.b@skolan.se"}).status_code == 404
 
 
@@ -334,7 +351,8 @@ def test_registratorn_stanger_och_oppnar_sidan_i_installningar(env):
     h = {"X-CSRF": client.cookies.get("csrf", "")}
     assert client.post("/api/installningar/skolregister", data={"lamna_in": "kanske"}, headers=h).status_code == 400
     assert client.post("/api/installningar/skolregister", data={"lamna_in": "av"}, headers=h).status_code < 300
-    assert client.get("/lamna-in").status_code == 404 and client.get("/lamna-in/lathund.pdf").status_code == 404
+    # Ändrat medvetet (2026-11-19, E1): bara filvägen stängs; elevvägen finns kvar på /lamna-in.
+    assert client.get("/lamna-in?val=fil").status_code == 404 and client.get("/lamna-in/lathund.pdf").status_code == 404
     assert "Stängd" in BeautifulSoup(client.get("/installningar").text, "html.parser").select_one("#kallor").get_text()
     assert client.post("/api/installningar/skolregister", data={"lamna_in": "pa"}, headers=h).status_code < 300
     assert client.get("/lamna-in").status_code == 200

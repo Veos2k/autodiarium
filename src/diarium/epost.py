@@ -71,9 +71,16 @@ def imap_konto():
     return (host, user, losenord) if all([host, user, losenord]) else None
 
 
+class HeltNamn(str):
+    """Ett avsändarnamn som används som det är, utan "Diarium [ ]": AI-assistentens mejl (assistent.avsandare, E8 i
+    docs/plan/2026-11-19_en_sida_samtal_notiser.md)."""
+
+
 def avsandarnamn(avsandare=None):
     """Namnet som syns i inkorgen. Användaren 2026-10-24: hakparentesen säger vad mejlet gäller (förut stod det alltid
     "logga in" i hakparentesen), till exempel "Diarium [Kvitto på anmälan]"."""
+    if isinstance(avsandare, HeltNamn):
+        return str(avsandare)
     return f"Diarium [{avsandare}]" if avsandare else "Diarium"
 
 

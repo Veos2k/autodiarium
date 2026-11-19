@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}{{ rubrik }} - Autodiarium{% endblock %}
+{% block heading %}{{ rubrik }}{% endblock %}
+{# Samtal med AI-assistenten (samtal.py, E5 i docs/plan/2026-11-19_en_sida_samtal_notiser.md). Ett vanligt formulär:
+   fungerar utan JavaScript. Assistentens meddelanden är märkta med namnet och "(AI)" (E3, E6). #}
+{% block content %}
+<section class="kort anmal-enkel samtal" aria-labelledby="samtal-rubrik">
+<h2 id="samtal-rubrik" class="visually-hidden">Samtalet</h2>
+<ol class="samtal-logg" id="samtal-logg">
+{% for m in meddelanden %}
+<li class="{{ 'chatt-fraga' if m.fran == 'PERSON' else 'chatt-svar' }}{% if m.fran == 'SKOLAN' %} samtal-skolan{% endif %}"><span class="samtal-vem">{{ m.vem }}</span><span class="samtal-text">{{ m.text }}</span></li>
+{% endfor %}
+</ol>
+{% if elev %}<p class="notis" id="samtal-elev">Har något hänt en elev? <a href="/lamna-in?val=elev">Anmäl det här</a>.</p>{% endif %}
+<form method="post" action="{{ action }}" class="samtal-form" id="samtal-form">
+    {% if fel %}<p class="fel" id="fel-meddelande" role="alert">{{ fel }}</p>{% endif %}
+    <label for="samtal-text">Skriv här</label>
+    <textarea id="samtal-text" name="meddelande" rows="3" maxlength="{{ max_text }}" required
+        aria-describedby="samtal-hjalp{% if fel %} fel-meddelande{% endif %}"{% if fel %} aria-invalid="true"{% endif %}></textarea>
+    <div class="knapprad">
+        <button type="submit" id="samtal-skicka">Skicka</button>
+        <button type="submit" name="val" value="klar" formnovalidate class="sekundar" id="samtal-klar">Jag är klar</button>
+    </div>
+    <p class="hjalp" id="samtal-hjalp">Svaret kan ta en liten stund. Namn visas som [namn] här, ifall någon annan öppnar
+    länken; det du skriver sparas som du skrev det. Länken gäller till {{ giltig }} eller tills du klickar Jag är klar.</p>
+</form>
+</section>
+{% endblock %}

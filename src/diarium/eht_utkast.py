@@ -26,7 +26,7 @@ def _hash(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def skapa(conn, v, mejla=True):
+def skapa(conn, v, mejla=True, filer=()):
     """Spara formuläret och mejla länken. Returnerar (felet från e-postservern eller None, länkens kod). Går mejlet
     inte att skicka tas utkastet bort. mejla=False: bara i demon utan e-postserver, där sidan visar länken (S6,
     docs/plan/2026-11-13_sex_beslut.md)."""
@@ -39,6 +39,8 @@ def skapa(conn, v, mejla=True):
                            (_hash(token), v["epost"], json.dumps(v, ensure_ascii=False), nu.isoformat(timespec="seconds"),
                             (nu + timedelta(hours=GILTIG_TIMMAR)).isoformat(timespec="seconds")))
         logg(conn, "SYSTEM", "CREATE", "anmal_utkast", cur.lastrowid, kanal="WEBB")
+    if filer:
+        spara_filer(conn, cur.lastrowid, filer)
     if not mejla:
         return None, token
     fel = _mejla(v["epost"], BEKRAFTA_AMNE,
@@ -50,7 +52,23 @@ def skapa(conn, v, mejla=True):
     if fel:
         with conn:
             conn.execute("DELETE FROM anmal_utkast WHERE id = ?", (cur.lastrowid,))
-    return fel, token
+            conn.execute("DELETE FROM anmal_fil WHERE utkast_id = ?", (cur.lastrowid,))
+        return fel, token
+    return None, token
+
+
+def spara_filer(conn, uid, filer):
+    """Filerna i elevvägen (E2, docs/plan/2026-11-19_en_sida_samtal_notiser.md) sparas med utkastet tills anmälan
+    skickas från länken. filer: [(filnamn, data, mime)]."""
+    with conn:
+        conn.executemany("INSERT INTO anmal_fil (utkast_id, filnamn, mime, storlek, data) VALUES (?, ?, ?, ?, ?)",
+                         [(uid, n[:200], m or "application/octet-stream", len(d), d) for n, d, m in filer])
+
+
+def filer(conn, uid, data=False):
+    """Utkastets filer: [{"id", "filnamn", "storlek"(, "mime", "data")}]."""
+    kol = "id, filnamn, storlek" + (", mime, data" if data else "")
+    return [dict(r) for r in conn.execute(f"SELECT {kol} FROM anmal_fil WHERE utkast_id = ? ORDER BY id", (uid,))]
 
 
 def hitta(conn, token):
@@ -68,6 +86,7 @@ def anvand(conn, uid):
     from .db import logg
     with conn:
         n = conn.execute("DELETE FROM anmal_utkast WHERE id = ?", (uid,)).rowcount
+        conn.execute("DELETE FROM anmal_fil WHERE utkast_id = ?", (uid,))
         if n:
             logg(conn, "SYSTEM", "DELETE", "anmal_utkast", uid, orsak="Anmälan skickades från länken", kanal="WEBB")
     return bool(n)
@@ -76,4 +95,6 @@ def anvand(conn, uid):
 def rensa(conn):
     """Utkasten som har gått ut tas bort (agentens slinga). Returnerar antalet."""
     with conn:
-        return conn.execute("DELETE FROM anmal_utkast WHERE giltig_till < ?", (_nu().isoformat(timespec="seconds"),)).rowcount
+        n = conn.execute("DELETE FROM anmal_utkast WHERE giltig_till < ?", (_nu().isoformat(timespec="seconds"),)).rowcount
+        conn.execute("DELETE FROM anmal_fil WHERE utkast_id NOT IN (SELECT id FROM anmal_utkast)")
+        return n

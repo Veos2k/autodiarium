@@ -133,7 +133,9 @@ def test_varje_slags_mejl_har_sin_avsandare():
     src = {p.name: p.read_text(encoding="utf-8") for p in pathlib.Path(diarium.__file__).parent.glob("*.py")}
     for fil, etikett in [("konto.py", '"Ditt konto"'), ("konto.py", '"Nytt lösenord"'), ("konto.py", '"Inloggningskod"'),
                          ("konto.py", '"Bekräfta e-post"'), ("api.py", '"Provmejl"'),
-                         ("epostnotis.py", 'avsandare="Påminnelse"'), ("epostnotis.py", 'avsandare="Väntar på dig"'),
+                         # Ändrat medvetet (2026-11-19, E8 i docs/plan/2026-11-19_en_sida_samtal_notiser.md): notiserna
+                         # och påminnelserna kommer från AI-assistenten, med dess namn som avsändare.
+                         ("epostnotis.py", "avs = assistent.avsandare(conn)"), ("epostnotis.py", "avsandare=avs"),
                          ("kalendarium.py", 'avsandare="Kalendariet"'), ("utlamning.py", 'avsandare="Svar på begäran"'),
                          ("utlamning.py", 'avsandare="Rättelse av svar"'), ("eht.py", '"Ny anmälan")'),
                          ("eht.py", '"Kvitto på anmälan")'), ("eht.py", '"Anmälan till huvudman",'), ("eht.py", '"LARM": "Larm"'),

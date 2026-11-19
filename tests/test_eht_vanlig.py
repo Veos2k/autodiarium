@@ -406,7 +406,8 @@ def test_svaret_pa_ai_stodets_fraga_i_en_enstaka_krankning(env, mejl, monkeypatc
     r = client.post(_lank(mejl, "En fråga"), data={"val": "svara", "svar-0": "En klasskamrat."})
     assert r.status_code == 200
     text = BeautifulSoup(r.text, "html.parser").find(id="kompl-svar-vanlig").get_text()
-    assert "AI-stödet läser det" in text and "elevhälsan" not in text.lower()
+    # Ändrat medvetet (2026-11-19, E3): texten för anmälaren nämner inte AI.
+    assert "Saknas något fortfarande" in text and "AI" not in text and "elevhälsan" not in text.lower()
 
 
 def test_rektorn_ser_inte_en_enstaka_krankning_i_vantar_pa_dig(env, mejl, monkeypatch):

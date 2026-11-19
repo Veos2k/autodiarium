@@ -54,7 +54,7 @@ The important columns are explained; the others are named. Times are ISO 8601 st
 
 Users. `roll` is `SYSADMIN`, `ADMIN`, `BESLUTSFATTARE`, `REVISOR`, `EHT` or `HUVUDMAN` (the governing body, 2026-10-24; see [roles](roles.md)). `token_hash` is the SHA-256 of the login code. `far_besluta = 1` when the person is in the delegation decision in force.
 
-All columns: `id`, `namn`, `epost`, `roll`, `aktiv`, `delegation_ref`, `token_hash`, `far_besluta`, `guide`, `tema`, `datumformat`, `tur_klar_at` (when the person finished or closed the guided tour; empty: it starts by itself at the next page view, `tur.py`), `epost_ny` and `epost_paminn` (1: the person wants an e-mail when something new waits for them, and a daily reminder about what is overdue), `epost_paminn_at` (the day the last reminder check ran, `epostnotis.py`), `rorelse` (`PA`, `AV` or empty: as the theme says), `notiser_lasta_at` (when the person last clicked Markera som lästa; older role notices are hidden), `losen_hash` (the password, only as a hash; login is e-mail and password plus a code or link from the e-mail, see `inlogg_steg2`), `aterhall_epost` (a second address for a lost password), `epost_verifierad_at` and `aterhall_verifierad_at` (when each address was verified), `aktiverad_at` (when the person set a password the first time; until then the account is not active), `forsta_inlogg_utan_kod_till` (until then the next login may skip the code: set for 30 minutes when the activation link is clicked on an account that is not active yet, since the click already proved the mailbox; used once, `konto.ta_forsta_inlogg`), `forsta_inlogg_hash` (the hash of the cookie the activation link set: the skip works only in that browser, 2026-11-18). An old database may still have the unused columns `passkeys` and `farg_topp` (the coloured header in v2026.11.18.2, removed the same day)
+All columns: `id`, `namn`, `epost`, `roll`, `aktiv`, `delegation_ref`, `token_hash`, `far_besluta`, `guide`, `tema`, `datumformat`, `tur_klar_at` (when the person finished or closed the guided tour; empty: it starts by itself at the next page view, `tur.py`), `epost_ny` and `epost_paminn` (1: the person wants an e-mail when something new waits for them, and a daily reminder about what is overdue), `epost_valt` (1 when the person has made a choice under Mitt konto; 0: the mails about new items are on, E7 in docs/plan/2026-11-19_en_sida_samtal_notiser.md), `epost_sorter` (JSON list of the kinds to mail, keys of `epostnotis.SORTER`; empty: all kinds the role can get), `epost_paminn_at` (the day the last reminder check ran, `epostnotis.py`), `rorelse` (`PA`, `AV` or empty: as the theme says), `notiser_lasta_at` (when the person last clicked Markera som lästa; older role notices are hidden), `losen_hash` (the password, only as a hash; login is e-mail and password plus a code or link from the e-mail, see `inlogg_steg2`), `aterhall_epost` (a second address for a lost password), `epost_verifierad_at` and `aterhall_verifierad_at` (when each address was verified), `aktiverad_at` (when the person set a password the first time; until then the account is not active), `forsta_inlogg_utan_kod_till` (until then the next login may skip the code: set for 30 minutes when the activation link is clicked on an account that is not active yet, since the click already proved the mailbox; used once, `konto.ta_forsta_inlogg`), `forsta_inlogg_hash` (the hash of the cookie the activation link set: the skip works only in that browser, 2026-11-18). An old database may still have the unused columns `passkeys` and `farg_topp` (the coloured header in v2026.11.18.2, removed the same day)
 
 
 ### `ui_minne`
@@ -173,6 +173,18 @@ The reporter has no account, so the questions go as a link in an e-mail.
 
 All columns: `id`, `arende_id`, `token_hash`, `fragor`, `skapad_at`, `skapad_av`, `giltig_till`, `status`, `besvarad_at`, `handling_id`, `sort`, `planerad`, `paminnelse_fore_at`, `paminnelse_efter_at`
 
+### `anmal_fil`
+
+A file the reporter attached to a report on the pupil path of `/lamna-in` (E2, docs/plan/2026-11-19_en_sida_samtal_notiser.md). Working material, saved with the draft (`utkast_id` = `anmal_utkast.id`). When the report is sent from the link each file becomes an incoming document in the case (`eht.anmal_filer`) and the row is deleted; it is also deleted with the draft.
+
+All columns: `id`, `utkast_id`, `filnamn`, `mime`, `storlek`, `data`
+
+### `samtal` and `samtal_rad`
+
+A chat with the AI assistant instead of a question form (E5, `samtal.py`). `sort` `ANMALAN`: a question about a report (`komplettering_id` = `anmal_komplettering.id`; the link is the question's). `sort` `FIL`: questions about files handed in (`inlamning.samtal_id`; `token_hash` is the SHA-256 of the link code). `status` `OPPET` or `KLART`; `svar` counts the person's messages (max 12); `giltig_till` 14 days. `samtal_rad.fran` is `AI`, `PERSON` or `SKOLAN`. When a report chat is done its messages become the document "Komplettering av anmälan" and the rows are deleted; file chats are deleted with the `inlamning` rows after 90 days.
+
+All columns: `samtal`: `id`, `sort`, `komplettering_id`, `token_hash`, `epost`, `status`, `svar`, `skapad_at`, `giltig_till`, `klart_at`. `samtal_rad`: `id`, `samtal_id`, `fran`, `text`, `skapad_at`
+
 ### `anmal_utkast`
 
 A report from `/anmal` that waits until the reporter has verified the e-mail address (`eht_utkast.py`, user decision
@@ -208,7 +220,7 @@ The agent loop (`inlamning.rensa`) deletes drafts after 24 hours and decided row
 | `beslut_av`, `beslut_at`, `beslut_skal`, `mejl_fel` | Who decided (`AI` or a user id), when, the reason mailed to the person, and the mail error if any |
 | `handling_id` | The document, when registered (or the one that already had the same file) |
 
-All columns: `id`, `token_hash`, `status`, `epost`, `namn`, `vad`, `riktning`, `kanal`, `datum`, `filnamn`, `mime`, `storlek`, `sha256`,
+All columns: `id`, `token_hash`, `status`, `epost`, `namn`, `vad`, `riktning`, `kanal`, `datum`, `filnamn`, `mime`, `storlek`, `sha256`,, `ai_elev` (1: the AI judged that the file may concern a pupil, E4; never registered automatically), `samtal_id` (the chat about the file, E5)
 `data`, `skapad_at`, `giltig_till`, `inlamnad_at`, `ai_forslag`, `ai_skal`, `ai_at`, `beslut_av`, `beslut_at`,
 `beslut_skal`, `mejl_fel`, `handling_id`
 ### `huvudman_anmalan`

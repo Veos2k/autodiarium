@@ -79,6 +79,7 @@ class CSRFMiddleware:
         # /hamta/ är den öppna sidan där personen hämtar sina handlingar. Den ändrar inget i en inloggad session.
         if (path == "/inlogg" or path == "/inlogg/demo" or path.startswith("/hamta/") or path == "/oppet/begar" or path == "/anmal"
                 or path.startswith("/anmal/") or path == "/lamna-in" or path.startswith("/lamna-in/") or path.startswith("/komplettera/")
+                or path.startswith("/samtal/")
                 or path == "/glomt" or path.startswith("/aktivering/") or path.startswith("/inlogg/") or not cookie_header
                 or "token=" not in cookie_header):
             # Not cookie-authenticated, let through
@@ -441,6 +442,35 @@ async def installningar_huvudman_hamta(request: Request):
         for k, (v, kalla) in svar["forslag"].items() if k in etikett and v]
     html = render_template("_huvudman_forslag.html", {"svar": svar, "rader": rader, "orgnr": text})
     return Response(html, media_type="text/html")  # också ett fel visas i fragmentet, vid sökrutan
+
+
+@app.post("/api/installningar/ai-namn")
+async def installningar_ai_namn(request: Request):
+    """AI-assistentens namn (E6, docs/plan/2026-11-19_en_sida_samtal_notiser.md). Bara systemadministratören. Tomt:
+    AI-assistenten. Namnet visas alltid med "(AI)" efter."""
+    from . import assistent
+    user = require_sysadmin(request)
+    form = await request.form()
+    val = " ".join(str(form.get("ai_namn", "")).split())
+    fel = assistent.giltigt(val)
+    if fel:
+        raise HTTPException(400, fel, headers={"X-Fel-Falt": "ai_namn"})
+    conn = get_db()
+    try:
+        with conn:
+            fore = assistent.namn(conn)
+            if fore != val:
+                if val:
+                    conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES (?, ?)", (assistent.NYCKEL, val))
+                else:
+                    conn.execute("DELETE FROM installning WHERE nyckel = ?", (assistent.NYCKEL,))
+                logg(conn, "ANVANDARE", "UPDATE" if val else "DELETE", "installning", assistent.NYCKEL,
+                     aktor_id=str(user["id"]), fore=fore or None, efter=val or None)
+            visas = assistent.visning(conn)
+    finally:
+        conn.close()
+    assistent.glom()
+    return Response(f"Sparat. AI-assistenten heter nu {visas}.", media_type="text/plain")
 
 
 @app.post("/api/installningar/brave")
@@ -3032,7 +3062,8 @@ async def tur_klar(request: Request):
 async def konto_notiser(request: Request):
     """Personens val av e-post (användaren 2026-10-24): epost_ny (när något nytt väntar på hen) och epost_paminn
     (en påminnelse varje arbetsdag om det försenade). "1" eller "0". Det som redan väntar när epost_ny slås på
-    räknas som sett: bara det som kommer härefter mejlas."""
+    räknas som sett: bara det som kommer härefter mejlas. epost_sorter (flera värden, med epost_sorter_val=1): vilka
+    sorter som mejlas (E7, docs/plan/2026-11-19_en_sida_samtal_notiser.md). Varje val sparar epost_valt = 1."""
     from . import epostnotis
     from .service import stockholm_now
     user = get_user(request)
@@ -3044,20 +3075,34 @@ async def konto_notiser(request: Request):
     nya = {}
     for k in ("epost_ny", "epost_paminn"):
         if k in form:
-            v = str(form.get(k))
+            # Två fält med samma namn (det dolda 0 och rutan 1): det sista gäller.
+            v = str(form.getlist(k)[-1])
             if v not in ("0", "1"):
-                raise HTTPException(400, "Välj på eller av.")
+                raise HTTPException(400, "Välj på eller av.", headers={"X-Fel-Falt": k})
             nya[k] = int(v)
+    if form.get("epost_sorter_val") == "1":
+        tillatna = epostnotis.sorter_for_roll(user["roll"], user.get("sysadmin"))
+        valda = [str(x) for x in form.getlist("epost_sorter")]
+        if any(x not in tillatna for x in valda):
+            raise HTTPException(400, "Okänd sort.", headers={"X-Fel-Falt": "epost_sorter"})
+        nya["epost_sorter"] = json.dumps([s for s in tillatna if s in valda])
     conn = get_db()
     try:
         with conn:
-            fore = dict(conn.execute("SELECT epost_ny, epost_paminn FROM anvandare WHERE id = ?", (user["id"],)).fetchone())
+            fore = dict(conn.execute("SELECT epost_ny, epost_paminn, epost_valt, epost_sorter FROM anvandare WHERE id = ?",
+                                     (user["id"],)).fetchone())
+            ny_fore = bool(fore["epost_ny"]) or not fore["epost_valt"]
             for k, v in nya.items():
                 conn.execute(f"UPDATE anvandare SET {k} = ? WHERE id = ?", (v, user["id"]))
-            if nya.get("epost_ny") == 1 and not fore["epost_ny"]:
+            if nya:
+                conn.execute("UPDATE anvandare SET epost_valt = 1 WHERE id = ?", (user["id"],))
+                if "epost_ny" not in nya and not fore["epost_valt"]:
+                    # Den som bara väljer sorter har mejlen på, som de var.
+                    conn.execute("UPDATE anvandare SET epost_ny = 1 WHERE id = ?", (user["id"],))
+            if nya.get("epost_ny") == 1 and not ny_fore:
                 epostnotis.markera_sett(conn, user["id"], stockholm_now())
             logg(conn, "ANVANDARE", "UPDATE", "anvandare", user["id"], kanal="konto/notiser",
-                 aktor_id=str(user["id"]), fore=json.dumps(fore), efter=json.dumps({**fore, **nya}))
+                 aktor_id=str(user["id"]), fore=json.dumps(fore), efter=json.dumps({**fore, **nya, "epost_valt": 1}))
     finally:
         conn.close()
     from datetime import datetime

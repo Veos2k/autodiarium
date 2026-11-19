@@ -61,7 +61,10 @@ def test_ai_stodet_fragar_anmalaren_med_en_saker_lank(env, monkeypatch, mejl):
     _ai(monkeypatch)
     aid = _skicka(client, db)
     till, amne, text = [m for m in mejl if "/komplettera/" in m[2]][0]
-    assert till == "ola.idrott@skola.se" and "Elevhälsan undrar" in amne
+    # Ändrat medvetet (2026-11-19, E8 i docs/plan/2026-11-19_en_sida_samtal_notiser.md): AI-assistentens fråga kommer
+    # från assistenten, märkt och undertecknad, inte i elevhälsans namn.
+    assert till == "ola.idrott@skola.se" and amne.startswith("En fråga om din anmälan")
+    assert text.rstrip().endswith("AI-assistenten i Autodiarium")
     assert "Vera" not in text and "fula ord" not in text, "mejlet har bara länken"
     lank = _lank(mejl)
     token = lank.rsplit("/", 1)[1]
@@ -75,10 +78,13 @@ def test_ai_stodet_fragar_anmalaren_med_en_saker_lank(env, monkeypatch, mejl):
     client.cookies.clear()
     r = client.get(lank)
     assert r.status_code == 200 and r.headers["Referrer-Policy"] == "no-referrer" and "noindex" in r.headers["X-Robots-Tag"]
+    # Ändrat medvetet (2026-11-19, E5 i docs/plan/2026-11-19_en_sida_samtal_notiser.md): frågan är ett samtal. Frågorna
+    # står i assistentens första meddelande. Svar per fråga (svar-0 …) tas fortfarande emot från sidor som redan är öppna.
     s = BeautifulSoup(r.text, "html.parser")
-    form = s.find(id="kompl-form")
-    assert [l.get_text() for l in form.select("label[for^=svar-]")] == ["Vad sa [namn] när du pratade med henne?",
-                                                                        "Har det hänt förut?"]
+    forsta = s.select_one("#samtal-logg li.chatt-svar")
+    assert "- Vad sa [namn] när du pratade med henne?\n- Har det hänt förut?" in forsta.select_one(".samtal-text").get_text()
+    assert forsta.select_one(".samtal-vem").get_text() == "AI-assistenten"
+    assert s.select_one("form#samtal-form textarea[name=meddelande]") and s.select_one("button#samtal-klar")
     assert "Vaskadotter" not in r.text and "omklädningsrummet" not in r.text
     # Ett tomt svar vägras; sedan svaret.
     assert client.post(lank, data={"val": "svara"}).status_code == 400
@@ -194,5 +200,6 @@ def test_ai_stodet_fragar_ocksa_nar_kvittot_har_en_lank_for_uppfoljningen(env, m
     _skicka(client, db, _ANMALAN)  # Vet inte, med en dag för uppföljningen
     sorter = sqlite3.connect(db).execute("SELECT sort, status FROM anmal_komplettering ORDER BY id").fetchall()
     assert sorter == [("UPPFOLJNING", "VANTAR"), ("KOMPLETTERING", "VANTAR")]
-    fragor = [m for m in mejl if "Elevhälsan undrar" in m[1]]
+    # Ändrat medvetet (2026-11-19, E8): AI-assistentens fråga har ämnet "En fråga om din anmälan".
+    fragor = [m for m in mejl if m[1].startswith("En fråga om din anmälan")]
     assert len(fragor) == 1 and fragor[0][0] == "ola.idrott@skola.se" and "/komplettera/" in fragor[0][2]

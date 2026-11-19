@@ -856,6 +856,9 @@ ANMAL_ALLVAR = (
 )
 ANMAL_ALLVAR_VAL = {k: (t, a) for k, t, a in ANMAL_ALLVAR}
 _ANMAL_SENASTE = {}  # ip -> tidpunkter (i minnet; en omstart nollställer)
+ANMAL_SIDA = [None]  # formuläret, för sidan Lämna in (E1); sätts när rutterna registreras
+_KOMPL_SENASTE = {}  # ip -> tidpunkter för /komplettera (i minnet), högst 20 per timme
+ANMAL_MAX_FILER = 10  # filer i elevvägen (E2)
 
 
 def anmal_del_roller(allvar, typ):
@@ -963,7 +966,7 @@ def anmal_kvitto(conn, aid, v):
     if v.get("allvar") == "ENSTAKA":  # eht_vanlig (användaren 2026-11-01)
         inled = ("Tack. Din anmälan är registrerad. Du hanterar en enstaka kränkning själv, och ingen i elevhälsan "
                  "behöver granska den.")
-        slut = ("AI-stödet frågar dig med en länk om något saknas. När det har upphört sparas anmälan hos elevhälsan och "
+        slut = ("Saknas något får du ett mejl med en länk. När det har upphört sparas anmälan hos elevhälsan och "
                 "ärendet avslutas. Blir det allvarligt eller upprepat får rektorn och elevhälsan veta.")
     else:
         inled, slut = "Tack. Din anmälan har kommit in till elevhälsan och rektorn.", "Elevhälsan hör av sig om de behöver veta mer."
@@ -971,6 +974,38 @@ def anmal_kvitto(conn, aid, v):
                  f"{inled}\n\n{rad}\n\nHänvisa till numret om du kontaktar elevhälsan om anmälan.\n\n{uppf}\n\n{slut} "
                  "Svara inte på det här mejlet.", "Kvitto på anmälan")
     return fel is None, nummer
+
+
+def anmal_filer(conn, store, aid, filer, v, nu=None):
+    """Filerna som anmälaren bifogade (E2, docs/plan/2026-11-19_en_sida_samtal_notiser.md) blir inkomna handlingar i
+    ärendet, med ärendets process och sekretess, och länkas in i händelsens andra ärenden (som en komplettering).
+    Returnerar handlingarnas id."""
+    from .db import logg
+    from .intake import ingest
+    from .service import arv_fran_arendet, fts_uppdatera, handling_koppla, handelse_arenden
+    nu = nu or _nu()
+    # Samma avsändare som anmälan (anmal_skapa): namnet ur e-postadressen.
+    v = {**v, "roll": "Personal", "namn": v.get("namn") or anmal_namn(conn, v["epost"])}
+    ids = [aid] + [a["id"] for a in handelse_arenden(conn, aid) if a["id"] != aid]
+    ut = []
+    for f in filer:
+        hid = ingest(conn, store, f["data"], f["filnamn"], f["mime"], aktor=("SYSTEM", None), kanal="WEBB")
+        # Inga namn i diariets rad: filnamnet kan ha elevens namn. Filen själv har ärendets sekretess.
+        besk = "Fil bifogad till en anmälan"
+        with conn:
+            conn.execute("UPDATE handling SET riktning = 'INKOMMEN', inkom_at = ?, beskrivning = ?, avsandare = ?, "
+                         "datum_osaker = 0 WHERE id = ?", (nu.isoformat(timespec="seconds"), besk, anmalare_text(v), hid))
+            fts_uppdatera(conn, hid, besk)
+            logg(conn, "SYSTEM", "UPDATE", "handling", hid, efter=json.dumps({"riktning": "INKOMMEN", "beskrivning": besk},
+                 ensure_ascii=False), orsak="Fil bifogad till anmälan via webben", kanal="WEBB")
+        handling_koppla(conn, hid, ids[0])
+        arv_fran_arendet(conn, hid, ids[0])
+        with conn:
+            for a in ids[1:]:
+                conn.execute("INSERT OR IGNORE INTO handling_lank (handling_id, arende_id, lankad_at) VALUES (?, ?, ?)",
+                             (hid, a, nu.isoformat(timespec="seconds")))
+        ut.append(hid)
+    return ut
 
 
 def anmal_markdown(v, nu):
@@ -1775,8 +1810,13 @@ def register(app):
     # --- Anmälan utan konto -------------------------------------------------------------------------------------
     _UTAN_SPAR = {"X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store"}
 
-    def _anmal_sida(request, conn, v=None, fel=None, falt=None, status=200, utkast=None, token=None, valda=()):
-        """Formuläret. utkast och token: anmälaren har verifierat sin e-post (eht_utkast), och kan välja personer."""
+    def _anmal_sida(request, conn, v=None, fel=None, falt=None, status=200, utkast=None, token=None, valda=(), byt=None):
+        """Formuläret. utkast och token: anmälaren har verifierat sin e-post (eht_utkast), och kan välja personer.
+        byt: länken tillbaka till valet på /lamna-in syns (E1, docs/plan/2026-11-19_en_sida_samtal_notiser.md); None:
+        när sidan Lämna in också tar emot filer."""
+        from . import eht_utkast, inlamning
+        if byt is None:
+            byt = inlamning.pa(conn)
         from . import styrdokument
         from .skolregister import klass_ordning
         delar = dict(valda) if valda and isinstance(valda[0], (tuple, list)) else {x: None for x in valda}
@@ -1786,7 +1826,9 @@ def register(app):
         html = render_template("anmal.html", {
             "active": "anmal", "user": None, "v": v or {}, "fel": fel, "falt": falt,
             "anmal_hur": ANMAL_HUR, "anmal_lost": ANMAL_LOST, "upphort": UPPHORT, "doman": _anmal_doman(conn),
-            "anmal_allvar": ANMAL_ALLVAR, "utkast": utkast, "token_url": token, "valda": valda_rader,
+            "anmal_allvar": ANMAL_ALLVAR, "utkast": utkast, "token_url": token, "valda": valda_rader, "byt": byt,
+            "max_filer": ANMAL_MAX_FILER,
+            "filer": (eht_utkast.filer(conn, utkast["id"]) if utkast else []),
             "plan": styrdokument.plan_lage(conn),
             "klasser": sorted([dict(r) for r in conn.execute(
                 "SELECT klass, COUNT(*) AS elever FROM person WHERE typ = 'ELEV' AND aktiv = 1 AND COALESCE(klass, '') <> '' "
@@ -1800,16 +1842,20 @@ def register(app):
         html = render_template("anmal_klar.html", {"active": "anmal", "user": None, **ctx})
         return Response(html, media_type="text/html", status_code=status, headers=_UTAN_SPAR, background=background)
 
+    ANMAL_SIDA[0] = _anmal_sida  # sidan Lämna in visar formuläret (inlamning_rutter, E1)
+
     @app.get("/anmal")
     async def anmal_sida(request: Request):
-        """Formuläret där personalen anmäler kränkande behandling eller oro för en elev, utan konto."""
+        """Formuläret där personalen anmäler kränkande behandling eller oro för en elev, utan konto. Användaren
+        2026-11-19: en sida för att lämna in (E1); /anmal leder till elevvägen på /lamna-in."""
         conn = get_db()
         try:
             if not anmal_pa(conn):
                 raise HTTPException(404, "Anmälan på webben är inte påslagen. Kontakta skolan.")
-            return _anmal_sida(request, conn)
         finally:
             conn.close()
+        from fastapi.responses import RedirectResponse
+        return RedirectResponse("/lamna-in?val=elev", status_code=302)
 
     @app.post("/anmal")
     async def anmal_skicka(request: Request):
@@ -1823,6 +1869,20 @@ def register(app):
             if not anmal_pa(conn):
                 raise HTTPException(404, "Anmälan på webben är inte påslagen. Kontakta skolan.")
             v, fel, falt = anmal_las(form, doman=anmal_doman_krav(conn))
+            # Filer i elevvägen (E2): skärmbilder, mejl som PDF. Samma största storlek som Lämna in.
+            from .api import MAX_FIL
+            filer = []
+            for f in form.getlist("filer"):
+                if not hasattr(f, "read") or not (f.filename or "").strip():
+                    continue
+                data = await f.read(MAX_FIL + 1)
+                if not fel and len(filer) >= ANMAL_MAX_FILER:
+                    fel, falt = f"Bifoga högst {ANMAL_MAX_FILER} filer.", "filer"
+                elif not fel and len(data) > MAX_FIL:
+                    fel, falt = f"Filen {f.filename} är för stor. Största storlek är {MAX_FIL // 1_000_000} MB.", "filer"
+                elif not fel and not data:
+                    fel, falt = f"Filen {f.filename} är tom.", "filer"
+                filer.append((f.filename.strip()[:200], data, f.content_type))
             ip = request.client.host if request.client else "?"
             t = time.time()
             senaste = [x for x in _ANMAL_SENASTE.get(ip, []) if t - x < 3600]
@@ -1835,7 +1895,7 @@ def register(app):
             # I drift ändras inget: utan e-post går anmälan inte att skicka.
             from . import epost
             demo = os.environ.get("DIARIUM_DEMO") == "1" and not epost.installd()
-            mejlfel, token = eht_utkast.skapa(conn, v, mejla=not demo)
+            mejlfel, token = eht_utkast.skapa(conn, v, mejla=not demo, filer=filer)
             if mejlfel:
                 return _anmal_sida(request, conn, v, "Mejlet med länken kunde inte skickas. Försök igen om en stund, eller "
                                    "kontakta elevhälsan direkt.", None, 503)
@@ -1874,9 +1934,11 @@ def register(app):
             v, fel, falt = anmal_las(form, epost=u["epost"])
             if fel:
                 return _anmal_sida(request, conn, v, fel, falt, 400, utkast=u, token=token, valda=valda)
+            bifogade = eht_utkast.filer(conn, u["id"], data=True)
             if not eht_utkast.anvand(conn, u["id"]):
                 return _anmal_klar({"ogiltig": True}, 404)
             aid, nr = anmal_skapa(conn, get_store(), v, valda=valda)
+            anmal_filer(conn, get_store(), aid, bifogade, v)
             mejlat, nummer = anmal_kvitto(conn, aid, v)
         finally:
             conn.close()
@@ -1948,13 +2010,15 @@ def register(app):
         # Utan plan: 200 med texten att den saknas, eftersom /anmal och /eht alltid länkar hit.
         return Response(html, media_type="text/html")
 
-    _KOMPL_SENASTE = {}  # ip -> tidpunkter (i minnet)
 
-    def _kompl_sida(mall, ctx, status=200):
+    def _kompl_sida(mall, ctx, status=200, utan_kvitto=False):
         html = render_template(mall, {"active": "anmal", "user": None, **ctx})
         # Koden i adressen ska inte följa med till andra sidor eller sparas (Referrer-Policy, Cache-Control).
+        # utan_kvitto: samtalet fortsätter (E5); kvittot "Tack. Svaret har kommit in" gäller först när det är klart.
+        from .api import kvitto
         return Response(html, media_type="text/html", status_code=status,
-                        headers={"X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store"})
+                        headers={"X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store",
+                                 **(kvitto(None) if utan_kvitto else {})})
 
     @app.get("/komplettera/{token}")
     async def komplettera_sida(request: Request, token: str):
@@ -1967,7 +2031,21 @@ def register(app):
             conn.close()
         if not k:
             return _kompl_sida("komplettera.html", {"k": None}, 404)
+        if k["sort"] == "KOMPLETTERING":
+            return _samtal_sida(k, token)
         return _kompl_sida("komplettera.html", _kompl_ctx(k, token))
+
+    def _samtal_sida(k, token, fel=None, status=200):
+        """En fråga om en anmälan är ett samtal (E5, samtal.py). Formuläret med svar per fråga tar emot svar från äldre
+        sidor (POST med svar-0 …)."""
+        from . import samtal
+        conn = get_db()
+        try:
+            s = samtal.for_anmalan(conn, k)
+            ctx = samtal.sidans_ctx(conn, s, f"/komplettera/{token}", fel=fel)
+        finally:
+            conn.close()
+        return _kompl_sida("samtal.html", {**ctx, "rubrik": "Samtal om din anmälan"}, status, utan_kvitto=True)
 
     def _kompl_ctx(k, token, **extra):
         from . import eht_komplettera, eht_vanlig
@@ -1976,6 +2054,48 @@ def register(app):
                 "imorgon": (_nu() + timedelta(days=1)).strftime("%Y-%m-%d"),
                 "om_tva_veckor": (_nu() + timedelta(days=14)).strftime("%Y-%m-%d"),
                 "senast": (_nu() + timedelta(days=120)).strftime("%Y-%m-%d"), **extra}
+
+    async def _samtal_post(k, token, form):
+        """Ett meddelande i samtalet, eller Jag är klar (E5). Klart: kompletteringen sparas, och sedan samma steg som
+        efter ett svar i formuläret."""
+        from . import eht_ai, eht_vanlig, samtal
+        from .api import get_store
+        from .eht_komplettera import utan_namn as eht_komplettera_utan_namn
+        from starlette.background import BackgroundTasks
+        conn = get_db()
+        try:
+            s = samtal.for_anmalan(conn, k)
+            klar = form.get("val") == "klar"
+            text = str(form.get("meddelande") or "").strip()
+            if len(text) > samtal.MAX_TEXT:
+                return _samtal_sida(k, token, fel=f"Skriv högst {samtal.MAX_TEXT} tecken i ett meddelande.", status=400)
+            if not text and not klar:
+                return _samtal_sida(k, token, fel="Skriv något först, eller klicka Jag är klar.", status=400)
+            if text and klar:
+                samtal._lagg_till(conn, s["id"], "PERSON", text)
+            elif text:
+                klar = await samtal.svara(conn, s, text)
+            if not klar:
+                return _samtal_sida(k, token)
+            sista = [r for r in samtal.rader(conn, s["id"]) if r["fran"] == "AI"][-1:]
+            avslut = {"vem": samtal.vem(conn, "AI"), "text": eht_komplettera_utan_namn(conn, sista[0]["text"])} \
+                if sista and form.get("val") != "klar" else None  # bara när assistenten avslutade samtalet
+            ids, nej = samtal.klart_anmalan(conn, get_store(), s, k)
+            vanlig = bool(ids) and eht_vanlig.ar_vanlig(conn, k["arende_id"])
+            if vanlig and nej:
+                eht_vanlig.kontrollera(conn, k["arende_id"])
+        finally:
+            conn.close()
+        bg = BackgroundTasks()
+        if vanlig and not nej:
+            bg.add_task(eht_ai.sortera_anmalan, k["arende_id"], igen=True, fraga=True)
+        elif not nej:
+            for aid in ids:
+                bg.add_task(eht_ai.fyll_arende, aid)
+        resp = _kompl_sida("komplettera_klar.html", {"nej": nej, "sort": "KOMPLETTERING", "svar": [], "vanlig": vanlig,
+                                                     "steg": None, "ny_dag": "", "samtal": True, "avslut": avslut})
+        resp.background = bg
+        return resp
 
     @app.post("/komplettera/{token}")
     async def komplettera_svara(request: Request, token: str):
@@ -1996,6 +2116,9 @@ def register(app):
             k = eht_komplettera.hitta(conn, token)
             if not k:
                 return _kompl_sida("komplettera.html", {"k": None}, 404)
+            if k["sort"] == "KOMPLETTERING" and ("meddelande" in form or form.get("val") == "klar"):
+                conn.close()
+                return await _samtal_post(k, token, form)
             nej = str(form.get("val") or "") == "nej"
             svar = [str(form.get(f"svar-{i}") or "").strip()[:4000] for i in range(len(k["fragor_"]))]
             ovrigt = str(form.get("ovrigt") or "").strip()[:4000]

@@ -14,8 +14,8 @@
 {% if notiser.visas %}
 <details class="installning" id="notiser">
 <summary><span class="del-ikon">{{ ikon("ringklocka") }}</span><h2>E-post när något väntar</h2><span class="kort-om">{{ "På" if notiser.ny or notiser.paminn else "Av" }}</span></summary>
-<p>Autodiarium kan mejla dig när något nytt väntar på dig, och påminna dig varje morgon om det som är försenat.
-    Mejlet säger bara hur många saker det gäller och i vilket steg. Inga namn eller rubriker står i mejlet.</p>
+<p>{{ ai_visning }} mejlar dig när något nytt väntar på dig, oftast inom en minut, och kan påminna dig varje morgon om
+    det som är försenat. Mejlet säger bara hur många saker det gäller och i vilket steg. Inga namn eller rubriker står i mejlet.</p>
 {% if notiser.adress %}<p class="ledtext">Mejlen går till <strong>{{ notiser.adress }}</strong>.</p>
 {% else %}<p class="notis" role="status">Ditt konto har ingen e-postadress. Be systemadministratören lägga till den.</p>{% endif %}
 {% if not notiser.server %}<p class="notis" role="status">E-postservern är inte inställd än. Mejlen skickas när den är det.</p>{% endif %}
@@ -26,6 +26,15 @@
         <span><strong>Mejla mig när något nytt väntar på mig</strong><small>Till exempel en ny begäran, en handling att granska eller en ny uppgift i ett elevärende. Flera saker samlas i ett mejl.</small></span></label>
     <label class="notis-val"><input type="checkbox" name="epost_paminn" value="1"{% if notiser.paminn %} checked{% endif %}>
         <span><strong>Påminn mig varje arbetsdag om det som är försenat</strong><small>Ett mejl på morgonen, bara de dagar något har passerat sitt tidsmål.</small></span></label>
+    {% if notiser.sorter | length > 1 %}
+    {# E7 (2026-11-19): vilka sorter som mejlas. Tomt val: inga mejl av de sorterna. #}
+    <fieldset class="notis-sorter" id="notis-sorter"><legend>Mejla om</legend>
+        <input type="hidden" name="epost_sorter_val" value="1">
+        {% for k, text, vald in notiser.sorter %}
+        <label class="val"><input type="checkbox" name="epost_sorter" value="{{ k }}"{% if vald %} checked{% endif %}> {{ text }}</label>
+        {% endfor %}
+    </fieldset>
+    {% endif %}
 </form>
 </details>
 {% endif %}

@@ -18,7 +18,8 @@ Formatet spelar ingen roll. Ett sms kan vara en allmän handling, lika väl som 
 3. **Papper:** skriv dagens datum på handlingen och lägg den i skannerfacket samma dag.
 4. **Viktiga uppgifter som du får muntligt:** skriv en kort tjänsteanteckning och skicka den till arkiv@.
 5. **Privata meddelanden:** håll dem utanför tjänstens kanaler. Använd inte tjänstemejlen för privata ärenden.
-6. **Filer, och mejl med känsliga uppgifter:** lämna in dem på sidan [Lämna in](/lamna-in). Ett mejl sparar du som PDF först. Skicka aldrig känsliga uppgifter vidare med e-post. Du behöver inte logga in, men du bekräftar med din e-post på skolan. Du kan lämna in många filer på en gång. Sparas en fil inte får du ett mejl med skälet. På sidan finns lathunden för lärare: grönt lämnar du inte in, gult och rött lämnar du in.
+6. **Filer, och mejl med känsliga uppgifter:** lämna in dem på sidan [Lämna in](/lamna-in). Ett mejl sparar du som PDF först. Skicka aldrig känsliga uppgifter vidare med e-post. Du behöver inte logga in, men du bekräftar med din e-post på skolan. Du kan lämna in många filer på en gång. Du får ett kvitto med e-post. Behöver skolan veta mer får du ett mejl med en länk till ett samtal. Sparas en fil inte får du ett mejl med skälet. På sidan finns lathunden för lärare: grönt lämnar du inte in, gult och rött lämnar du in.
+7. **Något har hänt en elev**, till exempel kränkande behandling eller oro för en elev: välj **Något har hänt en elev** på samma sida, [Lämna in](/lamna-in). Du kan bifoga skärmbilder och mejl som PDF.
 
 Diariet gör resten: AI-stödet föreslår en beskrivning och klassning, och en registrator granskar förslaget.
 

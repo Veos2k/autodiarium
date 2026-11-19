@@ -1,12 +1,13 @@
 {% extends "base.html" %}
-{% block title %}Anmäl till elevhälsan - Autodiarium{% endblock %}
-{% block heading %}Anmäl till elevhälsan{% endblock %}
+{% block title %}Lämna in: något har hänt en elev - Autodiarium{% endblock %}
+{% block heading %}Lämna in{% endblock %}
 {# Anmälan utan konto (eht.py anmal_skicka), bara på intranätet för personalen (användaren 2026-10-26). Ett vanligt formulär: fungerar utan JavaScript.
    Användaren 2026-10-24: "väldigt få anmäler något om det ser avancerat och svårt ut". AI först: anmälaren skriver
    med egna ord, och AI-stödet sorterar efteråt (sort, elever, när, var, hur) enligt mallen för ärendet.
    Användaren 2026-11-02: "modernt och enkelt med rätt information vid rätt tidpunkt och så lite information på en gång
    som möjligt". En fråga i taget (data-steg, app.js stegvis); utan JavaScript syns alla frågorna under varandra. #}
 {% from "_klassval.html" import klass_knappar %}
+{% from "_ikoner.html" import ikon %}
 {% macro fel_vid(namn) %}{% if falt == namn %}<p class="fel" id="fel-{{ namn }}" role="alert">{{ fel }}</p>{% endif %}{% endmacro %}
 {% macro knappar(forsta=False, klar=False) %}<div class="stegvis-knappar" data-bara-js hidden>
     {% if klar %}<button type="button" data-ga-till="granska">Klar</button>
@@ -14,7 +15,9 @@
     <button type="button" data-steg-fram>Nästa</button>{% endif %}</div>{% endmacro %}
 {% block content %}
 {% set extra = ' data-extra' if utkast else '' %}
-<section class="kort eht-sektion fas-ram fas-in anmal-enkel anmal-guide" aria-labelledby="anmal-rubrik">
+<section class="kort eht-sektion fas-ram fas-in anmal-enkel anmal-guide" aria-labelledby="anmal-vag">
+{% if byt and not utkast %}<p class="anmal-byt"><a href="/lamna-in" id="anmal-byt">{{ ikon("tillbaka") }} Lämna in något annat</a></p>{% endif %}
+<h2 id="anmal-vag">Något har hänt en elev</h2>
 <p class="notis anmal-fara" role="note"><strong>Är någon i fara just nu? Ring 112.</strong>
 <span class="anmal-fler-nummer">Prata med en vuxen direkt: BRIS 116 111 (barn och unga), Mind Självmordslinjen 90101.</span></p>
 {% if utkast %}
@@ -30,7 +33,7 @@ och du behöver inte logga in.</p>
 {% if utkast %}<li data-for="personer">Vilka</li><li data-for="granska">Skicka</li>
 {% else %}<li data-for="vad">Vad hände</li><li data-for="allvar">Vad är det</li><li data-for="lost">Upphört</li><li data-for="epost">E-post</li>{% endif %}
 </ol>
-<form method="post" action="{% if utkast %}/anmal/bekrafta/{{ token_url }}{% else %}/anmal{% endif %}" class="anmal-form" data-stegvis novalidate>
+<form method="post" action="{% if utkast %}/anmal/bekrafta/{{ token_url }}{% else %}/anmal{% endif %}" class="anmal-form" data-stegvis novalidate{% if not utkast %} enctype="multipart/form-data"{% endif %}>
     <div class="visually-hidden" aria-hidden="true"><label for="webbplats">Lämna tomt</label>
         <input type="text" id="webbplats" name="webbplats" tabindex="-1" autocomplete="off"></div>
     {% if utkast %}
@@ -72,6 +75,15 @@ och du behöver inte logga in.</p>
         <div class="form-row"><label for="anmal-samtal">Pratade du eller någon annan vuxen med eleverna? Vad sa de?</label>
             <textarea id="anmal-samtal" name="samtal" rows="3" maxlength="4000" placeholder="Till exempel: Jag frågade vad som hände. Sara sa att de har retat henne hela veckan.">{{ v.samtal or "" }}</textarea></div>
     </details>
+    {% if utkast %}{% if filer %}
+    <p class="anmal-bifogat" id="anmal-bifogat"><strong>Bifogade filer:</strong> {% for f in filer %}{{ f.filnamn }}{% if not loop.last %}, {% endif %}{% endfor %}</p>
+    {% endif %}{% else %}
+    {# E2 (2026-11-19): filer i elevvägen, till exempel en skärmbild eller ett mejl som PDF. #}
+    <div class="form-row anmal-filer"><label for="anmal-filer">Bifoga filer (frivilligt)</label>
+        <small class="hjalp" id="anmal-filer-hjalp">Till exempel en skärmbild eller ett mejl som du har sparat som PDF. Högst {{ max_filer }} filer.{% if fel %} Välj filerna igen: de följer inte med när sidan visas på nytt.{% endif %}</small>
+        <input type="file" id="anmal-filer" name="filer" multiple aria-describedby="anmal-filer-hjalp{% if falt == 'filer' %} fel-filer{% endif %}"{% if falt == 'filer' %} aria-invalid="true"{% endif %}>
+        {{ fel_vid("filer") }}</div>
+    {% endif %}
     {{ knappar(forsta=True, klar=utkast) }}
     </div>
     {# Anmälaren avgör vad det är (användaren 2026-11-01, skollagen 6 kap. 10 §). #}

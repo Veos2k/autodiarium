@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{% if klart %}Tack{% else %}Länken gäller inte{% endif %} - Autodiarium{% endblock %}
+{% block heading %}{% if klart %}Tack!{% else %}Länken gäller inte{% endif %}{% endblock %}
+{# Samtalet om filer är klart, eller länken gäller inte (samtal.py, E5). Ingen fast text här nämner AI (E3); assistentens
+   sista meddelande är märkt med namnet och (AI). #}
+{% block content %}
+<section class="kort anmal-enkel{% if avslut %} samtal{% endif %}" aria-labelledby="slut-rubrik">
+{% if klart %}
+{% if avslut %}<ol class="samtal-logg" id="samtal-avslut"><li class="chatt-svar"><span class="samtal-vem">{{ avslut.vem }}</span><span class="samtal-text">{{ avslut.text }}</span></li></ol>{% endif %}
+<h2 id="slut-rubrik">Samtalet är sparat</h2>
+<p id="samtal-klart">Det du skrev följer med det du lämnade in, till registratorn. Sparas en fil inte får du ett mejl med
+skälet.</p>
+{% if elev %}<p class="notis" id="samtal-elev"><a href="/lamna-in?val=elev">Anmäl det som har hänt eleven</a>. Elevhälsan och rektorn får då veta.</p>{% endif %}
+{% else %}
+<h2 id="slut-rubrik">Samtalet är klart eller för gammalt</h2>
+<p id="samtal-ogiltig">Länken gäller i 14 dagar och tills samtalet är klart. Har du frågor, prata med registratorn.</p>
+{% endif %}
+<p><a href="/lamna-in">Lämna in något</a></p>
+</section>
+{% endblock %}

@@ -176,6 +176,8 @@ CREATE TABLE IF NOT EXISTS anvandare (
     epost_ny INTEGER NOT NULL DEFAULT 0,
     epost_paminn INTEGER NOT NULL DEFAULT 0,
     epost_paminn_at TEXT,
+    epost_valt INTEGER NOT NULL DEFAULT 0,
+    epost_sorter TEXT,
     notiser_lasta_at TEXT,
     -- inloggning med e-post + lösenord (användarens regelverk 2026-10-12). Lösenordet sparas bara som hash.
     losen_hash TEXT,
@@ -584,6 +586,18 @@ CREATE TABLE IF NOT EXISTS anmal_utkast (
     skapad_at TEXT NOT NULL,
     giltig_till TEXT NOT NULL
 );
+-- Filer i elevvägen på Lämna in (E2, docs/plan/2026-11-19_en_sida_samtal_notiser.md): sparas med utkastet tills
+-- anmälan skickas från länken, och blir då inkomna handlingar i elevens ärende. Arbetsmaterial, inte allmänna handlingar.
+CREATE TABLE IF NOT EXISTS anmal_fil (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    utkast_id INTEGER NOT NULL,
+    filnamn TEXT NOT NULL,
+    mime TEXT,
+    storlek INTEGER NOT NULL,
+    data BLOB NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_anmal_fil_utkast ON anmal_fil(utkast_id);
+
 
 -- Filer som personalen lämnar in på /lamna-in (inlamning.py, docs/plan/2026-11-19_lamna_in.md). Arbetsmaterial, inte en
 -- handling: filen (data) ligger här tills den är bedömd. Diarieförs den blir den en handling (handling_id) och data
@@ -616,10 +630,40 @@ CREATE TABLE IF NOT EXISTS inlamning (
     beslut_at TEXT,
     beslut_skal TEXT,
     mejl_fel TEXT,
-    handling_id INTEGER REFERENCES handling(id)
+    handling_id INTEGER REFERENCES handling(id),
+    ai_elev INTEGER NOT NULL DEFAULT 0,
+    samtal_id INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_inlamning_status ON inlamning(status);
 CREATE INDEX IF NOT EXISTS idx_inlamning_token ON inlamning(token_hash);
+
+-- Samtal med AI-assistenten (E5, docs/plan/2026-11-19_en_sida_samtal_notiser.md): i stället för frågeformulär. sort
+-- ANMALAN: en fråga om en anmälan (komplettering_id; länken är frågans, anmal_komplettering.token_hash). sort FIL:
+-- frågor om filer som lämnades in (inlamning.samtal_id; länkens kod som SHA-256 i token_hash). status: OPPET, KLART.
+-- svar: hur många meddelanden personen har skrivit (högst samtal.MAX_SVAR).
+CREATE TABLE IF NOT EXISTS samtal (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sort TEXT NOT NULL CHECK (sort IN ('ANMALAN','FIL')),
+    komplettering_id INTEGER,
+    token_hash TEXT,
+    epost TEXT,
+    status TEXT NOT NULL DEFAULT 'OPPET',
+    svar INTEGER NOT NULL DEFAULT 0,
+    skapad_at TEXT NOT NULL,
+    giltig_till TEXT,
+    klart_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_samtal_token ON samtal(token_hash);
+CREATE INDEX IF NOT EXISTS idx_samtal_kompl ON samtal(komplettering_id);
+-- Samtalets meddelanden. fran: AI (assistenten), PERSON (den som lämnade in) eller SKOLAN (elevhälsans fråga).
+CREATE TABLE IF NOT EXISTS samtal_rad (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    samtal_id INTEGER NOT NULL,
+    fran TEXT NOT NULL CHECK (fran IN ('AI','PERSON','SKOLAN')),
+    text TEXT NOT NULL,
+    skapad_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_samtal_rad ON samtal_rad(samtal_id);
 
 
 -- Överklagande av ett beslut om avslag eller maskning (overklagande.py). status: OVERKLAGAD (rättidsprövas, yttrande
@@ -987,7 +1031,9 @@ def _nya_kolumner(conn):
     if anv_cols and "tema" not in anv_cols:
         conn.execute("ALTER TABLE anvandare ADD COLUMN tema TEXT")  # sparat tema eller NULL (standard)
     for kol, typ in (("epost_ny", "INTEGER NOT NULL DEFAULT 0"), ("epost_paminn", "INTEGER NOT NULL DEFAULT 0"),
-                     ("epost_paminn_at", "TEXT")):  # e-post när något väntar (användaren 2026-10-24)
+                     ("epost_paminn_at", "TEXT"),
+                     # E7 (2026-11-19): har personen själv valt, och vilka sorter (JSON-lista, tomt = alla).
+                     ("epost_valt", "INTEGER NOT NULL DEFAULT 0"), ("epost_sorter", "TEXT")):  # e-post när något väntar (användaren 2026-10-24)
         if anv_cols and kol not in anv_cols:
             conn.execute(f"ALTER TABLE anvandare ADD COLUMN {kol} {typ}")
     if anv_cols and "tur_klar_at" not in anv_cols:
@@ -1072,7 +1118,8 @@ def _nya_kolumner(conn):
             conn.execute(f"ALTER TABLE anvandare ADD COLUMN {col}")
     # Lämna in (2026-11-19): hur filen kom till skolan och när, som i Skapa → Filer. Tabellen fick dem efter v2026.11.19.2.
     li_cols = [r[1] for r in conn.execute("PRAGMA table_info(inlamning)")]
-    for col in ("kanal TEXT", "datum TEXT"):
+    # E4 och E5 (docs/plan/2026-11-19_en_sida_samtal_notiser.md): skyddsnätet och samtalet.
+    for col in ("kanal TEXT", "datum TEXT", "ai_elev INTEGER NOT NULL DEFAULT 0", "samtal_id INTEGER"):
         if li_cols and col.split()[0] not in li_cols:
             conn.execute(f"ALTER TABLE inlamning ADD COLUMN {col}")
 

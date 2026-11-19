@@ -108,13 +108,17 @@ def skapa(conn, aid, fragor, av="AI", aktor_id=None):
              kanal="komplettering", aktor_id="AI" if av == "AI" else str(aktor_id))
     a = conn.execute("SELECT arende_nr, anmalan_data FROM arende WHERE id = ?", (aid,)).fetchone()
     datum = str(json.loads(a["anmalan_data"] or "{}").get("at") or "")[:10]
-    vem = ("AI-stödet har läst anmälan du skickade {datum} och behöver veta lite mer innan den kan sparas"
-           if json.loads(a["anmalan_data"] or "{}").get("spar") == "ANMALAREN" and av == "AI" else
-           "Elevhälsan har läst anmälan du skickade {datum} och vill veta lite mer").format(datum=datum)
-    fel = _mejla(epost, f"{'En fråga' if 'AI-stödet' in vem else 'Elevhälsan undrar'} om din anmälan ({a['arende_nr']})",
-                 f"Hej!\n\n{vem}. Svara på det du vet, "
-                 f"eller säg att du inte har mer att lägga till:\n\n{_lank('/komplettera/' + token)}\n\n"
-                 f"Länken gäller i {GILTIG_DAGAR} dagar och går bara att använda en gång. Svara inte på det här mejlet.")
+    # E5 och E8 (docs/plan/2026-11-19_en_sida_samtal_notiser.md): frågan besvaras i ett samtal på sidan bakom länken.
+    # Frågar AI-assistenten är mejlet från assistenten, märkt och undertecknat. Frågar elevhälsan är det inte märkt.
+    from . import assistent
+    oppet = f"\n\n{_lank('/komplettera/' + token)}\n\nLänken gäller i {GILTIG_DAGAR} dagar. Svara inte på det här mejlet."
+    if av == "AI":
+        fel = _mejla(epost, f"En fråga om din anmälan ({a['arende_nr']})", assistent.signera(
+            f"Hej!\n\nJag har läst anmälan som du skickade {datum} och behöver veta lite mer. Svara i samtalet här:" + oppet,
+            conn), assistent.avsandare(conn))
+    else:
+        fel = _mejla(epost, f"Elevhälsan undrar om din anmälan ({a['arende_nr']})",
+                     f"Hej!\n\nElevhälsan har läst anmälan som du skickade {datum} och vill veta lite mer. Svara här:" + oppet)
     if fel:
         with conn:
             conn.execute("UPDATE anmal_komplettering SET status = 'STANGD' WHERE id = ?", (cur.lastrowid,))
@@ -163,9 +167,9 @@ def _meddela(conn, aid, skal):
         _notis(conn, m, "EHT", skal, f"/eht/arenden/{aid}#anmalan")
 
 
-def svara(conn, store, k, svar, ovrigt, nej):
+def svara(conn, store, k, svar, ovrigt, nej, samtal=None):
     """Spara svaret (en inkommen handling i händelsens ärenden) eller att anmälaren inte har mer att säga. Returnerar
-    ärendenas id."""
+    ärendenas id. samtal: meddelandena när svaret kom i ett samtal (samtal.py, E5); de blir handlingens text."""
     from .db import logg
     from .intake import ingest
     from .service import arv_fran_arendet, fts_uppdatera, handling_koppla, pdf_fran_markdown
@@ -184,7 +188,14 @@ def svara(conn, store, k, svar, ovrigt, nej):
                     _meddela(conn, k["arende_id"], "eht_komplettering_nej")
         return ids if n else []
     md = [f"# Komplettering av anmälan\n\nKom in via länken från elevhälsan {nu.strftime('%Y-%m-%d %H.%M')}.\n"]
-    for i, f in enumerate(k["fragor_"]):
+    if samtal:
+        from .samtal import vem
+        md[0] = f"# Komplettering av anmälan\n\nSamtal via länken från elevhälsan, klart {nu.strftime('%Y-%m-%d %H.%M')}.\n"
+        md.append("## Frågorna\n\n" + "\n".join(f"- {f}" for f in k["fragor_"]) + "\n")
+        md.append("## Samtalet\n\n" + "\n\n".join(
+            f"**{'Anmälaren' if r['fran'] == 'PERSON' else vem(conn, r['fran'])}:** {r['text']}" for r in samtal) + "\n")
+        svar = ["\n\n".join(r["text"] for r in samtal if r["fran"] == "PERSON")]
+    for i, f in enumerate([] if samtal else k["fragor_"]):
         md.append(f"## {f}\n\n{svar[i] if i < len(svar) and svar[i] else '(inget svar)'}\n")
     if ovrigt:
         md.append(f"## Något mer\n\n{ovrigt}\n")

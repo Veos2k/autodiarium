@@ -1,8 +1,9 @@
 {% extends "base.html" %}
-{% block title %}{% if lage == "skickat" %}Bekräfta din e-postadress{% elif lage == "ogiltig" %}Länken gäller inte{% elif lage == "tack" %}Tack, filen har kommit in{% else %}Lämna in en handling{% endif %} - Autodiarium{% endblock %}
-{% block heading %}{% if lage == "skickat" %}Nästan klart: bekräfta din e-postadress{% elif lage == "ogiltig" %}Länken gäller inte{% elif lage == "tack" %}Tack, {{ "filen har" if antal == 1 else "filerna har" }} kommit in{% elif lage == "bekrafta" %}Lämna in {{ "filen" if filer|length == 1 else "filerna" }}{% else %}Lämna in en handling{% endif %}{% endblock %}
+{% block title %}{% if lage == "skickat" %}Bekräfta din e-postadress{% elif lage == "ogiltig" %}Länken gäller inte{% elif lage == "tack" %}Tack, filen har kommit in{% else %}Lämna in{% endif %} - Autodiarium{% endblock %}
+{% block heading %}{% if lage == "skickat" %}Nästan klart: bekräfta din e-postadress{% elif lage == "ogiltig" %}Länken gäller inte{% elif lage == "tack" %}Tack, {{ "filen har" if antal == 1 else "filerna har" }} kommit in{% elif lage == "bekrafta" %}Lämna in {{ "filen" if filer|length == 1 else "filerna" }}{% else %}Lämna in{% endif %}{% endblock %}
 {# Lämna in utan konto (inlamning.py, docs/plan/2026-11-19_lamna_in.md). Ett vanligt formulär: fungerar utan JavaScript.
-   Lathunden är en utfällbar del och en PDF, så att den inte tar fokus (L9). #}
+   Lathunden är en utfällbar del och en PDF, så att den inte tar fokus (L9). En sida för allt som lämnas in (E1,
+   docs/plan/2026-11-19_en_sida_samtal_notiser.md): först väljer personen väg. Ingen text här nämner AI (E3). #}
 {% from "_ikoner.html" import ikon %}
 {% macro fel_vid(namn) %}{% if falt == namn %}<p class="fel" id="fel-{{ namn }}" role="alert">{{ fel }}</p>{% endif %}{% endmacro %}
 {% macro kb(n) %}{% if n < 1000 %}under 1 kB{% else %}{{ (n / 1000) | round(0) | int }} kB{% endif %}{% endmacro %}
@@ -18,7 +19,19 @@
 {% endmacro %}
 {% block content %}
 <section class="kort anmal-enkel lamna-in" aria-labelledby="li-rubrik">
-{% if lage == "skickat" %}
+{% if lage == "val" %}
+<p class="notis anmal-fara" role="note"><strong>Är någon i fara just nu? Ring 112.</strong></p>
+<h2 id="li-rubrik">Vad vill du lämna in?</h2>
+<p class="ledtext">Du behöver inte logga in. Välj det som passar bäst.</p>
+<nav class="li-val" aria-labelledby="li-rubrik">
+    <a class="li-val-ruta" id="li-val-elev" href="/lamna-in?val=elev"><span class="del-ikon">{{ ikon("person_fraga") }}</span>
+        <strong>Något har hänt en elev</strong>
+        <span>Kränkande behandling, oro för en elev eller hög frånvaro. Elevhälsan och rektorn får veta.</span></a>
+    <a class="li-val-ruta" id="li-val-fil" href="/lamna-in?val=fil"><span class="del-ikon">{{ ikon("ladda_upp") }}</span>
+        <strong>Ett mejl, brev eller dokument</strong>
+        <span>Det som ska sparas i skolans diarium, till exempel ett klagomål, ett beslut, ett avtal eller ett protokoll.</span></a>
+</nav>
+{% elif lage == "skickat" %}
 <h2 id="li-rubrik">{% if demo_lank %}Öppna länken{% else %}Öppna länken i mejlet{% endif %}</h2>
 {% if demo_lank %}
 {# Demon har ingen e-postserver (S6). I drift kommer länken bara med e-post. #}
@@ -30,12 +43,12 @@
 och klicka Lämna in. Hittar du inte mejlet, titta i skräpposten.</p>
 {% endif %}
 <p>Skolan gör ingenting med filen förrän du har bekräftat. Bekräftar du inte tas den bort.</p>
-<p><a href="/lamna-in">Skrev du fel adress? Börja om</a></p>
+<p><a href="/lamna-in?val=fil">Skrev du fel adress? Börja om</a></p>
 {% elif lage == "ogiltig" %}
 <h2 id="li-rubrik">Länken är använd eller för gammal</h2>
 <p class="notis" id="li-ogiltig">Länken gäller i 24 timmar och går bara att använda en gång. Har du inte lämnat in filen
 än, gör det igen.</p>
-<p><a href="/lamna-in">Lämna in en handling</a></p>
+<p><a href="/lamna-in">Lämna in</a></p>
 {% elif lage == "bekrafta" %}
 <h2 id="li-rubrik" class="visually-hidden">Bekräfta</h2>
 <p class="notis klar" id="li-verifierad" role="status"><strong>Din e-postadress är verifierad:</strong> {{ filer[0].epost }}.</p>
@@ -44,20 +57,19 @@ och klicka Lämna in. Hittar du inte mejlet, titta i skräpposten.</p>
 <form method="post" action="/lamna-in/bekrafta/{{ token_url }}">
 <button type="submit" id="li-bekrafta">Lämna in</button>
 </form>
-<p class="hjalp">AI-stödet bedömer först om {{ "filen" if filer|length == 1 else "filerna" }} ska sparas i diariet.
+<p class="hjalp">Skolan bedömer om {{ "filen" if filer|length == 1 else "filerna" }} ska sparas i diariet.
 Ska {{ "den" if filer|length == 1 else "de" }} inte sparas får du ett mejl med skälet.</p>
 {% elif lage == "tack" %}
 <h2 id="li-rubrik">Vad händer nu?</h2>
-<p id="li-tack">AI-stödet bedömer om {{ "filen" if antal == 1 else "filerna" }} ska sparas i diariet. Ska
-{{ "den" if antal == 1 else "de" }} sparas registrerar diariet {{ "den" if antal == 1 else "dem" }}, och registratorn
-granskar uppgifterna. Föreslår AI-stödet att {{ "den" if antal == 1 else "de" }} inte sparas bestämmer registratorn.
-Sparas {{ "den" if antal == 1 else "de" }} inte får du ett mejl med skälet.</p>
+<p id="li-tack">Registratorn ser till att det som ska sparas kommer in i diariet. Behöver skolan veta mer får du ett
+mejl med en länk. Sparas {{ "filen" if antal == 1 else "en fil" }} inte får du ett mejl med skälet.</p>
+<p id="li-kvitto">{% if mejlat %}Ett kvitto är skickat till din e-post.{% else %}Kvittot kunde inte mejlas, men {{ "filen" if antal == 1 else "filerna" }} har kommit in.{% endif %}</p>
 <p>Nu kan du ta bort {{ "filen" if antal == 1 else "filerna" }} hos dig, om du inte behöver {{ "den" if antal == 1 else "dem" }} i ditt arbete.</p>
 <p><a href="/lamna-in">Lämna in något mer</a></p>
 {% else %}
-<p class="ledtext" id="li-rubrik">Här lämnar du in mejl och filer som ska sparas i skolans diarium. Du behöver inte logga
-in.</p>
-{% if anmal %}<p class="hjalp" id="li-anmal">Gäller det kränkande behandling eller oro för en elev? <a href="/anmal">Anmäl till elevhälsan</a> i stället.</p>{% endif %}
+<h2 id="li-rubrik">Ett mejl, brev eller dokument</h2>
+<p class="ledtext">Här lämnar du in mejl och filer som ska sparas i skolans diarium. Du behöver inte logga in.</p>
+{% if byt %}<p class="hjalp" id="li-anmal">Har något hänt en elev? <a href="/lamna-in?val=elev">Välj Något har hänt en elev</a> i stället.</p>{% endif %}
 {% if fel and not falt %}<p class="fel" role="alert">{{ fel }}</p>{% endif %}
 {# Samma utseende och ordning som Skapa → Filer (användaren 2026-11-19): dra in många filer, se listan och ta bort en fil,
    sedan frågorna. app.js (Skapa) sköter listan; id:na är desamma. Ett vanligt formulär: fungerar utan JavaScript. #}
@@ -110,5 +122,5 @@ in.</p>
 </form>
 {% endif %}
 </section>
-{% if lage in ("form", "tack") %}{{ lathund_del(oppen=oppen_lathund) }}{% endif %}
+{% if lage in ("form", "tack", "val") %}{{ lathund_del(oppen=oppen_lathund) }}{% endif %}
 {% endblock %}

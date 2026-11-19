@@ -3,7 +3,11 @@
 {% block heading %}Tack!{% endblock %}
 {# Efter svaret på kompletteringen (eht_komplettera.py). #}
 {% block content %}
-<section class="kort eht-sektion fas-ram fas-klar anmal-enkel" id="kompl-klar">
+<section class="kort eht-sektion fas-ram fas-klar anmal-enkel{% if avslut %} samtal{% endif %}" id="kompl-klar">
+{% if avslut %}
+{# E5: assistentens sista meddelande i samtalet, märkt med namnet och (AI). #}
+<ol class="samtal-logg" id="samtal-avslut"><li class="chatt-svar"><span class="samtal-vem">{{ avslut.vem }}</span><span class="samtal-text">{{ avslut.text }}</span></li></ol>
+{% endif %}
 {% if sort == "UPPREPAD" %}
 <p id="kompl-svar-upprepad">Tack. Du svarade: {{ svar[0] }}. {% if svar[0].startswith("Ja") %}Rektorn och elevhälsan får veta.{% else %}Du hanterar det själv som förut.{% endif %}</p>
 {% elif sort == "UPPFOLJNING" and vanlig %}
@@ -15,8 +19,7 @@
 <p id="kompl-svar-vanlig">Tack. Anmälan sparas och ärendet avslutas när det har upphört.</p>
 {% elif vanlig %}
 {# En enstaka kränkning (eht_vanlig): AI-stödet läser svaret och frågar igen om något fortfarande saknas. #}
-<p id="kompl-svar-vanlig">Ditt svar är sparat i anmälan. AI-stödet läser det och hör av sig med en länk om något
-fortfarande saknas.</p>
+<p id="kompl-svar-vanlig">Ditt svar är sparat i anmälan. Saknas något fortfarande får du ett mejl med en länk.</p>
 {% elif nej %}
 <p>Elevhälsan vet nu att du inte har mer att lägga till. Tack för att du anmälde.</p>
 {% else %}

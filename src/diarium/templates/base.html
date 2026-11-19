@@ -126,7 +126,7 @@
     {% if user and not huvudman_anv %}
     {% set eht_chatt = eht_anv or (active or "").startswith("eht") %}
     <details class="chatt{% if eht_chatt %} chatt-eht{% endif %}" id="chatt">
-        <summary title="Fråga AI"><img class="chatt-ansikte" src="{{ statisk('ai-ansikte-eht.svg' if eht_chatt else 'ai-ansikte.svg') }}" alt="" width="40" height="40"><span>Fråga AI</span><span class="chatt-minimera" title="Minimera chatten" aria-hidden="true">{{ ikon("minimera") }}</span></summary>
+        {% set fraga_ai = "Fråga " ~ ai_knapp() %}<summary title="{{ fraga_ai }}"><img class="chatt-ansikte" src="{{ statisk('ai-ansikte-eht.svg' if eht_chatt else 'ai-ansikte.svg') }}" alt="" width="40" height="40"><span>{{ fraga_ai }}</span><span class="chatt-minimera" title="Minimera chatten" aria-hidden="true">{{ ikon("minimera") }}</span></summary>
         <div class="chatt-inre">
             {% if eht_chatt %}<p class="chatt-info">AI-stödet kan allt du kan i elevärendena: söka, läsa, matcha namn och skriva. Det frågar dig innan något ändras. Svaren kan vara fel: kontrollera dem. Samtalet sparas bara i din webbläsare tills du loggar ut.</p>
             {% else %}<p class="chatt-info">Svaren kommer från en AI och kan vara fel. Kontrollera alltid källan. Skriv inga namn eller personnummer. Samtalet sparas bara i din webbläsare tills du loggar ut. AI:n minns inget från tidigare inloggningar.</p>{% endif %}

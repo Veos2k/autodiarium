@@ -5,7 +5,9 @@ Flödet (L1–L11):
    (status UTKAST) och personen får ett mejl med en länk (L2). Utkastet gäller i 24 timmar.
 2. Personen bekräftar från länken. Varje fil blir en rad som väntar på AI-stödet (VANTAR_AI).
 3. AI-stödet bedömer om filen ska sparas i diariet (bedom, L4). SPARA: filen registreras som i Skapa → Filer och går in i
-   det vanliga flödet (REGISTRERAD, L5). SPARA_INTE eller OSAKER: registratorn bestämmer (BEDOMD, L6).
+   det vanliga flödet (REGISTRERAD, L5). SPARA_INTE eller OSAKER: registratorn bestämmer (BEDOMD, L6). Kan filen gälla
+   en elev (ai_elev, E4) registreras den aldrig av sig själv. OSAKER eller elev: assistenten frågar personen i ett
+   samtal (samtal.py, E5); svaret följer med filen, som bedöms igen.
 4. Registratorn diarieför ändå (diarifor) eller sparar inte (avvisa): då får personen ett mejl med skälet (L7).
 
 Filen ligger i raden (kolumnen data) tills den är bedömd, inte i filförrådet: en fil som inte sparas ska inte ligga
@@ -175,12 +177,18 @@ def system_text():
             "sparas (diarieföras) i diariet. Skolan följer den här lathunden för personalen:\n\n" + lathund_md() +
             "\nSvara SPARA för rött, SPARA_INTE för grönt och OSAKER för gult eller när filen inte går att läsa. Skälet: en "
             "eller två korta meningar på svenska till den som lämnade in, sakligt och vänligt, som förklarar varför. Skriv "
-            "inga namn, inga personnummer och inga uppgifter om hälsa ur filen i skälet.")
+            "inga namn, inga personnummer och inga uppgifter om hälsa ur filen i skälet. Sätt elev till true när filen "
+            "gäller en viss elevs hälsa, en kränkning av en elev eller oro för en elev; annars false. Fraga: när du svarar "
+            "OSAKER eller elev är true, en kort och vänlig fråga till den som lämnade in, om det du behöver veta. Annars "
+            "tom. Inga namn i frågan.")
 
 
 SCHEMA = {"type": "object", "properties": {
     "forslag": {"type": "string", "enum": list(FORSLAG)},
-    "skal": {"type": "string", "maxLength": 400}}, "required": ["forslag", "skal"]}
+    "skal": {"type": "string", "maxLength": 400},
+    # E4 och E5 (docs/plan/2026-11-19_en_sida_samtal_notiser.md): skyddsnätet och frågan i samtalet.
+    "elev": {"type": "boolean"},
+    "fraga": {"type": "string", "maxLength": 400}}, "required": ["forslag", "skal", "elev", "fraga"]}
 
 
 async def bedom(conn, iid, llm=None):
@@ -204,17 +212,26 @@ async def bedom(conn, iid, llm=None):
     if forslag not in FORSLAG:
         return False
     skal = " ".join(str(svar.get("skal") or "").split())[:400]
+    elev = svar.get("elev") is True
     with conn:
-        n = conn.execute("UPDATE inlamning SET status = 'BEDOMD', ai_forslag = ?, ai_skal = ?, ai_at = ? "
-                         "WHERE id = ? AND status = 'VANTAR_AI'",
-                         (forslag, skal, _nu().isoformat(timespec="seconds"), iid)).rowcount
+        # E4: en fil som kan gälla en elev är det också efter en ny bedömning (MAX).
+        n = conn.execute("UPDATE inlamning SET status = 'BEDOMD', ai_forslag = ?, ai_skal = ?, ai_at = ?, "
+                         "ai_elev = MAX(ai_elev, ?) WHERE id = ? AND status = 'VANTAR_AI'",
+                         (forslag, skal, _nu().isoformat(timespec="seconds"), int(elev), iid)).rowcount
         if n:
-            logg(conn, "AI", "UPDATE", "inlamning", iid, efter=json.dumps({"ai_forslag": forslag}), orsak=skal,
+            logg(conn, "AI", "UPDATE", "inlamning", iid, efter=json.dumps({"ai_forslag": forslag, "elev": elev}), orsak=skal,
                  kanal="inlamning", aktor_id="AI")
-    if n and forslag == "SPARA":
+    if not n:
+        return False
+    elev = bool(conn.execute("SELECT ai_elev FROM inlamning WHERE id = ?", (iid,)).fetchone()[0])
+    if forslag == "SPARA" and not elev:
         from .store import get_store
         diarifor(conn, get_store(), iid, ("AI", "AI"))
-    return bool(n)
+    elif (elev or forslag == "OSAKER") and not rad["samtal_id"]:
+        # E5: assistenten frågar personen i ett samtal (ett mejl per inlämning). Registratorn kan bestämma ändå.
+        from . import samtal
+        samtal.fragor_om_fil(conn, iid, svar.get("fraga"), elev)
+    return True
 
 
 async def vantande(conn, llm=None, max_antal=5):
@@ -231,8 +248,8 @@ def att_besluta(conn):
     svarat på 15 minuter."""
     grans = (_nu() - timedelta(minutes=VANTA_PA_AI_MINUTER)).isoformat(timespec="seconds")
     return [dict(r) for r in conn.execute(
-        "SELECT id, status, epost, namn, vad, riktning, kanal, datum, filnamn, mime, storlek, inlamnad_at, ai_forslag, ai_skal "
-        "FROM inlamning WHERE status = 'BEDOMD' OR (status = 'VANTAR_AI' AND inlamnad_at <= ?) ORDER BY inlamnad_at, id",
+        "SELECT id, status, epost, namn, vad, riktning, kanal, datum, filnamn, mime, storlek, inlamnad_at, ai_forslag, ai_skal, "
+        "ai_elev, samtal_id FROM inlamning WHERE status = 'BEDOMD' OR (status = 'VANTAR_AI' AND inlamnad_at <= ?) ORDER BY inlamnad_at, id",
         (grans,))]
 
 
@@ -283,6 +300,25 @@ def diarifor(conn, store, iid, aktor):
     return hid or fanns, not hid
 
 
+KVITTO_AMNE = "Kvitto: det du lämnade in har kommit"
+
+
+def kvitto(conn, ids):
+    """E9 (docs/plan/2026-11-19_en_sida_samtal_notiser.md): ett fast kvitto när filerna har kommit in. Ingen AI, inga
+    filer i mejlet. Returnerar felet från e-postservern eller None."""
+    from .eht import _mejla
+    rader = conn.execute(f"SELECT epost, filnamn, inlamnad_at FROM inlamning WHERE id IN ({','.join('?' * len(ids))}) "
+                         "ORDER BY id", ids).fetchall()
+    if not rader:
+        return "inget"
+    namn = "\n".join(f"- {r['filnamn']}" for r in rader)
+    tid = str(rader[0]["inlamnad_at"] or "")[:16].replace("T", " kl. ")
+    text = (f"Hej!\n\nSkolan har tagit emot {'filen' if len(rader) == 1 else f'{len(rader)} filer'} som du lämnade in "
+            f"{tid}:\n\n{namn}\n\nRegistratorn ser till att det som ska sparas kommer in i diariet. Behöver skolan veta "
+            "mer får du ett mejl med en länk. Sparas en fil inte får du ett mejl med skälet.\n\nSvara inte på det här mejlet.")
+    return _mejla(rader[0]["epost"], KVITTO_AMNE, text, "Lämna in")
+
+
 def avvisa(conn, iid, skal, user):
     """Filen sparas inte i diariet (L7): personen får ett mejl med skälet, filen och texten tas bort. Returnerar
     (felet från e-postservern eller None, mejlets text)."""
@@ -328,4 +364,6 @@ def rensa(conn):
                          (nu.isoformat(timespec="seconds"),)).rowcount
         n += conn.execute("DELETE FROM inlamning WHERE status IN ('REGISTRERAD', 'AVVISAD', 'FANNS') AND beslut_at < ?",
                           ((nu - timedelta(days=SPARAS_DAGAR)).isoformat(timespec="seconds"),)).rowcount
+    from . import samtal
+    samtal.rensa(conn, SPARAS_DAGAR)
     return n

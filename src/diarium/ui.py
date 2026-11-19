@@ -299,7 +299,8 @@ KODER.update(BEGARAN_TYPER)
 jinja_env.globals["arende_typer"] = ARENDE_TYPER
 # Två sorters klagomål och vad de gäller (K7–K11, docs/plan/2026-11-16_styrelsens_sidor.md).
 from .service import KLAGOMAL_TYPER, OMRADEN, huvudman_ord  # noqa: E402
-from . import inlamning as _inlamning  # noqa: E402
+from . import inlamning as _inlamning
+from . import assistent as _assistent  # noqa: E402
 jinja_env.globals["klagomal_typer"] = KLAGOMAL_TYPER
 jinja_env.globals["klagomal_omraden"] = OMRADEN
 
@@ -921,6 +922,7 @@ def svc_mal_dagar(conn):
     return mal_dagar(conn)
 jinja_env.filters["dag"] = lambda v: (datum_filter(v) or "").split(" ")[0]
 jinja_env.filters["markdown"] = render_markdown
+jinja_env.globals["ai_knapp"] = lambda: _assistent.knapp()  # "AI" eller "Alba (AI)" (E6)
 def lagrum_lank_filter(s):
     """Jinja filter: lagrum -> wiki länk eller tom sträng."""
     lank = lagrum_lank(s)
@@ -3328,12 +3330,16 @@ def register_ui_routes(app):
             with open(os.path.join(CONTENT_DIR, "teman.json"), encoding="utf-8") as fh:
                 teman = json.load(fh)
             # Hämta användarens spara val
-            row = conn.execute("SELECT tema, rorelse, datumformat, epost, epost_ny, epost_paminn, "
+            row = conn.execute("SELECT tema, rorelse, datumformat, epost, epost_ny, epost_paminn, epost_valt, epost_sorter, "
                                "losen_hash IS NOT NULL AS har_losen FROM anvandare WHERE id = ?",
                                (user["id"],)).fetchone()
             from . import epost as _epost
-            notiser = {"ny": bool(row["epost_ny"]), "paminn": bool(row["epost_paminn"]), "adress": row["epost"] or "",
-                       "server": _epost.installd(), "visas": user["roll"] != "REVISOR"}
+            from . import epostnotis as _en
+            valda = _en.valda_sorter({**user, "epost_sorter": row["epost_sorter"]})
+            # E7: mejlen om nya saker är på för den som inte själv har valt.
+            notiser = {"ny": bool(row["epost_ny"]) or not row["epost_valt"], "paminn": bool(row["epost_paminn"]),
+                       "adress": row["epost"] or "", "server": _epost.installd(), "visas": user["roll"] != "REVISOR",
+                       "sorter": [(k, _en.SORTER[k], k in valda) for k in _en.sorter_for_roll(user["roll"], user.get("sysadmin"))]}
             valt_tema = row["tema"] or ""
             vald_rorelse = row["rorelse"] or ""
             valt_datumformat = row["datumformat"] or df.STANDARD
@@ -3346,7 +3352,7 @@ def register_ui_routes(app):
             "valt_tema": valt_tema,
             "vald_rorelse": vald_rorelse,
             "tur_roll": tur.ROLL_NAMN[tur.roll_for(user)],
-            "notiser": notiser,
+            "notiser": notiser, "ai_visning": _assistent.visning(),
             "valt_datumformat": valt_datumformat,
             "datumformater": df.FORMAT,
             "har_losen": bool(row["har_losen"]),
@@ -4491,7 +4497,8 @@ def register_ui_routes(app):
                  "pa": bool(_bn), "slut": _bn[-4:] if len(_bn) >= 12 else ""}
 
         html = render_template("installningar.html", {
-            "brave": brave,
+            "brave": brave, "ai_namn": settings.get("ai_namn") or "",
+            "ai_visning": f"{settings['ai_namn']} (AI)" if settings.get("ai_namn") else "AI-assistenten",
             "active": "installningar",
             "epost": epost_visning,
             "epost_env": epost_env,

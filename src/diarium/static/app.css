@@ -3289,6 +3289,27 @@ dl.kompakt-fakta dd small { font-weight: 400; color: var(--muted); }
 .lathund-text h2 { font-size: 1.05rem; margin: 1.2rem 0 .3rem; }
 .lathund-text ul, .lathund-text ol { margin-top: .2rem; }
 .li-dolj:has(#skapa-filer:invalid) .efter-filer { display: none; }
+/* E1: valet först på Lämna in. Två stora rutor, en per väg. */
+.li-val { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; margin: 1rem 0 .5rem; }
+.li-val-ruta { display: grid; grid-template-columns: auto 1fr; column-gap: .9rem; row-gap: .2rem; align-items: start;
+  padding: 1.1rem; border: 1px solid var(--border); border-radius: var(--radie); color: var(--text); text-decoration: none;
+  background: var(--surface); }
+.li-val-ruta .del-ikon { grid-row: span 2; }
+.li-val-ruta strong { font-size: 1.1rem; text-decoration: underline; text-underline-offset: .2em; }
+.li-val-ruta span:last-child { color: var(--muted); }
+.li-val-ruta:hover, .li-val-ruta:focus-visible { border-color: currentColor; background: var(--surface-2); }
+.anmal-byt { margin: 0 0 .75rem; }
+/* E5: samtalet med AI-assistenten (samtal.html). Samma bubblor som Fråga AI. */
+.samtal, .li-samtal { --ai-ansikte: url("/static/ai-ansikte.svg"); }
+.samtal-logg { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .75rem; }
+.samtal-logg > li { white-space: normal; }
+.samtal-text { white-space: pre-wrap; }
+.samtal-logg .chatt-svar { justify-self: start; max-width: 92%; }
+.samtal-vem { display: block; font-size: .85rem; font-weight: 600; color: var(--muted); white-space: normal; }
+.samtal-logg .samtal-skolan { padding-left: .75rem; border-left: 3px solid var(--border-strong); }
+.samtal-logg .samtal-skolan::before { display: none; }
+.samtal-form textarea { width: 100%; }
+.li-vad { white-space: pre-line; }
 .li-rad { border-top: 1px solid var(--border); padding-top: 1rem; margin-top: 1rem; }
 .li-rad h3 { margin: 0 0 .3rem; }
 .li-knappar { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; }

@@ -478,6 +478,24 @@ gröna snabbare. Gula och röda ska alltid granskas noga.</p>
 </details>
 
 {% if user.sysadmin %}
+{# AI-assistentens namn (E6, docs/plan/2026-11-19_en_sida_samtal_notiser.md). #}
+<details class="installning" id="ai-namn">
+<summary><span class="del-ikon">{{ ikon("penna") }}</span><h3>AI-assistentens namn</h3><span class="kort-om">{{ ai_visning }}</span></summary>
+<p>Namnet står i mejlen som AI-assistenten skickar, i samtalen med personalen och på knappen Fråga AI. Att det är en AI
+    står alltid efter namnet, till exempel "Alba (AI)". Utan namn heter den AI-assistenten.</p>
+<form data-autospara hx-post="/api/installningar/ai-namn" hx-trigger="change" hx-target="#sparat-ai-namn">
+    <span id="sparat-ai-namn" class="sparat" role="status" aria-live="polite"></span>
+    <div class="form-row">
+        <label for="ai_namn">Namn</label>
+        <input type="text" id="ai_namn" name="ai_namn" maxlength="30" autocomplete="off" value="{{ ai_namn }}" placeholder="Till exempel Alba"
+            aria-describedby="ai-namn-hjalp">
+        <small class="hjalp" id="ai-namn-hjalp">Namnet sparas när du lämnar rutan.</small>
+    </div>
+</form>
+</details>
+{% endif %}
+
+{% if user.sysadmin %}
 <details class="installning" id="brave">
 <summary><span class="del-ikon">{{ ikon("sok") }}</span><h3>Webbsökning</h3><span class="kort-om">Brave Search: {{ "på" if brave.pa else "av" }}</span></summary>
 <p>AI-stödet kan söka på webben med Brave Search, till exempel efter skolans öppettider när huvudmans uppgifter
