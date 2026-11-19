@@ -106,7 +106,11 @@ def test_revisor_skriver_inte_alla_rutter(env):
     skip_paths = {"/inlogg", "/utlogg", "/granskning/spara", "/granskning/export", "/oppet/begar",
                   "/api/konto/tema", "/api/konto/rorelse", "/api/konto/loggut-overallt", "/api/notiser/lasta",
                   "/glomt", "/aktivering/{varde}",  # öppna sidor för den utloggade (2026-10-12)
-                  "/api/tur/klar"}  # rundturen är klar: personens eget val, som tema (2026-10-23)
+                  "/api/tur/klar",  # rundturen är klar: personens eget val, som tema (2026-10-23)
+                  # Ändrat medvetet (2026-11-19, P4 i docs/plan/2026-11-19_porten.md): Byt e-postadress avslutar bara
+                  # webbläsarens egen session i porten, som /utlogg. Den ändrar inget annat; det prövas i
+                  # test_porten.py::test_byt_andrar_bara_den_egna_sessionen.
+                  "/lamna-in/byt"}
     icount = 0
     not_blocked = []
     for route in app.routes:

@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% block title %}{% if lage == "skickat" %}Bekräfta din e-postadress{% elif lage == "ogiltig" %}Länken gäller inte{% elif lage == "tack" %}Tack, filen har kommit in{% else %}Lämna in{% endif %} - Autodiarium{% endblock %}
-{% block heading %}{% if lage == "skickat" %}Nästan klart: bekräfta din e-postadress{% elif lage == "ogiltig" %}Länken gäller inte{% elif lage == "tack" %}Tack, {{ "filen har" if antal == 1 else "filerna har" }} kommit in{% elif lage == "bekrafta" %}Lämna in {{ "filen" if filer|length == 1 else "filerna" }}{% else %}Lämna in{% endif %}{% endblock %}
+{% block title %}{% if lage == "skickat" %}Kolla din e-post{% elif lage == "ogiltig" %}Länken gäller inte{% elif lage == "tack" %}Tack, filen har kommit in{% else %}Lämna in{% endif %} - Autodiarium{% endblock %}
+{% block heading %}{% if lage == "skickat" %}Kolla din e-post{% elif lage == "ogiltig" %}Länken gäller inte{% elif lage == "tack" %}Tack, {{ "filen har" if antal == 1 else "filerna har" }} kommit in{% elif lage == "bekrafta" %}Lämna in {{ "filen" if filer|length == 1 else "filerna" }}{% else %}Lämna in{% endif %}{% endblock %}
 {# Lämna in utan konto (inlamning.py, docs/plan/2026-11-19_lamna_in.md). Ett vanligt formulär: fungerar utan JavaScript.
    Lathunden är en utfällbar del och en PDF, så att den inte tar fokus (L9). En sida för allt som lämnas in (E1,
-   docs/plan/2026-11-19_en_sida_samtal_notiser.md): först väljer personen väg. Ingen text här nämner AI (E3). #}
+   docs/plan/2026-11-19_en_sida_samtal_notiser.md): först väljer personen väg. Ingen fast text här nämner AI (E3). Porten
+   först (P1–P5, docs/plan/2026-11-19_porten.md); hjälpen är tydligt en AI (P6, _li_fraga.html). #}
 {% from "_ikoner.html" import ikon %}
 {% macro fel_vid(namn) %}{% if falt == namn %}<p class="fel" id="fel-{{ namn }}" role="alert">{{ fel }}</p>{% endif %}{% endmacro %}
 {% macro kb(n) %}{% if n < 1000 %}under 1 kB{% else %}{{ (n / 1000) | round(0) | int }} kB{% endif %}{% endmacro %}
@@ -49,19 +50,38 @@
         <strong>Ett mejl, brev eller dokument</strong>
         <span>Det som ska sparas i skolans diarium, till exempel ett klagomål, ett beslut, ett avtal eller ett protokoll.</span></a>
 </nav>
+{% elif lage == "port" %}
+<p class="notis anmal-fara" role="note"><strong>Är någon i fara just nu? Ring 112.</strong></p>
+<h2 id="li-rubrik">Skriv din e-postadress</h2>
+<p class="ledtext">Sidan är för skolans personal. Du får en länk med e-post som öppnar sidan.</p>
+<form id="porten" method="post" action="/lamna-in/porten" class="porten-form" novalidate>
+    {% if fel %}<p class="fel" id="porten-fel" role="alert">{{ fel }}</p>{% endif %}
+    <div class="form-row"><label for="porten-epost">Din e-postadress på jobbet</label>
+        <input type="email" id="porten-epost" name="epost" required autocomplete="email" value="{{ epost or '' }}" placeholder="fornamn.efternamn@{{ doman }}"
+            aria-describedby="porten-om{% if fel %} porten-fel{% endif %}"{% if fel %} aria-invalid="true"{% endif %}>
+        <small class="hjalp" id="porten-om">Länken gäller i 30 minuter. Sedan är sidan öppen i den här webbläsaren i 12 timmar.</small></div>
+    <input type="hidden" name="val" value="{{ val or '' }}">
+    <div class="knapprad"><button type="submit" id="porten-skicka">{{ ikon("brev") }}Skicka länken</button></div>
+</form>
 {% elif lage == "skickat" %}
-<h2 id="li-rubrik">{% if demo_lank %}Öppna länken{% else %}Öppna länken i mejlet{% endif %}</h2>
+<div id="porten-skickat">
+<h2 id="li-rubrik">Öppna länken i mejlet</h2>
 {% if demo_lank %}
 {# Demon har ingen e-postserver (S6). I drift kommer länken bara med e-post. #}
 <p class="notis" role="note">Det här är en demo utan e-postserver. I drift kommer länken med e-post till
 <strong>{{ epost }}</strong>, så att skolan vet att adressen är din. Här står den på sidan i stället.</p>
-<p><a class="knapp" id="li-demo-lank" href="{{ demo_lank }}">Öppna länken</a></p>
+<p><a class="knapp" id="porten-demo-lank" href="{{ demo_lank }}">Öppna länken</a></p>
 {% else %}
-<p id="li-mejlat">Vi har skickat ett mejl till <strong>{{ epost }}</strong>. Öppna länken i mejlet inom {{ timmar }} timmar
-och klicka Lämna in. Hittar du inte mejlet, titta i skräpposten.</p>
+<p id="li-mejlat">Vi har skickat en länk till <strong>{{ epost }}</strong>. Den gäller i 30 minuter. Hittar du inte
+mejlet, titta i skräpposten.</p>
 {% endif %}
-<p>Skolan gör ingenting med filen förrän du har bekräftat. Bekräftar du inte tas den bort.</p>
-<p><a href="/lamna-in?val=fil">Skrev du fel adress? Börja om</a></p>
+<p><a href="/lamna-in">Skrev du fel adress? Börja om</a></p>
+</div>
+{% elif lage == "oppna" %}
+<h2 id="li-rubrik">Öppna sidan Lämna in</h2>
+<p>Sidan är sedan öppen i den här webbläsaren i 12 timmar. Använder du en dator som andra också använder, klicka
+Byt e-postadress på sidan när du är klar.</p>
+<form method="post" action="/lamna-in/oppna/{{ kod_url }}"><button type="submit" id="porten-oppna">Öppna Lämna in</button></form>
 {% elif lage == "ogiltig" %}
 <h2 id="li-rubrik">Länken är använd eller för gammal</h2>
 <p class="notis" id="li-ogiltig">Länken gäller i 24 timmar och går bara att använda en gång. Har du inte lämnat in filen
@@ -130,15 +150,14 @@ mejl med en länk. Sparas {{ "filen" if antal == 1 else "en fil" }} inte får du
     <div class="form-row"><label for="li-vad">Vad är det? *</label>
         <textarea id="li-vad" name="vad" rows="3" maxlength="{{ max_text }}" required placeholder="Till exempel: Mejl från en vårdnadshavare som klagar på betygssättningen i svenska."
             {% if falt == 'vad' %}aria-invalid="true" aria-describedby="fel-vad"{% endif %}>{{ v.vad or "" }}</textarea>{{ fel_vid("vad") }}</div>
-    <div class="form-row"><label for="li-epost">Din e-postadress på skolan *</label>
-        <small class="hjalp" id="li-epost-hjalp">Du får en länk för att bekräfta. Sparas en fil inte får du skälet hit.</small>
-        <input type="email" id="li-epost" name="epost" required autocomplete="email" value="{{ v.epost or '' }}" placeholder="fornamn.efternamn@{{ doman }}"
-            aria-describedby="li-epost-hjalp{% if falt == 'epost' %} fel-epost{% endif %}"{% if falt == 'epost' %} aria-invalid="true"{% endif %}>
-        {{ fel_vid("epost") }}</div>
+    <div class="form-row"><label for="li-epost">Din e-postadress</label>
+        <small class="hjalp" id="li-epost-hjalp">Bekräftad. Kvittot kommer hit, och skälet om en fil inte sparas.</small>
+        <input type="email" id="li-epost" name="epost" required readonly value="{{ porten.epost }}" aria-describedby="li-epost-hjalp"></div>
     <button type="submit" id="li-skicka">Lämna in filerna</button>
     </div>
 </form>
 {% endif %}
 </section>
 {% if lage in ("form", "tack", "val") %}{{ lathund_del(oppen=oppen_lathund) }}{% endif %}
+{% if porten and lage in ("form", "tack", "val") %}{% include "_li_fraga.html" %}{% include "_li_porten.html" %}{% endif %}
 {% endblock %}

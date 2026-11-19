@@ -25,7 +25,7 @@ from bs4 import BeautifulSoup
 sys.path.insert(0, os.path.dirname(__file__))
 from test_elevarende_p0 import cid, env, logga_in, rader  # noqa: E402,F401
 from test_eht_anmal import ANMALAN, falsk_ai  # noqa: E402
-from anmal_hjalp import falsk_post, skicka_anmalan  # noqa: E402
+from anmal_hjalp import falsk_post, porten, skicka_anmalan  # noqa: E402
 
 UPPHORT = "Ja, det har upphört"
 ENSTAKA = {**ANMALAN, "allvar": "ENSTAKA", "lost": UPPHORT}
@@ -36,6 +36,21 @@ def mejl(monkeypatch):
     from diarium import eht
     eht._ANMAL_SENASTE.clear()
     return falsk_post(monkeypatch)
+
+
+@pytest.fixture(autouse=True)
+def _genom_porten(request):
+    """Ändrat medvetet (2026-11-19, P1 och P5 i docs/plan/2026-11-19_porten.md): anmälan finns bakom porten. Varje test
+    med en klient går först igenom porten med anmälarens adress, över HTTP. Porten själv prövas i test_porten.py."""
+    if "env" in request.fixturenames:
+        porten(request.getfixturevalue("env")[0], ANMALAN["epost"])
+
+
+def _till_sidan(client, data=ANMALAN):
+    """Formuläret leder direkt till sidan där anmälaren skickar (P5): porten har redan bekräftat adressen."""
+    r = client.post("/anmal", data=data, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].startswith("/anmal/bekrafta/"), r.text[:300]
+    return r.headers["location"]
 
 
 def _lank(mejl, amne=None):
@@ -60,16 +75,12 @@ def test_anmalan_blir_en_handling_forst_fran_lanken_i_mejlet(env, mejl):
     anmälan skapas när anmälaren skickar därifrån, som den är eller ändrad. Utkastet är arbetsmaterial."""
     client, db = env
     fore = rader(db, "SELECT COUNT(*) FROM handling")
-    r = client.post("/anmal", data=ANMALAN)
-    assert r.status_code == 200
-    s = BeautifulSoup(r.text, "html.parser")
-    assert s.find(id="anmal-verifiera") and "ola.idrott@skola.se" in s.find(id="anmal-verifiera").get_text()
-    assert not s.find(id="anmal-nr"), "inget ärende än"
+    # Ändrat medvetet (2026-11-19, P5 i docs/plan/2026-11-19_porten.md): porten har bekräftat adressen med en länk i ett
+    # mejl. Därför kommer inget andra mejl: formuläret leder direkt till sidan där anmälaren kontrollerar och skickar.
+    # Utkastet är fortfarande arbetsmaterial, och anmälan blir en handling först därifrån.
+    lank = _till_sidan(client)
     assert rader(db, "SELECT COUNT(*) FROM handling") == fore and rader(db, "SELECT COUNT(*) FROM anmal_utkast") == 1
-    (till, amne, text), = mejl
-    assert till == "ola.idrott@skola.se" and amne == "Bekräfta din anmälan"
-    assert "Vera" not in text and "omklädningsrummet" not in text, "bara länken i mejlet"
-    lank = _lank(mejl)
+    assert not mejl, "inget mejl med en länk till"
     assert lank.rsplit("/", 1)[1] not in rader(db, "SELECT token_hash FROM anmal_utkast"), "bara kodens hash sparas"
     # Länken: formuläret ifyllt, adressen verifierad och inte ändringsbar.
     r = client.get(lank)
@@ -98,8 +109,7 @@ def test_utkastet_slutar_galla_efter_ett_dygn(env, mejl):
     from diarium import eht_utkast
     from diarium.db import connect
     client, db = env
-    client.post("/anmal", data=ANMALAN)
-    lank = _lank(mejl)
+    lank = _till_sidan(client)
     c = sqlite3.connect(db)
     with c:
         c.execute("UPDATE anmal_utkast SET giltig_till = '2000-01-01T00:00:00+01:00'")
@@ -127,13 +137,19 @@ def test_bara_adresser_pa_skolans_doman(env, mejl):
                        headers=cid(client)).status_code in (200, 204)
     s = BeautifulSoup(client.get("/installningar").text, "html.parser")
     assert s.find("input", id="eht_anmal_doman")["value"] == "birkaskolan.se"
-    client.cookies.clear()
-    assert "@birkaskolan.se" in BeautifulSoup(client.get("/anmal").text, "html.parser").find(id="anmal-epost-hjalp").get_text()
+    # Ändrat medvetet (2026-11-19, P2 och P5 i docs/plan/2026-11-19_porten.md): domänen prövas i porten, innan någon
+    # länk skickas. En session med en adress som inte längre gäller räcker inte heller.
     r = client.post("/anmal", data=ANMALAN)
     assert r.status_code == 400 and BeautifulSoup(r.text, "html.parser").find(id="fel-epost")
+    client.cookies.clear()
+    s = BeautifulSoup(client.get("/anmal").text, "html.parser")
+    assert "@birkaskolan.se" in s.find(id="porten-epost")["placeholder"]
+    for fel in (ANMALAN["epost"], "ola@birkaskolan.se.example.com"):
+        r = client.post("/lamna-in/porten", data={"epost": fel, "val": "elev"})
+        assert r.status_code == 400 and BeautifulSoup(r.text, "html.parser").find(id="porten-fel"), fel
     assert not mejl
-    assert client.post("/anmal", data={**ANMALAN, "epost": "ola.idrott@BIRKASKOLAN.se"}).status_code == 200
-    assert client.post("/anmal", data={**ANMALAN, "epost": "ola@birkaskolan.se.example.com"}).status_code == 400
+    porten(client, "ola.idrott@BIRKASKOLAN.se")
+    assert _till_sidan(client)
 
 
 def test_anmalaren_valjer_elever_och_personal_med_lanken(env, mejl, monkeypatch):
@@ -141,8 +157,7 @@ def test_anmalaren_valjer_elever_och_personal_med_lanken(env, mejl, monkeypatch)
     client, db = env
     falsk_ai(monkeypatch)
     assert client.get("/anmal/bekrafta/" + "x" * 43 + "/personer?q=Vera").status_code == 404, "utan länk: ingen sökning"
-    client.post("/anmal", data=ANMALAN)
-    lank = _lank(mejl)
+    lank = _till_sidan(client)
     knappar = [b.get_text(strip=True) for b in BeautifulSoup(client.get(lank).text, "html.parser").select("[data-klassknapp]")]
     assert knappar[:3] == ["Förskola Ekorren", "Förskola Igelkotten", "FA"] and knappar[-1] == "9A", "förskolan först"
     s = BeautifulSoup(client.get(lank + "/personer?q=vera").text, "html.parser")
@@ -335,6 +350,7 @@ def test_planen_mot_krankande_behandling(env):
                   ("# Plan mot kränkande behandling\n\n## Vårt arbete\n\nVi främjar trygghet.\n", nu.isoformat(timespec="seconds")))
     c.close()
     client.cookies.clear()
+    porten(client, ANMALAN["epost"])  # Ändrat medvetet (2026-11-19, P1): anmälan finns bakom porten.
     r = client.get("/plan-mot-krankande-behandling")
     s = BeautifulSoup(r.text, "html.parser")
     assert r.status_code == 200 and s.select_one(".plan-text h2").get_text() == "Vårt arbete"

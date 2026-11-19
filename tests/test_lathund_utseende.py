@@ -12,9 +12,12 @@ from bs4 import BeautifulSoup
 
 sys.path.insert(0, os.path.dirname(__file__))
 from test_ui_flows import env  # noqa: E402,F401
+from anmal_hjalp import porten  # noqa: E402
 
 
 def _lathund(client, url="/lamna-in?val=fil"):
+    # Ändrat medvetet (2026-11-19, P1 i docs/plan/2026-11-19_porten.md): sidan visas bakom porten.
+    porten(client)
     r = client.get(url)
     assert r.status_code == 200, r.status_code
     lat = BeautifulSoup(r.text, "html.parser").select_one("details#lathund")

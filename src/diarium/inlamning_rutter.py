@@ -27,16 +27,20 @@ async def bedom_alla(ids):
 
 def registrera_rutter(app):
     from . import inlamning as li
+    from . import porten as pt
     from .api import MAX_FIL, get_db, kvitto, require_role
     from .store import get_store
     from .service import pdf_fran_markdown, stockholm_now
     from .skapa import KANALER_IN
     from .ui import render_template
 
-    def _sida(conn, lage="form", status=200, background=None, **ctx):
+    def _sida(conn, lage="form", status=200, background=None, porten=None, **ctx):
         # Inget kvitto överst: sidan säger själv vad som har hänt (rubriken), och i demon kommer inget mejl.
+        # porten: sessionen bakom porten (P4); då syns hjälpen (P6) och adressen är låst (P5).
         from .eht import _anmal_doman, anmal_pa
-        html = render_template("lamna_in.html", {
+        if porten:
+            ctx["hjalp"] = pt.hjalp_ctx(conn, porten)
+        html = render_template("lamna_in.html", {"porten": porten,
             "active": None, "user": None, "lage": lage, "v": {}, "riktningar": li.RIKTNINGAR, "max_filer": li.MAX_FILER,
             "max_mb": MAX_FIL // 1_000_000, "max_text": li.MAX_TEXT, "doman": _anmal_doman(conn), "anmal": anmal_pa(conn),
             "lathund_pdf": li.LATHUND, "oppen_lathund": False, "lathund": li.lathund_delar(),
@@ -63,23 +67,135 @@ def registrera_rutter(app):
             if val == "elev" or (elev and not fil and val != "fil"):
                 if not elev:
                     raise HTTPException(404, "Anmälan på webben är inte påslagen. Kontakta skolan.")
-                return eht.ANMAL_SIDA[0](request, conn, byt=fil)
-            if val == "fil" or not elev:
+                vag = "elev"
+            elif val == "fil" or not elev:
                 _pa(conn)
-                return _sida(conn, oppen_lathund="lathund" in request.query_params, byt=elev)
-            return _sida(conn, lage="val")
+                vag = "fil"
+            else:
+                vag = "val"
+            # Porten först (P1, docs/plan/2026-11-19_porten.md). Vägen följer med länken.
+            s = pt.hitta(conn, request)
+            if not s:
+                return pt.sida(conn, val="lathund" if "lathund" in request.query_params else request.query_params.get("val", ""))
+            if vag == "elev":
+                return eht.ANMAL_SIDA[0](request, conn, byt=fil)
+            if vag == "fil":
+                return _sida(conn, oppen_lathund="lathund" in request.query_params, byt=elev, porten=s)
+            return _sida(conn, lage="val", porten=s)
+        finally:
+            conn.close()
+
+    @app.post("/lamna-in/porten")
+    async def lamna_in_porten(request: Request):
+        """Porten (P2, P3): adressen prövas och personen får en länk med e-post. Elevernas adresser får aldrig en länk."""
+        from . import eht, epost
+        form = await request.form()
+        conn = get_db()
+        try:
+            if not (li.pa(conn) or eht.anmal_pa(conn)):
+                raise HTTPException(404, "Sidan för att lämna in är inte påslagen. Kontakta registratorn.")
+            val = str(form.get("val") or "")
+            val = val if val in ("elev", "fil", "lathund") else ""
+            a, fel = pt.prova(conn, form.get("epost"))
+            if fel:
+                return pt.sida(conn, fel=fel, epost=a, val=val, status=400, falt="epost")
+            dator = request.client.host if request.client else "?"
+            if pt.for_manga(conn, a, dator):
+                return pt.sida(conn, fel="Du har bett om många länkar den senaste timmen. Titta efter den senaste länken i "
+                               "mejlen, eller försök igen om en timme.", epost=a, val=val, status=429, falt="epost")
+            # Demon har ingen e-postserver: länken står på sidan (S6). I drift kommer den bara med e-post.
+            demo = os.environ.get("DIARIUM_DEMO") == "1" and not epost.installd()
+            mejlfel, kod = pt.skicka_lank(conn, a, dator, val=val, mejla=not demo)
+            if mejlfel:
+                return pt.sida(conn, fel="Mejlet med länken kunde inte skickas. Försök igen om en stund.", epost=a, val=val,
+                               status=503)
+            return pt.sida(conn, "skickat", epost=a, demo_lank=f"/lamna-in/oppna/{kod}" if demo else None)
+        finally:
+            conn.close()
+
+    _GAMMAL = "Länken gäller inte längre. Skriv din e-postadress, så får du en ny."
+
+    @app.get("/lamna-in/oppna/{kod}")
+    async def lamna_in_oppna_sida(request: Request, kod: str):
+        """Länken i mejlet visar bara knappen (P3): program som läser länkar i mejl ska inte förbruka den."""
+        conn = get_db()
+        try:
+            if not pt.lank(conn, kod):
+                return pt.sida(conn, fel=_GAMMAL, status=404)
+            return pt.sida(conn, "oppna", kod_url=quote(kod, safe=""))
+        finally:
+            conn.close()
+
+    @app.post("/lamna-in/oppna/{kod}")
+    async def lamna_in_oppna(request: Request, kod: str):
+        """Knappen: länken förbrukas och sessionen börjar i webbläsaren (P4)."""
+        conn = get_db()
+        try:
+            res = pt.oppna(conn, kod)
+            if not res:
+                return pt.sida(conn, fel=_GAMMAL, status=404)
+        finally:
+            conn.close()
+        sess, val = res
+        dit = "/lamna-in" + {"elev": "?val=elev", "fil": "?val=fil", "lathund": "?lathund=1"}.get(val, "")
+        resp = Response(status_code=303, headers={"Location": dit, **_UTAN_SPAR, **kvitto(None)})
+        pt.satt_kaka(resp, sess)
+        return resp
+
+    @app.post("/lamna-in/byt")
+    async def lamna_in_byt(request: Request):
+        """Byt e-postadress: sessionen och hjälpens meddelanden tas bort (P4, P7)."""
+        conn = get_db()
+        try:
+            pt.avsluta(conn, request)
+        finally:
+            conn.close()
+        resp = Response(status_code=303, headers={"Location": "/lamna-in", **_UTAN_SPAR, **kvitto(None)})
+        resp.delete_cookie(pt.KAKA, path="/")
+        return resp
+
+    def _text(text, status, falt=None):
+        return Response(text, media_type="text/plain; charset=utf-8", status_code=status,
+                        headers={**_UTAN_SPAR, **kvitto(None), **({"X-Fel-Falt": falt} if falt else {})})
+
+    @app.post("/lamna-in/fraga")
+    async def lamna_in_fraga(request: Request):
+        """Hjälpen (P6, P7): personens fråga och assistentens svar. Rutan byts ut på plats; fel är en kort text som
+        sidans skript visar vid fältet."""
+        form = await request.form()
+        conn = get_db()
+        try:
+            s = pt.hitta(conn, request)
+            if not s:
+                if request.headers.get("HX-Request"):
+                    return _text("Sidan är stängd. Ladda om sidan och skriv din e-postadress igen.", 403)
+                return pt.sida(conn, status=403)
+            text = str(form.get("meddelande") or "").strip()
+            if not text:
+                return _text("Skriv en fråga.", 400, "meddelande")
+            if len(text) > pt.MAX_TEXT:
+                return _text(f"Skriv högst {pt.MAX_TEXT} tecken.", 400, "meddelande")
+            if pt.for_manga_fragor(conn, s["id"]):
+                return _text("Du har ställt många frågor. Fråga registratorn, eller försök igen om en timme.", 429)
+            await pt.fraga(conn, s, text)
+            html = render_template("_li_fraga.html", {"hjalp": pt.hjalp_ctx(conn, s)})
+            return Response(html, media_type="text/html",
+                            headers={**_UTAN_SPAR, **kvitto(None), "X-Ingen-Omladdning": "1"})
         finally:
             conn.close()
 
     @app.post("/lamna-in")
     async def lamna_in_skicka(request: Request):
-        """Första steget: filerna sparas som ett utkast och personen får en länk för att bekräfta sin e-post (L2)."""
-        from . import epost
+        """Första steget: filerna sparas som ett utkast. Bakom porten är adressen redan bekräftad (P5): personen kommer
+        direkt till sidan där hen kontrollerar och lämnar in, utan ett mejl till (förut L2)."""
         from .eht import anmal_doman_krav
         form = await request.form()
         conn = get_db()
         try:
             _pa(conn)
+            s = pt.hitta(conn, request)
+            if not s:
+                return pt.sida(conn, val="fil", status=403)
             filer, total = [], 0
             for f in form.getlist("filer"):
                 if not hasattr(f, "read") or not (f.filename or "").strip():
@@ -94,25 +210,20 @@ def registrera_rutter(app):
                     fel = (f"Filen {f.filename} är för stor. Största storlek är {MAX_FIL // 1_000_000} MB."
                            if len(data) > MAX_FIL else
                            f"Filerna är för stora tillsammans. Lämna in högst {li.MAX_TOTAL // 1_000_000} MB åt gången.")
-                    return _sida(conn, v=v, fel=fel, falt="filer", status=413)
+                    return _sida(conn, v=v, fel=fel, falt="filer", status=413, porten=s)
                 filer.append((f.filename.strip()[:200], data, f.content_type))
-            v, fel, falt = li.las(form, filer, doman=anmal_doman_krav(conn))
+            v, fel, falt = li.las(form, filer, doman=anmal_doman_krav(conn), epost=s["epost"])
             ip = request.client.host if request.client else "?"
             t = time.time()
             senaste = [x for x in _SENASTE.get(ip, []) if t - x < 3600]
             if not fel and len(senaste) >= PER_TIMME:
                 fel, falt = "Du har lämnat in många gånger på kort tid. Försök igen om en timme, eller fråga registratorn.", None
             if fel:
-                return _sida(conn, v=v, fel=fel, falt=falt, status=400)
+                return _sida(conn, v=v, fel=fel, falt=falt, status=400, porten=s)
             _SENASTE[ip] = senaste + [t]
-            # Demon har ingen e-postserver: länken visas på sidan i stället (S6). I drift kommer den bara med e-post.
-            demo = os.environ.get("DIARIUM_DEMO") == "1" and not epost.installd()
-            mejlfel, token = li.skapa_utkast(conn, v, filer, mejla=not demo)
-            if mejlfel:
-                return _sida(conn, v=v, fel="Mejlet med länken kunde inte skickas. Försök igen om en stund, eller fråga "
-                             "registratorn.", status=503)
-            return _sida(conn, "skickat", epost=v["epost"], timmar=li.GILTIG_TIMMAR,
-                         demo_lank=f"/lamna-in/bekrafta/{token}" if demo else None)
+            mejlfel, token = li.skapa_utkast(conn, v, filer, mejla=False)
+            return Response(status_code=303, headers={"Location": f"/lamna-in/bekrafta/{quote(token, safe='')}",
+                                                      **_UTAN_SPAR, **kvitto(None)})
         finally:
             conn.close()
 

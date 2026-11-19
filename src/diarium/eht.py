@@ -1814,7 +1814,8 @@ def register(app):
         """Formuläret. utkast och token: anmälaren har verifierat sin e-post (eht_utkast), och kan välja personer.
         byt: länken tillbaka till valet på /lamna-in syns (E1, docs/plan/2026-11-19_en_sida_samtal_notiser.md); None:
         när sidan Lämna in också tar emot filer."""
-        from . import eht_utkast, inlamning
+        from . import eht_utkast, inlamning, porten
+        s_porten = None if utkast else porten.hitta(conn, request)  # P5, P6: låst adress och hjälpen
         if byt is None:
             byt = inlamning.pa(conn)
         from . import styrdokument
@@ -1827,6 +1828,7 @@ def register(app):
             "active": "anmal", "user": None, "v": v or {}, "fel": fel, "falt": falt,
             "anmal_hur": ANMAL_HUR, "anmal_lost": ANMAL_LOST, "upphort": UPPHORT, "doman": _anmal_doman(conn),
             "anmal_allvar": ANMAL_ALLVAR, "utkast": utkast, "token_url": token, "valda": valda_rader, "byt": byt,
+            "porten": s_porten, "hjalp": porten.hjalp_ctx(conn, s_porten) if s_porten else None,
             "max_filer": ANMAL_MAX_FILER,
             "filer": (eht_utkast.filer(conn, utkast["id"]) if utkast else []),
             "plan": styrdokument.plan_lage(conn),
@@ -1868,7 +1870,12 @@ def register(app):
         try:
             if not anmal_pa(conn):
                 raise HTTPException(404, "Anmälan på webben är inte påslagen. Kontakta skolan.")
-            v, fel, falt = anmal_las(form, doman=anmal_doman_krav(conn))
+            # Porten först (P1, P5, docs/plan/2026-11-19_porten.md): adressen är redan bekräftad.
+            from . import porten
+            s = porten.hitta(conn, request)
+            if not s:
+                return porten.sida(conn, val="elev", status=403)
+            v, fel, falt = anmal_las(form, doman=anmal_doman_krav(conn), epost=s["epost"])
             # Filer i elevvägen (E2): skärmbilder, mejl som PDF. Samma största storlek som Lämna in.
             from .api import MAX_FIL
             filer = []
@@ -1891,18 +1898,16 @@ def register(app):
             if fel:
                 return _anmal_sida(request, conn, v, fel, falt, 400)
             _ANMAL_SENASTE[ip] = senaste + [t]
-            # Demon har ingen e-postserver: länken visas på sidan i stället (S6, docs/plan/2026-11-13_sex_beslut.md).
-            # I drift ändras inget: utan e-post går anmälan inte att skicka.
-            from . import epost
-            demo = os.environ.get("DIARIUM_DEMO") == "1" and not epost.installd()
-            mejlfel, token = eht_utkast.skapa(conn, v, mejla=not demo, filer=filer)
-            if mejlfel:
-                return _anmal_sida(request, conn, v, "Mejlet med länken kunde inte skickas. Försök igen om en stund, eller "
-                                   "kontakta elevhälsan direkt.", None, 503)
+            # Bakom porten behövs inget mejl med en länk (P5): anmälaren kommer direkt till sidan där hen väljer vilka
+            # det gäller och skickar (användaren 2026-11-01).
+            _mejlfel, token = eht_utkast.skapa(conn, v, mejla=False, filer=filer)
         finally:
             conn.close()
-        return _anmal_klar({"verifiera": True, "epost": v["epost"], "timmar": eht_utkast.GILTIG_TIMMAR,
-                            "demo_lank": f"/anmal/bekrafta/{token}" if demo else None})
+        from .api import kvitto
+        from urllib.parse import quote
+        return Response(status_code=303, headers={"Location": f"/anmal/bekrafta/{quote(token, safe='')}", **_UTAN_SPAR,
+                                                  **kvitto(None)})
+
 
     @app.get("/anmal/bekrafta/{token}")
     async def anmal_bekrafta_sida(request: Request, token: str):

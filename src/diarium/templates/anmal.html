@@ -127,16 +127,17 @@ och du behöver inte logga in.</p>
     </div>
     {% else %}
     <div class="stegvis-steg" data-steg="epost">
-    <div class="form-row anmal-epost"><label for="anmal-epost" class="stegvis-rubrik" tabindex="-1">Din e-postadress på jobbet *</label>
-        <p class="hjalp" id="anmal-epost-hjalp">Till exempel fornamn.efternamn@{{ doman }}. Du får ett mejl med en länk. Öppna den, välj vilka det gäller och skicka anmälan.</p>
-        <input type="email" id="anmal-epost" name="epost" value="{{ v.epost or "" }}" maxlength="200" autocomplete="email" required
-            aria-describedby="anmal-epost-hjalp{% if falt == 'epost' %} fel-epost{% endif %}"{% if falt == 'epost' %} aria-invalid="true"{% endif %}>{{ fel_vid("epost") }}</div>
+    <div class="form-row anmal-epost"><label for="anmal-epost" class="stegvis-rubrik" tabindex="-1">Din e-postadress</label>
+        <p class="hjalp" id="anmal-epost-hjalp">Bekräftad. Kvittot kommer hit. Sedan väljer du vilka det gäller och skickar anmälan.</p>
+        <input type="email" id="anmal-epost" name="epost" value="{{ porten.epost if porten else (v.epost or '') }}" maxlength="200" required readonly
+            aria-describedby="anmal-epost-hjalp">{{ fel_vid("epost") }}</div>
     <div class="knapprad stegvis-skicka"><button type="button" class="sekundar" data-steg-bak data-bara-js hidden>Tillbaka</button><button type="submit">Fortsätt</button></div>
-    <p class="ledtext anmal-efter">Skolan sparar ingenting förrän du har skickat anmälan från länken.</p>
+    <p class="ledtext anmal-efter">Skolan sparar ingenting förrän du har skickat anmälan.</p>
     </div>
     {% endif %}
 </form>
 {# Planen mot kränkande behandling (användaren 2026-11-01: "ska finnas tillgänglig vid anmälan"). #}
 <p class="anmal-plan" id="anmal-plan">{% if plan.kod in ("GALLER", "SASES_OVER") %}<a href="/plan-mot-krankande-behandling">Skolans plan mot kränkande behandling</a>{% else %}Skolans plan mot kränkande behandling finns inte i diariet än. Fråga rektorn.{% endif %}</p>
 </section>
+{% if porten %}{% include "_li_fraga.html" %}{% include "_li_porten.html" %}{% endif %}
 {% endblock %}

@@ -10,6 +10,7 @@ import pytest
 from bs4 import BeautifulSoup
 
 from test_ui_flows import env, logga_in  # noqa: F401
+from anmal_hjalp import porten
 
 TEXT = b"Hej! Jag vill klaga formellt pa hur betygen i svenska har satts i klass 9B. Med vanlig halsning, en vardnadshavare."
 
@@ -19,6 +20,15 @@ def _ny_dator():
     """Spärren (högst 10 per timme från samma dator) finns i minnet. Varje test börjar utan tidigare inlämningar."""
     from diarium import inlamning_rutter
     inlamning_rutter._SENASTE.clear()
+
+
+@pytest.fixture(autouse=True)
+def _genom_porten(request):
+    """Ändrat medvetet (2026-11-19, P1 och P5 i docs/plan/2026-11-19_porten.md): sidan och formuläret finns bakom porten.
+    Varje test med en klient går först igenom porten som a.b@skolan.se, över HTTP. Porten själv (adressen, domänen,
+    elevernas adresser, länken och sessionen) prövas i test_porten.py."""
+    if "env" in request.fixturenames:
+        porten(request.getfixturevalue("env")[0], "a.b@skolan.se")
 
 
 @pytest.fixture
@@ -45,14 +55,15 @@ def ai(monkeypatch, forslag, skal="Skälet."):
 
 def lamna_in(client, mejl, data=TEXT, namn="klagomal.txt", epost="lisa.larare@skolan.se", vad="Ett klagomål från en förälder",
              riktning="INKOMMEN", filer=None, **falt):
-    """Formuläret och länken i mejlet, som personen gör det. Returnerar svaret på bekräftelsen."""
+    """Porten, formuläret och sidan där personen kontrollerar och lämnar in, som personen gör det. Returnerar svaret på
+    bekräftelsen. Ändrat medvetet (2026-11-19, P5): förut kom länken i ett mejl; nu leder formuläret direkt dit."""
+    porten(client, epost)
+    antal = len(mejl)
     r = client.post("/lamna-in", data={"epost": epost, "vad": vad, "riktning": riktning, "kanal": "MEJL", **falt},
-                    files=filer or [("filer", (namn, data, "text/plain"))])
-    assert r.status_code == 200, r.text[:500]
-    assert "Öppna länken i mejlet" in r.text
-    till, amne, text = mejl[-1]
-    assert till == epost and amne == "Bekräfta att du lämnar in"
-    lank = re.search(r"/lamna-in/bekrafta/[\w-]+", text).group(0)
+                    files=filer or [("filer", (namn, data, "text/plain"))], follow_redirects=False)
+    assert r.status_code == 303, r.text[:500]
+    lank = r.headers["location"]
+    assert re.fullmatch(r"/lamna-in/bekrafta/[\w%-]+", lank) and len(mejl) == antal  # inget mejl med en länk
     s = BeautifulSoup(client.get(lank).text, "html.parser")
     assert (filer or [(0, (namn,))])[0][1][0] in s.select_one("#li-filer").get_text()
     assert epost in s.select_one("#li-verifierad").get_text()
@@ -74,7 +85,11 @@ def test_sidan_ar_oppen_och_har_lathunden(env):
     # och filerna har sin väg på ?val=fil.
     s = BeautifulSoup(client.get("/lamna-in").text, "html.parser")
     assert s.select_one('a#li-val-elev[href="/lamna-in?val=elev"]') and s.select_one('a#li-val-fil[href="/lamna-in?val=fil"]')
-    assert "AI" not in s.select_one("main").get_text(), "ingen text för den som lämnar in nämner AI (E3)"
+    # Ändrat medvetet (2026-11-19, P6 i docs/plan/2026-11-19_porten.md): hjälpen på sidan är tydligt en AI (AI-förordningen
+    # art. 50.1), som användaren bad om. All annan text nämner inte AI (E3).
+    hjalpen = s.select_one("main details#li-fraga").extract()
+    assert "AI" in hjalpen.select_one("summary").get_text()
+    assert "AI" not in s.select_one("main").get_text(), "ingen fast text för den som lämnar in nämner AI (E3)"
     r = client.get("/lamna-in?val=fil")
     assert r.status_code == 200
     s = BeautifulSoup(r.text, "html.parser")
@@ -103,9 +118,9 @@ def test_sidan_ar_oppen_och_har_lathunden(env):
 
 def test_e_post_kravs_och_ingenting_sparas_utan_den(env, mejl):
     client, db = env
-    for data, falt in (({"vad": "x", "riktning": "INKOMMEN", "kanal": "MEJL"}, "epost"),
-                       ({"epost": "inte-en-adress", "vad": "x", "riktning": "INKOMMEN", "kanal": "MEJL"}, "epost"),
-                       ({"epost": "a.b@skolan.se", "riktning": "INKOMMEN", "kanal": "MEJL"}, "vad"),
+    # Ändrat medvetet (2026-11-19, P5): adressen kommer från porten, inte från fältet. Felen för adressen (saknas,
+    # ogiltig, fel domän, en elevs) prövas i porten (test_porten.py); här de andra fälten.
+    for data, falt in (({"epost": "a.b@skolan.se", "riktning": "INKOMMEN", "kanal": "MEJL"}, "vad"),
                        ({"epost": "a.b@skolan.se", "vad": "x"}, "riktning"),
                        ({"epost": "a.b@skolan.se", "vad": "x", "riktning": "INKOMMEN"}, "kanal"),
                        ({"epost": "a.b@skolan.se", "vad": "x", "riktning": "INKOMMEN", "kanal": "MEJL",
@@ -234,9 +249,9 @@ def test_lanken_galler_en_gang_och_utkastet_tas_bort(env, mejl):
     from diarium import inlamning
     from diarium.db import connect
     client, db = env
-    client.post("/lamna-in", data={"epost": "a.b@skolan.se", "vad": "x", "riktning": "INKOMMEN", "kanal": "MEJL"},
-                files=[("filer", ("a.txt", TEXT, "text/plain"))])
-    lank = re.search(r"/lamna-in/bekrafta/[\w-]+", mejl[-1][2]).group(0)
+    # Ändrat medvetet (2026-11-19, P5): sidan där personen lämnar in kommer direkt efter formuläret, inte i ett mejl.
+    lank = client.post("/lamna-in", data={"epost": "a.b@skolan.se", "vad": "x", "riktning": "INKOMMEN", "kanal": "MEJL"},
+                       files=[("filer", ("a.txt", TEXT, "text/plain"))], follow_redirects=False).headers["location"]
     assert client.post(lank).status_code == 200
     assert client.post(lank).status_code == 404 and client.get(lank).status_code == 404
     assert client.get("/lamna-in/bekrafta/fel-kod").status_code == 404
@@ -266,9 +281,13 @@ def test_skolans_doman_och_avstangd_sida(env, mejl):
     c = sqlite3.connect(db)
     c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('eht_anmal_doman', 'skolan.se')")
     c.commit()
-    r = client.post("/lamna-in", data={"epost": "a.b@gmail.com", "vad": "x", "riktning": "INKOMMEN", "kanal": "MEJL"},
-                    files=[("filer", ("a.txt", TEXT, "text/plain"))])
+    # Ändrat medvetet (2026-11-19, P2, P5): domänen prövas i porten. En adress i formuläret räknas inte: den som
+    # porten bekräftade gäller.
+    r = client.post("/lamna-in/porten", data={"epost": "a.b@gmail.com"})
     assert r.status_code == 400 and "@skolan.se" in r.text
+    r = client.post("/lamna-in", data={"epost": "a.b@gmail.com", "vad": "x", "riktning": "INKOMMEN", "kanal": "MEJL"},
+                    files=[("filer", ("a.txt", TEXT, "text/plain"))], follow_redirects=False)
+    assert r.status_code == 303 and rader(db, "SELECT epost FROM inlamning") == [{"epost": "a.b@skolan.se"}]
     c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('lamna_in', 'av')")
     c.commit()
     c.close()

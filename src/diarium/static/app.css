@@ -3343,3 +3343,7 @@ dl.kompakt-fakta dd small { font-weight: 400; color: var(--muted); }
 .li-text pre { white-space: pre-wrap; max-height: 16rem; overflow: auto; }
 .li-avvisa button { justify-self: start; }
 .li-text { margin-block: .6rem 1rem; }
+
+/* Hjälpen på Lämna in (P6, docs/plan/2026-11-19_porten.md): "skriver …" syns bara medan frågan skickas. */
+.li-fraga-vantar { display: none; color: var(--muted); }
+.li-fraga-form.htmx-request .li-fraga-vantar { display: inline; }

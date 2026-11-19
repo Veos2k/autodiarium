@@ -548,7 +548,7 @@ vad det gäller, när, och hur långt skolan har kommit.</p>
     <div class="form-row">
         <label for="eht_anmal_doman">Anmälan till elevhälsan: bara e-postadresser på domänen</label>
         <input type="text" id="eht_anmal_doman" name="eht_anmal_doman" value="{{ skolregister.eht_anmal_doman }}" placeholder="birkaskolan.se" autocomplete="off">
-        <small>Personalen anmäler med sin e-postadress på jobbet och bekräftar den med en länk. Tomt: alla adresser godtas.</small>
+        <small>Gäller sidan Lämna in. Personalen skriver sin e-postadress på jobbet och öppnar sidan med en länk i ett mejl. Elevernas adresser (med elev@) får aldrig en länk. Tomt: alla andra adresser godtas.</small>
     </div>
 </form>
 <p id="huvudman-konton">{% set hk = anvandare | selectattr("roll", "equalto", "HUVUDMAN") | selectattr("aktiv") | list %}{% if hk %}Huvudmans konton: {{ hk | map(attribute="namn") | join(", ") }}.{% else %}Huvudman har inget konto än.{% endif %}</p>

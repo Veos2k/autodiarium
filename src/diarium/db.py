@@ -641,6 +641,32 @@ CREATE INDEX IF NOT EXISTS idx_inlamning_token ON inlamning(token_hash);
 -- ANMALAN: en fråga om en anmälan (komplettering_id; länken är frågans, anmal_komplettering.token_hash). sort FIL:
 -- frågor om filer som lämnades in (inlamning.samtal_id; länkens kod som SHA-256 i token_hash). status: OPPET, KLART.
 -- svar: hur många meddelanden personen har skrivit (högst samtal.MAX_SVAR).
+-- Porten till Lämna in (P1–P7, docs/plan/2026-11-19_porten.md). En rad per länk: lank_hash tills länken används
+-- (30 minuter), sedan sess_hash för webbläsarens session (12 timmar). Bara hash av koderna. dator: början av ett hash av
+-- datorns adress, för gränsen för länkar i timmen. val: vägen personen var på väg till. Raderna tas bort när de går ut.
+CREATE TABLE IF NOT EXISTS porten (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    epost TEXT NOT NULL,
+    dator TEXT,
+    lank_hash TEXT,
+    lank_till TEXT,
+    sess_hash TEXT,
+    sess_till TEXT,
+    val TEXT,
+    skapad_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_porten_lank ON porten(lank_hash);
+CREATE INDEX IF NOT EXISTS idx_porten_sess ON porten(sess_hash);
+CREATE INDEX IF NOT EXISTS idx_porten_epost ON porten(epost, skapad_at);
+-- Hjälpen på Lämna in (P6, P7): personens frågor (namn som [namn]) och assistentens svar. Tas bort med sessionen.
+CREATE TABLE IF NOT EXISTS porten_rad (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    porten_id INTEGER NOT NULL,
+    fran TEXT NOT NULL CHECK (fran IN ('AI','PERSON')),
+    text TEXT NOT NULL,
+    skapad_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_porten_rad ON porten_rad(porten_id);
 CREATE TABLE IF NOT EXISTS samtal (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     sort TEXT NOT NULL CHECK (sort IN ('ANMALAN','FIL')),

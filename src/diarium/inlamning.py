@@ -52,11 +52,12 @@ def pa(conn):
     return installning(conn, "lamna_in") != "av"
 
 
-def las(form, filer, doman=""):
-    """Pröva formuläret. Returnerar (v, fel, falt). filer: [(namn, data, mime)]."""
+def las(form, filer, doman="", epost=None):
+    """Pröva formuläret. Returnerar (v, fel, falt). filer: [(namn, data, mime)]. epost: adressen som porten har
+    bekräftat (P5, docs/plan/2026-11-19_porten.md); den gäller, inte fältet i formuläret."""
     import re
     from .skapa import KANALER_IN
-    v = {"epost": " ".join(str(form.get("epost", "")).split()).lower(),
+    v = {"epost": " ".join(str(epost or form.get("epost", "")).split()).lower(),
          "vad": str(form.get("vad", "")).strip()[:MAX_TEXT + 1],
          "riktning": str(form.get("riktning", "")).strip(),
          "kanal": str(form.get("kanal", "")).strip(), "datum": str(form.get("datum", "")).strip()[:20]}
@@ -382,6 +383,7 @@ def rensa(conn):
                          (nu.isoformat(timespec="seconds"),)).rowcount
         n += conn.execute("DELETE FROM inlamning WHERE status IN ('REGISTRERAD', 'AVVISAD', 'FANNS') AND beslut_at < ?",
                           ((nu - timedelta(days=SPARAS_DAGAR)).isoformat(timespec="seconds"),)).rowcount
-    from . import samtal
+    from . import porten, samtal
     samtal.rensa(conn, SPARAS_DAGAR)
+    porten.rensa(conn)  # länkar och sessioner till porten som har gått ut, med hjälpens meddelanden (P4, P7)
     return n

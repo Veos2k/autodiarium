@@ -24,7 +24,7 @@ from bs4 import BeautifulSoup
 sys.path.insert(0, os.path.dirname(__file__))
 from test_elevarende_p0 import cid, env, logga_in, rader  # noqa: E402,F401
 from test_eht_anmal import ANMALAN, falsk_ai  # noqa: E402
-from anmal_hjalp import falsk_post  # noqa: E402
+from anmal_hjalp import bekrafta_lank, falsk_post  # noqa: E402
 
 KNUFF = {**ANMALAN, "allvar": "ALLVARLIG",
          "vad": "Två elever knuffade en elev i 7A mot ett skåp och kallade henne fula ord på rasten."}
@@ -57,8 +57,12 @@ def ai_med_delar(monkeypatch, delar=None, prompter=None, **kw):
     monkeypatch.setattr(agent, "ask_llm", ask_llm)
 
 
-def _lank(mejl):
-    return re.search(r"/anmal/bekrafta/[\w-]+", mejl[-1][2]).group(0)
+def _forsta(client, data):
+    """Porten och formuläret. Ändrat medvetet (2026-11-19, P5 i docs/plan/2026-11-19_porten.md): porten har bekräftat
+    adressen, så sidan där anmälaren väljer personerna kommer direkt, inte i ett mejl."""
+    r, lank = bekrafta_lank(client, data)
+    assert lank, r.text[:300]
+    return lank[1]
 
 
 def _tva_elever(db):
@@ -74,8 +78,7 @@ def _handelse(db, aid):
 
 
 def _skicka(client, db, mejl, data, valda):
-    client.post("/anmal", data=data)
-    lank = _lank(mejl)
+    lank = _forsta(client, data)
     r = client.post(lank, data={**data, "person_id": [str(i) for i in valda]})
     assert r.status_code == 200, r.text[:300]
     nr = BeautifulSoup(r.text, "html.parser").find(id="anmal-nr").get_text()
@@ -87,8 +90,7 @@ def test_anmalaren_valjer_bara_personerna(env, mejl, monkeypatch):
     client, db = env
     ai_med_delar(monkeypatch, None)
     (a, _), (b, _) = _tva_elever(db)
-    client.post("/anmal", data=KNUFF)
-    s = BeautifulSoup(client.get(_lank(mejl)).text, "html.parser")
+    s = BeautifulSoup(client.get(_forsta(client, KNUFF)).text, "html.parser")
     val = s.find(id="anmal-valda").find_parent(class_="anmal-personval")
     assert val and not s.select("input[type=radio][name^=del-]") and not s.select(".del-val, template#del-mall")
     assert "har för del" not in val.get_text()

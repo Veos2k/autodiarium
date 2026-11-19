@@ -569,7 +569,12 @@ KLART_API = [
     ("POST", r"/api/inlamningar/\d+/diarifor", "Klart. Filen är diarieförd."),
     ("POST", r"/api/inlamningar/\d+/avvisa", "Klart. Filen sparas inte i diariet."),
     ("POST", r"/lamna-in/bekrafta/[\w-]+", "Tack. Filen har kommit in."),
-    ("POST", r"/lamna-in", "Klart. Öppna länken i mejlet för att lämna in."),
+    # Porten och hjälpen (P1–P7, docs/plan/2026-11-19_porten.md). Sidorna säger själva vad som har hänt (kvitto(None)).
+    ("POST", r"/lamna-in/porten", "Klart. Öppna länken i mejlet."),
+    ("POST", r"/lamna-in/oppna/[\w-]+", "Sidan Lämna in är öppen."),
+    ("POST", r"/lamna-in/byt", "Klart. Skriv en ny e-postadress."),
+    ("POST", r"/lamna-in/fraga", "Frågan har kommit fram."),
+    ("POST", r"/lamna-in", "Klart. Kontrollera och lämna in."),
     ("POST", r"/api/skapa/anteckning", "Klart. Tjänsteanteckningen är sparad."),
     ("POST", r"/api/rattelser/\d+/godkann", "Klart. Rättelsen är godkänd och införd."),
     ("POST", r"/api/rattelser/\d+/avsla", "Klart. Rättelseförslaget är avslaget."),

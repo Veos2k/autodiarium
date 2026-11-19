@@ -11,8 +11,15 @@ from bs4 import BeautifulSoup
 
 sys.path.insert(0, os.path.dirname(__file__))
 from test_elevarende_p0 import cid, env, logga_in  # noqa: E402,F401
-from anmal_hjalp import falsk_post  # noqa: E402
+from anmal_hjalp import falsk_post, porten  # noqa: E402
 from test_eht_anmal import ANMALAN  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _genom_porten(env):
+    """Ändrat medvetet (2026-11-19, P1 och P5 i docs/plan/2026-11-19_porten.md): sidan finns bakom porten. Varje test går
+    först igenom porten med anmälarens adress, över HTTP. Porten själv prövas i test_porten.py."""
+    porten(env[0], ANMALAN["epost"])
 
 
 @pytest.fixture
@@ -30,8 +37,13 @@ def _satt(db, nyckel, varde):
 
 
 def _utan_ai(s):
+    # Ändrat medvetet (2026-11-19, P6): hjälpen på sidan är tydligt en AI, som användaren bad om. All annan text
+    # nämner inte AI (E3).
     main = s.select_one("main")
     assert main is not None
+    hjalpen = main.select_one("details#li-fraga")
+    if hjalpen:
+        assert "AI" in hjalpen.extract().select_one("summary").get_text()
     return "AI" not in main.get_text() and "AI-stöd" not in main.get_text()
 
 
@@ -65,10 +77,12 @@ def test_filer_i_elevvagen_blir_handlingar_i_arendet(env, mejl):
     from diarium import eht
     from diarium.eht_utkast import BEKRAFTA_AMNE
     r = client.post("/anmal", data=ANMALAN, files=[("filer", ("skarmbild_vera.png", b"\x89PNG fake", "image/png")),
-                                                    ("filer", ("mejl.txt", b"Ett mejl om det som hande.", "text/plain"))])
-    assert r.status_code == 200, r.text[:300]
-    till, amne, text = next(m for m in mejl if m[1] == BEKRAFTA_AMNE)
-    lank = re.search(r"/anmal/bekrafta/[\w-]+", text).group(0)
+                                                    ("filer", ("mejl.txt", b"Ett mejl om det som hande.", "text/plain"))],
+                    follow_redirects=False)
+    # Ändrat medvetet (2026-11-19, P5): porten har bekräftat adressen, så sidan där anmälaren skickar kommer direkt.
+    assert r.status_code == 303, r.text[:300]
+    assert not [m for m in mejl if m[1] == BEKRAFTA_AMNE]
+    lank = r.headers["location"]
     s = BeautifulSoup(client.get(lank).text, "html.parser")
     assert "skarmbild_vera.png" in s.select_one("#anmal-bifogat").get_text()
     assert not s.select_one("input[type=file]"), "filerna är redan sparade med utkastet"

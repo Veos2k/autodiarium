@@ -179,6 +179,12 @@ A file the reporter attached to a report on the pupil path of `/lamna-in` (E2, d
 
 All columns: `id`, `utkast_id`, `filnamn`, `mime`, `storlek`, `data`
 
+### `porten` and `porten_rad`
+
+The gate in front of `/lamna-in` (P1–P7, `porten.py`, docs/plan/2026-11-19_porten.md). One `porten` row per link: `lank_hash` (SHA-256 of the link code) until `lank_till` (30 minutes); when the button is used `lank_hash` is cleared and `sess_hash` (SHA-256 of the cookie `lamna_in`) is valid until `sess_till` (12 hours). `epost` is the confirmed address (lower case), `dator` the start of a hash of the client address (for the limit of 10 links an hour), `val` the path the person was going to. `porten_rad` holds the help chat: `fran` `PERSON` (names from the school register saved as [namn]) or `AI`. Rows are deleted when the person clicks *Byt e-postadress* and by `porten.rensa` when they expire.
+
+All columns: `porten`: `id`, `epost`, `dator`, `lank_hash`, `lank_till`, `sess_hash`, `sess_till`, `val`, `skapad_at`. `porten_rad`: `id`, `porten_id`, `fran`, `text`, `skapad_at`
+
 ### `samtal` and `samtal_rad`
 
 A chat with the AI assistant instead of a question form (E5, `samtal.py`). `sort` `ANMALAN`: a question about a report (`komplettering_id` = `anmal_komplettering.id`; the link is the question's). `sort` `FIL`: questions about files handed in (`inlamning.samtal_id`; `token_hash` is the SHA-256 of the link code). `status` `OPPET` or `KLART`; `svar` counts the person's messages (max 12); `giltig_till` 14 days. `samtal_rad.fran` is `AI`, `PERSON` or `SKOLAN`. When a report chat is done its messages become the document "Komplettering av anmälan" and the rows are deleted; file chats are deleted with the `inlamning` rows after 90 days.

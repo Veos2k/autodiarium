@@ -12,7 +12,7 @@ from bs4 import BeautifulSoup
 
 sys.path.insert(0, os.path.dirname(__file__))
 from test_elevarende_p0 import cid, env, id_for_roll, logga_in, rader  # noqa: E402,F401
-from anmal_hjalp import falsk_post, skicka_anmalan  # noqa: E402
+from anmal_hjalp import falsk_post, porten, skicka_anmalan  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -32,6 +32,14 @@ ANMALAN = {"epost": "ola.idrott@skola.se", "lost": "Vet inte", "uppfoljning": UP
                   "Jag pratade med dem direkt."}
 FORMULAR = {"datum": "2026-10-20", "allvar": "Eleven upplever sig kränkt", "plats": "Idrottshallen", "former": ["Ord (verbalt)"],
             "vad": "Anmälaren berättar att Vera Vaskadotter blev kallad fula ord av två elever.", "direkt": "Ola pratade med eleverna."}
+
+@pytest.fixture(autouse=True)
+def _genom_porten(request):
+    """Ändrat medvetet (2026-11-19, P1 och P5 i docs/plan/2026-11-19_porten.md): anmälan finns bakom porten. Varje test
+    med en klient går först igenom porten med anmälarens adress, över HTTP. Porten själv prövas i test_porten.py."""
+    if "env" in request.fixturenames:
+        porten(request.getfixturevalue("env")[0], ANMALAN["epost"])
+
 
 
 def falsk_ai(monkeypatch, sort="KRANKNING", sort_text="", formular=None, andringar=(), anrop=None, personer=()):
@@ -203,8 +211,9 @@ def test_anmalan_provas(env):
     client, db = env
     fore = rader(db, "SELECT COUNT(*) FROM arende")
     igar = (__import__("datetime").date.today() - __import__("datetime").timedelta(days=1)).isoformat()
-    for andring, falt in (({"vad": "kort"}, "vad"), ({"epost": ""}, "epost"), ({"epost": "ola idrott"}, "epost"),
-                          ({"lost": ""}, "lost"), ({"lost": "Kanske"}, "lost"), ({"uppfoljning": ""}, "uppfoljning"),
+    # Ändrat medvetet (2026-11-19, P5 i docs/plan/2026-11-19_porten.md): adressen kommer från porten, och fältet räknas
+    # inte. Felen för adressen prövas i porten (test_porten.py); här att en annan adress i fältet inte används.
+    for andring, falt in (({"vad": "kort"}, "vad"), ({"lost": ""}, "lost"), ({"lost": "Kanske"}, "lost"), ({"uppfoljning": ""}, "uppfoljning"),
                           ({"uppfoljning": igar}, "uppfoljning"), ({"uppfoljning": "2099-01-01"}, "uppfoljning")):
         r = client.post("/anmal", data={**ANMALAN, **andring})
         assert r.status_code == 400, andring
@@ -214,8 +223,10 @@ def test_anmalan_provas(env):
     assert rader(db, "SELECT COUNT(*) FROM arende") == fore, "Inget skapades"
     # Ändrat medvetet (användaren 2026-10-26): elever anmäler inte längre här, bara personalen med sin e-post. Har det
     # upphört behövs ingen dag för uppföljningen.
-    assert client.post("/anmal", data={"vad": ANMALAN["vad"], "epost": "ola.idrott@skola.se", "allvar": "VET_INTE",
-                                       "lost": "Ja, det har upphört"}).status_code == 200
+    r = client.post("/anmal", data={"vad": ANMALAN["vad"], "epost": "nagon.annan@skola.se", "allvar": "VET_INTE",
+                                    "lost": "Ja, det har upphört"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].startswith("/anmal/bekrafta/")
+    assert rader(db, "SELECT epost FROM anmal_utkast") == "ola.idrott@skola.se"
 
 
 def test_manga_anmalningar_stoppas_och_formularet_kan_stangas_av(env):

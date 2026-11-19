@@ -403,22 +403,31 @@ def test_s5f_stickprovet_granskas_en_handling_i_taget(env):
 # ---------------------------------------------------------------- S6: anmälan i demon utan e-postserver
 
 def test_s6_demon_utan_epost_visar_lanken_pa_sidan(env, monkeypatch):
+    """Ändrat medvetet (2026-11-19, P3 och P5 i docs/plan/2026-11-19_porten.md): e-posten bekräftas nu i porten, före
+    formuläret, och anmälan har inget eget mejl med en länk. Därför prövas S6 i porten: i demon står länken på sidan."""
     client, db = env
-    from diarium import eht
-    eht._ANMAL_SENASTE.clear()
     monkeypatch.setattr("diarium.epost.installd", lambda: False)
-    data = {"epost": "ola.idrott@skola.se", "lost": "Vet inte", "allvar": "VET_INTE",
-            "uppfoljning": (__import__("datetime").date.today() + __import__("datetime").timedelta(days=14)).isoformat(),
-            "vad": "En elev blev kallad fula ord i omklädningsrummet av två elever. Jag pratade med dem direkt."}
+    data = {"epost": "ola.idrott@skola.se", "val": "elev"}
     # I drift: utan e-post går det inte (som förut).
     monkeypatch.delenv("DIARIUM_DEMO", raising=False)
-    assert client.post("/anmal", data=data).status_code == 503
+    r = client.post("/lamna-in/porten", data=data)
+    assert r.status_code == 503 and not BeautifulSoup(r.text, "html.parser").select_one("a#porten-demo-lank")
     # I demon: länken står på sidan, med texten att den annars kommer med e-post.
     monkeypatch.setenv("DIARIUM_DEMO", "1")
-    r = client.post("/anmal", data=data)
+    r = client.post("/lamna-in/porten", data=data)
     assert r.status_code == 200, r.text[:300]
     s = BeautifulSoup(r.text, "html.parser")
-    a = s.select_one("a#anmal-demo-lank")
-    assert a and a["href"].startswith("/anmal/bekrafta/"), r.text[:500]
-    assert "e-post" in s.find(id="anmal-verifiera").get_text(" ", strip=True)
+    a = s.select_one("a#porten-demo-lank")
+    assert a and a["href"].startswith("/lamna-in/oppna/"), r.text[:500]
+    assert "e-post" in s.find(id="porten-skickat").get_text(" ", strip=True)
     assert client.get(a["href"]).status_code == 200
+    # Knappen öppnar sidan, och formuläret leder sedan direkt till sidan där anmälaren skickar.
+    r = client.post(a["href"], follow_redirects=False)
+    assert r.status_code == 303 and client.cookies.get("lamna_in")
+    r = client.post("/anmal", data={**data, "lost": "Vet inte", "allvar": "VET_INTE",
+                                    "uppfoljning": (__import__("datetime").date.today()
+                                                    + __import__("datetime").timedelta(days=14)).isoformat(),
+                                    "vad": "En elev blev kallad fula ord i omklädningsrummet av två elever."},
+                    follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].startswith("/anmal/bekrafta/")
+    assert client.get(r.headers["location"]).status_code == 200
