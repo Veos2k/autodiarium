@@ -113,7 +113,8 @@ def test_lanken_oppnar_sidan_en_gang(env, mejl):
     kaka = r.headers["set-cookie"].lower()
     assert "lamna_in=" in kaka and "httponly" in kaka and "samesite=lax" in kaka
     s = _soup(client.get("/lamna-in"))
-    assert s.select_one("nav.li-val") and s.select_one("details#li-fraga") and not s.select_one("form#porten")
+    # Ändrat medvetet (2026-11-19, användaren): hjälpen har samma chattfönster som för den inloggade (details#chatt).
+    assert s.select_one("nav.li-val") and s.select_one("details#chatt #chatt-form[data-lamna-in]") and not s.select_one("form#porten")
     # En gång.
     assert client.post(lank, follow_redirects=False).status_code == 404
     # En annan webbläsare har ingen session, och en påhittad kaka hjälper inte.
@@ -204,18 +205,20 @@ def test_hjalpen_svarar_utan_namn_och_ar_markt_som_ai(env, mejl, monkeypatch):
     fragor = _llm(monkeypatch)
     porten(client, LISA)
     s = _soup(client.get("/lamna-in?val=fil"))
-    hj = s.select_one("details#li-fraga")
+    # Ändrat medvetet (2026-11-19, användaren): hjälpen har samma chattfönster som för den inloggade (details#chatt).
+    hj = s.select_one("details#chatt")
     assert "Fråga Alba (AI)" in hj.select_one("summary").get_text(" ", strip=True)
     assert hj.select_one('form[hx-post="/lamna-in/fraga"] textarea[name=meddelande][maxlength="2000"]')
     namn = _sql(db, "SELECT namn FROM person WHERE aktiv = 1 AND namn LIKE '% %' LIMIT 1")[0]["namn"]
     r = client.post("/lamna-in/fraga", data={"meddelande": f"Ska jag lämna in ett mejl om läxor från {namn}?"})
     assert r.status_code == 200 and "x-klart" not in {k.lower() for k in r.headers}
     s = _soup(r)
-    rader = s.select("#li-fraga-logg .li-fraga-rad")
+    rader = s.select("#li-fraga #chatt-logg .li-fraga-rad")
     assert [x.select_one(".li-fraga-vem").get_text(strip=True) for x in rader] == ["Du", "Alba (AI)"]
     assert "[namn]" in rader[0].get_text() and namn not in s.get_text()
     assert "lämnar du inte in" in rader[1].get_text()
-    assert s.select_one("details#li-fraga").has_attr("open")
+    assert s.select_one("div#li-fraga > form#chatt-form") and not s.select_one("details"), "bara den inre delen byts ut"
+    assert _soup(client.get("/lamna-in?val=fil")).select_one("details#chatt").has_attr("open")
     # Assistenten har lathunden, men inga filer, utkast eller ärenden.
     prompt, system = fragor[-1]
     assert "Grönt: lämna inte in" in system and "Alba (AI)" in system and namn not in prompt + system
@@ -223,7 +226,7 @@ def test_hjalpen_svarar_utan_namn_och_ar_markt_som_ai(env, mejl, monkeypatch):
     assert all(namn not in x["text"] for x in _sql(db, "SELECT text FROM porten_rad"))
     # Samtalet står kvar när sidan laddas om, i alla vägar.
     for url in ("/lamna-in", "/lamna-in?val=elev"):
-        assert len(_soup(client.get(url)).select("#li-fraga-logg .li-fraga-rad")) == 2, url
+        assert len(_soup(client.get(url)).select("details#chatt #chatt-logg .li-fraga-rad")) == 2, url
 
 
 def test_hjalpen_tomt_fel_och_tak(env, mejl, monkeypatch):
@@ -290,3 +293,17 @@ def test_byt_andrar_bara_den_egna_sessionen(env, mejl):
     client.post("/lamna-in/byt", follow_redirects=False)
     assert _sql(db, "SELECT COUNT(*) AS n FROM porten WHERE sess_hash IS NOT NULL")[0]["n"] == 0
     assert _ar_porten(_soup(client.get("/lamna-in")))
+
+
+def test_inloggad_far_en_chatt_pa_lamna_in(env, mejl):
+    """Användaren 2026-11-19: samma chattfönster som för den inloggade. En inloggad på Lämna in får bara ett fönster
+    (inget dubbelt id), och det är Lämna in-hjälpen; på andra sidor den vanliga chatten."""
+    from test_ui_flows import logga_in
+    client, db = env
+    logga_in(client, "ADMIN")
+    porten(client, LISA)
+    s = _soup(client.get("/lamna-in?val=fil"))
+    assert len(s.select("#chatt")) == 1 and len(s.select("#chatt-form")) == 1
+    assert s.select_one('details#chatt > summary img.chatt-ansikte') and s.select_one("#chatt-form[data-lamna-in]")
+    s = _soup(client.get("/"))
+    assert s.select_one("details#chatt #chatt-form[action='/api/chat']") and not s.select_one("[data-lamna-in]")

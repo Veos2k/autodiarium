@@ -178,7 +178,7 @@ def registrera_rutter(app):
             if pt.for_manga_fragor(conn, s["id"]):
                 return _text("Du har ställt många frågor. Fråga registratorn, eller försök igen om en timme.", 429)
             await pt.fraga(conn, s, text)
-            html = render_template("_li_fraga.html", {"hjalp": pt.hjalp_ctx(conn, s)})
+            html = render_template("_li_fraga.html", {"hjalp": pt.hjalp_ctx(conn, s), "bara_inne": True})
             return Response(html, media_type="text/html",
                             headers={**_UTAN_SPAR, **kvitto(None), "X-Ingen-Omladdning": "1"})
         finally:

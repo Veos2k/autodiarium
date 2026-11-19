@@ -87,7 +87,7 @@ def test_sidan_ar_oppen_och_har_lathunden(env):
     assert s.select_one('a#li-val-elev[href="/lamna-in?val=elev"]') and s.select_one('a#li-val-fil[href="/lamna-in?val=fil"]')
     # Ändrat medvetet (2026-11-19, P6 i docs/plan/2026-11-19_porten.md): hjälpen på sidan är tydligt en AI (AI-förordningen
     # art. 50.1), som användaren bad om. All annan text nämner inte AI (E3).
-    hjalpen = s.select_one("main details#li-fraga").extract()
+    hjalpen = s.select_one("main details#chatt").extract()  # samma fönster som den inloggades chatt (2026-11-19)
     assert "AI" in hjalpen.select_one("summary").get_text()
     assert "AI" not in s.select_one("main").get_text(), "ingen fast text för den som lämnar in nämner AI (E3)"
     r = client.get("/lamna-in?val=fil")

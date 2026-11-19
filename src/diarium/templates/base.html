@@ -123,7 +123,8 @@
         {% block content %}{% endblock %}
     </main>
     {# Huvudmannen har ingen Fråga AI: hen ser bara anmälningarna (2026-10-24 kväll). #}
-    {% if user and not huvudman_anv %}
+    {# Lämna in har sin egen chatt i samma fönster (_li_fraga.html, P6): då ingen till. #}
+    {% if user and not huvudman_anv and not (porten and hjalp) %}
     {% set eht_chatt = eht_anv or (active or "").startswith("eht") %}
     <details class="chatt{% if eht_chatt %} chatt-eht{% endif %}" id="chatt">
         {% set fraga_ai = "Fråga " ~ ai_knapp() %}<summary title="{{ fraga_ai }}"><img class="chatt-ansikte" src="{{ statisk('ai-ansikte-eht.svg' if eht_chatt else 'ai-ansikte.svg') }}" alt="" width="40" height="40"><span>{{ fraga_ai }}</span><span class="chatt-minimera" title="Minimera chatten" aria-hidden="true">{{ ikon("minimera") }}</span></summary>

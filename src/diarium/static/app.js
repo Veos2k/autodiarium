@@ -492,7 +492,8 @@ document.body.addEventListener('htmx:afterRequest', e => {
     } catch (_) {}
     document.querySelector('a.loggut')?.addEventListener('click', () => { try { lager.removeItem(LOGG); } catch (_) {} });
     const form = document.getElementById('chatt-form');
-    if (!form) return;
+    // Lämna in (P6): samma fönster, men frågan skickas med htmx till /lamna-in/fraga och samtalet sparas på servern.
+    if (!form || form.hasAttribute('data-lamna-in')) return;
     const logg = document.getElementById('chatt-logg'), KEY = 'diarium-chatt', knapp = form.querySelector('button[type=submit]');
     const las = () => { try { return JSON.parse(lager.getItem(LOGG)) || []; } catch (_) { return []; } };
     const skriv = h => { try { lager.setItem(LOGG, JSON.stringify(h.slice(-40))); } catch (_) {} };

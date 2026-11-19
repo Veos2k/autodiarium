@@ -1,20 +1,25 @@
-{# Hjälpen på Lämna in (P6, P7, docs/plan/2026-11-19_porten.md). Tydligt en AI (AI-förordningen art. 50.1). Rutan byts
-   ut på plats (X-Ingen-Omladdning), så att det som är ifyllt i formuläret står kvar. #}
+{# Hjälpen på Lämna in (P6, P7, docs/plan/2026-11-19_porten.md). Tydligt en AI (AI-förordningen art. 50.1). Samma
+   chattfönster och ansikte som för den som är inloggad (användaren 2026-11-19: "it looks better and you get a more
+   personal feeling"), men svaren kommer från /lamna-in/fraga och sparas på servern med sessionen (porten_rad). Bara
+   den inre delen byts ut (X-Ingen-Omladdning), så att det som är ifyllt i formuläret på sidan står kvar. #}
 {% from "_ikoner.html" import ikon %}
-<details class="kort li-fraga" id="li-fraga"{% if hjalp.rader %} open{% endif %}>
-<summary><span class="del-ikon">{{ ikon("chatt") }}</span><h3>Fråga {{ hjalp.knapp }}</h3><span class="kort-om">Om vad som ska lämnas in och hur sidan fungerar</span></summary>
-<div class="li-fraga-inne">
-{% if hjalp.rader %}<ol class="samtal-logg" id="li-fraga-logg">
-{% for m in hjalp.rader %}<li class="li-fraga-rad {{ 'chatt-svar' if m.ai else 'chatt-fraga' }}"><span class="samtal-vem li-fraga-vem">{{ m.vem }}</span><span class="samtal-text">{{ m.text }}</span></li>
-{% endfor %}</ol>
-{% else %}<p class="ledtext" id="li-fraga-exempel">Till exempel: Ska jag lämna in ett mejl från en förälder? Vad är ett tillbud?</p>{% endif %}
-<form hx-post="/lamna-in/fraga" hx-target="#li-fraga" hx-swap="outerHTML" hx-disabled-elt="find button" class="samtal-form li-fraga-form">
-    <label for="li-fraga-text">Din fråga</label>
-    <textarea id="li-fraga-text" name="meddelande" rows="2" maxlength="{{ hjalp.max_text }}" required aria-describedby="li-fraga-hjalp"></textarea>
-    <div class="knapprad"><button type="submit" id="li-fraga-skicka">{{ ikon("skicka") }}Skicka</button>
+{% macro inne() %}
+<div class="chatt-inre" id="li-fraga">
+<p class="chatt-info" id="li-fraga-hjalp">Svaren kommer från en AI och kan vara fel. Är du osäker, lämna in: registratorn
+bedömer. Skriv inga namn. Det du skriver tas bort när du byter e-postadress, och senast efter 12 timmar.</p>
+<div id="chatt-logg" aria-live="polite">{% for m in hjalp.rader %}<div class="li-fraga-rad {{ 'chatt-svar' if m.ai else 'chatt-fraga' }}"><span class="li-fraga-vem visually-hidden">{{ m.vem }}</span><span class="visually-hidden">: </span>{{ m.text }}</div>{% endfor %}</div>
+{% if not hjalp.rader %}<p class="chatt-tips" id="li-fraga-exempel">Till exempel: Ska jag lämna in ett mejl från en förälder? Vad är ett tillbud?</p>{% endif %}
+<form id="chatt-form" class="li-fraga-form" data-lamna-in hx-post="/lamna-in/fraga" hx-target="#li-fraga" hx-swap="outerHTML" hx-disabled-elt="find button">
+    <label for="chatt-fraga">Din fråga</label>
+    <textarea id="chatt-fraga" name="meddelande" rows="3" maxlength="{{ hjalp.max_text }}" required enterkeyhint="send" aria-describedby="li-fraga-hjalp"></textarea>
+    <div class="chatt-knappar"><button type="submit" id="li-fraga-skicka">{{ ikon("skicka") }}Skicka</button>
         <span class="li-fraga-vantar" aria-live="polite">{{ hjalp.namn }} skriver …</span></div>
-    <p class="hjalp" id="li-fraga-hjalp">Svaren kommer från en AI och kan vara fel. Är du osäker, lämna in: registratorn
-    bedömer. Skriv inga namn. Det du skriver tas bort när du byter e-postadress, och senast efter 12 timmar.</p>
 </form>
 </div>
+{% endmacro %}
+{% if bara_inne %}{{ inne() }}{% else %}
+<details class="chatt" id="chatt"{% if hjalp.rader %} open{% endif %}>
+<summary title="Fråga {{ hjalp.knapp }}"><img class="chatt-ansikte" src="{{ statisk('ai-ansikte.svg') }}" alt="" width="40" height="40"><span>Fråga {{ hjalp.knapp }}</span><span class="chatt-minimera" title="Minimera chatten" aria-hidden="true">{{ ikon("minimera") }}</span></summary>
+{{ inne() }}
 </details>
+{% endif %}

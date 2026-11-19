@@ -41,7 +41,7 @@ def _utan_ai(s):
     # nämner inte AI (E3).
     main = s.select_one("main")
     assert main is not None
-    hjalpen = main.select_one("details#li-fraga")
+    hjalpen = main.select_one("details#chatt")  # samma fönster som den inloggades chatt (2026-11-19)
     if hjalpen:
         assert "AI" in hjalpen.extract().select_one("summary").get_text()
     return "AI" not in main.get_text() and "AI-stöd" not in main.get_text()
