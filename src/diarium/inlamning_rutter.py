@@ -1,6 +1,7 @@
 """Lämna in en handling (/lamna-in) och registratorns sida /inlamningar (docs/plan/2026-11-19_lamna_in.md).
 Logiken finns i inlamning.py."""
 import os
+import threading
 import time
 from urllib.parse import quote
 
@@ -10,7 +11,9 @@ from fastapi.responses import JSONResponse, Response
 # Länken i adressen ska inte följa med till andra sidor eller sparas.
 _UTAN_SPAR = {"X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store"}
 _SENASTE = {}  # ip -> tidpunkter (i minnet), högst 10 inlämningar per timme (L1)
+_SENASTE_LAS = threading.Lock()
 PER_TIMME = 10
+_OSAKRA_MIME = ("text/html", "image/svg+xml", "application/xhtml+xml", "text/xml", "application/xml")
 
 
 async def bedom_alla(ids):
@@ -225,12 +228,16 @@ def registrera_rutter(app):
             v, fel, falt = li.las(form, filer, doman=anmal_doman_krav(conn), epost=s["epost"])
             ip = request.client.host if request.client else "?"
             t = time.time()
-            senaste = [x for x in _SENASTE.get(ip, []) if t - x < 3600]
-            if not fel and len(senaste) >= PER_TIMME:
-                fel, falt = "Du har lämnat in många gånger på kort tid. Försök igen om en timme, eller fråga registratorn.", None
+            with _SENASTE_LAS:
+                for k in [k for k, v_ in _SENASTE.items() if not v_ or t - v_[-1] >= 3600]:
+                    _SENASTE.pop(k, None)
+                senaste = [x for x in _SENASTE.get(ip, []) if t - x < 3600]
+                if not fel and len(senaste) >= PER_TIMME:
+                    fel, falt = "Du har lämnat in många gånger på kort tid. Försök igen om en timme, eller fråga registratorn.", None
+                elif not fel:
+                    _SENASTE[ip] = senaste + [t]
             if fel:
                 return _sida(conn, v=v, fel=fel, falt=falt, status=400, porten=s)
-            _SENASTE[ip] = senaste + [t]
             mejlfel, token = li.skapa_utkast(conn, v, filer, mejla=False)
             return Response(status_code=303, headers={"Location": f"/lamna-in/bekrafta/{quote(token, safe='')}",
                                                       **_UTAN_SPAR, **kvitto(None)})
@@ -365,8 +372,13 @@ def registrera_rutter(app):
         if not f:
             raise HTTPException(404, "Filen finns inte. Den kan redan vara beslutad.")
         data, namn, mime = f
-        return Response(data, media_type=mime or "application/octet-stream", headers={
-            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(namn)}", "X-Content-Type-Options": "nosniff",
+        mime_ren = (mime or "application/octet-stream").split(";", 1)[0].strip().lower()
+        if any(mime_ren == m or "html" in mime_ren or "svg" in mime_ren for m in _OSAKRA_MIME):
+            mime_ren = "application/octet-stream"
+        return Response(data, media_type=mime_ren, headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(namn)}",
+            "Content-Security-Policy": "sandbox",
+            "X-Content-Type-Options": "nosniff",
             "Cache-Control": "no-store"})
 
     def _beslut(fn):

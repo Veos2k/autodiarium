@@ -230,7 +230,8 @@ async def bedom(conn, iid, llm=None):
     forslag = (svar or {}).get("forslag")
     if forslag not in FORSLAG:
         return False
-    skal = " ".join(str(svar.get("skal") or "").split())[:400]
+    from .eht_komplettera import utan_namn
+    skal = utan_namn(conn, " ".join(str(svar.get("skal") or "").split()))[:400]
     elev = svar.get("elev") is True
     with conn:
         # E4: en fil som kan gälla en elev är det också efter en ny bedömning (MAX).
@@ -312,8 +313,11 @@ def diarifor(conn, store, iid, aktor):
             # beskrivning (kolumnen handling.inlamning). Den visas inte i diariet.
             conn.execute("UPDATE handling SET inlamning = ? WHERE id = ?",
                          (f"Personalen lämnade in filen på Personalingång och skrev: {rad['vad']}"[:1200], hid))
-        conn.execute("UPDATE inlamning SET status = ?, handling_id = ?, data = NULL, beslut_av = ?, beslut_at = ? "
-                     "WHERE id = ?", (status, hid or fanns, aktor[1], _nu().isoformat(timespec="seconds"), iid))
+        n = conn.execute("UPDATE inlamning SET status = ?, handling_id = ?, data = NULL, beslut_av = ?, beslut_at = ? "
+                         "WHERE id = ? AND status IN ('VANTAR_AI', 'BEDOMD')",
+                         (status, hid or fanns, aktor[1], _nu().isoformat(timespec="seconds"), iid)).rowcount
+        if not n:
+            raise Beslutad("Inlämningen är redan beslutad. Ladda om sidan.")
         logg(conn, aktor[0], "UPDATE", "inlamning", iid, efter=json.dumps({"status": status, "handling_id": hid or fanns}),
              orsak="Diarieförd" if hid else "Filen fanns redan i diariet", kanal="inlamning", aktor_id=aktor[1])
     return hid or fanns, not hid

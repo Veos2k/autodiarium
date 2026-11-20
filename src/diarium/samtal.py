@@ -19,6 +19,7 @@ text, inga namn och inga adresser. Assistentens meddelanden är märkta med "(AI
 import hashlib
 import json
 import secrets
+import threading
 import time
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -31,6 +32,7 @@ PER_TIMME = 20
 MAX_TEXT = 2000
 FIL_AMNE = "En fråga om det du lämnade in"
 _SENASTE = {}  # dator (ip) -> tidpunkter, i minnet
+_SENASTE_LAS = threading.Lock()
 
 SCHEMA = {"type": "object", "properties": {
     "svar": {"type": "string", "maxLength": 1200},
@@ -52,12 +54,15 @@ def _tid():
 def for_manga(ip):
     """Sant när datorn har skickat PER_TIMME meddelanden den senaste timmen. Annars räknas det här."""
     t = time.time()
-    senaste = [x for x in _SENASTE.get(ip, []) if t - x < 3600]
-    if len(senaste) >= PER_TIMME:
-        _SENASTE[ip] = senaste
-        return True
-    _SENASTE[ip] = senaste + [t]
-    return False
+    with _SENASTE_LAS:
+        for k in [k for k, v_ in _SENASTE.items() if not v_ or t - v_[-1] >= 3600]:
+            _SENASTE.pop(k, None)
+        senaste = [x for x in _SENASTE.get(ip, []) if t - x < 3600]
+        if len(senaste) >= PER_TIMME:
+            _SENASTE[ip] = senaste
+            return True
+        _SENASTE[ip] = senaste + [t]
+        return False
 
 
 def rader(conn, sid):

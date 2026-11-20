@@ -255,3 +255,28 @@ def test_rubriker_ocksa_pa_json(env):
     assert r.headers["content-type"].startswith("application/json")
     assert r.headers.get("content-security-policy") == "default-src 'none'; frame-ancestors 'none'"
     assert r.headers.get("x-xss-protection") == "0" and r.headers.get("x-content-type-options") == "nosniff"
+
+
+def test_csrf_binar_kropp_utan_header_ger_403_inte_500(env):
+    """En binär POST utan X-CSRF som råkar innehålla bytesen 'csrf=' ska ge 403, aldrig UnicodeDecodeError (500)."""
+    from fastapi.testclient import TestClient
+    from diarium.api import app
+    _, _ = env
+    c = TestClient(app, raise_server_exceptions=False)
+    logga_in(c, "ADMIN")
+    r = c.post("/api/upload", content=b"\xff\xfe\x00csrf=\x80\x81",
+               headers={"content-type": "application/octet-stream"})
+    assert r.status_code == 403
+
+
+def test_eht_grind_nollstaller_contextvars_for_andra_roller(env):
+    """eht_grind ska återställa UTAN_ELEVARENDEN och SKYDDA_INNEHALL när en annan roll anropar efter REVISOR."""
+    from types import SimpleNamespace
+    from diarium.auth import eht_grind
+    from diarium.soklista import SKYDDA_INNEHALL, UTAN_ELEVARENDEN
+
+    req = SimpleNamespace(scope={"path": "/sok"})
+    eht_grind({"roll": "REVISOR"}, req)
+    assert UTAN_ELEVARENDEN.get() is True and SKYDDA_INNEHALL.get() is True
+    eht_grind({"roll": "ADMIN"}, req)
+    assert UTAN_ELEVARENDEN.get() is False and SKYDDA_INNEHALL.get() is False
