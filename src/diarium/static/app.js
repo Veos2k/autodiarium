@@ -1782,7 +1782,8 @@ document.addEventListener('change', e => {
             d.addEventListener('toggle', () => {
                 if (d.dataset.tyst) { delete d.dataset.tyst; return; }  // öppnad av sidan själv, inte av personen
                 const body = new URLSearchParams({nyckel, oppen: d.open ? '1' : '0'});
-                fetch('/api/konto/oppna-delar', {method: 'POST', body, headers: {'X-CSRF': csrf()}}).catch(() => {});
+                // keepalive: valet sparas också när personen går till en annan sida direkt efteråt.
+                fetch('/api/konto/oppna-delar', {method: 'POST', body, keepalive: true, headers: {'X-CSRF': csrf()}}).catch(() => {});
             });
             continue;
         }

@@ -45,14 +45,16 @@ login code). – = no.
 ### Information for staff's work (tjänstebegäran)
 
 Staff without a login (teachers, the counsellor, the special needs teacher) ask for diary information for their work on
-`/lamna-in`, behind the gate. It is not a TF request (docs/plan/2026-11-19_tjanstebehov.md, TJ1–TJ12, proposals).
+`/lamna-in`, behind the gate. It is not a TF request (docs/plan/2026-11-19_tjanstebehov.md, TJ1–TJ12). The student
+health team, the decision-maker and the registrar all test and release, in one step, for speed (user decision
+2026-11-20). Released documents can only be viewed in the system, as page images, for 7 days: no download.
 
 | Action | Student health team | Decision-maker | Registrar | Auditor | Governing body |
 |---|---|---|---|---|---|
-| See the requests (`/tjanst`) | Only those with its own documents | ✓ | – | – | – |
-| Release documents that are Öppen or Behov (ticks that the person needs them for the work) | – | ✓ | – | – | – |
-| Release documents with the student health team's own information (OSL 23:2 first paragraph) | ✓ (need without harm, or consent) | Sends them to the team | – | – | – |
-| Release the medical part of student health (OSL 25:1) | – (never this way: the school nurse or doctor decides) | – | – | – | – |
+| See the requests (`/tjanst`, Väntar på dig, Allt som pågår, `/eht`) | ✓ | ✓ | ✓ | – | – |
+| Read a document's files before deciding (only while the request waits; logged) | ✓ | ✓ | ✓ | – | – |
+| Release documents that are Öppen, Behov or Elevhälsan (ticks that the person needs them for the work and that they cannot harm the student) | ✓ | ✓ | ✓ | – | – |
+| Release a document marked OSL 25 kap. | – (never this way) | – | – | – | – |
 | See decisions and openings in the log export (no names, no addresses) | – | – | – | ✓ | – |
 
 ### Student cases (EHT)

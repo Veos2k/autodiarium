@@ -1,5 +1,6 @@
 """Vägarna för uppgifter ur diariet för arbetet (TJ1–TJ12, docs/plan/2026-11-19_tjanstebehov.md). Logiken finns i
-tjanst.py. Personen är bakom porten på Lämna in (porten.py); rektorn och elevhälsan är inloggade."""
+tjanst.py. Personen är bakom porten på Lämna in (porten.py); registratorn, rektorn och elevhälsan är inloggade och
+prövar (beslut av användaren 2026-11-20). Det som lämnas ut visas bara som bilder av sidorna: ingen nedladdning."""
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 
@@ -58,29 +59,45 @@ def registrera_rutter(app):
         finally:
             conn.close()
 
-    @app.get("/lamna-in/mina/fil/{fil_id}")
-    async def tjanst_fil(request: Request, fil_id: int):
-        """En fil som personen har fått, så länge den är öppen. Varje öppning loggas (TJ8)."""
-        from .store import get_store
-        from .ui import fil_svar
+    @app.get("/lamna-in/mina/visa/{tid}/{handling_id}")
+    async def tjanst_visa(request: Request, tid: int, handling_id: int):
+        """En handling som personen har fått, som bilder av sidorna, så länge den är öppen (TJ7, TJ8). Ingen nedladdning
+        (beslut av användaren 2026-11-20). Varje visning loggas, utan namn och adress."""
         conn = get_db()
         try:
             s = pt.hitta(conn, request)
             if not s:
                 raise HTTPException(403, "Sidan är stängd. Öppna Lämna in och skriv din e-postadress.")
-            f = tj.fil_for(conn, s["epost"], fil_id)
+            h = tj.visning(conn, s["epost"], tid, handling_id)
+            if not h:
+                raise HTTPException(404, "Handlingen finns inte, eller går inte att öppna längre.")
+            tj.oppnad(conn, tid, handling_id)
+            html = render_template("tjanst_visa.html", {"active": None, "user": None, "porten": s,
+                                                        "hjalp": pt.hjalp_ctx(conn, s), "h": h, "tid": tid})
+        finally:
+            conn.close()
+        return Response(html, media_type="text/html", headers={**_UTAN_SPAR, **kvitto(None)})
+
+    @app.get("/lamna-in/mina/sida/{tid}/{fil_id}/{n}.png")
+    async def tjanst_sida_bild(request: Request, tid: int, fil_id: int, n: int):
+        """En sida som bild, i den handling som personen har fått, så länge den är öppen."""
+        from .store import get_store
+        conn = get_db()
+        try:
+            s = pt.hitta(conn, request)
+            f = tj.fil_for(conn, s["epost"], tid, fil_id) if s else None
             if not f:
-                raise HTTPException(404, "Filen finns inte, eller går inte att öppna längre.")
+                raise HTTPException(404, "Sidan finns inte, eller går inte att öppna längre.")
             try:
                 data = get_store().read(f["sha256"])
             except FileNotFoundError:
                 raise HTTPException(404, "Filen är borttagen.")
-            tj.oppnad(conn, f["tid"], f["handling_id"], fil_id)
         finally:
             conn.close()
-        svar = fil_svar(dict(f), data)
-        svar.headers.update(_UTAN_SPAR)
-        return svar
+        png = tj.sida_som_bild(data, f["mime"], n)
+        if png is None:
+            raise HTTPException(404, "Sidan finns inte.")
+        return Response(png, media_type="image/png", headers={**_UTAN_SPAR, "Content-Disposition": "inline"})
 
     def _sida(user, conn, t, arende_nr=None, status=200):
         arende, handlingar = tj.handlingar_i(conn, arende_nr) if arende_nr else (None, [])
@@ -88,16 +105,16 @@ def registrera_rutter(app):
             "active": None, "user": user, "t": t, "uppdrag": tj.UPPDRAG, "status_text": tj.STATUS_TEXT,
             "personen": tj.personen(conn, t["epost"], arende_nr or t["arende_nr"]), "arende": arende,
             "handlingar": handlingar, "arende_nr": arende_nr or "", "rader": tj.rader(conn, t["id"]),
-            "grunder": tj.GRUNDER, "niva_namn": tj.NIVA_NAMN, "dagar": tj.OPPEN_DAGAR})
+            "niva_namn": tj.NIVA_NAMN, "dagar": tj.OPPEN_DAGAR})
         return Response(html, media_type="text/html", status_code=status)
 
     @app.get("/tjanst")
     async def tjanst_lista(request: Request):
         """Listan (TJ8): det som väntar och det som har lämnats ut, med när det öppnades."""
-        user = require_role(request, "BESLUTSFATTARE", "EHT")
+        user = require_role(request, *tj.ROLLER)
         conn = get_db()
         try:
-            html = render_template("tjanst_lista.html", {"active": None, "user": user, "lista": tj.lista(conn, user),
+            html = render_template("tjanst_lista.html", {"active": None, "user": user, "lista": tj.lista(conn),
                                                          "uppdrag": tj.UPPDRAG})
         finally:
             conn.close()
@@ -105,17 +122,15 @@ def registrera_rutter(app):
 
     @app.get("/tjanst/{tid}")
     async def tjanst_sida(request: Request, tid: int):
-        """Pröva (TJ4–TJ6). Elevhälsan ser bara begäranden som väntar på den eller som den har prövat."""
-        user = require_role(request, "BESLUTSFATTARE", "EHT")
+        """Pröva och lämna ut i ett steg (TJ4–TJ6): registratorn, rektorn eller elevhälsan."""
+        user = require_role(request, *tj.ROLLER)
         conn = get_db()
         try:
             t = tj.hamta(conn, tid)
             if not t:
                 raise HTTPException(404, "Begäran finns inte.")
-            if user["roll"] == "EHT" and not tj.for_elevhalsan(conn, tid):
-                raise HTTPException(403, "Begäran väntar inte på elevhälsan. Rektorn prövar den.")
             nr = " ".join(str(request.query_params.get("arende_nr") or "").split()) or t["arende_nr"]
-            if t["status"] != "NY" or user["roll"] != "BESLUTSFATTARE":
+            if t["status"] not in tj.VANTAR:
                 nr = None
             return _sida(user, conn, t, nr)
         finally:
@@ -123,14 +138,15 @@ def registrera_rutter(app):
 
     @app.get("/tjanst/{tid}/fil/{fil_id}")
     async def tjanst_provningsfil(request: Request, tid: int, fil_id: int):
-        """Elevhälsan läser en handling som rektorn har skickat till den, innan den prövar (TJ6). Loggas."""
+        """Den som prövar läser handlingen innan beslutet, också elevhälsan som annars inte ser diariet (TJ6). Bara medan
+        begäran väntar på svar. Varje läsning loggas."""
         from .db import logg
         from .store import get_store
         from .ui import fil_svar
-        user = require_role(request, "BESLUTSFATTARE", "EHT")
+        user = require_role(request, *tj.ROLLER)
         conn = get_db()
         try:
-            f = tj.fil_for_provning(conn, tid, fil_id)
+            f = tj.fil_att_lasa(conn, tid, fil_id)
             if not f:
                 raise HTTPException(404, "Filen finns inte i den här begäran.")
             try:
@@ -148,8 +164,8 @@ def registrera_rutter(app):
 
     @app.post("/api/tjanst/{tid}/beslut")
     async def tjanst_beslut(request: Request, tid: int):
-        """Rektorns beslut: lämna ut valda handlingar, eller avslå med en förklaring (TJ4–TJ6)."""
-        user = require_role(request, "BESLUTSFATTARE")
+        """Beslutet: lämna ut valda handlingar, eller avslå med en förklaring (TJ4–TJ6)."""
+        user = require_role(request, *tj.ROLLER)
         form = await request.form()
         try:
             ids = [int(x) for x in form.getlist("handling_id")]
@@ -167,26 +183,6 @@ def registrera_rutter(app):
             raise HTTPException(400, e.args[0], headers={"X-Fel-Falt": e.args[1]})
         finally:
             conn.close()
-        text = {"KLAR": "Klart. Personen har fått ett mejl och kan öppna handlingarna.",
-                "ELEVHALSAN": "Klart. Elevhälsan prövar sina uppgifter. Resten väntar tills den har svarat.",
+        text = {"KLAR": f"Klart. Personen har fått ett mejl och kan visa handlingarna i {tj.OPPEN_DAGAR} dagar.",
                 "AVSLAGEN": "Klart. Personen har fått ett mejl och kan läsa förklaringen."}[status]
         return JSONResponse({"status": status}, headers=kvitto(text, **{"HX-Redirect": f"/tjanst/{tid}"}))
-
-    @app.post("/api/tjanst/{tid}/elevhalsan")
-    async def tjanst_elevhalsan(request: Request, tid: int):
-        """Elevhälsan prövar sina egna uppgifter (TJ5, TJ6)."""
-        user = require_role(request, "EHT")
-        form = await request.form()
-        conn = get_db()
-        try:
-            tj.elevhalsan(conn, tid, user, form)
-        except LookupError as e:
-            raise HTTPException(404, str(e))
-        except RuntimeError as e:
-            raise HTTPException(409, str(e))
-        except ValueError as e:
-            raise HTTPException(400, e.args[0], headers={"X-Fel-Falt": e.args[1]})
-        finally:
-            conn.close()
-        return JSONResponse({"ok": True}, headers=kvitto("Klart. Personen har fått ett mejl med svaret.",
-                                                          **{"HX-Redirect": f"/tjanst/{tid}"}))

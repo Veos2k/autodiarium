@@ -41,12 +41,18 @@ När allt är gjort skriver du vad som utreddes och vad som gjordes, och klickar
 När ärendet är avslutat byter diariet ut namnen mot Elev A, Personal A och så vidare.
 
 ## Uppgifter till personalen
-Ibland ber en i personalen om uppgifter för sitt arbete, och rektorn väljer handlingar med elevhälsans uppgifter. Då får du en punkt under Väntar på dig. Läs handlingen på sidan. Välj för varje handling:
-- **Personen behöver uppgifterna, och de kan lämnas utan men för eleven.**
-- **Eleven eller vårdnadshavaren har samtyckt.**
-- **Lämnas inte ut.**
+Ibland ber en i personalen om uppgifter för sitt arbete, till exempel en mentor som behöver en utredning. Du, rektorn eller registratorn kan pröva och lämna ut, i ett steg. Den som hinner först svarar. Begäran står överst under **Väntar på dig**.
+1. Skriv ärendenumret och klicka **Visa handlingarna**. Sidan visar om personen är mentor för en elev i ärendet. Klicka **Läs** för att läsa en fil innan du beslutar. Läsningen sparas i loggen.
+2. Kryssa i bara de handlingar som behövs. Varje handling har en nivå:
+   - **Öppen**: ingen sekretess.
+   - **Behov**: kryssa i att personen behöver uppgifterna för sitt arbete.
+   - **Elevhälsan**: kurators, psykologs eller specialpedagogs uppgifter (23 kap. 2 § första stycket OSL). Lämna bara ut det som personen behöver, och inte om det kan skada eleven. Du kan också lämna ut om eleven eller vårdnadshavaren har samtyckt.
+   - **Spärrad**: markerad 25 kap. OSL. Den lämnas aldrig ut här.
+3. Klicka **Lämna ut de valda**, eller skriv varför och klicka **Avslå**.
 
-Skolsköterskans och skolläkarens journaler lämnas aldrig ut den vägen.
+Den som hinner först svarar. Personen får ett mejl med bara en länk. Handlingarna går att visa i systemet i 7 dagar. De går inte att ladda ner. På sidan [Uppgifter för arbetet](/tjanst) ser du vad som har lämnats ut och när det visades.
+
+Skolsköterskans och skolläkarens journaler finns inte i diariet.
 
 ## Sök och statistik
 

@@ -199,3 +199,25 @@ Gäller ett diarium där personal utan konto kan be om handlingar för sitt arbe
 8. **Diarieföringsplikt för orosanmälan** före 2029 hos stor enskild huvudman: följer av SL 29:16–16 e under 2027–2028; jag har inte läst dessa paragrafer ordagrant i denna kontroll (finns i `docs/lagkallor/utdrag/skollag-29-15-16f.md`).
 9. **Ingen SKR-källa** hittades för punkt 10.
 10. **Hindsight/lokalt material** användes inte som källa; allt ovan är kontrollerat mot lagtext eller hämtade dokument.
+
+
+---
+
+## Tillägg 2026-11-20: tre roller lämnar ut, och bara visning
+
+Användaren beslutade 2026-11-20 att registratorn, rektorn och elevhälsan alla ska kunna lämna ut, i ett steg, för att
+det ska gå snabbt (se planen `docs/plan/2026-11-19_tjanstebehov.md`, *Beslut 2026-11-20*).
+
+- **Laglig grund:** det finns ingen OSL-gräns mellan kurator, psykolog, specialpedagog och övrig skolpersonal (punkt 2
+  ovan). Att en annan roll än elevhälsan lämnar ut en handling som redan finns i diariet strider därför inte mot en
+  sekretessgräns. Uppgifter på nivån Elevhälsan har omvänt skaderekvisit (23 kap. 2 § första stycket OSL): den som
+  lämnar ut ska kunna säga att personen behöver dem och att det står klart att eleven inte lider men. Därför kryssar den
+  som beslutar i det, och beslutet loggas.
+- **Risk att känna till:** Vägledningen för elevhälsan (s. 66) beskriver att det är skolpsykologen, kuratorn och
+  specialpedagogen som "kan [...] lämna ut" och "måste normalt inte göra det". Att registratorn lämnar ut sådana uppgifter
+  är alltså inte vad vägledningen beskriver som det vanliga. Handboken säger därför: fråga elevhälsan om du är osäker.
+- **Patientjournaler** (PDL 4 kap.) finns inte i diariet. Skolsköterskan och skolläkaren har ett eget journalsystem
+  (användaren 2026-11-20). En handling markerad 25 kap. OSL lämnas aldrig ut den här vägen.
+- **Bara visning i 7 dagar:** att handlingen bara visas som bilder i systemet, utan nedladdning, minskar risken att
+  uppgifterna sprids till en molntjänst eller en privat enhet (GDPR art. 5.1 f och 32). Det hindrar inte en skärmbild;
+  därför står det på sidan att uppgifterna bara får användas för arbetet.

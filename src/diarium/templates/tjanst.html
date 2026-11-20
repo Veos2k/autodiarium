@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Begäran om uppgifter för arbetet - Autodiarium{% endblock %}
 {% block heading %}Uppgifter för arbetet{% endblock %}
-{# Rektorn prövar en tjänstebegäran, elevhälsan prövar sina egna uppgifter (TJ4–TJ6,
-   docs/plan/2026-11-19_tjanstebehov.md). Ingen AI (TJ10). #}
+{# Registratorn, rektorn eller elevhälsan prövar och lämnar ut i ett steg (TJ4–TJ6, beslut av användaren 2026-11-20,
+   docs/plan/2026-11-19_tjanstebehov.md). Elevhälsan ser inte diariet: den läser filerna här. Ingen AI (TJ10). #}
 {% from "_ikoner.html" import ikon %}
 {% block content %}
 <p><a href="/tjanst">{{ ikon("tillbaka") }}Alla begäranden om uppgifter</a></p>
@@ -19,12 +19,12 @@
 </dl>
 </section>
 
-{% if t.status == "NY" and user.roll == "BESLUTSFATTARE" %}
+{% if t.status in ("NY", "ELEVHALSAN") %}
 <section class="kort" id="tjanst-prova" aria-labelledby="tjanst-p-rubrik">
 <h2 id="tjanst-p-rubrik">Pröva</h2>
 <p class="hjalp">Personen arbetar på skolan och gör ingen begäran om allmänna handlingar. Lämna ut det som personen behöver
-för sitt arbete, och inte mer. Uppgifter från elevhälsan prövar elevhälsan. Journaler från skolsköterskan och skolläkaren
-lämnas inte ut här.</p>
+för sitt arbete, och inte mer. Uppgifter från elevhälsan lämnas bara ut om de inte kan skada eleven. Handlingar markerade
+25 kap. OSL lämnas inte ut här. Personen kan visa det du lämnar ut i {{ dagar }} dagar, men inte ladda ner det.</p>
 <form method="get" action="/tjanst/{{ t.id }}" class="tjanst-sok">
     <label for="tjanst-arende">Ärendenummer</label>
     <input id="tjanst-arende" name="arende_nr" value="{{ arende_nr }}" placeholder="2027-0003" inputmode="numeric">
@@ -39,10 +39,11 @@ lämnas inte ut här.</p>
 <thead><tr><th scope="col">Lämna ut</th><th scope="col">Handling</th><th scope="col">Nivå</th></tr></thead>
 <tbody>{% for h in handlingar %}<tr id="th-{{ h.id }}">
 <td data-etikett="Lämna ut">{% if h.niva != "SPARRAD" %}<input type="checkbox" name="handling_id" value="{{ h.id }}" id="th-val-{{ h.id }}" aria-label="Lämna ut {{ h.lopnr or 'handlingen' }}">{% else %}<span aria-hidden="true">–</span>{% endif %}</td>
-<td data-etikett="Handling"><a href="/handlingar/{{ h.id }}">{{ h.lopnr or "Handling" }}</a>{% if h.beskrivning %}: {{ h.beskrivning }}{% endif %} <small>{{ h.datum }}</small></td>
+<td data-etikett="Handling">{% if user.roll == "EHT" %}{{ h.lopnr or "Handling" }}{% else %}<a href="/handlingar/{{ h.id }}">{{ h.lopnr or "Handling" }}</a>{% endif %}{% if h.beskrivning %}: {{ h.beskrivning }}{% endif %} <small>{{ h.datum }}</small>
+{% if h.niva != "SPARRAD" %}{% for f in h.filer %} <a class="tjanst-las" href="/tjanst/{{ t.id }}/fil/{{ f.id }}">{{ ikon("dokument") }}Läs {{ f.ursprungsnamn or "filen" }}</a>{% endfor %}{% endif %}</td>
 <td data-etikett="Nivå"><span class="tjanst-niva badge">{{ h.niva_namn }}</span> <small>{{ h.niva_om }}</small></td>
 </tr>{% else %}<tr><td colspan="3">Ärendet har inga handlingar.</td></tr>{% endfor %}</tbody></table></div>
-<div class="form-row"><label class="kryss"><input type="checkbox" name="behov" value="1" id="tjanst-behov"> Personen behöver uppgifterna för sitt arbete (krävs för allt som inte är Öppen)</label></div>
+<div class="form-row"><label class="kryss"><input type="checkbox" name="behov" value="1" id="tjanst-behov"> Personen behöver uppgifterna för sitt arbete, och de kan inte skada eleven (krävs för allt som inte är Öppen)</label></div>
 <div class="knapprad"><button type="submit">Lämna ut de valda</button></div>
 </form>
 {% endif %}
@@ -55,29 +56,12 @@ lämnas inte ut här.</p>
 </section>
 {% endif %}
 
-{% if t.status == "ELEVHALSAN" and user.roll == "EHT" %}
-<section class="kort" id="tjanst-elevhalsan" aria-labelledby="tjanst-e-rubrik">
-<h2 id="tjanst-e-rubrik">Elevhälsan prövar</h2>
-<p class="hjalp">Rektorn har valt handlingar med elevhälsans uppgifter (23 kap. 2 § första stycket OSL). Lämna ut bara om
-personen behöver uppgifterna för sitt arbete och det inte skadar eleven, eller om eleven eller vårdnadshavaren har samtyckt.</p>
-<form hx-post="/api/tjanst/{{ t.id }}/elevhalsan" hx-disabled-elt="find button">
-{% for r in rader if r.status == "VANTAR" %}
-<div class="form-row"><label for="grund-{{ r.handling_id }}">{{ r.lopnr or "Handling" }}{% if r.beskrivning %}: {{ r.beskrivning }}{% endif %}{% if r.arende_nr %} (ärende {{ r.arende_nr }}){% endif %}</label>
-<select id="grund-{{ r.handling_id }}" name="grund-{{ r.handling_id }}" required><option value="">Välj</option>
-{% for k, g in grunder.items() %}<option value="{{ k }}">{{ g }}</option>{% endfor %}</select>
-{% for f in r.filer %}<a href="/tjanst/{{ t.id }}/fil/{{ f.id }}">{{ ikon("dokument") }}Läs {{ f.ursprungsnamn or "filen" }}</a> {% endfor %}</div>
-{% endfor %}
-<div class="knapprad"><button type="submit">Skicka svaret</button></div>
-</form>
-</section>
-{% endif %}
-
 {% if rader %}
 <section class="kort" id="tjanst-utlamnat" aria-labelledby="tjanst-u-rubrik">
 <h2 id="tjanst-u-rubrik">Valda handlingar</h2>
 <ul>{% for r in rader %}<li id="tr-{{ r.handling_id }}">{{ r.lopnr or "Handling" }}{% if r.beskrivning %}: {{ r.beskrivning }}{% endif %} –
 {{ niva_namn[r.niva] }}, {% if r.status == "UTLAMNAD" %}utlämnad{% elif r.status == "VANTAR" %}väntar på elevhälsan{% else %}lämnas inte ut{% endif %}{% if r.grund == "SAMTYCKE" %} (samtycke){% endif %}{% if r.oppnad_at %}. Öppnad {{ r.oppnad_at | datum }}{% elif r.status == "UTLAMNAD" %}. Inte öppnad än{% endif %}</li>{% endfor %}</ul>
-<p class="hjalp">Personen kan öppna handlingarna i {{ dagar }} dagar. Varje öppning loggas.</p>
+<p class="hjalp">Personen kan visa handlingarna i {{ dagar }} dagar, men inte ladda ner dem. Varje visning loggas.</p>
 </section>
 {% endif %}
 {% endblock %}

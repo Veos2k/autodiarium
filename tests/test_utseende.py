@@ -322,3 +322,19 @@ def test_chattens_knappar_skicka_till_hoger_och_hjalpen_i_rubriken(env):
         assert knappar.select_one("button#chatt-rensa") and knappar.select_one("button[type=submit]"), roll
         client.post("/loggut", headers={"X-CSRF": client.cookies.get("csrf", "")})
         client.cookies.clear()
+
+
+def test_inloggade_chatten_ar_som_man_lamnade_den(env):
+    """Användaren 2026-11-20: chatten ska vara som man lämnade den, på nästa sida och alltid. Servern minns valet för
+    personen (data-minns, samma som de hopfällda delarna), så sidan kommer redan öppen eller stängd."""
+    client, _ = env
+    logga_in(client, "ADMIN")
+    d = _sida(client, "/").find("details", id="chatt")
+    assert d["data-minns"] == "chatt" and not d.has_attr("open"), "stängd från början"
+    h = {"X-CSRF": client.cookies.get("csrf", "")}
+    assert client.post("/api/konto/oppna-delar", data={"nyckel": "chatt", "oppen": "1"}, headers=h).status_code == 204
+    for url in ("/", "/sok", "/installningar"):
+        assert _sida(client, url).find("details", id="chatt").has_attr("open"), url
+    assert client.post("/api/konto/oppna-delar", data={"nyckel": "chatt", "oppen": "0"}, headers=h).status_code == 204
+    assert not _sida(client, "/sok").find("details", id="chatt").has_attr("open")
+    # Lämna in har sin egen chatt utan inloggning: den minns läget i fliken (test_porten).

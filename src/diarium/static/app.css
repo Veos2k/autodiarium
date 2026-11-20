@@ -3136,6 +3136,12 @@ ul#huvudman-att-gora > li { margin: 0; padding: .6rem .85rem; border-radius: cal
 ul#huvudman-att-gora > li a { font-weight: 600; }
 .att-gora-nr { color: var(--muted); font-size: .9rem; white-space: nowrap; }
 
+/* Uppgifter för arbetet (docs/plan/2026-11-19_tjanstebehov.md, TJ7): handlingen visas som bilder av sidorna, en under
+   en annan, utan nedladdning. Varje sida har en tunn kant så att sidorna går att skilja åt. */
+#tjanst-visa img.tjanst-sida { display: block; width: 100%; max-width: 60rem; height: auto; margin: 0 auto 1rem; box-shadow: none; }
+#tjanst-visa .tjanst-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: none; }
+.tjanst-las { white-space: nowrap; margin-left: .5rem; }
+
 /* Utseende på hela webbplatsen (användaren 2026-11-14, docs/plan/2026-11-14_utseende.md, regler F1–F6).
    --ton är delens färg: färgen för delens steg (--fas-farg), annars textens färg (en del utan steg är grå, F2).
    Allt inne i en del får delens färg (F3). Statusfärgerna används inte här (F4). */

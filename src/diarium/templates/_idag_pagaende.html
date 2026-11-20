@@ -1,8 +1,8 @@
 {% from "_ikoner.html" import ikon %}
-{% if pagaende.antal_begaranden > 0 or pagaende.antal_arenden > 0 %}
+{% if pagaende.antal_begaranden > 0 or pagaende.antal_arenden > 0 or pagaende.antal_tjanst > 0 %}
 {# Hopfälld när Väntar på dig har något: samma begäranden står där. Överblicken finns ett klick bort (2026-10-11). #}
 <details class="kort fallbar" id="pagaende"{% if not att_gora %} open{% endif %}>
-<summary><span class="del-ikon">{{ ikon("lista") }}</span><h2 id="pagaende-rubrik">Allt som pågår</h2> <span class="begaran-meta">{{ pagaende.antal_begaranden }} {{ "begäran" if pagaende.antal_begaranden == 1 else "begäranden" }} · {{ pagaende.antal_arenden }} {{ "ärende" if pagaende.antal_arenden == 1 else "ärenden" }}</span></summary>
+<summary><span class="del-ikon">{{ ikon("lista") }}</span><h2 id="pagaende-rubrik">Allt som pågår</h2> <span class="begaran-meta">{{ pagaende.antal_begaranden }} {{ "begäran" if pagaende.antal_begaranden == 1 else "begäranden" }} · {{ pagaende.antal_arenden }} {{ "ärende" if pagaende.antal_arenden == 1 else "ärenden" }}{% if pagaende.antal_tjanst %} · {{ pagaende.antal_tjanst }} från personalen{% endif %}</span></summary>
 <p class="ledtext">Hela skolans öppna begäranden och ärenden, också det som andra ska göra. Det som är ditt står under Väntar på dig. Varje begäran är också ett ärende med eget nummer.</p>
 {% if pagaende.begaranden %}
 <h3>Begäranden ({{ pagaende.antal_begaranden }})</h3>
@@ -19,6 +19,20 @@
 {% if pagaende.antal_begaranden > 10 %}
 <p><a href="/sok?visa=arenden&amp;status=OPPEN&amp;typ=begaran">Visa alla {{ pagaende.antal_begaranden }} begäranden</a></p>
 {% endif %}
+{% endif %}
+{% if pagaende.tjanst %}
+<h3>Personal som ber om uppgifter för sitt arbete ({{ pagaende.antal_tjanst }})</h3>
+<ul class="pagaende-lista">
+{% for t in pagaende.tjanst %}
+    <li class="fas-prova">
+        <a class="pagaende-titel" href="/tjanst/{{ t.id }}" title="{{ t.vad }}">{{ t.vad | truncate(90) }}</a>
+        <span class="fas fas-prova">Väntar på svar</span>
+        <span></span>
+        <small>Kom in {{ t.skapad_at | datum }}</small>
+    </li>
+{% endfor %}
+</ul>
+<p><a href="/tjanst">Alla begäranden från personalen, också de som är klara</a></p>
 {% endif %}
 {% if pagaende.arenden %}
 <h3>Öppna ärenden ({{ pagaende.antal_arenden }})</h3>

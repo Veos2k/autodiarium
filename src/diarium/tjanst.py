@@ -2,9 +2,11 @@
 
 En anställd som behöver uppgifter för sitt arbete gör ingen begäran enligt TF (prop. 1948:230 s. 122 f., JO 9586-2020).
 Inom huvudmannen delas uppgifter i den utsträckning som är normalt och behövligt för arbetet (prop. 1988/89:67), och
-bara den som behöver dem får dem (GDPR art. 5.1 c och 32). Personen ber om det på Lämna in, bakom porten; rektorn
-prövar behovet, elevhälsan prövar sina egna uppgifter (23 kap. 2 § första stycket OSL), och elevhälsans medicinska del
-(25 kap. 1 § OSL, patientdatalagen 4 kap.) lämnas aldrig ut härifrån. Varje beslut och varje öppning loggas, utan namn
+bara den som behöver dem får dem (GDPR art. 5.1 c och 32). Personen ber om det på Lämna in, bakom porten. Registratorn,
+rektorn eller elevhälsan prövar och lämnar ut i ett steg (beslut av användaren 2026-11-20: det ska gå snabbt). Den som
+beslutar intygar behovet för allt som inte är öppet. En handling markerad 25 kap. OSL lämnas aldrig ut härifrån.
+Det som lämnas ut visas bara i systemet, som bilder av sidorna, i 7 dagar: ingen nedladdning (beslut av användaren
+2026-11-20, GDPR: en nedladdad fil kan synkas till en molntjänst). Varje beslut, läsning och visning loggas, utan namn
 och adress. Juridiken med källor: docs/juridik/intern_atkomst.md."""
 import json
 import re
@@ -17,20 +19,20 @@ NIVA_NAMN = {OPPEN: "Öppen", BEHOV: "Behov", ELEVHALSAN: "Elevhälsan", SPARRAD
 NIVA_OM = {
     OPPEN: "Ingen sekretess. Kan lämnas ut.",
     BEHOV: "Lämnas ut om personen behöver uppgifterna för sitt arbete.",
-    ELEVHALSAN: "Elevhälsans egna uppgifter. Elevhälsan prövar och lämnar ut.",
-    SPARRAD: "Elevhälsans medicinska del. Lämnas inte ut här: personen frågar skolsköterskan eller skolläkaren.",
+    ELEVHALSAN: "Elevhälsans uppgifter. Lämna bara ut det som behövs, och inte om det kan skada eleven.",
+    SPARRAD: "Markerad 25 kap. OSL. Lämnas inte ut här.",
 }
+ROLLER = ("ADMIN", "BESLUTSFATTARE", "EHT")   # de som prövar (beslut av användaren 2026-11-20)
+# Väntar på svar. ELEVHALSAN finns bara i rader från före 2026-11-20 (elevhälsans andra steg); de prövas som nya.
+VANTAR = ("NY", "ELEVHALSAN")
 UPPDRAG = {"MENTOR": "Mentor till eleven", "UNDERVISAR": "Undervisar eleven", "UTREDER": "Utreder en kränkning",
            "ELEVHALSAN": "Arbetar i elevhälsan", "LEDNING": "Rektor eller ledningen", "ANNAT": "Något annat"}
-GRUNDER = {"MEN": "Personen behöver uppgifterna, och de kan lämnas utan men för eleven",
-           "SAMTYCKE": "Eleven eller vårdnadshavaren har samtyckt", "NEJ": "Lämnas inte ut"}
-STATUS_TEXT = {"NY": "Väntar på rektorn", "ELEVHALSAN": "Väntar på elevhälsan", "KLAR": "Klar", "AVSLAGEN": "Nej"}
-OPPEN_DAGAR = 14        # förslag (TJ7)
+STATUS_TEXT = {"NY": "Väntar på svar", "ELEVHALSAN": "Väntar på svar", "KLAR": "Klar", "AVSLAGEN": "Nej"}
+OPPEN_DAGAR = 7         # beslut av användaren 2026-11-20 (TJ7)
 SPARAS_DAGAR = 365      # förslag (TJ3)
 PER_DYGN = 10           # TJ2
 MAX_TEXT = 2000
-SPARRAD_FEL = ("Uppgifter från elevhälsans medicinska del lämnas inte ut här. Personen får fråga skolsköterskan eller "
-               "skolläkaren, som prövar själv.")
+SPARRAD_FEL = "En handling markerad 25 kap. OSL lämnas inte ut här. Ta bort den ur urvalet."
 
 
 def _nu():
@@ -94,8 +96,9 @@ def skapa(conn, epost, v):
             (epost, v["uppdrag"], v["vad"], v["varfor"], v["arende_nr"] or None, _tid())).lastrowid
         logg(conn, "SYSTEM", "CREATE", "tjanstebegaran", tid, kanal="WEBB",
              efter=json.dumps({"uppdrag": v["uppdrag"], "arende_nr": v["arende_nr"] or None}))
-        for (uid,) in conn.execute("SELECT id FROM anvandare WHERE roll = 'BESLUTSFATTARE' AND aktiv = 1"):
-            _notis(conn, uid, "BESLUTSFATTARE", "tjanst_ny", f"/tjanst/{tid}")
+        for uid, roll in conn.execute("SELECT id, roll FROM anvandare WHERE roll IN ('ADMIN', 'BESLUTSFATTARE', 'EHT') "
+                                      "AND aktiv = 1"):
+            _notis(conn, uid, roll, "tjanst_ny", f"/tjanst/{tid}")
     return tid
 
 
@@ -126,7 +129,7 @@ def handlingar_i(conn, arende_nr):
                           "WHERE arende_id = ? AND gallrad_at IS NULL ORDER BY id", (a["id"],)):
         n = niva(h["sekretess_lagrum"], a["typ"])
         ut.append({**dict(h), "niva": n, "niva_namn": NIVA_NAMN[n], "niva_om": NIVA_OM[n],
-                   "datum": (h["inkom_at"] or h["upprattad_at"] or "")[:10]})
+                   "datum": (h["inkom_at"] or h["upprattad_at"] or "")[:10], "filer": visningsfiler(conn, h["id"])})
     return dict(a), ut
 
 
@@ -148,17 +151,17 @@ def _svara(conn, t):
     return _mejla(t["epost"], "Svar på din begäran om uppgifter",
            "Du har fått svar på din begäran om uppgifter ur diariet för ditt arbete.\n\n"
            f"Öppna Lämna in med din e-postadress och välj Dina begäranden: {_lank('/lamna-in/mina')}\n\n"
-           "Handlingarna går att öppna i " + str(OPPEN_DAGAR) + " dagar.", avsandare="Diariet")
+           f"Handlingarna visas bara där, i {OPPEN_DAGAR} dagar. De laddas inte ner.", avsandare="Diariet")
 
 
 def besluta(conn, tid, user, atgard, ids, behov, skal):
-    """Rektorns beslut (TJ4–TJ6). ValueError(text, falt) för fel, RuntimeError när beslutet redan är fattat."""
+    """Beslutet, i ett steg (TJ4–TJ6): registratorn, rektorn eller elevhälsan (beslut av användaren 2026-11-20).
+    ValueError(text, falt) för fel, RuntimeError när beslutet redan är fattat."""
     from .db import logg
-    from .eht import _notis
     t = hamta(conn, tid)
     if not t:
         raise LookupError("Begäran finns inte.")
-    if t["status"] != "NY":
+    if t["status"] not in VANTAR:
         raise RuntimeError("Begäran är redan prövad.")
     nu = _tid()
     if atgard == "avsla":
@@ -180,62 +183,35 @@ def besluta(conn, tid, user, atgard, ids, behov, skal):
         raise ValueError(SPARRAD_FEL, "handling_id")
     if any(n != OPPEN for _, n in valda) and not behov:
         raise ValueError("Kryssa i att personen behöver uppgifterna för sitt arbete.", "behov")
-    vantar = any(n == ELEVHALSAN for _, n in valda)
-    status = "ELEVHALSAN" if vantar else "KLAR"
     with conn:
         for hid, n in valda:
             conn.execute(
                 "INSERT OR REPLACE INTO tjanstebegaran_handling (tjanstebegaran_id, handling_id, niva, status, grund, "
-                "beslut_av, beslut_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (tid, hid, n, "VANTAR" if n == ELEVHALSAN else "UTLAMNAD", None if n == ELEVHALSAN else
-                 ("OPPEN" if n == OPPEN else "BEHOV"), None if n == ELEVHALSAN else user["id"],
-                 None if n == ELEVHALSAN else nu))
-        conn.execute("UPDATE tjanstebegaran SET status = ?, beslut_av = ?, beslut_at = ?, oppen_till = ? WHERE id = ?",
-                     (status, user["id"], nu, _tid(_nu() + timedelta(days=OPPEN_DAGAR)), tid))
+                "beslut_av, beslut_at) VALUES (?, ?, ?, 'UTLAMNAD', ?, ?, ?)",
+                (tid, hid, n, "OPPEN" if n == OPPEN else "BEHOV", user["id"], nu))
+        conn.execute("UPDATE tjanstebegaran SET status = 'KLAR', beslut_av = ?, beslut_at = ?, oppen_till = ? WHERE id = ?",
+                     (user["id"], nu, _tid(_nu() + timedelta(days=OPPEN_DAGAR)), tid))
         logg(conn, "ANVANDARE", "TJANST_BESLUT", "tjanstebegaran", tid, kanal="WEBB", aktor_id=str(user["id"]),
-             efter=json.dumps({"handlingar": [h for h, _ in valda], "status": status}))
-        if vantar:
-            for (uid,) in conn.execute("SELECT id FROM anvandare WHERE roll = 'EHT' AND aktiv = 1"):
-                _notis(conn, uid, "EHT", "tjanst_elevhalsan", f"/tjanst/{tid}")
-    if not vantar:
-        _svara(conn, t)
-    return status
-
-
-def elevhalsan(conn, tid, user, form):
-    """Elevhälsans prövning av sina egna uppgifter (TJ5, TJ6): MEN, SAMTYCKE eller NEJ för varje handling som väntar."""
-    from .db import logg
-    t = hamta(conn, tid)
-    if not t:
-        raise LookupError("Begäran finns inte.")
-    if t["status"] != "ELEVHALSAN":
-        raise RuntimeError("Begäran väntar inte på elevhälsan.")
-    vantar = [r[0] for r in conn.execute("SELECT handling_id FROM tjanstebegaran_handling WHERE tjanstebegaran_id = ? "
-                                         "AND status = 'VANTAR'", (tid,))]
-    val = {}
-    for hid in vantar:
-        g = str(form.get(f"grund-{hid}") or "")
-        if g not in GRUNDER:
-            raise ValueError("Välj ja eller nej för varje handling.", f"grund-{hid}")
-        val[hid] = g
-    nu = _tid()
-    with conn:
-        for hid, g in val.items():
-            conn.execute("UPDATE tjanstebegaran_handling SET status = ?, grund = ?, beslut_av = ?, beslut_at = ? "
-                         "WHERE tjanstebegaran_id = ? AND handling_id = ?",
-                         ("NEJ" if g == "NEJ" else "UTLAMNAD", g, user["id"], nu, tid, hid))
-        conn.execute("UPDATE tjanstebegaran SET status = 'KLAR', oppen_till = ? WHERE id = ?",
-                     (_tid(_nu() + timedelta(days=OPPEN_DAGAR)), tid))
-        logg(conn, "ANVANDARE", "TJANST_ELEVHALSAN", "tjanstebegaran", tid, kanal="WEBB", aktor_id=str(user["id"]),
-             efter=json.dumps(val))
+             efter=json.dumps({"handlingar": [h for h, _ in valda]}))
     _svara(conn, t)
+    return "KLAR"
 
 
-def for_elevhalsan(conn, tid):
-    """Sant när begäran väntar på elevhälsan eller har handlingar på nivån Elevhälsan (TJ9: annars rektorns)."""
-    return bool(conn.execute("SELECT 1 FROM tjanstebegaran t WHERE t.id = ? AND (t.status = 'ELEVHALSAN' OR EXISTS "
-                             "(SELECT 1 FROM tjanstebegaran_handling th WHERE th.tjanstebegaran_id = t.id AND "
-                             "th.niva = 'ELEVHALSAN'))", (tid,)).fetchone())
+def visningsfiler(conn, handling_id):
+    """Filerna som visas för en handling: inte OCR, och inte originalet när det finns en PDF gjord av det (ett mejl)."""
+    filer = [dict(f) for f in conn.execute("SELECT id, ursprungsnamn, mime, roll, harledd_fran FROM fil WHERE "
+                                          "handling_id = ? AND roll != 'OCR' ORDER BY id", (handling_id,))]
+    har_pdf = {f["harledd_fran"] for f in filer if f["mime"] == "application/pdf" and f["harledd_fran"]}
+    return [f for f in filer if f["id"] not in har_pdf]
+
+
+def fil_att_lasa(conn, tid, fil_id):
+    """Filen som den som prövar läser innan beslutet (också elevhälsan, som annars inte ser diariet): bara medan begäran
+    väntar på svar. Annars None."""
+    return conn.execute(
+        "SELECT f.* FROM fil f JOIN handling h ON h.id = f.handling_id JOIN tjanstebegaran t ON t.id = ? "
+        "WHERE f.id = ? AND f.roll != 'OCR' AND h.gallrad_at IS NULL AND t.status IN ('NY', 'ELEVHALSAN')",
+        (tid, fil_id)).fetchone()
 
 
 def rader(conn, tid):
@@ -244,17 +220,8 @@ def rader(conn, tid):
         "ON h.id = th.handling_id LEFT JOIN arende a ON a.id = h.arende_id WHERE th.tjanstebegaran_id = ? ORDER BY h.id",
         (tid,))]
     for r in ut:
-        r["filer"] = [dict(f) for f in conn.execute(
-            "SELECT id, ursprungsnamn FROM fil WHERE handling_id = ? AND roll != 'OCR' ORDER BY id", (r["handling_id"],))]
+        r["filer"] = visningsfiler(conn, r["handling_id"])
     return ut
-
-
-def fil_for_provning(conn, tid, fil_id):
-    """Filen som elevhälsan läser innan den prövar (TJ6): bara i en handling som rektorn skickade till elevhälsan i den
-    här begäran. Annars None."""
-    return conn.execute(
-        "SELECT f.* FROM fil f JOIN tjanstebegaran_handling th ON th.handling_id = f.handling_id "
-        "WHERE f.id = ? AND f.roll != 'OCR' AND th.tjanstebegaran_id = ? AND th.niva = 'ELEVHALSAN'", (fil_id, tid)).fetchone()
 
 
 def mina(conn, epost):
@@ -266,40 +233,95 @@ def mina(conn, epost):
         oppen = bool(t["oppen_till"] and t["oppen_till"] > nu)
         hs = rader(conn, t["id"])
         for h in hs:
-            h["filer"] = [dict(f) for f in conn.execute(
-                "SELECT id, ursprungsnamn, mime FROM fil WHERE handling_id = ? AND roll != 'OCR' ORDER BY id",
-                (h["handling_id"],))] if (oppen and h["status"] == "UTLAMNAD") else []
+            if not (oppen and h["status"] == "UTLAMNAD"):
+                h["filer"] = []
         ut.append({**t, "status_text": STATUS_TEXT[t["status"]], "handlingar": hs, "oppen": oppen,
                    "uppdrag_text": UPPDRAG.get(t["uppdrag"], "")})
     return ut
 
 
-def fil_for(conn, epost, fil_id):
-    """Filen om personen har fått den och den fortfarande är öppen; annars None (TJ7)."""
+def _oppen(conn, epost, tid, handling_id):
     return conn.execute(
-        "SELECT f.*, t.id AS tid FROM fil f JOIN tjanstebegaran_handling th ON th.handling_id = f.handling_id "
-        "JOIN tjanstebegaran t ON t.id = th.tjanstebegaran_id WHERE f.id = ? AND f.roll != 'OCR' AND t.epost = ? "
-        "AND th.status = 'UTLAMNAD' AND t.oppen_till > ? ORDER BY t.id DESC LIMIT 1",
-        (fil_id, epost, _tid())).fetchone()
+        "SELECT th.handling_id FROM tjanstebegaran_handling th JOIN tjanstebegaran t ON t.id = th.tjanstebegaran_id "
+        "WHERE t.id = ? AND th.handling_id = ? AND t.epost = ? AND th.status = 'UTLAMNAD' AND t.oppen_till > ?",
+        (tid, handling_id, epost, _tid())).fetchone() is not None
 
 
-def oppnad(conn, tid, handling_id, fil_id):
+def visning(conn, epost, tid, handling_id):
+    """Handlingen med sidorna att visa, om personen har fått den och den fortfarande är öppen; annars None (TJ7).
+    En fil som inte går att visa som bild (ett Word-dokument) visas som sin text."""
+    if not _oppen(conn, epost, tid, handling_id):
+        return None
+    h = dict(conn.execute("SELECT h.id, h.lopnr, h.beskrivning, a.arende_nr FROM handling h LEFT JOIN arende a ON "
+                          "a.id = h.arende_id WHERE h.id = ?", (handling_id,)).fetchone())
+    from .store import get_store
+    h["filer"] = []
+    for f in visningsfiler(conn, handling_id):
+        rad = conn.execute("SELECT sha256, mime, extraherad_text FROM fil WHERE id = ?", (f["id"],)).fetchone()
+        try:
+            sidor = _antal_sidor(get_store().read(rad["sha256"]), rad["mime"])
+        except FileNotFoundError:
+            continue
+        h["filer"].append({**f, "sidor": sidor, "text": None if sidor else (rad["extraherad_text"] or "")})
+    return h
+
+
+def fil_for(conn, epost, tid, fil_id):
+    """Filen om den hör till en handling som personen har fått och som fortfarande är öppen; annars None (TJ7)."""
+    f = conn.execute("SELECT * FROM fil WHERE id = ? AND roll != 'OCR'", (fil_id,)).fetchone()
+    if not f or not _oppen(conn, epost, tid, f["handling_id"]):
+        return None
+    return f
+
+
+def _bild_typ(mime):
+    return {"application/pdf": "pdf", "image/png": "png", "image/jpeg": "jpeg", "image/gif": "gif",
+            "image/webp": "webp"}.get(mime or "")
+
+
+def _antal_sidor(data, mime):
+    """Antalet sidor som går att visa som bilder, 0 om filen inte går att visa så."""
+    typ = _bild_typ(mime)
+    if not typ:
+        return 0
+    import pymupdf
+    try:
+        return pymupdf.open(stream=data, filetype=typ).page_count
+    except Exception:
+        return 0
+
+
+def sida_som_bild(data, mime, n):
+    """Sidan n (från 1) som PNG i 150 dpi, högst 3000 punkter på längsta sidan. None om den inte finns."""
+    typ = _bild_typ(mime)
+    if not typ:
+        return None
+    import pymupdf
+    try:
+        doc = pymupdf.open(stream=data, filetype=typ)
+    except Exception:
+        return None
+    if not 1 <= n <= doc.page_count:
+        return None
+    sida = doc[n - 1]
+    faktor = min(150 / 72, 3000 / max(sida.rect.width, sida.rect.height, 1))
+    return sida.get_pixmap(matrix=pymupdf.Matrix(faktor, faktor)).tobytes("png")
+
+
+def oppnad(conn, tid, handling_id):
+    """Personen visar handlingen. Loggas utan namn och adress (TJ8)."""
     from .db import logg
     with conn:
         conn.execute("UPDATE tjanstebegaran_handling SET oppnad_at = COALESCE(oppnad_at, ?) "
                      "WHERE tjanstebegaran_id = ? AND handling_id = ?", (_tid(), tid, handling_id))
         logg(conn, "SYSTEM", "TJANST_OPPNAD", "tjanstebegaran", tid, kanal="WEBB",
-             efter=json.dumps({"handling_id": handling_id, "fil_id": fil_id}))
+             efter=json.dumps({"handling_id": handling_id}))
 
 
-def lista(conn, user):
-    """/tjanst: rektorn ser alla, elevhälsan de som väntar på den eller som den har prövat (TJ8)."""
-    sql = "SELECT * FROM tjanstebegaran"
-    if user["roll"] == "EHT":
-        sql += (" WHERE status = 'ELEVHALSAN' OR id IN (SELECT tjanstebegaran_id FROM tjanstebegaran_handling "
-                "WHERE niva = 'ELEVHALSAN')")
+def lista(conn):
+    """/tjanst (TJ8): alla begäranden, det som har lämnats ut och när det visades."""
     ut = []
-    for t in conn.execute(sql + " ORDER BY id DESC LIMIT 200"):
+    for t in conn.execute("SELECT * FROM tjanstebegaran ORDER BY id DESC LIMIT 200"):
         t = dict(t)
         hs = rader(conn, t["id"])
         ut.append({**t, "status_text": STATUS_TEXT[t["status"]], "handlingar": hs,
@@ -307,13 +329,12 @@ def lista(conn, user):
     return ut
 
 
-def att_gora(conn, roll):
-    """Punkterna under Väntar på dig: rektorn de nya, elevhälsan de som väntar på den."""
-    status = {"BESLUTSFATTARE": "NY", "EHT": "ELEVHALSAN"}.get(roll)
-    if not status:
+def att_gora(conn, roll=None):
+    """Begäranden som väntar på svar: under Väntar på dig hos alla tre (TJ4) och under Allt som pågår."""
+    if roll is not None and roll not in ROLLER:
         return []
-    return [dict(r) for r in conn.execute("SELECT id, uppdrag, skapad_at FROM tjanstebegaran WHERE status = ? ORDER BY id",
-                                          (status,))]
+    return [dict(r) for r in conn.execute("SELECT id, uppdrag, vad, skapad_at FROM tjanstebegaran WHERE status IN "
+                                          "('NY', 'ELEVHALSAN') ORDER BY id")]
 
 
 def rensa(conn):

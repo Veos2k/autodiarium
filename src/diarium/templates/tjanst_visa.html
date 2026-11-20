@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Visa handling - Autodiarium{% endblock %}
+{% block heading %}{{ h.lopnr or "Handling" }}{% if h.beskrivning %}: {{ h.beskrivning }}{% endif %}{% endblock %}
+{# En handling som personen har fått för sitt arbete (TJ7, docs/plan/2026-11-19_tjanstebehov.md). Bara bilder av sidorna,
+   ingen nedladdning (beslut av användaren 2026-11-20: en nedladdad fil kan synkas till en molntjänst). #}
+{% from "_ikoner.html" import ikon %}
+{% block content %}
+<p><a href="/lamna-in/mina">{{ ikon("tillbaka") }}Dina begäranden</a></p>
+<section class="kort" id="tjanst-visa" aria-labelledby="tjanst-visa-rubrik">
+<h2 id="tjanst-visa-rubrik" class="visually-hidden">Handlingen</h2>
+<p class="hjalp">Använd uppgifterna bara för ditt arbete. Visa dem inte för andra, och spara dem inte någon annanstans.</p>
+{% for f in h.filer %}
+{% if f.sidor %}
+{% for n in range(1, f.sidor + 1) %}<img class="tjanst-sida" src="/lamna-in/mina/sida/{{ tid }}/{{ f.id }}/{{ n }}.png" alt="Sida {{ n }} av {{ f.sidor }}" loading="lazy">{% endfor %}
+{% elif f.text %}<pre class="tjanst-text">{{ f.text }}</pre>
+{% else %}<p class="tom-text tom-ruta">Filen går inte att visa här. Fråga den som lämnade ut den.</p>{% endif %}
+{% else %}<p class="tom-text tom-ruta">Handlingen har ingen fil att visa.</p>
+{% endfor %}
+</section>
+{% include "_li_fraga.html" %}{% include "_li_porten.html" %}
+{% endblock %}

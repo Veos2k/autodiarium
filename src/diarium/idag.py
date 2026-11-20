@@ -32,7 +32,12 @@ def pagaende_processer(conn, now=None, user=None):
     # Hämtlänkar som fungerar: en genväg till sidan Hämtlänkar (2026-10-11).
     lankar = conn.execute("SELECT COUNT(*) FROM utlamning_lank WHERE aterkallad_at IS NULL AND antal < max_antal "
                           "AND giltig_till > ?", (now.isoformat(),)).fetchone()[0]
-    return {"begaranden": ut_b, "antal_begaranden": len(begaran), "arenden": ut_a, "antal_arenden": len(arenden),
+    # Personal som ber om uppgifter för sitt arbete (docs/plan/2026-11-19_tjanstebehov.md, TJ4): allt som väntar på
+    # ett beslut står på en sida (användaren 2026-11-20).
+    from .tjanst import att_gora as tjanst_att_gora
+    tjanst = tjanst_att_gora(conn)
+    return {"tjanst": tjanst[:10], "antal_tjanst": len(tjanst),
+            "begaranden": ut_b, "antal_begaranden": len(begaran), "arenden": ut_a, "antal_arenden": len(arenden),
             "hamtlankar": lankar, "hamtlankar_alla": conn.execute("SELECT COUNT(*) FROM utlamning_lank").fetchone()[0]}
 
 

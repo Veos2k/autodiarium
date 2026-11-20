@@ -126,7 +126,8 @@
     {# Lämna in har sin egen chatt i samma fönster (_li_fraga.html, P6): då ingen till. #}
     {% if user and not huvudman_anv and not (porten and hjalp) %}
     {% set eht_chatt = eht_anv or (active or "").startswith("eht") %}
-    <details class="chatt{% if eht_chatt %} chatt-eht{% endif %}" id="chatt">
+    {# Chatten är som man lämnade den, på varje sida (användaren 2026-11-20): servern minns valet (data-minns). #}
+    <details class="chatt{% if eht_chatt %} chatt-eht{% endif %}" id="chatt" data-minns="chatt"{% if minns("chatt") %} open{% endif %}>
         {% set fraga_ai = "Fråga " ~ ai_knapp() %}<summary title="{{ fraga_ai }}"><img class="chatt-ansikte" src="{{ statisk('ai-ansikte-eht.svg' if eht_chatt else 'ai-ansikte.svg') }}" alt="" width="40" height="40"><span>{{ fraga_ai }}</span><span class="chatt-minimera" title="Minimera chatten" aria-hidden="true">{{ ikon("minimera") }}</span></summary>
         {# ?-knappen står i rubriken (användaren 2026-11-19), men utanför <summary>: en knapp där skulle också fälla ihop chatten. #}
         <button type="button" id="chatt-sidhjalp" class="ikonknapp chatt-rubrik-knapp" aria-label="Hjälp med den här sidan" aria-describedby="sidhjalp-tips">?</button>

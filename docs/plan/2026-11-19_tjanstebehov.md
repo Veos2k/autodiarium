@@ -5,7 +5,8 @@ förfrågan om utlämning från anställda inom samma friskola, lärare/kurator 
 reglerna och lägg till det som behövs [...] för att även anställda ska kunna få ut information från diariet på ett
 säkert sätt som gör att vi följer lagen." Senare samma kväll: "do what you think is best".
 
-Reglerna nedan är **förslag, inte beslutat** (användaren bad mig göra det jag tycker är bäst). Den juridiska kontrollen
+Reglerna nedan var **förslag** (användaren bad mig göra det jag tycker är bäst). Användaren beslutade 2026-11-20 om
+TJ4, TJ6, TJ7 och TJ9 (se *Beslut 2026-11-20* nedan); resten är fortfarande förslag. Den juridiska kontrollen
 finns i sin helhet i `docs/juridik/intern_atkomst.md` (källor och ordagranna citat).
 
 ## Vad lagen säger (kort)
@@ -36,6 +37,16 @@ finns i sin helhet i `docs/juridik/intern_atkomst.md` (källor och ordagranna ci
    (6 a kap. 10 § skollagen); en polisanmälan hör till 2 stycket bara när den hänger ihop med disciplinära åtgärder,
    annars gäller 3 stycket.
 
+## Beslut 2026-11-20
+
+Användaren 2026-11-20: "EHT, registrator och rektor [ska] kunna göra det. [...] The reason all should be able to fulfill
+an internal request is for speed and ease of use, and that the secretess is not as strict as it is for external
+requester and internally the school personell do not have time to wait for too long." Och: "they should stay open for
+only 7 days and the teacher should only be able to view them from within the system and not be asked to download them,
+as that might break the law about gdpr if it synks to google drive for example." Skolsköterskan och skolläkaren har ett
+eget journalsystem och berörs inte. Svaret på fråga 2 (ett år, högst 10 per dygn) gällde bara dagarna; de talen är kvar
+som förslag. Fråga 3 (Behov direkt medan elevhälsan prövar) föll bort, eftersom elevhälsans andra steg försvann.
+
 ## Regler
 
 | Nr | Regel |
@@ -43,12 +54,12 @@ finns i sin helhet i `docs/juridik/intern_atkomst.md` (källor och ordagranna ci
 | TJ1 | Två vägar. *För mitt arbete* är en tjänstebegäran (den här planen). *Som privatperson* är en vanlig begäran på `/oppet/begar`. Sidan frågar vilken; de blandas aldrig. |
 | TJ2 | Tjänstebegäran görs på Lämna in, bakom porten (P1–P5 i `2026-11-19_porten.md`): adressen är bekräftad och är aldrig en elevs. Valet *Uppgifter ur diariet för ditt arbete*. Fälten: vad personen behöver (obligatoriskt), ärendenumret om hen vet det, hens uppdrag kring eleven (mentor, undervisar, utreder en kränkning, elevhälsan, ledningen, annat) och vad uppgifterna ska användas till (obligatoriskt). Högst 10 per dygn per adress. |
 | TJ3 | En tjänstebegäran är inget ärende i diariet och ingen allmän handling (ett internt arbetsmaterial). Den sparas i `tjanstebegaran` och tas bort ett år efter beslutet (förslag). Loggen (audit_logg) finns kvar. |
-| TJ4 | Rektorn (rollen BESLUTSFATTARE) prövar. Punkten står under Väntar på dig. Sidan `/tjanst/{id}` visar begäran, personens titel ur skolregistret och om hen är mentor för en elev i ärendet. Rektorn väljer ärendet och de handlingar som behövs, inte hela ärendet om det inte behövs (GDPR art. 5.1 c). |
-| TJ5 | Varje handling har en nivå, efter sin sekretessmarkering: **Öppen** (ingen markering, eller bara 23:2 tredje stycket i ett vanligt ärende); **Behov** (23:2 andra stycket, elevärenden, hälsa 21 kap., personal 39 kap., begäranden och allt annat markerat): rektorn kryssar i att personen behöver uppgifterna för sitt arbete; **Elevhälsan** (23:2 första stycket: kurator, psykolog, specialpedagog i elevhälsan): bara någon i elevhälsan (rollen EHT) får lämna ut, efter att ha prövat behovet och men, eller med samtycke från eleven eller vårdnadshavaren; **Spärrad** (25 kap. 1 §: elevhälsans medicinska insats): lämnas aldrig ut här. Personen får fråga skolsköterskan eller skolläkaren, som prövar själv. |
-| TJ6 | Rektorn kan avslå med en kort förklaring. Väljer rektorn handlingar på nivån Elevhälsan går de till elevhälsan, som säger ja eller nej för varje. Resten lämnas ut direkt. |
-| TJ7 | Personen får ett mejl med bara en länk till Lämna in. Bakom porten, med samma adress, står svaret och handlingarna under *Dina begäranden*. Handlingarna kan öppnas i 14 dagar efter beslutet (förslag). |
-| TJ8 | Varje beslut och varje gång en handling öppnas loggas (audit_logg: begäran och handling, aldrig namn eller adress). Rektorn ser på `/tjanst` vad som har lämnats ut och när det öppnades, för uppföljningen (GDPR art. 32, jfr PDL 4 kap. 3 §). |
-| TJ9 | Revisorn och huvudmannen ser inga tjänstebegäranden. Registratorn ser dem inte heller (de gäller elevernas och personalens uppgifter; rektorn prövar). |
+| TJ4 | Registratorn (ADMIN), rektorn (BESLUTSFATTARE) och elevhälsan (EHT) prövar och lämnar ut, i ett steg (beslut av användaren 2026-11-20). Den som hinner först svarar. Begäran står under Väntar på dig och Allt som pågår på Idag, och överst under Väntar på dig på `/eht`. Sidan `/tjanst/{id}` visar begäran, personens titel ur skolregistret och om hen är mentor för en elev i ärendet. Den som prövar väljer ärendet och de handlingar som behövs, inte hela ärendet om det inte behövs (GDPR art. 5.1 c), och kan läsa filerna innan (loggas). |
+| TJ5 | Varje handling har en nivå, efter sin sekretessmarkering: **Öppen** (ingen markering, eller bara 23:2 tredje stycket i ett vanligt ärende); **Behov** (23:2 andra stycket, elevärenden, hälsa 21 kap., personal 39 kap., begäranden och allt annat markerat); **Elevhälsan** (23:2 första stycket: kurator, psykolog, specialpedagog i elevhälsan). För Behov och Elevhälsan kryssar den som beslutar i att personen behöver uppgifterna för sitt arbete och att de inte kan skada eleven. **Spärrad** (25 kap. OSL): lämnas aldrig ut här. |
+| TJ6 | Den som prövar kan avslå med en kort förklaring. Elevhälsans andra steg finns inte längre (beslut av användaren 2026-11-20). En begäran som väntade på elevhälsan före beslutet (status ELEVHALSAN) prövas som en ny. |
+| TJ7 | Personen får ett mejl med bara en länk till Lämna in. Bakom porten, med samma adress, står svaret och handlingarna under *Dina begäranden*. Handlingarna visas bara i systemet, som bilder av sidorna (en fil som inte går att visa som bild visas som text), i 7 dagar efter beslutet. Ingen nedladdning (beslut av användaren 2026-11-20). |
+| TJ8 | Varje beslut, varje läsning före beslutet och varje visning loggas (audit_logg: begäran och handling, aldrig namn eller adress). På `/tjanst` syns vad som har lämnats ut och när det visades, för uppföljningen (GDPR art. 32, jfr PDL 4 kap. 3 §). |
+| TJ9 | Revisorn och huvudmannen ser inga tjänstebegäranden. Registratorn, rektorn och elevhälsan ser alla (beslut av användaren 2026-11-20). |
 | TJ10 | Inget AI-stöd i tjänstebegäran: texten kan ha namn, och beslutet är rektorns och elevhälsans. Hjälpen på Lämna in kan berätta att vägen finns. |
 | TJ11 | Orosanmälan till socialtjänsten (19 kap. 1 § SoL) gör var och en själv; diariet stoppar den aldrig och kräver inget godkännande. Uppgifter från elevhälsans medicinska del lämnas till andra bara av den medicinska delen själv (samtycke, 25 kap. 13 a § OSL eller uppgiftsskyldighet). |
 | TJ12 | Dokumentation: http-api.md, data-model.md, code-map.md, roles.md, handböckerna (anställda, beslutsfattare, eht), `docs/juridik/intern_atkomst.md`. |
@@ -59,19 +70,20 @@ finns i sin helhet i `docs/juridik/intern_atkomst.md` (källor och ordagranna ci
 |---|---|---|
 | `GET /lamna-in?val=tjanst` | bakom porten | Formuläret (TJ1, TJ2) |
 | `POST /lamna-in/tjanst` | bakom porten | Skapa en tjänstebegäran |
-| `GET /lamna-in/mina` | bakom porten | Dina begäranden och de handlingar du har fått (TJ7) |
-| `GET /lamna-in/mina/fil/{fil_id}` | bakom porten | Öppna en handling du har fått; loggas (TJ8) |
-| `GET /tjanst` | BESLUTSFATTARE, EHT | Listan: väntar och utlämnat (TJ8) |
-| `GET /tjanst/{id}` | BESLUTSFATTARE; EHT när den väntar på elevhälsan | Pröva (TJ4–TJ6) |
-| `POST /api/tjanst/{id}/beslut` | BESLUTSFATTARE | Lämna ut valda handlingar eller avslå |
-| `POST /api/tjanst/{id}/elevhalsan` | EHT | Ja eller nej för handlingar på nivån Elevhälsan |
-| `GET /tjanst/{id}/fil/{fil_id}` | BESLUTSFATTARE, EHT | Elevhälsan läser en handling som rektorn har skickat till den, innan den prövar (TJ6). Bara de filerna; loggas |
+| `GET /lamna-in/mina` | bakom porten | Dina begäranden, med en länk *Visa* för varje handling du har fått (TJ7) |
+| `GET /lamna-in/mina/visa/{id}/{handling_id}` | bakom porten | Visa handlingen som bilder av sidorna; loggas (TJ7, TJ8) |
+| `GET /lamna-in/mina/sida/{id}/{fil_id}/{n}.png` | bakom porten | En sida som bild, `no-store`, `inline` |
+| `GET /tjanst` | ADMIN, BESLUTSFATTARE, EHT | Listan: väntar och utlämnat (TJ8) |
+| `GET /tjanst/{id}` | ADMIN, BESLUTSFATTARE, EHT | Pröva och lämna ut (TJ4–TJ6) |
+| `GET /tjanst/{id}/fil/{fil_id}` | ADMIN, BESLUTSFATTARE, EHT | Läsa en fil innan beslutet, bara medan begäran väntar; loggas |
+| `POST /api/tjanst/{id}/beslut` | ADMIN, BESLUTSFATTARE, EHT | Lämna ut valda handlingar eller avslå |
 
 ## Läget
 
 | Nr | Status |
 |---|---|
-| TJ1–TJ12 | Gjort 2026-11-20: `tjanst.py`, `tjanst_rutter.py`, tabellerna `tjanstebegaran` och `tjanstebegaran_handling`, mallarna `tjanst_lamna.html`, `tjanst.html`, `tjanst_lista.html`, tredje valet på Lämna in, punkter under Väntar på dig (rektorn, elevhälsan), notiser, kvitton, EHT_VAGAR, rensningen (inlamning.rensa). Tester: `tests/test_tjanst.py` (8). Dokumentation: http-api, data-model, code-map, roles, handböckerna (anställda, beslutsfattare, eht), `docs/juridik/intern_atkomst.md` |
-| TJ6 (tillägg) | Elevhälsan kan inte öppna vanliga handlingar i diariet. Den läser därför bara de filer som rektorn har skickat till den, på `/tjanst/{id}/fil/{fil_id}`, och varje läsning loggas (`TJANST_LAST`) |
-| Att bekräfta | Hela planen är förslag: nivåerna, 14 dagar, ett år, högst 10 per dygn, att registratorn inte ser begärandena, och att elevhälsans BEHOV-handlingar lämnas ut direkt medan den prövar sina egna |
-| Inte gjort | Rektorn hittar listan `/tjanst` från en begärans sida, inte från menyn. Handlingar utan ärende går inte att välja (bara via ärendenummer). Ingen inställning för att stänga av vägen |
+| TJ1–TJ12 | Gjort 2026-11-20 (`v2026.11.20.2`): `tjanst.py`, `tjanst_rutter.py`, tabellerna `tjanstebegaran` och `tjanstebegaran_handling`, mallarna, tredje valet på Lämna in, notiser, kvitton, EHT_VAGAR, rensningen (inlamning.rensa). Dokumentation: http-api, data-model, code-map, roles, handböckerna, `docs/juridik/intern_atkomst.md` |
+| Beslut 2026-11-20 | Gjort 2026-11-20: tre roller prövar i ett steg (`tjanst.ROLLER`), elevhälsans andra steg och `POST /api/tjanst/{id}/elevhalsan` borttagna, 7 dagar, bara visning som sidbilder (`tjanst_visa.html`, `tjanst.sida_som_bild`; `/lamna-in/mina/fil/{id}` borttagen), punkter på Idag (Väntar på dig för ADMIN och BESLUTSFATTARE, Allt som pågår i `idag.py`) och på `/eht` (`#eht-tjanst`). Handboken för registratorn har ett nytt avsnitt. Tester: `tests/test_tjanst.py` (9) |
+| Chatten minns läget | Gjort 2026-11-20 (användaren: "it should stay in the same state as you left it on the previous page, always"): den inloggade chatten har `data-minns="chatt"`, så servern minns öppen eller stängd för personen (`ui_minne`). Test: `test_utseende::test_inloggade_chatten_ar_som_man_lamnade_den` |
+| Att bekräfta | Ett år, högst 10 per dygn och nivåerna är fortfarande förslag. Namnet på sidan Lämna in (användaren föreslog *Lämna in och hämta* eller *Personalingång*): inte ändrat, väntar på användarens val |
+| Inte gjort | Handlingar utan ärende går inte att välja (bara via ärendenummer). Ingen inställning för att stänga av vägen. Ingen menylänk till `/tjanst` (den nås från Idag, `/eht` och en begärans sida) |

@@ -2057,7 +2057,10 @@ def register_ui_routes(app):
                 f"SELECT DISTINCT substr(a.oppnad_at, 1, 4) FROM arende a WHERE a.typ IN ({typer}) "
                 "AND a.oppnad_at IS NOT NULL AND substr(a.oppnad_at, 1, 4) <> '' ORDER BY 1 DESC", ELEVARENDE_TYPER)]
             namn = {r[0]: r[1] for r in conn.execute("SELECT id, namn FROM anvandare")}
+            # Personal som ber om uppgifter för sitt arbete (docs/plan/2026-11-19_tjanstebehov.md, TJ4).
+            from .tjanst import att_gora as tjanst_att_gora
             html = render_template("eht.html", {
+                "tjanst": tjanst_att_gora(conn, "EHT"),
                 "active": "eht", "user": user, "vantar": vantar, "vantar_grupper": vantar_grupper, "utan": utan,
                 "arenden": arenden, "vanliga": vanliga, "plan": _plan_lage(conn), "tal": tal,
                 "namn": namn, "typer": {k: ARENDE_TYPER[k] for k in ELEVARENDE_TYPER},

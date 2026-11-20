@@ -58,9 +58,19 @@
 {%- if extra %} <span class="bricka info">{{ extra }}</span>{% endif %}</span>
 {%- endmacro %}
 <details class="kort eht-sektion eht-fall fas-ram fas-prova" id="vantar" data-minns="eht-vantar"{% if minns("eht-vantar") %} open{% endif %}>
-<summary><span class="del-ikon">{{ ikon("inkorg") }}</span><h2 id="vantar-rubrik">Väntar på dig</h2>{{ fall_tal(vantar | length, "uppgift", "uppgifter", tal.vantar_sena, tal.vantar_idag, avsluta=tal.vantar_avsluta) }}</summary>
+<summary><span class="del-ikon">{{ ikon("inkorg") }}</span><h2 id="vantar-rubrik">Väntar på dig</h2>{{ fall_tal(vantar | length, "uppgift", "uppgifter", tal.vantar_sena, tal.vantar_idag, avsluta=tal.vantar_avsluta, extra=((tjanst | length) ~ " " ~ ("begäran" if tjanst | length == 1 else "begäranden") ~ " om uppgifter") if tjanst else "") }}</summary>
 <div class="eht-fall-innehall">
 <div class="sektion-om"><span class="sektion-om-text">Om listan</span> {% call hjalp(etikett="Om väntan") %}Dina uppgifter i elevärendena. Det som är mest bråttom står först.{% endcall %}</div>
+{% if tjanst %}
+{# Uppgifter ur diariet för arbetet: elevhälsan, registratorn och rektorn prövar och lämnar ut (beslut av användaren
+   2026-11-20). Den som hinner först svarar. #}
+<section id="eht-tjanst" aria-labelledby="eht-tjanst-rubrik">
+<h3 id="eht-tjanst-rubrik">Personal som ber om uppgifter för sitt arbete</h3>
+<ul class="lankar-lista">
+{% for t in tjanst %}<li><a href="/tjanst/{{ t.id }}">{{ t.vad | truncate(90) }}</a> <small>{{ t.skapad_at | datum }}</small></li>{% endfor %}
+</ul>
+</section>
+{% endif %}
 {% if vantar_grupper %}
 {# Grupperat per elevärende, det mest brådskande först (användaren 2026-10-24). Varje rad har ett märke för sorten
    (Utreda, Följa upp …) och leder direkt till uppgiftens formulär. #}

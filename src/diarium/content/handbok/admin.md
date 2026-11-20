@@ -244,6 +244,19 @@ Riktlinjen säger att sekretessbelagda uppgifter inte får skickas med vanlig e-
 - **Begränsad behandling:** på handlingens sida, **Begränsa behandlingen** med skälet (artikel 18). Handlingen gallras inte och AI-stödet använder den inte, tills begränsningen upphör.
 - **Personuppgiftsincident:** Skapa, Starta ett ärende, typen **Personuppgiftsincident**, med tiden då skolan fick veta. De 72 timmarna till anmälan hos IMY syns under Väntar på dig på Idag. Se rutinen för personuppgiftsincidenter.
 
+
+### Uppgifter till personalen för deras arbete
+En lärare, kurator eller annan i personalen kan be om uppgifter ur diariet för sitt arbete, på sidan Lämna in. Det är ingen begäran om allmänna handlingar, och inget ärende i diariet. Du, rektorn eller elevhälsan prövar om personen behöver uppgifterna, och lämnar ut i ett steg. Punkten står under **Väntar på dig** och under **Allt som pågår**.
+1. Skriv ärendenumret och klicka **Visa handlingarna**. Sidan visar om personen är mentor för en elev i ärendet. Klicka **Läs** för att läsa en fil innan du beslutar.
+2. Kryssa i bara de handlingar som behövs. Varje handling har en nivå:
+   - **Öppen**: ingen sekretess.
+   - **Behov**: kryssa i att personen behöver uppgifterna för sitt arbete.
+   - **Elevhälsan**: kurators, psykologs eller specialpedagogs uppgifter (23 kap. 2 § första stycket OSL). Lämna bara ut det som personen behöver, och inte om det kan skada eleven. Fråga elevhälsan om du är osäker.
+   - **Spärrad**: markerad 25 kap. OSL. Den lämnas aldrig ut här.
+3. Klicka **Lämna ut de valda**, eller skriv varför och klicka **Avslå**.
+
+Den som hinner först svarar. Personen får ett mejl med bara en länk. Handlingarna går att visa i systemet i 7 dagar. De går inte att ladda ner. På sidan **Uppgifter för arbetet** (`/tjanst`) ser du vad som har lämnats ut och när det visades.
+
 ## Användare, roller och ersättare
 Det finns fyra roller:
 - **Systemadmin:** gör allt som registratorn gör. Sköter dessutom användare och roller, säkerhetskopian och standardtemat för alla.

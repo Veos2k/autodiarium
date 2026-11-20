@@ -9,17 +9,16 @@
 {% if lage == "mina" %}
 <section class="kort" id="tjanst-mina" aria-labelledby="tjanst-mina-rubrik">
 <h2 id="tjanst-mina-rubrik">Det du har bett om</h2>
-<p class="ledtext">Handlingarna går att öppna i {{ dagar }} dagar efter svaret. Varje gång du öppnar en handling sparas det i loggen.</p>
+<p class="ledtext">Handlingarna går att visa här i {{ dagar }} dagar efter svaret. De laddas inte ner. Varje gång du visar en handling sparas det i loggen.</p>
 {% for t in mina %}
 <article class="tjanst-mina-rad" id="tjanst-{{ t.id }}" aria-labelledby="tjanst-mina-{{ t.id }}">
 <h3 id="tjanst-mina-{{ t.id }}">{{ t.skapad_at | dag }}: <span class="badge{% if t.status == 'AVSLAGEN' %} badge-varning{% elif t.status in ('NY', 'ELEVHALSAN') %} badge-vantar{% endif %}">{{ t.status_text }}</span></h3>
 <p class="tjanst-vad">{{ t.vad }}</p>
-{% if t.status == "ELEVHALSAN" %}<p class="hjalp">Rektorn har svarat. En del av uppgifterna kommer från elevhälsan, och elevhälsan prövar dem själv. Du får ett mejl när det är klart.</p>{% endif %}
-{% if t.status == "AVSLAGEN" %}<p class="tjanst-skal"><strong>Rektorn:</strong> {{ t.skal }}</p>{% endif %}
+{% if t.status == "AVSLAGEN" %}<p class="tjanst-skal"><strong>Svar:</strong> {{ t.skal }}</p>{% endif %}
 {% if t.handlingar %}
 <ul class="tjanst-handlingar">
 {% for h in t.handlingar %}<li>{{ h.lopnr or "Handling" }}{% if h.beskrivning %}: {{ h.beskrivning }}{% endif %}
-  {% if h.status == "UTLAMNAD" %}{% if h.filer %}{% for f in h.filer %} <a href="/lamna-in/mina/fil/{{ f.id }}">{{ ikon("ladda_ner") }}{{ f.ursprungsnamn or "Öppna" }}</a>{% endfor %}{% elif not t.oppen %} <small>(går inte att öppna längre)</small>{% endif %}
+  {% if h.status == "UTLAMNAD" %}{% if t.oppen %} <a href="/lamna-in/mina/visa/{{ t.id }}/{{ h.handling_id }}">{{ ikon("dokument") }}Visa</a>{% else %} <small>(går inte att visa längre)</small>{% endif %}
   {% elif h.status == "VANTAR" %} <small>(elevhälsan prövar)</small>
   {% else %} <small>(lämnas inte ut)</small>{% endif %}</li>
 {% endfor %}
@@ -35,8 +34,9 @@
 <section class="kort anmal-enkel" aria-labelledby="tjanst-rubrik">
 <h2 id="tjanst-rubrik">Vad behöver du för ditt arbete?</h2>
 <div id="tjanst-om" class="hjalp">
-<p>Du arbetar på skolan och behöver uppgifter ur diariet, till exempel en utredning om en elev i din klass. Rektorn
-prövar om du behöver dem för ditt arbete. Uppgifter från elevhälsan prövar elevhälsan. Du får ett mejl när det finns ett svar.</p>
+<p>Du arbetar på skolan och behöver uppgifter ur diariet, till exempel en utredning om en elev i din klass. Registratorn,
+rektorn eller elevhälsan prövar om du behöver dem för ditt arbete. Du får ett mejl när det finns ett svar.</p>
+<p>Det du får går att visa här i {{ dagar }} dagar. Det laddas inte ner, så att uppgifterna inte hamnar utanför skolan.</p>
 <p>Journaler från skolsköterskan och skolläkaren lämnas inte ut här. Fråga skolsköterskan eller skolläkaren direkt.</p>
 <p>Vill du ha handlingar som privatperson, och inte för ditt arbete? <a id="tjanst-privat" href="/oppet/begar">Begär allmänna handlingar</a>.</p>
 </div>
@@ -54,7 +54,7 @@ prövar om du behöver dem för ditt arbete. Uppgifter från elevhälsan prövar
     <div class="form-row"><label for="tjanst-varfor">Vad ska du använda uppgifterna till?</label>
     <textarea id="tjanst-varfor" name="varfor" rows="2" maxlength="{{ max_text }}" required>{{ v.varfor or "" }}</textarea>{{ fel_vid("varfor") }}</div>
     <div class="visually-hidden" aria-hidden="true"><label for="tjanst-webb">Lämna tomt</label><input id="tjanst-webb" name="webbplats" tabindex="-1" autocomplete="off"></div>
-    <div class="knapprad"><button type="submit">{{ ikon("skicka") }}Skicka till rektorn</button>
+    <div class="knapprad"><button type="submit">{{ ikon("skicka") }}Skicka</button>
     <a href="/lamna-in/mina">Dina begäranden</a></div>
 </form>
 </section>
