@@ -164,3 +164,18 @@ def test_kor_har_timeout_och_ger_begripligt_fel(monkeypatch):
     with pytest.raises(OSError, match="svarade inte"):
         sk._kor(["rclone", "version"])
     assert anrop["timeout"] and anrop["timeout"] > 0
+
+
+def test_molnet_far_ta_timmar(env, tmp_path, monkeypatch):
+    """En stor kopia på en långsam lina kan ta mer än 10 minuter att skicka. Uppladdningen och rensningen i molnet får
+    därför längre tid än gpg (seniorn 2026-11-20, efter granskningen av timeouten)."""
+    import diarium.sakerhetskopia as sk
+    tider = []
+    monkeypatch.setattr(sk, "_kor", lambda argv, **kw: tider.append((argv[1], kw.get("timeout"))))
+    mal = tmp_path / "kopior"
+    mal.mkdir()
+    sk.rensa(str(mal), dagar=90, fjarr="gdrive:diarium")
+    fil = tmp_path / "kopia.tar.gz.gpg"
+    fil.write_bytes(b"x")
+    sk.ladda_upp(str(fil), "gdrive:diarium")
+    assert {t for _, t in tider} == {sk.MOLN_TIMEOUT} and sk.MOLN_TIMEOUT >= 3600

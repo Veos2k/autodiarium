@@ -48,6 +48,8 @@ def _sha(p):
 
 
 KOMMANDO_TIMEOUT = 600  # sekunder för gpg/rclone så ett hängande program inte låser jobbet
+# Att skicka en stor kopia till molnet kan ta timmar på en långsam lina; då är 10 minuter för kort (seniorn 2026-11-20).
+MOLN_TIMEOUT = 6 * 3600
 
 
 def _kor(argv, timeout=KOMMANDO_TIMEOUT, **kw):
@@ -223,7 +225,7 @@ def ladda_upp(fil, fjarr=None):
         raise OSError("Inget mål. Sätt DIARIUM_BACKUP_FJARR, till exempel gdrive:diarium.")
     if not fil.endswith(".gpg"):
         raise OSError("Bara krypterade filer (.gpg) får lämna huset.")
-    _kor(["rclone", "copy", "--no-traverse", "--", fil, fjarr])
+    _kor(["rclone", "copy", "--no-traverse", "--", fil, fjarr], timeout=MOLN_TIMEOUT)
     return fjarr
 
 
@@ -252,7 +254,7 @@ def rensa(mal, dagar=None, fjarr=None):
     if fjarr:
         # Google Drive lägger annars filerna i papperskorgen, och de finns kvar cirka 30 dagar till.
         # Andra lagringstjänster bryr sig inte om flaggan.
-        _kor(["rclone", "delete", "--drive-use-trash=false", "--min-age", f"{dagar}d", "--", fjarr])
+        _kor(["rclone", "delete", "--drive-use-trash=false", "--min-age", f"{dagar}d", "--", fjarr], timeout=MOLN_TIMEOUT)
     return bort
 
 
