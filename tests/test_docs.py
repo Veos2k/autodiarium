@@ -12,13 +12,23 @@ def _doc(namn):
     return open(os.path.join(ROT, "docs", "reference", namn), encoding="utf-8").read()
 
 
+def _norm_vag(vag):
+    return re.sub(r"\{[^}]+\}", "{_}", vag)
+
+
 def test_alla_webbvagar_star_i_http_api():
     doc = _doc("http-api.md")
+    dokumenterade = {
+        (metod.upper(), _norm_vag(vag))
+        for metod, vag in re.findall(r"\| `(GET|POST|PUT|DELETE|PATCH)` \| `([^`]+)` \|", doc)
+    }
+    assert len(dokumenterade) > 200
     saknas = []
-    for f in ("api.py", "ui.py"):
-        for metod, vag in re.findall(r'@app\.(get|post|put|delete|patch)\("([^"]+)"', open(os.path.join(SRC, f), encoding="utf-8").read()):
-            if f"| `{metod.upper()}` | `{vag}` |" not in doc:
-                saknas.append(f"{metod.upper()} {vag}")
+    for sokvag in sorted(glob.glob(os.path.join(SRC, "*.py"))):
+        fil = os.path.basename(sokvag)
+        for metod, vag in re.findall(r'@app\.(get|post|put|delete|patch)\("([^"]+)"', open(sokvag, encoding="utf-8").read()):
+            if (metod.upper(), _norm_vag(vag)) not in dokumenterade:
+                saknas.append(f"{metod.upper()} {vag} ({fil})")
     assert not saknas, saknas
 
 

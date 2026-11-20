@@ -36,7 +36,7 @@ def test_skyltfil_och_indexfil(env, monkeypatch):
     monkeypatch.setenv("DIARIUM_DB", db)
     h = _sys(client)
     from diarium.kallor import INDEX
-    rot = Path("/tmp/pytest-delad-rot")   # den gemensamma roten för testets mappar (satt i conftest); indexfilen ligger här
+    rot = Path(os.environ["DIARIUM_DEMO_INLAMNING"])   # den gemensamma roten för testets mappar (satt i conftest); indexfilen ligger här
     shutil.rmtree(rot / "brev", ignore_errors=True)   # städar från ett tidigare varv i samma rot
     (rot / INDEX).unlink(missing_ok=True)             # indexfilen minns vad som redan hämtats, annars hoppar poll över filen
     mapp = rot / "brev"
@@ -85,7 +85,7 @@ def test_dygnsstatistik_i_listan(env, monkeypatch):
     client, db = env
     monkeypatch.setenv("DIARIUM_DB", db)
     h = _sys(client)
-    rot = Path("/tmp/pytest-delad-rot")   # den gemensamma roten för testets mappar (satt i conftest)
+    rot = Path(os.environ["DIARIUM_DEMO_INLAMNING"])   # den gemensamma roten för testets mappar (satt i conftest)
     for rest in ("scann", "scann-bort", "scann-hamtat"):   # städar från ett tidigare varv i samma rot
         shutil.rmtree(rot / rest, ignore_errors=True)
     mapp = rot / "scann"

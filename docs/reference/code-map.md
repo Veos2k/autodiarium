@@ -142,7 +142,7 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 
 ## Tests
 
-`tests/` has one file per area (about 80 files, close to 800 tests). Useful ones to know:
+`tests/` has one file per area (over 250 files, over 1,800 tests). Useful ones to know:
 
 | File | Checks |
 |---|---|

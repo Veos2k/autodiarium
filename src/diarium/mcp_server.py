@@ -1,6 +1,6 @@
 """MCP-server för AI-agent.
 
-15 verktyg + 5 resurser enligt design doc.
+Verktyg och resurser enligt docs/reference/mcp-tools.md (listan kontrolleras av tests/test_mcp.py).
 Streamable HTTP, bound to 127.0.0.1 (DIARIUM_MCP_HOST). Two keys: the AI assistant's and, if created,
 an external agent's (docs/plan/2026-11-13_drift_flera_servrar.md).
 """

@@ -1,8 +1,14 @@
+import atexit
 import os
+import shutil
 import sys
+import tempfile
+
+_DELAD_ROT = tempfile.mkdtemp(prefix=f"pytest-delad-rot-{os.getpid()}-")
+atexit.register(shutil.rmtree, _DELAD_ROT, ignore_errors=True)
 
 os.environ["DIARIUM_SCHEMA"] = "0"  # schemat i webbservern startar aldrig i testerna
-os.environ["DIARIUM_DEMO_INLAMNING"] = "/tmp/pytest-delad-rot"  # demo-mapparna i seed får en egen rot; indexfilen hamnar där den är gemensam med testets mappar
+os.environ["DIARIUM_DEMO_INLAMNING"] = _DELAD_ROT  # egen rot per testkörning så parallella pytest-körningar inte krockar
 os.environ["DIARIUM_JOBB_SYNKRONT"] = "1"  # jobb som startas från webbsidan körs klart innan svaret (bara i testerna)
 
 sys.path.insert(0, os.path.dirname(__file__))  # så att "import seed_demo" hittar samma fil som testerna importerar
