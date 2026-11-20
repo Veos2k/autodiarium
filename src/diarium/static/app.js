@@ -493,7 +493,21 @@ document.body.addEventListener('htmx:afterRequest', e => {
     document.querySelector('a.loggut')?.addEventListener('click', () => { try { lager.removeItem(LOGG); } catch (_) {} });
     const form = document.getElementById('chatt-form');
     // Lämna in (P6): samma fönster, men frågan skickas med htmx till /lamna-in/fraga och samtalet sparas på servern.
-    if (!form || form.hasAttribute('data-lamna-in')) return;
+    if (form && form.hasAttribute('data-lamna-in')) {
+        // Lämna in: fönstret är öppet på nästa sida bara om det var öppet (användaren 2026-11-19). Fliken minns det;
+        // byter personen e-postadress glöms det.
+        const d = document.getElementById('chatt'), LI_OPPEN = 'diarium-li-chatt-oppen';
+        if (d) {
+            try { d.open = sessionStorage.getItem(LI_OPPEN) === '1'; } catch (_) {}
+            if (d.open) { const l = document.getElementById('chatt-logg'); if (l) l.scrollTop = l.scrollHeight; }
+            d.addEventListener('toggle', () => { try { sessionStorage.setItem(LI_OPPEN, d.open ? '1' : '0'); } catch (_) {} });
+        }
+        document.getElementById('li-porten')?.addEventListener('submit', () => {
+            try { sessionStorage.removeItem(LI_OPPEN); } catch (_) {}
+        });
+        return;
+    }
+    if (!form) return;
     const logg = document.getElementById('chatt-logg'), KEY = 'diarium-chatt', knapp = form.querySelector('button[type=submit]');
     const las = () => { try { return JSON.parse(lager.getItem(LOGG)) || []; } catch (_) { return []; } };
     const skriv = h => { try { lager.setItem(LOGG, JSON.stringify(h.slice(-40))); } catch (_) {} };

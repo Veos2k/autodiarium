@@ -18,7 +18,9 @@ bedömer. Skriv inga namn. Det du skriver tas bort när du byter e-postadress, o
 </div>
 {% endmacro %}
 {% if bara_inne %}{{ inne() }}{% else %}
-<details class="chatt" id="chatt"{% if hjalp.rader %} open{% endif %}>
+{# Öppen eller stängd: webbläsaren minns det i fliken (app.js), så att en stängd chatt förblir stängd på nästa sida
+   (användaren 2026-11-19). Servern öppnar den aldrig. #}
+<details class="chatt" id="chatt">
 <summary title="Fråga {{ hjalp.knapp }}"><img class="chatt-ansikte" src="{{ statisk('ai-ansikte.svg') }}" alt="" width="40" height="40"><span>Fråga {{ hjalp.knapp }}</span><span class="chatt-minimera" title="Minimera chatten" aria-hidden="true">{{ ikon("minimera") }}</span></summary>
 {{ inne() }}
 </details>

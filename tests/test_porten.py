@@ -218,7 +218,11 @@ def test_hjalpen_svarar_utan_namn_och_ar_markt_som_ai(env, mejl, monkeypatch):
     assert "[namn]" in rader[0].get_text() and namn not in s.get_text()
     assert "lämnar du inte in" in rader[1].get_text()
     assert s.select_one("div#li-fraga > form#chatt-form") and not s.select_one("details"), "bara den inre delen byts ut"
-    assert _soup(client.get("/lamna-in?val=fil")).select_one("details#chatt").has_attr("open")
+    # Ändrat medvetet (2026-11-19, användaren: "I want the chat window to stay closed if i move to another page. Only if
+    # it is already open and i change page should it stay open"): servern öppnar aldrig fönstret, inte heller när det
+    # finns meddelanden. Webbläsaren minns om det var öppet (sessionStorage i app.js, test_chattens_lage_foljer_med).
+    assert not _soup(client.get("/lamna-in?val=fil")).select_one("details#chatt").has_attr("open")
+    assert _soup(client.get("/lamna-in?val=fil")).select("#chatt-logg .li-fraga-rad"), "meddelandena står kvar"
     # Assistenten har lathunden, men inga filer, utkast eller ärenden.
     prompt, system = fragor[-1]
     assert "Grönt: lämna inte in" in system and "Alba (AI)" in system and namn not in prompt + system
@@ -307,3 +311,18 @@ def test_inloggad_far_en_chatt_pa_lamna_in(env, mejl):
     assert s.select_one('details#chatt > summary img.chatt-ansikte') and s.select_one("#chatt-form[data-lamna-in]")
     s = _soup(client.get("/"))
     assert s.select_one("details#chatt #chatt-form[action='/api/chat']") and not s.select_one("[data-lamna-in]")
+
+
+def test_chattens_lage_foljer_med_till_nasta_sida():
+    """Användaren 2026-11-19: stängd chatt förblir stängd på nästa sida, öppen förblir öppen. Lämna in-chatten minns det
+    i fliken (sessionStorage), och glömmer det när personen byter e-postadress."""
+    js = open(os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "static", "app.js"), encoding="utf-8").read()
+    k = js.index("form.hasAttribute('data-lamna-in')")
+    del_ = js[k:k + 1200]
+    assert "LI_OPPEN = 'diarium-li-chatt-oppen'" in del_
+    assert "d.open = sessionStorage.getItem(LI_OPPEN) === '1'" in del_
+    assert "sessionStorage.setItem(LI_OPPEN, d.open ? '1' : '0')" in del_
+    assert "getElementById('li-porten')" in del_ and "removeItem(LI_OPPEN)" in del_
+    tpl = open(os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "templates", "_li_fraga.html"),
+               encoding="utf-8").read()
+    assert "{% if hjalp.rader %} open{% endif %}" not in tpl
