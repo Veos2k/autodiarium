@@ -639,20 +639,28 @@ mentor som ska genomföra åtgärder efter en utredning. Det är ingen begäran 
 personalen de uppgifter som de behöver för sitt arbete, men inte mer (GDPR artikel 5.1 c). Du föreslår. En människa
 prövar och beslutar. Skriv på svenska, kort, och skriv aldrig namn på elever eller personal."""
 
+TJANST_LASA = 40000  # tecken handlingstext som modellen läser per begäran
 
-def _lagrum_text(v):
-    """Sökningens sekretess_lagrum är JSON-text i databasen ('["OSL 23:2 st.2"]'), eller en lista, eller tomt."""
-    if isinstance(v, str):
-        try:
-            v = json.loads(v)
-        except ValueError:
-            v = [v]
-    return ", ".join(str(x) for x in (v or [])) or "ingen markering"
+TJANST_VEM = """Läs begäran och ta ut vem och vad den gäller.
+- personer: varje elev som nämns, med namnet precis som det står (också med liten bokstav, till exempel "elsa"), och
+  klassen om den står (till exempel "7A"). Personen som ber och annan personal tas inte med. Inga namn: tom lista.
+- sokord: högst 5 korta sökord för den sorts handling som personen behöver, till exempel "protokoll styrelsemöte".
+  Sökorden används bara om begäran inte gäller någon elev."""
+
+TJANST_BEDOM = """Läs varje handling och dess ärende innan du bedömer den. lamna = true bara om båda gäller:
+1. Handlingen gäller den elev eller det ärende som begäran handlar om. Kopplingen säger hur servern hittade den; texten
+   visar vad handlingen faktiskt handlar om.
+2. Personen behöver handlingen för det arbete som beskrivs i begäran. Tänk på syftet: den som ska genomföra åtgärder
+   efter en kränkning behöver utredningen och beslutet om åtgärder, inte handlingar om något annat som har hänt eleven.
+   Ber personen om allt om en elev, för att lära känna eleven eller förbereda ett samtal, behövs det som gäller eleven.
+Annars lamna = false. Hellre för lite än för mycket: en människa kan lägga till.
+skal: en kort mening om varför, utan namn."""
 
 
 async def tjanst_forslag_once(call_tool, llm):
-    """Personal som ber om uppgifter för sitt arbete (TJ13–TJ14, docs/plan/2026-11-19_tjanstebehov.md): sök i diariet
-    och föreslå för varje kandidat om den ska lämnas ut. Förslaget lämnar aldrig ut något; en människa godkänner."""
+    """Personal som ber om uppgifter för sitt arbete (TJ20–TJ26, docs/plan/2026-11-19_tjanstebehov.md). Steg 1: vem
+    och vad begäran gäller. Steg 2: servern tar fram kandidaterna (tjanst_kandidater). Steg 3: modellen bedömer dem,
+    och servern prövar svaret (tjanst_ai_klar). Förslaget lämnar aldrig ut något; en människa godkänner."""
     vantande = await call_tool("tjanst_vantande", {})
     if isinstance(vantande, dict):
         vantande = [vantande]  # FastMCP: en lista med ett element kommer som ett enda block.
@@ -660,44 +668,40 @@ async def tjanst_forslag_once(call_tool, llm):
         return
     for t in vantande:
         tid = t["id"]
-        kandidater = list(t.get("kandidater") or [])
         underlag = (f"Uppdrag: {t.get('uppdrag', '')}\nBehöver: {t.get('vad', '')}\nTill: {t.get('varfor', '')}\n"
                     f"Ärendenummer: {t.get('arende_nr') or 'inget angivet'}")
-        sokord = []
+        personer, sokord = [], []
         try:
-            sv = await llm(underlag + "\n\nGe högst 5 korta sökord som hittar de handlingar som personen behöver. "
-                           "Ett sökord får använda sökspråket: flera ord betyder något av orden, OCH kräver båda, "
-                           "\"fras\" söker hela frasen.", TJANST_SYSTEM,
-                           {"type": "object", "properties": {"sokord": {"type": "array", "items": {"type": "string"},
-                                                                        "maxItems": 5}}, "required": ["sokord"]})
-            sokord = [str(x).strip() for x in (sv.get("sokord") or []) if str(x).strip()][:5]
-            for term in sokord:
-                try:
-                    traffar = await call_tool("sok", {"fraga": term})
-                except Exception:
-                    continue
-                if isinstance(traffar, dict):
-                    traffar = [traffar]
-                for h in traffar if isinstance(traffar, list) else []:
-                    if isinstance(h, dict) and h.get("id") not in {k["id"] for k in kandidater}:
-                        kandidater.append({"id": h["id"], "beskrivning": h.get("beskrivning") or "",
-                                           "datum": h.get("inkom_at") or h.get("upprattad_at") or "",
-                                           "niva": _lagrum_text(h.get("sekretess_lagrum"))})
-            kandidater = kandidater[:30]
-            if not kandidater:
-                await call_tool("tjanst_ai_klar", {"tjanstebegaran_id": tid, "sokord": sokord, "val": []})
-                continue
-            lista = "\n".join(f"[{k['id']}] {k.get('beskrivning', '')} ({k.get('datum', '')}). Nivå eller markering: "
-                              f"{k.get('niva', '')}" for k in kandidater)
-            schema = {"type": "object", "required": ["val"], "properties": {"val": {"type": "array", "items": {
-                "type": "object", "required": ["handling_id", "lamna", "skal"], "properties": {
-                    "handling_id": {"type": "integer", "enum": [k["id"] for k in kandidater]},
-                    "lamna": {"type": "boolean"}, "skal": {"type": "string", "maxLength": 200}}}}}}
-            val = (await llm(underlag + "\n\nKandidater:\n" + lista + "\n\nBedöm varje kandidat: lamna true om "
-                             "personen behöver handlingen för det arbete som beskrivs, annars false. skal: en kort mening "
-                             "om varför, utan namn. Hellre för lite än för mycket: en människa kan lägga till.",
-                             TJANST_SYSTEM, schema)).get("val") or []
-            await call_tool("tjanst_ai_klar", {"tjanstebegaran_id": tid, "sokord": sokord, "val": val})
+            vem = await llm(underlag + "\n\n" + TJANST_VEM, TJANST_SYSTEM, {
+                "type": "object", "required": ["personer", "sokord"], "properties": {
+                    "personer": {"type": "array", "maxItems": 5, "items": {
+                        "type": "object", "required": ["namn", "klass"],
+                        "properties": {"namn": {"type": "string"}, "klass": {"type": "string"}}}},
+                    "sokord": {"type": "array", "maxItems": 5, "items": {"type": "string"}}}})
+            personer = [p for p in (vem.get("personer") or []) if isinstance(p, dict) and str(p.get("namn") or "").strip()][:5]
+            sokord = [str(x).strip() for x in (vem.get("sokord") or []) if str(x).strip()][:5]
+            k = await call_tool("tjanst_kandidater", {"tjanstebegaran_id": tid, "personer": personer, "sokord": sokord})
+            bedom = [c for c in (k.get("kandidater") or []) if c.get("styrka") in ("STARK", "AMNE") and not c.get("sparrad")]
+            val = []
+            if bedom:
+                elever = ", ".join(f"{e['namn']} ({e['klass']})" for e in k.get("elever") or []) or "ingen elev"
+                # AI-stödet läser handlingarna och ärendena innan det föreslår (användaren 2026-11-20): hela texten,
+                # kortad bara när kandidaterna är många (högst TJANST_LASA tecken sammanlagt).
+                per = max(800, TJANST_LASA // len(bedom))
+                lista = "\n\n".join(
+                    f"=== Handling [{c['id']}]: {c['beskrivning']} ({c['datum']})\n"
+                    + (f"Ärende {c['arende_nr']}: {c['arende_rubrik']} (typ {c.get('arende_typ') or '-'}, "
+                       f"{(c.get('arende_status') or '').lower() or 'status okänd'})\n" if c.get("arende_nr") else "Inget ärende\n")
+                    + f"Koppling: {c['koppling']}\nText:\n{(c.get('text') or c.get('utdrag') or '(ingen text)')[:per]}"
+                    for c in bedom)
+                schema = {"type": "object", "required": ["val"], "properties": {"val": {
+                    "type": "array", "items": {"type": "object", "required": ["handling_id", "lamna", "skal"], "properties": {
+                        "handling_id": {"type": "integer", "enum": [c["id"] for c in bedom]},
+                        "lamna": {"type": "boolean"}, "skal": {"type": "string", "maxLength": 200}}}}}}
+                val = (await llm(f"{underlag}\nBegäran gäller: {elever}\n\nKandidater:\n\n{lista}\n\n{TJANST_BEDOM}",
+                                 TJANST_SYSTEM, schema)).get("val") or []
+            await call_tool("tjanst_ai_klar", {"tjanstebegaran_id": tid, "personer": personer, "sokord": sokord,
+                                               "val": val})
         except Exception as e:
             print(f"tjanst_forslag error for {tid}: {e}")
             try:
@@ -705,7 +709,6 @@ async def tjanst_forslag_once(call_tool, llm):
                                                    "fel": "AI-stödet kunde inte göra ett förslag."})
             except Exception:
                 pass
-
 
 
 async def begaran_granska_once(call_tool, llm, sekretess_text=""):

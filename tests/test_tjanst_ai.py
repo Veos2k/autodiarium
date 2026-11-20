@@ -40,8 +40,8 @@ def _fake(logg, val=None, fel=False):
         if fel:
             raise RuntimeError("modellen svarar inte")
         props = (schema or {}).get("properties", {})
-        if "sokord" in props:
-            return {"sokord": ["Frånvaroanmälan"]}
+        if "personer" in props:  # steg 1 (TJ20): begäran nämner ingen elev
+            return {"personer": [], "sokord": ["Frånvaroanmälan"]}
         if "val" in props:
             return {"val": val if val is not None else [
                 {"handling_id": UTREDNING, "lamna": True, "skal": "Utredningen som mentorn behöver för åtgärderna."},
@@ -84,13 +84,19 @@ def _utlamnat(db, tid):
 
 
 def test_ai_far_begaran_men_aldrig_adressen(env, mejl):
-    """TJ13: underlaget är vad, varför, uppdraget och ärendet; kandidaterna är ärendets handlingar. Ingen e-postadress."""
+    """TJ13, TJ20, TJ24: underlaget är vad, varför, uppdraget och ärendet; kandidaterna är ärendets handlingar. Ingen
+    e-postadress."""
     client, db = env
     tid = _begaran(client, db)
     lista = asyncio.run(call_tool("tjanst_vantande", {}))
     t = next(x for x in lista if x["id"] == tid)
     assert t["vad"] == BEGARAN["vad"] and t["varfor"] == BEGARAN["varfor"] and t["arende_nr"] == NR and t["uppdrag"]
-    assert {k["id"] for k in t["kandidater"]} == {ANMALAN, UTREDNING}
+    # Ändrat medvetet (2026-11-20 kväll, TJ20–TJ24): kandidaterna tas fram av verktyget tjanst_kandidater efter namnen,
+    # och sökorden används inte när personen har angett ett ärende (förut kom Frånvaroanmälan med via sökordet).
+    k = asyncio.run(call_tool("tjanst_kandidater", {"tjanstebegaran_id": tid, "personer": [], "sokord": ["Frånvaroanmälan"]}))
+    assert {c["id"] for c in k["kandidater"]} == {ANMALAN, UTREDNING}
+    assert {c["styrka"] for c in k["kandidater"]} == {"STARK"}
+    assert LISA not in json.dumps(k)
     assert LISA not in json.dumps(lista) and "epost" not in t
     logg = []
     _ai(_fake(logg))
@@ -141,7 +147,10 @@ def test_soka_lagga_till_och_ta_bort_pa_samma_sida(env, mejl):
     assert r.status_code == 204 and r.headers.get("X-Ingen-Omladdning")
     s = _sida(reg, tid)
     assert _ikryssade(s) == [FRANVARO], "sparat: sidan är som man lämnade den"
-    assert "Gäller en annan elev" in s.select_one(f"#tu-{FRANVARO}").get_text(), "AI-stödets skäl står kvar"
+    # Ändrat medvetet (2026-11-20 kväll, TJ24): AI-stödet söker inte på sökord när ett ärende är angivet, så
+    # frånvaroanmälan är inte med i förslaget. Raden visar att en människa lade till den, och förslagets skäl står kvar.
+    assert "Du lade till den" in s.select_one(f"#tu-{FRANVARO}").get_text()
+    assert "Anmälan behövs inte" in s.select_one(f"#tu-{ANMALAN}").get_text(), "AI-stödets skäl står kvar"
     # Kryssa i igen.
     r = reg.post(f"/api/tjanst/{tid}/urval/{UTREDNING}", data={"handling_id": [str(FRANVARO), str(UTREDNING)]},
                  headers=_h(reg))

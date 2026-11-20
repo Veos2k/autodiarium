@@ -363,49 +363,50 @@ def _niva_for(conn, hid):
 
 
 def vantar_pa_ai(conn):
-    """Begäranden som väntar och som AI-stödet inte har gått igenom (TJ13). Vad, varför, uppdraget och ärendet, och
-    ärendets handlingar som kandidater. Aldrig e-postadressen."""
-    from .service import begransade
-    begr = begransade(conn)
-    ut = []
-    for t in conn.execute("SELECT id, uppdrag, vad, varfor, arende_nr FROM tjanstebegaran WHERE status IN ('NY', 'ELEVHALSAN') "
-                          "AND id NOT IN (SELECT tjanstebegaran_id FROM tjanstebegaran_ai) ORDER BY id LIMIT 5"):
-        _, hs = handlingar_i(conn, t["arende_nr"]) if t["arende_nr"] else (None, [])
-        kand = [{"id": h["id"], "beskrivning": h["beskrivning"] or "", "datum": h["datum"], "niva": h["niva_namn"]}
-                for h in hs if h["niva"] != SPARRAD and h["id"] not in begr]
-        ut.append({"id": t["id"], "uppdrag": UPPDRAG.get(t["uppdrag"], t["uppdrag"]), "vad": t["vad"],
-                   "varfor": t["varfor"], "arende_nr": t["arende_nr"] or "", "kandidater": kand[:MAX_KANDIDATER]})
-    return ut
+    """Begäranden som väntar och som AI-stödet inte har gått igenom (TJ13, TJ20). Vad, varför, uppdraget och
+    ärendenumret. Aldrig e-postadressen. Kandidaterna tar verktyget tjanst_kandidater fram, efter namnen."""
+    return [{"id": t["id"], "uppdrag": UPPDRAG.get(t["uppdrag"], t["uppdrag"]), "vad": t["vad"], "varfor": t["varfor"],
+             "arende_nr": t["arende_nr"] or ""}
+            for t in conn.execute("SELECT id, uppdrag, vad, varfor, arende_nr FROM tjanstebegaran WHERE status IN "
+                                  "('NY', 'ELEVHALSAN') AND id NOT IN (SELECT tjanstebegaran_id FROM tjanstebegaran_ai) "
+                                  "ORDER BY id LIMIT 5")]
 
 
-def ai_klar(conn, tid, sokord=None, val=None, fel=None):
-    """AI-stödets förslag (TJ14): en gång per begäran, bara medan den väntar. val: [{handling_id, lamna, skal}].
-    Ett påhittat id, en gallrad handling och en med begränsad behandling hoppas över; en spärrad föreslås aldrig.
-    Det en människa redan har valt skrivs inte över. Returnerar antalet rader i förslaget."""
+def ai_klar(conn, tid, sokord=None, val=None, fel=None, personer=None):
+    """AI-stödets förslag (TJ14, TJ25): en gång per begäran, bara medan den väntar. val: [{handling_id, lamna, skal}].
+    Servern tar fram kandidaterna igen med samma underlag (personer, sokord) och prövar svaret: ett id som inte är en
+    kandidat hoppas över; ANNAN och OSAKER blir aldrig lämna ut (TJ23); en spärrad föreslås aldrig. Alla kandidater
+    hamnar i urvalet, så att den som prövar ser också det som inte föreslås. Det en människa redan har valt skrivs inte
+    över. Returnerar antalet rader i förslaget."""
     from .db import logg
-    from .service import begransade
     t = hamta(conn, tid)
     if not t:
         raise LookupError("Begäran finns inte.")
     if t["status"] not in VANTAR or conn.execute("SELECT 1 FROM tjanstebegaran_ai WHERE tjanstebegaran_id = ?",
                                                  (tid,)).fetchone():
         return 0
-    begr, nu, sedda, lamna_ids = begransade(conn), _tid(), set(), []
+    k = kandidater(conn, tid, personer, sokord) if not fel else {"kandidater": [], "notering": ""}
+    svar = {}
+    for v in (val or [])[:MAX_KANDIDATER]:
+        try:
+            svar.setdefault(int(v.get("handling_id")), v)
+        except (TypeError, ValueError, AttributeError):
+            continue
+    nu, lamna_ids = _tid(), []
     with conn:
-        conn.execute("INSERT INTO tjanstebegaran_ai (tjanstebegaran_id, klar_at, sokord, fel) VALUES (?, ?, ?, ?)",
+        conn.execute("INSERT INTO tjanstebegaran_ai (tjanstebegaran_id, klar_at, sokord, fel, notering) VALUES (?, ?, ?, ?, ?)",
                      (tid, nu, json.dumps([str(s)[:100] for s in (sokord or [])][:10], ensure_ascii=False),
-                      str(fel)[:500] if fel else None))
-        for v in (val or [])[:MAX_KANDIDATER]:
-            try:
-                hid = int(v.get("handling_id"))
-            except (TypeError, ValueError, AttributeError):
-                continue
-            n = _niva_for(conn, hid)
-            if n is None or hid in sedda or hid in begr:
-                continue
-            sedda.add(hid)
-            lamna = bool(v.get("lamna")) and n != SPARRAD
-            skal = SPARRAD_SKAL if n == SPARRAD else " ".join(str(v.get("skal") or "").split())[:300]
+                      str(fel)[:500] if fel else None, k["notering"][:1000] or None))
+        for c in k["kandidater"]:
+            hid, v = c["id"], svar.get(c["id"])
+            if c["sparrad"]:
+                lamna, skal = False, SPARRAD_SKAL
+            elif c["styrka"] in (ANNAN, OSAKER):
+                lamna, skal = False, c["koppling"]
+            elif v is None:
+                lamna, skal = False, "AI-stödet bedömde inte handlingen."
+            else:
+                lamna, skal = bool(v.get("lamna")), " ".join(str(v.get("skal") or "").split())[:300]
             if conn.execute("SELECT 1 FROM tjanstebegaran_urval WHERE tjanstebegaran_id = ? AND handling_id = ?",
                             (tid, hid)).fetchone():
                 conn.execute("UPDATE tjanstebegaran_urval SET ai_lamna = ?, ai_skal = ? WHERE tjanstebegaran_id = ? "
@@ -416,13 +417,13 @@ def ai_klar(conn, tid, sokord=None, val=None, fel=None):
             if lamna:
                 lamna_ids.append(hid)
         logg(conn, "AI", "TJANST_AI_FORSLAG", "tjanstebegaran", tid, kanal="MCP", aktor_id="AI",
-             efter=json.dumps({"handlingar": sorted(sedda), "lamna": lamna_ids, "fel": bool(fel)}))
-    return len(sedda)
+             efter=json.dumps({"handlingar": sorted(c["id"] for c in k["kandidater"]), "lamna": lamna_ids, "fel": bool(fel)}))
+    return len(k["kandidater"])
 
 
 def ai_lage(conn, tid):
-    """{klar_at, fel} när AI-stödet har gått igenom begäran, annars None (TJ18)."""
-    r = conn.execute("SELECT klar_at, fel FROM tjanstebegaran_ai WHERE tjanstebegaran_id = ?", (tid,)).fetchone()
+    """{klar_at, fel, notering} när AI-stödet har gått igenom begäran, annars None (TJ18)."""
+    r = conn.execute("SELECT klar_at, fel, notering FROM tjanstebegaran_ai WHERE tjanstebegaran_id = ?", (tid,)).fetchone()
     return dict(r) if r else None
 
 
@@ -433,7 +434,7 @@ def urval(conn, tid):
             "SELECT u.*, h.lopnr, h.beskrivning, h.sekretess_lagrum, COALESCE(h.inkom_at, h.upprattad_at) AS datum, "
             "a.arende_nr, a.typ FROM tjanstebegaran_urval u JOIN handling h ON h.id = u.handling_id LEFT JOIN arende a "
             "ON a.id = h.arende_id WHERE u.tjanstebegaran_id = ? AND h.gallrad_at IS NULL "
-            "ORDER BY u.kalla = 'MANNISKA', h.id", (tid,)):
+            "ORDER BY u.kalla = 'MANNISKA', COALESCE(u.ai_lamna, 0) DESC, h.id", (tid,)):
         r = dict(r)
         n = niva(r["sekretess_lagrum"], r["typ"])
         ut.append({**r, "niva": n, "niva_namn": NIVA_NAMN[n], "niva_om": NIVA_OM[n], "datum": (r["datum"] or "")[:10],
@@ -500,3 +501,247 @@ def sok(conn, q):
                    "arende_nr": r["arende_nr"], "niva": n, "niva_namn": NIVA_NAMN[n], "niva_om": NIVA_OM[n],
                    "filer": visningsfiler(conn, r["id"])})
     return ut
+
+
+# Kandidaterna utgår från eleven (TJ20–TJ26, användaren 2026-11-20 kväll: "inte hade något med Elsa att göra").
+STARK, AMNE, ANNAN, OSAKER = "STARK", "AMNE", "ANNAN", "OSAKER"
+TEXT_MAX = 6000   # tecken per handling som AI-stödet läser; agenten kortar mer när kandidaterna är många   # ANNAN och OSAKER föreslås aldrig (TJ23)
+KLASS_RE = re.compile(r"(?<![\w-])(\d{1,2} ?[A-ZÅÄÖ])(?![\w-])")
+ORD_RE = re.compile(r"[A-Za-zÅÄÖåäöÉéÜü]+(?:-[A-Za-zÅÄÖåäöÉéÜü]+)*")
+# Förnamn som också är vanliga ord. Utan stor bokstav räknas de inte som namn när servern själv letar (TJ20).
+VANLIGA_ORD = {"maj", "juni", "liv", "saga", "vide", "vilda", "gry", "frank", "hugo", "ture", "ylva", "noah", "kron",
+               "malm", "berg", "nord", "sund", "thor", "west", "wahl", "dahl", "falk", "palm", "vik", "holm", "lind",
+               "ek", "asp", "strand", "vinter", "alm", "fält", "borg"}
+
+
+def _cf(s):
+    return " ".join(str(s or "").split()).casefold()
+
+
+def _klass(s):
+    return _cf(s).replace(" ", "")
+
+
+def _elever(conn):
+    """Eleverna i skolregistret, med förnamnens första ord och efternamnens ord, för att känna igen dem i text."""
+    ut = []
+    for p in conn.execute("SELECT id, namn, fornamn, efternamn, klass FROM person WHERE typ = 'ELEV'"):
+        fn = _cf(p["fornamn"] or (p["namn"] or "").split(" ")[0]).split(" ")
+        en = _cf(p["efternamn"] or " ".join((p["namn"] or "").split(" ")[1:])).split(" ")
+        if fn and fn[0]:
+            ut.append({"id": p["id"], "namn": p["namn"], "klass": p["klass"] or "", "fornamn": fn[0],
+                       "fornamn_alla": [x for x in fn if x], "efternamn": [x for x in en if x]})
+    return ut
+
+
+def _mentorns_elever(conn, epost):
+    p = conn.execute("SELECT id FROM person WHERE lower(epost) = ?", (str(epost or "").lower(),)).fetchone()
+    return {r[0] for r in conn.execute("SELECT elev_id FROM person_mentor WHERE mentor_id = ?", (p[0],))} if p else set()
+
+
+def _namn_i_text(text, elever):
+    """Elevernas förnamn som står i texten (TJ20): ett vanligt ord räknas bara med stor bokstav."""
+    ord_ = ORD_RE.findall(str(text or ""))
+    sma = {o.casefold() for o in ord_}
+    stora = {o.casefold() for o in ord_ if o[:1].isupper()}
+    ut = []
+    for e in elever:
+        fn = e["fornamn"]
+        if fn in (stora if fn in VANLIGA_ORD else sma):
+            efter = [x for x in e["efternamn"] if x in sma]
+            ut.append(fn.capitalize() + (" " + " ".join(x.capitalize() for x in efter) if efter else ""))
+    return sorted(set(ut))
+
+
+def _losa(conn, personer, text, epost):
+    """Namnen i begäran som elever (TJ21). Returnerar (elever, noteringar, olösta namn)."""
+    elever = _elever(conn)
+    namn = [(str(p.get("namn") or "").strip(), str(p.get("klass") or "").strip()) for p in (personer or [])
+            if isinstance(p, dict) and str(p.get("namn") or "").strip()]
+    sedda = {_cf(n).split(" ")[0] for n, _ in namn}
+    namn += [(n, "") for n in _namn_i_text(text, elever) if _cf(n).split(" ")[0] not in sedda]
+    klass_i_text = {_klass(k) for k in KLASS_RE.findall(str(text or ""))}
+    mina = _mentorns_elever(conn, epost)
+    valda, noter, olosta = {}, [], []
+    for n, k in namn[:5]:
+        delar = _cf(n).split(" ")
+        fn, en = delar[0], delar[1:]
+        traff = [e for e in elever if (e["fornamn"] == fn or fn in e["fornamn_alla"])
+                 and all(any(x == y or y.startswith(x) for y in e["efternamn"] + e["fornamn_alla"]) for x in en)]
+        if k:
+            kl = {_klass(k)}
+        else:
+            # En klass vid namnet i begäran ("Oskar i 6C") gäller; annars en klass någon annanstans i texten som en av
+            # eleverna med namnet går i.
+            vid = [_narmaste_klass(text, m.start(), m.end()) for m in
+                   re.finditer(r"(?<![\wåäöÅÄÖ])" + re.escape(fn) + r"(?![\wåäöÅÄÖ])", str(text or ""), re.I)]
+            vid = [x for x in vid if x]
+            kl = {vid[0]} if vid else {x for x in klass_i_text if any(_klass(e["klass"]) == x for e in traff)}
+        if kl:
+            med_klass = [e for e in traff if _klass(e["klass"]) in kl]
+            if not med_klass and traff:
+                noter.append(f"Ingen elev som heter {n} går i {', '.join(sorted(kl)).upper()} enligt skolregistret.")
+            traff = med_klass
+        if len(traff) > 1 and mina & {e["id"] for e in traff}:
+            traff = [e for e in traff if e["id"] in mina]
+        if not traff:
+            olosta.append({"namn": n, "klass": k or (sorted(kl)[0].upper() if kl else ""), "noterad": bool(kl)})
+            continue
+        if len(traff) > 1:
+            noter.append(f"Flera elever heter {n}: " + ", ".join(f"{e['namn']} ({e['klass']})" for e in traff)
+                         + ". Förslaget gäller alla. Fråga personen vilken elev det gäller.")
+        for e in traff:
+            valda[e["id"]] = e
+    return list(valda.values()), noter, olosta
+
+
+def _forekomster(text, e):
+    """Hur texten nämner eleven: HELT (för- och efternamn), SAMMA (förnamnet med elevens klass), ANNAN (förnamnet med
+    en annan klass) eller BARA (förnamnet utan klass). Med ett utdrag runt det första."""
+    t = str(text or "")
+    ut = []
+    for m in re.finditer(r"(?<![\wåäöÅÄÖ])" + re.escape(e["fornamn"]) + r"(?![\wåäöÅÄÖ])", t, re.I):
+        efter = _cf(t[m.end():m.end() + 40]).split(" ")[:3]
+        efter = [re.sub(r"\W", "", x) for x in efter]
+        if e["efternamn"] and any(x and x in e["efternamn"] for x in efter):
+            ut.append(("HELT", m.start()))
+            continue
+        kl = _narmaste_klass(t, m.start(), m.end())
+        if kl:
+            ut.append(("SAMMA" if _klass(e["klass"]) == kl else "ANNAN", m.start()))
+        else:
+            ut.append(("BARA", m.start()))
+    return ut
+
+
+def _narmaste_klass(t, start, slut, n=30):
+    """Klassen närmast ett namn i texten ("Wilma, 9B", "Elsa i 4B", "4B, Elsa"), eller None. Den närmaste gäller:
+    "Wilma, 9B. Sekreterare: Ella, 8A" är Wilma i 9B."""
+    bast = None
+    for m in KLASS_RE.finditer(t, max(0, start - n), min(len(t), slut + n)):
+        avst = start - m.end() if m.end() <= start else m.start() - slut
+        if avst >= 0 and (bast is None or avst < bast[0]):
+            bast = (avst, _klass(m.group(1)))
+    return bast[1] if bast else None
+
+
+def _utdrag(text, pos, n=160):
+    t = " ".join(str(text or "")[max(0, pos - n):pos + n].split())
+    return ("…" if pos > n else "") + t + "…"
+
+
+def _handling_rad(conn, hid):
+    return conn.execute(
+        "SELECT h.id, h.lopnr, h.beskrivning, h.sekretess_lagrum, COALESCE(h.inkom_at, h.upprattad_at) AS datum, "
+        "a.arende_nr, a.rubrik AS arende_rubrik, a.typ, a.status AS arende_status, f.extraherad_text AS text FROM handling h "
+        "LEFT JOIN arende a ON a.id = h.arende_id LEFT JOIN fts_handling f ON f.rowid = h.id "
+        "WHERE h.id = ? AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL", (hid,)).fetchone()
+
+
+def kandidater(conn, tid, personer=None, sokord=None):
+    """Kandidaterna för AI-stödets förslag (TJ20–TJ24): {elever, notering, kandidater}. Varje kandidat har styrka
+    (STARK: gäller eleven eller ärendet säkert; AMNE: en träff utan elev; ANNAN och OSAKER: föreslås aldrig), koppling
+    (varför den är med, utan namn på andra elever) och ett utdrag ur texten. Samma svar varje gång för samma underlag,
+    så att ai_klar kan pröva modellens svar mot det."""
+    from .service import begransade
+    t = hamta(conn, tid)
+    if not t:
+        raise LookupError("Begäran finns inte.")
+    text = f"{t['vad']}\n{t['varfor']}"
+    elever, noter, olosta = _losa(conn, personer, text, t["epost"])
+    begr = begransade(conn)
+    kand = {}
+
+    def lagg(hid, styrka, koppling, utdrag=""):
+        if hid in begr:
+            return
+        rang = {STARK: 0, AMNE: 1, OSAKER: 2, ANNAN: 3}
+        if hid in kand and rang[kand[hid]["styrka"]] <= rang[styrka]:
+            return
+        h = _handling_rad(conn, hid)
+        if not h:
+            return
+        n = niva(h["sekretess_lagrum"], h["typ"])
+        kand[hid] = {"id": hid, "lopnr": h["lopnr"], "beskrivning": h["beskrivning"] or "", "datum": (h["datum"] or "")[:10],
+                     "arende_nr": h["arende_nr"] or "", "arende_rubrik": h["arende_rubrik"] or "", "niva": NIVA_NAMN[n],
+                     "sparrad": n == SPARRAD, "styrka": styrka, "koppling": koppling,
+                     "utdrag": utdrag or _utdrag(h["text"], 0, 150),
+                     # Hela texten, så att AI-stödet läser handlingen innan det föreslår den (användaren 2026-11-20).
+                     "text": " ".join(str(h["text"] or "").split())[:TEXT_MAX],
+                     "arende_typ": h["typ"] or "", "arende_status": h["arende_status"] or ""}
+
+    if t["arende_nr"]:
+        for h in handlingar_i(conn, t["arende_nr"])[1]:
+            lagg(h["id"], STARK, f"I ärendet {t['arende_nr']}, som personen angav.")
+    for e in elever:
+        arenden = conn.execute(
+            "SELECT DISTINCT a.id, a.arende_nr, a.rubrik FROM arende_deltagare d JOIN arende a ON a.id = d.arende_id "
+            "WHERE d.person_id = ? OR (d.person_id IS NULL AND lower(d.namn) = ?)", (e["id"], _cf(e["namn"]))).fetchall()
+        for a in arenden:
+            # Också det som är länkat in i ärendet (handling_lank: anmälan som gäller hela händelsen).
+            for h in conn.execute("SELECT id FROM handling WHERE arende_id = ? UNION SELECT handling_id FROM handling_lank "
+                                  "WHERE arende_id = ?", (a["id"], a["id"])):
+                lagg(h["id"], STARK, f"{e['namn']} ({e['klass']}) är med i ärendet {a['arende_nr']}, {a['rubrik']}.")
+        try:
+            traffar = [r[0] for r in conn.execute("SELECT rowid FROM fts_handling WHERE fts_handling MATCH ? LIMIT 200",
+                                                  (f'"{e["fornamn"]}"',))]
+        except Exception:
+            traffar = []
+        for hid in traffar:
+            h = _handling_rad(conn, hid)
+            if not h:
+                continue
+            fk = _forekomster(f"{h['beskrivning'] or ''}\n{h['text'] or ''}", e)
+            sakra = [p for s, p in fk if s in ("HELT", "SAMMA")]
+            alla = f"{h['beskrivning'] or ''}\n{h['text'] or ''}"
+            if sakra:
+                lagg(hid, STARK, f"Texten nämner {e['namn']} ({e['klass']}).", _utdrag(alla, sakra[0]))
+            elif fk and all(s == "ANNAN" for s, _ in fk):
+                lagg(hid, ANNAN, f"Texten nämner en annan elev med förnamnet {e['fornamn'].capitalize()}, i en annan "
+                                 f"klass än {e['klass']}. Lämnas inte ut.", _utdrag(alla, fk[0][1]))
+            elif fk:
+                lagg(hid, OSAKER, f"Texten nämner förnamnet {e['fornamn'].capitalize()} men inte vilken elev. "
+                                  "Kontrollera innan du kryssar i.", _utdrag(alla, fk[0][1]))
+    for o in olosta:
+        # Ett namn som inte finns i skolregistret (TJ21): bara handlingar som nämner namnet. Med klass i begäran och
+        # samma klass i texten gäller de eleven; annars föreslås de inte.
+        n, delar = o["namn"], _cf(o["namn"]).split(" ")
+        if not o["noterad"]:
+            noter.append(f"Det finns ingen elev som heter {n} i skolregistret.")
+        p = {"fornamn": delar[0], "efternamn": delar[1:], "klass": o["klass"], "namn": n}
+        try:
+            traffar = [r[0] for r in conn.execute("SELECT rowid FROM fts_handling WHERE fts_handling MATCH ? LIMIT 50",
+                                                  ('"' + delar[0].replace('"', "") + '"',))]
+        except Exception:
+            traffar = []
+        for hid in traffar:
+            h = _handling_rad(conn, hid)
+            if not h:
+                continue
+            alla = f"{h['beskrivning'] or ''}\n{h['text'] or ''}"
+            fk = _forekomster(alla, p)
+            sakra = [q for s, q in fk if s == "SAMMA" or (s == "HELT" and p["efternamn"])]
+            if sakra and o["klass"]:
+                lagg(hid, STARK, f"Texten nämner {n} i {o['klass']}. Eleven finns inte i skolregistret.", _utdrag(alla, sakra[0]))
+            elif fk:
+                lagg(hid, OSAKER, f"Texten nämner {n.split(' ')[0].capitalize()}, men det går inte att se vilken elev. "
+                                  "Kontrollera innan du kryssar i.", _utdrag(alla, fk[0][1]))
+    if not elever and not olosta and not t["arende_nr"]:
+        # Ingen elev och inget ärende (TJ24): AI-stödets sökord, med diariets vanliga sökning.
+        from .soklista import sok_lista
+        for s in [str(x) for x in (sokord or []) if str(x).strip()][:5]:
+            try:
+                rader = sok_lista(conn, {"q": s}, per_sida=10)["rader"]
+            except Exception:
+                continue
+            for r in rader:
+                if len(kand) >= MAX_KANDIDATER:
+                    break
+                lagg(r["id"], AMNE, f"Träff på sökordet {s}.")
+    if (elever or olosta) and not [k for k in kand.values() if k["styrka"] == STARK]:
+        namn_ = list(dict.fromkeys([e["namn"] for e in elever] or [o["namn"] for o in olosta]))
+        noter.append("Inga handlingar gäller säkert " + " eller ".join(namn_) + ".")
+    ordning = {STARK: 0, AMNE: 1, OSAKER: 2, ANNAN: 3}
+    lista = sorted(kand.values(), key=lambda k: (ordning[k["styrka"]], k["arende_nr"] == "", k["arende_nr"], k["id"]))
+    return {"elever": [{"namn": e["namn"], "klass": e["klass"]} for e in elever], "notering": " ".join(noter),
+            "kandidater": lista[:MAX_KANDIDATER]}

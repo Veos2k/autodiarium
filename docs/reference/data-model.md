@@ -196,12 +196,12 @@ All columns: `tjanstebegaran`: `id`, `epost`, `uppdrag`, `vad`, `varfor`, `arend
 
 The AI's proposal and the working selection for a staff request (TJ13–TJ19, docs/plan/2026-11-19_tjanstebehov.md).
 `tjanstebegaran_ai` has one row when the AI has gone through the request (`klar_at`, `sokord` as a JSON list, `fel`
-when there was no proposal); the AI goes through each request once. `tjanstebegaran_urval` has one row per document in
+when there was no proposal, `notering` with what the approver needs to know, e.g. that a name fits several pupils, TJ26); the AI goes through each request once. `tjanstebegaran_urval` has one row per document in
 the selection on `/tjanst/{id}`: `kalla` `AI` (the proposal) or `MANNISKA` (added from the search), `ai_lamna` (1, 0 or
 NULL when the AI did not judge it) and `ai_skal` (the AI's short reason, no names), `vald` (ticked) and `andrad_at`.
 The AI never overwrites `vald` on a row a person has added. Both are deleted with the request (`tjanst.rensa`).
 
-All columns: `tjanstebegaran_ai`: `tjanstebegaran_id`, `klar_at`, `sokord`, `fel`. `tjanstebegaran_urval`:
+All columns: `tjanstebegaran_ai`: `tjanstebegaran_id`, `klar_at`, `sokord`, `fel`, `notering`. `tjanstebegaran_urval`:
 `tjanstebegaran_id`, `handling_id`, `kalla`, `ai_lamna`, `ai_skal`, `vald`, `andrad_at`
 
 ### `samtal` and `samtal_rad`

@@ -36,8 +36,9 @@ för sitt arbete, och inte mer. Uppgifter från elevhälsan lämnas bara ut om d
 <div id="tjanst-urval">
 {% if not ai %}<p class="notis" id="tjanst-ai-inget">AI-stödet har inte gått igenom begäran än. Sök själv nedan, eller kom tillbaka om en stund.</p>
 {% elif ai.fel %}<p class="notis varning" id="tjanst-ai-fel">AI-stödet kunde inte göra ett förslag. Sök själv nedan.</p>
-{% elif urval | selectattr("kalla", "equalto", "AI") | list %}<p class="hjalp" id="tjanst-ai-forslag">AI-stödet har sökt i diariet och föreslår det som är ikryssat. Läs förslaget. Kryssa ur det som inte behövs, och sök nedan om något saknas.</p>
-{% else %}<p class="hjalp" id="tjanst-ai-tomt">AI-stödet hittade inget som personen behöver. Sök själv nedan.</p>{% endif %}
+{% elif urval | selectattr("ai_lamna", "equalto", 1) | list %}<p class="hjalp" id="tjanst-ai-forslag">AI-stödet har sökt i diariet och föreslår det som är ikryssat. Läs förslaget. Kryssa ur det som inte behövs, och sök nedan om något saknas.</p>
+{% else %}<p class="hjalp" id="tjanst-ai-tomt">AI-stödet föreslår inget att lämna ut.{% if urval %} Läs skälen nedan.{% endif %} Sök själv om något saknas.</p>{% endif %}
+{% if ai and ai.notering %}<p class="notis varning" id="tjanst-ai-notering">{{ ai.notering }}</p>{% endif %}
 {% if urval %}
 <div class="tabellram"><table class="traffar">
 <thead><tr><th scope="col">Lämna ut</th><th scope="col">Handling</th><th scope="col">Nivå</th><th scope="col">Förslag</th></tr></thead>

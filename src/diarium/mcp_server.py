@@ -496,8 +496,8 @@ def tool_begaran_ai_klar(begaran_id: int, sokord: list | None = None, fel: str |
 
 @mcp.tool(name="tjanst_vantande")
 def tool_tjanst_vantande() -> list:
-    """Personal som ber om uppgifter för sitt arbete och väntar på AI-stödets förslag (TJ13): vad, varför, uppdraget,
-    ärendet och ärendets handlingar som kandidater. Ingen e-postadress."""
+    """Personal som ber om uppgifter för sitt arbete och väntar på AI-stödets förslag (TJ13): vad, varför, uppdraget
+    och ärendenumret. Ingen e-postadress. Kandidaterna: tjanst_kandidater."""
     from .tjanst import vantar_pa_ai
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
@@ -510,11 +510,28 @@ def tool_tjanst_vantande() -> list:
         conn.close()
 
 
+@mcp.tool(name="tjanst_kandidater")
+def tool_tjanst_kandidater(tjanstebegaran_id: int, personer: list | None = None, sokord: list | None = None) -> dict:
+    """Kandidaterna för en tjänstebegäran (TJ20–TJ24). personer: [{namn, klass}] som de står i begäran. Servern
+    kopplar namnen till elever och tar fram handlingarna som gäller dem, med styrka (STARK, AMNE, ANNAN, OSAKER),
+    koppling och utdrag. sokord används bara när begäran inte gäller någon elev eller något ärende."""
+    from .tjanst import kandidater
+    _check_rate()
+    conn = connect(_get_db_path())  # auth done in AuthMiddleware
+    try:
+        _audit(conn, "tjanst_kandidater", {"tjanstebegaran_id": tjanstebegaran_id, "antal_namn": len(personer or []),
+                                            "sokord": [str(s)[:50] for s in (sokord or [])][:5]}, _vem())
+        return kandidater(conn, tjanstebegaran_id, personer, sokord)
+    finally:
+        conn.close()
+
+
 @mcp.tool(name="tjanst_ai_klar")
 def tool_tjanst_ai_klar(tjanstebegaran_id: int, sokord: list | None = None, val: list | None = None,
-                        fel: str | None = None) -> dict:
-    """Förslaget för en tjänstebegäran (TJ14). val: [{handling_id, lamna (true/false), skal (kort, inga namn)}]. Lämnar
-    aldrig ut något: en människa godkänner."""
+                        fel: str | None = None, personer: list | None = None) -> dict:
+    """Förslaget för en tjänstebegäran (TJ14, TJ25). Samma personer och sokord som till tjanst_kandidater. val:
+    [{handling_id, lamna (true/false), skal (kort, inga namn)}]. Servern prövar svaret mot kandidaterna. Lämnar aldrig
+    ut något: en människa godkänner."""
     from .tjanst import ai_klar
     _check_rate()
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
@@ -522,7 +539,7 @@ def tool_tjanst_ai_klar(tjanstebegaran_id: int, sokord: list | None = None, val:
         _audit(conn, "tjanst_ai_klar", {"tjanstebegaran_id": tjanstebegaran_id, "antal": len(val or []),
                                         "fel": bool(fel)}, _vem())
         return {"tjanstebegaran_id": tjanstebegaran_id,
-                "antal": ai_klar(conn, tjanstebegaran_id, sokord=sokord, val=val, fel=fel)}
+                "antal": ai_klar(conn, tjanstebegaran_id, sokord=sokord, val=val, fel=fel, personer=personer)}
     finally:
         conn.close()
 

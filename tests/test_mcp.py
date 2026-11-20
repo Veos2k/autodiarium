@@ -276,6 +276,8 @@ def test_mcp_tool_names():
         # behöver): läsa väntande tjänstebegäranden utan e-postadress, och spara ett förslag. Inget av dem lämnar ut
         # något (TJ13–TJ14, docs/plan/2026-11-19_tjanstebehov.md).
         "tjanst_vantande", "tjanst_ai_klar",
+        # Ändrat medvetet (2026-11-20 kväll, TJ20–TJ24): kandidaterna efter namnen på eleverna, inte på ämnesord.
+        "tjanst_kandidater",
         # Förslag på ärende (arende_vantande, arende_underlag, arende_foresla) togs bort 2026-10-10: handlingar läggs
         # i ärenden bara av människor, på ärendesidan eller via begäran.
     }

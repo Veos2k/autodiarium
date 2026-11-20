@@ -83,7 +83,7 @@ TJ10 gäller inte längre (beslut av användaren 2026-11-20). Reglerna TJ13–TJ
 
 | Nr | Regel |
 |---|---|
-| TJ13 | När en begäran kommer in söker AI-stödet i diariet, i agentens slinga som för en vanlig begäran (`agent.tjanst_forslag_once`). Kandidaterna är handlingarna i ärendet som personen angav och träffarna på AI-stödets sökord (högst 5 sökord, högst 30 kandidater, samma sökning som verktyget `sok`). För varje kandidat föreslår AI-stödet *lämna ut* eller *lämna inte ut*, med ett kort skäl utan namn. Underlaget är vad personen behöver, varför, uppdraget och ärendenumret, aldrig e-postadressen. |
+| TJ13 | (Kandidaterna ersatta av TJ20–TJ26.) När en begäran kommer in söker AI-stödet i diariet, i agentens slinga som för en vanlig begäran (`agent.tjanst_forslag_once`). Kandidaterna är handlingarna i ärendet som personen angav och träffarna på AI-stödets sökord (högst 5 sökord, högst 30 kandidater, samma sökning som verktyget `sok`). För varje kandidat föreslår AI-stödet *lämna ut* eller *lämna inte ut*, med ett kort skäl utan namn. Underlaget är vad personen behöver, varför, uppdraget och ärendenumret, aldrig e-postadressen. |
 | TJ14 | AI-stödet kan inte lämna ut något: det skriver bara ett förslag (MCP-verktygen `tjanst_vantande` och `tjanst_ai_klar`). En handling markerad 25 kap. OSL föreslås aldrig för utlämning. En gallrad handling, en handling med begränsad behandling (GDPR art. 18) och ett påhittat id hoppas över. Förslaget görs en gång per begäran, bara medan den väntar, och skriver aldrig över det en människa har valt. |
 | TJ15 | Förslaget blir *urvalet* på `/tjanst/{id}`: det AI-stödet vill lämna ut är ikryssat, det andra står okryssat. Skälet står vid varje rad. Den som prövar kryssar i och ur. Varje ändring sparas direkt, så att sidan är som man lämnade den (användaren 2026-11-20). |
 | TJ16 | På samma sida finns diariets vanliga sökning (`soklista.sok_lista`, samma sökspråk och samma begränsningar för rollen). Ett ärendenummer visar ärendets handlingar. Träffarna visar nivå och *Läs*; den som prövar kryssar i en eller flera och klickar *Lägg till i urvalet*. En spärrad handling går inte att lägga till. |
@@ -95,6 +95,32 @@ Vägar: `GET /tjanst/{id}?q=` (sökningen), `POST /api/tjanst/{id}/urval` (lägg
 `POST /api/tjanst/{id}/urval/{handling_id}` (kryssa i eller ur; formulärets `handling_id` avgör). Tabeller:
 `tjanstebegaran_ai` (en rad när AI-stödet är klart: sökord, fel) och `tjanstebegaran_urval` (en rad per handling i
 urvalet: `kalla` AI eller MANNISKA, AI-stödets förslag och skäl, `vald`).
+
+## AI-förslaget utgår från personen (2026-11-20, kväll)
+
+Användaren 2026-11-20: "AI föreslog mängder av handlingar som var felaktiga och inte hade något med Elsa att göra. Du
+behöver förbättra AI:ns förslag och rekommendationer extremt mycket. Det ska bli rätt 10/10 gånger, minst. Kör test
+och iterera tills du har fått till det perfekt."
+
+Vad som hände på demon (begäran 1, "allt om elsa", bakgrund till ett nytt kränkningsärende): AI-stödet sökte på
+allmänna ord ("kränkning", "bakgrund", "utredning") och föreslog 17 handlingar om kränkningar av andra elever. Ingen
+av dem gällde Elsa. Felet låg i hur kandidaterna togs fram (TJ13), inte bara i modellens bedömning: den fick aldrig
+se vilka handlingar som gäller vilken elev. Reglerna TJ20–TJ26 ersätter kandidaterna i TJ13 och är min utformning
+(förslag i detaljerna); kravet "rätt 10/10" är användarens.
+
+| Nr | Regel |
+|---|---|
+| TJ20 | Först tar AI-stödet ut vem och vad begäran gäller: namn (som de står), klass, ärendenummer och sökord (`agent.tjanst_forslag_once`, steg 1). Servern letar också själv efter elevernas för- och efternamn ur skolregistret i texten, så att "elsa" med liten bokstav hittas även om modellen missar det. |
+| TJ21 | Servern kopplar namnen till elever (`tjanst.kandidater`): helt namn först, annars förnamn; en klass i begäran gäller. Finns flera elever med samma namn och är personen som ber mentor för en av dem, gäller den. Annars gäller alla, och förslaget säger att namnet är tvetydigt. |
+| TJ22 | När begäran gäller en elev är kandidaterna bara: handlingarna i ärenden där eleven är med (`arende_deltagare`), handlingar vars text nämner elevens hela namn, och handlingar som nämner förnamnet med elevens klass. Ingen allmän sökning på ämnesord: det var felet. |
+| TJ23 | En handling som nämner förnamnet med en annan klass gäller en annan elev. Den visas i urvalet okryssad, med skälet, och kan aldrig föreslås för utlämning. Nämner den förnamnet utan klass och ligger utanför elevens ärenden visas den okryssad med *kontrollera*. |
+| TJ24 | Utan elev: ärendet som personen angav, annars en sökning på AI-stödets sökord. Det är det enda fallet med sökord. |
+| TJ25 | Modellen läser varje kandidat innan den bedömer: hela texten (högst 6 000 tecken per handling, 40 000 sammanlagt) och ärendets rubrik, typ och status (användaren 2026-11-20: "have the AI actually read the cases before deciding"). Modellen bedömer bara kandidaterna (steg 2): för varje handling *lämna ut* om personen behöver den för det arbete som beskrivs. Servern kontrollerar svaret (`tjanst.ai_klar`): ett id som inte är en kandidat hoppas över, och en handling som inte säkert gäller eleven (TJ23) blir aldrig *lämna ut*. En handling som modellen inte bedömde visas okryssad. |
+| TJ26 | En notering i förslaget (`tjanstebegaran_ai.notering`) säger det den som prövar behöver veta: att ett namn är tvetydigt, att ingen elev med namnet finns, eller att inga handlingar gäller eleven. Den står överst i urvalet. |
+
+Provbänken `tools/tjanst_prov` kör förslaget med den riktiga modellen mot en kopia av demons databas, med facit per
+fall: det som måste föreslås och det som får föreslås. Allt annat är fel. Kravet är att alla fall blir rätt i varje
+körning.
 
 ## Vägar
 
@@ -117,6 +143,7 @@ urvalet: `kalla` AI eller MANNISKA, AI-stödets förslag och skäl, `vald`).
 | TJ1–TJ12 | Gjort 2026-11-20 (`v2026.11.20.2`): `tjanst.py`, `tjanst_rutter.py`, tabellerna `tjanstebegaran` och `tjanstebegaran_handling`, mallarna, tredje valet på Lämna in, notiser, kvitton, EHT_VAGAR, rensningen (inlamning.rensa). Dokumentation: http-api, data-model, code-map, roles, handböckerna, `docs/juridik/intern_atkomst.md` |
 | Beslut 2026-11-20 | Gjort 2026-11-20: tre roller prövar i ett steg (`tjanst.ROLLER`), elevhälsans andra steg och `POST /api/tjanst/{id}/elevhalsan` borttagna, 7 dagar, bara visning som sidbilder (`tjanst_visa.html`, `tjanst.sida_som_bild`; `/lamna-in/mina/fil/{id}` borttagen), punkter på Idag (Väntar på dig för ADMIN och BESLUTSFATTARE, Allt som pågår i `idag.py`) och på `/eht` (`#eht-tjanst`). Handboken för registratorn har ett nytt avsnitt. Tester: `tests/test_tjanst.py` (9) |
 | TJ13–TJ19 | Gjort 2026-11-20: `tjanst.vantar_pa_ai`, `ai_klar`, `urval`, `lagg_till`, `markera`, `sok`; `agent.tjanst_forslag_once` (körs efter begäran-steget i agentens slinga); MCP-verktygen `tjanst_vantande` och `tjanst_ai_klar`; tabellerna `tjanstebegaran_ai` och `tjanstebegaran_urval`; sidan `/tjanst/{id}` med urvalet och sökningen; vägarna `POST /api/tjanst/{id}/urval` och `/urval/{handling_id}` (också i EHT_VAGAR). Tester: `tests/test_tjanst_ai.py` (6) |
+| TJ20–TJ26 | Gjort 2026-11-20 kväll: `tjanst.kandidater` (namnen till elever i skolregistret, sedan bara handlingarna om dem: elevens ärenden, länkade handlingar och texter som nämner eleven; samma förnamn i en annan klass är en annan elev), `ai_klar` prövar modellens svar mot kandidaterna, kolumnen `tjanstebegaran_ai.notering`, MCP-verktyget `tjanst_kandidater`, agentens tre steg (vem, kandidaterna, bedömning med hela texten och ärendet). Tester: `tests/test_tjanst_ai_elev.py` (4), `tests/test_tjanst_ai.py` (ändrat medvetet). Provbänk med den riktiga modellen: `tools/tjanst_prov` (22 fall med facit). Resultat: 15/15 (utdrag), 203/210 (fall 16: facit var för snävt, vidgat och fall 22 tillagt), sedan 220/220 i 10 varv med hela texten. På demon har begäran 1 kvar sitt gamla förslag (förslaget görs en gång per begäran). |
 | Chatten minns läget | Gjort 2026-11-20 (användaren: "it should stay in the same state as you left it on the previous page, always"): den inloggade chatten har `data-minns="chatt"`, så servern minns öppen eller stängd för personen (`ui_minne`). Test: `test_utseende::test_inloggade_chatten_ar_som_man_lamnade_den` |
 | Att bekräfta | Ett år, högst 10 per dygn och nivåerna är fortfarande förslag. Namnet på sidan Lämna in: användaren valde *Personalingång* 2026-11-20. Gjort samma dag: rubriken, porten, mejlen, inloggningssidan, AI-assistentens instruktion, handböckerna och lathunden. Valet har två delar, *Lämna in* (en elev; ett mejl, brev eller dokument) och *Hämta uppgifter* (uppgifter för arbetet; Dina begäranden). Adressen `/lamna-in` och kanalen *Lämna in (personalen)* är kvar. Test: `test_porten::test_sidan_heter_personalingang_med_lamna_in_och_hamta_uppgifter` |
 | Inte gjort | Handlingar utan ärende går inte att välja (bara via ärendenummer). Ingen inställning för att stänga av vägen. Ingen menylänk till `/tjanst` (den nås från Idag, `/eht` och en begärans sida) |
