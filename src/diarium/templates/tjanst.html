@@ -19,34 +19,63 @@
 </dl>
 </section>
 
+{% macro handling_cell(h, hid) %}{% if user.roll == "EHT" %}{{ h.lopnr or "Handling" }}{% else %}<a href="/handlingar/{{ hid }}">{{ h.lopnr or "Handling" }}</a>{% endif %}{% if h.beskrivning %}: {{ h.beskrivning }}{% endif %} <small>{{ h.datum }}{% if h.arende_nr %} · ärende {{ h.arende_nr }}{% endif %}</small>
+{% if h.niva != "SPARRAD" %}{% for f in h.filer %} <a class="tjanst-las" href="/tjanst/{{ t.id }}/fil/{{ f.id }}">{{ ikon("dokument") }}Läs {{ f.ursprungsnamn or "filen" }}</a>{% endfor %}{% endif %}{% endmacro %}
 {% if t.status in ("NY", "ELEVHALSAN") %}
 <section class="kort" id="tjanst-prova" aria-labelledby="tjanst-p-rubrik">
 <h2 id="tjanst-p-rubrik">Pröva</h2>
 <p class="hjalp">Personen arbetar på skolan och gör ingen begäran om allmänna handlingar. Lämna ut det som personen behöver
 för sitt arbete, och inte mer. Uppgifter från elevhälsan lämnas bara ut om de inte kan skada eleven. Handlingar markerade
 25 kap. OSL lämnas inte ut här. Personen kan visa det du lämnar ut i {{ dagar }} dagar, men inte ladda ner det.</p>
-<form method="get" action="/tjanst/{{ t.id }}" class="tjanst-sok">
-    <label for="tjanst-arende">Ärendenummer</label>
-    <input id="tjanst-arende" name="arende_nr" value="{{ arende_nr }}" placeholder="2027-0003" inputmode="numeric">
-    <button type="submit" class="sekundar">{{ ikon("sok") }}Visa handlingarna</button>
-</form>
-{% if arende_nr and not arende %}<p class="notis varning" id="tjanst-inget-arende">Det finns inget ärende med numret {{ arende_nr }}.</p>{% endif %}
-{% if arende %}
-<form hx-post="/api/tjanst/{{ t.id }}/beslut" hx-disabled-elt="find button" id="tjanst-lamna">
+
+{# Urvalet (TJ15): AI-stödets förslag är ikryssat. Varje ändring sparas direkt (hx-post på rutan), så att sidan är som
+   man lämnade den. Lämna ut de valda skickar de ikryssade (TJ17). #}
+<h3 id="tjanst-urval-rubrik">Det här lämnas ut</h3>
+<form hx-post="/api/tjanst/{{ t.id }}/beslut" hx-disabled-elt="find button[type=submit]" id="tjanst-lamna" aria-labelledby="tjanst-urval-rubrik">
 <input type="hidden" name="atgard" value="lamna">
-<h3>Ärende {{ arende.arende_nr }}: {{ arende.rubrik }}</h3>
+<div id="tjanst-urval">
+{% if not ai %}<p class="notis" id="tjanst-ai-inget">AI-stödet har inte gått igenom begäran än. Sök själv nedan, eller kom tillbaka om en stund.</p>
+{% elif ai.fel %}<p class="notis varning" id="tjanst-ai-fel">AI-stödet kunde inte göra ett förslag. Sök själv nedan.</p>
+{% elif urval | selectattr("kalla", "equalto", "AI") | list %}<p class="hjalp" id="tjanst-ai-forslag">AI-stödet har sökt i diariet och föreslår det som är ikryssat. Läs förslaget. Kryssa ur det som inte behövs, och sök nedan om något saknas.</p>
+{% else %}<p class="hjalp" id="tjanst-ai-tomt">AI-stödet hittade inget som personen behöver. Sök själv nedan.</p>{% endif %}
+{% if urval %}
 <div class="tabellram"><table class="traffar">
-<thead><tr><th scope="col">Lämna ut</th><th scope="col">Handling</th><th scope="col">Nivå</th></tr></thead>
-<tbody>{% for h in handlingar %}<tr id="th-{{ h.id }}">
-<td data-etikett="Lämna ut">{% if h.niva != "SPARRAD" %}<input type="checkbox" name="handling_id" value="{{ h.id }}" id="th-val-{{ h.id }}" aria-label="Lämna ut {{ h.lopnr or 'handlingen' }}">{% else %}<span aria-hidden="true">–</span>{% endif %}</td>
-<td data-etikett="Handling">{% if user.roll == "EHT" %}{{ h.lopnr or "Handling" }}{% else %}<a href="/handlingar/{{ h.id }}">{{ h.lopnr or "Handling" }}</a>{% endif %}{% if h.beskrivning %}: {{ h.beskrivning }}{% endif %} <small>{{ h.datum }}</small>
-{% if h.niva != "SPARRAD" %}{% for f in h.filer %} <a class="tjanst-las" href="/tjanst/{{ t.id }}/fil/{{ f.id }}">{{ ikon("dokument") }}Läs {{ f.ursprungsnamn or "filen" }}</a>{% endfor %}{% endif %}</td>
-<td data-etikett="Nivå"><span class="tjanst-niva badge">{{ h.niva_namn }}</span> <small>{{ h.niva_om }}</small></td>
-</tr>{% else %}<tr><td colspan="3">Ärendet har inga handlingar.</td></tr>{% endfor %}</tbody></table></div>
+<thead><tr><th scope="col">Lämna ut</th><th scope="col">Handling</th><th scope="col">Nivå</th><th scope="col">Förslag</th></tr></thead>
+<tbody>{% for u in urval %}<tr id="tu-{{ u.handling_id }}">
+<td data-etikett="Lämna ut">{% if u.niva != "SPARRAD" %}<input type="checkbox" name="handling_id" value="{{ u.handling_id }}" id="tu-val-{{ u.handling_id }}"{% if u.vald %} checked{% endif %} hx-post="/api/tjanst/{{ t.id }}/urval/{{ u.handling_id }}" hx-trigger="change" aria-label="Lämna ut {{ u.lopnr or 'handlingen' }}">{% else %}<span aria-hidden="true">–</span>{% endif %}</td>
+<td data-etikett="Handling">{{ handling_cell(u, u.handling_id) }}</td>
+<td data-etikett="Nivå"><span class="tjanst-niva badge">{{ u.niva_namn }}</span></td>
+<td data-etikett="Förslag">{% if u.ai_lamna is not none %}<span class="badge{% if u.ai_lamna %} ok{% endif %}">AI-stödet: {{ "lämna ut" if u.ai_lamna else "lämna inte ut" }}</span> <small>{{ u.ai_skal }}</small>{% else %}<small>Du lade till den.</small>{% endif %}</td>
+</tr>{% endfor %}</tbody></table></div>
+{% endif %}
+</div>
 <div class="form-row"><label class="kryss"><input type="checkbox" name="behov" value="1" id="tjanst-behov"> Personen behöver uppgifterna för sitt arbete, och de kan inte skada eleven (krävs för allt som inte är Öppen)</label></div>
 <div class="knapprad"><button type="submit">Lämna ut de valda</button></div>
 </form>
+
+{# Sökningen (TJ16): diariets vanliga sökning, på samma sida. #}
+<h3 id="tjanst-sok-rubrik">Sök i diariet</h3>
+<form method="get" action="/tjanst/{{ t.id }}" class="tjanst-sok" role="search" aria-labelledby="tjanst-sok-rubrik">
+    <label for="tjanst-q">Sökord eller ärendenummer</label>
+    <input id="tjanst-q" name="q" type="search" value="{{ q }}" placeholder="kränkning OCH 4B">
+    <button type="submit" class="sekundar">{{ ikon("sok") }}Sök</button>
+</form>
+<p class="hjalp">Samma sökning som på sidan Sök. Ett ärendenummer visar ärendets handlingar.</p>
+{% if inget_arende %}<p class="notis varning" id="tjanst-inget-arende">Det finns inget ärende med numret {{ q }}.</p>
+{% elif q and not traffar %}<p class="tom-text tom-ruta" id="tjanst-inga-traffar">Inga träffar på {{ q }}.</p>{% endif %}
+{% if traffar %}
+<form hx-post="/api/tjanst/{{ t.id }}/urval" hx-disabled-elt="find button" id="tjanst-traffar" aria-label="Träffar">
+<div class="tabellram"><table class="traffar">
+<thead><tr><th scope="col">Välj</th><th scope="col">Handling</th><th scope="col">Nivå</th></tr></thead>
+<tbody>{% for h in traffar %}<tr id="th-{{ h.id }}">
+<td data-etikett="Välj">{% if h.id in valda %}<small>I urvalet</small>{% elif h.niva != "SPARRAD" %}<input type="checkbox" name="handling_id" value="{{ h.id }}" id="th-val-{{ h.id }}" aria-label="Välj {{ h.lopnr or 'handlingen' }}">{% else %}<span aria-hidden="true">–</span>{% endif %}</td>
+<td data-etikett="Handling">{{ handling_cell(h, h.id) }}</td>
+<td data-etikett="Nivå"><span class="tjanst-niva badge">{{ h.niva_namn }}</span> <small>{{ h.niva_om }}</small></td>
+</tr>{% endfor %}</tbody></table></div>
+<div class="knapprad"><button type="submit" class="sekundar">Lägg till de valda i urvalet</button></div>
+</form>
 {% endif %}
+
 <form hx-post="/api/tjanst/{{ t.id }}/beslut" hx-disabled-elt="find button" id="tjanst-avsla">
 <input type="hidden" name="atgard" value="avsla">
 <div class="form-row"><label for="tjanst-skal">Avslå: skriv varför, kort. Personen får läsa det.</label>

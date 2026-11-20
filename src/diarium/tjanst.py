@@ -343,6 +343,160 @@ def rensa(conn):
     with conn:
         ids = [r[0] for r in conn.execute("SELECT id FROM tjanstebegaran WHERE COALESCE(beslut_at, skapad_at) < ?", (gräns,))]
         for tid in ids:
-            conn.execute("DELETE FROM tjanstebegaran_handling WHERE tjanstebegaran_id = ?", (tid,))
+            for tabell in ("tjanstebegaran_handling", "tjanstebegaran_urval", "tjanstebegaran_ai"):
+                conn.execute(f"DELETE FROM {tabell} WHERE tjanstebegaran_id = ?", (tid,))
             conn.execute("DELETE FROM tjanstebegaran WHERE id = ?", (tid,))
     return len(ids)
+
+
+# AI-förslag och urval (TJ13–TJ19, användaren 2026-11-20). AI-stödet skriver bara ett förslag; det lämnar aldrig ut.
+MAX_KANDIDATER = 30
+MAX_TRAFFAR = 20
+SPARRAD_SKAL = "Markerad 25 kap. OSL. Lämnas inte ut här."
+
+
+def _niva_for(conn, hid):
+    """Handlingens nivå, eller None om den inte finns eller är gallrad eller makulerad."""
+    h = conn.execute("SELECT h.sekretess_lagrum, a.typ FROM handling h LEFT JOIN arende a ON a.id = h.arende_id "
+                     "WHERE h.id = ? AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL", (hid,)).fetchone()
+    return niva(h["sekretess_lagrum"], h["typ"]) if h else None
+
+
+def vantar_pa_ai(conn):
+    """Begäranden som väntar och som AI-stödet inte har gått igenom (TJ13). Vad, varför, uppdraget och ärendet, och
+    ärendets handlingar som kandidater. Aldrig e-postadressen."""
+    from .service import begransade
+    begr = begransade(conn)
+    ut = []
+    for t in conn.execute("SELECT id, uppdrag, vad, varfor, arende_nr FROM tjanstebegaran WHERE status IN ('NY', 'ELEVHALSAN') "
+                          "AND id NOT IN (SELECT tjanstebegaran_id FROM tjanstebegaran_ai) ORDER BY id LIMIT 5"):
+        _, hs = handlingar_i(conn, t["arende_nr"]) if t["arende_nr"] else (None, [])
+        kand = [{"id": h["id"], "beskrivning": h["beskrivning"] or "", "datum": h["datum"], "niva": h["niva_namn"]}
+                for h in hs if h["niva"] != SPARRAD and h["id"] not in begr]
+        ut.append({"id": t["id"], "uppdrag": UPPDRAG.get(t["uppdrag"], t["uppdrag"]), "vad": t["vad"],
+                   "varfor": t["varfor"], "arende_nr": t["arende_nr"] or "", "kandidater": kand[:MAX_KANDIDATER]})
+    return ut
+
+
+def ai_klar(conn, tid, sokord=None, val=None, fel=None):
+    """AI-stödets förslag (TJ14): en gång per begäran, bara medan den väntar. val: [{handling_id, lamna, skal}].
+    Ett påhittat id, en gallrad handling och en med begränsad behandling hoppas över; en spärrad föreslås aldrig.
+    Det en människa redan har valt skrivs inte över. Returnerar antalet rader i förslaget."""
+    from .db import logg
+    from .service import begransade
+    t = hamta(conn, tid)
+    if not t:
+        raise LookupError("Begäran finns inte.")
+    if t["status"] not in VANTAR or conn.execute("SELECT 1 FROM tjanstebegaran_ai WHERE tjanstebegaran_id = ?",
+                                                 (tid,)).fetchone():
+        return 0
+    begr, nu, sedda, lamna_ids = begransade(conn), _tid(), set(), []
+    with conn:
+        conn.execute("INSERT INTO tjanstebegaran_ai (tjanstebegaran_id, klar_at, sokord, fel) VALUES (?, ?, ?, ?)",
+                     (tid, nu, json.dumps([str(s)[:100] for s in (sokord or [])][:10], ensure_ascii=False),
+                      str(fel)[:500] if fel else None))
+        for v in (val or [])[:MAX_KANDIDATER]:
+            try:
+                hid = int(v.get("handling_id"))
+            except (TypeError, ValueError, AttributeError):
+                continue
+            n = _niva_for(conn, hid)
+            if n is None or hid in sedda or hid in begr:
+                continue
+            sedda.add(hid)
+            lamna = bool(v.get("lamna")) and n != SPARRAD
+            skal = SPARRAD_SKAL if n == SPARRAD else " ".join(str(v.get("skal") or "").split())[:300]
+            if conn.execute("SELECT 1 FROM tjanstebegaran_urval WHERE tjanstebegaran_id = ? AND handling_id = ?",
+                            (tid, hid)).fetchone():
+                conn.execute("UPDATE tjanstebegaran_urval SET ai_lamna = ?, ai_skal = ? WHERE tjanstebegaran_id = ? "
+                             "AND handling_id = ?", (int(lamna), skal, tid, hid))
+            else:
+                conn.execute("INSERT INTO tjanstebegaran_urval (tjanstebegaran_id, handling_id, kalla, ai_lamna, ai_skal, "
+                             "vald, andrad_at) VALUES (?, ?, 'AI', ?, ?, ?, ?)", (tid, hid, int(lamna), skal, int(lamna), nu))
+            if lamna:
+                lamna_ids.append(hid)
+        logg(conn, "AI", "TJANST_AI_FORSLAG", "tjanstebegaran", tid, kanal="MCP", aktor_id="AI",
+             efter=json.dumps({"handlingar": sorted(sedda), "lamna": lamna_ids, "fel": bool(fel)}))
+    return len(sedda)
+
+
+def ai_lage(conn, tid):
+    """{klar_at, fel} när AI-stödet har gått igenom begäran, annars None (TJ18)."""
+    r = conn.execute("SELECT klar_at, fel FROM tjanstebegaran_ai WHERE tjanstebegaran_id = ?", (tid,)).fetchone()
+    return dict(r) if r else None
+
+
+def urval(conn, tid):
+    """Urvalet på /tjanst/{id} (TJ15), i en fast ordning: förslaget först, sedan det som lagts till."""
+    ut = []
+    for r in conn.execute(
+            "SELECT u.*, h.lopnr, h.beskrivning, h.sekretess_lagrum, COALESCE(h.inkom_at, h.upprattad_at) AS datum, "
+            "a.arende_nr, a.typ FROM tjanstebegaran_urval u JOIN handling h ON h.id = u.handling_id LEFT JOIN arende a "
+            "ON a.id = h.arende_id WHERE u.tjanstebegaran_id = ? AND h.gallrad_at IS NULL "
+            "ORDER BY u.kalla = 'MANNISKA', h.id", (tid,)):
+        r = dict(r)
+        n = niva(r["sekretess_lagrum"], r["typ"])
+        ut.append({**r, "niva": n, "niva_namn": NIVA_NAMN[n], "niva_om": NIVA_OM[n], "datum": (r["datum"] or "")[:10],
+                   "filer": visningsfiler(conn, r["handling_id"])})
+    return ut
+
+
+def _maste_vanta(conn, tid):
+    t = hamta(conn, tid)
+    if not t:
+        raise LookupError("Begäran finns inte.")
+    if t["status"] not in VANTAR:
+        raise RuntimeError("Begäran är redan prövad.")
+
+
+def lagg_till(conn, tid, ids):
+    """Lägg till handlingar från sökningen i urvalet, ikryssade (TJ16). ValueError(text, falt) för en okänd eller spärrad."""
+    _maste_vanta(conn, tid)
+    if not ids:
+        raise ValueError("Kryssa i de handlingar som ska läggas till.", "handling_id")
+    for hid in ids:
+        n = _niva_for(conn, hid)
+        if n is None:
+            raise ValueError("Handlingen finns inte.", "handling_id")
+        if n == SPARRAD:
+            raise ValueError(SPARRAD_FEL, "handling_id")
+    nu = _tid()
+    with conn:
+        for hid in ids:
+            conn.execute("INSERT INTO tjanstebegaran_urval (tjanstebegaran_id, handling_id, kalla, vald, andrad_at) "
+                         "VALUES (?, ?, 'MANNISKA', 1, ?) ON CONFLICT (tjanstebegaran_id, handling_id) DO UPDATE SET "
+                         "vald = 1, andrad_at = excluded.andrad_at", (tid, hid, nu))
+    return len(ids)
+
+
+def markera(conn, tid, hid, vald):
+    """Kryssa i eller ur en handling i urvalet (TJ15). Ett utkast, inget beslut: loggas inte (TJ19)."""
+    _maste_vanta(conn, tid)
+    if not conn.execute("SELECT 1 FROM tjanstebegaran_urval WHERE tjanstebegaran_id = ? AND handling_id = ?",
+                        (tid, hid)).fetchone():
+        raise LookupError("Handlingen finns inte i urvalet.")
+    if vald and _niva_for(conn, hid) in (None, SPARRAD):
+        raise ValueError(SPARRAD_FEL, "handling_id")
+    with conn:
+        conn.execute("UPDATE tjanstebegaran_urval SET vald = ?, andrad_at = ? WHERE tjanstebegaran_id = ? AND handling_id = ?",
+                     (int(bool(vald)), _tid(), tid, hid))
+
+
+def sok(conn, q):
+    """Diariets vanliga sökning (TJ16): samma sökspråk och samma begränsningar för rollen som på Sök. Ett ärendenummer
+    visar ärendets handlingar. Varje träff med nivå och filer."""
+    q = " ".join(str(q or "").split())[:200]
+    if not q:
+        return []
+    if ARENDE_NR.fullmatch(q):
+        return handlingar_i(conn, q)[1]
+    from .soklista import sok_lista
+    ut = []
+    for r in sok_lista(conn, {"q": q}, per_sida=MAX_TRAFFAR)["rader"]:
+        if r.get("makulerad_at"):
+            continue
+        n = niva(r["sekretess_lagrum"], r["arende_typ"])
+        ut.append({"id": r["id"], "lopnr": r["lopnr"], "beskrivning": r["beskrivning"], "datum": (r["datum"] or "")[:10],
+                   "arende_nr": r["arende_nr"], "niva": n, "niva_namn": NIVA_NAMN[n], "niva_om": NIVA_OM[n],
+                   "filer": visningsfiler(conn, r["id"])})
+    return ut

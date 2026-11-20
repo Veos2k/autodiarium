@@ -76,6 +76,8 @@ The AI cannot create, change or close a case, or file a document in one.
 | `begaran_foresla` | Proposal | Proposes which documents answer a request, and an assessment for each (public, partly secret with a legal provision, secret) |
 | `maskning_foresla` | Proposal | Proposes masking boxes in a file: a text (found on every page) or an area on a page, with the legal provision. A decision-maker decides. |
 | `begaran_ai_klar` | Registers | Marks that the AI has gone through a request, with the search words it used, and how the person wants the documents if the letter says so |
+| `tjanst_vantande` | Read | Staff requests for information for their work that wait for the AI's proposal (TJ13): what, why, the assignment, the case number and the case's documents as candidates. Never the e-mail address |
+| `tjanst_ai_klar` | Registers | The AI's proposal for a staff request (TJ14): per document *release* or *do not release* with a short reason, or `fel`. Once per request, only while it waits. Never releases anything, never proposes a document marked OSL 25 kap., never overwrites a person's choice |
 
 ## Disposal
 

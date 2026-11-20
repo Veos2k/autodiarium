@@ -247,13 +247,16 @@ Riktlinjen säger att sekretessbelagda uppgifter inte får skickas med vanlig e-
 
 ### Uppgifter till personalen för deras arbete
 En lärare, kurator eller annan i personalen kan be om uppgifter ur diariet för sitt arbete, på sidan Lämna in. Det är ingen begäran om allmänna handlingar, och inget ärende i diariet. Du, rektorn eller elevhälsan prövar om personen behöver uppgifterna, och lämnar ut i ett steg. Punkten står under **Väntar på dig** och under **Allt som pågår**.
-1. Skriv ärendenumret och klicka **Visa handlingarna**. Sidan visar om personen är mentor för en elev i ärendet. Klicka **Läs** för att läsa en fil innan du beslutar.
-2. Kryssa i bara de handlingar som behövs. Varje handling har en nivå:
+1. AI-stödet har redan sökt i diariet. Under **Det här lämnas ut** är det ikryssat som AI-stödet föreslår, och vid varje handling står varför. Klicka **Läs** för att läsa en fil.
+2. Kryssa ur det som inte behövs. Saknas något: sök under **Sök i diariet**, med sökord eller ärendenummer, kryssa i träffarna och klicka **Lägg till de valda i urvalet**. Allt du ändrar sparas direkt.
+3. Varje handling har en nivå:
    - **Öppen**: ingen sekretess.
    - **Behov**: kryssa i att personen behöver uppgifterna för sitt arbete.
    - **Elevhälsan**: kurators, psykologs eller specialpedagogs uppgifter (23 kap. 2 § första stycket OSL). Lämna bara ut det som personen behöver, och inte om det kan skada eleven. Fråga elevhälsan om du är osäker.
    - **Spärrad**: markerad 25 kap. OSL. Den lämnas aldrig ut här.
-3. Klicka **Lämna ut de valda**, eller skriv varför och klicka **Avslå**.
+4. Kryssa i att personen behöver uppgifterna, och klicka **Lämna ut de valda**. Eller skriv varför och klicka **Avslå**.
+
+AI-stödet föreslår bara. Det lämnar aldrig ut något, och personen ser aldrig förslaget.
 
 Den som hinner först svarar. Personen får ett mejl med bara en länk. Handlingarna går att visa i systemet i 7 dagar. De går inte att ladda ner. På sidan **Uppgifter för arbetet** (`/tjanst`) ser du vad som har lämnats ut och när det visades.
 
@@ -438,7 +441,7 @@ Från 2029 bestämmer arkivmyndigheten i kommunen hur leveransen ska se ut. Frå
 - **Tidsmål har passerat:** kontakta beslutsfattaren samma dag.
 
 ## Vad AI-stödet får och inte får göra
-AI-stödet **får** föreslå beskrivning, klassning, taggar, lagrum och svar, och skicka larm.
+AI-stödet **får** föreslå beskrivning, klassning, taggar, lagrum och svar, föreslå vilka handlingar personalen behöver för sitt arbete, och skicka larm.
 AI-stödet **får inte** fatta beslut, lämna ut handlingar, gallra, ändra granskade uppgifter, fråga efter sökandes identitet eller skicka något till en sökande utan att en människa har godkänt det.
 
 ## Lagwikin och hjälpchatten

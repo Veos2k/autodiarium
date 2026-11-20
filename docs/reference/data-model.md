@@ -192,6 +192,18 @@ Staff who need diary information for their work (TJ1–TJ12, `tjanst.py`, docs/p
 
 All columns: `tjanstebegaran`: `id`, `epost`, `uppdrag`, `vad`, `varfor`, `arende_nr`, `status`, `skapad_at`, `beslut_av`, `beslut_at`, `skal`, `oppen_till`. `tjanstebegaran_handling`: `tjanstebegaran_id`, `handling_id`, `niva`, `status`, `grund`, `beslut_av`, `beslut_at`, `oppnad_at`
 
+### `tjanstebegaran_ai` and `tjanstebegaran_urval`
+
+The AI's proposal and the working selection for a staff request (TJ13–TJ19, docs/plan/2026-11-19_tjanstebehov.md).
+`tjanstebegaran_ai` has one row when the AI has gone through the request (`klar_at`, `sokord` as a JSON list, `fel`
+when there was no proposal); the AI goes through each request once. `tjanstebegaran_urval` has one row per document in
+the selection on `/tjanst/{id}`: `kalla` `AI` (the proposal) or `MANNISKA` (added from the search), `ai_lamna` (1, 0 or
+NULL when the AI did not judge it) and `ai_skal` (the AI's short reason, no names), `vald` (ticked) and `andrad_at`.
+The AI never overwrites `vald` on a row a person has added. Both are deleted with the request (`tjanst.rensa`).
+
+All columns: `tjanstebegaran_ai`: `tjanstebegaran_id`, `klar_at`, `sokord`, `fel`. `tjanstebegaran_urval`:
+`tjanstebegaran_id`, `handling_id`, `kalla`, `ai_lamna`, `ai_skal`, `vald`, `andrad_at`
+
 ### `samtal` and `samtal_rad`
 
 A chat with the AI assistant instead of a question form (E5, `samtal.py`). `sort` `ANMALAN`: a question about a report (`komplettering_id` = `anmal_komplettering.id`; the link is the question's). `sort` `FIL`: questions about files handed in (`inlamning.samtal_id`; `token_hash` is the SHA-256 of the link code). `status` `OPPET` or `KLART`; `svar` counts the person's messages (max 12); `giltig_till` 14 days. `samtal_rad.fran` is `AI`, `PERSON` or `SKOLAN`. When a report chat is done its messages become the document "Komplettering av anmälan" and the rows are deleted; file chats are deleted with the `inlamning` rows after 90 days.

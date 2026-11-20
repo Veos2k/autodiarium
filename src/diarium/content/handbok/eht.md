@@ -42,13 +42,16 @@ När ärendet är avslutat byter diariet ut namnen mot Elev A, Personal A och s�
 
 ## Uppgifter till personalen
 Ibland ber en i personalen om uppgifter för sitt arbete, till exempel en mentor som behöver en utredning. Du, rektorn eller registratorn kan pröva och lämna ut, i ett steg. Den som hinner först svarar. Begäran står överst under **Väntar på dig**.
-1. Skriv ärendenumret och klicka **Visa handlingarna**. Sidan visar om personen är mentor för en elev i ärendet. Klicka **Läs** för att läsa en fil innan du beslutar. Läsningen sparas i loggen.
-2. Kryssa i bara de handlingar som behövs. Varje handling har en nivå:
+1. AI-stödet har redan sökt i diariet. Under **Det här lämnas ut** är det ikryssat som AI-stödet föreslår, och vid varje handling står varför. Klicka **Läs** för att läsa en fil. Läsningen sparas i loggen.
+2. Kryssa ur det som inte behövs. Saknas något: sök under **Sök i diariet**, med sökord eller ärendenummer, kryssa i träffarna och klicka **Lägg till de valda i urvalet**. Allt du ändrar sparas direkt.
+3. Varje handling har en nivå:
    - **Öppen**: ingen sekretess.
    - **Behov**: kryssa i att personen behöver uppgifterna för sitt arbete.
    - **Elevhälsan**: kurators, psykologs eller specialpedagogs uppgifter (23 kap. 2 § första stycket OSL). Lämna bara ut det som personen behöver, och inte om det kan skada eleven. Du kan också lämna ut om eleven eller vårdnadshavaren har samtyckt.
    - **Spärrad**: markerad 25 kap. OSL. Den lämnas aldrig ut här.
-3. Klicka **Lämna ut de valda**, eller skriv varför och klicka **Avslå**.
+4. Kryssa i att personen behöver uppgifterna, och klicka **Lämna ut de valda**. Eller skriv varför och klicka **Avslå**.
+
+AI-stödet föreslår bara. Det lämnar aldrig ut något, och personen ser aldrig förslaget.
 
 Den som hinner först svarar. Personen får ett mejl med bara en länk. Handlingarna går att visa i systemet i 7 dagar. De går inte att ladda ner. På sidan [Uppgifter för arbetet](/tjanst) ser du vad som har lämnats ut och när det visades.
 

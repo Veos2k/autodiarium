@@ -582,6 +582,8 @@ KLART_API = [
     ("POST", r"/lamna-in/byt", "Klart. Skriv en ny e-postadress."),
     ("POST", r"/lamna-in/fraga", "Frågan har kommit fram."),
     ("POST", r"/lamna-in/tjanst", "Klart. Begäran har skickats. Du får ett mejl när den är prövad."),
+    ("POST", r"/api/tjanst/\d+/urval/\d+", "Sparat."),
+    ("POST", r"/api/tjanst/\d+/urval", "Klart. Handlingarna ligger i urvalet, ikryssade."),
     ("POST", r"/api/tjanst/\d+/beslut", "Klart. Beslutet är sparat och personen har fått ett mejl."),
     ("POST", r"/lamna-in", "Klart. Kontrollera och lämna in."),
     ("POST", r"/api/skapa/anteckning", "Klart. Tjänsteanteckningen är sparad."),

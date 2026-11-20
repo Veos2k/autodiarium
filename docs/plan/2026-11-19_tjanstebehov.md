@@ -47,6 +47,12 @@ as that might break the law about gdpr if it synks to google drive for example."
 eget journalsystem och berörs inte. Svaret på fråga 2 (ett år, högst 10 per dygn) gällde bara dagarna; de talen är kvar
 som förslag. Fråga 3 (Behov direkt medan elevhälsan prövar) föll bort, eftersom elevhälsans andra steg försvann.
 
+Användaren 2026-11-20, senare: AI-stödet ska redan ha sökt i diariet och föreslå vad som lämnas ut och inte; den som
+prövar ska kunna söka på samma sida, lägga till och ta bort, och sedan godkänna (TJ13–TJ19 nedan). Sidan Lämna in byter
+namn till *Personalingång*, med rutorna *Lämna in* och *Hämta uppgifter*; adressen `/lamna-in` är kvar (görs i en egen
+omgång). Partsinsyn i ett pågående ärende byggs inte: den ansvariga personalen frågar registratorn (tjänstebegäran), och
+en vårdnadshavare begär handlingarna enligt TF via `/oppet/begar`.
+
 ## Regler
 
 | Nr | Regel |
@@ -60,9 +66,35 @@ som förslag. Fråga 3 (Behov direkt medan elevhälsan prövar) föll bort, efte
 | TJ7 | Personen får ett mejl med bara en länk till Lämna in. Bakom porten, med samma adress, står svaret och handlingarna under *Dina begäranden*. Handlingarna visas bara i systemet, som bilder av sidorna (en fil som inte går att visa som bild visas som text), i 7 dagar efter beslutet. Ingen nedladdning (beslut av användaren 2026-11-20). |
 | TJ8 | Varje beslut, varje läsning före beslutet och varje visning loggas (audit_logg: begäran och handling, aldrig namn eller adress). På `/tjanst` syns vad som har lämnats ut och när det visades, för uppföljningen (GDPR art. 32, jfr PDL 4 kap. 3 §). |
 | TJ9 | Revisorn och huvudmannen ser inga tjänstebegäranden. Registratorn, rektorn och elevhälsan ser alla (beslut av användaren 2026-11-20). |
-| TJ10 | Inget AI-stöd i tjänstebegäran: texten kan ha namn, och beslutet är rektorns och elevhälsans. Hjälpen på Lämna in kan berätta att vägen finns. |
+| TJ10 | *Ersatt 2026-11-20 av TJ13–TJ19.* Förut: inget AI-stöd i tjänstebegäran: texten kan ha namn, och beslutet är rektorns och elevhälsans. Hjälpen på Lämna in kan berätta att vägen finns. |
 | TJ11 | Orosanmälan till socialtjänsten (19 kap. 1 § SoL) gör var och en själv; diariet stoppar den aldrig och kräver inget godkännande. Uppgifter från elevhälsans medicinska del lämnas till andra bara av den medicinska delen själv (samtycke, 25 kap. 13 a § OSL eller uppgiftsskyldighet). |
 | TJ12 | Dokumentation: http-api.md, data-model.md, code-map.md, roles.md, handböckerna (anställda, beslutsfattare, eht), `docs/juridik/intern_atkomst.md`. |
+
+## AI-förslag och sökning när begäran prövas (2026-11-20)
+
+Användaren 2026-11-20: "when someone approves a request made by a teacher or employee of the school, it should be able
+to search for ärenden and handlingar by using the already available search. But before that, the AI should already
+have made a search and suggest what Handlingar should be handed out or not. In best scenario, the approver will look at
+the suggestion and just approve it. The approver might want to do a search, from the same view to double check and add
+one or several results from the search and then approve, or remove one or more from the AI suggestion and then approve."
+
+TJ10 gäller inte längre (beslut av användaren 2026-11-20). Reglerna TJ13–TJ19 nedan är min utformning av användarens
+önskan (förslag i detaljerna, beslut i huvudsak).
+
+| Nr | Regel |
+|---|---|
+| TJ13 | När en begäran kommer in söker AI-stödet i diariet, i agentens slinga som för en vanlig begäran (`agent.tjanst_forslag_once`). Kandidaterna är handlingarna i ärendet som personen angav och träffarna på AI-stödets sökord (högst 5 sökord, högst 30 kandidater, samma sökning som verktyget `sok`). För varje kandidat föreslår AI-stödet *lämna ut* eller *lämna inte ut*, med ett kort skäl utan namn. Underlaget är vad personen behöver, varför, uppdraget och ärendenumret, aldrig e-postadressen. |
+| TJ14 | AI-stödet kan inte lämna ut något: det skriver bara ett förslag (MCP-verktygen `tjanst_vantande` och `tjanst_ai_klar`). En handling markerad 25 kap. OSL föreslås aldrig för utlämning. En gallrad handling, en handling med begränsad behandling (GDPR art. 18) och ett påhittat id hoppas över. Förslaget görs en gång per begäran, bara medan den väntar, och skriver aldrig över det en människa har valt. |
+| TJ15 | Förslaget blir *urvalet* på `/tjanst/{id}`: det AI-stödet vill lämna ut är ikryssat, det andra står okryssat. Skälet står vid varje rad. Den som prövar kryssar i och ur. Varje ändring sparas direkt, så att sidan är som man lämnade den (användaren 2026-11-20). |
+| TJ16 | På samma sida finns diariets vanliga sökning (`soklista.sok_lista`, samma sökspråk och samma begränsningar för rollen). Ett ärendenummer visar ärendets handlingar. Träffarna visar nivå och *Läs*; den som prövar kryssar i en eller flera och klickar *Lägg till i urvalet*. En spärrad handling går inte att lägga till. |
+| TJ17 | Godkänn: *Lämna ut de valda* lämnar ut det som är ikryssat i urvalet (TJ5: intyget krävs för allt som inte är Öppen). I bästa fall läser den som prövar förslaget, kryssar i intyget och klickar en gång. |
+| TJ18 | Utan förslag (AI-stödet är avstängt, har inte hunnit, eller misslyckades) säger sidan det, och sökningen fungerar som vanligt. |
+| TJ19 | Förslaget loggas (`TJANST_AI_FORSLAG`, aktör AI) och beslutet som förut. En ändring i urvalet är ett utkast, inte ett beslut: den loggas inte. Personen som bad om uppgifterna ser aldrig förslaget (AI-kommentarer är bara för personalen). |
+
+Vägar: `GET /tjanst/{id}?q=` (sökningen), `POST /api/tjanst/{id}/urval` (lägg till, `handling_id` en eller flera),
+`POST /api/tjanst/{id}/urval/{handling_id}` (kryssa i eller ur; formulärets `handling_id` avgör). Tabeller:
+`tjanstebegaran_ai` (en rad när AI-stödet är klart: sökord, fel) och `tjanstebegaran_urval` (en rad per handling i
+urvalet: `kalla` AI eller MANNISKA, AI-stödets förslag och skäl, `vald`).
 
 ## Vägar
 
@@ -84,6 +116,7 @@ som förslag. Fråga 3 (Behov direkt medan elevhälsan prövar) föll bort, efte
 |---|---|
 | TJ1–TJ12 | Gjort 2026-11-20 (`v2026.11.20.2`): `tjanst.py`, `tjanst_rutter.py`, tabellerna `tjanstebegaran` och `tjanstebegaran_handling`, mallarna, tredje valet på Lämna in, notiser, kvitton, EHT_VAGAR, rensningen (inlamning.rensa). Dokumentation: http-api, data-model, code-map, roles, handböckerna, `docs/juridik/intern_atkomst.md` |
 | Beslut 2026-11-20 | Gjort 2026-11-20: tre roller prövar i ett steg (`tjanst.ROLLER`), elevhälsans andra steg och `POST /api/tjanst/{id}/elevhalsan` borttagna, 7 dagar, bara visning som sidbilder (`tjanst_visa.html`, `tjanst.sida_som_bild`; `/lamna-in/mina/fil/{id}` borttagen), punkter på Idag (Väntar på dig för ADMIN och BESLUTSFATTARE, Allt som pågår i `idag.py`) och på `/eht` (`#eht-tjanst`). Handboken för registratorn har ett nytt avsnitt. Tester: `tests/test_tjanst.py` (9) |
+| TJ13–TJ19 | Gjort 2026-11-20: `tjanst.vantar_pa_ai`, `ai_klar`, `urval`, `lagg_till`, `markera`, `sok`; `agent.tjanst_forslag_once` (körs efter begäran-steget i agentens slinga); MCP-verktygen `tjanst_vantande` och `tjanst_ai_klar`; tabellerna `tjanstebegaran_ai` och `tjanstebegaran_urval`; sidan `/tjanst/{id}` med urvalet och sökningen; vägarna `POST /api/tjanst/{id}/urval` och `/urval/{handling_id}` (också i EHT_VAGAR). Tester: `tests/test_tjanst_ai.py` (6) |
 | Chatten minns läget | Gjort 2026-11-20 (användaren: "it should stay in the same state as you left it on the previous page, always"): den inloggade chatten har `data-minns="chatt"`, så servern minns öppen eller stängd för personen (`ui_minne`). Test: `test_utseende::test_inloggade_chatten_ar_som_man_lamnade_den` |
-| Att bekräfta | Ett år, högst 10 per dygn och nivåerna är fortfarande förslag. Namnet på sidan Lämna in (användaren föreslog *Lämna in och hämta* eller *Personalingång*): inte ändrat, väntar på användarens val |
+| Att bekräfta | Ett år, högst 10 per dygn och nivåerna är fortfarande förslag. Namnet på sidan Lämna in: användaren valde *Personalingång* 2026-11-20 (rutorna *Lämna in* och *Hämta uppgifter*, adressen kvar); görs i nästa omgång |
 | Inte gjort | Handlingar utan ärende går inte att välja (bara via ärendenummer). Ingen inställning för att stänga av vägen. Ingen menylänk till `/tjanst` (den nås från Idag, `/eht` och en begärans sida) |

@@ -99,13 +99,17 @@ def registrera_rutter(app):
             raise HTTPException(404, "Sidan finns inte.")
         return Response(png, media_type="image/png", headers={**_UTAN_SPAR, "Content-Disposition": "inline"})
 
-    def _sida(user, conn, t, arende_nr=None, status=200):
-        arende, handlingar = tj.handlingar_i(conn, arende_nr) if arende_nr else (None, [])
+    def _sida(user, conn, t, q="", status=200):
+        """Sidan: begäran, urvalet med AI-stödets förslag (TJ15), sökningen (TJ16) och det som har lämnats ut."""
+        vantar = t["status"] in tj.VANTAR
+        urval = tj.urval(conn, t["id"]) if vantar else []
+        traffar = tj.sok(conn, q) if (vantar and q) else []
         html = render_template("tjanst.html", {
             "active": None, "user": user, "t": t, "uppdrag": tj.UPPDRAG, "status_text": tj.STATUS_TEXT,
-            "personen": tj.personen(conn, t["epost"], arende_nr or t["arende_nr"]), "arende": arende,
-            "handlingar": handlingar, "arende_nr": arende_nr or "", "rader": tj.rader(conn, t["id"]),
-            "niva_namn": tj.NIVA_NAMN, "dagar": tj.OPPEN_DAGAR})
+            "personen": tj.personen(conn, t["epost"], t["arende_nr"]), "ai": tj.ai_lage(conn, t["id"]),
+            "urval": urval, "valda": {u["handling_id"] for u in urval if u["vald"]}, "q": q, "traffar": traffar,
+            "inget_arende": bool(q and tj.ARENDE_NR.fullmatch(q) and not tj.handlingar_i(conn, q)[0]),
+            "rader": tj.rader(conn, t["id"]), "niva_namn": tj.NIVA_NAMN, "dagar": tj.OPPEN_DAGAR})
         return Response(html, media_type="text/html", status_code=status)
 
     @app.get("/tjanst")
@@ -129,10 +133,13 @@ def registrera_rutter(app):
             t = tj.hamta(conn, tid)
             if not t:
                 raise HTTPException(404, "Begäran finns inte.")
-            nr = " ".join(str(request.query_params.get("arende_nr") or "").split()) or t["arende_nr"]
-            if t["status"] not in tj.VANTAR:
-                nr = None
-            return _sida(user, conn, t, nr)
+            # Sökningen (TJ16). ?arende_nr= är samma sak som en sökning på numret. Utan sökning och utan urval visas
+            # ärendet som personen angav, så att det finns något att börja med.
+            p = request.query_params
+            q = " ".join(str(p.get("q") or p.get("arende_nr") or "").split())
+            if not q and "q" not in p and not tj.urval(conn, tid):
+                q = t["arende_nr"] or ""
+            return _sida(user, conn, t, q)
         finally:
             conn.close()
 
@@ -161,6 +168,49 @@ def registrera_rutter(app):
         svar = fil_svar(dict(f), data)
         svar.headers.update(_UTAN_SPAR)
         return svar
+
+    @app.post("/api/tjanst/{tid}/urval")
+    async def tjanst_lagg_till(request: Request, tid: int):
+        """Lägg till en eller flera träffar från sökningen i urvalet, ikryssade (TJ16)."""
+        require_role(request, *tj.ROLLER)
+        form = await request.form()
+        try:
+            ids = [int(x) for x in form.getlist("handling_id")]
+        except ValueError:
+            raise HTTPException(400, "Välj handlingarna i listan.", headers={"X-Fel-Falt": "handling_id"})
+        conn = get_db()
+        try:
+            n = tj.lagg_till(conn, tid, ids)
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        except RuntimeError as e:
+            raise HTTPException(409, str(e))
+        except ValueError as e:
+            raise HTTPException(400, e.args[0], headers={"X-Fel-Falt": e.args[1]})
+        finally:
+            conn.close()
+        return JSONResponse({"antal": n}, headers=kvitto(
+            "Klart. " + ("Handlingen ligger" if n == 1 else f"{n} handlingar ligger") + " i urvalet, ikryssade."))
+
+    @app.post("/api/tjanst/{tid}/urval/{hid}")
+    async def tjanst_markera(request: Request, tid: int, hid: int):
+        """Kryssa i eller ur en handling i urvalet (TJ15). Formulärets ikryssade rutor följer med (htmx): finns
+        handlingen bland dem är den ikryssad. Sparas direkt, utan omladdning och utan kvitto."""
+        require_role(request, *tj.ROLLER)
+        form = await request.form()
+        vald = str(hid) in {str(x) for x in form.getlist("handling_id")}
+        conn = get_db()
+        try:
+            tj.markera(conn, tid, hid, vald)
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        except RuntimeError as e:
+            raise HTTPException(409, str(e))
+        except ValueError as e:
+            raise HTTPException(400, e.args[0], headers={"X-Fel-Falt": e.args[1]})
+        finally:
+            conn.close()
+        return Response(status_code=204, headers={"X-Ingen-Omladdning": "1", **kvitto(None)})
 
     @app.post("/api/tjanst/{tid}/beslut")
     async def tjanst_beslut(request: Request, tid: int):

@@ -494,6 +494,39 @@ def tool_begaran_ai_klar(begaran_id: int, sokord: list | None = None, fel: str |
         conn.close()
 
 
+@mcp.tool(name="tjanst_vantande")
+def tool_tjanst_vantande() -> list:
+    """Personal som ber om uppgifter för sitt arbete och väntar på AI-stödets förslag (TJ13): vad, varför, uppdraget,
+    ärendet och ärendets handlingar som kandidater. Ingen e-postadress."""
+    from .tjanst import vantar_pa_ai
+    conn = connect(_get_db_path())  # auth done in AuthMiddleware
+    try:
+        rader = vantar_pa_ai(conn)
+        if rader:
+            _check_rate()
+            _audit(conn, "tjanst_vantande", {}, _vem())
+        return rader
+    finally:
+        conn.close()
+
+
+@mcp.tool(name="tjanst_ai_klar")
+def tool_tjanst_ai_klar(tjanstebegaran_id: int, sokord: list | None = None, val: list | None = None,
+                        fel: str | None = None) -> dict:
+    """Förslaget för en tjänstebegäran (TJ14). val: [{handling_id, lamna (true/false), skal (kort, inga namn)}]. Lämnar
+    aldrig ut något: en människa godkänner."""
+    from .tjanst import ai_klar
+    _check_rate()
+    conn = connect(_get_db_path())  # auth done in AuthMiddleware
+    try:
+        _audit(conn, "tjanst_ai_klar", {"tjanstebegaran_id": tjanstebegaran_id, "antal": len(val or []),
+                                        "fel": bool(fel)}, _vem())
+        return {"tjanstebegaran_id": tjanstebegaran_id,
+                "antal": ai_klar(conn, tjanstebegaran_id, sokord=sokord, val=val, fel=fel)}
+    finally:
+        conn.close()
+
+
 @mcp.tool(name="maskning_foresla")
 def tool_maskning_foresla(fil_id: int, rutor: list) -> dict:
     """Föreslå maskning. Varje ruta: {text, lagrum} (servern hittar texten på alla sidor) eller {text, lagrum, sida} (sida räknas från 0). Koordinater {sida,x0,y0,x1,y1,lagrum} går också."""

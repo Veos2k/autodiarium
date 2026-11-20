@@ -698,6 +698,26 @@ CREATE TABLE IF NOT EXISTS tjanstebegaran_handling (
     oppnad_at TEXT,
     PRIMARY KEY (tjanstebegaran_id, handling_id)
 );
+-- AI-stödets genomgång av en tjänstebegäran (TJ13–TJ19): en rad när det är klart. sokord: JSON-lista. fel: varför det
+-- inte blev något förslag.
+CREATE TABLE IF NOT EXISTS tjanstebegaran_ai (
+    tjanstebegaran_id INTEGER PRIMARY KEY REFERENCES tjanstebegaran(id),
+    klar_at TEXT NOT NULL,
+    sokord TEXT,
+    fel TEXT
+);
+-- Urvalet på /tjanst/{id} (TJ15): en rad per handling. kalla: AI (förslaget) eller MANNISKA (lagd till från
+-- sökningen). ai_lamna och ai_skal: AI-stödets förslag (NULL om AI-stödet inte bedömde handlingen). vald: ikryssad.
+CREATE TABLE IF NOT EXISTS tjanstebegaran_urval (
+    tjanstebegaran_id INTEGER NOT NULL REFERENCES tjanstebegaran(id),
+    handling_id INTEGER NOT NULL REFERENCES handling(id),
+    kalla TEXT NOT NULL CHECK (kalla IN ('AI','MANNISKA')),
+    ai_lamna INTEGER,
+    ai_skal TEXT,
+    vald INTEGER NOT NULL DEFAULT 0,
+    andrad_at TEXT NOT NULL,
+    PRIMARY KEY (tjanstebegaran_id, handling_id)
+);
 CREATE TABLE IF NOT EXISTS samtal (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     sort TEXT NOT NULL CHECK (sort IN ('ANMALAN','FIL')),

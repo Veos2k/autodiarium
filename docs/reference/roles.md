@@ -53,6 +53,7 @@ health team, the decision-maker and the registrar all test and release, in one s
 |---|---|---|---|---|---|
 | See the requests (`/tjanst`, Väntar på dig, Allt som pågår, `/eht`) | ✓ | ✓ | ✓ | – | – |
 | Read a document's files before deciding (only while the request waits; logged) | ✓ | ✓ | ✓ | – | – |
+| See the AI's proposal, change the selection, and search the whole diary on the request page (TJ13–TJ19) | ✓ | ✓ | ✓ | – | – |
 | Release documents that are Öppen, Behov or Elevhälsan (ticks that the person needs them for the work and that they cannot harm the student) | ✓ | ✓ | ✓ | – | – |
 | Release a document marked OSL 25 kap. | – (never this way) | – | – | – | – |
 | See decisions and openings in the log export (no names, no addresses) | – | – | – | ✓ | – |

@@ -634,6 +634,79 @@ uppgifterna gäller personen själv."""
 
 _GRANSK_FEL = {}  # (begaran_id, handling_id) -> antal misslyckade försök
 
+TJANST_SYSTEM = """Du hjälper en skola när någon i personalen ber om uppgifter ur diariet för sitt arbete, till exempel en
+mentor som ska genomföra åtgärder efter en utredning. Det är ingen begäran om allmänna handlingar. Inom skolan får
+personalen de uppgifter som de behöver för sitt arbete, men inte mer (GDPR artikel 5.1 c). Du föreslår. En människa
+prövar och beslutar. Skriv på svenska, kort, och skriv aldrig namn på elever eller personal."""
+
+
+def _lagrum_text(v):
+    """Sökningens sekretess_lagrum är JSON-text i databasen ('["OSL 23:2 st.2"]'), eller en lista, eller tomt."""
+    if isinstance(v, str):
+        try:
+            v = json.loads(v)
+        except ValueError:
+            v = [v]
+    return ", ".join(str(x) for x in (v or [])) or "ingen markering"
+
+
+async def tjanst_forslag_once(call_tool, llm):
+    """Personal som ber om uppgifter för sitt arbete (TJ13–TJ14, docs/plan/2026-11-19_tjanstebehov.md): sök i diariet
+    och föreslå för varje kandidat om den ska lämnas ut. Förslaget lämnar aldrig ut något; en människa godkänner."""
+    vantande = await call_tool("tjanst_vantande", {})
+    if isinstance(vantande, dict):
+        vantande = [vantande]  # FastMCP: en lista med ett element kommer som ett enda block.
+    if not isinstance(vantande, list):
+        return
+    for t in vantande:
+        tid = t["id"]
+        kandidater = list(t.get("kandidater") or [])
+        underlag = (f"Uppdrag: {t.get('uppdrag', '')}\nBehöver: {t.get('vad', '')}\nTill: {t.get('varfor', '')}\n"
+                    f"Ärendenummer: {t.get('arende_nr') or 'inget angivet'}")
+        sokord = []
+        try:
+            sv = await llm(underlag + "\n\nGe högst 5 korta sökord som hittar de handlingar som personen behöver. "
+                           "Ett sökord får använda sökspråket: flera ord betyder något av orden, OCH kräver båda, "
+                           "\"fras\" söker hela frasen.", TJANST_SYSTEM,
+                           {"type": "object", "properties": {"sokord": {"type": "array", "items": {"type": "string"},
+                                                                        "maxItems": 5}}, "required": ["sokord"]})
+            sokord = [str(x).strip() for x in (sv.get("sokord") or []) if str(x).strip()][:5]
+            for term in sokord:
+                try:
+                    traffar = await call_tool("sok", {"fraga": term})
+                except Exception:
+                    continue
+                if isinstance(traffar, dict):
+                    traffar = [traffar]
+                for h in traffar if isinstance(traffar, list) else []:
+                    if isinstance(h, dict) and h.get("id") not in {k["id"] for k in kandidater}:
+                        kandidater.append({"id": h["id"], "beskrivning": h.get("beskrivning") or "",
+                                           "datum": h.get("inkom_at") or h.get("upprattad_at") or "",
+                                           "niva": _lagrum_text(h.get("sekretess_lagrum"))})
+            kandidater = kandidater[:30]
+            if not kandidater:
+                await call_tool("tjanst_ai_klar", {"tjanstebegaran_id": tid, "sokord": sokord, "val": []})
+                continue
+            lista = "\n".join(f"[{k['id']}] {k.get('beskrivning', '')} ({k.get('datum', '')}). Nivå eller markering: "
+                              f"{k.get('niva', '')}" for k in kandidater)
+            schema = {"type": "object", "required": ["val"], "properties": {"val": {"type": "array", "items": {
+                "type": "object", "required": ["handling_id", "lamna", "skal"], "properties": {
+                    "handling_id": {"type": "integer", "enum": [k["id"] for k in kandidater]},
+                    "lamna": {"type": "boolean"}, "skal": {"type": "string", "maxLength": 200}}}}}}
+            val = (await llm(underlag + "\n\nKandidater:\n" + lista + "\n\nBedöm varje kandidat: lamna true om "
+                             "personen behöver handlingen för det arbete som beskrivs, annars false. skal: en kort mening "
+                             "om varför, utan namn. Hellre för lite än för mycket: en människa kan lägga till.",
+                             TJANST_SYSTEM, schema)).get("val") or []
+            await call_tool("tjanst_ai_klar", {"tjanstebegaran_id": tid, "sokord": sokord, "val": val})
+        except Exception as e:
+            print(f"tjanst_forslag error for {tid}: {e}")
+            try:
+                await call_tool("tjanst_ai_klar", {"tjanstebegaran_id": tid, "sokord": sokord, "val": [],
+                                                   "fel": "AI-stödet kunde inte göra ett förslag."})
+            except Exception:
+                pass
+
+
 
 async def begaran_granska_once(call_tool, llm, sekretess_text=""):
     """Granska handlingar som en person lade till i en öppen begäran (användaren 2026-10-09):
@@ -1236,6 +1309,7 @@ async def process_inkorg_once(token, llm_func=None):
             if not [x for x in inkorg if time.time() - _MISSLYCKADE.get(x.get("id"), 0) >= OMFORSOK_EFTER]:
                 if riktig_modell:
                     await begaran_forslag_once(mcp_call_tool(session), ask_llm, sekretess_text)
+                    await tjanst_forslag_once(mcp_call_tool(session), ask_llm)
                     await begaran_granska_once(mcp_call_tool(session), ask_llm, sekretess_text)
                 return
 
@@ -1471,6 +1545,7 @@ async def process_inkorg_once(token, llm_func=None):
             # Begäran: AI-förslag på handlingar (bara med den riktiga modellen; testerna anropar steget själva).
             if riktig_modell:
                 await begaran_forslag_once(mcp_call_tool(session), ask_llm, sekretess_text)
+                await tjanst_forslag_once(mcp_call_tool(session), ask_llm)
                 await begaran_granska_once(mcp_call_tool(session), ask_llm, sekretess_text)
             # Annars (test) görs begäran- och ärendesteget utanpå.
 
