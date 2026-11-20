@@ -128,6 +128,9 @@
     {% set eht_chatt = eht_anv or (active or "").startswith("eht") %}
     <details class="chatt{% if eht_chatt %} chatt-eht{% endif %}" id="chatt">
         {% set fraga_ai = "Fråga " ~ ai_knapp() %}<summary title="{{ fraga_ai }}"><img class="chatt-ansikte" src="{{ statisk('ai-ansikte-eht.svg' if eht_chatt else 'ai-ansikte.svg') }}" alt="" width="40" height="40"><span>{{ fraga_ai }}</span><span class="chatt-minimera" title="Minimera chatten" aria-hidden="true">{{ ikon("minimera") }}</span></summary>
+        {# ?-knappen står i rubriken (användaren 2026-11-19), men utanför <summary>: en knapp där skulle också fälla ihop chatten. #}
+        <button type="button" id="chatt-sidhjalp" class="ikonknapp chatt-rubrik-knapp" aria-label="Hjälp med den här sidan" aria-describedby="sidhjalp-tips">?</button>
+        <span id="sidhjalp-tips" class="tips" role="tooltip">Hjälp med den här sidan: vad sidan är till för och vilket steg du är i. Ingen AI, bara fasta texter.</span>
         <div class="chatt-inre">
             {% if eht_chatt %}<p class="chatt-info">AI-stödet kan allt du kan i elevärendena: söka, läsa, matcha namn och skriva. Det frågar dig innan något ändras. Svaren kan vara fel: kontrollera dem. Samtalet sparas bara i din webbläsare tills du loggar ut.</p>
             {% else %}<p class="chatt-info">Svaren kommer från en AI och kan vara fel. Kontrollera alltid källan. Skriv inga namn eller personnummer. Samtalet sparas bara i din webbläsare tills du loggar ut. AI:n minns inget från tidigare inloggningar.</p>{% endif %}
@@ -137,8 +140,6 @@
                 <textarea id="chatt-fraga" name="fraga" rows="3" maxlength="2000" required enterkeyhint="send"></textarea>
                 <div class="chatt-knappar">
                     <button type="submit">{{ ikon("skicka") }}Skicka</button>
-                    <button type="button" id="chatt-sidhjalp" class="ikonknapp" aria-label="Hjälp med den här sidan" aria-describedby="sidhjalp-tips">?</button>
-                    <span id="sidhjalp-tips" class="tips" role="tooltip">Hjälp med den här sidan: vad sidan är till för och vilket steg du är i. Ingen AI, bara fasta texter.</span>
                     <button type="button" id="chatt-rensa" class="fara">Rensa samtalet</button>
                 </div>
             </form>

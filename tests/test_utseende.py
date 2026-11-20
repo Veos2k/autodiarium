@@ -300,3 +300,25 @@ def test_ansiktet_i_den_oppna_chatten_ar_stort(env):
     logga_in(client, "ADMIN")
     s = _sida(client, "/")
     assert s.select_one("details#chatt > summary img.chatt-ansikte")
+
+
+def test_chattens_knappar_skicka_till_hoger_och_hjalpen_i_rubriken(env):
+    """Användaren 2026-11-19: "move the Skicka button to the right side in the chat window and align the Rensa samtalet
+    to the left and place the ? button in the header where it says Fråga AI". ?-knappen ligger i fönstret bredvid
+    rubriken, inte i <summary> (en knapp där skulle också fälla ihop chatten), och inte bland knapparna under rutan."""
+    m = re.search(r"\.chatt-knappar > button\[type=submit\]\s*\{([^}]*)\}", CSS)
+    assert m and "margin-left: auto" in m.group(1) and "order: 2" in m.group(1)
+    m = re.search(r"#chatt > \.chatt-rubrik-knapp\s*\{([^}]*)\}", CSS)
+    assert m and "position: absolute" in m.group(1)
+    client, _ = env
+    for roll in ("ADMIN", "EHT"):
+        logga_in(client, roll)
+        s = _sida(client, "/" if roll == "ADMIN" else "/eht")
+        chatt = s.select_one("details#chatt")
+        hj = chatt.select_one(":scope > button#chatt-sidhjalp.chatt-rubrik-knapp")
+        assert hj and hj["aria-label"] == "Hjälp med den här sidan", roll
+        assert not chatt.select_one("summary #chatt-sidhjalp") and not chatt.select_one(".chatt-knappar #chatt-sidhjalp")
+        knappar = chatt.select_one(".chatt-knappar")
+        assert knappar.select_one("button#chatt-rensa") and knappar.select_one("button[type=submit]"), roll
+        client.post("/loggut", headers={"X-CSRF": client.cookies.get("csrf", "")})
+        client.cookies.clear()

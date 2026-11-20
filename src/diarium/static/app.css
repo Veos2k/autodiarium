@@ -1146,6 +1146,19 @@ dl.uppgifter dd, dl.nyckeltal dd { min-width: 0; overflow-wrap: anywhere; }
 #chatt > summary:hover .chatt-minimera, #chatt > summary:focus-visible .chatt-minimera { background: color-mix(in srgb, var(--on-primary) 18%, transparent); }
 #chatt > summary .chatt-minimera .ikon-svg { width: 1.1rem; height: 1.1rem; }
 #chatt:not([open]) .chatt-minimera { display: none; }
+/* Knapparna under rutan: Rensa till vänster, Skicka till höger. ?-knappen (sidhjälpen) står i rubriken, till vänster om
+   Minimera (användaren 2026-11-19). Den ligger utanför <summary> och placeras över rubriken; rubriken har en fast
+   minsta höjd så att knappen hamnar mitt i den. Stängd chatt: knappen syns inte (den är en del av fönstret). */
+.chatt-knappar > button[type=submit] { order: 2; margin-left: auto; }
+#chatt { --chatt-rubrik: 3.75rem; --chatt-kant: 1rem; }
+#chatt[open] > summary { min-height: var(--chatt-rubrik); box-sizing: border-box; }
+#chatt > .chatt-rubrik-knapp { position: absolute; top: calc((var(--chatt-rubrik) - 1.9rem) / 2); z-index: 1;
+  right: calc(var(--chatt-kant) + 1.9rem + .5rem); width: 1.9rem; height: 1.9rem; min-width: 1.9rem; font-size: .95rem;
+  color: var(--on-primary); background: transparent; border: 1px solid color-mix(in srgb, var(--on-primary) 45%, transparent); }
+#chatt > .chatt-rubrik-knapp:hover, #chatt > .chatt-rubrik-knapp:focus-visible { background: color-mix(in srgb, var(--on-primary) 18%, transparent); }
+#chatt > .chatt-rubrik-knapp:focus-visible { outline: 3px solid var(--on-primary); outline-offset: 2px; }
+#chatt > .tips { top: calc(var(--chatt-rubrik) + .4rem); bottom: auto; left: auto; right: var(--chatt-kant); }
+@media (max-width: 640px) { #chatt { --chatt-rubrik: 3.25rem; --chatt-kant: .8rem; } }
 /* Chattens ansikte (användaren 2026-10-22): ett ansikte i en pratbubbla i stället för bara ikonen. Blått i diariet,
    rosa i EHT. Stängd: bara ansiktet (namnet finns kvar för skärmläsare). Svaren får samma ansikte i kanten. */
 #chatt { --ai-ansikte: url("/static/ai-ansikte.svg"); }
