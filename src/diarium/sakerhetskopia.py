@@ -47,12 +47,17 @@ def _sha(p):
     return h.hexdigest()
 
 
-def _kor(argv, **kw):
-    """Kör ett program och ge ett begripligt fel om det saknas eller misslyckas."""
+KOMMANDO_TIMEOUT = 600  # sekunder för gpg/rclone så ett hängande program inte låser jobbet
+
+
+def _kor(argv, timeout=KOMMANDO_TIMEOUT, **kw):
+    """Kör ett program och ge ett begripligt fel om det saknas, tar för lång tid eller misslyckas."""
     try:
-        r = subprocess.run(argv, capture_output=True, text=True, **kw)
+        r = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, **kw)
     except FileNotFoundError:
         raise OSError(f"Programmet {argv[0]} finns inte på servern. Installera det först.")
+    except subprocess.TimeoutExpired:
+        raise OSError(f"{argv[0]} svarade inte inom {timeout} sekunder.")
     if r.returncode != 0:
         raise OSError(f"{argv[0]} misslyckades: {(r.stderr or r.stdout).strip()[:500]}")
     return r
@@ -170,9 +175,11 @@ def kryptera(kalla, ut, mottagare=None):
     satt = krypterar_med(mottagare)
     if satt == "MOTTAGARE":
         mott = mottagare or os.environ["DIARIUM_BACKUP_MOTTAGARE"]
+        if mott.startswith("-"):
+            raise OSError("Ogiltig mottagarnyckel.")
         _kor(["gpg", "--batch", "--yes", "--trust-model", "always", "--cipher-algo", "AES256",
               "--recipient", mott,
-              "--output", ut, "--encrypt", kalla])
+              "--output", ut, "--encrypt", "--", kalla])
     elif satt == "LOSENORD":
         losen = os.environ["DIARIUM_BACKUP_LOSENFIL"]
         if not os.path.exists(losen):

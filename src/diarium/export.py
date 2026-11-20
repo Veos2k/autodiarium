@@ -19,6 +19,7 @@ import csv
 import hashlib
 import json
 import os
+import re
 import sqlite3
 import shutil
 import sys
@@ -235,6 +236,26 @@ def _skriv_manifest(mapp):
         f.write("\n".join(rader) + "\n")
 
 
+_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+
+
+def _saker_relativ_sokvag(mapp, rel):
+    """Returnera absolut sökväg inne i `mapp` om `rel` är en ren relativ sökväg utan traversal/symlink, annars None."""
+    if not rel or "\\" in rel or rel.startswith("/") or os.path.isabs(rel):
+        return None
+    delar = rel.split("/")
+    if any(d in ("", ".", "..") for d in delar):
+        return None
+    rot = os.path.realpath(mapp)
+    path = os.path.join(mapp, *delar)
+    if os.path.islink(path):
+        return None
+    real = os.path.realpath(path)
+    if real != rot and not real.startswith(rot + os.sep):
+        return None
+    return path
+
+
 def kontrollera_export(mapp):
     """Kontrollera att MANIFEST.sha256 stämmer överens med mappen. Returnerar dict med ok/fel."""
     fel = []
@@ -242,11 +263,20 @@ def kontrollera_export(mapp):
     if not os.path.exists(manifest):
         return {"ok": False, "fel": ["MANIFEST.sha256 saknas"], "antal_filer": 0}
 
-    rader = open(manifest, encoding="utf-8").read().splitlines()
+    with open(manifest, encoding="utf-8") as f:
+        rader = f.read().splitlines()
     sett = set()
     for rad in rader:
+        if not rad.strip():
+            continue
+        if "  " not in rad:
+            fel.append(f"felaktig rad i MANIFEST.sha256: {rad[:80]}")
+            continue
         sha, rel = rad.split("  ", 1)
-        path = os.path.join(mapp, rel)
+        path = _saker_relativ_sokvag(mapp, rel)
+        if path is None:
+            fel.append(f"ogiltig sökväg i MANIFEST.sha256: {rel[:80]}")
+            continue
         if not os.path.exists(path):
             fel.append(f"saknas: {rel}")
             continue
@@ -266,9 +296,14 @@ def kontrollera_export(mapp):
     # Kontrollera export.json
     export_json = os.path.join(mapp, "export.json")
     if os.path.exists(export_json):
-        info = json.load(open(export_json, encoding="utf-8"))
-        if info.get("format") != FORMAT or info.get("version") != VERSION:
-            fel.append("felaktigt format eller version i export.json")
+        try:
+            with open(export_json, encoding="utf-8") as f:
+                info = json.load(f)
+        except (OSError, ValueError):
+            fel.append("export.json är ogiltig")
+        else:
+            if info.get("format") != FORMAT or info.get("version") != VERSION:
+                fel.append("felaktigt format eller version i export.json")
     else:
         fel.append("export.json saknas")
 
@@ -299,8 +334,9 @@ def importera(kalla, db_mal, store_mal, skriv_over=False):
                 raise OSError("Exporten innehåller ingen export-mapp.")
             med_mapp = os.path.join(med_mapp, under[0])
             _importera_från_mapp(med_mapp, kalla, db_mal, store_mal)
-            return {"ok": True, "db": db_mal, "filer": store_mal,
-                    "antal": json.load(open(os.path.join(med_mapp, "export.json"), encoding="utf-8"))["antal"]}
+            with open(os.path.join(med_mapp, "export.json"), encoding="utf-8") as f:
+                antal = json.load(f)["antal"]
+            return {"ok": True, "db": db_mal, "filer": store_mal, "antal": antal}
     else:
         res = kontrollera_export(kalla)
         if not res["ok"]:
@@ -314,7 +350,8 @@ def _importera_från_mapp(mapp, kalla, db_mal, store_mal):
     if not res["ok"]:
         raise OSError("Exporten stämmer inte med MANIFEST.sha256, den läses inte in: " + "; ".join(res["fel"][:5]))
 
-    info = json.load(open(os.path.join(mapp, "export.json"), encoding="utf-8"))
+    with open(os.path.join(mapp, "export.json"), encoding="utf-8") as f:
+        info = json.load(f)
     antal = info["antal"]
 
     # Bygg databasen i en temporär fil först
@@ -330,6 +367,8 @@ def _importera_från_mapp(mapp, kalla, db_mal, store_mal):
         os.makedirs(store_mal, exist_ok=True)
         for rot, _, filer in os.walk(os.path.join(mapp, "filer")):
             for namn in filer:
+                if not _SHA256_RE.fullmatch(namn):
+                    raise OSError(f"ogiltigt filnamn i exporten: {namn}")
                 src = os.path.join(rot, namn)
                 dst = os.path.join(store_mal, namn[:2], namn)
                 if not os.path.exists(dst):
@@ -369,7 +408,8 @@ def _importera_från_mapp(mapp, kalla, db_mal, store_mal):
             # Läs rader och inserta
             rows_path = os.path.join(mapp, "tabeller", f"{t}.json")
             if os.path.exists(rows_path):
-                rader = json.load(open(rows_path, encoding="utf-8"))
+                with open(rows_path, encoding="utf-8") as f:
+                    rader = json.load(f)
                 for rad in rader:
                     plats = ", ".join(["?"] * len(kolumner))
                     conn.execute(
