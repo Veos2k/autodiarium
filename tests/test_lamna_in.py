@@ -385,3 +385,31 @@ def test_ai_stodet_far_lathunden():
     from diarium import inlamning
     t = inlamning.system_text()
     assert inlamning.lathund_md().strip() in t and "SPARA_INTE" in t
+
+
+def test_inlamning_fil_neutraliserar_html_och_svg_med_sandbox(env, mejl, monkeypatch):
+    """Uppladdade HTML/SVG-filer i /inlamningar/{id}/fil får inte skickas med aktiv MIME eller utan sandbox-CSP."""
+    client, db = env
+    ai(monkeypatch, "SPARA_INTE", "Inte en allmän handling.")
+    lamna_in(client, mejl, filer=[
+        ("filer", ("sida.html", b"<script>alert(1)</script>", "text/html")),
+        ("filer", ("bild.svg", b"<svg onload=alert(1)/>", "image/svg+xml")),
+    ])
+    logga_in(client, "ADMIN")
+    for row in rader(db, "SELECT id FROM inlamning ORDER BY id"):
+        r = client.get(f"/inlamningar/{row['id']}/fil")
+        assert r.status_code == 200
+        assert "text/html" not in r.headers["content-type"] and "svg" not in r.headers["content-type"]
+        assert r.headers["content-disposition"].startswith("attachment")
+        assert "sandbox" in r.headers.get("content-security-policy", "")
+
+
+def test_ai_skal_i_audit_logg_har_inga_personnamn(env, mejl, monkeypatch):
+    """Om språkmodellen råkar upprepa ett elev- eller personalnamn i skälet ska det tvättas innan det hamnar i audit_logg."""
+    client, db = env
+    ai(monkeypatch, "SPARA_INTE", "Det här gäller eleven Vera Vaskadotter och hennes läxor.")
+    lamna_in(client, mejl, data=b"Fraga om laxor.", namn="laxa.txt")
+    for row in rader(db, "SELECT orsak, efter FROM audit_logg WHERE tabell = 'inlamning'"):
+        assert "Vera" not in str(row) and "Vaskadotter" not in str(row)
+    rad = rader(db, "SELECT ai_skal FROM inlamning")[0]
+    assert "Vaskadotter" not in (rad["ai_skal"] or "") and "[namn]" in (rad["ai_skal"] or "")

@@ -104,9 +104,10 @@ class CSRFMiddleware:
                 if not message.get("more_body", False):
                     break
             body = b"".join(body_chunks)
-            if b"csrf=" in body:
+            content_type = headers.get(b"content-type", b"").decode("latin-1").lower()
+            if b"csrf=" in body and content_type.startswith("application/x-www-form-urlencoded"):
                 import urllib.parse
-                params = urllib.parse.parse_qs(body.decode("utf-8"))
+                params = urllib.parse.parse_qs(body.decode("utf-8", errors="ignore"))
                 if "csrf" in params:
                     csrf_header = params["csrf"][0]
 
