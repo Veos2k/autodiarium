@@ -501,5 +501,5 @@ def fil(rapp, format_, extra_json=None):
     if format_ == "svg":
         return svg.encode("utf-8"), mime
     import pymupdf
-    return pymupdf.open(stream=svg.encode("utf-8"), filetype="svg")[0].get_pixmap(
-        matrix=pymupdf.Matrix(2, 2), alpha=False).tobytes("png"), mime
+    with pymupdf.open(stream=svg.encode("utf-8"), filetype="svg") as doc:
+        return doc[0].get_pixmap(matrix=pymupdf.Matrix(2, 2), alpha=False).tobytes("png"), mime

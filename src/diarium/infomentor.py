@@ -245,6 +245,21 @@ def _text_si(element):
     return "".join(t.text or "" for t in element.iter(f"{_XL_NS}t"))
 
 
+XLSX_MAX_OKOMPRIMERAT = 50 * 1024 * 1024  # 50 MB okomprimerat XML-tak (zipbomb-skydd)
+
+
+def _las_zip_post(zf, namn, max_bytes):
+    """Läs en post ur en .xlsx-zip med tak för okomprimerad storlek."""
+    info = zf.getinfo(namn)
+    if info.file_size > max_bytes:
+        raise ValueError("Excel-filen är för stor när den packas upp.")
+    with zf.open(info, "r") as f:
+        data = f.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise ValueError("Excel-filen är för stor när den packas upp.")
+    return data
+
+
 def _las_xlsx(data):
     """En .xlsx-fil (bara standardbiblioteket: zipfile + xml.etree) som (rubrikrad, rader)."""
     try:
@@ -255,9 +270,12 @@ def _las_xlsx(data):
         namn = zf.namelist()
         if "xl/workbook.xml" not in namn:
             raise ValueError("Filen är inte en giltig Excel-fil (.xlsx).")
+        kvar = XLSX_MAX_OKOMPRIMERAT
         delade = []
         if "xl/sharedStrings.xml" in namn:
-            rot = ET.fromstring(zf.read("xl/sharedStrings.xml"))
+            raw_ss = _las_zip_post(zf, "xl/sharedStrings.xml", kvar)
+            kvar -= len(raw_ss)
+            rot = ET.fromstring(raw_ss)
             for si in rot.findall(f"{_XL_NS}si"):
                 delade.append(_text_si(si))
         blad = "xl/worksheets/sheet1.xml"
@@ -266,7 +284,7 @@ def _las_xlsx(data):
             if not kandidater:
                 raise ValueError("Excel-filen har inget blad.")
             blad = kandidater[0]
-        rot = ET.fromstring(zf.read(blad))
+        rot = ET.fromstring(_las_zip_post(zf, blad, kvar))
         rader = []
         for rad_el in rot.iter(f"{_XL_NS}row"):
             celler = {}

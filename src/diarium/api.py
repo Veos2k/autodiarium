@@ -152,9 +152,6 @@ class CSRFMiddleware:
 
 # Ingen öppen API-dokumentation: /docs, /redoc och /openapi.json visade alla vägar för vem som helst
 # (slutgranskningen 2026-10-17). Referensen finns i docs/reference/http-api.md.
-app = FastAPI(title="Autodiarium API", docs_url=None, redoc_url=None, openapi_url=None)
-
-@app.on_event("startup")
 def _starta_schema():
     """Starta schematraden för säkerhetskopia."""
     if os.environ.get("DIARIUM_DEMO") == "1":
@@ -166,6 +163,18 @@ def _starta_schema():
     db_path = db_sokvag()
     store = os.environ.get("DIARIUM_STORE", "data/objects")
     backup.starta_schema_trad(db_path, store)
+
+
+from contextlib import asynccontextmanager  # noqa: E402
+
+
+@asynccontextmanager
+async def _lifespan(_app):
+    _starta_schema()
+    yield
+
+
+app = FastAPI(title="Autodiarium API", docs_url=None, redoc_url=None, openapi_url=None, lifespan=_lifespan)
 
 MAX_FIL = int(os.environ.get("DIARIUM_MAX_FIL", 50_000_000))  # byte per uppladdad fil
 

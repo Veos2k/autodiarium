@@ -291,3 +291,18 @@ def test_en_fil_dar_ingen_rad_passar_avvisas_och_inget_andras(env):
     assert r.status_code == 400 and "Inget är ändrat" in r.json()["detail"]
     assert sqlite3.connect(db).execute("SELECT id, aktiv FROM person WHERE kalla = 'INFOMENTOR' ORDER BY id").fetchall() == fore
     assert rader(db, "SELECT COUNT(*) FROM person_vardnadshavare WHERE kalla = 'INFOMENTOR'") == kopplingar
+
+
+def test_xlsx_zipbomb_avvisas(monkeypatch):
+    """En Excel-fil vars okomprimerade XML överskrider taket ska avvisas utan att packas upp i minnet."""
+    import io
+    import zipfile
+    from diarium import infomentor
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as z:
+        z.writestr("xl/workbook.xml", "<workbook/>")
+        z.writestr("xl/worksheets/sheet1.xml", "<worksheet>" + ("A" * 5000) + "</worksheet>")
+    monkeypatch.setattr(infomentor, "XLSX_MAX_OKOMPRIMERAT", 1024)
+    with pytest.raises(ValueError, match="för stor"):
+        infomentor.las_fil(buf.getvalue(), "stor.xlsx")

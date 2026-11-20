@@ -3735,7 +3735,8 @@ def register_ui_routes(app):
                     try:
                         import pymupdf
                         from .store import get_store
-                        sidor = pymupdf.open(stream=get_store().read(pdf["sha256"])).page_count
+                        with pymupdf.open(stream=get_store().read(pdf["sha256"])) as doc:
+                            sidor = doc.page_count
                         forhand = {"typ": "pdf", "id": pdf["id"], "sidor": min(sidor, 10), "totalt": sidor}
                     except Exception:  # noqa: BLE001  en trasig PDF visas som text eller inte alls
                         forhand = None

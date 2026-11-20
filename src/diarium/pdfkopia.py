@@ -137,7 +137,8 @@ def pdf_kopia(conn, store, fil_id):
         return None
     import pymupdf
     try:
-        text = "".join(s.get_text() for s in pymupdf.open(stream=pdf, filetype="pdf"))
+        with pymupdf.open(stream=pdf, filetype="pdf") as doc:
+            text = "".join(s.get_text() for s in doc)
     except Exception:
         text = ""
     sha = store.write(pdf)

@@ -247,6 +247,7 @@ def _zip_safe_read(data, namn_masteha):
         # Kontrollera att väntade filer finns
         for forvantad in namn_masteha:
             if forvantad not in z.namelist():
+                z.close()
                 return None
         # Zipbomb-skydd: summera okomprimerad storlek
         total = 0

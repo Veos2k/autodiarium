@@ -140,3 +140,27 @@ def test_ingest_sparar_text_och_mime(tmp_path, monkeypatch):
     assert f[0] == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     assert "elevrådet" in f[1]
     assert conn.execute("SELECT rowid FROM fts_handling WHERE fts_handling MATCH 'elevrådet'").fetchone()[0] == hid
+
+
+def test_zip_safe_read_stanger_fil_vid_saknat_innehall():
+    """Om en zip saknar väntad fil ska ZipFile-handtaget ändå stängas."""
+    import io
+    import zipfile
+    from diarium import intake
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("annat.txt", "hej")
+    stangda = []
+    orig_close = zipfile.ZipFile.close
+
+    def spara_close(self):
+        stangda.append(True)
+        return orig_close(self)
+
+    zipfile.ZipFile.close = spara_close
+    try:
+        assert intake._zip_safe_read(buf.getvalue(), ["word/document.xml"]) is None
+    finally:
+        zipfile.ZipFile.close = orig_close
+    assert stangda, "_zip_safe_read måste stänga ZipFile när förväntad fil saknas"
