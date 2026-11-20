@@ -147,3 +147,20 @@ def test_rensa_i_molnet_hoppar_over_papperskorgen(env, tmp_path, monkeypatch):
     mal.mkdir()
     sk.rensa(str(mal), dagar=90, fjarr="gdrive:diarium")
     assert anrop == [["rclone", "delete", "--drive-use-trash=false", "--min-age", "90d", "--", "gdrive:diarium"]]
+
+
+def test_kor_har_timeout_och_ger_begripligt_fel(monkeypatch):
+    """Ett hängande externt program (gpg/rclone) ska avbrytas efter timeout och ge OSError."""
+    import subprocess
+    import diarium.sakerhetskopia as sk
+
+    anrop = {}
+
+    def fejk_run(argv, **kw):
+        anrop["timeout"] = kw.get("timeout")
+        raise subprocess.TimeoutExpired(argv, kw.get("timeout"))
+
+    monkeypatch.setattr(sk.subprocess, "run", fejk_run)
+    with pytest.raises(OSError, match="svarade inte"):
+        sk._kor(["rclone", "version"])
+    assert anrop["timeout"] and anrop["timeout"] > 0

@@ -899,6 +899,46 @@ def _jobb_aterstall(db_path, store, jobb_id, args, startad_av):
 
 
 
+EXPORT_ZIP_MAX_OKOMPRIMERAT = 2 * 1024 * 1024 * 1024  # 2 GB okomprimerat tak för uppladdade zip-exporter
+EXPORT_ZIP_MAX_FILER = 50_000
+
+
+def _packa_upp_zip(kalla, tmp):
+    """Packa upp en uppladdad zip-export med skydd mot zip-bomber, symboliska länkar och sökvägsutbrott."""
+    import stat
+    import zipfile
+    from pathlib import PurePosixPath
+
+    rot = os.path.realpath(tmp)
+    total = 0
+    with zipfile.ZipFile(kalla) as z:
+        infos = z.infolist()
+        if len(infos) > EXPORT_ZIP_MAX_FILER:
+            raise ValueError("Exportfilen innehåller för många filer.")
+        for info in infos:
+            if stat.S_ISLNK(info.external_attr >> 16):
+                raise ValueError("Exportfilen innehåller en otillåten filtyp (symbolisk länk).")
+            namn = info.filename.replace("\\", "/")
+            delar = PurePosixPath(namn).parts
+            if not delar or namn.startswith("/") or any(d in ("..", "/") for d in delar):
+                raise ValueError("Exportfilen innehåller en otillåten sökväg.")
+            mal = os.path.realpath(os.path.join(rot, *delar))
+            if mal != rot and not mal.startswith(rot + os.sep):
+                raise ValueError("Exportfilen innehåller en otillåten sökväg.")
+            if info.is_dir():
+                os.makedirs(mal, exist_ok=True)
+                continue
+            if info.file_size > EXPORT_ZIP_MAX_OKOMPRIMERAT or total + info.file_size > EXPORT_ZIP_MAX_OKOMPRIMERAT:
+                raise ValueError("Exportfilen är för stor när den packas upp.")
+            os.makedirs(os.path.dirname(mal), exist_ok=True)
+            with z.open(info, "r") as src, open(mal, "wb") as dst:
+                while chunk := src.read(65536):
+                    total += len(chunk)
+                    if total > EXPORT_ZIP_MAX_OKOMPRIMERAT:
+                        raise ValueError("Exportfilen är för stor när den packas upp.")
+                    dst.write(chunk)
+
+
 def ta_emot_export(conn, filnamn, kalla, aktor_id):
     """Ta emot en uppladdad export (analysen 2026-11-02, 2.2) och lägg den i exportmappen. Där går den att läsa in som
     en export som gjordes här (Läs in den här exporten: kontroll och en kopia först). En krypterad export
@@ -921,8 +961,7 @@ def ta_emot_export(conn, filnamn, kalla, aktor_id):
         with tempfile.TemporaryDirectory(dir=mapp, prefix=".uppladdad-") as tmp:
             try:
                 if namn.endswith(".zip"):
-                    with zipfile.ZipFile(kalla) as z:
-                        z.extractall(tmp)  # zipfile tar bort ../ och / i början av namnen
+                    _packa_upp_zip(kalla, tmp)
                 else:
                     with tarfile.open(kalla) as t:
                         t.extractall(tmp, filter="data")

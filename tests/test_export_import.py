@@ -200,3 +200,70 @@ def test_kommandona(env, tmp_path):
     assert main_import([mapp, "--db", str(tmp_path / "n.db"), "--filer", str(tmp_path / "nobj")]) == 1  # finns redan
     open(os.path.join(mapp, "csv", "arenden.csv"), "a").write("x")
     assert main_export(["--kontrollera", mapp]) == 1
+
+
+def test_manifest_med_sokvag_ut_eller_trasig_rad_avvisas(env, tmp_path):
+    """Ett manipulerat MANIFEST.sha256 får varken läsa filer utanför mappen eller krascha kontrollen."""
+    _, db = env
+    from diarium.export import exportera, kontrollera_export
+    hemlig = tmp_path / "utanfor.txt"
+    hemlig.write_text("hemlig", encoding="utf-8")
+    hemlig_sha = hashlib.sha256(hemlig.read_bytes()).hexdigest()
+
+    mapp = exportera(db, os.environ["DIARIUM_STORE"], str(tmp_path / "ut"))
+    manifest = os.path.join(mapp, "MANIFEST.sha256")
+    with open(manifest, "a", encoding="utf-8") as f:
+        f.write(f"{hemlig_sha}  ../utanfor.txt\n")
+        f.write(f"{hemlig_sha}  {hemlig}\n")
+        f.write("trasig-rad-utan-mellanslag\n")
+    res = kontrollera_export(mapp)
+    assert res["ok"] is False
+    assert any("ogiltig sökväg" in fel for fel in res["fel"]), res["fel"]
+    assert any("felaktig rad" in fel for fel in res["fel"]), res["fel"]
+
+
+def test_import_avvisar_ogiltigt_filnamn_i_filer(env, tmp_path):
+    """Filer under filer/ måste ha ett riktigt 64-teckens sha256-namn innan de skrivs till filförrådet."""
+    _, db = env
+    from diarium.export import _skriv_manifest, exportera, importera
+    mapp = exportera(db, os.environ["DIARIUM_STORE"], str(tmp_path / "ut"))
+    fel_fil = os.path.join(mapp, "filer", "xx", "inte-en-sha")
+    os.makedirs(os.path.dirname(fel_fil), exist_ok=True)
+    with open(fel_fil, "wb") as f:
+        f.write(b"data")
+    _skriv_manifest(mapp)
+    with pytest.raises(OSError, match="ogiltigt filnamn"):
+        importera(mapp, str(tmp_path / "ny.db"), str(tmp_path / "ny_obj"))
+
+
+def test_uppladdad_zip_export_stoppar_zipbomb_och_symlink(env, tmp_path, monkeypatch):
+    """ta_emot_export ska stoppa zip-bomber och symboliska länkar innan filerna hamnar i exportmappen."""
+    import stat
+    import zipfile
+    from diarium import backup
+    from diarium.db import connect
+
+    _, db = env
+    conn = connect(db)
+    try:
+        backup.spara(conn, "backup_mapp", str(tmp_path / "kopior"), aktor_id=1)
+
+        # 1. Zip-bomb (överskrider max okomprimerad storlek)
+        bomb = tmp_path / "export-2027-01-01T000000.zip"
+        with zipfile.ZipFile(bomb, "w", compression=zipfile.ZIP_DEFLATED) as z:
+            z.writestr("export-2027-01-01T000000/stor.txt", b"A" * 5000)
+        monkeypatch.setattr(backup, "EXPORT_ZIP_MAX_OKOMPRIMERAT", 1024)
+        with pytest.raises(ValueError, match="för stor"):
+            backup.ta_emot_export(conn, bomb.name, str(bomb), aktor_id=1)
+
+        # 2. Symbolisk länk inne i zip-filen
+        sym = tmp_path / "export-2027-01-02T000000.zip"
+        with zipfile.ZipFile(sym, "w") as z:
+            info = zipfile.ZipInfo("export-2027-01-02T000000/lank")
+            info.external_attr = (stat.S_IFLNK | 0o777) << 16
+            z.writestr(info, "/etc/passwd")
+        monkeypatch.setattr(backup, "EXPORT_ZIP_MAX_OKOMPRIMERAT", 10_000_000)
+        with pytest.raises(ValueError, match="otillåten"):
+            backup.ta_emot_export(conn, sym.name, str(sym), aktor_id=1)
+    finally:
+        conn.close()
