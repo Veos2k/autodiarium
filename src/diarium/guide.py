@@ -300,6 +300,15 @@ def att_gora(conn, user, now=None):
                          "AND gallrad_at IS NULL").fetchone()[0]
         ut.append(("in", f"Granska {n} {'ny handling' if n == 1 else 'nya handlingar'} som AI-stödet har föreslagit uppgifter för",
                    "/#granska-kort", "", 3, "granska"))
+    if roll in ("BESLUTSFATTARE", "EHT"):
+        # Uppgifter ur diariet för arbetet (TJ4, TJ6, docs/plan/2026-11-19_tjanstebehov.md): rektorn prövar de nya,
+        # elevhälsan sina egna uppgifter.
+        from .tjanst import att_gora as tjanst_att_gora
+        for t in tjanst_att_gora(conn, roll):
+            ut.append(("prova", "En i personalen ber om uppgifter för sitt arbete. Pröva begäran", f"/tjanst/{t['id']}",
+                       "", 2, f"tj{t['id']}") if roll == "BESLUTSFATTARE" else
+                      ("eht", "Pröva elevhälsans uppgifter som en i personalen behöver för sitt arbete",
+                       f"/tjanst/{t['id']}", "", 2, f"tje{t['id']}"))
     if roll == "ADMIN":
         # Filer från /lamna-in som AI-stödet inte registrerade själv (L6, docs/plan/2026-11-19_lamna_in.md).
         from .inlamning import att_besluta
@@ -574,6 +583,9 @@ KLART_API = [
     ("POST", r"/lamna-in/oppna/[\w-]+", "Sidan Lämna in är öppen."),
     ("POST", r"/lamna-in/byt", "Klart. Skriv en ny e-postadress."),
     ("POST", r"/lamna-in/fraga", "Frågan har kommit fram."),
+    ("POST", r"/lamna-in/tjanst", "Klart. Begäran har skickats till rektorn."),
+    ("POST", r"/api/tjanst/\d+/beslut", "Klart. Beslutet är sparat och personen har fått ett mejl."),
+    ("POST", r"/api/tjanst/\d+/elevhalsan", "Klart. Personen har fått ett mejl med svaret."),
     ("POST", r"/lamna-in", "Klart. Kontrollera och lämna in."),
     ("POST", r"/api/skapa/anteckning", "Klart. Tjänsteanteckningen är sparad."),
     ("POST", r"/api/rattelser/\d+/godkann", "Klart. Rättelsen är godkänd och införd."),

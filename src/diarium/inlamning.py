@@ -385,5 +385,7 @@ def rensa(conn):
                           ((nu - timedelta(days=SPARAS_DAGAR)).isoformat(timespec="seconds"),)).rowcount
     from . import porten, samtal
     samtal.rensa(conn, SPARAS_DAGAR)
+    from . import tjanst
+    tjanst.rensa(conn)  # tjänstebegäranden ett år efter beslutet (TJ3)
     porten.rensa(conn)  # länkar och sessioner till porten som har gått ut, med hjälpens meddelanden (P4, P7)
     return n

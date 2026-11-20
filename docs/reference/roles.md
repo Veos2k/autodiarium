@@ -42,6 +42,19 @@ login code). – = no.
 | Export the search result as CSV | ✓ | ✓ | ✓ (logged; hidden fields show as `[sekretess]`) |
 | Make a registry extract for the public (`diarieutdrag.csv`) | ✓ | – | – |
 
+### Information for staff's work (tjänstebegäran)
+
+Staff without a login (teachers, the counsellor, the special needs teacher) ask for diary information for their work on
+`/lamna-in`, behind the gate. It is not a TF request (docs/plan/2026-11-19_tjanstebehov.md, TJ1–TJ12, proposals).
+
+| Action | Student health team | Decision-maker | Registrar | Auditor | Governing body |
+|---|---|---|---|---|---|
+| See the requests (`/tjanst`) | Only those with its own documents | ✓ | – | – | – |
+| Release documents that are Öppen or Behov (ticks that the person needs them for the work) | – | ✓ | – | – | – |
+| Release documents with the student health team's own information (OSL 23:2 first paragraph) | ✓ (need without harm, or consent) | Sends them to the team | – | – | – |
+| Release the medical part of student health (OSL 25:1) | – (never this way: the school nurse or doctor decides) | – | – | – | – |
+| See decisions and openings in the log export (no names, no addresses) | – | – | – | ✓ | – |
+
 ### Student cases (EHT)
 
 A student case (*elevärende*: KRANKNING, ELEVHALSA, FRANVARO) is worked on by the student health team

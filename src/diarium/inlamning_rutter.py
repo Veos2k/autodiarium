@@ -63,6 +63,15 @@ def registrera_rutter(app):
             val = "fil"  # länken i mejlet när en fil inte sparades (L8)
         conn = get_db()
         try:
+            if val in ("tjanst", "mina"):
+                # Uppgifter ur diariet för arbetet (TJ1, docs/plan/2026-11-19_tjanstebehov.md), också bakom porten.
+                s = pt.hitta(conn, request)
+                if not s:
+                    return pt.sida(conn, val=val)
+                if val == "mina":
+                    return Response(status_code=303, headers={"Location": "/lamna-in/mina", **_UTAN_SPAR, **kvitto(None)})
+                from .tjanst_rutter import personens_sida
+                return personens_sida(conn, s)
             elev, fil = eht.anmal_pa(conn), li.pa(conn)
             if val == "elev" or (elev and not fil and val != "fil"):
                 if not elev:
@@ -95,7 +104,7 @@ def registrera_rutter(app):
             if not (li.pa(conn) or eht.anmal_pa(conn)):
                 raise HTTPException(404, "Sidan för att lämna in är inte påslagen. Kontakta registratorn.")
             val = str(form.get("val") or "")
-            val = val if val in ("elev", "fil", "lathund") else ""
+            val = val if val in ("elev", "fil", "lathund", "tjanst", "mina") else ""
             a, fel = pt.prova(conn, form.get("epost"))
             if fel:
                 return pt.sida(conn, fel=fel, epost=a, val=val, status=400, falt="epost")
@@ -137,7 +146,8 @@ def registrera_rutter(app):
         finally:
             conn.close()
         sess, val = res
-        dit = "/lamna-in" + {"elev": "?val=elev", "fil": "?val=fil", "lathund": "?lathund=1"}.get(val, "")
+        dit = "/lamna-in" + {"elev": "?val=elev", "fil": "?val=fil", "lathund": "?lathund=1", "tjanst": "?val=tjanst",
+                             "mina": "/mina"}.get(val, "")
         resp = Response(status_code=303, headers={"Location": dit, **_UTAN_SPAR, **kvitto(None)})
         pt.satt_kaka(resp, sess)
         return resp

@@ -185,6 +185,13 @@ The gate in front of `/lamna-in` (P1–P7, `porten.py`, docs/plan/2026-11-19_por
 
 All columns: `porten`: `id`, `epost`, `dator`, `lank_hash`, `lank_till`, `sess_hash`, `sess_till`, `val`, `skapad_at`. `porten_rad`: `id`, `porten_id`, `fran`, `text`, `skapad_at`
 
+
+### `tjanstebegaran` and `tjanstebegaran_handling`
+
+Staff who need diary information for their work (TJ1–TJ12, `tjanst.py`, docs/plan/2026-11-19_tjanstebehov.md). Not a TF request and not a case: working material. `tjanstebegaran.epost` is the address the gate confirmed; `uppdrag` a key in `tjanst.UPPDRAG`; `vad`, `varfor` and the optional `arende_nr` are the person's own words. `status`: `NY` (waits for the principal), `ELEVHALSAN` (waits for the student health team), `KLAR`, `AVSLAGEN` (with `skal`). `oppen_till` is when the released files stop opening (14 days). `tjanstebegaran_handling` has one row per chosen document: `niva` (`OPPEN`, `BEHOV`, `ELEVHALSAN`), `status` (`VANTAR`, `UTLAMNAD`, `NEJ`), `grund` (`OPPEN`, `BEHOV`, `MEN`, `SAMTYCKE`, `NEJ`), who decided and when, and `oppnad_at` (first opening). Rows are deleted a year after the decision (`tjanst.rensa`, called from `inlamning.rensa`); the audit log stays.
+
+All columns: `tjanstebegaran`: `id`, `epost`, `uppdrag`, `vad`, `varfor`, `arende_nr`, `status`, `skapad_at`, `beslut_av`, `beslut_at`, `skal`, `oppen_till`. `tjanstebegaran_handling`: `tjanstebegaran_id`, `handling_id`, `niva`, `status`, `grund`, `beslut_av`, `beslut_at`, `oppnad_at`
+
 ### `samtal` and `samtal_rad`
 
 A chat with the AI assistant instead of a question form (E5, `samtal.py`). `sort` `ANMALAN`: a question about a report (`komplettering_id` = `anmal_komplettering.id`; the link is the question's). `sort` `FIL`: questions about files handed in (`inlamning.samtal_id`; `token_hash` is the SHA-256 of the link code). `status` `OPPET` or `KLART`; `svar` counts the person's messages (max 12); `giltig_till` 14 days. `samtal_rad.fran` is `AI`, `PERSON` or `SKOLAN`. When a report chat is done its messages become the document "Komplettering av anmälan" and the rows are deleted; file chats are deleted with the `inlamning` rows after 90 days.

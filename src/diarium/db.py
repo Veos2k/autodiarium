@@ -667,6 +667,37 @@ CREATE TABLE IF NOT EXISTS porten_rad (
     skapad_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_porten_rad ON porten_rad(porten_id);
+-- Uppgifter ur diariet för arbetet (TJ1–TJ12, docs/plan/2026-11-19_tjanstebehov.md). Ingen begäran enligt TF och inget
+-- ärende. epost: personens bekräftade adress (porten). status: NY, ELEVHALSAN, KLAR, AVSLAGEN. oppen_till: till när
+-- handlingarna går att öppna. Raderna tas bort ett år efter beslutet (tjanst.rensa); loggen finns kvar.
+CREATE TABLE IF NOT EXISTS tjanstebegaran (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    epost TEXT NOT NULL,
+    uppdrag TEXT NOT NULL,
+    vad TEXT NOT NULL,
+    varfor TEXT NOT NULL,
+    arende_nr TEXT,
+    status TEXT NOT NULL DEFAULT 'NY' CHECK (status IN ('NY','ELEVHALSAN','KLAR','AVSLAGEN')),
+    skapad_at TEXT NOT NULL,
+    beslut_av INTEGER,
+    beslut_at TEXT,
+    skal TEXT,
+    oppen_till TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_tjanst_epost ON tjanstebegaran(epost, skapad_at);
+-- En handling i en tjänstebegäran. niva: OPPEN, BEHOV, ELEVHALSAN (tjanst.niva). status: VANTAR (på elevhälsan),
+-- UTLAMNAD, NEJ. grund: OPPEN, BEHOV (rektorn), MEN eller SAMTYCKE eller NEJ (elevhälsan). oppnad_at: första öppningen.
+CREATE TABLE IF NOT EXISTS tjanstebegaran_handling (
+    tjanstebegaran_id INTEGER NOT NULL REFERENCES tjanstebegaran(id),
+    handling_id INTEGER NOT NULL REFERENCES handling(id),
+    niva TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('VANTAR','UTLAMNAD','NEJ')),
+    grund TEXT,
+    beslut_av INTEGER,
+    beslut_at TEXT,
+    oppnad_at TEXT,
+    PRIMARY KEY (tjanstebegaran_id, handling_id)
+);
 CREATE TABLE IF NOT EXISTS samtal (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     sort TEXT NOT NULL CHECK (sort IN ('ANMALAN','FIL')),

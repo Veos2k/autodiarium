@@ -29,6 +29,14 @@ Diariet gör resten: AI-stödet föreslår en beskrivning och klassning, och en 
 - Lämna aldrig ut något själv. Vidarebefordra begäran till arkiv@ direkt, eller skriv ned den och lämna till registratorn samma dag.
 - Begäran ska hanteras snabbt. Varje dag räknas.
 
+## Om du behöver uppgifter ur diariet för ditt arbete
+Du arbetar på skolan och behöver en handling för ditt arbete, till exempel en utredning om en elev i din klass. Då gör du ingen begäran om allmänna handlingar. Inom skolan får vi dela uppgifter som du behöver för ditt arbete, men inte mer.
+- Välj **Uppgifter ur diariet för ditt arbete** på sidan [Lämna in](/lamna-in). Skriv vad du behöver, ditt uppdrag och vad du ska använda uppgifterna till.
+- Rektorn prövar. Uppgifter från elevhälsan (kurator, psykolog, specialpedagog) prövar elevhälsan.
+- Du får ett mejl med en länk. Handlingarna finns under **Dina begäranden** i 14 dagar. Varje gång du öppnar en handling sparas det.
+- Journaler från skolsköterskan och skolläkaren lämnas inte ut den vägen. Fråga dem direkt.
+- Vill du ha handlingar som privatperson gör du en vanlig begäran, som alla andra.
+
 ## Sekretess och tystnadsplikt
 Uppgifter om barns och elevers personliga förhållanden omfattas ofta av sekretess (23 kap. 1–3 §§ OSL). Det gäller särskilt uppgifter från elevhälsan (23 kap. 2 § och 25 kap. 1 § OSL). Sekretess betyder att du inte får lämna ut uppgiften, varken muntligt eller skriftligt. Frågan om en uppgift får lämnas ut prövas av beslutsfattaren, aldrig av dig eller av AI-stödet.
 

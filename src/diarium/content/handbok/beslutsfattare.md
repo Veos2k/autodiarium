@@ -25,6 +25,18 @@ Sekretess gäller uppgifter, inte hela handlingar. Gå igenom handlingen och fr�
 
 Det som inte omfattas av sekretess ska lämnas ut. Maska hellre en rad än en hel sida.
 
+### Uppgifter till personalen för deras arbete
+En lärare, kurator eller annan i personalen kan be om uppgifter ur diariet för sitt arbete, på sidan Lämna in. Det är ingen begäran om allmänna handlingar. Du prövar om personen behöver uppgifterna för sitt arbete. Punkten står under **Väntar på dig**.
+1. Skriv ärendenumret och klicka **Visa handlingarna**. Sidan visar om personen är mentor för en elev i ärendet.
+2. Kryssa i bara de handlingar som behövs. Varje handling har en nivå:
+   - **Öppen**: ingen sekretess.
+   - **Behov**: kryssa i att personen behöver uppgifterna för sitt arbete.
+   - **Elevhälsan**: kurators, psykologs eller specialpedagogs uppgifter (23 kap. 2 § första stycket OSL). Elevhälsan prövar dem.
+   - **Spärrad**: skolsköterskans och skolläkarens uppgifter (25 kap. 1 § OSL). De lämnas aldrig ut här.
+3. Klicka **Lämna ut de valda**, eller skriv varför och klicka **Avslå**.
+
+Personen får ett mejl med bara en länk. På sidan **Uppgifter för arbetet** (`/tjanst`) ser du vad som har lämnats ut och när det öppnades.
+
 ## Rakt och omvänt skaderekvisit
 - **Rakt:** uppgiften är offentlig, **om det inte kan antas** att någon lider men om den lämnas ut. Utgångspunkten är offentlighet. Exempel: ärenden om tillrättaförande av elev (23 kap. 2 § andra stycket OSL), kontaktuppgifter vid risk för hot (21 kap. 3 § OSL).
 - **Omvänt:** uppgiften är hemlig, **om det inte står klart** att den kan lämnas ut utan men. Utgångspunkten är sekretess. Exempel: elevhälsans psykologiska, psykosociala och specialpedagogiska insatser (23 kap. 2 § OSL), förskolan (23 kap. 1 § OSL), elevhälsans medicinska insats (25 kap. 1 § OSL).

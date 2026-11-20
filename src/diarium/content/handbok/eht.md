@@ -40,6 +40,14 @@ När allt är gjort skriver du vad som utreddes och vad som gjordes, och klickar
 
 När ärendet är avslutat byter diariet ut namnen mot Elev A, Personal A och så vidare.
 
+## Uppgifter till personalen
+Ibland ber en i personalen om uppgifter för sitt arbete, och rektorn väljer handlingar med elevhälsans uppgifter. Då får du en punkt under Väntar på dig. Läs handlingen på sidan. Välj för varje handling:
+- **Personen behöver uppgifterna, och de kan lämnas utan men för eleven.**
+- **Eleven eller vårdnadshavaren har samtyckt.**
+- **Lämnas inte ut.**
+
+Skolsköterskans och skolläkarens journaler lämnas aldrig ut den vägen.
+
 ## Sök och statistik
 
 - **Sök:** sök på ärendenummer, elev, personal eller ett ord i handlingarna, eller klicka på en klass. Klicka på ett namn för att öppna Elevkortet.

@@ -5267,6 +5267,8 @@ from .styrdokument_rutter import registrera_rutter as _styrdokument_rutter  # no
 _styrdokument_rutter(app)
 from .inlamning_rutter import registrera_rutter as _inlamning_rutter  # noqa: E402  Lämna in (docs/plan/2026-11-19_lamna_in.md)
 _inlamning_rutter(app)
+from .tjanst_rutter import registrera_rutter as _tjanst_rutter  # noqa: E402  uppgifter för arbetet (TJ1–TJ12)
+_tjanst_rutter(app)
 from .sakerhetskopia_rutter import registrera_rutter as _sakerhetskopia_rutter  # noqa: E402  säkerhetskopians API
 _sakerhetskopia_rutter(app)
 from .gallring import registrera_rutter as _gallring_rutter  # noqa: E402  gallringen (användaren 2026-11-04)

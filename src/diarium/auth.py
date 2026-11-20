@@ -225,6 +225,7 @@ EHT_VAGAR = re.compile(
     r"^/(eht(/.*)?"
     r"|api/eht/.*|api/formulera|api/chat(/steg)?|api/sidhjalp|wiki(/[\w-]+)?"
     r"|api/arenden"
+    r"|tjanst(/\d+(/fil/\d+)?)?|api/tjanst/\d+/elevhalsan"
     r"|api/arenden/\d+/(deltagare|uppgift|uppgift/\d+/klar|tilldela|avsluta)"
     r"|mitt-konto|api/konto/(tema|rorelse|datumformat|loggut-overallt|notiser|oppna-delar|nytt-losenord)|api/visa-som|api/tur(/klar)?"
     r"|plan-mot-krankande-behandling|styrdokument(/[a-z_0-9]+(/fil)?)?"

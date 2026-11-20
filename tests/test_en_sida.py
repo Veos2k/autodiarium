@@ -50,7 +50,8 @@ def _utan_ai(s):
 def test_valet_forst_och_anmal_leder_till_elevvagen(env, mejl):
     client, db = env
     s = BeautifulSoup(client.get("/lamna-in").text, "html.parser")
-    assert [a["href"] for a in s.select("nav.li-val a")] == ["/lamna-in?val=elev", "/lamna-in?val=fil"]
+    # Ändrat medvetet (2026-11-20, TJ1 i docs/plan/2026-11-19_tjanstebehov.md): ett tredje val, uppgifter för arbetet.
+    assert [a["href"] for a in s.select("nav.li-val a")] == ["/lamna-in?val=elev", "/lamna-in?val=fil", "/lamna-in?val=tjanst"]
     assert "Ring 112" in s.get_text() and _utan_ai(s)
     r = client.get("/anmal", follow_redirects=False)
     assert r.status_code == 302 and r.headers["location"] == "/lamna-in?val=elev"

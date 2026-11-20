@@ -82,7 +82,10 @@ def test_e1_ingen_diarievag_ar_oppen_for_eht(env):
     # Ändrat medvetet (analysen 2026-11-02, 3.1, godkänd av användaren 2026-11-03): /api/chat/steg säger bara vad
     # AI-stödet gör med personens egen fråga i chatten (EHT har chatten), inget ur diariet (tests/test_chatt_steg.py).
     # Ändrat medvetet (S5c): /hjalp skickar EHT till sin egen handbok, som inte har något ur diariet.
-    tillatna = {"/mitt-konto", "/loggut", "/tema.css", "/epost-verifiera", "/wiki", "/api/tur", "/api/chat/steg", "/hjalp"}
+    # Ändrat medvetet (2026-11-20, TJ9 i docs/plan/2026-11-19_tjanstebehov.md): /tjanst listar bara de begäranden om
+    # uppgifter för arbetet som väntar på elevhälsan eller som den har prövat, inget annat ur diariet (tests/test_tjanst.py).
+    tillatna = {"/mitt-konto", "/loggut", "/tema.css", "/epost-verifiera", "/wiki", "/api/tur", "/api/chat/steg", "/hjalp",
+                "/tjanst"}
     oppna = []
     for vag in _get_vagar():
         if vag in tillatna or vag.startswith("/wiki/"):
