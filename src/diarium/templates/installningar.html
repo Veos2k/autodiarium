@@ -284,7 +284,7 @@
 <form data-autospara hx-post="/api/installningar/skolregister" hx-trigger="change" hx-target="#sparat-lamna-in" data-kraver-inmatning>
     <span id="sparat-lamna-in" class="sparat" role="status" aria-live="polite"></span>
     <div class="form-row">
-        <label for="lamna_in">Sidan <a href="/lamna-in">Lämna in</a>, där personalen lämnar in filer till diariet</label>
+        <label for="lamna_in">På <a href="/lamna-in">Personalingång</a> kan personalen lämna in filer till diariet</label>
         <select id="lamna_in" name="lamna_in">
             <option value="pa"{% if skolregister.lamna_in != "av" %} selected{% endif %}>Öppen</option>
             <option value="av"{% if skolregister.lamna_in == "av" %} selected{% endif %}>Stängd</option>
@@ -548,7 +548,7 @@ vad det gäller, när, och hur långt skolan har kommit.</p>
     <div class="form-row">
         <label for="eht_anmal_doman">Anmälan till elevhälsan: bara e-postadresser på domänen</label>
         <input type="text" id="eht_anmal_doman" name="eht_anmal_doman" value="{{ skolregister.eht_anmal_doman }}" placeholder="birkaskolan.se" autocomplete="off">
-        <small>Gäller sidan Lämna in. Personalen skriver sin e-postadress på jobbet och öppnar sidan med en länk i ett mejl. Elevernas adresser (med elev@) får aldrig en länk. Tomt: alla andra adresser godtas.</small>
+        <small>Gäller Personalingång. Personalen skriver sin e-postadress på jobbet och öppnar sidan med en länk i ett mejl. Elevernas adresser (med elev@) får aldrig en länk. Tomt: alla andra adresser godtas.</small>
     </div>
 </form>
 <p id="huvudman-konton">{% set hk = anvandare | selectattr("roll", "equalto", "HUVUDMAN") | selectattr("aktiv") | list %}{% if hk %}Huvudmans konton: {{ hk | map(attribute="namn") | join(", ") }}.{% else %}Huvudman har inget konto än.{% endif %}</p>

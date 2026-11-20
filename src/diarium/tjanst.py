@@ -150,7 +150,7 @@ def _svara(conn, t):
     from .eht import _lank, _mejla
     return _mejla(t["epost"], "Svar på din begäran om uppgifter",
            "Du har fått svar på din begäran om uppgifter ur diariet för ditt arbete.\n\n"
-           f"Öppna Lämna in med din e-postadress och välj Dina begäranden: {_lank('/lamna-in/mina')}\n\n"
+           f"Öppna Personalingång med din e-postadress och välj Dina begäranden: {_lank('/lamna-in/mina')}\n\n"
            f"Handlingarna visas bara där, i {OPPEN_DAGAR} dagar. De laddas inte ner.", avsandare="Diariet")
 
 

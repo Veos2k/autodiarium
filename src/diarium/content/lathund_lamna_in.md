@@ -44,7 +44,7 @@ Dokument och andra filer:
 - tjänsteanteckningar om viktiga samtal, i telefon eller på plats
 - sms och meddelanden i lärplattformen eller en chatt om något av det här: ta en skärmbild eller spara som PDF
 
-Kränkande behandling och oro för en elev anmäler du till elevhälsan: välj Något har hänt en elev på sidan Lämna in.
+Kränkande behandling och oro för en elev anmäler du till elevhälsan: välj Något har hänt en elev på Personalingång.
 
 ## Mejl och filer med känsliga uppgifter
 
@@ -52,7 +52,7 @@ Hälsa, diagnoser och kränkningar:
 
 1. Skicka det inte vidare med e-post.
 2. Spara mejlet som PDF (Skriv ut, Spara som PDF) eller ta en skärmbild.
-3. Lämna in filen på sidan Lämna in.
+3. Lämna in filen på Personalingång.
 4. Radera mejlet och töm papperskorgen.
 5. Svara kort utan att upprepa innehållet: ”Tack för ditt mejl. Jag har tagit emot uppgifterna och hanterar ärendet i vårt säkra system.”
 

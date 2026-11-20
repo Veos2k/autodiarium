@@ -6,7 +6,7 @@
 {% block content %}
 <section class="kort" id="li-besluta" aria-labelledby="li-besluta-rubrik">
 <h2 id="li-besluta-rubrik">Att bestämma ({{ att_besluta|length }})</h2>
-<p class="hjalp">Filerna kom in på sidan <a href="/lamna-in">Lämna in</a>. AI-stödet registrerar själv det som ska sparas.
+<p class="hjalp">Filerna kom in på <a href="/lamna-in">Personalingång</a>. AI-stödet registrerar själv det som ska sparas.
 Här står det som AI-stödet föreslår att inte spara, är osäkert på, eller som kan gälla en elev.</p>
 {% for i in att_besluta %}
 <article class="li-rad" id="inlamning-{{ i.id }}" aria-labelledby="li-titel-{{ i.id }}">
@@ -15,7 +15,7 @@ Här står det som AI-stödet föreslår att inte spara, är osäkert på, eller
 <p class="li-vad"><strong>Personen skrev:</strong> {{ i.vad }}</p>
 {% if i.status == "BEDOMD" %}
 <p class="li-ai"><span class="badge{% if i.ai_forslag == 'OSAKER' %} badge-varning{% endif %}">AI-stödet: {{ forslag[i.ai_forslag] }}</span> {{ i.ai_skal }}</p>
-{% if i.ai_elev %}<p class="notis varning li-elev" id="li-elev-{{ i.id }}"><strong>Filen kan gälla en elev</strong> (en kränkning, oro för en elev eller en elevs hälsa). Den registreras inte av sig själv. Behöver elevhälsan få veta, be personen anmäla det på Lämna in.</p>{% endif %}
+{% if i.ai_elev %}<p class="notis varning li-elev" id="li-elev-{{ i.id }}"><strong>Filen kan gälla en elev</strong> (en kränkning, oro för en elev eller en elevs hälsa). Den registreras inte av sig själv. Behöver elevhälsan få veta, be personen anmäla det på Personalingång.</p>{% endif %}
 <p class="li-fraga"><strong>{% if i.ai_forslag == "OSAKER" %}AI-stödet är osäkert. Ska filen sparas i diariet?{% elif i.ai_forslag == "SPARA" %}AI-stödet föreslår att filen sparas. Ska den sparas i diariet?{% else %}AI-stödet föreslår att filen inte sparas i diariet. Stämmer det?{% endif %}</strong></p>
 {% else %}
 <p class="li-ai"><span class="badge badge-vantar">AI-stödet har inte svarat</span> Bestäm själv, eller vänta en stund.</p>

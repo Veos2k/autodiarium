@@ -19,7 +19,7 @@
 {% endif %}
 {% if inlamning %}
 {# Filen kom in på /lamna-in (docs/plan/2026-11-19_lamna_in.md, L5). Raden tas bort efter 90 dagar. #}
-<p class="notis" role="note" id="inlamnad">Lämnades in på <a href="/lamna-in">Lämna in</a> av {{ inlamning.namn or inlamning.epost }}
+<p class="notis" role="note" id="inlamnad">Lämnades in på <a href="/lamna-in">Personalingång</a> av {{ inlamning.namn or inlamning.epost }}
 ({{ inlamning.epost }}) {{ inlamning.inlamnad_at | datum }}. Personen skrev: ”{{ inlamning.vad }}”.
 {% if inlamning.beslut_av == "AI" %}AI-stödet bedömde att den ska sparas: {{ inlamning.ai_skal }}{% else %}Registratorn bestämde att den ska sparas.{% endif %}</p>
 {% endif %}

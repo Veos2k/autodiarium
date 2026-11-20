@@ -123,7 +123,7 @@ def skapa_utkast(conn, v, filer, mejla=True):
                  f"Hej!\n\nDu vill lämna in {'en fil' if n == 1 else f'{n} filer'} till skolans diarium. Öppna länken och "
                  f"klicka Lämna in, så att vi vet att e-postadressen är din:\n\n{_lank('/lamna-in/bekrafta/' + token)}\n\n"
                  f"Länken gäller i {GILTIG_TIMMAR} timmar. Klickar du inte sparas ingenting. Har du inte lämnat in något "
-                 "kan du strunta i mejlet. Svara inte på det här mejlet.", "Lämna in")
+                 "kan du strunta i mejlet. Svara inte på det här mejlet.", "Personalingång")
     if fel:
         with conn:
             conn.execute(f"DELETE FROM inlamning WHERE id IN ({','.join('?' * len(ids))})", ids)
@@ -304,14 +304,14 @@ def diarifor(conn, store, iid, aktor):
     from . import skapa
     rad = _oppen(conn, iid)
     hid, fanns = skapa.registrera_fil(conn, store, rad["data"], rad["filnamn"], rad["mime"], None, rad["riktning"],
-                                      rad["datum"], rad["kanal"] or "INLAMNING", aktor=aktor, orsak="Inlämnad på Lämna in")
+                                      rad["datum"], rad["kanal"] or "INLAMNING", aktor=aktor, orsak="Inlämnad på Personalingång")
     status = "REGISTRERAD" if hid else "FANNS"
     with conn:
         if hid:
             # Det personen skrev är en ledtråd till AI-stödet när det föreslår uppgifterna, som inlämningsmappens
             # beskrivning (kolumnen handling.inlamning). Den visas inte i diariet.
             conn.execute("UPDATE handling SET inlamning = ? WHERE id = ?",
-                         (f"Personalen lämnade in filen på sidan Lämna in och skrev: {rad['vad']}"[:1200], hid))
+                         (f"Personalen lämnade in filen på Personalingång och skrev: {rad['vad']}"[:1200], hid))
         conn.execute("UPDATE inlamning SET status = ?, handling_id = ?, data = NULL, beslut_av = ?, beslut_at = ? "
                      "WHERE id = ?", (status, hid or fanns, aktor[1], _nu().isoformat(timespec="seconds"), iid))
         logg(conn, aktor[0], "UPDATE", "inlamning", iid, efter=json.dumps({"status": status, "handling_id": hid or fanns}),
@@ -335,7 +335,7 @@ def kvitto(conn, ids):
     text = (f"Hej!\n\nSkolan har tagit emot {'filen' if len(rader) == 1 else f'{len(rader)} filer'} som du lämnade in "
             f"{tid}:\n\n{namn}\n\nRegistratorn ser till att det som ska sparas kommer in i diariet. Behöver skolan veta "
             "mer får du ett mejl med en länk. Sparas en fil inte får du ett mejl med skälet.\n\nSvara inte på det här mejlet.")
-    return _mejla(rader[0]["epost"], KVITTO_AMNE, text, "Lämna in")
+    return _mejla(rader[0]["epost"], KVITTO_AMNE, text, "Personalingång")
 
 
 def avvisa(conn, iid, skal, user):
@@ -352,7 +352,7 @@ def avvisa(conn, iid, skal, user):
     text = (f"Hej!\n\nDu lämnade in filen \"{rad['filnamn']}\" till skolans diarium {dag}. Den sparas inte i diariet.\n\n"
             f"Skäl: {skal}\n\nKopian som du lämnade in är borttagen. Vad som ska lämnas in står i lathunden för lärare: "
             f"{_lank('/lamna-in?lathund=1#lathund')}\n\nSvara inte på det här mejlet. Har du frågor, prata med registratorn.")
-    fel = _mejla(rad["epost"], AVVISAD_AMNE, text, "Lämna in")
+    fel = _mejla(rad["epost"], AVVISAD_AMNE, text, "Personalingång")
     with conn:
         conn.execute("UPDATE inlamning SET status = 'AVVISAD', data = NULL, vad = NULL, beslut_skal = ?, beslut_av = ?, "
                      "beslut_at = ?, mejl_fel = ? WHERE id = ?",

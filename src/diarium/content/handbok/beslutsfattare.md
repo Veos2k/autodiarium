@@ -26,7 +26,7 @@ Sekretess gäller uppgifter, inte hela handlingar. Gå igenom handlingen och fr�
 Det som inte omfattas av sekretess ska lämnas ut. Maska hellre en rad än en hel sida.
 
 ### Uppgifter till personalen för deras arbete
-En lärare, kurator eller annan i personalen kan be om uppgifter ur diariet för sitt arbete, på sidan Lämna in. Det är ingen begäran om allmänna handlingar. Du, registratorn eller elevhälsan prövar om personen behöver uppgifterna, och lämnar ut i ett steg. Punkten står under **Väntar på dig** och under **Allt som pågår**.
+En lärare, kurator eller annan i personalen kan be om uppgifter ur diariet för sitt arbete, på Personalingång under **Hämta uppgifter**. Det är ingen begäran om allmänna handlingar. Du, registratorn eller elevhälsan prövar om personen behöver uppgifterna, och lämnar ut i ett steg. Punkten står under **Väntar på dig** och under **Allt som pågår**.
 1. AI-stödet har redan sökt i diariet. Under **Det här lämnas ut** är det ikryssat som AI-stödet föreslår, och vid varje handling står varför. Klicka **Läs** för att läsa en fil.
 2. Kryssa ur det som inte behövs. Saknas något: sök under **Sök i diariet**, med sökord eller ärendenummer, kryssa i träffarna och klicka **Lägg till de valda i urvalet**. Allt du ändrar sparas direkt.
 3. Varje handling har en nivå:

@@ -15,7 +15,7 @@ LANK_MINUTER = 30
 TIMMAR = 12                      # förslag, inte beslutat (P4)
 PER_ADRESS, PER_DATOR = 3, 10    # länkar i timmen (P3)
 HJALP_PER_TIMME, HJALP_MAX, MAX_TEXT = 20, 40, 2000   # P7
-AMNE = "Din länk till Lämna in"
+AMNE = "Din länk till Personalingång"
 ELEV = "elev@"                   # elevernas adresser slutar alltid på .elev@ (användaren 2026-11-19)
 SCHEMA = {"type": "object", "properties": {"svar": {"type": "string", "maxLength": 1200}}, "required": ["svar"]}
 
@@ -35,7 +35,7 @@ def _hash(kod):
 def _mejla(till, amne, text):
     """Skickar mejlet med fast text (inte AI-assistenten). Returnerar ett fel eller None. Testerna byter ut den här."""
     from .eht import _mejla as mejla
-    return mejla(till, amne, text, avsandare="Lämna in")
+    return mejla(till, amne, text, avsandare="Personalingång")
 
 
 def prova(conn, epost):
@@ -72,8 +72,8 @@ def skicka_lank(conn, epost, dator, val="", mejla=True):
     if not mejla:
         return None, kod
     from .eht import _lank
-    text = (f"Hej!\n\nHär är din länk till sidan Lämna in. Den gäller i {LANK_MINUTER} minuter och en gång:\n\n"
-            f"{_lank('/lamna-in/oppna/' + kod)}\n\nKlicka på knappen Öppna Lämna in. Sedan är sidan öppen i den webbläsaren i "
+    text = (f"Hej!\n\nHär är din länk till Personalingång, skolans sida för personalen. Den gäller i {LANK_MINUTER} minuter och en gång:\n\n"
+            f"{_lank('/lamna-in/oppna/' + kod)}\n\nKlicka på knappen Öppna Personalingång. Sedan är sidan öppen i den webbläsaren i "
             f"{TIMMAR} timmar.\n\nHar du inte bett om länken? Då kan du radera mejlet.\n")
     fel = _mejla(epost, AMNE, text)
     if fel:
@@ -171,13 +171,15 @@ def _system(conn):
     from . import assistent
     from .inlamning import lathund_md
     namn = assistent.visning(conn)
-    return (f"Du är {namn}, AI-assistenten på skolans sida Lämna in. Du pratar med en anställd på skolan. Hjälp personen "
+    return (f"Du är {namn}, AI-assistenten på skolans sida Personalingång. Du pratar med en anställd på skolan. Hjälp personen "
             "att förstå vad som ska lämnas in till skolans diarium och hur sidan fungerar. Var vänlig och skriv kort på enkel "
             "svenska: högst fyra meningar. Följ lathunden nedan och hitta inte på egna regler. Är du osäker, säg att "
             "personen kan lämna in för bedömning: registratorn bedömer. Du ser inga filer, anmälningar eller ärenden och "
             "kan inte lämna in något åt personen. Skriv inga namn på elever eller andra personer. Säg inte att du är en "
             "människa.\n\nSå fungerar sidan: personen väljer först Något har hänt en elev (en kränkning, oro för en elev, "
-            "en skada: anmälan går till elevhälsan och rektorn) eller Ett mejl, brev eller dokument (filer till diariet). "
+            "en skada: anmälan går till elevhälsan och rektorn) eller Ett mejl, brev eller dokument (filer till diariet), "
+            "under Lämna in. Under Hämta uppgifter ber personen om uppgifter ur diariet för sitt arbete; registratorn, "
+            "rektorn eller elevhälsan prövar, och svaret finns under Dina begäranden. "
             "För filer drar personen filerna till rutan, skriver kort vad det är, väljer om det kom in till skolan eller "
             "skrevs här, hur det kom in och datumet. Sedan kontrollerar personen och lämnar in, och får ett kvitto med "
             "e-post. Är någon i fara just nu: ring 112.\n\nLathunden:\n\n" + lathund_md())

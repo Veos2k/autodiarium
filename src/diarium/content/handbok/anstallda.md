@@ -18,8 +18,8 @@ Formatet spelar ingen roll. Ett sms kan vara en allmän handling, lika väl som 
 3. **Papper:** skriv dagens datum på handlingen och lägg den i skannerfacket samma dag.
 4. **Viktiga uppgifter som du får muntligt:** skriv en kort tjänsteanteckning och skicka den till arkiv@.
 5. **Privata meddelanden:** håll dem utanför tjänstens kanaler. Använd inte tjänstemejlen för privata ärenden.
-6. **Filer, och mejl med känsliga uppgifter:** lämna in dem på sidan [Lämna in](/lamna-in). Ett mejl sparar du som PDF först. Skicka aldrig känsliga uppgifter vidare med e-post. Du behöver inte logga in. Första gången skriver du din e-postadress på skolan och öppnar sidan med länken i mejlet. Sedan är sidan öppen i 12 timmar i den webbläsaren. På sidan kan du fråga AI-assistenten om vad som ska lämnas in. Du kan lämna in många filer på en gång. Du får ett kvitto med e-post. Behöver skolan veta mer får du ett mejl med en länk till ett samtal. Sparas en fil inte får du ett mejl med skälet. På sidan finns lathunden för lärare: grönt lämnar du inte in, gult och rött lämnar du in.
-7. **Något har hänt en elev**, till exempel kränkande behandling eller oro för en elev: välj **Något har hänt en elev** på samma sida, [Lämna in](/lamna-in). Du kan bifoga skärmbilder och mejl som PDF.
+6. **Filer, och mejl med känsliga uppgifter:** lämna in dem på [Personalingång](/lamna-in), under **Lämna in**. Ett mejl sparar du som PDF först. Skicka aldrig känsliga uppgifter vidare med e-post. Du behöver inte logga in. Första gången skriver du din e-postadress på skolan och öppnar sidan med länken i mejlet. Sedan är sidan öppen i 12 timmar i den webbläsaren. På sidan kan du fråga AI-assistenten om vad som ska lämnas in. Du kan lämna in många filer på en gång. Du får ett kvitto med e-post. Behöver skolan veta mer får du ett mejl med en länk till ett samtal. Sparas en fil inte får du ett mejl med skälet. På sidan finns lathunden för lärare: grönt lämnar du inte in, gult och rött lämnar du in.
+7. **Något har hänt en elev**, till exempel kränkande behandling eller oro för en elev: välj **Något har hänt en elev** på samma sida, [Personalingång](/lamna-in). Du kan bifoga skärmbilder och mejl som PDF.
 
 Diariet gör resten: AI-stödet föreslår en beskrivning och klassning, och en registrator granskar förslaget.
 
@@ -31,7 +31,7 @@ Diariet gör resten: AI-stödet föreslår en beskrivning och klassning, och en 
 
 ## Om du behöver uppgifter ur diariet för ditt arbete
 Du arbetar på skolan och behöver en handling för ditt arbete, till exempel en utredning om en elev i din klass. Då gör du ingen begäran om allmänna handlingar. Inom skolan får vi dela uppgifter som du behöver för ditt arbete, men inte mer.
-- Välj **Uppgifter ur diariet för ditt arbete** på sidan [Lämna in](/lamna-in). Skriv vad du behöver, ditt uppdrag och vad du ska använda uppgifterna till.
+- Välj **Uppgifter ur diariet för ditt arbete** på [Personalingång](/lamna-in), under **Hämta uppgifter**. Skriv vad du behöver, ditt uppdrag och vad du ska använda uppgifterna till.
 - Registratorn, rektorn eller elevhälsan prövar. Du får bara det du behöver för ditt arbete.
 - Du får ett mejl med en länk. Under **Dina begäranden** kan du visa handlingarna i 7 dagar. De går inte att ladda ner, så att uppgifterna inte hamnar i en molntjänst eller på en egen dator. Varje gång du visar en handling sparas det.
 - Journaler från skolsköterskan och skolläkaren lämnas inte ut den vägen. Fråga dem direkt.

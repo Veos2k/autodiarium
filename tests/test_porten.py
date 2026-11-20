@@ -99,7 +99,9 @@ def test_lanken_oppnar_sidan_en_gang(env, mejl):
     r = _begar(client, "Lisa.Larare@Birkaskolan.se")
     assert r.status_code == 200 and LISA in _soup(r).select_one("#porten-skickat").get_text()
     (till, amne, text), = mejl
-    assert till == LISA and amne == "Din länk till Lämna in" and "30 minuter" in text and "AI" not in text
+    # Ändrat medvetet (2026-11-20, användaren): sidan heter Personalingång; adressen /lamna-in är kvar.
+    assert till == LISA and amne == "Din länk till Personalingång" and "30 minuter" in text and "AI" not in text
+    assert "Öppna Personalingång" in text and "Lämna in" not in text
     lank = re.search(r"/lamna-in/oppna/[\w-]+", text).group(0)
     # Bara ett hash sparas.
     kod = lank.rsplit("/", 1)[1]
@@ -326,3 +328,29 @@ def test_chattens_lage_foljer_med_till_nasta_sida():
     tpl = open(os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "templates", "_li_fraga.html"),
                encoding="utf-8").read()
     assert "{% if hjalp.rader %} open{% endif %}" not in tpl
+
+
+def test_sidan_heter_personalingang_med_lamna_in_och_hamta_uppgifter(env, mejl):
+    """Användaren 2026-11-20: sidan Lämna in heter Personalingång, eftersom personalen också hämtar uppgifter där
+    (tjänstebegäran). Två delar: Lämna in (en elev, ett mejl eller dokument) och Hämta uppgifter (be om uppgifter,
+    dina begäranden). Adressen /lamna-in är kvar, så att gamla länkar fungerar."""
+    client, _ = env
+    s = _soup(client.get("/lamna-in"))
+    assert s.select_one("form#porten") and "Personalingång" in s.title.get_text()
+    r = _begar(client, LISA)
+    lank = re.search(r"/lamna-in/oppna/[\w-]+", mejl[-1][2]).group(0)
+    s = _soup(client.get(lank))
+    assert s.select_one("#porten-oppna").get_text(strip=True) == "Öppna Personalingång"
+    client.post(lank)
+    s = _soup(client.get("/lamna-in"))
+    assert s.title.get_text().startswith("Personalingång")
+    assert s.select_one("h1").get_text(strip=True) == "Personalingång"
+    lamna, hamta = s.select_one("#li-lamna"), s.select_one("#li-hamta")
+    assert lamna.select_one("h2").get_text(strip=True) == "Lämna in"
+    assert lamna.select_one('a#li-val-elev[href="/lamna-in?val=elev"]') and lamna.select_one('a#li-val-fil[href="/lamna-in?val=fil"]')
+    assert hamta.select_one("h2").get_text(strip=True) == "Hämta uppgifter"
+    assert hamta.select_one('a#li-val-tjanst[href="/lamna-in?val=tjanst"]')
+    assert hamta.select_one('a#li-val-mina[href="/lamna-in?val=mina"]').get_text(" ", strip=True).startswith("Dina begäranden")
+    # Inloggningssidan pekar dit med det nya namnet.
+    inl = _soup(client.get("/inlogg")).select_one('a[href="/lamna-in"]')
+    assert inl and inl.get_text(strip=True) == "Personalingång"

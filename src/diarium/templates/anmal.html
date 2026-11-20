@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% block title %}Lämna in: något har hänt en elev - Autodiarium{% endblock %}
-{% block heading %}Lämna in{% endblock %}
+{% block title %}Personalingång: något har hänt en elev - Autodiarium{% endblock %}
+{% block heading %}Personalingång{% endblock %}
 {# Anmälan utan konto (eht.py anmal_skicka), bara på intranätet för personalen (användaren 2026-10-26). Ett vanligt formulär: fungerar utan JavaScript.
    Användaren 2026-10-24: "väldigt få anmäler något om det ser avancerat och svårt ut". AI först: anmälaren skriver
    med egna ord, och AI-stödet sorterar efteråt (sort, elever, när, var, hur) enligt mallen för ärendet.
@@ -16,7 +16,7 @@
 {% block content %}
 {% set extra = ' data-extra' if utkast else '' %}
 <section class="kort eht-sektion fas-ram fas-in anmal-enkel anmal-guide" aria-labelledby="anmal-vag">
-{% if byt and not utkast %}<p class="anmal-byt"><a href="/lamna-in" id="anmal-byt">{{ ikon("tillbaka") }} Lämna in något annat</a></p>{% endif %}
+{% if byt and not utkast %}<p class="anmal-byt"><a href="/lamna-in" id="anmal-byt">{{ ikon("tillbaka") }} Tillbaka till Personalingång</a></p>{% endif %}
 <h2 id="anmal-vag">Något har hänt en elev</h2>
 <p class="notis anmal-fara" role="note"><strong>Är någon i fara just nu? Ring 112.</strong>
 <span class="anmal-fler-nummer">Prata med en vuxen direkt: BRIS 116 111 (barn och unga), Mind Självmordslinjen 90101.</span></p>

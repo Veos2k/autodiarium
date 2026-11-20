@@ -578,7 +578,7 @@ KLART_API = [
     ("POST", r"/lamna-in/bekrafta/[\w-]+", "Tack. Filen har kommit in."),
     # Porten och hjälpen (P1–P7, docs/plan/2026-11-19_porten.md). Sidorna säger själva vad som har hänt (kvitto(None)).
     ("POST", r"/lamna-in/porten", "Klart. Öppna länken i mejlet."),
-    ("POST", r"/lamna-in/oppna/[\w-]+", "Sidan Lämna in är öppen."),
+    ("POST", r"/lamna-in/oppna/[\w-]+", "Personalingång är öppen."),
     ("POST", r"/lamna-in/byt", "Klart. Skriv en ny e-postadress."),
     ("POST", r"/lamna-in/fraga", "Frågan har kommit fram."),
     ("POST", r"/lamna-in/tjanst", "Klart. Begäran har skickats. Du får ett mejl när den är prövad."),

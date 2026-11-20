@@ -56,7 +56,7 @@ class Skanner(Kalla):
 
 class LamnaIn(Kalla):
     id, namn, kanal = "LAMNA_IN", "Lämna in (personalen)", "INLAMNING"
-    beskrivning = ("Personalen lämnar in filer utan konto på sidan Lämna in. AI-stödet bedömer först om de ska sparas; "
+    beskrivning = ("Personalen lämnar in filer utan konto på Personalingång. AI-stödet bedömer först om de ska sparas; "
                    "det som inte ska sparas bestämmer registratorn om.")
     conn = None
 

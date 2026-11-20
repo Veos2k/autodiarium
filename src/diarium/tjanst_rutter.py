@@ -67,7 +67,7 @@ def registrera_rutter(app):
         try:
             s = pt.hitta(conn, request)
             if not s:
-                raise HTTPException(403, "Sidan är stängd. Öppna Lämna in och skriv din e-postadress.")
+                raise HTTPException(403, "Sidan är stängd. Öppna Personalingång och skriv din e-postadress.")
             h = tj.visning(conn, s["epost"], tid, handling_id)
             if not h:
                 raise HTTPException(404, "Handlingen finns inte, eller går inte att öppna längre.")
