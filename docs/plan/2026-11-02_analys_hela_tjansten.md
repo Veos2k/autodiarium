@@ -86,8 +86,9 @@ Förslagen står i ordning, det viktigaste först. Varje förslag säger vad, va
 
 1. **Statistik över tid i elevhälsan (gjort nu).** Visa per och Från–Till fungerar som i diariet. Snabbval finns
    för det här läsåret, förra läsåret och de senaste 12 månaderna.
-2. **Jämförelse med samma period året innan, också i diariets statistik (S).** EHT-statistiken har den nu. Diariets
-   statistik har den inte.
+2. **Jämförelse med samma period året innan, också i diariets statistik (S).** (Gjort 2026-11-22.) `/statistik`
+   och `/statistik/export` visar nu samma jämförelse med samma period ett år tidigare (`fjol`) i nyckeltalen,
+   ingresserna och exportformaten. Test: `tests/test_statistik_ladda_ner.py::test_diariets_statistik_jamfor_med_aret_innan`.
 3. **Rundturen täcker sidan (S).** Rundturen för EHT ligger över statistiksidan första gången, och man måste stänga
    den för att se siffrorna. Den bör starta på `/eht` och inte på en sida man har gått till själv.
 

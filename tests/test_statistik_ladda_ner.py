@@ -112,3 +112,38 @@ def test_statistik_sidor_och_rapport_har_samma_nyckeltal(env):
     rapp_eht = json.loads(client.get("/eht/statistik/export?format=json&skala=manad").text)
     assert sida_eht and sida_eht == [(e, str(t)) for e, t, _ in rapp_eht["nyckeltal"]]
 
+
+def test_diariets_statistik_jamfor_med_aret_innan(env):
+    """Analysen 2026-11-02 (6.2): diariets statistik jämför med samma period ett år tidigare, både på sidan och i exporten."""
+    client, db = env
+    import sqlite3
+    # Lägg in två kända handlingar: en i 2025-05 och en i 2026-05 så att jämförelsen har mätbara siffror.
+    c = sqlite3.connect(db)
+    with c:
+        c.execute(
+            "INSERT INTO handling (lopnr, riktning, allman_status, kanal, inkom_at, beskrivning, granskad_av, granskad_at) "
+            "VALUES ('2025-99001', 'INKOMMEN', 'ALLMAN', 'EPOST', '2025-05-10T10:00:00Z', 'Fjolårets handling', 1, '2025-05-10T11:00:00Z')"
+        )
+        c.execute(
+            "INSERT INTO handling (lopnr, riktning, allman_status, kanal, inkom_at, beskrivning, granskad_av, granskad_at) "
+            "VALUES ('2026-99002', 'INKOMMEN', 'ALLMAN', 'EPOST', '2026-05-10T10:00:00Z', 'Årets handling', 1, '2026-05-10T11:00:00Z')"
+        )
+    c.close()
+
+    logga_in(client, "BESLUTSFATTARE")
+    url = "/statistik?skala=manad&fran=2026-05-01&till=2026-05-31"
+    r = client.get(url)
+    assert r.status_code == 200
+    assert "ett år tidigare" in r.text and "2025-05-01" in r.text and "2025-05-31" in r.text
+
+    s = BeautifulSoup(r.text, "html.parser")
+    nya_kort = next(k for k in s.select(".stat-kpi .kpi-kort") if k.select_one(".kpi-etikett").get_text(strip=True) == "Nya handlingar")
+    assert "ett år tidigare:" in nya_kort.select_one(".kpi-text").get_text()
+
+    rapport = json.loads(client.get("/statistik/export?format=json&skala=manad&fran=2026-05-01&till=2026-05-31").text)
+    nya_r = next(t for e, _, t in rapport["nyckeltal"] if e == "Nya handlingar")
+    assert "ett år tidigare:" in nya_r
+    assert rapport["matt"]["fjol"]["fran"] == "2025-05-01" and rapport["matt"]["fjol"]["till"] == "2025-05-31"
+    assert rapport["matt"]["fjol"]["nya_handlingar"] >= 1
+
+

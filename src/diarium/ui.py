@@ -1335,10 +1335,14 @@ def register_ui_routes(app):
 
     def _statistik_data(skala, fran, till):
         """Allt som statistiksidan visar, och som Ladda ner lägger i filen (samma siffror, användaren 2026-11-02)."""
+        from datetime import date as _date
+        from .eht_statistik import ett_ar_innan
         from .statistik import handlingar_per_period, handlingar_per_process, kanal_fordelning, \
             begaran_per_period, handlangningstid, tidsmal_andel, utfall_fordelning, sekretess_andel, \
             arenden_status, granskningstid, gallring_per_period, krankande_per_period
         from .diagram import stapel, ring, period_kort
+        fjol_fran = ett_ar_innan(_date.fromisoformat(fran)).isoformat()
+        fjol_till = ett_ar_innan(_date.fromisoformat(till)).isoformat()
         conn = get_db()
         try:
             m1 = handlingar_per_period(conn, fran, till, skala)
@@ -1353,8 +1357,29 @@ def register_ui_routes(app):
             m10 = granskningstid(conn, fran, till)
             m12 = gallring_per_period(conn, fran, till, skala)
             m13 = krankande_per_period(conn, fran, till, skala)
+            # Jämförelse med samma period ett år tidigare (analysen 2026-11-02, 6.2).
+            f_m1 = handlingar_per_period(conn, fjol_fran, fjol_till, skala)
+            f_m6 = tidsmal_andel(conn, fjol_fran, fjol_till)
+            f_m8 = sekretess_andel(conn, fjol_fran, fjol_till)
+            f_m12 = gallring_per_period(conn, fjol_fran, fjol_till, skala)
+            f_m13 = krankande_per_period(conn, fjol_fran, fjol_till, skala)
         finally:
             conn.close()
+        fjol = {
+            "fran": fjol_fran,
+            "till": fjol_till,
+            "inkomna": sum(f_m1["serier"][0][1]),
+            "upprattade": sum(f_m1["serier"][1][1]),
+            "nya_handlingar": sum(f_m1["serier"][0][1]) + sum(f_m1["serier"][1][1]),
+            "begaran_total": f_m6["total"],
+            "begaran_pct": f_m6["pct"],
+            "sekretess_pct": f_m8["pct"],
+            "sekretess_med": f_m8["med"],
+            "sekretess_total": f_m8["total"],
+            "gallrade": sum(f_m12["values"]),
+            "krankande": sum(f_m13["values"]),
+        }
+        jamfor = f"{fjol_fran} – {fjol_till}"
         d1 = stapel(m1["serier"], m1["labels"], "Handlingar per period", staplad=False, rubrik=False)
         d2 = stapel([("Process", [d[1] for d in m2["delar"]])], [d[0] for d in m2["delar"]], "Handlingar per process", liggande=False, rubrik=False, bredd=380)
         d3 = ring(m3["delar"], "Kanal")
@@ -1375,14 +1400,16 @@ def register_ui_routes(app):
         # Nyckeltalen överst. Tidsmålet och handläggningstiden står i rutan Begäranden (förut båda ställena, 2026-10-25).
         kpi = [
             {"tal": sum(m1["serier"][0][1]) + sum(m1["serier"][1][1]), "etikett": "Nya handlingar",
-             "text": "under perioden"},
-            {"tal": m6["total"], "etikett": "Begäranden", "text": f"{m6['pct']} % klara inom tidsmålet"},
-            {"tal": f"{m8['pct']} %", "etikett": "Handlingar med sekretess", "text": f"{m8['med']} av {m8['total']}"},
+             "text": f"under perioden · ett år tidigare: {fjol['nya_handlingar']}"},
+            {"tal": m6["total"], "etikett": "Begäranden",
+             "text": f"{m6['pct']} % klara inom tidsmålet · ett år tidigare: {fjol['begaran_total']}"},
+            {"tal": f"{m8['pct']} %", "etikett": "Handlingar med sekretess",
+             "text": f"{m8['med']} av {m8['total']} · ett år tidigare: {fjol['sekretess_pct']} %"},
             {"tal": m9["status"].get("OPPEN", 0), "etikett": "Öppna ärenden", "text": f"{m9['status'].get('AVSLUTAD', 0)} avslutade"},
         ]
         skala_namn = {"vecka": "vecka", "manad": "månad", "kvartal": "kvartal", "lasar": "läsår", "ar": "år"}[skala]
         return {
-            "skala": skala, "fran": fran, "till": till, "kpi": kpi,
+            "skala": skala, "fran": fran, "till": till, "kpi": kpi, "fjol": fjol, "jamfor": jamfor,
             "d1": d1, "m1_labels": m1["labels"], "m1_serier": m1["serier"],
             "d2": d2, "m2_delar": m2["delar"],
             "d3": d3, "m3_delar": m3["delar"],
@@ -1394,13 +1421,15 @@ def register_ui_routes(app):
             "m13_rader": _rader(m13["labels"], [("", m13["values"])]),
             "m9_rader": [(f"{k} dagar", v) for k, v in m9["aldre"].items()],
             "m1_summa": {"inkomna": sum(m1["serier"][0][1]), "upprattade": sum(m1["serier"][1][1])},
+            "m12_summa": sum(m12["values"]),
+            "m13_summa": sum(m13["values"]),
             "skala_namn": skala_namn,
             "period_text": f"från {fran} till {till}",
             "m5": m5, "m6": m6, "m7": m7, "m8": m8, "m9": m9, "m10": m10,
             "matt": {"handlingar_per_period": m1, "handlingar_per_process": m2, "kanal_fordelning": m3,
                      "begaran_per_period": m4, "handlangningstid": m5, "tidsmal_andel": m6, "utfall_fordelning": m7,
                      "sekretess_andel": m8, "arenden_status": m9, "granskningstid": m10, "gallring_per_period": m12,
-                     "krankande_per_period": m13},
+                     "krankande_per_period": m13, "fjol": fjol},
         }
 
     def _statistik_rapport(c):
@@ -1409,10 +1438,12 @@ def register_ui_routes(app):
         T = R.tabell
         utfall = [(n, a) for n, a in c["m7"]["delar"]]
         return R.rapport(
-            "Statistik för diariet", f"{c['fran']} – {c['till']}, per {c['skala_namn']}", "",
+            "Statistik för diariet",
+            f"{c['fran']} – {c['till']}, per {c['skala_namn']} (jämfört med {c['jamfor']})", "",
             [(k["etikett"], k["tal"], k["text"]) for k in c["kpi"]],
             [R.del_(f"Handlingar per {c['skala_namn']}",
-                    f"{c['m1_summa']['inkomna']} inkomna och {c['m1_summa']['upprattade']} upprättade handlingar {c['period_text']}.",
+                    f"{c['m1_summa']['inkomna']} inkomna och {c['m1_summa']['upprattade']} upprättade handlingar "
+                    f"{c['period_text']} (samma period ett år tidigare, {c['jamfor']}: {c['fjol']['nya_handlingar']}).",
                     c["d1"], [T("Handlingar per period", ["Period"] + [n for n, _ in c["m1_serier"]], c["m1_rader"])]),
              R.del_("Per process", None, c["d2"], [T("Handlingar per process", ["Process", "Antal"], c["m2_delar"])]),
              R.del_("Hur handlingarna kom in", None, c["d3"], [T("Kanal", ["Kanal", "Antal"], c["m3_delar"])]),
@@ -1429,9 +1460,11 @@ def register_ui_routes(app):
                     [T("Vanligaste lagrum", ["Lagrum", "Antal"], c["m8"].get("top_lagrum") or []) if c["m8"].get("top_lagrum") else None],
                     [("Handlingar med sekretessmarkering", f"{c['m8']['pct']} % ({c['m8']['med']} av {c['m8']['total']})"),
                      ("Från intag till granskad, median (dagar)", c["m10"]["median"])]),
-             R.del_("Handlingar om kränkande behandling", None, c["d13"],
+             R.del_("Handlingar om kränkande behandling",
+                    f"{c['m13_summa']} under perioden (ett år tidigare: {c['fjol']['krankande']}).", c["d13"],
                     [T("Kränkande behandling per period", ["Period", "Handlingar"], c["m13_rader"])]),
-             R.del_("Gallrade handlingar", None, c["d12"],
+             R.del_("Gallrade handlingar",
+                    f"{c['m12_summa']} under perioden (ett år tidigare: {c['fjol']['gallrade']}).", c["d12"],
                     [T("Gallrade handlingar per period", ["Period", "Gallrade"], c["m12_rader"])])])
 
     @app.get("/statistik")
