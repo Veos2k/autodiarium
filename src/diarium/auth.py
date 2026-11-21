@@ -279,7 +279,7 @@ def eht_grind(user, request):
         return user
     from fastapi import HTTPException
     if path.startswith("/api/"):
-        raise HTTPException(403, "Huvudman ser bara anmälningarna till huvudman." if huvudman
+        raise HTTPException(403, "Huvudman ser bara anmälningarna, klagomålen, statistiken och anonymiserade elevärenden." if huvudman
                             else "Elevhälsoteamet arbetar bara i EHT.")
     if path in ("", "/"):  # startsidan: rollens egen startsida
         raise HTTPException(303, None, headers={"Location": "/huvudman" if huvudman else "/eht"})

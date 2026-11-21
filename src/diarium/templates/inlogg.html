@@ -54,7 +54,7 @@
             {% for anv in demo_anvandare %}
             <form class="demo-inlogg" method="post" action="/inlogg/demo">
                 <input type="hidden" name="anvandare_id" value="{{ anv.id }}">
-                <button type="submit">{{ anv.namn }} <small>{% if anv.roll == "SYSADMIN" %}Systemadmin{% elif anv.roll == "ADMIN" %}Registrator{% elif anv.roll == "BESLUTSFATTARE" %}Beslutsfattare{% elif anv.roll == "REVISOR" %}Revisor{% elif anv.roll == "HUVUDMAN" %}Huvudman{% else %}{{ anv.roll }}{% endif %}</small></button>
+                <button type="submit">{{ anv.namn }} <small>{% if anv.roll == "SYSADMIN" %}Systemadmin{% elif anv.roll == "ADMIN" %}Registrator{% elif anv.roll == "BESLUTSFATTARE" %}Beslutsfattare{% elif anv.roll == "REVISOR" %}Revisor{% elif anv.roll == "HUVUDMAN" %}Huvudman{% elif anv.roll == "EHT" %}Elevhälsoteamet{% else %}{{ anv.roll }}{% endif %}</small></button>
             </form>
             {% endfor %}
             <p><small>Bara i demoläget. Knapparna finns inte i ett riktigt diarium.</small></p>

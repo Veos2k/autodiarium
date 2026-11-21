@@ -148,8 +148,12 @@ def registrera_rutter(app):
                 return Response("Sparat. Inga kopior sparas på filservern.", media_type="text/html")
             try:
                 nya = sd.kopiera_till_mappen(conn, get_store())
-            except OSError as e:
-                raise HTTPException(400, f"Kopiorna kunde inte sparas i mappen ({e.strerror or e}).", headers={"X-Fel-Falt": "sokvag"})
+            except OSError:
+                raise HTTPException(
+                    400,
+                    "Kopiorna kunde inte sparas i mappen. Kontrollera att mappen finns och att servern får skriva där.",
+                    headers={"X-Fel-Falt": "sokvag"},
+                )
             with conn:
                 conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('styrdokument_mapp_fel', '')")
         finally:

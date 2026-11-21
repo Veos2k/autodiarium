@@ -50,7 +50,7 @@ def registrera_rutter(app):
 
     def _pa(conn):
         if not li.pa(conn):
-            raise HTTPException(404, "Sidan för att lämna in är inte påslagen. Kontakta registratorn.")
+            raise HTTPException(404, "Personalingången är inte påslagen. Kontakta registratorn.")
 
     @app.get("/lamna-in")
     async def lamna_in_sida(request: Request):
@@ -102,7 +102,7 @@ def registrera_rutter(app):
         conn = get_db()
         try:
             if not (li.pa(conn) or eht.anmal_pa(conn)):
-                raise HTTPException(404, "Sidan för att lämna in är inte påslagen. Kontakta registratorn.")
+                raise HTTPException(404, "Personalingången är inte påslagen. Kontakta registratorn.")
             val = str(form.get("val") or "")
             val = val if val in ("elev", "fil", "lathund", "tjanst", "mina") else ""
             a, fel = pt.prova(conn, form.get("epost"))
