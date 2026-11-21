@@ -67,11 +67,28 @@ def _lagrum(v):
     return ", ".join(str(x) for x in lista) if isinstance(lista, list) else str(lista)
 
 
+def _fil_sokvag(store, sha):
+    if hasattr(store, "path"):
+        return store.path(sha)
+    return os.path.join(store, sha[:2], sha)
+
+
 def _las(store, sha):
     if hasattr(store, "read"):
         return store.read(sha)
     with open(os.path.join(store, sha[:2], sha), "rb") as f:
         return f.read()
+
+
+def _stromma_fil(z, arkivnamn, store, sha):
+    """Strömma en fil från filförrådet direkt in i zip-filen i block (analysen 2026-11-02, 2.3). Returnerar SHA-256."""
+    sokvag = _fil_sokvag(store, sha)
+    h = hashlib.sha256()
+    with open(sokvag, "rb") as kalla, z.open(arkivnamn, "w") as mal:
+        for block in iter(lambda: kalla.read(1 << 20), b""):
+            h.update(block)
+            mal.write(block)
+    return h.hexdigest()
 
 
 def _sakert(namn):
@@ -148,8 +165,9 @@ def urval(conn, fran, till, maskning):
     return arenden, handlingar
 
 
-def _filer(conn, store, handlingar, maskning, med_innehall):
-    """Filerna i handlingarna: [(rad, innehåll eller None)]. Med maskning: maskad eller undantagen vid sekretess."""
+def _filer(conn, store, handlingar, maskning, med_innehall, skriv_fil=None):
+    """Filerna i handlingarna: [(rad, innehåll eller None)]. Med maskning: maskad eller undantagen vid sekretess.
+    Med skriv_fil=(z, prefix, manifest) skrivs varje fil direkt till zip-filen i stället för att samlas i minnet."""
     from .redact import apply_redactions
     ut, upptagna = [], set()
     for h in handlingar:
@@ -168,6 +186,7 @@ def _filer(conn, store, handlingar, maskning, med_innehall):
             rad = {"diarienummer": h["diarienummer"], "ursprungsnamn": ursprung, "roll": f["roll"],
                    "mime": f["mime"], "storlek": f["storlek"], "sha256": f["sha256"], "lage": "ORIGINAL"}
             data = None
+            stromma_sha = None
             skyddad_fil = bool(h["sekretess_lagrum"] or h["dolda"] or not h["granskad_at"])
             if maskning and skyddad_fil:
                 # Godkända maskningar i filen eller i dess PDF-kopia.
@@ -193,19 +212,41 @@ def _filer(conn, store, handlingar, maskning, med_innehall):
                                sha256=hashlib.sha256(data).hexdigest(), ursprungsnamn=None)
                     namn = f"{h['diarienummer']}-sekretess.pdf"
             elif med_innehall:
-                try:
-                    data = _las(store, f["sha256"])
-                except FileNotFoundError:
-                    rad["lage"] = "SAKNAS"
+                if skriv_fil is not None:
+                    if os.path.exists(_fil_sokvag(store, f["sha256"])):
+                        stromma_sha = f["sha256"]
+                    else:
+                        rad["lage"] = "SAKNAS"
+                else:
+                    try:
+                        data = _las(store, f["sha256"])
+                    except FileNotFoundError:
+                        rad["lage"] = "SAKNAS"
             if not med_innehall:
                 rad["lage"] = "LISTAD" if rad["lage"] == "ORIGINAL" else rad["lage"]
                 data = None
+                stromma_sha = None
             sokvag = f"filer/{mapp}/{namn}"
             bas, i = sokvag, 2
             while sokvag in upptagna:
                 sokvag, i = re.sub(r"(\.\w+)?$", rf"-{i}\1", bas, count=1), i + 1
             upptagna.add(sokvag)
-            rad["fil"] = sokvag if data is not None else ""
+            har_fil = data is not None or stromma_sha is not None
+            if skriv_fil is not None and har_fil:
+                z, prefix, manifest = skriv_fil
+                if stromma_sha is not None:
+                    try:
+                        sha = _stromma_fil(z, f"{prefix}/{sokvag}", store, stromma_sha)
+                    except FileNotFoundError:
+                        rad["lage"] = "SAKNAS"
+                        har_fil = False
+                    else:
+                        manifest.append(f"{sha}  {sokvag}\n")
+                else:
+                    z.writestr(f"{prefix}/{sokvag}", data)
+                    manifest.append(f"{hashlib.sha256(data).hexdigest()}  {sokvag}\n")
+                data = None  # släpp direkt efter skrivning till zip-filen
+            rad["fil"] = sokvag if har_fil else ""
             ut.append((rad, data))
     return ut
 
@@ -280,13 +321,15 @@ def _readme(info):
     return "\n".join(rader).encode("utf-8")
 
 
-def skapa(db_path, store, mal, fran, till, maskning=True, format_="paket", aktor_id=None):
+def skapa(db_path, store, mal, fran, till, maskning=True, format_="paket", aktor_id=None, anledning=None):
     """Gör utdraget i mappen mal. Returnerar sökvägen till filen (.zip eller .xlsx)."""
     if format_ not in FORMAT:
         raise ValueError("Välj ett format.")
     if fran > till:
         fran, till = till, fran
     tid = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H%M%S")
+    namn = f"utdrag-{tid}-{fran}-{till}-{'maskat' if maskning else 'omaskat'}"
+    os.makedirs(mal, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         snapshot = os.path.join(tmp, "s.db")  # samma bild av diariet hela vägen
         kalla = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
@@ -296,45 +339,62 @@ def skapa(db_path, store, mal, fran, till, maskning=True, format_="paket", aktor
         conn.row_factory = sqlite3.Row
         try:
             arenden, handlingar = urval(conn, fran, till, maskning)
-            filer = _filer(conn, store, handlingar, maskning, med_innehall=format_ == "paket")
             rad = conn.execute("SELECT varde FROM installning WHERE nyckel = 'huvudman_namn'").fetchone()
             huvudman = rad[0] if rad and rad[0] else "Skolans diarium"
+            if format_ == "xlsx":
+                filer = _filer(conn, store, handlingar, maskning, med_innehall=False)
+                fil_rader = [r for r, _ in filer]
+                info = {"format": "autodiarium-utdrag", "version": VERSION, "skapad": tid, "huvudman": huvudman,
+                        "fran": fran, "till": till, "maskning": bool(maskning),
+                        "antal": {"arenden": len(arenden), "handlingar": len(handlingar), "filer": len(filer)}}
+                sokvag = os.path.join(mal, namn + ".xlsx")
+                with open(sokvag, "wb") as f:
+                    f.write(_xlsx(info, arenden, handlingar, fil_rader))
+            else:
+                sokvag = os.path.join(mal, namn + ".zip")
+                fil_manifest = []
+                try:
+                    with zipfile.ZipFile(sokvag + ".tmp", "w", zipfile.ZIP_DEFLATED) as z:
+                        filer = _filer(conn, store, handlingar, maskning, med_innehall=True,
+                                       skriv_fil=(z, namn, fil_manifest))
+                        fil_rader = [r for r, _ in filer]
+                        info = {"format": "autodiarium-utdrag", "version": VERSION, "skapad": tid, "huvudman": huvudman,
+                                "fran": fran, "till": till, "maskning": bool(maskning),
+                                "antal": {"arenden": len(arenden), "handlingar": len(handlingar), "filer": len(filer)}}
+                        per_handling = {}
+                        for r in fil_rader:
+                            per_handling.setdefault(r["diarienummer"], []).append(
+                                {k: r[k] for k in ("fil", "ursprungsnamn", "roll", "mime", "storlek", "sha256", "lage")})
+                        utan_id = lambda r: {k: v for k, v in r.items() if k not in ("id", "arende_id")}  # noqa: E731
+                        js = {**info, "arenden": [
+                            {**utan_id(a), "handlingar": [{**utan_id(h), "filer": per_handling.get(h["diarienummer"], [])}
+                                                          for h in handlingar if h["arende_id"] == a["id"]]} for a in arenden],
+                            "handlingar_utan_arende": [{**utan_id(h), "filer": per_handling.get(h["diarienummer"], [])}
+                                                       for h in handlingar if not h["arende_id"]]}
+                        meta = [
+                            ("README.txt", _readme(info)),
+                            ("diarieforteckning.xlsx", _xlsx(info, arenden, handlingar, fil_rader)),
+                            ("arenden.csv", _csv(ARENDE_KOL, arenden)),
+                            ("handlingar.csv", _csv(HANDLING_KOL, handlingar)),
+                            ("filer.csv", _csv(FIL_KOL, fil_rader)),
+                            ("diarium.json", json.dumps(js, ensure_ascii=False, indent=1, default=str).encode("utf-8")),
+                        ]
+                        meta_manifest = []
+                        for n, d in meta:
+                            z.writestr(f"{namn}/{n}", d)
+                            meta_manifest.append(f"{hashlib.sha256(d).hexdigest()}  {n}\n")
+                        z.writestr(f"{namn}/MANIFEST.sha256", "".join(meta_manifest + fil_manifest).encode("utf-8"))
+                except Exception:
+                    if os.path.exists(sokvag + ".tmp"):
+                        os.unlink(sokvag + ".tmp")
+                    raise
+                os.replace(sokvag + ".tmp", sokvag)
         finally:
             conn.close()
-    info = {"format": "autodiarium-utdrag", "version": VERSION, "skapad": tid, "huvudman": huvudman,
-            "fran": fran, "till": till, "maskning": bool(maskning),
-            "antal": {"arenden": len(arenden), "handlingar": len(handlingar), "filer": len(filer)}}
-    fil_rader = [r for r, _ in filer]
-    namn = f"utdrag-{tid}-{fran}-{till}-{'maskat' if maskning else 'omaskat'}"
-    os.makedirs(mal, exist_ok=True)
-    if format_ == "xlsx":
-        sokvag = os.path.join(mal, namn + ".xlsx")
-        with open(sokvag, "wb") as f:
-            f.write(_xlsx(info, arenden, handlingar, fil_rader))
-    else:
-        per_handling = {}
-        for r in fil_rader:
-            per_handling.setdefault(r["diarienummer"], []).append(
-                {k: r[k] for k in ("fil", "ursprungsnamn", "roll", "mime", "storlek", "sha256", "lage")})
-        utan_id = lambda r: {k: v for k, v in r.items() if k not in ("id", "arende_id")}  # noqa: E731
-        js = {**info, "arenden": [
-            {**utan_id(a), "handlingar": [{**utan_id(h), "filer": per_handling.get(h["diarienummer"], [])}
-                                          for h in handlingar if h["arende_id"] == a["id"]]} for a in arenden],
-            "handlingar_utan_arende": [{**utan_id(h), "filer": per_handling.get(h["diarienummer"], [])}
-                                       for h in handlingar if not h["arende_id"]]}
-        innehall = [("README.txt", _readme(info)), ("diarieforteckning.xlsx", _xlsx(info, arenden, handlingar, fil_rader)),
-                    ("arenden.csv", _csv(ARENDE_KOL, arenden)), ("handlingar.csv", _csv(HANDLING_KOL, handlingar)),
-                    ("filer.csv", _csv(FIL_KOL, fil_rader)),
-                    ("diarium.json", json.dumps(js, ensure_ascii=False, indent=1, default=str).encode("utf-8"))]
-        innehall += [(r["fil"], d) for r, d in filer if d is not None]
-        manifest = "".join(f"{hashlib.sha256(d).hexdigest()}  {n}\n" for n, d in innehall).encode("utf-8")
-        sokvag = os.path.join(mal, namn + ".zip")
-        with zipfile.ZipFile(sokvag + ".tmp", "w", zipfile.ZIP_DEFLATED) as z:
-            for n, d in innehall + [("MANIFEST.sha256", manifest)]:
-                z.writestr(f"{namn}/{n}", d)
-        os.replace(sokvag + ".tmp", sokvag)
     from .sakerhetskopia import _logga_atgard
-    _logga_atgard(db_path, "EXPORT", "utdrag", {"namn": os.path.basename(sokvag), "fran": fran, "till": till,
-                                                "maskning": bool(maskning), "format": format_, "antal": info["antal"],
-                                                "av": aktor_id})
+    logg_data = {"namn": os.path.basename(sokvag), "fran": fran, "till": till,
+                 "maskning": bool(maskning), "format": format_, "antal": info["antal"], "av": aktor_id}
+    if anledning:
+        logg_data["anledning"] = str(anledning).strip()[:500]
+    _logga_atgard(db_path, "EXPORT", "utdrag", logg_data)
     return sokvag

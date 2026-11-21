@@ -186,3 +186,55 @@ def test_veckosammanfattning_pa_mandag_utan_namn(env):
     logga_in(client, "REVISOR")
     assert client.post("/api/konto/notiser", data={"epost_vecka": "1"}, headers=cid(client)).status_code == 400
 
+
+def test_provlasning_misslyckad_tva_ganger_mejlar_sysadmin(env):
+    """Analysen 2026-11-02 (5.2): ett mejl till systemadministratören när provläsningen har misslyckats två gånger
+    i rad. Inte vid ett enstaka fel, inte till andra roller, och inte två gånger för samma fel."""
+    _, db = env
+    from diarium import epostnotis
+    from diarium.db import connect
+    c = sqlite3.connect(db)
+    with c:
+        c.execute("UPDATE anvandare SET epost = 'sam@skolan.example' WHERE roll = 'SYSADMIN'")
+        c.execute("UPDATE anvandare SET epost = 'rita@skolan.example' WHERE roll = 'ADMIN'")
+        c.execute("DELETE FROM jobb WHERE typ = 'PROVLAS'")
+    c.close()
+
+    def lagg_provlas(status, tid, fel=None):
+        c2 = sqlite3.connect(db)
+        with c2:
+            c2.execute("INSERT INTO jobb (typ, status, skapad_at, klar_at, startad_av, args, fel) "
+                       "VALUES ('PROVLAS', ?, ?, ?, 'SCHEMA', '{}', ?)", (status, tid, tid, fel))
+        c2.close()
+
+    skickat = []
+    conn = connect(db)
+    nu = datetime(2026, 11, 22, 8, 0, tzinfo=STHLM)
+
+    # Ett fel: inget mejl ännu.
+    lagg_provlas("FEL", "2026-11-15T02:30:00Z", "fil saknas")
+    assert epostnotis.provlas_larm(conn, nu, lambda *a: skickat.append(a)) == 0
+    assert not skickat
+
+    # Två fel i rad: ett mejl till SYSADMIN (och bara SYSADMIN).
+    lagg_provlas("FEL", "2026-11-22T02:30:00Z", "fil saknas")
+    assert epostnotis.provlas_larm(conn, nu, lambda *a: skickat.append(a)) == 1
+    assert len(skickat) == 1
+    till, amne, text = skickat[0]
+    assert till == "sam@skolan.example"
+    assert "provläsning" in amne.lower() and "två" in text.lower()
+    assert "/sakerhetskopia" in text or "Säkerhetskopia" in text
+
+    # Samma fel igen: inget nytt mejl.
+    assert epostnotis.provlas_larm(conn, nu, lambda *a: skickat.append(a)) == 0
+    assert len(skickat) == 1
+
+    # En lyckad provläsning återställer räknaren: ett nytt fel ger inget mejl, två nya ger nytt larm.
+    lagg_provlas("KLAR", "2026-11-29T02:30:00Z")
+    lagg_provlas("FEL", "2026-12-06T02:30:00Z", "databasen skadad")
+    assert epostnotis.provlas_larm(conn, nu, lambda *a: skickat.append(a)) == 0
+    lagg_provlas("FEL", "2026-12-13T02:30:00Z", "databasen skadad")
+    assert epostnotis.provlas_larm(conn, nu, lambda *a: skickat.append(a)) == 1
+    conn.close()
+
+

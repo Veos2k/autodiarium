@@ -113,6 +113,12 @@ def registrera_rutter(app):
             if maskning not in ("1", "0"):
                 raise HTTPException(400, "Välj med eller utan maskning.")
             args["maskning"] = maskning == "1"
+            anledning = str(form.get("anledning", "")).strip()[:500]
+            if not args["maskning"] and not anledning:
+                raise HTTPException(400, "Skriv varför utdraget görs utan maskning.",
+                                    headers={"X-Fel-Falt": "anledning"})
+            if anledning:
+                args["anledning"] = anledning
     
         # Resolve db_path like get_db() does
         db_path = db_sokvag()

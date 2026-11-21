@@ -95,8 +95,9 @@ def test_utdrag_med_och_utan_maskning(env, tmp_path):
     js = json.loads(z.read(f"{pre}/diarium.json"))
     assert js["maskning"] is True and js["antal"]["handlingar"] == len(handl)
 
-    # Utan maskning: allt som i diariet, också originalfilen.
-    namn, data = _utdrag(client, db, fran="2000-01-01", till="2100-12-31", format="paket", maskning="0")
+    # Utan maskning: allt som i diariet, också originalfilen. Kräver anledning (analysen 2026-11-02, 1.4).
+    namn, data = _utdrag(client, db, fran="2000-01-01", till="2100-12-31", format="paket", maskning="0",
+                         anledning="Överlämning till arkivmyndighet")
     z = zipfile.ZipFile(io.BytesIO(data))
     hemlig = next(h for h in _csv(z, "handlingar.csv") if h["Diarienummer"] == hemlig["Diarienummer"])
     assert hemlig["Avsändare"] == avsandare and namn.endswith("-omaskat.zip")
@@ -287,3 +288,59 @@ def test_ladda_upp_en_export(env, tmp_path):
     for roll in ("ADMIN", "BESLUTSFATTARE"):
         logga_in(client, roll)
         assert _ladda_upp(client, f"{exp}.tar.gz", targz).status_code == 403, roll
+
+
+def test_utdrag_utan_maskning_kraver_anledning_och_syns_for_revisor(env, tmp_path):
+    """Analysen 2026-11-02 (1.4): utdrag utan maskning kräver en anledning, som loggas och syns för revisorn."""
+    client, db = env
+    _redo(client, tmp_path)
+    s = BeautifulSoup(client.get("/sakerhetskopia").text, "html.parser")
+    assert s.select_one("form#utdrag input[name=anledning]") is not None
+
+    # Utan maskning utan anledning -> 400 med X-Fel-Falt: anledning.
+    r = _post(client, {"typ": "UTDRAG", "fran": "2026-01-01", "till": "2026-12-31", "format": "paket", "maskning": "0"})
+    assert r.status_code == 400 and r.headers.get("x-fel-falt") == "anledning"
+    r_tom = _post(client, {"typ": "UTDRAG", "fran": "2026-01-01", "till": "2026-12-31", "format": "paket",
+                           "maskning": "0", "anledning": "   "})
+    assert r_tom.status_code == 400 and r_tom.headers.get("x-fel-falt") == "anledning"
+
+    # Med maskning krävs ingen anledning.
+    namn_m, _ = _utdrag(client, db, fran="2026-01-01", till="2026-12-31", format="xlsx", maskning="1")
+    assert namn_m.endswith("-maskat.xlsx")
+
+    # Utan maskning med anledning -> lyckas, loggas och syns i revisorns loggexport.
+    anledning = "Systembyte efter styrelsebeslut"
+    namn_u, _ = _utdrag(client, db, fran="2026-01-01", till="2026-12-31", format="xlsx", maskning="0",
+                        anledning=anledning)
+    assert namn_u.endswith("-omaskat.xlsx")
+    efter = json.loads(rader(db, "SELECT efter FROM audit_logg WHERE kanal = 'utdrag' ORDER BY id DESC LIMIT 1"))
+    assert efter["maskning"] is False and efter["anledning"] == anledning
+
+    logga_in(client, "REVISOR")
+    exp_csv = client.get("/api/logg/export")
+    assert exp_csv.status_code == 200 and anledning in exp_csv.text
+
+
+def test_utdrag_strommar_filer_till_zip(env, tmp_path, monkeypatch):
+    """Analysen 2026-11-02 (2.3): filerna skrivs en i taget till zip-filen i stället för att läsas i minnet samtidigt."""
+    client, db = env
+    _redo(client, tmp_path)
+    from diarium import utdrag
+    # Kontrollera att originalfiler strömmas via strömhjälparen (inte utdrag._las i _filer för hela paketet).
+    strommade = []
+    orig = utdrag._stromma_fil
+    def spara_anrop(z, arkivnamn, store, sha):
+        strommade.append(arkivnamn)
+        return orig(z, arkivnamn, store, sha)
+    monkeypatch.setattr(utdrag, "_stromma_fil", spara_anrop)
+    namn, data = _utdrag(client, db, fran="2000-01-01", till="2100-12-31", format="paket", maskning="0",
+                         anledning="Kontroll av strömmat paket")
+    assert len(strommade) >= 5, "originalfilerna strömmades direkt till zip-filen"
+    z = zipfile.ZipFile(io.BytesIO(data))
+    pre = z.namelist()[0].split("/")[0]
+    manifest = z.read(f"{pre}/MANIFEST.sha256").decode().splitlines()
+    assert len(manifest) >= len(strommade) + 6
+    for rad in manifest:
+        sha, fil = rad.split("  ", 1)
+        assert hashlib.sha256(z.read(f"{pre}/{fil}")).hexdigest() == sha, fil
+

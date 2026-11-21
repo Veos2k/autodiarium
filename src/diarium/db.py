@@ -962,6 +962,18 @@ CREATE TABLE IF NOT EXISTS handling_lank (
     PRIMARY KEY (handling_id, arende_id)
 );
 
+-- Ytterligare skalningsindex (2026-11-22): förhindrar fullskanning när diariet och loggen växer.
+CREATE INDEX IF NOT EXISTS idx_audit_kanal ON audit_logg(kanal, id);
+CREATE INDEX IF NOT EXISTS idx_audit_aktor_ts ON audit_logg(aktor_typ, ts);
+CREATE INDEX IF NOT EXISTS idx_fil_harledd ON fil(harledd_fran);
+CREATE INDEX IF NOT EXISTS idx_handling_lank_arende ON handling_lank(arende_id);
+CREATE INDEX IF NOT EXISTS idx_begaran_arende ON begaran(arende_id);
+CREATE INDEX IF NOT EXISTS idx_begaran_status ON begaran(status);
+CREATE INDEX IF NOT EXISTS idx_jobb_typ_status ON jobb(typ, status, id);
+CREATE INDEX IF NOT EXISTS idx_tjanst_status ON tjanstebegaran(status);
+CREATE INDEX IF NOT EXISTS idx_handling_lopnr_text ON handling(lopnr);
+CREATE INDEX IF NOT EXISTS idx_arende_typ_status ON arende(typ, status);
+
 
 """
 

@@ -31,8 +31,9 @@ Förslagen står i ordning, det viktigaste först. Varje förslag säger vad, va
    kan vara ett val som bara EHT ser.
 3. **Maskning finns inte i demon (S).** Demon har inga maskningar alls. Därför går det inte att visa hur en maskad
    handling ser ut i utlämningen eller i det maskade utdraget. Förslag: lägg till en godkänd maskning i seeden.
-4. **Utdrag utan maskning (S).** Det loggas och bara systemadministratören kan göra det. Förslag: kräv att man skriver
-   en anledning, som vid återställning, och visa det i loggen för revisorn.
+4. **Utdrag utan maskning (S).** (Gjort 2026-11-22.) Utdrag utan maskning kräver nu en anledning
+   (`sakerhetskopia_rutter.py`, `X-Fel-Falt: anledning`), som sparas i loggen och syns för revisorn i loggexporten.
+   Test: `tests/test_utdrag.py::test_utdrag_utan_maskning_kraver_anledning_och_syns_for_revisor`.
 
 ## 2. Export, import och arkiv
 
@@ -43,8 +44,9 @@ Förslagen står i ordning, det viktigaste först. Varje förslag säger vad, va
 2. **Ladda upp en export på sidan (M).** I dag måste en export ligga i exportmappen på servern för att den ska gå att
    läsa in. Om man kan ladda upp den på sidan blir en flytt till en ny server lättare. Den ska ha samma kontroll
    (kontrollsummor och loggkedja) och en kopia först.
-3. **Stora utdrag (M).** Utdraget byggs i minnet innan zip-filen skrivs. Det går bra för en skola, men ett helt
-   läsår med många skannade handlingar kan bli flera hundra MB. Förslag: skriv filerna direkt till zip-filen, en i taget.
+3. **Stora utdrag (M).** (Gjort 2026-11-22.) `utdrag.skapa` strömmar nu originalfilerna direkt från filförrådet till
+   zip-filen i 1 MB-block med löpande SHA-256 (`_stromma_fil`), så minnesåtgången förblir låg även vid stora utdrag.
+   Test: `tests/test_utdrag.py::test_utdrag_strommar_filer_till_zip`.
 4. **Utdrag i schemat (S).** Ett maskat utdrag en gång per termin kan göras av schemat, som kopian.
 
 ## 3. Prestanda
@@ -54,8 +56,9 @@ Förslagen står i ordning, det viktigaste först. Varje förslag säger vad, va
    Sänk också timeouten för enkla frågor.
 2. **`/sok` gör en fråga per rad (S).** Detta står också kvar. Det märks inte med demodata (67 ms), men det växer
    med diariet. Förslag: hämta ärendenummer, filer och brickor i en fråga per sida.
-3. **`/sakerhetskopia` går igenom alla filer (S).** Storleken på exporterna räknas genom att gå igenom varje fil vid
-   varje sidvisning. Förslag: spara storleken när exporten är klar.
+3. **`/sakerhetskopia` går igenom alla filer (S).** (Gjort 2026-11-22.) Mappstorlekar för kopior, exporter och
+   arkivpaket sparas när jobbet avslutas (`installning.paket_storlekar` + minnescache nycklad på sökväg och mtime) så
+   att `os.walk` inte körs vid sidvisning. Test: `tests/test_backup_jobb.py::test_storlek_cachas_utan_ny_os_walk`.
 
 ## 4. Kod och underhåll
 
@@ -72,8 +75,9 @@ Förslagen står i ordning, det viktigaste först. Varje förslag säger vad, va
 
 1. **En hälsokontroll (S).** Det finns ingen sida som säger om tjänsten, databasen, jobben och AI-modellen fungerar.
    Förslag: `/halsa` (utan inloggning, bara "ok" eller "fel" per del), för kommunens övervakning.
-2. **Påminnelse när provläsningen är för gammal (S).** Läget visar det redan på sidan. Ett mejl till
-   systemadministratören när veckans provläsning har misslyckats två gånger gör att ingen behöver titta.
+2. **Påminnelse när provläsningen är för gammal (S).** (Gjort 2026-11-22.) `epostnotis.provlas_larm` mejlar aktiva
+   systemadministratörer en gång när `PROVLAS`-jobben misslyckats två gånger i rad; en lyckad provläsning återställer.
+   Test: `tests/test_epostnotis.py::test_provlasning_misslyckad_tva_ganger_mejlar_sysadmin`.
 3. **Sammanfattning i mejl (M).** (Gjort 2026-11-21.) Frivilligt veckomejl på måndag morgon från kl. 7.30
    (`epostnotis.vecka`, kolumner `epost_vecka`/`epost_vecka_at` på `anvandare`, val under Mitt konto), med bara antal
    och länkar (inga namn eller rubriker). Test: `tests/test_epostnotis.py::test_veckosammanfattning_pa_mandag_utan_namn`.

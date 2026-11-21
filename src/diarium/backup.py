@@ -274,7 +274,77 @@ def testa_molnet(fjarr):
     return {"ok": False, "text": text[-500:] if text else "Molntjänsten svarade inte."}
 
 
-# Listning av kopior och exporter
+# Listning av kopior och exporter (med cachad mappstorlek: analysen 2026-11-02, 3.3)
+_STORLEK_CACHE = {}  # (realpath, mtime_ns) -> bytes
+
+
+def _berakna_mapp_storlek(p):
+    storlek = 0
+    for rot, _, filer in os.walk(p):
+        for f in filer:
+            fp = os.path.join(rot, f)
+            try:
+                storlek += os.path.getsize(fp)
+            except OSError:
+                pass
+    return storlek
+
+
+def _ladda_sparade_storlekar(conn):
+    try:
+        rad = conn.execute("SELECT varde FROM installning WHERE nyckel = 'paket_storlekar'").fetchone()
+        data = json.loads(rad[0]) if rad and rad[0] else {}
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _spara_mapp_storlek(conn_eller_db, p):
+    """Beräkna och spara storleken för en färdig kopia/export/earkiv-mapp i installning.paket_storlekar."""
+    if not p or not os.path.isdir(p):
+        return 0
+    try:
+        nyckel = os.path.realpath(p)
+        mtime = os.stat(p).st_mtime_ns
+    except OSError:
+        return 0
+    storlek = _berakna_mapp_storlek(p)
+    _STORLEK_CACHE[(nyckel, mtime)] = storlek
+    stang = isinstance(conn_eller_db, str)
+    if stang:
+        from .db import connect
+        conn = connect(conn_eller_db)
+    else:
+        conn = conn_eller_db
+    try:
+        sparade = _ladda_sparade_storlekar(conn)
+        sparade[nyckel] = [mtime, storlek]
+        # Rensa poster som inte längre finns kvar på disk.
+        sparade = {k: v for k, v in sparade.items() if os.path.exists(k)}
+        with conn:
+            conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('paket_storlekar', ?)",
+                         (json.dumps(sparade, ensure_ascii=False),))
+    finally:
+        if stang:
+            conn.close()
+    return storlek
+
+
+def _mapp_storlek(p, sparade):
+    try:
+        nyckel = os.path.realpath(p)
+        mtime = os.stat(p).st_mtime_ns
+    except OSError:
+        return 0
+    if (nyckel, mtime) in _STORLEK_CACHE:
+        return _STORLEK_CACHE[(nyckel, mtime)]
+    post = sparade.get(nyckel)
+    if isinstance(post, list) and len(post) == 2 and post[0] == mtime and isinstance(post[1], int):
+        _STORLEK_CACHE[(nyckel, mtime)] = post[1]
+        return post[1]
+    storlek = _berakna_mapp_storlek(p)
+    _STORLEK_CACHE[(nyckel, mtime)] = storlek
+    return storlek
 
 
 def kopior(conn):
@@ -282,6 +352,7 @@ def kopior(conn):
     mapp = varde(conn, "backup_mapp")
     if not mapp or not os.path.exists(mapp):
         return []
+    sparade = _ladda_sparade_storlekar(conn)
     resultat = []
     try:
         entiteter = os.listdir(mapp)
@@ -300,14 +371,7 @@ def kopior(conn):
         iso = tid.strftime("%Y-%m-%dT%H:%M:%SZ")
         if os.path.isdir(p):
             # Mapp: kopia
-            storlek = 0
-            for rot, _, filer in os.walk(p):
-                for f in filer:
-                    fp = os.path.join(rot, f)
-                    try:
-                        storlek += os.path.getsize(fp)
-                    except OSError:
-                        pass
+            storlek = _mapp_storlek(p, sparade)
             ok = None
             kontollfil = os.path.join(p, "KONTROLL.json")
             if os.path.exists(kontollfil):
@@ -336,6 +400,7 @@ def exporter(conn):
     mapp = export_mapp(conn)
     if not mapp or not os.path.exists(mapp):
         return []
+    sparade = _ladda_sparade_storlekar(conn)
     resultat = []
     try:
         entiteter = os.listdir(mapp)
@@ -350,14 +415,7 @@ def exporter(conn):
             except OSError:
                 mtime = 0
             tid = datetime.fromtimestamp(mtime, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-            storlek = 0
-            for rot, _, filer in os.walk(p):
-                for f in filer:
-                    fp = os.path.join(rot, f)
-                    try:
-                        storlek += os.path.getsize(fp)
-                    except OSError:
-                        pass
+            storlek = _mapp_storlek(p, sparade)
             resultat.append({"namn": namn, "sokvag": p, "typ": typ, "tid": tid,
                             "storlek": storlek, "ok": None})
         elif namn.startswith("export-") and namn.endswith(".tar.gz.gpg") and os.path.isfile(p):
@@ -390,14 +448,7 @@ def exporter(conn):
             except OSError:
                 mtime = 0
             tid = datetime.fromtimestamp(mtime, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-            storlek = 0
-            for rot, _, filer in os.walk(p):
-                for f in filer:
-                    fp = os.path.join(rot, f)
-                    try:
-                        storlek += os.path.getsize(fp)
-                    except OSError:
-                        pass
+            storlek = _mapp_storlek(p, sparade)
             resultat.append({"namn": namn, "sokvag": p, "typ": typ, "tid": tid,
                             "storlek": storlek, "ok": None})
     resultat.sort(key=lambda k: k["tid"], reverse=True)
@@ -609,6 +660,7 @@ def _jobb_kopia(db_path, store, jobb_id, args):
     kopia, res = sakerhetskopia.ta_kopia(db_path, store, mapp)
     if not res["ok"]:
         raise OSError(f"Kopian blev inte hel: {'; '.join(res['fel'][:3])}")
+    _spara_mapp_storlek(db_path, kopia)
     resultat = {"kopia": os.path.basename(kopia), "ok": res["ok"], "antal_filer": res["antal_filer"]}
 
     if skicka == "1" and fjarr and mottagare:
@@ -677,6 +729,8 @@ def _jobb_export(db_path, store, jobb_id, args):
     path = export.exportera(db_path, store, exp_mapp,
                             krypterad=bool(args.get("krypterad", True)),
                             mottagare=mottagare or None)
+    if os.path.isdir(path):
+        _spara_mapp_storlek(db_path, path)
     resultat = {"sokvag": path, "namn": os.path.basename(path)}
     _klar(db_path, jobb_id, resultat)
 
@@ -695,6 +749,8 @@ def _jobb_earkiv(db_path, store, jobb_id, args):
     _steg(db_path, jobb_id, "Bygger arkivpaketet")
     path = earkiv.skapa_sip(db_path, store, exp_mapp, ar=args.get("ar"), pdfa=args.get("pdfa", True),
                            fran=args.get("fran"), till=args.get("till"))
+    if os.path.isdir(path):
+        _spara_mapp_storlek(db_path, path)
     _steg(db_path, jobb_id, "Kontrollerar paketet med de officiella verktygen")
     officiell = earkiv.officiell_validering(path)
     resultat = {"sokvag": path, "namn": os.path.basename(path), "officiell": officiell}
@@ -714,7 +770,7 @@ def _jobb_utdrag(db_path, store, jobb_id, args, startad_av):
         conn.close()
     _steg(db_path, jobb_id, "Gör utdraget" + (" och maskar" if args.get("maskning", True) else ""))
     path = utdrag.skapa(db_path, store, exp_mapp, args["fran"], args["till"], maskning=args.get("maskning", True),
-                        format_=args.get("format", "paket"), aktor_id=startad_av)
+                        format_=args.get("format", "paket"), aktor_id=startad_av, anledning=args.get("anledning"))
     _klar(db_path, jobb_id, {"sokvag": path, "namn": os.path.basename(path)})
 
 
@@ -978,6 +1034,7 @@ def ta_emot_export(conn, filnamn, kalla, aktor_id):
             if os.path.exists(mal):
                 raise ValueError("Det finns redan en export med det namnet.")
             os.rename(os.path.join(tmp, namn), mal)
+            _spara_mapp_storlek(conn, mal)
     else:
         raise ValueError("Välj en export: filen export-….tar.gz från Ladda ner, en zip-fil med mappen export-…, "
                          "eller en krypterad export-….tar.gz.gpg.")

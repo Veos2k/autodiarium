@@ -125,6 +125,11 @@
 <label><input type="radio" name="maskning" value="1" checked> Med maskning: som det offentliga diariet. Sekretess döljs, och filer med sekretess följer bara med när en maskning är godkänd.</label>
 <label><input type="radio" name="maskning" value="0"> Utan maskning: allt följer med, också sekretess och personuppgifter.</label>
 </fieldset>
+<div class="form-row">
+<label for="utdrag-anledning">Anledning (krävs utan maskning)</label>
+<input type="text" id="utdrag-anledning" name="anledning" maxlength="500" autocomplete="off" placeholder="Till exempel: arkivleverans eller systembyte">
+<small>Sparas i loggen och syns för revisorn. Skriv inga personnamn.</small>
+</div>
 <button type="submit" class="sekundar"{% if jobbar_pa or utan_mapp %} disabled{% endif %}>Gör ett utdrag</button>
 <small>Handlingarna med datum i perioden och deras ärenden. Excel och CSV går att läsa in i de flesta diarie- och ärendesystem; JSON har ärendena med sina handlingar och filer.</small>
 </fieldset>

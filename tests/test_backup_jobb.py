@@ -198,6 +198,36 @@ def test_oversikten(env, tmp_path):
     c.close()
 
 
+def test_storlek_cachas_utan_ny_os_walk(env, tmp_path, monkeypatch):
+    """Analysen 2026-11-02 (3.3): storleken på kopior, exporter och arkivpaket sparas när jobbet är klart, så att
+    /sakerhetskopia inte går igenom alla filer vid varje sidvisning."""
+    _, db = env
+    from diarium import backup
+    _mapp(db, tmp_path, backup_skicka="0")
+    assert _kor(db, "KOPIA")["status"] == "KLAR"
+    assert _kor(db, "EXPORT", {"krypterad": False})["status"] == "KLAR"
+    assert _kor(db, "EARKIV", {"ar": None, "pdfa": False})["status"] == "KLAR"
+
+    c = _conn(db)
+    kopior_fore = backup.kopior(c)
+    exp_fore = backup.exporter(c)
+    assert len(kopior_fore) == 1 and kopior_fore[0]["storlek"] > 0
+    assert len(exp_fore) == 2 and all(e["storlek"] > 0 for e in exp_fore)
+
+    # Töm minnescachen (som efter en omstart): storleken ska fortfarande komma ur databasen utan os.walk.
+    backup._STORLEK_CACHE.clear()
+    def forbjuden_walk(*a, **kw):
+        raise AssertionError("os.walk ska inte anropas för redan sparade paketstorlekar")
+    monkeypatch.setattr(backup.os, "walk", forbjuden_walk)
+
+    kopior_efter = backup.kopior(c)
+    exp_efter = backup.exporter(c)
+    c.close()
+    assert kopior_efter[0]["storlek"] == kopior_fore[0]["storlek"]
+    assert {e["namn"]: e["storlek"] for e in exp_efter} == {e["namn"]: e["storlek"] for e in exp_fore}
+
+
+
 def test_aterstall_diariet_fran_en_kopia(env, tmp_path):
     """Återställning från webbsidan: först tas en ny kopia av diariet som det är nu (så att det går att ångra),
     sedan läses den valda kopian in i det levande diariet. Loggkedjan är hel efteråt."""

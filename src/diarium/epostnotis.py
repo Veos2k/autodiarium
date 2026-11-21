@@ -242,6 +242,45 @@ def vecka(conn, nu, skicka):
     return n
 
 
+def provlas_larm(conn, nu, skicka):
+    """Analysen 2026-11-02 (5.2): mejla systemadministratören när provläsningen har misslyckats två gånger i rad.
+    Skickar bara en gång för samma misslyckade körning; en lyckad provläsning återställer."""
+    rader = conn.execute(
+        "SELECT id, status FROM jobb WHERE typ = 'PROVLAS' AND status IN ('KLAR', 'FEL') ORDER BY id DESC LIMIT 2"
+    ).fetchall()
+    if len(rader) < 2 or not all(r["status"] == "FEL" for r in rader):
+        return 0
+    senaste_id = str(rader[0]["id"])
+    redan = conn.execute("SELECT varde FROM installning WHERE nyckel = 'provlas_larm_jobb_id'").fetchone()
+    if redan and redan[0] == senaste_id:
+        return 0
+    from . import assistent, epost
+    bas = (epost.publik_url() or "").rstrip("/")
+    lank = f"{bas}/sakerhetskopia" if bas else "/sakerhetskopia"
+    mottagare = conn.execute(
+        "SELECT id, epost FROM anvandare WHERE aktiv = 1 AND roll = 'SYSADMIN' AND epost IS NOT NULL AND epost != ''"
+    ).fetchall()
+    if not mottagare:
+        return 0
+    text = assistent.signera(
+        "Hej!\n\nProvläsningen av säkerhetskopian har misslyckats två gånger i rad.\n\n"
+        f"Logga in som systemadministratör och kontrollera säkerhetskopian: {lank}\n\n"
+        "Av hänsyn till sekretessen står inga detaljer ur diariet i mejlet.", conn)
+    n = 0
+    for m in mottagare:
+        try:
+            skicka(m["epost"], "Varning: provläsningen av säkerhetskopian har misslyckats två gånger", text)
+        except Exception as e:  # noqa: BLE001
+            print(f"epostnotis: {type(e).__name__}", file=sys.stderr)
+            continue
+        n += 1
+    if n:
+        with conn:
+            conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('provlas_larm_jobb_id', ?)",
+                         (senaste_id,))
+    return n
+
+
 def schema_tick(db_path):
     from .db import connect
     from . import epost
@@ -256,7 +295,7 @@ def schema_tick(db_path):
         from . import assistent
         avs = assistent.avsandare(conn)  # mejlen kommer från AI-assistenten (E8)
         skicka = partial(epost.skicka, avsandare=avs)
-        n = paminn(conn, nu, skicka) + vecka(conn, nu, skicka)
+        n = paminn(conn, nu, skicka) + vecka(conn, nu, skicka) + provlas_larm(conn, nu, skicka)
         if _senast_nya[0] is None or time.monotonic() - _senast_nya[0] >= INTERVALL:
             _senast_nya[0] = time.monotonic()
             n += nya(conn, nu, skicka)
