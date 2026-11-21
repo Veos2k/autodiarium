@@ -1,0 +1,279 @@
+"""Klagomål till huvudmannen — API-rutter (/api/klagomal/...). Logiken finns i klagomal.py.
+Flyttat ur api.py 2026-11-22 som ett steg i att dela upp de stora modulerna efter område (analysen 2026-11-02, 4.1)."""
+import json
+import sys
+
+from fastapi import HTTPException, Request
+from fastapi.responses import Response
+
+
+def klagomal_tvatta(arende_id):
+    """Tvätta klagomålets text för huvudmannen, efter svaret (klagomal.anonymisera, användaren 2026-11-12). Utan AI-svar
+    görs det senare: nästa ändring, nästa gång huvudmannen öppnar sidan, eller agentens slinga."""
+    from starlette.background import BackgroundTask
+    from .api import get_db
+
+    async def kor():
+        from . import klagomal
+        conn = get_db()
+        try:
+            await klagomal.anonymisera(conn, arende_id)
+        except Exception as e:  # noqa: BLE001 – kontrollen görs om senare; svaret till användaren är redan skickat
+            print(f"klagomal: tvätten för ärende {arende_id} gick inte: {type(e).__name__}: {e}", file=sys.stderr)
+        finally:
+            conn.close()
+    return BackgroundTask(kor)
+
+
+def registrera_rutter(app):
+    from .api import get_db, get_store, kvitto, require_role
+
+    def _klagomal_roll(request, *roller):
+        return require_role(request, *roller)
+
+    def _klagomal_jour(conn, arende_id):
+        """Klagomålet, eller 404. 409 när ärendet är avslutat: då ändras ingenting i klagomålet (granskningen 2026-11-11)."""
+        from . import klagomal
+        if not klagomal.finns(conn, arende_id):
+            raise HTTPException(404, "Klagomålet finns inte.")
+        if conn.execute("SELECT status FROM arende WHERE id = ?", (arende_id,)).fetchone()["status"] == "AVSLUTAD":
+            raise HTTPException(409, "Ärendet är avslutat. Öppna det igen för att ändra något i klagomålet.")
+        return klagomal.hamta(conn, arende_id)
+
+    def _klagomal_fel(e, saknas="Klagomålet finns inte."):
+        """Felen från klagomal.py som svar: fel läge 409, okänt 404, fel i ett fält 400 med fältet utpekat."""
+        from . import klagomal
+        if isinstance(e, klagomal.Last):
+            return HTTPException(409, str(e))
+        if isinstance(e, LookupError):
+            return HTTPException(404, saknas)
+        return HTTPException(400, str(e), headers={"X-Fel-Falt": e.falt} if isinstance(e, klagomal.Fel) else None)
+
+    def _klagomal_svar(text, arende_id=None, **data):
+        return Response(content=json.dumps({"ok": True, **data}), media_type="application/json",
+                        headers=kvitto(text, **{"HX-Refresh": "true"}),
+                        background=klagomal_tvatta(arende_id) if arende_id else None)
+
+    @app.post("/api/klagomal/{arende_id}/falt")
+    async def klagomal_falt(request: Request, arende_id: int):
+        """Uppgifterna om klagomålet: vad det gäller, enhet, årskurs, kanal, kontakt och när det kom in (bara registratorn
+        och rektorn, D4). Styrelsens fält (vem som bereder, och när yttrandet ska vara inne) sparar inte rektorn."""
+        from . import klagomal
+        user = _klagomal_roll(request, *klagomal.ALLA)
+        form = await request.form()
+        if any(f in form for f in klagomal.STYRELSENS_FALT):
+            _klagomal_roll(request, *klagomal.STYRELSE)
+        if "inkom_at" in form and user["roll"] not in klagomal.REKTOR:
+            # D4 (användaren 2026-11-15): datumet sätter registratorn, som datumet på en handling. Inte styrelsen.
+            raise HTTPException(403, "Datumet när klagomålet kom in sätter registratorn.")
+        if user["roll"] == "HUVUDMAN" and any(f in form for f in ("vad", "enhet", "arskurs", "kanal", "kontakt")):
+            # Huvudmannen ser skolans text tvättad, och ska inte kunna spara den tvättade texten över originalet
+            # (användaren 2026-11-12). Skolan för in uppgifterna om klagomålet.
+            raise HTTPException(403, "Uppgifterna om klagomålet för rektorn eller registratorn in.")
+        conn = get_db()
+        try:
+            _klagomal_jour(conn, arende_id)
+            falt = {k: str(form.get(k, "")).strip()[:200] for k in ("vad", "enhet", "arskurs", "kanal", "kontakt")
+                    if k in form}
+            if "yttrande_senast" in form:
+                falt["yttrande_senast"] = str(form.get("yttrande_senast", "")).strip()
+            if "inkom_at" in form:
+                ny = str(form.get("inkom_at", "")).strip()
+                # Formuläret skickar alltid datumet: bara ett ändrat datum räknas som satt för hand.
+                if ny != (klagomal.hamta(conn, arende_id)["inkom_at"] or "")[:10]:
+                    falt["inkom_at"] = ny
+            if "beredare_id" in form:
+                val = str(form.get("beredare_id", "")).strip()
+                if val and not val.isdecimal():
+                    raise HTTPException(400, "Välj en person i listan.", headers={"X-Fel-Falt": "beredare_id"})
+                falt["beredare_id"] = int(val) if val else None
+            try:
+                klagomal.uppdatera(conn, arende_id, aktor=("ANVANDARE", str(user["id"])), **falt)
+            except (ValueError, LookupError) as e:
+                raise _klagomal_fel(e)
+            return _klagomal_svar("Klart. Uppgifterna är sparade.", arende_id)
+        finally:
+            conn.close()
+
+    @app.post("/api/klagomal/{arende_id}/steg")
+    async def klagomal_steg(request: Request, arende_id: int):
+        """Ett steg i klagomålsprocessen: kvittot, jävet, yttrandet, underlaget, beslutet, beskedet eller åtgärden."""
+        from . import klagomal
+        user = _klagomal_roll(request, *klagomal.ALLA)
+        form = await request.form()
+        steg = str(form.get("steg", "")).strip()
+        if steg in klagomal.STYRELSENS_STEG:
+            _klagomal_roll(request, *klagomal.STYRELSE)
+        if steg == "yttrande" and str(form.get("yttrande_text", "")).strip():
+            _klagomal_roll(request, *klagomal.REKTOR)  # styrelsen skriver inte rektorns yttrande (K1, R8)
+        if steg == "atgardad":
+            _klagomal_roll(request, *klagomal.ATERRAPPORTERAR)  # rektorn eller registratorn, aldrig styrelsen (KR2)
+        aktor = ("ANVANDARE", str(user["id"]))
+        conn = get_db()
+        try:
+            _klagomal_jour(conn, arende_id)
+            try:
+                if steg == "kvittera":
+                    klagomal.kvittera(conn, arende_id, aktor=aktor)
+                    svar = "Klart. Klaganden har fått ett kvitto."
+                elif steg == "jav_kontrollera":
+                    klagomal.jav_kontrollera(conn, arende_id, aktor=aktor)
+                    svar = "Klart. Jävet är kontrollerat."
+                elif steg == "begar_yttrande":
+                    klagomal.begar_yttrande(conn, arende_id, senast=str(form.get("yttrande_senast", "")), aktor=aktor)
+                    svar = "Klart. Yttrandet är begärt från rektor."
+                elif steg == "yttrande":
+                    klagomal.yttrande_inkommet(conn, arende_id, aktor=aktor, text=str(form.get("yttrande_text", "")))
+                    svar = "Klart. Rektors yttrande är registrerat som inkommet."
+                elif steg == "underlag":
+                    # Underlaget byggs av den tvättade texten: kontrollera först det som väntar (användaren 2026-11-12).
+                    await klagomal.anonymisera(conn, arende_id)
+                    klagomal.skapa_underlag(conn, get_store(), arende_id, user)
+                    svar = "Klart. Underlaget till styrelsen är sparat som handling i ärendet."
+                elif steg == "beslut":
+                    klagomal.beslut(conn, arende_id, str(form.get("beslut_typ", "")).strip(),
+                                    str(form.get("beslut_motivering", "")), aktor=aktor,
+                                    beslutsform=str(form.get("beslutsform", "")), protokoll=str(form.get("protokoll", "")),
+                                    senast=str(form.get("atgard_senast", "")))
+                    svar = "Klart. Beslutet är sparat."
+                elif steg == "aterkoppling":
+                    klagomal.aterkoppla(conn, arende_id, aktor=aktor)
+                    klagomal.beslut_handling(conn, get_store(), arende_id, user)  # beslutet är expedierat (TF 2:10, HA6)
+                    svar = "Klart. Klaganden har fått det skriftliga beskedet. Styrelsens beslut är sparat som handling."
+                elif steg == "atgardad":
+                    klagomal.atgardad(conn, arende_id, aktor=aktor, text=str(form.get("atgard_text", "")))
+                    svar = "Klart. Åtgärden är återrapporterad. Styrelsen bedömer den."
+                elif steg == "atgard_bedomd":
+                    bed = str(form.get("bedomning", ""))
+                    klagomal.atgard_bedomd(conn, arende_id, aktor=aktor, bedomning=bed,
+                                           kommentar=str(form.get("atgard_kommentar", "")))
+                    svar = ("Klart. Styrelsen har bedömt att bristen är åtgärdad." if bed == "RACKER" else
+                            "Klart. Rektorn får steget tillbaka med det du skrev, och återrapporterar igen.")
+                elif steg == "avsluta":
+                    klagomal.avsluta(conn, arende_id, aktor=aktor)
+                    svar = "Klart. Klagomålet är avslutat."
+                else:
+                    raise HTTPException(400, "Okänt steg.")
+            except (ValueError, LookupError) as e:
+                raise _klagomal_fel(e)
+            return _klagomal_svar(svar, arende_id)
+        finally:
+            conn.close()
+
+    @app.post("/api/klagomal/{arende_id}/fraga")
+    async def klagomal_fraga(request: Request, arende_id: int):
+        """En fråga från styrelsen till rektor, numrerad a, b, c ..."""
+        from . import klagomal
+        user = _klagomal_roll(request, *klagomal.STYRELSE)
+        form = await request.form()
+        conn = get_db()
+        try:
+            _klagomal_jour(conn, arende_id)
+            try:
+                nr = klagomal.fraga_lagg_till(conn, arende_id, str(form.get("text", "")), aktor=("ANVANDARE", str(user["id"])))
+            except (ValueError, LookupError) as e:
+                raise _klagomal_fel(e)
+            return _klagomal_svar(f"Klart. Fråga {nr} är tillagd.", arende_id, nr=nr)
+        finally:
+            conn.close()
+
+    @app.post("/api/klagomal/{arende_id}/fraga/{fraga_id}/svar")
+    async def klagomal_fraga_svar(request: Request, arende_id: int, fraga_id: int):
+        """Rektors svar på en fråga. Styrelsen skriver inte rektorns svar."""
+        from . import klagomal
+        user = _klagomal_roll(request, *klagomal.REKTOR)
+        form = await request.form()
+        conn = get_db()
+        try:
+            _klagomal_jour(conn, arende_id)
+            try:
+                klagomal.fraga_svara(conn, arende_id, fraga_id, str(form.get("svar", ""))[:2000],
+                                     aktor=("ANVANDARE", str(user["id"])))
+            except (ValueError, LookupError) as e:
+                raise _klagomal_fel(e, "Frågan finns inte.")
+            return _klagomal_svar("Klart. Svaret är sparat.", arende_id)
+        finally:
+            conn.close()
+
+    @app.post("/api/klagomal/{arende_id}/fraga/{fraga_id}/ta-bort")
+    async def klagomal_fraga_ta_bort(request: Request, arende_id: int, fraga_id: int):
+        """Ta bort en fråga. Frågorna är styrelsens."""
+        from . import klagomal
+        user = _klagomal_roll(request, *klagomal.STYRELSE)
+        conn = get_db()
+        try:
+            _klagomal_jour(conn, arende_id)
+            try:
+                klagomal.fraga_ta_bort(conn, arende_id, fraga_id, aktor=("ANVANDARE", str(user["id"])))
+            except (ValueError, LookupError) as e:
+                raise _klagomal_fel(e, "Frågan finns inte.")
+            return _klagomal_svar("Klart. Frågan är borttagen.", arende_id)
+        finally:
+            conn.close()
+
+    @app.post("/api/klagomal/{arende_id}/jav")
+    async def klagomal_jav(request: Request, arende_id: int):
+        """En ledamot som inte deltar i beredning eller beslut, och varför."""
+        from . import klagomal
+        user = _klagomal_roll(request, *klagomal.STYRELSE)
+        form = await request.form()
+        conn = get_db()
+        try:
+            _klagomal_jour(conn, arende_id)
+            try:
+                klagomal.jav_lagg_till(conn, arende_id, str(form.get("namn", "")), str(form.get("skal", "")),
+                                       aktor=("ANVANDARE", str(user["id"])))
+            except (ValueError, LookupError) as e:
+                raise _klagomal_fel(e)
+            return _klagomal_svar("Klart. Jävet är antecknat.", arende_id)
+        finally:
+            conn.close()
+
+    @app.post("/api/klagomal/{arende_id}/jav/{index}/ta-bort")
+    async def klagomal_jav_ta_bort(request: Request, arende_id: int, index: int):
+        from . import klagomal
+        user = _klagomal_roll(request, *klagomal.STYRELSE)
+        conn = get_db()
+        try:
+            _klagomal_jour(conn, arende_id)
+            try:
+                klagomal.jav_ta_bort(conn, arende_id, index, aktor=("ANVANDARE", str(user["id"])))
+            except (ValueError, LookupError) as e:
+                raise _klagomal_fel(e, "Posten finns inte.")
+            return _klagomal_svar("Klart. Posten är borttagen.", arende_id)
+        finally:
+            conn.close()
+
+    @app.post("/api/klagomal/{arende_id}/handelse")
+    async def klagomal_handelse(request: Request, arende_id: int):
+        """En rad i kronologin: vad som hände och när, utöver handlingarna i ärendet."""
+        from . import klagomal
+        user = _klagomal_roll(request, *klagomal.ALLA)
+        form = await request.form()
+        conn = get_db()
+        try:
+            _klagomal_jour(conn, arende_id)
+            try:
+                klagomal.handelse(conn, arende_id, str(form.get("datum", "")), str(form.get("text", "")),
+                                  aktor=("ANVANDARE", str(user["id"])))
+            except (ValueError, LookupError) as e:
+                raise _klagomal_fel(e)
+            return _klagomal_svar("Klart. Händelsen är tillagd i kronologin.", arende_id)
+        finally:
+            conn.close()
+
+    @app.post("/api/klagomal/{arende_id}/handelse/{handelse_id}/ta-bort")
+    async def klagomal_handelse_ta_bort(request: Request, arende_id: int, handelse_id: int):
+        """Ta bort en rad som skrevs fel i kronologin."""
+        from . import klagomal
+        user = _klagomal_roll(request, *klagomal.ALLA)
+        conn = get_db()
+        try:
+            _klagomal_jour(conn, arende_id)
+            try:
+                klagomal.handelse_ta_bort(conn, arende_id, handelse_id, aktor=("ANVANDARE", str(user["id"])))
+            except (ValueError, LookupError) as e:
+                raise _klagomal_fel(e, "Händelsen finns inte.")
+            return _klagomal_svar("Klart. Raden är borttagen ur kronologin.", arende_id)
+        finally:
+            conn.close()

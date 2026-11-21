@@ -86,8 +86,9 @@ def test_agenten_ordnar_hela_inkorgen(mcp_server):
 def test_en_enda_vantande_begaran_far_forslag(mcp_server):
     """En lista med ett element kommer som ett block. Agenten ska ändå se begäran."""
     db = mcp_server
+    import httpx
     from mcp import ClientSession
-    from mcp.client.streamable_http import streamablehttp_client
+    from mcp.client.streamable_http import streamable_http_client
     from diarium.agent import begaran_forslag_once, mcp_call_tool
     c = sqlite3.connect(db)
     c.row_factory = sqlite3.Row
@@ -99,13 +100,13 @@ def test_en_enda_vantande_begaran_far_forslag(mcp_server):
         return {"sokord": ["zzzz-finns-inte"]}
 
     async def kor():
-        async with streamablehttp_client(os.environ["MCP_SERVER_URL"],
-                                         headers={"Authorization": "Bearer demo-mcp-token"}) as (r, w, _):
-            async with ClientSession(r, w) as s:
-                await s.initialize()
-                ct = mcp_call_tool(s)
-                assert isinstance(await ct("begaran_vantande", {}), dict), "ett element kommer som ett block"
-                await begaran_forslag_once(ct, fake_llm)
+        async with httpx.AsyncClient(headers={"Authorization": "Bearer demo-mcp-token"}) as hc:
+            async with streamable_http_client(os.environ["MCP_SERVER_URL"], http_client=hc) as (r, w, _):
+                async with ClientSession(r, w) as s:
+                    await s.initialize()
+                    ct = mcp_call_tool(s)
+                    assert isinstance(await ct("begaran_vantande", {}), dict), "ett element kommer som ett block"
+                    await begaran_forslag_once(ct, fake_llm)
 
     asyncio.run(kor())
     assert c.execute("SELECT ai_forslag_at FROM begaran WHERE id = 1").fetchone()[0] is not None
@@ -115,8 +116,9 @@ def test_ai_laser_hur_personen_vill_fa_handlingarna(mcp_server):
     """Beslut av användaren 2026-09-26: AI:n läser i brevet hur personen vill få handlingarna.
     En människas val går före."""
     db = mcp_server
+    import httpx
     from mcp import ClientSession
-    from mcp.client.streamable_http import streamablehttp_client
+    from mcp.client.streamable_http import streamable_http_client
     from diarium.agent import begaran_forslag_once, mcp_call_tool
     from diarium.service import begaran_uppgifter
     c = sqlite3.connect(db)
@@ -130,11 +132,11 @@ def test_ai_laser_hur_personen_vill_fa_handlingarna(mcp_server):
         return {"sokord": ["zzzz-finns-inte"], "onskad_form": "PAPPER"}
 
     async def kor():
-        async with streamablehttp_client(os.environ["MCP_SERVER_URL"],
-                                         headers={"Authorization": "Bearer demo-mcp-token"}) as (r, w, _):
-            async with ClientSession(r, w) as s:
-                await s.initialize()
-                await begaran_forslag_once(mcp_call_tool(s), fake_llm)
+        async with httpx.AsyncClient(headers={"Authorization": "Bearer demo-mcp-token"}) as hc:
+            async with streamable_http_client(os.environ["MCP_SERVER_URL"], http_client=hc) as (r, w, _):
+                async with ClientSession(r, w) as s:
+                    await s.initialize()
+                    await begaran_forslag_once(mcp_call_tool(s), fake_llm)
 
     asyncio.run(kor())
     assert c.execute("SELECT onskad_form FROM begaran WHERE id = 1").fetchone()[0] == "PAPPER"
@@ -146,8 +148,9 @@ def test_ai_laser_vem_som_begar(mcp_server):
     """Fel i demon 2026-10-16: begäran 4 fick bara e-postadressen som sökande, fast mejlet var undertecknat Karin Lund.
     AI:n läser namnet ur texten. Har en människa redan skrivit ett namn, gäller det."""
     db = mcp_server
+    import httpx
     from mcp import ClientSession
-    from mcp.client.streamable_http import streamablehttp_client
+    from mcp.client.streamable_http import streamable_http_client
     from diarium.agent import begaran_forslag_once, mcp_call_tool
     from diarium.service import begaran_uppgifter
     c = sqlite3.connect(db)
@@ -163,11 +166,11 @@ def test_ai_laser_vem_som_begar(mcp_server):
         return {"sokord": ["zzzz-finns-inte"], "onskad_form": "", "sokande": "Karin Lund"}
 
     async def kor():
-        async with streamablehttp_client(os.environ["MCP_SERVER_URL"],
-                                         headers={"Authorization": "Bearer demo-mcp-token"}) as (r, w, _):
-            async with ClientSession(r, w) as s:
-                await s.initialize()
-                await begaran_forslag_once(mcp_call_tool(s), fake_llm)
+        async with httpx.AsyncClient(headers={"Authorization": "Bearer demo-mcp-token"}) as hc:
+            async with streamable_http_client(os.environ["MCP_SERVER_URL"], http_client=hc) as (r, w, _):
+                async with ClientSession(r, w) as s:
+                    await s.initialize()
+                    await begaran_forslag_once(mcp_call_tool(s), fake_llm)
 
     asyncio.run(kor())
     assert "sokande" in fragor[0]["required"]

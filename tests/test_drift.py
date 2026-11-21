@@ -113,13 +113,14 @@ def mcp_url(tmp_path, monkeypatch, seedmall):
 
 def _sok(url, nyckel):
     from mcp import ClientSession
-    from mcp.client.streamable_http import streamablehttp_client
+    from mcp.client.streamable_http import streamable_http_client
 
     async def kor():
-        async with streamablehttp_client(url, headers={"Authorization": f"Bearer {nyckel}"}) as (r, w, _):
-            async with ClientSession(r, w) as s:
-                await s.initialize()
-                return await s.call_tool("sok", {"fraga": "faktura"})
+        async with httpx.AsyncClient(headers={"Authorization": f"Bearer {nyckel}"}) as hc:
+            async with streamable_http_client(url, http_client=hc) as (r, w, _):
+                async with ClientSession(r, w) as s:
+                    await s.initialize()
+                    return await s.call_tool("sok", {"fraga": "faktura"})
     return asyncio.run(kor())
 
 

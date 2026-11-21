@@ -42,10 +42,12 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `soklista.py` | Search and lists: free text over all details and the documents' text, filters, sorting, paging, CSV cells |
 | `statistik.py` | Aggregated statistics: bucket functions, series, and all metric queries (counts, medians, distributions) |
 | `statistik_rapport.py` | A statistics page as a report (key figures, sections with chart, tables and facts) and the download formats: Excel, CSV, PDF, PowerPoint, JSON, SVG and PNG. Used by `/statistik/export` and `/eht/statistik/export` |
+| `statistik_sidor.py` | The diary and EHT statistics HTML pages and exports (`/statistik`, `/statistik/export`, `/eht/statistik`, `/eht/statistik/export`). Moved out of `ui.py` 2026-11-22 |
 | `diagram.py` | Server-side SVG charts (bar, line, donut), no JS; WCAG-accessible with titles and data tables |
 | `beslutsvy.py` | The data for the decision page: the request, the AI's assessment, pages and masking boxes |
 | `eht.py` | EHT version 2 routes: the task forms (`/eht/arenden/{id}/uppgifter/{uid}`), their effects (notify the principal, mail the governing body, measures become tasks), and the student and staff cards |
 | `klagomal.py` | Klagomål till huvudmannen (skollagen 4 kap. 7–8 §§): the steps (kvitto, beredare, jäv, frågor till rektor, yttrande, underlag, beslut, besked, åtgärd), the board memo (`underlag_markdown`, saved as an upprättad handling), and the lists for the rektor and the board. Who may do which step (`STYRELSE`, `REKTOR`, `ALLA`), the state checks, and the washed copy that the governing body sees (`anonymisera`, `tvattad`, `vy`) |
+| `klagomal_rutter.py` | The klagomål API routes (`/api/klagomal/…`: fields, steps, questions, conflict of interest, chronology) and background washing helper `klagomal_tvatta`. Moved out of `api.py` 2026-11-22 |
 | `eht_ai.py` | The AI fills in the student-case task forms as drafts (on request and at night); a person reviews and submits |
 | `eht_utkast.py` | A report from `/anmal` waits as working material (table `anmal_utkast`, at most 24 hours) until the reporter opens the link in the e-mail and sends it, as it is or changed (2026-11-01) |
 | `inlamning.py` | Lämna in (`/lamna-in`, 2026-11-19; the page is called *Personalingång* since 2026-11-20, with the parts *Lämna in* and *Hämta uppgifter*): staff without an account hand in files with a verified work e-mail; the AI judges if each file must be kept in the diary (SPARA registers it like Skapa → Filer; SPARA_INTE/OSAKER waits for the registrar), and a file that is not kept is deleted and the submitter is mailed the reason. Table `inlamning` |
@@ -82,6 +84,7 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `pdfkopia.py` | PDF copies of documents that are not PDF, for masking and release; the original is never changed |
 | `redact.py` | Masking a PDF: black boxes, rasterising the page, checking that no text is left under a box |
 | `delegation.py` | Delegation decisions: draft, signed copy, who may decide |
+| `delegation_rutter.py` | The delegation, governing-document draft and calendar API routes (`/api/delegation/…`, `/api/styrdokument/…`, `/kalendarium.ics`, `/api/kalendarium/…`). Moved out of `api.py` 2026-11-22 |
 | `kalendarium.py` | Calendar of review dates (governing documents, plan, law wiki, gallring, archive package, 2029 rules) and own events; reminders on Idag and by e-mail; .ics export |
 | `styrdokument.py` | Governing documents the board adopts: templates, PDF with control code, paper or digital signature, registration, overview of what applies and what is missing; publishing and the file-server copies |
 | `styrdokument_rutter.py` | The public page `/styrdokument`, uploading a finished signed document, publishing the personuppgiftsbiträdesavtal and the file-server folder (2026-11-03) |
