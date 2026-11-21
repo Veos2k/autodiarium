@@ -75,8 +75,10 @@ def _forifyll(conn, arende, uppgift):
             and not (d.get("utkast") and d.get("utkast_av") != "AI")):
         varden = {**M.tomma_varden(mall), **(d.get("utkast") or {})}
         varden["fungerar"] = svar["fungerar"]
-        varden["eleven"] = (f"Anmälaren svarade {str(svar.get('at') or '')[:10]}: {svar['fungerar']}."
-                            + (f" {svar['text']}" if svar.get("text") else ""))
+        svar_rad = (f"Anmälaren svarade {str(svar.get('at') or '')[:10]}: {svar['fungerar']}."
+                    + (f" {svar['text']}" if svar.get("text") else ""))
+        falt_namn = "eleven" if "eleven" in varden else ("text" if "text" in varden else "eleven")
+        varden[falt_namn] = svar_rad
         return M.normalisera(mall, varden), "ANMALAN"
     if d.get("utkast"):
         varden = {**M.tomma_varden(mall), **d["utkast"]}
@@ -1882,10 +1884,12 @@ def register(app):
             for f in form.getlist("filer"):
                 if not hasattr(f, "read") or not (f.filename or "").strip():
                     continue
+                if len(filer) >= ANMAL_MAX_FILER:
+                    if not fel:
+                        fel, falt = f"Bifoga högst {ANMAL_MAX_FILER} filer.", "filer"
+                    break
                 data = await f.read(MAX_FIL + 1)
-                if not fel and len(filer) >= ANMAL_MAX_FILER:
-                    fel, falt = f"Bifoga högst {ANMAL_MAX_FILER} filer.", "filer"
-                elif not fel and len(data) > MAX_FIL:
+                if not fel and len(data) > MAX_FIL:
                     fel, falt = f"Filen {f.filename} är för stor. Största storlek är {MAX_FIL // 1_000_000} MB.", "filer"
                 elif not fel and not data:
                     fel, falt = f"Filen {f.filename} är tom.", "filer"

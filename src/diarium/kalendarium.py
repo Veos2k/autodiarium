@@ -116,7 +116,7 @@ def _system(conn, idag):
 
 
 # Länkar som bara vissa roller kan öppna. Andra ser rubriken utan länk.
-LANK_ROLLER = {"/installningar": ("ADMIN",), "/sakerhetskopia": ("SYSADMIN",)}
+LANK_ROLLER = {"/installningar": ("ADMIN", "SYSADMIN"), "/sakerhetskopia": ("SYSADMIN",)}
 
 
 def _far_oppna(lank, roll):
@@ -212,7 +212,7 @@ def ta_bort(conn, kid, user):
 
 
 def _ics_text(s):
-    return str(s).replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
+    return str(s).replace("\r\n", "\n").replace("\r", "\n").replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
 
 
 def ics(conn, bas=""):
@@ -249,7 +249,7 @@ def schema_tick(db_path):
             "SELECT 1 FROM kalender_paminnelse WHERE nyckel = ?", (h["nyckel"],)).fetchone()]
         if not nya:
             return 0
-        till = [r[0] for r in conn.execute("SELECT epost FROM anvandare WHERE roll = 'ADMIN' AND aktiv = 1 "
+        till = [r[0] for r in conn.execute("SELECT epost FROM anvandare WHERE roll IN ('ADMIN', 'SYSADMIN') AND aktiv = 1 "
                                            "AND epost IS NOT NULL AND epost != ''")]
         if not till:
             return 0

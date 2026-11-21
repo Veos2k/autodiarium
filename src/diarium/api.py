@@ -4,9 +4,11 @@ FastAPI app för människor. Auth: bearer token mot anvandare.token_hash.
 """
 import hmac
 import json
+import logging
 import os
 import re
 import io
+import sys
 
 import httpx
 from fastapi import FastAPI, Request, HTTPException, UploadFile, File
@@ -328,9 +330,11 @@ def get_user(request):
         if not user:
             raise HTTPException(401, "Inloggningen gäller inte längre. Logga in igen.")
         # Ett konto med lösenord är inte använbart förrän båda e-postadresserna är bekräftade (spec 2 och 8).
-        rad = conn.execute("SELECT losen_hash, aktiverad_at FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
-        if rad and rad["losen_hash"] and not rad["aktiverad_at"]:
-            raise HTTPException(403, "Kontot är inte klart. Bekräfta e-postadresserna först: /epost-verifiera")
+        # Systemadmin i "visa som" måste alltid kunna avsluta visningen även om mål-kontot inte är aktiverat än.
+        if not user.get("visa_som_av"):
+            rad = conn.execute("SELECT losen_hash, aktiverad_at FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
+            if rad and rad["losen_hash"] and not rad["aktiverad_at"]:
+                raise HTTPException(403, "Kontot är inte klart. Bekräfta e-postadresserna först: /epost-verifiera")
         return user
     finally:
         conn.close()
@@ -1375,8 +1379,10 @@ async def handling_spara(request: Request, id: int):
         # skickade varje knapp bara sitt eget val, och det andra stoppade (granskningen 2026-11-11, F14).
         bekrafta = {x for x in str(form.get("bekrafta", "")).split(",") if x}
         utan_process = str(form.get("utan_process", "")) == "1" or "utan_process" in bekrafta
-        efter_process = nya.get("process_kod", conn.execute(
-            "SELECT process_kod FROM handling WHERE id = ?", (id,)).fetchone()["process_kod"])
+        rad = conn.execute("SELECT process_kod, ai_larm, sekretess_ai_at FROM handling WHERE id = ?", (id,)).fetchone()
+        if not rad:
+            raise HTTPException(404, "Handlingen finns inte.")
+        efter_process = nya.get("process_kod", rad["process_kod"])
         varna_process = bool(vill_godkanna and not (efter_process or "").strip() and not utan_process)
         if varna_process:
             vill_godkanna = False
@@ -1384,13 +1390,14 @@ async def handling_spara(request: Request, id: int):
         # ställningstagande från en människa innan handlingen godkänns (användaren 2026-11-09). Larmet självt sköts av
         # rektorn, precis som förut; det här gäller bara sekretessen.
         jag_har_provat = str(form.get("jag_har_provat", "")) == "1" or "jag_har_provat" in bekrafta
-        rad = conn.execute("SELECT ai_larm, sekretess_ai_at FROM handling WHERE id = ?", (id,)).fetchone()
         varna_sekretess = bool(vill_godkanna and rad["ai_larm"] and not rad["sekretess_ai_at"] and not jag_har_provat)
         if varna_sekretess:
             vill_godkanna = False
         try:
             # Sparas beskrivningen här tas en äldre markering "dold beskrivning" bort (registratorn har sett varningen).
             sekretess_kontroll_id = str(form.get("sekretess_kontroll_id", "")).strip() or None
+            if sekretess_kontroll_id is not None and not sekretess_kontroll_id.isdigit():
+                raise HTTPException(400, "Ogiltig sekretesskontroll.")
             andrat = handling_andra(conn, id, nya, aktor=("ANVANDARE", str(user["id"])),
                                     rensa_dold_beskrivning="beskrivning" in nya,
                                     godkann_av=user["namn"] if vill_godkanna else None,

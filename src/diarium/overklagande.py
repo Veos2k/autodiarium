@@ -387,7 +387,12 @@ def spara_rattidsprovning(conn, ov_id, user, fick_del, hanvisning_fel, kr_inkom=
     ov = hamta(conn, ov_id)
     if ov["status"] != "OVERKLAGAD":
         raise ValueError("Överklagandet är redan prövat.")
+    if ov.get("omprovning_pagar"):
+        raise ValueError("Avsluta eller avbryt omprövningen först.")
     fick = _datum(fick_del, "dagen då sökanden fick del av beslutet")
+    beslut = conn.execute("SELECT beslutat_at FROM beslut WHERE id = ?", (ov["beslut_id"],)).fetchone()
+    if beslut and fick < date.fromisoformat(beslut["beslutat_at"][:10]):
+        raise ValueError("Sökanden kan inte ha fått beslutet före beslutsdatumet.")
     if fick > date.fromisoformat(ov["inkom_at"]):
         raise ValueError("Sökanden kan inte ha fått beslutet efter att överklagandet kom in.")
     fel = 1 if hanvisning_fel else 0
@@ -653,6 +658,8 @@ def avvisa(conn, store, ov_id, user):
     ov = hamta(conn, ov_id)
     if ov["status"] != "OVERKLAGAD":
         raise ValueError("Överklagandet är redan prövat.")
+    if ov.get("omprovning_pagar"):
+        raise ValueError("Avsluta eller avbryt omprövningen först.")
     rp = rattidsprovning(ov)
     if rp["i_tid"]:
         raise ValueError("Överklagandet kom in i tid. Det ska inte avvisas.")
@@ -897,7 +904,8 @@ def efter_omprovning(conn, store, ov, user, beslut_id):
     with conn:
         _nytt_beslut_ska_skickas(conn, ov["begaran_id"], user)
         conn.execute("UPDATE overklagande SET omprovning_pagar = 0, omprovning_beslut_id = ?, omprovning_at = ?, "
-                     "kr_ska_underrattas = ? WHERE id = ?", (beslut_id, nu.isoformat(), 1 if overlamnat else 0, ov["id"]))
+                     "kr_ska_underrattas = ?, kr_underrattad_at = CASE WHEN ? = 1 THEN NULL ELSE kr_underrattad_at END "
+                     "WHERE id = ?", (beslut_id, nu.isoformat(), 1 if overlamnat else 0, 1 if overlamnat else 0, ov["id"]))
         _logg_status(conn, ov, user, {"omprovning_beslut_id": beslut_id, "lamnar_ut_allt": helt, "typ": beslut["typ"],
                                       "overlamnat_till_kammarratt": overlamnat},
                      fore={"omprovning_pagar": 1}, orsak="Skolan har prövat beslutet på nytt")

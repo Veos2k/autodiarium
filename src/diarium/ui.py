@@ -1133,7 +1133,7 @@ def register_ui_routes(app):
                 "att_gora": att_gora(conn, user),
                 "huvudman_lista": att_anmala_huvudman(conn) if user["roll"] == "BESLUTSFATTARE" else None,
                 "styrdok": _styrdok_att_gora(conn) if user["roll"] == "ADMIN" else None,
-                "kalender": _kalender_snart(conn, user["roll"]) if user["roll"] in ("ADMIN", "BESLUTSFATTARE") else None,
+                "kalender": _kalender_snart(conn, user.get("rollkod") or user["roll"]) if user["roll"] in ("ADMIN", "BESLUTSFATTARE") else None,
                 "falt_namn": FALT_NAMN,
             })
             return Response(html, media_type="text/html")
@@ -4283,7 +4283,7 @@ def register_ui_routes(app):
             raise HTTPException(403, "Kalendariet är för registratorn och beslutsfattarna.")
         conn = get_db()
         try:
-            alla = kalendarium.for_roll(kalendarium.handelser(conn), user["roll"])
+            alla = kalendarium.for_roll(kalendarium.handelser(conn), user.get("rollkod") or user["roll"])
         finally:
             conn.close()
         manader = []

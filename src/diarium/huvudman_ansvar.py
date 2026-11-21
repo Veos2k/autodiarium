@@ -219,6 +219,13 @@ def bedoma(conn, user, rid, form):
         raise HTTPException(409, "Din uppföljning av ärendet är redan klar.")
     if _oppen_begaran(conn, rid):
         raise HTTPException(409, "Rektorn har inte svarat på din begäran än. Bedöm när svaret har kommit.")
+    beg_prefix = "Åtgärda och återrapportera: "
+    if senast:
+        from .service import rektor_id
+        if not rektor_id(conn):
+            raise HTTPException(409, "Det finns ingen aktiv beslutsfattare (rektor) som kan ta emot begäran.")
+        if len(beg_prefix) + len(text) > TEXT_MAX:
+            raise HTTPException(400, f"Skriv högst {TEXT_MAX - len(beg_prefix)} tecken.", headers={"X-Fel-Falt": "text"})
     if senast and not oppet:
         # Räcker inte, eller brist, i ett avslutat ärende: ärendet öppnas igen, så att rektorn kan åtgärda och
         # återrapportera i det (förut fick rektorn bara en notis och kunde inte göra något i ärendet; genomgången
