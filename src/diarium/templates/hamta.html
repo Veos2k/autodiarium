@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="{{ 'dark' if tema_mork else 'light' }}">
     <meta name="robots" content="noindex, nofollow">
     <meta name="referrer" content="no-referrer">
     <title>Hämta handlingar{% if huvudman %} – {{ huvudman }}{% endif %}</title>
@@ -10,9 +11,11 @@
     <link rel="icon" href="{{ statisk('favicon-32.png') }}" sizes="32x32" type="image/png">
     <link rel="apple-touch-icon" href="{{ statisk('apple-touch-icon.png') }}">
     <link rel="stylesheet" href="{{ statisk('app.css') }}">
+    <link rel="stylesheet" href="/tema.css">
 </head>
 <body>
-    <main class="inlogg hamta">
+    <a class="hoppa" href="#innehall">Hoppa till innehållet</a>
+    <main id="innehall" class="inlogg hamta">
         <p class="marke">{{ huvudman or "Autodiarium" }}</p>
         {% if info and info.status == "GILTIG" %}
         <h1>{{ "Hämta beslutet" if info.beslut_typ == "AVSLAG" else "Hämta handlingarna" }}</h1>

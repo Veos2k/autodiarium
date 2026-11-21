@@ -10,9 +10,10 @@
 handlingar. Raderna tas bort ett år efter svaret; loggen finns kvar.</p>
 {% if lista %}
 <div class="tabellram"><table class="traffar">
-<thead><tr><th scope="col">Kom in</th><th scope="col">Uppdrag</th><th scope="col">Läge</th><th scope="col">Utlämnat</th></tr></thead>
+<thead><tr><th scope="col">Kom in</th><th scope="col">Vad det gäller</th><th scope="col">Uppdrag</th><th scope="col">Läge</th><th scope="col">Utlämnat</th></tr></thead>
 <tbody>{% for t in lista %}<tr id="tjanst-rad-{{ t.id }}">
 <td data-etikett="Kom in"><a href="/tjanst/{{ t.id }}">{{ t.skapad_at | dag }}</a></td>
+<td data-etikett="Vad det gäller"><a href="/tjanst/{{ t.id }}">{{ (t.vad or "–") | truncate(80) }}</a></td>
 <td data-etikett="Uppdrag">{{ uppdrag[t.uppdrag] }}</td>
 <td data-etikett="Läge">{{ t.status_text }}</td>
 <td data-etikett="Utlämnat">{% set ut = t.handlingar | selectattr("status", "equalto", "UTLAMNAD") | list %}{{ ut | length }}{% if t.oppnade %}. Öppnad {{ (t.oppnade | map(attribute="oppnad_at") | max) | datum }}{% elif ut %}. Inte öppnad{% endif %}</td>

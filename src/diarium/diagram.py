@@ -11,19 +11,20 @@ många etiketter som får plats. Kategorier (processer, sorter) radbryts på tv�
 verktygstipset). Flera serier får en förklaring överst.
 """
 
+import hashlib
 import math
 import re
 from html import escape
 
-# Okabe-Ito färgpalett (färgblindvänlig)
+# Okabe-Ito färgpalett (färgblindvänlig, kontrastanpassad för både ljusa och mörka teman)
 OKABE_ITO = [
     "#E69F00",  # aprikos
     "#56B4E9",  # himmelblå
     "#009E73",  # teal
-    "#F0E442",  # citron
+    "#0072B2",  # djupblå
     "#D55E00",  # vermillion
     "#CC79A7",  # purpur
-    "#000000",  # svart
+    "#7570B3",  # skifferlila
 ]
 MANADER = ("jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec")
 TECKEN = 6.2  # ungefärlig bredd per tecken vid font-size 11 (viewBox-enheter)
@@ -126,15 +127,24 @@ def _forklaring(svg, serier, colors, x0, y):
         x += 14 + len(namn) * TECKEN + 18
 
 
+def _svg_id(prefix, text):
+    return f"{prefix}-{hashlib.sha1(text.encode('utf-8')).hexdigest()[:8]}"
+
+
 def _ram(width, height, titel, desc):
     klass = "diagram-svg diagram-bred" if width >= 500 else "diagram-svg"
-    return [f'<svg fill="currentColor" viewBox="0 0 {width} {height}" width="100%" role="img" class="{klass}">',
-            f'<title>{titel}</title>', f'<desc>{desc}</desc>']
+    tid = _svg_id("dia-t", f"{titel}:{desc}")
+    did = _svg_id("dia-d", f"{titel}:{desc}")
+    return [f'<svg fill="currentColor" viewBox="0 0 {width} {height}" width="100%" role="img" '
+            f'aria-labelledby="{tid}" aria-describedby="{did}" class="{klass}">',
+            f'<title id="{tid}">{titel}</title>', f'<desc id="{did}">{desc}</desc>']
 
 
 def _tom(titel, width=600, height=160):
-    return (f'<svg fill="currentColor" viewBox="0 0 {width} {height}" width="100%" role="img" class="diagram-svg">'
-            f'<title>{titel}</title><text x="{width / 2}" y="{height / 2}" text-anchor="middle" font-size="13" '
+    tid = _svg_id("dia-tom", titel)
+    return (f'<svg fill="currentColor" viewBox="0 0 {width} {height}" width="100%" role="img" '
+            f'aria-labelledby="{tid}" class="diagram-svg">'
+            f'<title id="{tid}">{titel}</title><text x="{width / 2}" y="{height / 2}" text-anchor="middle" font-size="13" '
             f'fill-opacity=".7">{titel}: inga data under perioden</text></svg>')
 
 
@@ -247,11 +257,16 @@ def ring(delar, titel, palette=None):
     delar: list of (namn, value)
     """
     colors = palette or OKABE_ITO
-    delar = [(escape(str(n)), v) for n, v in delar if v][:6]
+    alla = [(escape(str(n)), v) for n, v in delar if v]
     titel = escape(str(titel))
-    total = sum(v for _, v in delar)
-    if not delar or not total:
+    total = sum(v for _, v in alla)
+    if not alla or not total:
         return _tom(titel, 480, 120)
+    if len(alla) > 6:
+        rest = sum(v for _, v in alla[5:])
+        delar = alla[:5] + [("Övrigt", rest)]
+    else:
+        delar = alla
     width, height = 480, 200
     cx, cy, r, inre = 100, 100, 86, 52
     svg = _ram(width, height, titel, f"{titel}. Ringdiagram, totalt {total}.")

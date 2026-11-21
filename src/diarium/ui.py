@@ -2861,17 +2861,21 @@ def register_ui_routes(app):
 
     @app.get("/inlogg")
     async def inlogg(request: Request):
+        from . import bladdra
         demo_anvandare = []
-        if os.environ.get("DIARIUM_DEMO") == "1":
-            conn = get_db()
-            try:
+        conn = get_db()
+        try:
+            portal_pa = bladdra.portal_pa(conn)
+            if os.environ.get("DIARIUM_DEMO") == "1":
                 demo_anvandare = [dict(r) for r in conn.execute(
                     "SELECT id, namn, roll FROM anvandare WHERE aktiv = 1 AND epost IS NULL ORDER BY id")]
-            finally:
-                conn.close()
+        finally:
+            conn.close()
         # Efter lösenordssidan: adressen är redan ifylld, markören står i lösenordsrutan (2026-10-15).
         epost = str(request.query_params.get("epost") or "")[:200]
-        html = render_template("inlogg.html", {"demo_anvandare": demo_anvandare, "epost": epost, "skola": _skola()})
+        html = render_template("inlogg.html", {
+            "demo_anvandare": demo_anvandare, "epost": epost, "skola": _skola(), "portal_pa": portal_pa,
+        })
         return Response(html, media_type="text/html")
 
     def _inlogga_anvandare(conn, row, request):
@@ -4129,7 +4133,7 @@ def register_ui_routes(app):
         css += farg_varde
         if tema["mork"]:
             # Fasfärgerna i ljusare toner, så att texten syns på mörk bakgrund (WCAG 1.4.3).
-            css += "--fas-in:#93c5fd;--fas-samla:#c4b5fd;--fas-prova:#fcd34d;--fas-skicka:#86efac;--fas-klar:#cbd5e1;\n"
+            css += "--fas-in:#93c5fd;--fas-samla:#c4b5fd;--fas-prova:#fcd34d;--fas-skicka:#86efac;--fas-klar:#cbd5e1;--on-fas:#111827;\n"
             css += "--idag:#fdba74;\n"
             # Ämnesfärgerna på styrelsens sidor (SU2, regel F7), ljusare på mörk bakgrund.
             css += ("--amne-krankning:#f472b6;--amne-klagomal:#2dd4bf;--amne-franvaro:#fb923c;--amne-uppfoljning:#a5b4fc;"

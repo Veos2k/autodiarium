@@ -301,16 +301,18 @@ document.addEventListener('click', e => {
 const FELORD = [[/kod|lösenord/i, 'input[type=password]'], [/rubrik/i, '[name=rubrik]'], [/lagrum/i, '[name=lagrum]'],
                 [/motivering/i, '[name=motivering]'], [/beskrivning/i, '[name=beskrivning]'], [/datum/i, '[name=datum], [type=date]'],
                 [/e-post|epost/i, '[type=email], [name*=epost]'], [/text/i, 'textarea, [name=text]']];
+const synligtFalt = (f) => (f && f.classList && f.classList.contains('datum-dold')
+    ? (f.closest('.datum-ram')?.querySelector('.datum-text') || f) : f);
 const felFalt = (form, namn, text) => {
     if (!form || !form.querySelector) return null;
     if (namn) {
         const f = form.querySelector('[name="' + CSS.escape(namn) + '"]');
-        if (f) return f.type === 'hidden' ? (f.closest('fieldset') || f.parentElement) : f;
+        if (f) return f.type === 'hidden' ? (f.closest('fieldset') || f.parentElement) : synligtFalt(f);
     }
     for (const [ord, sel] of FELORD) {
         if (!ord.test(text)) continue;
         const f = [...form.querySelectorAll(sel)].find(x => x.type !== 'hidden' && !x.disabled);
-        if (f) return f;
+        if (f) return synligtFalt(f);
     }
     return null;
 };
@@ -793,6 +795,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
             rulla(form, 'nearest');
             f.lagrum.focus({preventScroll: true});
         });
+        fig.addEventListener('pointercancel', () => { if (!start) return; start = null; bort(); });
         ritad.querySelector('button').addEventListener('click', () => { textlage(); text.focus(); });
     });
 })();
@@ -979,6 +982,9 @@ document.addEventListener('input', e => {
         text.title = 'Skriv datumet som ' + f.ex + (tid ? ' och tiden som tt:mm' : '') + ', eller välj i kalendern.';
         if (nat.id) { text.id = nat.id; nat.id = nat.id + '-iso'; }
         if (nat.required) { text.required = true; nat.required = false; }
+        for (const a of ['aria-describedby', 'aria-invalid', 'aria-label']) {
+            if (nat.hasAttribute(a)) { text.setAttribute(a, nat.getAttribute(a)); nat.removeAttribute(a); }
+        }
         text.value = visa(nat.value, tid);
         const knapp = document.createElement('button');
         knapp.type = 'button';
@@ -992,6 +998,7 @@ document.addEventListener('input', e => {
         nat.tabIndex = -1;
         nat.setAttribute('aria-hidden', 'true');
         ram.append(text, knapp, nat);
+        let senast = nat.value;
         const kontrollera = () => {
             const iso = tolka(text.value, tid);
             if (iso === null) { text.setCustomValidity('Skriv datumet som ' + f.ex + (tid ? ' tt:mm' : '') + '.'); return; }
@@ -1000,10 +1007,21 @@ document.addEventListener('input', e => {
             text.setCustomValidity('');
             nat.value = iso;
         };
+        const skickaOmAndrat = () => {
+            kontrollera();
+            if (!text.validationMessage) {
+                if (nat.value) text.value = visa(nat.value, tid);
+                if (nat.value !== senast) {
+                    senast = nat.value;
+                    nat.dispatchEvent(new Event('change', {bubbles: true}));
+                }
+            }
+        };
         text.addEventListener('input', kontrollera);
-        text.addEventListener('blur', () => { kontrollera(); if (!text.validationMessage && nat.value) text.value = visa(nat.value, tid); });
-        nat.addEventListener('change', () => { text.value = visa(nat.value, tid); text.setCustomValidity(''); nat.dispatchEvent(new Event('input', {bubbles: true})); });
-        knapp.addEventListener('click', () => { try { nat.showPicker(); } catch (_) { nat.focus(); } });
+        text.addEventListener('blur', skickaOmAndrat);
+        text.addEventListener('keydown', (e) => { if (e.key === 'Enter') skickaOmAndrat(); });
+        nat.addEventListener('change', () => { senast = nat.value; text.value = visa(nat.value, tid); text.setCustomValidity(''); nat.dispatchEvent(new Event('input', {bubbles: true})); });
+        knapp.addEventListener('click', () => { try { nat.showPicker(); } catch (_) { text.focus(); } });
     };
     // Klockslag på samma sätt: ett textfält tt:mm (alltid 24 timmar) med en klockknapp i fältet. Webbläsarens eget
     // fält visade 02:00 AM med engelska inställningar och såg inte ut som de andra fälten (användaren 2026-11-03).
@@ -1026,6 +1044,9 @@ document.addEventListener('input', e => {
         text.title = 'Skriv klockslaget som tt:mm, till exempel 02:00, eller välj med klockan.';
         if (nat.id) { text.id = nat.id; nat.id = nat.id + '-iso'; }
         if (nat.required) { text.required = true; nat.required = false; }
+        for (const a of ['aria-describedby', 'aria-invalid', 'aria-label']) {
+            if (nat.hasAttribute(a)) { text.setAttribute(a, nat.getAttribute(a)); nat.removeAttribute(a); }
+        }
         text.value = nat.value ? nat.value.slice(0, 5) : '';
         const knapp = document.createElement('button');
         knapp.type = 'button';
@@ -1075,6 +1096,10 @@ document.addEventListener('input', e => {
     }
     document.querySelectorAll("form[hx-post]").forEach(form => {
         const url = form.getAttribute("hx-post");
+        if (url === "/api/konto/rorelse") {
+            form.addEventListener("htmx:afterRequest", () => bytTema("/tema.css?v=" + Date.now()));
+            return;
+        }
         if (url !== "/api/installningar/tema" && url !== "/api/konto/tema") return;
         form.addEventListener("change", e => {
             if (!e.target || e.target.name !== "tema" || e.target.type !== "radio") return;

@@ -617,9 +617,25 @@ def vy(conn, qp, idag):
         "d_plats": ring(s["kr"]["platser"][:6], "Var kränkningarna sker"),
     }
     # Styrelsens läsning: alla anmälningar och larm, och hur många av dem styrelsen har läst.
-    c["d_upp"] = stapel([("Anmälningar och larm", [a + b for a, b in zip(sum_(("kr_anm", "fr")), s["nu"]["larm"])]),
+    upp_anm = [a + b for a, b in zip(sum_(("kr_anm", "fr")), s["nu"]["larm"])]
+    c["d_upp"] = stapel([("Anmälningar och larm", upp_anm),
                          ("Lästa av styrelsen", s["nu"]["lasta"])], s["labels"], "Styrelsens läsning", rubrik=False,
                         bredd=900, palette=palett("uppfoljning"))
+    # Siffertabeller under varje diagram (WCAG 1.1.1 / skärmläsare, som på /statistik)
+    har_fjol = skala != "ar" and visa_fjol
+    c["tabeller"] = {
+        "kr_kol": ["Period", "Anmälda kränkningar", *(["Året innan"] if har_fjol else [])],
+        "kr": [(lbl, a, b) if har_fjol else (lbl, a) for lbl, a, b in zip(s["labels"], s["nu"]["kr_anm"], s["fore"]["kr_anm"])],
+        "plats": [(n, v) for n, v in s["kr"]["platser"] if v],
+        "kl": [(lbl, a, b) for lbl, a, b in zip(s["labels"], s["nu"]["kl_h"], s["nu"]["kl_s"])],
+        "utfall": [(n, v) for n, v in s["kl"]["utfall"] if v],
+        "fr": [(lbl, a, b) for lbl, a, b in zip(s["labels"], s["nu"]["fr"], s["nu"]["larm"])],
+        "upp": [(lbl, a, b) for lbl, a, b in zip(s["labels"], upp_anm, s["nu"]["lasta"])],
+        "bedom": [(n, v) for n, v in s["anm"]["bedomningar"] if v],
+        "inc_kol": ["Period", "Incidenter", *(["Året innan"] if har_fjol else [])],
+        "inc": [(lbl, a, b) if har_fjol else (lbl, a) for lbl, a, b in zip(s["labels"], s["nu"]["inc"], s["fore"]["inc"])],
+        "ha": [(lbl, a, b) for lbl, a, b in zip(s["labels"], s["nu"]["tf"], s["nu"]["gdpr"])],
+    }
     c["sammanfattning"] = sammanfattning(c)
     c["nyckeltal"] = nyckeltal(c)
     a, b, x = s["matt"]
