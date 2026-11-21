@@ -38,8 +38,22 @@ def _nu():
 
 
 def _ersatt_ord(text, ord_, med):
-    """Byt ut ord_ (helt ord, samma stavning) mot med."""
-    return re.sub(r"(?<![\wÅÄÖåäö])" + re.escape(ord_) + r"(?![\wÅÄÖåäö])", med, text)
+    """Byt ut ord_ (helt ord) mot med. Fångar svensk genitiv (-s / 's / :s), VERSALER och hela flerordsnamn
+    skiftlägesokänsligt, utan att råka byta ut korta gemena vanliga ord som 'bo', 'hans' eller 'klara'."""
+    genitiv = r"(?:[:']?s)?" if ord_ and ord_[-1].lower() not in "sxz" else ""
+    varianter = [re.escape(ord_)]
+    if ord_.upper() != ord_:
+        varianter.append(re.escape(ord_.upper()))
+    flaggor = re.IGNORECASE if " " in ord_ else 0
+    monster = r"(?<![\wÅÄÖåäö])(?:" + "|".join(varianter) + r")(" + genitiv + r")(?![\wÅÄÖåäö])"
+    if not genitiv:
+        return re.sub(monster, med, text, flags=flaggor)
+
+    def _byt(m):
+        if m.group(1):
+            return f"{med}:s" if not med.startswith("[") else med
+        return med
+    return re.sub(monster, _byt, text, flags=flaggor)
 
 
 def pseudonymer(conn, aid):
@@ -52,7 +66,7 @@ def pseudonymer(conn, aid):
         for x in delar:
             karta.setdefault(x, pseudo)
     for p in conn.execute("SELECT namn, fornamn, efternamn FROM person"):
-        for x in [p["namn"]] + [y for y in (p["fornamn"], p["efternamn"]) if y] + re.split(r"\s+", p["namn"] or ""):
+        for x in [p["namn"]] + [y for y in (p["fornamn"], p["efternamn"]) if y] + re.split(r"[\s-]+", p["namn"] or ""):
             if x and len(x) >= 2 and x[:1].isupper():
                 karta.setdefault(x.strip(), "[namn]")
     # Klassnamn ur skolregistret ("Förskola Ekorren") kan peka ut en elev, som 7A. De blir [klass] i all anonymisering
@@ -145,6 +159,8 @@ def _texter(conn, a):
     from .service import ARENDE_TYPER
     ut = []
     pseudo = _deltagar_pseudo(conn, a["id"])
+    if a["rubrik"]:
+        ut.append(("rubrik", "Rubrik", a["rubrik"]))
     if a["anmalan_data"]:
         d = json.loads(a["anmalan_data"]) or {}
         if d.get("sort"):
@@ -176,31 +192,52 @@ def _texter(conn, a):
 
 
 async def _ai_strangar(texter, llm=None, vad="ett avslutat elevärende"):
-    """Steg 2: AI-stödet listar text som fortfarande kan peka ut någon. None om det inte svarade."""
+    """Steg 2: AI-stödet listar text som fortfarande kan peka ut någon. None om det inte svarade.
+    Långa ärenden delas upp i bitar om högst 12 000 tecken så att slutet aldrig hoppas över."""
     import asyncio
     if not texter:
         return []
-    prompt = (f"Texten nedan är ur {vad}. Namn på deltagarna är redan utbytta mot Elev A, Elev 17, Personal A, "
-              "[namn] och liknande. Lista varje ord eller fras som fortfarande kan peka ut en person: namn, smeknamn, "
-              "initialer med namn, klass, adress, telefon, en namngiven plats utanför skolan, eller en ovanlig detalj "
-              "som bara gäller en person. Skriv varje sak exakt som den står i texten. Lista inte Elev A, Elev 17, Personal A, "
-              "[namn], [klass], vanliga ord, datum eller platser i skolan (matsalen, skolgården). Tom lista om inget "
-              "finns.\n\n" + "\n".join(f"- {v}" for _, _, v in texter)[:12000])
+    inledning = (f"Texten nedan är ur {vad}. Namn på deltagarna är redan utbytta mot Elev A, Elev 17, Personal A, "
+                 "[namn] och liknande. Lista varje ord eller fras som fortfarande kan peka ut en person: namn, smeknamn, "
+                 "initialer med namn, klass, adress, telefon, en namngiven plats utanför skolan, eller en ovanlig detalj "
+                 "som bara gäller en person. Skriv varje sak exakt som den står i texten. Lista inte Elev A, Elev 17, Personal A, "
+                 "[namn], [klass], vanliga ord, datum eller platser i skolan (matsalen, skolgården). Tom lista om inget "
+                 "finns.\n\n")
+    rader = []
+    for _, _, v in texter:
+        rad = f"- {v}"
+        for i in range(0, len(rad), 12000):
+            rader.append(rad[i:i + 12000])
+    bitar, aktuell, langd = [], [], 0
+    for rad in rader:
+        if aktuell and langd + len(rad) + 1 > 12000:
+            bitar.append("\n".join(aktuell))
+            aktuell, langd = [], 0
+        aktuell.append(rad)
+        langd += len(rad) + 1
+    if aktuell:
+        bitar.append("\n".join(aktuell))
     schema = {"type": "object", "properties": {"strangar": {"type": "array", "items": {"type": "string"}}},
               "required": ["strangar"]}
     if llm is None:
         from .agent import ask_llm
         llm = lambda p, s, sc: ask_llm(p, s, sc, tank=False)  # noqa: E731
-    try:
-        svar = await asyncio.wait_for(llm(prompt, SYSTEM, schema), VANTA)
-        if isinstance(svar, str):
-            svar = json.loads(svar)
-    except Exception as e:  # noqa: BLE001 – utan AI-svar väntar anonymiseringen
-        print(f"eht_anonym: inget svar: {type(e).__name__}: {e}", file=sys.stderr)
-        return None
-    if not isinstance(svar, dict):
-        return None
-    return [s.strip() for s in svar.get("strangar") or [] if isinstance(s, str) and len(s.strip()) >= 2][:200]
+    hittade, sedda = [], set()
+    for bit in bitar:
+        try:
+            svar = await asyncio.wait_for(llm(inledning + bit, SYSTEM, schema), VANTA)
+            if isinstance(svar, str):
+                svar = json.loads(svar)
+        except Exception as e:  # noqa: BLE001 – utan AI-svar väntar anonymiseringen
+            print(f"eht_anonym: inget svar: {type(e).__name__}: {e}", file=sys.stderr)
+            return None
+        if not isinstance(svar, dict):
+            return None
+        for s in svar.get("strangar") or []:
+            if isinstance(s, str) and len(s.strip()) >= 2 and s.strip() not in sedda:
+                sedda.add(s.strip())
+                hittade.append(s.strip())
+    return hittade[:max(200, 200 * len(bitar))]
 
 
 def _rensare(strangar, skydd):
