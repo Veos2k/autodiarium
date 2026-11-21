@@ -50,9 +50,9 @@ STYRELSE = ("ADMIN", "HUVUDMAN")
 REKTOR = ("ADMIN", "BESLUTSFATTARE")
 ALLA = ("ADMIN", "BESLUTSFATTARE", "HUVUDMAN")
 STYRELSENS_STEG = ("jav_kontrollera", "begar_yttrande", "underlag", "beslut", "atgard_bedomd", "avsluta")
-# Rektorns återrapport gör bara rektorn, inte registratorn och inte styrelsen (KR2, användaren 2026-11-21; ersätter B4
-# för det steget).
-ATERRAPPORTERAR = ("BESLUTSFATTARE",)
+# Rektorns återrapport gör rektorn, eller registratorn som för in den (kom den på papper), aldrig styrelsen (KR2,
+# användaren 2026-11-21; ersätter B4 för det steget).
+ATERRAPPORTERAR = ("ADMIN", "BESLUTSFATTARE")
 # Yttrandets text är rektorns svar: styrelsen skriver den inte (K1, R8; api.klagomal_steg). Att yttrandet har kommit in,
 # och återrapporten, får alla tre föra in (B4 2026-11-11).
 STYRELSENS_FALT = ("beredare_id", "yttrande_senast")

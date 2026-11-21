@@ -18,7 +18,7 @@ hanterar rektorn enligt huvudmannens rutin. I ett klagomål till huvudmannen är
 | # | Regel |
 |---|---|
 | KR1 | **Klagomål till skolan** (`KLAGOMAL_SKOLA`): rektorns två uppgifter (bekräfta, utreda och svara; `SKOLA_BEKRAFTA`, `SKOLA_SVARA`) markeras som gjorda bara av rektorn (BESLUTSFATTARE). Registratorn och elevhälsan får 403 och ser ingen knapp *Markera som gjord*. Ärendet avslutas först när uppgifterna är gjorda (K12), så det är rektorn som säger att klagomålet är åtgärdat |
-| KR2 | **Klagomål till huvudmannen**: rektorns återrapport (steget *Åtgärda och återrapportera*, `atgardad`) görs bara av rektorn (BESLUTSFATTARE). Registratorn och styrelsen får 403 och ser inget formulär. I registratorns Väntar på dig står inte *Åtgärda* |
+| KR2 | **Klagomål till huvudmannen**: rektorns återrapport (steget *Åtgärda och återrapportera*, `atgardad`) görs av rektorn (BESLUTSFATTARE), eller av registratorn som för in den åt rektorn, till exempel när den kom på papper (användaren 2026-11-21, andra beskedet). Styrelsen får 403 och ser inget formulär |
 | KR3 | **Klagomål till huvudmannen avslutas av styrelsen.** Det sista steget är *Avsluta klagomålet* (styrelsens). Det står i tidslinjen och i styrelsens Att göra när inget hindrar (beslut, besked, och en brist åtgärdad och bedömd). Styrelsen avslutar på klagomålets sida (`POST /api/klagomal/{id}/steg`, `steg=avsluta`). Registratorn får föra in det åt styrelsen, som styrelsens andra steg (B4, HB2: styrelsen beslutar ofta på ett sammanträde). Rektorn och elevhälsan får 403, också på `/api/arenden/{id}/avsluta`, och ser ingen knapp |
 
 ## Revisorns stickprov
@@ -40,4 +40,5 @@ Test: `tests/test_klagomal_kr.py` (röda före ändringen), via HTTP med de roll
 - 2026-11-21 kväll: planen skriven.
 - 2026-11-21 kväll: KR1–KR5 byggda. `tests/test_klagomal_kr.py` (5 test, röda före), fem äldre test ändrade medvetet
   (registratorn och rektorn gjorde steg som nu är någon annans). full222: 2153 gröna. Förslag, inte beslutat: att
-  registratorn får avsluta åt styrelsen (som B4/HB2) och inte får skriva av rektorns återrapport från papper.
+  registratorn får avsluta åt styrelsen (som B4/HB2).
+- 2026-11-21 kväll: användaren: registratorn får skriva rektorns återrapport. KR2 ändrad; styrelsen får fortfarande 403.

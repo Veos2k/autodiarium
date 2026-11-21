@@ -2310,7 +2310,7 @@ async def klagomal_steg(request: Request, arende_id: int):
     if steg == "yttrande" and str(form.get("yttrande_text", "")).strip():
         _klagomal_roll(request, *klagomal.REKTOR)  # styrelsen skriver inte rektorns yttrande (K1, R8)
     if steg == "atgardad":
-        _klagomal_roll(request, *klagomal.ATERRAPPORTERAR)  # bara rektorn återrapporterar (KR2)
+        _klagomal_roll(request, *klagomal.ATERRAPPORTERAR)  # rektorn eller registratorn, aldrig styrelsen (KR2)
     aktor = ("ANVANDARE", str(user["id"]))
     conn = get_db()
     try:

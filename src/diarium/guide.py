@@ -249,8 +249,6 @@ def att_gora(conn, user, now=None):
     from .klagomal import att_gora_rektor
     if roll in ("ADMIN", "BESLUTSFATTARE"):
         for k in att_gora_rektor(conn):
-            if k["sort"] == "Åtgärda" and roll != "BESLUTSFATTARE":
-                continue  # bara rektorn återrapporterar (KR2)
             ut.append(("prova", f"Klagomål {k['arende_nr']}: {k['text']}"
                                 + (f" senast {k['senast']}" if k["senast"] else ""),
                        k["lank"], "", 0, f"k{k['arende_id']}"))

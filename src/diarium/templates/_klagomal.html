@@ -263,11 +263,11 @@ visas, så att inga namn står här. Det tar oftast någon minut. Ladda om sidan
 {% if k.beslut_typ == "BRIST" and k.atgard_kommentar and not k.atgardad_at %}
 <p class="notis varning" role="status" id="klagomal-racker-inte"><strong>Styrelsen: åtgärden räcker inte.</strong> {{ k.atgard_kommentar }}</p>
 {% endif %}
-{# Bara rektorn återrapporterar (KR2, användaren 2026-11-21). #}
+{# Rektorn återrapporterar, eller registratorn åt rektorn; aldrig styrelsen (KR2, användaren 2026-11-21). #}
 {% if k.beslut_typ == "BRIST" and not k.atgardad_at and klagomal.far_aterrapport %}
 <form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button[type=submit]" class="klagomal-atgard-form" id="klagomal-atgard">
     <input type="hidden" name="steg" value="atgardad">
-    <div class="form-row"><label for="at-text">Din återrapport</label>
+    <div class="form-row"><label for="at-text">{{ "Din återrapport" if user.roll == "BESLUTSFATTARE" else "Rektorns återrapport" }}</label>
         <textarea id="at-text" name="atgard_text" rows="4" maxlength="5000" required>{{ k.atgard_text or "" }}</textarea>
         <small>Skriv vad skolan har gjort åt bristen{% if k.atgard_senast %}. Senast {{ k.atgard_senast | dag }}{% endif %}. Styrelsen läser texten utan namn.</small></div>
     <p class="knapprad"><button type="submit"{% if nu_steg != "atgard" %} class="sekundar"{% endif %}>Skicka återrapporten till styrelsen</button></p></form>

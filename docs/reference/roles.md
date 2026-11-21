@@ -114,7 +114,7 @@ persons, never the complainant's contact details, and no other documents (they a
 that is already in the diary into the klagomål: the registrar or the principal does that. In the klagomål process the role
 does the board's steps (appoint who prepares the case, jäv, the questions to the principal, request the statement, the
 memo, the decision); it cannot write the principal's answers. The principal (`BESLUTSFATTARE`) cannot do the board's
-steps, and the registrar may enter both sides' steps (`klagomal.STYRELSE`, `klagomal.REKTOR`), except the principal's report on the action (`atgardad`), which only the principal does. The board closes the klagomål (the last step, `avsluta`); the registrar may enter it for the board, the principal may not (KR2, KR3, user 2026-11-21, [plan](../plan/2026-11-21_klagomal_vem_markerar.md)). In a klagomål to the school (`KLAGOMAL_SKOLA`) only the principal marks the two tasks as done (KR1). The auditor reads the
+steps, and the registrar may enter both sides' steps (`klagomal.STYRELSE`, `klagomal.REKTOR`), the board never writes the principal's report on the action (`atgardad`). The board closes the klagomål (the last step, `avsluta`); the registrar may enter it for the board, the principal may not (KR2, KR3, user 2026-11-21, [plan](../plan/2026-11-21_klagomal_vem_markerar.md)). In a klagomål to the school (`KLAGOMAL_SKOLA`) only the principal marks the two tasks as done (KR1). The auditor reads the
 steps and the decision on the case page, without the free text. Every other page sends a
 `HUVUDMAN` user to `/huvudman`, and every other API route answers 403
 (`HUVUDMAN_VAGAR` in `auth.py`).

@@ -54,24 +54,25 @@ def _till_brist(client, aid):
     assert _steg(client, aid, "aterkoppling").status_code == 200
 
 
-def test_bara_rektorn_aterrapporterar_atgarden(env):
-    """KR2: registratorn och styrelsen får 403 och ser inget formulär för rektorns återrapport. Rektorn får.
-    Registratorns Väntar på dig har inte Åtgärda, rektorns har det."""
+def test_styrelsen_aterrapporterar_inte_atgarden(env):
+    """KR2: styrelsen får 403 och ser inget formulär för rektorns återrapport. Registratorn får föra in den åt rektorn
+    (användaren 2026-11-21: kom den på papper) och har Åtgärda i Väntar på dig, liksom rektorn."""
     client, db = env
     logga_in(client, "ADMIN")
     aid = _klagomal(client)
     _till_brist(client, aid)
     assert _steg(client, aid, "atgardad").status_code == 403
     assert not _sida(client, f"/klagomal/{aid}").select_one("#klagomal-atgard")
-    _byt(client, "ADMIN")
-    assert _steg(client, aid, "atgardad").status_code == 403
-    assert not _sida(client, f"/arenden/{aid}").select_one("#klagomal-atgard")
-    ag = BeautifulSoup(client.get("/").text, "html.parser").find(id="att-gora")
-    assert not ag or "Åtgärda det styrelsen har beslutat" not in ag.get_text(" ", strip=True)
     _byt(client, "BESLUTSFATTARE")
     ag = BeautifulSoup(client.get("/").text, "html.parser").find(id="att-gora")
     assert "Åtgärda det styrelsen har beslutat" in ag.get_text(" ", strip=True)
-    assert _sida(client, f"/arenden/{aid}").select_one("#klagomal-atgard")
+    form = _sida(client, f"/arenden/{aid}").select_one("#klagomal-atgard")
+    assert form and "Din återrapport" in form.get_text(" ", strip=True)
+    _byt(client, "ADMIN")
+    ag = BeautifulSoup(client.get("/").text, "html.parser").find(id="att-gora")
+    assert "Åtgärda det styrelsen har beslutat" in ag.get_text(" ", strip=True)
+    form = _sida(client, f"/arenden/{aid}").select_one("#klagomal-atgard")
+    assert form and "Rektorns återrapport" in form.get_text(" ", strip=True)
     assert _steg(client, aid, "atgardad").status_code == 200
 
 

@@ -145,7 +145,7 @@ När någon klagar till huvudman sköter styrelsen klagomålet, och du svarar. P
 - Har styrelsen konstaterat en brist åtgärdar du den före datumet i beslutet. Skriv vad skolan har gjort i rutan **Din återrapport** och klicka **Skicka återrapporten till styrelsen**.
 - Räcker åtgärden inte, står styrelsens skäl i klagomålet och steget är tillbaka på Idag. Gör mer och återrapportera igen.
 
-Du kan inte göra styrelsens steg: utse beredare, anteckna jäv, ställa frågorna, ta fram underlaget, fatta beslutet eller avsluta klagomålet. Klagomålet gäller din skola, och därför beslutar och avslutar styrelsen. Återrapporten gör bara du.
+Du kan inte göra styrelsens steg: utse beredare, anteckna jäv, ställa frågorna, ta fram underlaget, fatta beslutet eller avsluta klagomålet. Klagomålet gäller din skola, och därför beslutar och avslutar styrelsen. Återrapporten gör du, eller registratorn åt dig.
 
 ### Huvudman begär en redovisning
 
