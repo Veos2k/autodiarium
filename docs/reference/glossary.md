@@ -59,6 +59,8 @@ The words are grouped by topic. Code names (roles, statuses, table names) are in
 | registrator | registrar | `ADMIN` | Registers and reviews documents, handles requests, manages the operator details, fees and delegation. |
 | systemadmin | system administrator | `SYSADMIN` | Everything a registrar does, plus users and roles, backups and the default theme. |
 | beslutsfattare | decision-maker | `BESLUTSFATTARE` | Assesses requests and decides. Needs a delegation to refuse or mask. |
+| elevhälsoteamet | student health team | `EHT` | Works with student cases in its own portal (`/eht`). Sees and decides nothing in the diarium. |
+| huvudman | governing body | `HUVUDMAN` | Receives reports, alarms, complaints to the operator, anonymized student cases and board statistics. |
 | revisor | auditor | `REVISOR` | Reads the log and checks that it has not been changed. Cannot change anything. |
 | arkivmyndighet | archive authority | | From 2029, the archive authority of the municipality supervises the school's archive. |
 | dataskyddsombud | data protection officer | | The person who monitors the school's handling of personal data (GDPR). |
@@ -96,4 +98,5 @@ The words are grouped by topic. Code names (roles, statuses, table names) are in
 | Nästa steg | Next step | The card, or the bar at the bottom of the page, that says what to do next. |
 | Fråga AI | Ask the AI | The help chat. |
 | Säkerhetskopia | Backup | The backup page. |
+| Personalingång | Staff portal | `/lamna-in`: where school staff without an account report student incidents, hand in documents or request records for their work. |
 | Kvitto (the green message) | Receipt | Confirms that an action succeeded, and says what happened. |

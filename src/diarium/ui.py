@@ -3112,11 +3112,11 @@ def register_ui_routes(app):
     async def inlogg_demo(request: Request):
         """Snabbinloggning i demoläge: logga in som vald användare med ett klick."""
         if os.environ.get("DIARIUM_DEMO") != "1":
-            raise HTTPException(404)
+            raise HTTPException(404, "Demoinloggning är inte aktiverad.")
         form = await request.form()
         anv_id = str(form.get("anvandare_id", "")).strip()
         if not anv_id.isdecimal():
-            raise HTTPException(400)
+            raise HTTPException(400, "Ogiltigt användar-id.")
         conn = get_db()
         try:
             # Riktiga konton (med e-post) loggar bara in med lösenord och kod, även i demon (2026-10-15).
@@ -3124,7 +3124,7 @@ def register_ui_routes(app):
                                (int(anv_id),)).fetchone()
             row = dict(rad) if rad else None
             if not row or not row.get("aktiv"):
-                raise HTTPException(400)
+                raise HTTPException(400, "Demokontot finns inte eller är inaktivt.")
             sid = _inlogga_anvandare(conn, row, request)
         finally:
             conn.close()
@@ -3290,7 +3290,7 @@ def register_ui_routes(app):
         form = await request.form()
         vilken = str(form.get("vilken") or "")
         if vilken not in ("INLOGGNING", "ATERHALL"):
-            raise HTTPException(400)
+            raise HTTPException(400, "Ogiltig adresstyp.")
         conn = get_db()
         try:
             with konto.utkorg() as ut, conn:
@@ -3321,7 +3321,7 @@ def register_ui_routes(app):
         form = await request.form()
         vilken = str(form.get("vilken") or "")
         if vilken not in ("INLOGGNING", "ATERHALL"):
-            raise HTTPException(400)
+            raise HTTPException(400, "Ogiltig adresstyp.")
         kod = str(form.get("kod") or "").strip()
         conn = get_db()
         try:
@@ -4113,7 +4113,7 @@ def register_ui_routes(app):
         ritade den animerade bakgrunden om sig hela tiden och tog mycket CPU (användaren 2026-10-11)."""
         mapp = os.path.join(STATIC_DIR, "teman")
         if not namn.endswith(".svg") or namn not in os.listdir(mapp):
-            raise HTTPException(404)
+            raise HTTPException(404, "Temabilden finns inte.")
         with open(os.path.join(mapp, namn), encoding="utf-8") as fh:
             svg = fh.read()
         svg = svg.replace("</svg>", "<style>*{animation-play-state:paused!important}</style></svg>")

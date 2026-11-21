@@ -9,10 +9,10 @@
 {% else %}
 <p class="ok">Klart{% if j.klar_at %} {{ j.klar_at | datum }}{% endif %}.</p>
 {% if j.typ == "KOPIA" %}
-<p>Kopian heter {{ r.kopia }}.{% if r.skickad_till %} En krypterad kopia skickades till {{ r.skickad_till }}.{% endif %}{% if r.borttagna %} {{ r.borttagna | length }} gamla kopior togs bort.{% endif %}</p>
+<p>Kopian heter {{ r.kopia }}.{% if r.skickad_till %} En krypterad kopia skickades till {{ r.skickad_till }}.{% endif %}{% if r.borttagna %} {{ r.borttagna | length }} {{ "gammal kopia" if r.borttagna | length == 1 else "gamla kopior" }} togs bort.{% endif %}</p>
 {% if r.varning %}<p class="varning">{{ r.varning }}</p>{% endif %}
 {% elif j.typ == "PROVLAS" %}
-<p>Kopian {{ r.kalla }} gick att läsa tillbaka: {{ r.antal_handlingar }} handlingar och {{ r.antal_filer }} filer, loggen är hel.</p>
+<p>Kopian {{ r.kalla }} gick att läsa tillbaka: {{ r.antal_handlingar }} {{ "handling" if r.antal_handlingar == 1 else "handlingar" }} och {{ r.antal_filer }} {{ "fil" if r.antal_filer == 1 else "filer" }}, loggen är hel.</p>
 {% elif j.typ == "EXPORT" %}
 <p>Exporten {{ r.namn }} finns under Exporter och arkivpaket.</p>
 {% elif j.typ == "EARKIV" %}
@@ -24,11 +24,11 @@
 {% else %}<p><small>E-ARK:s validerare finns inte på servern, så paketet är bara kontrollerat mot schemana.</small></p>{% endif %}
 {% if off.pdfa %}<p>{% if off.pdfa.ok %}Alla PDF/A-filer är godkända av veraPDF.{% else %}Några PDF/A-filer blev inte godkända av veraPDF.{% endif %}</p>{% endif %}
 {% elif j.typ == "RENSA" %}
-<p>{{ (r.borttagna or []) | length }} gamla kopior togs bort.</p>
+<p>{{ (r.borttagna or []) | length }} {{ "gammal kopia" if (r.borttagna or []) | length == 1 else "gamla kopior" }} togs bort.</p>
 {% elif j.typ == "TESTA_MOLN" %}
 <p>{{ r.text }}</p>
 {% elif j.typ == "ATERSTALL" %}
-<p>Diariet är återställt från {{ r.kopia }}. Diariet som det var före återställningen finns i kopian {{ r.sakerhetskopia_fore }}.{% if r.gallrat_igen %} {{ r.gallrat_igen | length }} handlingar gallrades igen enligt gallringsjournalen.{% endif %}</p>
+<p>Diariet är återställt från {{ r.kopia }}. Diariet som det var före återställningen finns i kopian {{ r.sakerhetskopia_fore }}.{% if r.gallrat_igen %} {{ r.gallrat_igen | length }} {{ "handling" if r.gallrat_igen | length == 1 else "handlingar" }} gallrades igen enligt gallringsjournalen.{% endif %}</p>
 {% endif %}
 {% endif %}
 </div>

@@ -22,7 +22,7 @@ Här står det som AI-stödet föreslår att inte spara, är osäkert på, eller
 {% endif %}
 {% if i.samtal %}
 {# E5: samtalet mellan AI-assistenten och personen. #}
-<details class="li-samtal" id="li-samtal-{{ i.id }}" open><summary>Samtalet med personen ({{ i.samtal | length }} meddelanden)</summary>
+<details class="li-samtal" id="li-samtal-{{ i.id }}" open><summary>Samtalet med personen ({{ i.samtal | length }} {{ "meddelande" if i.samtal | length == 1 else "meddelanden" }})</summary>
 <ol class="samtal-logg">{% for m in i.samtal %}<li class="{{ 'chatt-fraga' if m.fran == 'PERSON' else 'chatt-svar' }}"><span class="samtal-vem">{{ m.vem }}</span><span class="samtal-text">{{ m.text }}</span></li>{% endfor %}</ol>
 </details>{% endif %}
 {% if i.text %}<details class="li-text"><summary>Läs början av filen</summary><pre>{{ i.text }}</pre></details>{% endif %}
