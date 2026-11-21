@@ -113,7 +113,10 @@ def _forteckning(conn):
     for p in conn.execute("SELECT kod, namn, bevarandetid_ar FROM process ORDER BY kod").fetchall():
         n, fran, till = conn.execute(
             "SELECT COUNT(*), MIN(substr(COALESCE(inkom_at, upprattad_at), 1, 4)), MAX(substr(COALESCE(inkom_at, upprattad_at), 1, 4)) "
-            "FROM handling WHERE process_kod = ? AND gallrad_at IS NULL", (p["kod"],)).fetchone()
+            "FROM handling WHERE process_kod = ? AND gallrad_at IS NULL AND makulerad_at IS NULL "
+            "AND COALESCE(allman_status, 'ALLMAN') NOT IN ('EJ_ALLMAN', 'FORE_2027')",
+            (p["kod"],),
+        ).fetchone()
         ar = f"{fran}–{till}" if fran and till and fran != till else (fran or "–")
         tid = f"{p['bevarandetid_ar']} år" if p["bevarandetid_ar"] is not None else "bevaras"
         rader.append(f"| {p['kod']} | {p['namn']} | {n} | {ar} | {tid} |")

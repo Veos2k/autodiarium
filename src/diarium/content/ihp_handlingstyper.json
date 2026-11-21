@@ -162,7 +162,7 @@
    "personuppgifter": "KANSLIGA",
    "bevarande": "Bevaras",
    "stod": "SKR gallringsråd (praxis)",
-   "anmarkning": ""
+   "anmarkning": "Själva beslutet är i princip offentligt i delar som inte röjer elevens personliga förhållanden; känsliga uppgifter om eleven prövas enligt 23 kap. 2 § OSL."
   },
   {
    "namn": "Orosanmälan till socialtjänsten",
@@ -224,37 +224,37 @@
    "personuppgifter": "JA",
    "bevarande": 10,
    "stod": "SKR gallringsråd (praxis)",
-   "anmarkning": ""
+   "anmarkning": "39 kap. 2 § OSL gäller uppgifter om den anställdas hälsa och personliga förhållanden (t.ex. rehabilitering). Anställningsbeslut och tjänstgöringsuppgifter är som regel offentliga."
   },
   {
    "namn": "Anställningsavtal",
    "hantering": "REGISTRERAS",
    "forvaring": "Personalakten",
-   "sekretess": "39 kap. 2 § OSL",
+   "sekretess": "",
    "personuppgifter": "JA",
    "bevarande": "Bevaras",
    "stod": "SKR gallringsråd (praxis)",
-   "anmarkning": "Behövs för pension och intyg."
+   "anmarkning": "Behövs för pension och intyg. Som regel offentligt (skyddade personuppgifter kan dock omfattas av 21 kap. 3 § eller 39 kap. 3 § OSL)."
   },
   {
    "namn": "Löneuppgifter",
    "hantering": "REGISTRERAS",
    "forvaring": "Lönesystemet",
-   "sekretess": "39 kap. 2 § OSL",
+   "sekretess": "",
    "personuppgifter": "JA",
    "bevarande": 7,
    "stod": "Bokföringslagen 7 kap. 2 §",
-   "anmarkning": ""
+   "anmarkning": "Löneuppgifter är som regel offentliga."
   },
   {
    "namn": "Kopia av lärarlegitimation",
    "hantering": "REGISTRERAS",
    "forvaring": "Lönesystemet",
-   "sekretess": "39 kap. 2 § OSL",
+   "sekretess": "",
    "personuppgifter": "JA",
    "bevarande": 7,
    "stod": "SKR gallringsråd (praxis)",
-   "anmarkning": "Gallras sju år efter att anställningen slutade."
+   "anmarkning": "Gallras sju år efter att anställningen slutade. Lärarlegitimation är som regel offentlig."
   },
   {
    "namn": "Personalscheman",
@@ -280,11 +280,11 @@
    "namn": "Anteckning om uppvisat utdrag ur belastningsregistret",
    "hantering": "REGISTRERAS",
    "forvaring": "Personalakten",
-   "sekretess": "39 kap. 2 § OSL",
+   "sekretess": "",
    "personuppgifter": "JA",
    "bevarande": 7,
    "stod": "SKR gallringsråd (praxis)",
-   "anmarkning": "Själva utdraget lämnas tillbaka. Spara bara att det har visats."
+   "anmarkning": "Själva utdraget lämnas tillbaka. Spara bara att det har visats (som regel en offentlig uppgift)."
   }
  ],
  "3.5": [
