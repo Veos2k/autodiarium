@@ -126,7 +126,9 @@ def test_erms_innehaller_arenden_och_handlingar(env, tmp_path):
     arenden = {a.findtext("e:objectId", namespaces=NS): a for a in erms.iterfind(".//e:aggregation[@aggregationType='caseFile']", NS)}
     assert set(arenden) == {r["arende_nr"] for r in c.execute("SELECT arende_nr FROM arende")}
     records = {r.get("systemIdentifier"): r for r in erms.iterfind(".//e:record", NS)}
-    hs = c.execute("SELECT * FROM handling WHERE allman_status != 'EJ_ALLMAN'").fetchall()
+    # Ändrat (2026-11-21, regel T2): handlingar med allman_status='FORE_2027' omfattas inte av offentlighetsprincipen
+    # eller arkivlagen för enskilda huvudmän (SFS 2026:715) och ska inte levereras i E-ARK-paketet.
+    hs = c.execute("SELECT * FROM handling WHERE COALESCE(allman_status, 'ALLMAN') NOT IN ('EJ_ALLMAN', 'FORE_2027')").fetchall()
     assert set(records) == {f"autodiarium:handling:{h['id']}" for h in hs}
     for h in hs:
         r = records[f"autodiarium:handling:{h['id']}"]
@@ -171,8 +173,10 @@ def test_gallrad_handling_star_kvar_som_uppgift_utan_fil(env, tmp_path):
 def test_pdf_far_en_pdfa_bredvid_originalet(env, tmp_path):
     _, db = env
     paket = _sip(db, tmp_path)
+    # Ändrat (2026-11-21, regel T2): FORE_2027 utesluts ur E-ARK-paketet (SFS 2026:715).
     antal_pdf = rader(db, "SELECT COUNT(DISTINCT f.sha256) FROM fil f JOIN handling h ON h.id = f.handling_id "
-                          "WHERE f.mime = 'application/pdf' AND f.roll != 'PDF' AND h.allman_status != 'EJ_ALLMAN' AND h.gallrad_at IS NULL")
+                          "WHERE f.mime = 'application/pdf' AND f.roll != 'PDF' "
+                          "AND COALESCE(h.allman_status, 'ALLMAN') NOT IN ('EJ_ALLMAN', 'FORE_2027') AND h.gallrad_at IS NULL")
     assert antal_pdf > 0
     pdfa = os.path.join(paket, "representations", "rep_1", "data", "pdfa")
     filer = os.listdir(pdfa)

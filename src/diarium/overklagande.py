@@ -620,8 +620,10 @@ def skapa_paket(conn, store, ov_id, user):
                       + (f" Det nya beslutet är bilaga {nytt_nr}." if nytt_nr else ""))
     rattid = ("Det kom in i tid." if rp["i_tid"] else
               f"Det kom in efter sista dag ({rp['sista_dag']}), men skolan avvisar det inte: {rp['undantag_text']}")
-    ej_text = ("Det här följer inte med: " + "; ".join(ej) + ". De innehåller sekretessbelagda uppgifter som inte är maskade, "
-               "eller går inte att skicka som PDF. Skolan har dem och skickar dem om kammarrätten ber om det."
+    ej_text = ("Det här följer inte med i denna sammanslagna PDF: " + "; ".join(ej) + ". De innehåller sekretessbelagda "
+               "uppgifter som inte är maskade, eller går inte att skicka som PDF. Skicka de omaskade originalhandlingarna "
+               "separat och på ett säkert sätt (märkta \"Sekretessprövade originalhandlingar – 43 kap. 2 § OSL\") "
+               "tillsammans med överklagandet så att kammarrätten skyndsamt kan pröva sekretessen (46 § FL, 2 kap. 19 § TF)."
                if ej else "Alla handlingar som begäran gäller följer med.")
     foljebrev = pdf_fran_markdown(_mall("oversandelse_kammarratten", {
         "huvudman": _inst(conn, "huvudman_namn", "Huvudman"), "kammarratt": domstol, "diarienummer": nr_beslut,

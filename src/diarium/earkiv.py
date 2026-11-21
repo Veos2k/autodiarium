@@ -383,16 +383,16 @@ def skapa_sip(db_path, store, mal, ar=None, pdfa=True, fran=None, till=None):
         for r in med_snapshot.execute("SELECT kod, namn FROM process"):
             processer[r[0]] = r[1]
 
-        # Välj ut handlingar
+        # Välj ut handlingar (bara allmänna handlingar från 2027 och framåt)
         if period:
             handlings = [dict(r) for r in med_snapshot.execute(
-                "SELECT * FROM handling WHERE allman_status != 'EJ_ALLMAN' "
+                "SELECT * FROM handling WHERE COALESCE(allman_status, 'ALLMAN') NOT IN ('EJ_ALLMAN', 'FORE_2027') "
                 "AND substr(COALESCE(inkom_at, upprattad_at), 1, 10) BETWEEN ? AND ? ORDER BY id",
                 (fran, till)
             ).fetchall()]
         else:
             handlings = [dict(r) for r in med_snapshot.execute(
-                "SELECT * FROM handling WHERE allman_status != 'EJ_ALLMAN' ORDER BY id"
+                "SELECT * FROM handling WHERE COALESCE(allman_status, 'ALLMAN') NOT IN ('EJ_ALLMAN', 'FORE_2027') ORDER BY id"
             ).fetchall()]
 
         # Välj ut ärenden
@@ -668,10 +668,13 @@ def skapa_sip(db_path, store, mal, ar=None, pdfa=True, fran=None, till=None):
         )
         ap_pkg = ET.SubElement(apinfo, f"{{{NS_APINFO}}}package", {f"id": objid})
         ET.SubElement(ap_pkg, f"{{{NS_APINFO}}}archiveName").text = f"{huvudman_namn}, diarium"
-        ap_disp = ET.SubElement(ap_pkg, f"{{{NS_APINFO}}}disposal", {f"disposable": "true"})
+        har_gallring = any(h.get("bevaras_till") for h in handlings)
+        ap_disp = ET.SubElement(ap_pkg, f"{{{NS_APINFO}}}disposal", {"disposable": "true" if har_gallring else "false"})
         ET.SubElement(ap_disp, f"{{{NS_APINFO}}}disposalDesc").text = (
             "Handlingarna får gallras tidigast det datum som står i ERMS.xml "
             "(disposalDate), enligt informationshanteringsplanen."
+            if har_gallring
+            else "Handlingarna i paketet ska bevaras enligt informationshanteringsplanen."
         )
         ap_access = ET.SubElement(ap_pkg, f"{{{NS_APINFO}}}accessRestrict", {
             f"restricted": "true"

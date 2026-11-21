@@ -25,8 +25,8 @@ Se styrelsebeslut om delegationsordning. Lagrum per ärendetyp i tabellen.
 | Fastställande av beskrivning (16 e §) | Styrelsen | – | 29 kap. 16 e § skollagen |
 | Fastställande av informationshanteringsplan | Styrelsen | – | 29 kap. 16 e–16 f §§ skollagen, från 2029 arkivlagen 6 § |
 | Fastställande av AI-manualens version | Beslutsfattare | Styrelsen | – |
-| Svar på GDPR-begäran | Dataskyddsombudet | Beslutsfattare | artikel 12 dataskyddsförordningen |
-| Anmälan av personuppgiftsincident till IMY | Dataskyddsombudet | Styrelsens ordförande | artikel 33 dataskyddsförordningen |
+| Svar på GDPR-begäran | Registrator / Beslutsfattare (i samråd med dataskyddsombudet) | Ersättande beslutsfattare | artikel 12 och 15 dataskyddsförordningen |
+| Anmälan av personuppgiftsincident till IMY | Beslutsfattare (i samråd med dataskyddsombudet) | Styrelsens ordförande | artikel 33 dataskyddsförordningen |
 
 ## Namngivna delegater
 - Beslutsfattare: {{beslutsfattare_namn}}, delegationsbeslut {{delegationsbeslut_ref}}
