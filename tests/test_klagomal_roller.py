@@ -115,9 +115,15 @@ def test_beslutet_gar_att_andra_tills_klaganden_har_fatt_beskedet(env):
     r = _steg(client, aid, "beslut", beslut_typ="")
     assert r.status_code == 400 and r.headers.get("X-Fel-Falt") == "beslut_typ"
     assert _steg(client, aid, "aterkoppling").status_code == 409, "inget besked utan beslut"
+    # Ändrat medvetet (2026-11-21): HUVUDMAN får inte skicka rektorns återrapport (403); tillståndskollen (409) prövas som BESLUTSFATTARE.
+    assert _steg(client, aid, "atgardad").status_code == 403
+    _byt(client, "BESLUTSFATTARE")
     assert _steg(client, aid, "atgardad").status_code == 409, "inget att åtgärda utan en konstaterad brist"
+    _byt(client, "HUVUDMAN")
     assert _steg(client, aid, "beslut", beslut_typ="INGA_BRISTER").status_code == 200
+    _byt(client, "BESLUTSFATTARE")
     assert _steg(client, aid, "atgardad").status_code == 409
+    _byt(client, "HUVUDMAN")
     # Fel val: beslutet går att ändra, och loggen har det gamla beslutet.
     assert _steg(client, aid, "beslut", beslut_typ="BRIST", beslut_motivering="Undervisningen kom efter bedömningen.").status_code == 200
     assert _k(db, aid, "beslut_typ") == "BRIST"
@@ -132,6 +138,9 @@ def test_beslutet_gar_att_andra_tills_klaganden_har_fatt_beskedet(env):
     assert _k(db, aid, "beslut_typ") == "BRIST"
     assert not _sida(client, f"/klagomal/{aid}").select("input[name=beslut_typ]")
     assert _steg(client, aid, "aterkoppling").status_code == 409, "beskedet ges en gång"
+    # Ändrat medvetet (2026-11-21): styrelsen (HUVUDMAN) skriver inte rektorns återrapport (samma princip som yttrande, K2/R8).
+    assert _steg(client, aid, "atgardad").status_code == 403
+    _byt(client, "BESLUTSFATTARE")
     assert _steg(client, aid, "atgardad").status_code == 200
 
 

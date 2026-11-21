@@ -106,13 +106,19 @@ def rattidsprovning(ov):
 
 def lankar_for(conn, arende_id):
     """Ärenden som hör ihop med ärendet, åt båda hållen, med en mening som säger hur."""
+    from .service import ELEVARENDE_TYPER
+    from .soklista import UTAN_ELEVARENDEN
+    utan_elev = UTAN_ELEVARENDEN.get()
     ut = []
     for r in conn.execute(
             "SELECT l.id, l.from_id, l.till_id, l.typ, l.skapad_at, fa.arende_nr AS fran_nr, fa.rubrik AS fran_rubrik, "
-            "ta.arende_nr AS till_nr, ta.rubrik AS till_rubrik FROM arende_lank l "
+            "fa.typ AS fran_typ, ta.arende_nr AS till_nr, ta.rubrik AS till_rubrik, ta.typ AS till_typ FROM arende_lank l "
             "JOIN arende fa ON fa.id = l.from_id JOIN arende ta ON ta.id = l.till_id "
             "WHERE l.from_id = ? OR l.till_id = ? ORDER BY l.id", (arende_id, arende_id)):
         jag_ar_fran = r["from_id"] == arende_id
+        andra_typ = r["till_typ"] if jag_ar_fran else r["fran_typ"]
+        if utan_elev and andra_typ in ELEVARENDE_TYPER:
+            continue
         andra_id = r["till_id"] if jag_ar_fran else r["from_id"]
         nr = r["till_nr"] if jag_ar_fran else r["fran_nr"]
         rubrik = r["till_rubrik"] if jag_ar_fran else r["fran_rubrik"]
