@@ -53,14 +53,25 @@ def _handelse(conn, aid):
 
 
 def utan_namn(conn, text):
-    """Namn ur skolans register byts mot [namn] (längst först)."""
+    """Namn ur skolans register byts mot [namn] (längst först). Fångar bindestrecksnamn, genitiv (-s),
+    VERSALER och skiftlägesokänsliga hela flerordsnamn utan att skada vanliga gemena ord."""
     namn = set()
     for p in conn.execute("SELECT namn, fornamn, efternamn FROM person"):
-        for x in [p["namn"], p["fornamn"], p["efternamn"]] + (p["namn"] or "").split():
+        for x in [p["namn"], p["fornamn"], p["efternamn"]] + re.split(r"[\s-]+", p["namn"] or ""):
             if x and len(x) >= 2 and x[:1].isupper():
                 namn.add(x.strip())
     for x in sorted(namn, key=len, reverse=True):
-        text = re.sub(rf"(?<![\wåäöÅÄÖ]){re.escape(x)}(?![\wåäöÅÄÖ])", "[namn]", text)
+        genitiv = r"(?:[:']?[sS])?" if x[-1].lower() not in "sxz" else ""
+        varianter = [re.escape(x)]
+        if x.upper() != x:
+            varianter.append(re.escape(x.upper()))
+        flaggor = re.IGNORECASE if " " in x else 0
+        text = re.sub(
+            rf"(?<![\wåäöÅÄÖ])(?:{'|'.join(varianter)}){genitiv}(?![\wåäöÅÄÖ])",
+            "[namn]",
+            text,
+            flags=flaggor,
+        )
     return text
 
 

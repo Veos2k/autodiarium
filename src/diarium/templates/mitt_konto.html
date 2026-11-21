@@ -91,7 +91,7 @@
 
 <details class="installning" id="datum">
 <summary><span class="del-ikon">{{ ikon("kalender") }}</span><h2>Datum</h2></summary>
-<p>Välj hur datum visas. Standard är svenskt datum, till exempel 2026-09-25. Datumfält som du fyller i visas ändå på webbläsarens språk.</p>
+<p>Välj hur datum visas. Standard är svenskt datum, till exempel 2026-09-25. Valet gäller både visade datum och datumfält som du fyller i.</p>
 <form data-autospara hx-post="/api/konto/datumformat" data-kraver-inmatning hx-trigger="change" hx-target="#sparat-konto-datum">
     <span id="sparat-konto-datum" class="sparat" role="status" aria-live="polite"></span>
     <label class="temakort">

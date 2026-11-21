@@ -5,7 +5,7 @@ variabler: ["diarienummer", "handlingar", "datum", "kontrollerad_av"]
 nar_anvands: Kvitto till den som har hämtat eller läst sekretessbelagda handlingar på plats, efter att legitimationen har kontrollerats.
 ---
 
-# Kvitto: handlingarna är lämnade ut
+# Kvitto: handlingarna är utlämnade
 
 Ärendenummer: {{diarienummer}}
 Datum: {{datum}}

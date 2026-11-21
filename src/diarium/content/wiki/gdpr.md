@@ -27,7 +27,7 @@ Uppgifter om hälsa, etniskt ursprung, religion, sexualliv med mera är känslig
 ## Artikel 12–15 – information och tillgång {#a12}
 Vi ska informera de registrerade om behandlingen på ett tydligt och enkelt sätt (artikel 12–14). Den registrerade har rätt att få veta vilka uppgifter vi har om hen, och få en kopia (artikel 15).
 
-**I systemet:** en begäran om registerutdrag registreras som en egen typ av begäran (GDPR) och hanteras med samma tidsmål och loggning som andra begäranden.
+**I systemet:** en begäran om registerutdrag registreras som en egen typ av begäran (GDPR) med en lagstadgad tidsfrist på en månad (som kan förlängas med två månader vid komplicerade eller omfattande begäranden, artikel 12.3) och fullständig loggning.
 
 ## Artikel 17 – radering {#a17}
 Rätten att bli raderad gäller inte om vi måste spara uppgifterna för att följa en rättslig förpliktelse eller utföra en uppgift av allmänt intresse (artikel 17.3 b). Allmänna handlingar raderas alltså inte på begäran. De gallras enligt informationshanteringsplanen.
@@ -43,7 +43,7 @@ Vi ska ha en förteckning över behandlingarna. Diariet ska finnas med där.
 ## Artikel 32–33 – säkerhet och incidenter {#a32}
 Vi ska skydda uppgifterna med lämpliga tekniska och organisatoriska åtgärder (artikel 32). En personuppgiftsincident ska anmälas till tillsynsmyndigheten (IMY) inom 72 timmar, om den inte sannolikt saknar risk för de registrerade (artikel 33).
 
-**I systemet:** servern har ingen utgående trafik. AI-modellen körs lokalt. Loggen är skyddad mot ändringar.
+**I systemet:** AI-modellen körs lokalt utan att personuppgifter skickas till externa AI-tjänster. Utgående nätverkstrafik begränsas till det som huvudmannen själv ställer in (till exempel e-post och krypterade säkerhetskopior). Loggen är skyddad mot ändringar.
 
 ## Artikel 35 – konsekvensbedömning {#a35}
 Om en behandling sannolikt leder till hög risk, särskilt med ny teknik, ska vi göra en konsekvensbedömning innan vi börjar. Diariet med AI-stöd behöver en sådan bedömning före driftstart.

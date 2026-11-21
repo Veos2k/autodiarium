@@ -81,8 +81,10 @@ def _sakert(namn):
 
 def _undantag_pdf(dnr, lagrum):
     from .service import pdf_fran_markdown
+    skal = (f"Handlingen omfattas av sekretess ({lagrum})." if lagrum else
+            "Handlingen är inte granskad, eller så har den uppgifter som är dolda i diariet.")
     return pdf_fran_markdown(
-        f"# Handling {dnr}\n\nHandlingen omfattas av sekretess ({lagrum}). Den följer inte med i det här maskade "
+        f"# Handling {dnr}\n\n{skal} Den följer inte med i det här maskade "
         "utdraget, eftersom ingen maskning av den är prövad och godkänd.\n\nVill någon ta del av handlingen prövas "
         "det för sig, enligt 6 kap. tryckfrihetsförordningen och offentlighets- och sekretesslagen.")
 
@@ -106,7 +108,7 @@ def urval(conn, fran, till, maskning):
         dolda = set(json.loads(h["sekretess_falt"] or "[]"))
         lagrum = _lagrum(h["sekretess_lagrum"])
         if maskning:
-            if h["allman_status"] == "EJ_ALLMAN":
+            if h["allman_status"] == "EJ_ALLMAN" or h.get("makulerad_at"):
                 continue
             if elev:
                 dolda |= {"avsandare", "mottagare"}
@@ -114,6 +116,7 @@ def urval(conn, fran, till, maskning):
             dolda = utdrag_dolda({"dolda": dolda, "arende_typ": h["arende_typ"]})  # GDPR: S2
             if h["skydd"]:
                 dolda |= {"avsandare", "mottagare"}
+                lagrum = lagrum or "OSL 21 kap. 3 §"
         r = {"id": h["id"], "arende_id": h["arende_id"], "diarienummer": diarienummer(h["lopnr"], h["arende_nr"]),
              "arende_nr": h["arende_nr"] or "", "datum": _datum(h["inkom_at"] or h["upprattad_at"]),
              "riktning": h["riktning"], "allman_status": h["allman_status"], "kanal": h["kanal"],
@@ -165,7 +168,8 @@ def _filer(conn, store, handlingar, maskning, med_innehall):
             rad = {"diarienummer": h["diarienummer"], "ursprungsnamn": ursprung, "roll": f["roll"],
                    "mime": f["mime"], "storlek": f["storlek"], "sha256": f["sha256"], "lage": "ORIGINAL"}
             data = None
-            if maskning and h["sekretess_lagrum"]:
+            skyddad_fil = bool(h["sekretess_lagrum"] or h["dolda"] or not h["granskad_at"])
+            if maskning and skyddad_fil:
                 # Godkända maskningar i filen eller i dess PDF-kopia.
                 kopia = conn.execute("SELECT * FROM fil WHERE harledd_fran = ? AND roll = 'PDF'", (f["id"],)).fetchone()
                 for kalla in [f] + ([kopia] if kopia else []):

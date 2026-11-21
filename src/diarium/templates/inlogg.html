@@ -54,7 +54,7 @@
             {% for anv in demo_anvandare %}
             <form class="demo-inlogg" method="post" action="/inlogg/demo">
                 <input type="hidden" name="anvandare_id" value="{{ anv.id }}">
-                <button type="submit">{{ anv.namn }} <small>{% if anv.roll == "SYSADMIN" %}Systemadmin{% elif anv.roll == "ADMIN" %}Registrator{% elif anv.roll == "BESLUTSFATTARE" %}Beslutsfattare{% elif anv.roll == "REVISOR" %}Revisor{% elif anv.roll == "HUVUDMAN" %}Huvudman{% else %}{{ anv.roll }}{% endif %}</small></button>
+                <button type="submit">{{ anv.namn }} <small>{% if anv.roll == "SYSADMIN" %}Systemadmin{% elif anv.roll == "ADMIN" %}Registrator{% elif anv.roll == "BESLUTSFATTARE" %}Beslutsfattare{% elif anv.roll == "REVISOR" %}Revisor{% elif anv.roll == "HUVUDMAN" %}Huvudman{% elif anv.roll == "EHT" %}Elevhälsoteamet{% else %}{{ anv.roll }}{% endif %}</small></button>
             </form>
             {% endfor %}
             <p><small>Bara i demoläget. Knapparna finns inte i ett riktigt diarium.</small></p>
@@ -62,6 +62,7 @@
         {% endif %}
         {# E1 (2026-11-19): en sida för allt som personalen lämnar in. #}
         <p class="konto-ut"><a href="/lamna-in">Personalingång</a>: för skolans personal. Anmäl något som har hänt en elev, lämna in ett mejl eller dokument till diariet, eller be om uppgifter för ditt arbete (inget konto behövs)</p>
+        {% if portal_pa %}<p class="konto-ut"><a href="/oppet">Öppet diarium</a>: sök och läs skolans allmänna handlingar utan inloggning</p>{% endif %}
         <p class="konto-ut"><a href="/hjalp">Hjälp och information för allmänheten</a></p>
         <p class="konto-ut"><a href="/styrdokument">Skolans styrdokument</a>: planer, rutiner och beslut som gäller</p>
         <p class="konto-fot"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>

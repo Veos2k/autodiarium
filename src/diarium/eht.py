@@ -75,8 +75,10 @@ def _forifyll(conn, arende, uppgift):
             and not (d.get("utkast") and d.get("utkast_av") != "AI")):
         varden = {**M.tomma_varden(mall), **(d.get("utkast") or {})}
         varden["fungerar"] = svar["fungerar"]
-        varden["eleven"] = (f"Anmälaren svarade {str(svar.get('at') or '')[:10]}: {svar['fungerar']}."
-                            + (f" {svar['text']}" if svar.get("text") else ""))
+        svar_rad = (f"Anmälaren svarade {str(svar.get('at') or '')[:10]}: {svar['fungerar']}."
+                    + (f" {svar['text']}" if svar.get("text") else ""))
+        falt_namn = "eleven" if "eleven" in varden else ("text" if "text" in varden else "eleven")
+        varden[falt_namn] = svar_rad
         return M.normalisera(mall, varden), "ANMALAN"
     if d.get("utkast"):
         varden = {**M.tomma_varden(mall), **d["utkast"]}
@@ -1882,10 +1884,12 @@ def register(app):
             for f in form.getlist("filer"):
                 if not hasattr(f, "read") or not (f.filename or "").strip():
                     continue
+                if len(filer) >= ANMAL_MAX_FILER:
+                    if not fel:
+                        fel, falt = f"Bifoga högst {ANMAL_MAX_FILER} filer.", "filer"
+                    break
                 data = await f.read(MAX_FIL + 1)
-                if not fel and len(filer) >= ANMAL_MAX_FILER:
-                    fel, falt = f"Bifoga högst {ANMAL_MAX_FILER} filer.", "filer"
-                elif not fel and len(data) > MAX_FIL:
+                if not fel and len(data) > MAX_FIL:
                     fel, falt = f"Filen {f.filename} är för stor. Största storlek är {MAX_FIL // 1_000_000} MB.", "filer"
                 elif not fel and not data:
                     fel, falt = f"Filen {f.filename} är tom.", "filer"
@@ -1953,29 +1957,52 @@ def register(app):
         return _anmal_klar({"nr": nr, "nummer": nummer, "mejlat": mejlat, "epost": v["epost"], "v": v,
                             "vanlig": v.get("allvar") == "ENSTAKA"}, background=BackgroundTask(eht_ai.sortera_anmalan, aid))
 
+    _PERSONVAL_SENASTE = {}
+    _PERSONVAL_LAS = __import__("threading").Lock()
+
     @app.get("/anmal/bekrafta/{token}/personer")
     async def anmal_personval(request: Request, token: str):
         """Sökträffar i skolans register för anmälaren (htmx). Bara med en verifierad länk som gäller."""
         from . import eht_utkast
+        from .db import logg
+        import time as _t
+        ip = request.client.host if request.client else "?"
+        nu_t = _t.time()
+        with _PERSONVAL_LAS:
+            for k in [k for k, v_ in _PERSONVAL_SENASTE.items() if not v_ or nu_t - v_[-1] >= 3600]:
+                _PERSONVAL_SENASTE.pop(k, None)
+            sen = [x for x in _PERSONVAL_SENASTE.get(ip, []) if nu_t - x < 3600]
+            if len(sen) >= 60:
+                raise HTTPException(429, "För många sökningar. Försök igen senare.")
+            _PERSONVAL_SENASTE[ip] = sen + [nu_t]
         q = " ".join(str(request.query_params.get("q", "")).split())[:80]
         klass = str(request.query_params.get("klass", "")).strip()[:20]
         conn = get_db()
         try:
-            if not eht_utkast.hitta(conn, token):
+            if not anmal_pa(conn):
+                raise HTTPException(404, "Anmälan på webben är inte påslagen.")
+            utkast = eht_utkast.hitta(conn, token)
+            if not utkast:
                 raise HTTPException(404, "Länken gäller inte.")
             from .soklista import forbered
             forbered(conn)
             traffar = []
             if klass:
                 traffar = [dict(r) for r in conn.execute(
-                    "SELECT id, namn, klass, titel, typ FROM person WHERE aktiv = 1 AND typ = 'ELEV' AND klass = ? ORDER BY namn LIMIT 60",
+                    "SELECT id, namn, klass, titel, typ FROM person WHERE aktiv = 1 AND typ = 'ELEV' "
+                    "AND COALESCE(skydd, 0) = 0 AND klass = ? ORDER BY namn LIMIT 60",
                     (klass,))]
             elif len(q) >= 2:
                 esc = "%" + q.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
                 traffar = [dict(r) for r in conn.execute(
-                    "SELECT id, namn, klass, titel, typ FROM person WHERE aktiv = 1 AND typ IN ('ELEV', 'PERSONAL') AND "
+                    "SELECT id, namn, klass, titel, typ FROM person WHERE aktiv = 1 AND typ IN ('ELEV', 'PERSONAL') "
+                    "AND COALESCE(skydd, 0) = 0 AND "
                     "(ulower(namn) LIKE ? ESCAPE '\\' OR ulower(COALESCE(klass, '')) = ?) ORDER BY typ, klass, namn LIMIT 15",
                     (esc, q.lower()))]
+            if klass or len(q) >= 2:
+                with conn:
+                    logg(conn, "SYSTEM", "READ", "person", None, kanal="anmal_personval",
+                         efter=json.dumps({"antal": len(traffar), "sort": "klass" if klass else "sok"}))
         finally:
             conn.close()
         return Response(render_template("_eht_elevval.html", {"traffar": traffar, "q": q, "klass": klass, "anmal": True}),

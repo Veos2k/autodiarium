@@ -219,6 +219,13 @@ def bedoma(conn, user, rid, form):
         raise HTTPException(409, "Din uppföljning av ärendet är redan klar.")
     if _oppen_begaran(conn, rid):
         raise HTTPException(409, "Rektorn har inte svarat på din begäran än. Bedöm när svaret har kommit.")
+    beg_prefix = "Åtgärda och återrapportera: "
+    if senast:
+        from .service import rektor_id
+        if not rektor_id(conn):
+            raise HTTPException(409, "Skolan har ingen rektor med konto i diariet än. Be systemadmin lägga in rektorn.")
+        if len(beg_prefix) + len(text) > TEXT_MAX:
+            raise HTTPException(400, f"Skriv högst {TEXT_MAX - len(beg_prefix)} tecken.", headers={"X-Fel-Falt": "text"})
     if senast and not oppet:
         # Räcker inte, eller brist, i ett avslutat ärende: ärendet öppnas igen, så att rektorn kan åtgärda och
         # återrapportera i det (förut fick rektorn bara en notis och kunde inte göra något i ärendet; genomgången
@@ -254,7 +261,7 @@ def bedoma(conn, user, rid, form):
             logg(conn, "ANVANDARE", "UPDATE", "huvudman_anmalan", rid, efter=json.dumps({"avslutad": True}),
                  kanal="huvudman", aktor_id=str(user["id"]))
     if senast:
-        begara(conn, user, rid, "Åtgärda och återrapportera: " + text, senast, rubrik="Huvudmans begäran om åtgärder",
+        begara(conn, user, rid, beg_prefix + text, senast, rubrik="Huvudmans begäran om åtgärder",
                sort_text="Svara huvudman: åtgärda och återrapportera")
         return f"Bedömningen är sparad som en handling. Rektorn ska åtgärda och återrapportera senast {senast}."
     _till_rektorn(conn, arende["id"], "huvudman_bedomning", f"/eht/arenden/{arende['id']}", "Huvudman har bedömt ärendet")

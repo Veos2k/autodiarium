@@ -165,7 +165,7 @@ td.datum, .datum { white-space: nowrap; }
 .fel { color: var(--danger); font-weight: 600; }
 .maskruta { font-size: 0; padding: 0; overflow: visible; }
 .maskruta::after { content: attr(data-lagrum); position: absolute; left: -2px; bottom: 100%; margin-bottom: 2px;
-                   background: var(--danger); color: #fff; font-size: .7rem; font-weight: 700; line-height: 1.4;
+                   background: var(--danger); color: var(--on-fas, #fff); font-size: .7rem; font-weight: 700; line-height: 1.4;
                    padding: 0 .35rem; border-radius: 3px; white-space: nowrap; text-shadow: none; }
 .begaran .sidor { grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); }
 
@@ -466,7 +466,7 @@ details.sok-fler form { margin-top: .75rem; }
 #senaste td a.knapp { white-space: nowrap; padding: .3rem .7rem; font-size: .9rem; }
 
 /* Faser: samma färg överallt för samma steg i arbetet. Färgen har alltid en text bredvid sig (WCAG 1.4.1). */
-:root { --fas-in:#1d4ed8; --fas-samla:#7c3aed; --fas-prova:#b45309; --fas-skicka:#15803d; --fas-klar:#4b5563; }
+:root { --fas-in:#1d4ed8; --fas-samla:#7c3aed; --fas-prova:#b45309; --fas-skicka:#15803d; --fas-klar:#4b5563; --on-fas:#fff; }
 .fas { display: inline-flex; align-items: center; gap: .35rem; margin: 0 0 .25rem; font-size: .8rem; font-weight: 700;
        letter-spacing: .04em; text-transform: uppercase; color: var(--fas-farg, var(--muted)); }
 .fas::before { content: ""; width: .7rem; height: .7rem; border-radius: 50%; background: var(--fas-farg, var(--muted)); }
@@ -1494,7 +1494,7 @@ details.begaran-hel.steg-yta > summary h3 { display: inline-flex !important; }
   font-size: .95rem; font-weight: 700; }
 .steg-1 .steg-nr { background: color-mix(in srgb, var(--fas-prova) 14%, var(--surface)); color: var(--fas-prova-mork); box-shadow: inset 0 0 0 2px var(--fas-prova-1); }
 .steg-2 .steg-nr { background: color-mix(in srgb, var(--fas-prova) 32%, var(--surface)); color: var(--fas-prova-mork); box-shadow: inset 0 0 0 2px var(--fas-prova-2); }
-.steg-3 .steg-nr { background: var(--fas-prova); color: #fff; }
+.steg-3 .steg-nr { background: var(--fas-prova); color: var(--on-fas, #fff); }
 section.steg-2 details.handling { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radie); padding: .6rem .9rem; margin: .6rem 0; }
 section.steg-2 > .rubrik-hjalp { margin-bottom: .25rem; }
 ul.pagaende-lista li[class*="fas-"] { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .6rem; }
@@ -1665,9 +1665,9 @@ ol.fasflode-under li > a:hover { transform: translateY(-2px); box-shadow: 0 6px 
 ol.fasflode-under .fas-nr { display: inline-grid; place-items: center; border-radius: 50%; font-weight: 700; }
 ol.fasflode-under li:nth-child(1) .fas-nr { background: var(--fas-prova-1); color: var(--fas-prova-mork); }
 ol.fasflode-under li:nth-child(2) > a { border-bottom-color: var(--fas-prova-2); }
-ol.fasflode-under li:nth-child(2) .fas-nr { background: var(--fas-prova-2); color: #fff; }
+ol.fasflode-under li:nth-child(2) .fas-nr { background: var(--fas-prova-2); color: var(--on-fas, #fff); }
 ol.fasflode-under li:nth-child(3) > a { border-bottom-color: var(--fas-prova-3); }
-ol.fasflode-under li:nth-child(3) .fas-nr { background: var(--fas-prova-3); color: #fff; }
+ol.fasflode-under li:nth-child(3) .fas-nr { background: var(--fas-prova-3); color: var(--on-fas, #fff); }
 @media (max-width: 640px) {
   ol.fasflode-under { grid-template-columns: 1fr; }
   ol.fasflode-under li::before { display: none; }
@@ -2319,7 +2319,7 @@ details.eht-fler > summary { font-weight: 600; color: var(--primary); }
 /* Menyvalet för sidan man är på: en ring och "Du är här" under (2026-10-24). */
 .tur-har { border-radius: 10px; box-shadow: 0 0 0 2px #fff, 0 0 0 5px var(--primary); }
 .tur-har span { position: absolute; top: calc(100% + 9px); left: 50%; translate: -50% 0; white-space: nowrap;
-  background: var(--primary); color: #fff; font-size: .78rem; font-weight: 700; padding: .15rem .55rem; border-radius: 999px; }
+  background: var(--primary); color: var(--on-primary, #fff); font-size: .78rem; font-weight: 700; padding: .15rem .55rem; border-radius: 999px; }
 .tur-ruta { position: fixed; width: min(30rem, calc(100vw - 2rem)); background: var(--surface); color: var(--text);
   border-radius: 16px; box-shadow: 0 20px 50px rgba(0,0,0,.35); padding: 1.1rem 1.25rem 1.2rem; font-size: 1.05rem; line-height: 1.55; }
 .tur-ruta[data-lage="mitt"] { top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(34rem, calc(100vw - 2rem)); }
@@ -2828,7 +2828,7 @@ details.fakta-extra > summary { cursor: pointer; color: var(--primary); font-wei
 .tillbaka-rad details.kort.fallbar { margin-bottom: .75rem; }
 details.kort.fallbar > summary .kort-om { display: block; margin: .2rem 0 0 1rem; color: var(--muted); font-size: .9rem; font-weight: 400; }
 details.kort.fallbar.ingen-begaran[open] { border-color: var(--danger); }
-summary.knapp.huvudknapp, .knapp.huvudknapp { background: var(--fas-samla, #7c3aed); color: #fff; border: 0;
+summary.knapp.huvudknapp, .knapp.huvudknapp { background: var(--fas-samla, #7c3aed); color: var(--on-fas, #fff); border: 0;
   font-size: 1.05rem; padding: .75rem 1.4rem; box-shadow: 0 0 0 3px color-mix(in srgb, var(--fas-samla, #7c3aed) 25%, transparent); }
 details.kort.fallbar.ingen-begaran > summary { color: inherit; }
 

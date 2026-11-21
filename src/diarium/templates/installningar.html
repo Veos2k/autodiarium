@@ -9,7 +9,7 @@
 <div class="notis" role="status">Förhandsvisning – temat är inte sparat.</div>
 {% endif %}
 
-{% set ROLLNAMN = {"SYSADMIN": "Systemadmin", "ADMIN": "Registrator", "BESLUTSFATTARE": "Beslutsfattare", "REVISOR": "Revisor (läser loggen)", "EHT": "Elevhälsoteamet (bara EHT)", "HUVUDMAN": "Huvudman (bara anmälningarna)"} %}
+{% set ROLLNAMN = {"SYSADMIN": "Systemadmin", "ADMIN": "Registrator", "BESLUTSFATTARE": "Beslutsfattare", "REVISOR": "Revisor (läser loggen)", "EHT": "Elevhälsoteamet (bara EHT)", "HUVUDMAN": "Huvudman (anmälningar, klagomål och statistik)"} %}
 
 <section class="installning-grupp" aria-labelledby="grupp-skolan">
 <h2 class="grupp-rubrik" id="grupp-skolan">Skolan och utseende</h2>
@@ -25,7 +25,7 @@
 <form class="hamta-huvudman" hx-get="/api/installningar/huvudman/hamta" hx-target="#huvudman-forslag" hx-disabled-elt="find button">
     <div class="form-row"><label for="hamta-orgnr">Hämta uppgifterna automatiskt</label>
     <small class="hjalp" id="hamta-orgnr-hjalp">Skriv organisationsnumret eller skolenhetskoden. Uppgifterna hämtas från Skolverkets register och skolans webbplats. Du ser dem och väljer innan något fylls i.</small>
-    <div class="hamta-rad"><input type="text" id="hamta-orgnr" name="orgnr" inputmode="numeric" autocomplete="off" value="{{ huvudman_orgnr }}" placeholder="Till exempel 212000-0142" aria-describedby="hamta-orgnr-hjalp">
+    <div class="hamta-rad"><input type="text" id="hamta-orgnr" name="orgnr" inputmode="text" autocomplete="off" value="{{ huvudman_orgnr }}" placeholder="Till exempel 212000-0142" aria-describedby="hamta-orgnr-hjalp">
     <button type="submit" class="sekundar">Hämta</button></div></div>
     <p class="notis ai-arbetar skickar" role="status"><span class="snurra" aria-hidden="true"></span><span>Hämtar från Skolverkets register …</span></p>
 </form>

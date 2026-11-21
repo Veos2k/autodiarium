@@ -590,10 +590,17 @@ def godkann_ai_andring(conn, user, jid):
     j = conn.execute("SELECT * FROM ihp_ai WHERE id = ? AND typ = 'ANDRA' AND status = 'KLAR'", (jid,)).fetchone()
     if not j:
         raise ValueError("Förslaget finns inte, eller är redan hanterat.")
+    v = conn.execute("SELECT status FROM ihp_version WHERE id = ?", (j["version_id"],)).fetchone()
+    if not v or v["status"] != "UTKAST":
+        raise ValueError("Förslaget gäller inte längre ett utkast.")
     res = json.loads(j["resultat_json"])
     with conn:
-        conn.execute("UPDATE ihp_version SET plan_json = ?, kalla = 'AI', granskning_accepterad = 0 WHERE id = ?",
-                     (json.dumps(res["plan"], ensure_ascii=False), j["version_id"]))
+        n = conn.execute("UPDATE ihp_version SET plan_json = ?, kalla = 'AI', granskning_accepterad = 0 "
+                         "WHERE id = ? AND status = 'UTKAST'",
+                         (json.dumps(res["plan"], ensure_ascii=False), j["version_id"])).rowcount
+        if not n:
+            raise ValueError("Förslaget gäller inte längre ett utkast.")
+        _inaktuell_pdf(conn, j["version_id"])
         conn.execute("UPDATE ihp_ai SET status = 'GODKAND' WHERE id = ?", (jid,))
         logg(conn, "ANVANDARE", "UPDATE", "ihp_version", j["version_id"],
              efter=json.dumps({"ai_andring_godkand": jid}), kanal="ihp", aktor_id=str(user["id"]))

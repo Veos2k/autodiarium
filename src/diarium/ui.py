@@ -1133,7 +1133,7 @@ def register_ui_routes(app):
                 "att_gora": att_gora(conn, user),
                 "huvudman_lista": att_anmala_huvudman(conn) if user["roll"] == "BESLUTSFATTARE" else None,
                 "styrdok": _styrdok_att_gora(conn) if user["roll"] == "ADMIN" else None,
-                "kalender": _kalender_snart(conn, user["roll"]) if user["roll"] in ("ADMIN", "BESLUTSFATTARE") else None,
+                "kalender": _kalender_snart(conn, user.get("rollkod") or user["roll"]) if user["roll"] in ("ADMIN", "BESLUTSFATTARE") else None,
                 "falt_namn": FALT_NAMN,
             })
             return Response(html, media_type="text/html")
@@ -1474,12 +1474,15 @@ def register_ui_routes(app):
         
         conn = get_db()
         try:
-            # Hämta alla handlingar i perioden
-            query = "SELECT h.id FROM handling h WHERE gallrad_at IS NULL AND COALESCE(inkom_at, upprattad_at) >= ? AND COALESCE(inkom_at, upprattad_at) <= ?"
+            # Hämta alla handlingar i perioden (revisorn ser aldrig elevärenden direkt och inte makulerade).
+            from .soklista import inte_elev_sql
+            query = (f"SELECT h.id FROM handling h WHERE h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+                     f"AND {inte_elev_sql('h')} AND COALESCE(h.inkom_at, h.upprattad_at) >= ? "
+                     f"AND COALESCE(h.inkom_at, h.upprattad_at) <= ?")
             from .statistik import dagens_slut
             params = [fran, dagens_slut(till)]
             if process:
-                query += " AND process_kod = ?"
+                query += " AND h.process_kod = ?"
                 params.append(process)
             rows = conn.execute(query, params).fetchall()
             alla_ids = [r[0] for r in rows]
@@ -1514,6 +1517,14 @@ def register_ui_routes(app):
                 h = conn.execute("SELECT * FROM handling WHERE id = ?", (hid,)).fetchone()
                 if h:
                     h = dict(h)
+                    # Dölj fält som är sekretessmarkerade i diariet (samma skydd som på handlingssidan och i Sök).
+                    try:
+                        dolda = set(json.loads(h.get("sekretess_falt") or "[]"))
+                    except (TypeError, ValueError):
+                        dolda = set()
+                    for falt in dolda:
+                        if falt in h and h[falt]:
+                            h[falt] = "[sekretess]"
                     # Jämförelsen: vad allmänheten ser i Öppet diarium (None = visas inte där).
                     h["publik"] = bladdra.publik_handling(conn, hid) if portal else None
                     # När registrerades den? Den första CREATE-raden i loggen. Jämförs med när den kom in eller upprättades.
@@ -1614,11 +1625,12 @@ def register_ui_routes(app):
                 "SELECT h.lopnr, l.orsak, l.ts FROM audit_logg l LEFT JOIN handling h ON CAST(h.id AS TEXT) = l.rad_id "
                 "WHERE l.atgard = 'BEDOMNING' AND l.tabell = 'handling' AND (? = '' OR l.orsak LIKE ?) "
                 "ORDER BY l.id", (seed, f"seed={seed} %")).fetchall()
+            from .soklista import csv_cell
             buf = io.StringIO()
             writer = csv.writer(buf, delimiter=";")
             writer.writerow(["Handling", "Bedömning", "Tid"])
             for row in rows:
-                writer.writerow([row[0] or "", row[1] or "", row[2]])
+                writer.writerow([csv_cell(row[0] or ""), csv_cell(row[1] or ""), csv_cell(row[2])])
             content = ("\ufeff" + buf.getvalue()).encode("utf-8")
             return Response(content, media_type="text/csv", headers={
                 "Content-Disposition": 'attachment; filename="granskning.csv"'
@@ -2861,17 +2873,21 @@ def register_ui_routes(app):
 
     @app.get("/inlogg")
     async def inlogg(request: Request):
+        from . import bladdra
         demo_anvandare = []
-        if os.environ.get("DIARIUM_DEMO") == "1":
-            conn = get_db()
-            try:
+        conn = get_db()
+        try:
+            portal_pa = bladdra.portal_pa(conn)
+            if os.environ.get("DIARIUM_DEMO") == "1":
                 demo_anvandare = [dict(r) for r in conn.execute(
                     "SELECT id, namn, roll FROM anvandare WHERE aktiv = 1 AND epost IS NULL ORDER BY id")]
-            finally:
-                conn.close()
+        finally:
+            conn.close()
         # Efter lösenordssidan: adressen är redan ifylld, markören står i lösenordsrutan (2026-10-15).
         epost = str(request.query_params.get("epost") or "")[:200]
-        html = render_template("inlogg.html", {"demo_anvandare": demo_anvandare, "epost": epost, "skola": _skola()})
+        html = render_template("inlogg.html", {
+            "demo_anvandare": demo_anvandare, "epost": epost, "skola": _skola(), "portal_pa": portal_pa,
+        })
         return Response(html, media_type="text/html")
 
     def _inlogga_anvandare(conn, row, request):
@@ -3096,11 +3112,11 @@ def register_ui_routes(app):
     async def inlogg_demo(request: Request):
         """Snabbinloggning i demoläge: logga in som vald användare med ett klick."""
         if os.environ.get("DIARIUM_DEMO") != "1":
-            raise HTTPException(404)
+            raise HTTPException(404, "Demoinloggning är inte aktiverad.")
         form = await request.form()
         anv_id = str(form.get("anvandare_id", "")).strip()
         if not anv_id.isdecimal():
-            raise HTTPException(400)
+            raise HTTPException(400, "Ogiltigt användar-id.")
         conn = get_db()
         try:
             # Riktiga konton (med e-post) loggar bara in med lösenord och kod, även i demon (2026-10-15).
@@ -3108,7 +3124,7 @@ def register_ui_routes(app):
                                (int(anv_id),)).fetchone()
             row = dict(rad) if rad else None
             if not row or not row.get("aktiv"):
-                raise HTTPException(400)
+                raise HTTPException(400, "Demokontot finns inte eller är inaktivt.")
             sid = _inlogga_anvandare(conn, row, request)
         finally:
             conn.close()
@@ -3274,7 +3290,7 @@ def register_ui_routes(app):
         form = await request.form()
         vilken = str(form.get("vilken") or "")
         if vilken not in ("INLOGGNING", "ATERHALL"):
-            raise HTTPException(400)
+            raise HTTPException(400, "Ogiltig adresstyp.")
         conn = get_db()
         try:
             with konto.utkorg() as ut, conn:
@@ -3305,7 +3321,7 @@ def register_ui_routes(app):
         form = await request.form()
         vilken = str(form.get("vilken") or "")
         if vilken not in ("INLOGGNING", "ATERHALL"):
-            raise HTTPException(400)
+            raise HTTPException(400, "Ogiltig adresstyp.")
         kod = str(form.get("kod") or "").strip()
         conn = get_db()
         try:
@@ -4097,7 +4113,7 @@ def register_ui_routes(app):
         ritade den animerade bakgrunden om sig hela tiden och tog mycket CPU (användaren 2026-10-11)."""
         mapp = os.path.join(STATIC_DIR, "teman")
         if not namn.endswith(".svg") or namn not in os.listdir(mapp):
-            raise HTTPException(404)
+            raise HTTPException(404, "Temabilden finns inte.")
         with open(os.path.join(mapp, namn), encoding="utf-8") as fh:
             svg = fh.read()
         svg = svg.replace("</svg>", "<style>*{animation-play-state:paused!important}</style></svg>")
@@ -4129,7 +4145,7 @@ def register_ui_routes(app):
         css += farg_varde
         if tema["mork"]:
             # Fasfärgerna i ljusare toner, så att texten syns på mörk bakgrund (WCAG 1.4.3).
-            css += "--fas-in:#93c5fd;--fas-samla:#c4b5fd;--fas-prova:#fcd34d;--fas-skicka:#86efac;--fas-klar:#cbd5e1;\n"
+            css += "--fas-in:#93c5fd;--fas-samla:#c4b5fd;--fas-prova:#fcd34d;--fas-skicka:#86efac;--fas-klar:#cbd5e1;--on-fas:#111827;\n"
             css += "--idag:#fdba74;\n"
             # Ämnesfärgerna på styrelsens sidor (SU2, regel F7), ljusare på mörk bakgrund.
             css += ("--amne-krankning:#f472b6;--amne-klagomal:#2dd4bf;--amne-franvaro:#fb923c;--amne-uppfoljning:#a5b4fc;"
@@ -4283,7 +4299,7 @@ def register_ui_routes(app):
             raise HTTPException(403, "Kalendariet är för registratorn och beslutsfattarna.")
         conn = get_db()
         try:
-            alla = kalendarium.for_roll(kalendarium.handelser(conn), user["roll"])
+            alla = kalendarium.for_roll(kalendarium.handelser(conn), user.get("rollkod") or user["roll"])
         finally:
             conn.close()
         manader = []

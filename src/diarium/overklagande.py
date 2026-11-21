@@ -106,13 +106,19 @@ def rattidsprovning(ov):
 
 def lankar_for(conn, arende_id):
     """Ärenden som hör ihop med ärendet, åt båda hållen, med en mening som säger hur."""
+    from .service import ELEVARENDE_TYPER
+    from .soklista import UTAN_ELEVARENDEN
+    utan_elev = UTAN_ELEVARENDEN.get()
     ut = []
     for r in conn.execute(
             "SELECT l.id, l.from_id, l.till_id, l.typ, l.skapad_at, fa.arende_nr AS fran_nr, fa.rubrik AS fran_rubrik, "
-            "ta.arende_nr AS till_nr, ta.rubrik AS till_rubrik FROM arende_lank l "
+            "fa.typ AS fran_typ, ta.arende_nr AS till_nr, ta.rubrik AS till_rubrik, ta.typ AS till_typ FROM arende_lank l "
             "JOIN arende fa ON fa.id = l.from_id JOIN arende ta ON ta.id = l.till_id "
             "WHERE l.from_id = ? OR l.till_id = ? ORDER BY l.id", (arende_id, arende_id)):
         jag_ar_fran = r["from_id"] == arende_id
+        andra_typ = r["till_typ"] if jag_ar_fran else r["fran_typ"]
+        if utan_elev and andra_typ in ELEVARENDE_TYPER:
+            continue
         andra_id = r["till_id"] if jag_ar_fran else r["from_id"]
         nr = r["till_nr"] if jag_ar_fran else r["fran_nr"]
         rubrik = r["till_rubrik"] if jag_ar_fran else r["fran_rubrik"]
@@ -387,7 +393,12 @@ def spara_rattidsprovning(conn, ov_id, user, fick_del, hanvisning_fel, kr_inkom=
     ov = hamta(conn, ov_id)
     if ov["status"] != "OVERKLAGAD":
         raise ValueError("Överklagandet är redan prövat.")
+    if ov.get("omprovning_pagar"):
+        raise ValueError("Avsluta eller avbryt omprövningen först.")
     fick = _datum(fick_del, "dagen då sökanden fick del av beslutet")
+    beslut = conn.execute("SELECT beslutat_at FROM beslut WHERE id = ?", (ov["beslut_id"],)).fetchone()
+    if beslut and fick < date.fromisoformat(beslut["beslutat_at"][:10]):
+        raise ValueError("Sökanden kan inte ha fått beslutet före beslutsdatumet.")
     if fick > date.fromisoformat(ov["inkom_at"]):
         raise ValueError("Sökanden kan inte ha fått beslutet efter att överklagandet kom in.")
     fel = 1 if hanvisning_fel else 0
@@ -609,8 +620,10 @@ def skapa_paket(conn, store, ov_id, user):
                       + (f" Det nya beslutet är bilaga {nytt_nr}." if nytt_nr else ""))
     rattid = ("Det kom in i tid." if rp["i_tid"] else
               f"Det kom in efter sista dag ({rp['sista_dag']}), men skolan avvisar det inte: {rp['undantag_text']}")
-    ej_text = ("Det här följer inte med: " + "; ".join(ej) + ". De innehåller sekretessbelagda uppgifter som inte är maskade, "
-               "eller går inte att skicka som PDF. Skolan har dem och skickar dem om kammarrätten ber om det."
+    # Följebrevet skrivs till kammarrätten. Uppmaningen att skicka originalen går till skolan, i notisen nedan.
+    ej_text = ("Det här följer inte med i den sammanslagna PDF:en: " + "; ".join(ej) + ". De innehåller sekretessbelagda "
+               "uppgifter som inte är maskade, eller går inte att skicka som PDF. Skolan skickar originalen separat och "
+               "på ett säkert sätt, märkta med sekretess, så att kammarrätten kan pröva sekretessen (46 § förvaltningslagen)."
                if ej else "Alla handlingar som begäran gäller följer med.")
     foljebrev = pdf_fran_markdown(_mall("oversandelse_kammarratten", {
         "huvudman": _inst(conn, "huvudman_namn", "Huvudman"), "kammarratt": domstol, "diarienummer": nr_beslut,
@@ -634,7 +647,8 @@ def skapa_paket(conn, store, ov_id, user):
                                       "yttrande_handling_id": y_hid, "paket_handling_id": p_hid, "sidor_bilagor": len(bilagor),
                                       "ej_med": len(ej)}, fore={"status": "OVERKLAGAD"})
         text = (f"Paketet till kammarrätten för överklagandet i ärende {nr} är klart. Skicka det skyndsamt till {domstol}. "
-                "Diariet skickar inget själv.")
+                + ("Skicka också originalen som inte ligger i paketet, separat och säkert, märkta med sekretess. " if ej else "")
+                + "Diariet skickar inget själv.")
         _notis(conn, "ADMIN", None, p_hid, text, f"/arenden/{ov['arende_id']}#overklagande")
     return p_hid
 
@@ -653,6 +667,8 @@ def avvisa(conn, store, ov_id, user):
     ov = hamta(conn, ov_id)
     if ov["status"] != "OVERKLAGAD":
         raise ValueError("Överklagandet är redan prövat.")
+    if ov.get("omprovning_pagar"):
+        raise ValueError("Avsluta eller avbryt omprövningen först.")
     rp = rattidsprovning(ov)
     if rp["i_tid"]:
         raise ValueError("Överklagandet kom in i tid. Det ska inte avvisas.")
@@ -897,7 +913,8 @@ def efter_omprovning(conn, store, ov, user, beslut_id):
     with conn:
         _nytt_beslut_ska_skickas(conn, ov["begaran_id"], user)
         conn.execute("UPDATE overklagande SET omprovning_pagar = 0, omprovning_beslut_id = ?, omprovning_at = ?, "
-                     "kr_ska_underrattas = ? WHERE id = ?", (beslut_id, nu.isoformat(), 1 if overlamnat else 0, ov["id"]))
+                     "kr_ska_underrattas = ?, kr_underrattad_at = CASE WHEN ? = 1 THEN NULL ELSE kr_underrattad_at END "
+                     "WHERE id = ?", (beslut_id, nu.isoformat(), 1 if overlamnat else 0, 1 if overlamnat else 0, ov["id"]))
         _logg_status(conn, ov, user, {"omprovning_beslut_id": beslut_id, "lamnar_ut_allt": helt, "typ": beslut["typ"],
                                       "overlamnat_till_kammarratt": overlamnat},
                      fore={"omprovning_pagar": 1}, orsak="Skolan har prövat beslutet på nytt")

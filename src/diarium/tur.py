@@ -73,7 +73,7 @@ TURER = {
     "BESLUTSFATTARE": [
         _valkommen("BESLUTSFATTARE", 3),
         _s("/", ".nav[aria-label=Huvudmeny]", "Menyn",
-           "Idag: det du ska göra nu. EHT: elevhälsoteamets elevärenden. Skapa, Sök och Bläddra: diariet. "
+           "Idag: det du ska göra nu. Elevhälsoteamet (EHT): elevärenden. Skapa, Sök och Bläddra: diariet. "
            "Statistik: hur arbetet går."),
         _s("/", "#att-gora", "Väntar på dig",
            "Här står det som väntar på ditt beslut, det brådskande först. Det kan vara en begäran om allmän handling "
@@ -93,15 +93,15 @@ TURER = {
         _valkommen("REVISOR", 2),
         _s("/", ".nav[aria-label=Huvudmeny]", "Menyn",
            "Som revisor kan du läsa men inte ändra. Sök och Bläddra: diariet. Statistik: hur arbetet går. "
-           "Granskning: loggen över allt som har hänt. Elevärenden: avslutade elevärenden, utan namn."),
+           "Granskning: stickprov av handlingar. Elevärenden: avslutade elevärenden, utan namn."),
         _s("/sok", "#sok-q", "Sök",
            "Sök på ord, namn eller diarienummer. Du ser diariets uppgifter. Innehållet i handlingarna är dolt för dig."),
         _s("/statistik", "form.stat-urval", "Statistik",
            "Välj en period. Du ser hur många handlingar och begäranden som har kommit in, och om de blev klara inom "
            "tidsmålen."),
         _s("/granskning", "#dra-rubrik", "Granskning",
-           "Loggen visar varje ändring: vem, vad och när. Den går inte att ändra eller radera. Här kan du också "
-           "kontrollera att ingen har ändrat i den i efterhand."),
+           "Här drar du stickprov: handlingar som väljs slumpvis ur en period. Du granskar dem en i taget.\nAtt loggen "
+           "är hel och inte ändrad i efterhand kontrollerar du på startsidan, Idag."),
         _HJALP,
         _klart("a.anvandare"),
     ],
@@ -140,15 +140,15 @@ TURER = {
 TURER["HUVUDMAN"] = [
     _valkommen("HUVUDMAN", 2),
     _s("/huvudman", ".nav[aria-label=Huvudmeny]", "Menyn",
-       "Anmälningar och larm: det skolan skickar till dig. Elevärenden: avslutade elevärenden, där namnen är "
-       "utbytta."),
-    _s("/huvudman", "#huvudman-rubrik", "Anmälningar och larm",
-       "Här kommer rektorns anmälningar, till exempel om kränkande behandling, och larm om allvarliga elevärenden.\n"
+       "Idag: anmälningar, larm och klagomål. Sök: leta bland det styrelsen ser. Personer: återkommande personer med "
+       "alias. Elevärenden: avslutade ärenden utan namn. Statistik: siffror för styrelsemötet."),
+    _s("/huvudman", "#huvudman-rubrik", "Idag: anmälningar, larm och klagomål",
+       "Här kommer rektorns anmälningar, larm och klagomål till huvudman.\n"
        "Du ser vad det gäller, när, och hur långt skolan har kommit. Namn står inte här. Klicka på en rad för att "
-       "läsa den."),
+       "läsa och följa upp den."),
     _s("/elevarenden", "#anonyma-rubrik", "Elevärenden",
-       "När ett elevärende är avslutat byts namnen ut mot Elev A, Personal A och så vidare. Då kan du läsa hela "
-       "ärendet och se hur skolan har arbetat, utan att se vem det gällde."),
+       "När ett elevärende är avslutat byts namnen ut mot fasta alias som Elev 17 och Personal 4. Då kan du läsa hela "
+       "ärendet och känna igen om samma person återkommer, utan att se vem det gällde."),
     _klart("a.anvandare"),
 ]
 # Systemadministratören: registratorns rundtur, med inställningarna och Visa som.

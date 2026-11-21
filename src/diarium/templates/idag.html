@@ -221,4 +221,12 @@ Du kan fylla i uppgifterna själv genom att öppna handlingen.</p>
 </section>
 {% endif %}
 
+{% if user.roll in ("ADMIN", "BESLUTSFATTARE") %}
+<nav class="planering-mer" aria-label="Genvägar">
+    <a href="/kalendarium">Kalendarium</a> ·
+    {% if user.roll == "ADMIN" %}<a href="/gallring">Gallring</a> · <a href="/inlamningar">Inlämningar från personal</a> · {% endif %}
+    <a href="/tjanst">Uppgifter för arbetet</a>
+</nav>
+{% endif %}
+
 {% endblock %}
