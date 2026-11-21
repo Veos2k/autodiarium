@@ -16,8 +16,8 @@ def _med_text(conn):
         "AND COALESCE(f.extraherad_text, '') != '' AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL ORDER BY h.id")]
 
 
-def test_direkt_ar_standard_och_nyast_forst(tmp_path):
-    conn = _db(tmp_path)
+def test_direkt_ar_standard_och_nyast_forst(tmp_path, seedmall):
+    conn = _db(tmp_path, seedmall)
     ids = _med_text(conn)
     conn.execute("UPDATE handling SET sekretess_ai_at = NULL, sekretess_ai_begard_at = NULL")
     dag = datetime(2027, 3, 1, 12)  # utanför arbetstiden
@@ -27,10 +27,10 @@ def test_direkt_ar_standard_och_nyast_forst(tmp_path):
     assert not s.sekretess_direkt(conn) and s.sekretess_att_prova(conn, dag) == []
 
 
-def test_egna_beslut_och_skannade_rutiner_provas_av_sig_sjalva(tmp_path):
+def test_egna_beslut_och_skannade_rutiner_provas_av_sig_sjalva(tmp_path, seedmall):
     """Användaren 2026-10-22: nio egna handlingar hade aldrig prövats. Beslut har filrollen BESLUT, och en skannad
     rutin har bara maskinläst text (OCR). Båda ska prövas direkt, som allt annat."""
-    conn = _db(tmp_path)
+    conn = _db(tmp_path, seedmall)
     conn.execute("UPDATE handling SET sekretess_ai_at = datetime('now'), sekretess_ai_begard_at = NULL")
     nya = []
     for roll in ("BESLUT", "OCR"):
@@ -42,8 +42,8 @@ def test_egna_beslut_och_skannade_rutiner_provas_av_sig_sjalva(tmp_path):
     assert sorted(s.sekretess_att_prova(conn, datetime(2027, 3, 1, 12))) == nya
 
 
-def test_lage_visar_sekretessteget(tmp_path):
-    conn = _db(tmp_path)
+def test_lage_visar_sekretessteget(tmp_path, seedmall):
+    conn = _db(tmp_path, seedmall)
     hid = _med_text(conn)[-1]
     nu = datetime.now(timezone.utc).isoformat()
     conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('ai_puls', ?)", (nu,))

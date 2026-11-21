@@ -44,15 +44,15 @@ def test_att_granska_visar_vem_som_upprattade_handlingen(env):
     assert "Upprättad av" in [th.get_text() for th in s.select("table.fakta th")] or s.find(id="f-upprattad-av")
 
 
-def _seed(tmp_path):
-    from seed_demo import seed
+def _seed(tmp_path, seedmall):
+    from seed_demo import seed_kopia
     from diarium.db import connect
-    return connect(seed(str(tmp_path)))
+    return connect(seed_kopia(str(tmp_path), seedmall))
 
 
-def test_ai_stodet_skriver_ingen_roll_efter_namnet(tmp_path):
+def test_ai_stodet_skriver_ingen_roll_efter_namnet(tmp_path, seedmall):
     from diarium import service as s
-    conn = _seed(tmp_path)
+    conn = _seed(tmp_path, seedmall)
     hid, hid2 = [r[0] for r in conn.execute("SELECT id FROM handling WHERE granskad_av IS NULL ORDER BY id LIMIT 2")]
     kod = conn.execute("SELECT kod FROM process LIMIT 1").fetchone()[0]
     s.klassa(conn, hid, "inkommen_handling", "ALLMAN", kod, "INKOMMEN", "", "Ola Idrott (personal)",
@@ -65,9 +65,9 @@ def test_ai_stodet_skriver_ingen_roll_efter_namnet(tmp_path):
     assert s.utan_roll("Eva Ek (EHT)") == "Eva Ek" and s.utan_roll("Rut (elev)") == "Rut"
 
 
-def test_webbformularets_avsandare_ar_anmalaren_och_ai_stodet_byter_inte(tmp_path):
+def test_webbformularets_avsandare_ar_anmalaren_och_ai_stodet_byter_inte(tmp_path, seedmall):
     from diarium import service as s
-    conn = _seed(tmp_path)
+    conn = _seed(tmp_path, seedmall)
     hid = conn.execute("SELECT id FROM handling WHERE granskad_av IS NULL ORDER BY id LIMIT 1").fetchone()[0]
     with conn:
         conn.execute("UPDATE handling SET kanal = 'WEBB', riktning = 'INKOMMEN', avsandare = 'Ola Idrott' WHERE id = ?", (hid,))

@@ -8,14 +8,14 @@ from diarium import skapa
 from diarium.db import connect
 
 
-def _db(tmp_path):
+def _db(tmp_path, seedmall):
     sys.path.insert(0, os.path.dirname(__file__))
-    from seed_demo import seed
-    return connect(seed(str(tmp_path)))
+    from seed_demo import seed_kopia
+    return connect(seed_kopia(str(tmp_path), seedmall))
 
 
-def test_ledtradar_och_klassning(tmp_path):
-    conn = _db(tmp_path)
+def test_ledtradar_och_klassning(tmp_path, seedmall):
+    conn = _db(tmp_path, seedmall)
     with conn:
         conn.execute("UPDATE anvandare SET epost = 'rita@skolan.se' WHERE id = 1")
         conn.execute("UPDATE anvandare SET epost = 'privat@gmail.com' WHERE id = 2")
@@ -43,8 +43,8 @@ def test_ledtradar_och_klassning(tmp_path):
     assert conn.execute("SELECT upprattad_av FROM handling WHERE id = ?", (hid2,)).fetchone()[0] is None
 
 
-def test_anteckning_far_skrivarens_namn(tmp_path):
-    conn = _db(tmp_path)
+def test_anteckning_far_skrivarens_namn(tmp_path, seedmall):
+    conn = _db(tmp_path, seedmall)
     from diarium.store import get_store
     os.environ.setdefault("DIARIUM_STORE", str(tmp_path / "obj"))
     user = dict(conn.execute("SELECT * FROM anvandare WHERE id = 1").fetchone())

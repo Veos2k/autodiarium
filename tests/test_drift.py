@@ -89,9 +89,9 @@ def _ledig_port():
 
 
 @pytest.fixture
-def mcp_url(tmp_path, monkeypatch):
+def mcp_url(tmp_path, monkeypatch, seedmall):
     import seed_demo
-    db = seed_demo.seed(str(tmp_path / "demo"))
+    db = seed_demo.seed_kopia(str(tmp_path / "demo"), seedmall)
     monkeypatch.setenv("DIARIUM_DB", db)
     monkeypatch.setenv("DIARIUM_STORE", str(tmp_path / "demo" / "obj"))
     monkeypatch.delenv("DIARIUM_MCP_NAMN", raising=False)
@@ -199,12 +199,12 @@ def test_mcp_nyckeln_kan_inte_sattas_eller_lasas_via_webben(env):
     assert not set(r.json()) & set(HEMLIGA_INSTALLNINGAR)
 
 
-def test_proxyns_vardnamn_maste_vara_tillatet(tmp_path, monkeypatch):
+def test_proxyns_vardnamn_maste_vara_tillatet(tmp_path, monkeypatch, seedmall):
     """D2c: bakom en proxy står skolans namn i Host. Det fungerar bara när namnet står i DIARIUM_MCP_NAMN."""
     import seed_demo
     from starlette.testclient import TestClient
     from diarium import mcp_server as m
-    db = seed_demo.seed(str(tmp_path / "demo"))
+    db = seed_demo.seed_kopia(str(tmp_path / "demo"), seedmall)
     monkeypatch.setenv("DIARIUM_DB", db)
     huvud = {"Authorization": "Bearer demo-mcp-token", "Accept": "application/json, text/event-stream",
              "Host": "diarium.skolan.se"}

@@ -21,7 +21,7 @@ FILTYPER = {"/filer/": ("application/pdf", "image/", "message/", "text/plain", "
             "/styrdokument/": ("text/html", "application/", "image/")}
 
 
-def kryp(client, start="/", max_sidor=200, revisor=False):
+def kryp(client, start="/", max_sidor=200, revisor=False, skip_prefix=()):
     """Följ alla interna länkar från start. Returnerar {url: html}.
 
     revisor=True: ett sekretessmarkerat dokument svarar 403 med flit (fynd 2026-11-16), och det är ett riktigt svar
@@ -29,6 +29,8 @@ def kryp(client, start="/", max_sidor=200, revisor=False):
     sett, ko, sidor = {start}, deque([start]), {}
     while ko and len(sidor) < max_sidor:
         url = ko.popleft()
+        if skip_prefix and url.startswith(skip_prefix):
+            continue
         r = client.get(url, follow_redirects=False)
         if revisor and url.startswith("/filer/") and r.status_code == 403:
             continue                      # sekretessmarkerat dokument: ett riktigt svar för revisorn
@@ -40,9 +42,11 @@ def kryp(client, start="/", max_sidor=200, revisor=False):
             continue
         assert ctype.startswith("text/html"), (url, ctype, r.text[:200])
         sidor[url] = r.text
-        for a in BeautifulSoup(r.text, "html.parser").find_all("a", href=True):
+        for a in BeautifulSoup(r.text, "lxml").find_all("a", href=True):
             href = urldefrag(a["href"])[0]
             if not href.startswith("/") or href.startswith("//") or href in ("/loggut",) or href.startswith("/static/"):
+                continue
+            if skip_prefix and href.startswith(skip_prefix):
                 continue
             if href not in sett:
                 sett.add(href)
@@ -51,7 +55,7 @@ def kryp(client, start="/", max_sidor=200, revisor=False):
 
 
 def falt_utan_etikett(html):
-    soup = BeautifulSoup(html, "html.parser")
+    soup = BeautifulSoup(html, "lxml")
     saknas = []
     for f in soup.find_all(["input", "select", "textarea"]):
         if f.get("type") in ("hidden", "submit", "button"):
@@ -92,9 +96,7 @@ def test_idag_rader_gar_att_oppna(env):
 def test_alla_knappar_pa_alla_sidor_fungerar(env, roll):
     client, _ = env
     logga_in(client, roll)
-    for url, html in kryp(client).items():
-        if url.startswith(("/wiki", "/hjalp")):
-            continue
+    for url, html in kryp(client, skip_prefix=("/wiki", "/hjalp")).items():
         for el in hx_element(client.get(url, follow_redirects=False).text):
             if el.has_attr("data-fylls-av-js"):
                 continue  # t.ex. en ritad maskningsruta: koordinaterna kommer från musen

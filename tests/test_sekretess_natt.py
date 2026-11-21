@@ -6,11 +6,11 @@ from diarium import service as s
 from diarium.db import connect
 
 
-def _db(tmp_path):
+def _db(tmp_path, seedmall):
     import sys, os
     sys.path.insert(0, os.path.dirname(__file__))
-    from seed_demo import seed
-    return connect(seed(str(tmp_path)))
+    from seed_demo import seed_kopia
+    return connect(seed_kopia(str(tmp_path), seedmall))
 
 
 def test_arbetstid_over_midnatt_och_dygnet_runt(tmp_path):
@@ -25,8 +25,8 @@ def test_arbetstid_over_midnatt_och_dygnet_runt(tmp_path):
     assert s.i_ai_arbetstid(conn, t(3))
 
 
-def test_begard_forst_och_forslag_som_rattelse_pa_granskad(tmp_path):
-    conn = _db(tmp_path)
+def test_begard_forst_och_forslag_som_rattelse_pa_granskad(tmp_path, seedmall):
+    conn = _db(tmp_path, seedmall)
     # Nattläget är ett val i Inställningar sedan 2026-10-09 (standard: direkt vid intaget, se test_sekretess_direkt.py).
     conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('sekretess_tid', 'arbetstid')")
     med_text = [r[0] for r in conn.execute(

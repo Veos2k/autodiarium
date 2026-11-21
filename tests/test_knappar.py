@@ -24,10 +24,8 @@ def test_hogst_en_fylld_knapp_per_formular_och_roda_for_det_som_tar_bort(env, ro
     client, _ = env
     logga_in(client, roll)
     fel = []
-    for url, html in kryp(client).items():
-        if url.startswith(("/wiki", "/hjalp")):
-            continue
-        soup = BeautifulSoup(html, "html.parser")
+    for url, html in kryp(client, skip_prefix=("/wiki", "/hjalp")).items():
+        soup = BeautifulSoup(html, "lxml")
         for form in soup.find_all("form"):
             fyllda = [b.get_text(" ", strip=True) for b in form.find_all("button") if _fylld(b)]
             if len(fyllda) > 1:

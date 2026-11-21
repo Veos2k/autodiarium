@@ -55,11 +55,11 @@ def test_brev_med_datum_fran_skapa(tmp_path):
     assert datetime.fromisoformat(b["tidsmal_at"]) < nu
 
 
-def test_ai_begaran_far_ensam_registrator_som_ansvarig(tmp_path):
+def test_ai_begaran_far_ensam_registrator_som_ansvarig(tmp_path, seedmall):
     import seed_demo
     from diarium.db import connect
     from diarium.service import begaran_skapa
-    c = connect(seed_demo.seed(str(tmp_path / "demo")))
+    c = connect(seed_demo.seed_kopia(str(tmp_path / "demo"), seedmall))
     c.row_factory = sqlite3.Row
     rita = c.execute("SELECT id FROM anvandare WHERE roll = 'ADMIN'").fetchone()[0]
     hid = c.execute("SELECT MAX(id) FROM handling").fetchone()[0]
@@ -70,23 +70,23 @@ def test_ai_begaran_far_ensam_registrator_som_ansvarig(tmp_path):
     assert c.execute("SELECT tilldelad_id FROM begaran WHERE id = ?", (bid,)).fetchone()[0] is None
 
 
-def test_idag_visar_gdpr(tmp_path):
+def test_idag_visar_gdpr(tmp_path, seedmall):
     import seed_demo
     from diarium.db import connect
     from diarium.guide import att_gora
-    c = connect(seed_demo.seed(str(tmp_path / "demo")))
+    c = connect(seed_demo.seed_kopia(str(tmp_path / "demo"), seedmall))
     c.row_factory = sqlite3.Row
     rita = dict(c.execute("SELECT * FROM anvandare WHERE roll = 'ADMIN'").fetchone())
     texter = [p["text"] for p in att_gora(c, rita)]
     assert any("2026-0002 (GDPR)" in t for t in texter), texter
 
 
-def test_ansvarig_utan_ratt_att_besluta_ser_begaran(tmp_path):
+def test_ansvarig_utan_ratt_att_besluta_ser_begaran(tmp_path, seedmall):
     """Rita lämnar över en begäran till Eva, som inte har rätt att besluta. Eva ska ändå se den på Idag."""
     import seed_demo
     from diarium.db import connect
     from diarium.guide import att_gora
-    c = connect(seed_demo.seed(str(tmp_path / "demo")))
+    c = connect(seed_demo.seed_kopia(str(tmp_path / "demo"), seedmall))
     c.row_factory = sqlite3.Row
     c.execute("INSERT INTO anvandare (namn, roll, token_hash, far_besluta) VALUES ('Eva Rektor', 'BESLUTSFATTARE', 'x', 0)")
     eva = dict(c.execute("SELECT * FROM anvandare WHERE namn = 'Eva Rektor'").fetchone())

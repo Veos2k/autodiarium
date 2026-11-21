@@ -15,9 +15,9 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 
 @pytest.fixture
-def demo(tmp_path, monkeypatch):
+def demo(tmp_path, monkeypatch, seedmall):
     import seed_demo
-    db = seed_demo.seed(str(tmp_path / "demo"))
+    db = seed_demo.seed_kopia(str(tmp_path / "demo"), seedmall)
     monkeypatch.setenv("DIARIUM_DB", db)
     monkeypatch.setenv("DIARIUM_STORE", str(tmp_path / "demo" / "obj"))
     from diarium import mcp_server

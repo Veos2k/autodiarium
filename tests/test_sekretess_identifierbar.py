@@ -34,10 +34,10 @@ def test_ingen_identifierbar_person_ingen_markering():
     assert lagrum == ["OSL 21:1"] and skal.startswith("Osäkert om personen går att identifiera")
 
 
-def test_en_markering_gor_handlingen_gul_eller_rod(tmp_path):
+def test_en_markering_gor_handlingen_gul_eller_rod(tmp_path, seedmall):
     sys.path.insert(0, os.path.dirname(__file__))
-    from seed_demo import seed
-    conn = connect(seed(str(tmp_path)))
+    from seed_demo import seed_kopia
+    conn = connect(seed_kopia(str(tmp_path), seedmall))
     hid, hid2 = [r[0] for r in conn.execute("SELECT id FROM handling WHERE granskad_av IS NULL ORDER BY id LIMIT 2")]
     with conn:
         conn.execute("UPDATE handling SET ai_sakerhet = 'GRON', sekretess_lagrum = NULL, ai_sakerhet_skal = ? "
