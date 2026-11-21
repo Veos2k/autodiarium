@@ -430,3 +430,13 @@ def test_personer_talen_leder_bara_till_det_som_finns(env):
     if not s.select_one("#personer-lista"):
         assert not s.select(".styr-topp .styr-tal a")
         assert all(li.select_one(".styr-tal-n").get_text(strip=True) == "0" for li in rutor)
+
+
+def test_mobil_layout_styr_tal_och_tjanst_kort():
+    """Live-granskning 2026-11-22: långa ord i .styr-tal (t.ex. Personuppgiftsincidenter) får inte trycka ut rutan på
+    mobil, och .vantar-tjanst på /eht får inte tryckas ihop av flytande .sektion-om."""
+    assert re.search(r"\.styr-tal > li[^{]*\{[^}]*min-width:\s*0", CSS)
+    assert re.search(r"\.styr-tal-text\s*\{[^}]*overflow-wrap:\s*break-word", CSS)
+    assert "repeat(2, minmax(0, 1fr))" in CSS
+    assert re.search(r"\.vantar-tjanst\s*\{[^}]*clear:\s*both", CSS)
+

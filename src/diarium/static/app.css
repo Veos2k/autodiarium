@@ -3056,7 +3056,7 @@ details.installning.resultat-ok { background: color-mix(in srgb, var(--ok) 6%, v
 /* Talen i toppen: glasrutor med ämnets färg överst och på talet. */
 .styr-tal { list-style: none; margin: 1.25rem 0 0; padding: 0; display: grid; gap: .8rem;
   grid-template-columns: repeat(auto-fit, minmax(min(11.5rem, 100%), 1fr)); }
-.styr-tal > li, .styr-tal > li.kpi-kort { margin: 0; padding: 0; border: 0; background: none; box-shadow: none;
+.styr-tal > li, .styr-tal > li.kpi-kort { min-width: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none;
   --amne-ljus: color-mix(in srgb, var(--amne) 48%, #fff); }
 .styr-tal > li.amne-ingen, .styr-tal > li.amne-tid { --amne-ljus: #fff; }
 .styr-tal a, .styr-tal .styr-tal-ruta { position: relative; display: flex; flex-direction: column; gap: .2rem; height: 100%; box-sizing: border-box;
@@ -3070,7 +3070,7 @@ details.installning.resultat-ok { background: color-mix(in srgb, var(--ok) 6%, v
 .styr-tal a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .styr-tal-n { font-size: clamp(2.1rem, 1.6rem + 1.6vw, 2.9rem); font-weight: 800; line-height: 1; letter-spacing: -.02em;
   color: var(--amne-ljus); font-variant-numeric: tabular-nums; }
-.styr-tal-text { font-weight: 650; line-height: 1.3; color: #fff; }
+.styr-tal-text { font-weight: 650; line-height: 1.3; color: #fff; overflow-wrap: break-word; hyphens: auto; }
 .styr-tal-not, .styr-tal .kpi-text { color: rgba(255, 255, 255, .74); font-size: .82rem; line-height: 1.35; }
 .styr-tal > li.vald a { background: #fff; color: #0f172a; box-shadow: 0 10px 24px -10px rgba(0, 0, 0, .5); }
 .styr-tal > li.vald .styr-tal-text { color: #0f172a; }
@@ -3087,7 +3087,7 @@ details.installning.resultat-ok { background: color-mix(in srgb, var(--ok) 6%, v
 .styr-tal meter { width: 100%; }
 @media (prefers-reduced-motion: reduce) { .styr-tal a { transition: none; } .styr-tal a:hover { transform: none; } }
 @media (max-width: 600px) {
-  .styr-tal, .styr-sok ~ .styr-tal { grid-template-columns: 1fr 1fr; gap: .55rem; }
+  .styr-tal, .styr-sok ~ .styr-tal { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
   .styr-tal a, .styr-tal .styr-tal-ruta { padding: .8rem .8rem .75rem; }
   .styr-tal-n { font-size: 1.9rem; }
   .styr-topp-rad { font-size: .98rem; }
@@ -3142,7 +3142,7 @@ ul#huvudman-att-gora > li a { font-weight: 600; }
 #tjanst-visa .tjanst-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: none; }
 .tjanst-las { white-space: nowrap; margin-left: .5rem; }
 /* Begäran om uppgifter på /eht och Idag (användaren 2026-11-21): tydlig kortruta i samma formspråk som ärendena. */
-.vantar-tjanst { margin: 0 0 1rem; border-color: color-mix(in srgb, var(--fas-prova) 35%, var(--border)); }
+.vantar-tjanst { clear: both; margin: 0 0 1rem; border-color: color-mix(in srgb, var(--fas-prova) 35%, var(--border)); }
 .vantar-tjanst-topp { background: color-mix(in srgb, var(--fas-prova) 10%, var(--surface)); }
 .vantar-tjanst .vantar-typ { display: inline-flex; align-items: center; gap: .35rem; color: var(--fas-prova); }
 .vantar-tjanst .vantar-typ .ikon-svg { width: 1rem; height: 1rem; }
