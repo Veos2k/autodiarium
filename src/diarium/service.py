@@ -4219,7 +4219,11 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
         "{{beslutsfattare}}": user["namn"],
         "{{beslutsdatum}}": now.strftime("%Y-%m-%d"),
         "{{lagrum}}": ", ".join(lagrum_text(l) for l in lagrum) if lagrum else "",
-        "{{besvarshanvisning}}": besvarshanvisning,
+        "{{besvarshanvisning}}": (
+            (avgift_rad(conn, avgift, arende["arende_nr"] if arende else None) + "\n\n" + besvarshanvisning).strip()
+            if onskad_form != "PA_STALLET" and avgift
+            else besvarshanvisning
+        ),
         "{{utlamningssatt}}": {"PA_STALLET": "på plats", "PAPPER": "per post", "EPOST": "per e-post",
                               "REKOMMENDERAT": "med rekommenderat brev", "HAMTAS": "genom att du hämtar dem personligen"
                               }.get(onskad_form, "på plats"),
@@ -4227,6 +4231,7 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     }
     
     doc_text = mall_text
+    har_besvar = "{{besvarshanvisning}}" in mall_text
     for var, val in ersattningar.items():
         doc_text = doc_text.replace(var, val)
     # Uppgifter med sekretess lämnas ut till den det gäller eller till vårdnadshavaren (L4, L5): skälet säger det, och
@@ -4242,10 +4247,11 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
         delegation_ref = ref_text(conn, delegation_ref)  # diarienumret i stället för "(handling N)" (2026-11-12)
         doc_text = doc_text.replace("{{delegationsbeslut_ref}}", delegation_ref)
     
-    # Avgift
-    if onskad_form != "PA_STALLET":
+    # Avgift: för mallar utan {{besvarshanvisning}} (t.ex. helt utlämnande) läggs avgiften till i slutet.
+    if onskad_form != "PA_STALLET" and avgift and not har_besvar:
         avgift_text = avgift_rad(conn, avgift, arende["arende_nr"] if arende else None)
-        doc_text = doc_text.replace("{{besvarshanvisning}}", avgift_text + "\n\n" + besvarshanvisning)
+        if avgift_text:
+            doc_text = doc_text.rstrip() + "\n\n" + avgift_text
     
     
     pdf_bytes = pdf_fran_markdown(doc_text)

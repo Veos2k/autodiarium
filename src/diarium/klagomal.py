@@ -324,11 +324,13 @@ def beslut(conn, arende_id, typ, motivering="", aktor=("ANVANDARE", None), beslu
     if typ == "BRIST" and (not senast or senast < _nu().date().isoformat()):
         raise Fel("Välj ett datum för återrapporten. Det ska vara i dag eller senare.", "atgard_senast")
     protokoll = " ".join(str(protokoll or "").split())[:100] or None
-    rad = conn.execute("SELECT beslut_typ, aterkoppling_at FROM klagomal WHERE arende_id = ?", (arende_id,)).fetchone()
+    rad = conn.execute("SELECT beslut_typ, aterkoppling_at, atgardad_at FROM klagomal WHERE arende_id = ?", (arende_id,)).fetchone()
     if rad is None:
         raise LookupError("klagomålet finns inte")
     if rad["aterkoppling_at"]:
         raise Last("Klaganden har fått beskedet. Beslutet går inte att ändra.")
+    if rad["atgardad_at"]:
+        raise Last("Rektorn har redan återrapporterat åtgärden. Beslutet går inte att ändra.")
     fore = rad["beslut_typ"]
     with conn:
         conn.execute("UPDATE klagomal SET beslut_typ = ?, beslut_motivering = ?, beslut_at = ?, beslutsform = ?, "
@@ -383,6 +385,9 @@ def atgard_bedomd(conn, arende_id, aktor=("ANVANDARE", None), bedomning="RACKER"
         conn.execute("UPDATE klagomal SET atgardad_at = NULL, atgard_kommentar = ? WHERE arende_id = ?", (kommentar, arende_id))
         logg(conn, aktor[0], "UPDATE", "klagomal", arende_id, efter=json.dumps({"atgard_bedomning": "RACKER_INTE"}),
              orsak="Styrelsen bedömer att åtgärden inte räcker", aktor_id=aktor[1])
+        from .eht import _notis
+        for r_ in conn.execute("SELECT id FROM anvandare WHERE roll = 'BESLUTSFATTARE' AND aktiv = 1").fetchall():
+            _notis(conn, r_["id"], "BESLUTSFATTARE", "klagomal_atgard_racker_inte", f"/arenden/{arende_id}#klagomal")
 
 
 def till_styrelsen(conn, arende_id, skal, amne):
