@@ -340,27 +340,41 @@ def _svarta(bas_sha, text_sha, fraser, ord_):
     store = get_store()
     bas = pymupdf.open(stream=store.read(bas_sha))
     kalla = pymupdf.open(stream=store.read(text_sha)) if text_sha != bas_sha else bas
-    if len(kalla) != len(bas):
-        return None
-    rutor, text = _rutor(kalla, fraser, ord_)
-    if not text:
-        return None
-    for s, r in rutor:
-        # Ordens rutor överlappar raden ovanför och under med några punkter. Krymp på höjden, annars försvinner
-        # grannraden (och "Från:" tappar sista bokstaven) när svärtningen tar bort tecknen.
-        h = r.height * 0.22
-        bas[s].add_redact_annot(pymupdf.Rect(r.x0 + 1, r.y0 + h, r.x1, r.y1 - h), fill=(0, 0, 0))
-    for page in bas:
-        page.apply_redactions()
-    if text_sha == bas_sha and _kvar(bas, fraser):
-        return None
-    ut = pymupdf.open()
-    for page in bas:
-        pix = page.get_pixmap(matrix=pymupdf.Matrix(150 / 72, 150 / 72))
-        ny = ut.new_page(width=page.rect.width, height=page.rect.height)
-        ny.insert_image(page.rect, stream=pix.tobytes("png"))
-    ut.set_metadata({})
-    return ut.tobytes(garbage=4, deflate=True)
+    ut = None
+    try:
+        if len(kalla) != len(bas):
+            return None
+        rutor, text = _rutor(kalla, fraser, ord_)
+        if not text:
+            return None
+        har_textlager = text_sha == bas_sha
+        for s, r in rutor:
+            # På en text-PDF överlappar ordens rutor grannraden med några punkter: krymp högst 2,5 pt på höjden så
+            # att grannraden inte försvinner. På redan rastrerade (MASKERAD) PDF:er saknas textlager; där måste hela
+            # rutan täckas så att över- och underkant på bokstäverna inte blir läsbara.
+            if har_textlager:
+                h = min(2.5, r.height * 0.22)
+                rect = pymupdf.Rect(r.x0 + 1, r.y0 + h, r.x1, r.y1 - h)
+            else:
+                rect = pymupdf.Rect(r.x0, r.y0, r.x1, r.y1)
+            bas[s].add_redact_annot(rect, fill=(0, 0, 0))
+        for page in bas:
+            page.apply_redactions()
+        if har_textlager and _kvar(bas, fraser):
+            return None
+        ut = pymupdf.open()
+        for page in bas:
+            pix = page.get_pixmap(matrix=pymupdf.Matrix(150 / 72, 150 / 72))
+            ny = ut.new_page(width=page.rect.width, height=page.rect.height)
+            ny.insert_image(page.rect, stream=pix.tobytes("png"))
+        ut.set_metadata({})
+        return ut.tobytes(garbage=4, deflate=True)
+    finally:
+        if kalla is not bas:
+            kalla.close()
+        bas.close()
+        if ut is not None:
+            ut.close()
 
 
 def publik_pdf(conn, fil_id):
