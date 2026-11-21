@@ -2156,10 +2156,14 @@ async def markera_uppgift_klar(request: Request, id: int, uppgift_id: int):
     _far_arbeta_forst(user, id)
     conn = get_db()
     try:
-        # Styrelsens begäran besvaras i formuläret, så att svaret blir en handling och styrelsen får det (2026-11-15).
-        if conn.execute("SELECT 1 FROM arende_uppgift WHERE id = ? AND arende_id = ? AND mall = 'SVAR_HUVUDMAN'",
-                        (uppgift_id, id)).fetchone():
+        from . import eht_mallar
+        urad = conn.execute("SELECT mall FROM arende_uppgift WHERE id = ? AND arende_id = ?",
+                            (uppgift_id, id)).fetchone()
+        if urad and urad["mall"] == "SVAR_HUVUDMAN":
+            # Styrelsens begäran besvaras i formuläret, så att svaret blir en handling och styrelsen får det (2026-11-15).
             raise HTTPException(409, "Svara huvudman i uppgiftens formulär. Då blir svaret en handling.")
+        if urad and eht_mallar.bara_rektorn(urad["mall"], user):
+            raise HTTPException(403, "Bara rektorn kan göra det här steget.")
         try:
             uppgift_klar(conn, id, uppgift_id, aktor=("ANVANDARE", str(user["id"])))
         except LookupError:
@@ -2298,6 +2302,8 @@ async def klagomal_steg(request: Request, arende_id: int):
         _klagomal_roll(request, *klagomal.STYRELSE)
     if steg == "yttrande" and str(form.get("yttrande_text", "")).strip():
         _klagomal_roll(request, *klagomal.REKTOR)  # styrelsen skriver inte rektorns yttrande (K1, R8)
+    if steg == "atgardad":
+        _klagomal_roll(request, *klagomal.REKTOR)  # styrelsen skriver inte rektorns återrapport (K2, R8)
     aktor = ("ANVANDARE", str(user["id"]))
     conn = get_db()
     try:

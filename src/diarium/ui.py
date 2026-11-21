@@ -1474,12 +1474,15 @@ def register_ui_routes(app):
         
         conn = get_db()
         try:
-            # Hämta alla handlingar i perioden
-            query = "SELECT h.id FROM handling h WHERE gallrad_at IS NULL AND COALESCE(inkom_at, upprattad_at) >= ? AND COALESCE(inkom_at, upprattad_at) <= ?"
+            # Hämta alla handlingar i perioden (revisorn ser aldrig elevärenden direkt och inte makulerade).
+            from .soklista import inte_elev_sql
+            query = (f"SELECT h.id FROM handling h WHERE h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+                     f"AND {inte_elev_sql('h')} AND COALESCE(h.inkom_at, h.upprattad_at) >= ? "
+                     f"AND COALESCE(h.inkom_at, h.upprattad_at) <= ?")
             from .statistik import dagens_slut
             params = [fran, dagens_slut(till)]
             if process:
-                query += " AND process_kod = ?"
+                query += " AND h.process_kod = ?"
                 params.append(process)
             rows = conn.execute(query, params).fetchall()
             alla_ids = [r[0] for r in rows]
@@ -1514,6 +1517,14 @@ def register_ui_routes(app):
                 h = conn.execute("SELECT * FROM handling WHERE id = ?", (hid,)).fetchone()
                 if h:
                     h = dict(h)
+                    # Dölj fält som är sekretessmarkerade i diariet (samma skydd som på handlingssidan och i Sök).
+                    try:
+                        dolda = set(json.loads(h.get("sekretess_falt") or "[]"))
+                    except (TypeError, ValueError):
+                        dolda = set()
+                    for falt in dolda:
+                        if falt in h and h[falt]:
+                            h[falt] = "[sekretess]"
                     # Jämförelsen: vad allmänheten ser i Öppet diarium (None = visas inte där).
                     h["publik"] = bladdra.publik_handling(conn, hid) if portal else None
                     # När registrerades den? Den första CREATE-raden i loggen. Jämförs med när den kom in eller upprättades.
@@ -1614,11 +1625,12 @@ def register_ui_routes(app):
                 "SELECT h.lopnr, l.orsak, l.ts FROM audit_logg l LEFT JOIN handling h ON CAST(h.id AS TEXT) = l.rad_id "
                 "WHERE l.atgard = 'BEDOMNING' AND l.tabell = 'handling' AND (? = '' OR l.orsak LIKE ?) "
                 "ORDER BY l.id", (seed, f"seed={seed} %")).fetchall()
+            from .soklista import csv_cell
             buf = io.StringIO()
             writer = csv.writer(buf, delimiter=";")
             writer.writerow(["Handling", "Bedömning", "Tid"])
             for row in rows:
-                writer.writerow([row[0] or "", row[1] or "", row[2]])
+                writer.writerow([csv_cell(row[0] or ""), csv_cell(row[1] or ""), csv_cell(row[2])])
             content = ("\ufeff" + buf.getvalue()).encode("utf-8")
             return Response(content, media_type="text/csv", headers={
                 "Content-Disposition": 'attachment; filename="granskning.csv"'
