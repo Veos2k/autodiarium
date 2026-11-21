@@ -1,0 +1,29 @@
+{# Delad kortruta för "Personal som ber om uppgifter för sitt arbete" på /eht och Idag (användaren 2026-11-21).
+   Samma formspråk som .vantar-grupp för elevärendena, med tydlig koppling till etiketten "Begäran om uppgifter". #}
+{% from "_ikoner.html" import ikon %}
+{% macro tjanst_kort(tjanst, kort_id, rubrik_id) -%}
+{% if tjanst %}
+<section class="vantar-grupp vantar-tjanst" id="{{ kort_id }}" aria-labelledby="{{ rubrik_id }}">
+    <header class="vantar-grupp-topp vantar-tjanst-topp">
+        <span class="vantar-typ">{{ ikon("begaran") }} Begäran om uppgifter</span>
+        <h3 id="{{ rubrik_id }}">Personal som ber om uppgifter för sitt arbete <span class="badge">{{ tjanst | length }} {{ "väntar" if tjanst | length == 1 else "väntar" }}</span></h3>
+        <p class="vantar-grupp-meta">
+            <span>Inte en begäran om allmän handling. Den i elevhälsan, rektorn eller registratorn som hinner först prövar och svarar.</span>
+            <span class="vantar-steg"><a href="/tjanst">Alla begäranden</a></span>
+        </p>
+    </header>
+    <ul class="vantar-uppgifter">
+    {% for t in tjanst %}
+        <li class="vantar-uppgift vantar-tjanst-rad">
+            <span class="sort-markering sort-begaran">Begäran om uppgifter</span>
+            <div class="vantar-uppgift-text">
+                <a class="eht-titel" href="/tjanst/{{ t.id }}">{{ t.vad | truncate(110) }}</a>
+                <span class="eht-meta">{{ t.uppdrag_text }}{% if t.arende_nr %} · ärende {{ t.arende_nr }}{% endif %} · inkom {{ t.skapad_at | datum }}{% if t.ai_klar and not t.ai_fel %} · {% if t.ai_avsla %}AI-stödet föreslår nej{% elif t.ai_antal %}AI-förslag: {{ t.ai_antal }} {{ "handling" if t.ai_antal == 1 else "handlingar" }}{% else %}AI-förslag klart{% endif %}{% endif %}</span>
+            </div>
+            <a class="knapp sekundar liten" href="/tjanst/{{ t.id }}">Pröva och svara</a>
+        </li>
+    {% endfor %}
+    </ul>
+</section>
+{% endif %}
+{%- endmacro %}

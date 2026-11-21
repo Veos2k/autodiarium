@@ -3141,6 +3141,18 @@ ul#huvudman-att-gora > li a { font-weight: 600; }
 #tjanst-visa img.tjanst-sida { display: block; width: 100%; max-width: 60rem; height: auto; margin: 0 auto 1rem; box-shadow: none; }
 #tjanst-visa .tjanst-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: none; }
 .tjanst-las { white-space: nowrap; margin-left: .5rem; }
+/* Begäran om uppgifter på /eht och Idag (användaren 2026-11-21): tydlig kortruta i samma formspråk som ärendena. */
+.vantar-tjanst { margin: 0 0 1rem; border-color: color-mix(in srgb, var(--fas-prova) 35%, var(--border)); }
+.vantar-tjanst-topp { background: color-mix(in srgb, var(--fas-prova) 10%, var(--surface)); }
+.vantar-tjanst .vantar-typ { display: inline-flex; align-items: center; gap: .35rem; color: var(--fas-prova); }
+.vantar-tjanst .vantar-typ .ikon-svg { width: 1rem; height: 1rem; }
+.vantar-tjanst-topp h3 { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.sort-begaran { --s: var(--fas-prova); }
+.vantar-tjanst-rad { grid-template-columns: 10.5rem 1fr auto; }
+.tjanst-sok-val { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin: .5rem 0 .75rem; }
+@media (max-width: 640px) {
+  .vantar-tjanst-rad { grid-template-columns: 1fr; }
+}
 
 /* Utseende på hela webbplatsen (användaren 2026-11-14, docs/plan/2026-11-14_utseende.md, regler F1–F6).
    --ton är delens färg: färgen för delens steg (--fas-farg), annars textens färg (en del utan steg är grå, F2).

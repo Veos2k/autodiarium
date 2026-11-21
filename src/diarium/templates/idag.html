@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_ikoner.html" import ikon %}
+{% from "_tjanst_kort.html" import tjanst_kort %}
 {% from "_hjalp.html" import hjalp %}
 {% block title %}Idag - Autodiarium{% endblock %}
 {% block heading %}Idag{% endblock %}
@@ -44,6 +45,8 @@
     {% endif %}
 </div>
 {% endfor %}
+{# Personal som ber om uppgifter för sitt arbete: inte en TF-begäran, står i en egen tydlig ruta (användaren 2026-11-21). #}
+{{ tjanst_kort(tjanst, "fas-tjanst", "fas-tjanst-rubrik") }}
 {# Elevärendena är inte diariets fyra steg (användaren 2026-10-24 kväll). De står för sig och leder till EHT. #}
 {% set eht_punkter = att_gora | selectattr("fas", "equalto", "eht") | list %}
 {% if eht_punkter %}

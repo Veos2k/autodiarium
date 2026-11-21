@@ -197,6 +197,51 @@ def markera_sett(conn, user_id, nu):
                      [(user_id, p, nu.isoformat()) for p in [START] + [p["id"] for p in _punkter(conn, user, nu)]])
 
 
+def vecka(conn, nu, skicka):
+    """Frivilligt veckomejl på måndag morgon från kl. 7.30 (docs/plan/2026-11-02_analys_hela_tjansten.md, 5.3).
+    Skickar bara antal och länk, aldrig namn eller rubriker. Returnerar antal mejl."""
+    if nu.weekday() != 0 or nu.time() < PAMINN_FRAN:
+        return 0
+    from . import assistent
+    from .service import ELEVARENDE_TYPER
+    iso = nu.isocalendar()
+    vecka_nyckel = f"{iso.year}-W{iso.week:02d}"
+    n = 0
+    for user in personer(conn, "epost_vecka"):
+        if (conn.execute("SELECT epost_vecka_at FROM anvandare WHERE id = ?", (user["id"],)).fetchone()[0] or "") >= vecka_nyckel:
+            continue
+        punkter = _punkter(conn, user, nu)
+        sena = [p for p in punkter if str(p.get("tid") or "").startswith("Försenad")]
+        rader = [f"- Väntar på dig just nu: {len(punkter)}"]
+        if sena:
+            rader.append(f"- Försenade: {len(sena)}")
+        if punkter:
+            rader.append(_steg_text(punkter))
+        if user["roll"] in ("EHT", "BESLUTSFATTARE"):
+            ph = ",".join("?" * len(ELEVARENDE_TYPER))
+            oppna = conn.execute(f"SELECT COUNT(*) FROM arende WHERE status = 'OPPEN' AND typ IN ({ph})",
+                                 ELEVARENDE_TYPER).fetchone()[0]
+            utan = conn.execute(f"SELECT COUNT(*) FROM arende WHERE status = 'OPPEN' AND tilldelad_id IS NULL AND typ IN ({ph})",
+                                ELEVARENDE_TYPER).fetchone()[0]
+            rader.append(f"- Öppna elevärenden på skolan: {oppna}" + (f" (varav {utan} utan ansvarig)" if utan else ""))
+        lank = _lank(user)
+        text = assistent.signera(
+            f"Hej!\n\nHär är din veckosammanfattning från Autodiarium (vecka {iso.week}):\n\n"
+            + "\n".join(rader) + "\n\n"
+            + (f"Logga in och se läget: {lank}\n\n" if lank else "Logga in i Autodiarium och se läget.\n\n")
+            + "Av hänsyn till sekretessen står inga namn eller rubriker i mejlet.\n"
+            "Du slår av veckosammanfattningen under Mitt konto, E-post när något väntar.", conn)
+        try:
+            skicka(user["epost"], f"Veckosammanfattning från Autodiarium (vecka {iso.week})", text)
+        except Exception as e:  # noqa: BLE001
+            print(f"epostnotis: {type(e).__name__}", file=sys.stderr)
+            continue
+        n += 1
+        with conn:
+            conn.execute("UPDATE anvandare SET epost_vecka_at = ? WHERE id = ?", (vecka_nyckel, user["id"]))
+    return n
+
+
 def schema_tick(db_path):
     from .db import connect
     from . import epost
@@ -210,10 +255,11 @@ def schema_tick(db_path):
         from functools import partial
         from . import assistent
         avs = assistent.avsandare(conn)  # mejlen kommer från AI-assistenten (E8)
-        n = paminn(conn, nu, partial(epost.skicka, avsandare=avs))
+        skicka = partial(epost.skicka, avsandare=avs)
+        n = paminn(conn, nu, skicka) + vecka(conn, nu, skicka)
         if _senast_nya[0] is None or time.monotonic() - _senast_nya[0] >= INTERVALL:
             _senast_nya[0] = time.monotonic()
-            n += nya(conn, nu, partial(epost.skicka, avsandare=avs))
+            n += nya(conn, nu, skicka)
         return n
     finally:
         conn.close()

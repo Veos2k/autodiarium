@@ -1107,11 +1107,13 @@ def register_ui_routes(app):
 
             from .guide import ai_ko, ai_puls_minuter, att_gora
             from .eht import att_anmala_huvudman
+            from .tjanst import att_gora as tjanst_att_gora
             from .service import notiser_sedan_sist, auto_godkann_pa as _auto_godkann_pa, godkann_hinder as _godkann_hinder
             from .idag import pagaende_processer
             html = render_template("idag.html", {
                 "active": "idag",
                 "user": user,
+                "tjanst": tjanst_att_gora(conn, user["roll"]) if not user.get("sysadmin") else [],
                 "pagaende": pagaende_processer(conn, user=user),
                 # hinder: handlingen måste öppnas för att godkännas (larm utan prövad sekretess, eller ingen process).
                 "ogranskade": [dict(r, hinder=_godkann_hinder(r)) for r in ogranskade],
@@ -3352,7 +3354,7 @@ def register_ui_routes(app):
             with open(os.path.join(CONTENT_DIR, "teman.json"), encoding="utf-8") as fh:
                 teman = json.load(fh)
             # Hämta användarens spara val
-            row = conn.execute("SELECT tema, rorelse, datumformat, epost, epost_ny, epost_paminn, epost_valt, epost_sorter, "
+            row = conn.execute("SELECT tema, rorelse, datumformat, epost, epost_ny, epost_paminn, epost_vecka, epost_valt, epost_sorter, "
                                "losen_hash IS NOT NULL AS har_losen FROM anvandare WHERE id = ?",
                                (user["id"],)).fetchone()
             from . import epost as _epost
@@ -3360,6 +3362,7 @@ def register_ui_routes(app):
             valda = _en.valda_sorter({**user, "epost_sorter": row["epost_sorter"]})
             # E7: mejlen om nya saker är på för den som inte själv har valt.
             notiser = {"ny": bool(row["epost_ny"]) or not row["epost_valt"], "paminn": bool(row["epost_paminn"]),
+                       "vecka": bool(row["epost_vecka"]),
                        "adress": row["epost"] or "", "server": _epost.installd(), "visas": user["roll"] != "REVISOR",
                        "sorter": [(k, _en.SORTER[k], k in valda) for k in _en.sorter_for_roll(user["roll"], user.get("sysadmin"))]}
             valt_tema = row["tema"] or ""

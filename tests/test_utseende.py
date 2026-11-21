@@ -338,3 +338,34 @@ def test_inloggade_chatten_ar_som_man_lamnade_den(env):
     assert client.post("/api/konto/oppna-delar", data={"nyckel": "chatt", "oppen": "0"}, headers=h).status_code == 204
     assert not _sida(client, "/sok").find("details", id="chatt").has_attr("open")
     # Lämna in har sin egen chatt utan inloggning: den minns läget i fliken (test_porten).
+
+
+def test_handlingssidan_och_eht_arendet_foljer_formspraket(env):
+    """docs/plan/2026-11-14_utseende.md: handlingssidan och EHT-ärendet i samma formspråk som ärendesidan (U11):
+    fakta i rutor på EHT-ärendet, ikoner i kortrubriker och utfällbara delar, utan att ändra behörighet (T3)."""
+    import sqlite3
+    client, db = env
+    # Handlingssidan: kort för Ärende och åtgärder med ikon, och Ändra uppgifter har rad-ikon när den är granskad.
+    logga_in(client, "ADMIN")
+    hid_granskad = sqlite3.connect(db).execute(
+        "SELECT id FROM handling WHERE granskad_av IS NOT NULL AND gallrad_at IS NULL ORDER BY id LIMIT 1"
+    ).fetchone()[0]
+    s = _sida(client, f"/handlingar/{hid_granskad}")
+    mer = s.select_one("section.kort.handling-mer")
+    assert mer is not None and mer.select_one(":scope > h2 > .del-ikon svg"), "handling-mer ska vara ett kort med ikon"
+    assert s.select_one("details#andra > summary > .rad-ikon svg"), "Ändra uppgifter ska ha ikon"
+    # EHT-ärendet: skapa via HTTP (T1), fakta i rutor (dl.uppgifter.fakta-rad), ikon i Avsluta/Resultat och i utfällbara delar.
+    from test_elevarende_p0 import skapa_elevarende
+    logga_in(client, "EHT")
+    eht_aid = skapa_elevarende(client, "KRANKNING")
+    es = _sida(client, f"/eht/arenden/{eht_aid}")
+    assert [dt.get_text(strip=True) for dt in es.select("dl#a-fakta.fakta-rad > div.fakta-ruta > dt")][:3] == [
+        "Typ", "Inkom", "Ansvarig"]
+    assert es.select_one("#avsluta > h2 > .del-ikon svg"), "Avsluta-kortet ska ha ikon"
+    assert es.select_one("#handlingar details.lagg-till-del > summary > .rad-ikon svg"), "utfällbara delar ska ha rad-ikon"
+    # T3: revisorn ser inte #andra på handlingssidan och kommer inte åt /eht/arenden/{id}.
+    logga_in(client, "REVISOR")
+    rs = _sida(client, f"/handlingar/{hid_granskad}")
+    assert not rs.select_one("details#andra")
+    assert client.get(f"/eht/arenden/{eht_aid}", follow_redirects=False).status_code in (303, 403, 404)
+

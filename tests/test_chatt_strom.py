@@ -194,3 +194,45 @@ def test_ingen_strom_utan_ratt(env, server):
     assert _fraga(client, csrf=False).status_code == 403, "utan CSRF"
     assert _fraga(client, fraga="").status_code == 400, "tom fråga"
     assert not s.sett, "modellen fick ingen fråga"
+
+
+def test_stangd_anslutning_avbryter_modellen(env, monkeypatch):
+    """C6 (docs/plan/2026-11-14_chatt_strom.md): när webbläsaren stänger anslutningen mitt i ett strömmande svar
+    avbryts bakgrundsuppgiften och anropet till modellservern."""
+    import asyncio
+    from diarium import api
+
+    avbruten = asyncio.Event()
+
+    class LangsamStrom(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b'data: {"choices":[{"index":0,"delta":{"reasoning_content":"t"}}]}\n\n'
+            yield b'data: {"choices":[{"index":0,"delta":{"content":"Forsta biten"}}]}\n\n'
+            try:
+                await asyncio.sleep(60)
+            except asyncio.CancelledError:
+                avbruten.set()
+                raise
+
+        async def aclose(self):
+            avbruten.set()
+
+    monkeypatch.setattr(chatt, "LLM_TRANSPORT", httpx.MockTransport(
+        lambda req: httpx.Response(200, stream=LangsamStrom(), headers={"content-type": "text/event-stream"})))
+
+    async def kor():
+        svar = api._chatt_strom({"id": 1, "namn": "Rita", "roll": "ADMIN"}, "Hej", [], "/")
+        gen = svar.body_iterator
+        hittad = False
+        for _ in range(5):
+            bit = await asyncio.wait_for(gen.__anext__(), timeout=5)
+            if "event: text" in bit and "Forsta biten" in bit:
+                hittad = True
+                break
+        assert hittad, "förväntade text-händelse före nedkoppling"
+        await gen.aclose()
+        await asyncio.wait_for(avbruten.wait(), timeout=2)
+
+    asyncio.run(kor())
+    assert avbruten.is_set()
+

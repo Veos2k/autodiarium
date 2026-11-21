@@ -99,16 +99,17 @@ def registrera_rutter(app):
             raise HTTPException(404, "Sidan finns inte.")
         return Response(png, media_type="image/png", headers={**_UTAN_SPAR, "Content-Disposition": "inline"})
 
-    def _sida(user, conn, t, q="", status=200):
+    def _sida(user, conn, t, q="", utan_arende=False, status=200):
         """Sidan: begäran, urvalet med AI-stödets förslag (TJ15), sökningen (TJ16) och det som har lämnats ut."""
         vantar = t["status"] in tj.VANTAR
         urval = tj.urval(conn, t["id"]) if vantar else []
-        traffar = tj.sok(conn, q) if (vantar and q) else []
+        traffar = tj.sok(conn, q, utan_arende=utan_arende) if (vantar and (q or utan_arende)) else []
         html = render_template("tjanst.html", {
             "active": None, "user": user, "t": t, "uppdrag": tj.UPPDRAG, "status_text": tj.STATUS_TEXT,
             "personen": tj.personen(conn, t["epost"], t["arende_nr"]), "ai": tj.ai_lage(conn, t["id"]),
-            "urval": urval, "valda": {u["handling_id"] for u in urval if u["vald"]}, "q": q, "traffar": traffar,
-            "inget_arende": bool(q and tj.ARENDE_NR.fullmatch(q) and not tj.handlingar_i(conn, q)[0]),
+            "urval": urval, "valda": {u["handling_id"] for u in urval if u["vald"]}, "q": q,
+            "utan_arende": utan_arende, "traffar": traffar,
+            "inget_arende": bool(q and not utan_arende and tj.ARENDE_NR.fullmatch(q) and not tj.handlingar_i(conn, q)[0]),
             "rader": tj.rader(conn, t["id"]), "niva_namn": tj.NIVA_NAMN, "dagar": tj.OPPEN_DAGAR})
         return Response(html, media_type="text/html", status_code=status)
 
@@ -133,13 +134,15 @@ def registrera_rutter(app):
             t = tj.hamta(conn, tid)
             if not t:
                 raise HTTPException(404, "Begäran finns inte.")
-            # Sökningen (TJ16). ?arende_nr= är samma sak som en sökning på numret. Utan sökning och utan urval visas
-            # ärendet som personen angav, så att det finns något att börja med.
+            # Sökningen (TJ16). ?arende_nr= är samma sak som en sökning på numret. ?utan_arende=1 visar fristående
+            # handlingar utan ärende (användaren 2026-11-21). Utan sökning och utan urval visas ärendet som personen
+            # angav, så att det finns något att börja med.
             p = request.query_params
             q = " ".join(str(p.get("q") or p.get("arende_nr") or "").split())
-            if not q and "q" not in p and not tj.urval(conn, tid):
+            utan_arende = p.get("utan_arende") == "1"
+            if not q and not utan_arende and "q" not in p and not tj.urval(conn, tid):
                 q = t["arende_nr"] or ""
-            return _sida(user, conn, t, q)
+            return _sida(user, conn, t, q, utan_arende=utan_arende)
         finally:
             conn.close()
 

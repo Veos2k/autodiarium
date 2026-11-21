@@ -242,3 +242,92 @@ def test_avslag_med_forklaring(env, mejl):
     eht = _roll("EHT")
     assert eht.post(f"/api/tjanst/{tid}/beslut", data={"atgard": "avsla", "skal": "igen"}, headers=_h(eht)).status_code == 409
     assert mejl and mejl[-1][0] == LISA and "Prata med mig" not in mejl[-1][2], "bara en länk i mejlet"
+
+
+def test_tjanst_ux_i_eht_och_idag_och_inte_i_menyn(env, mejl):
+    """Användaren 2026-11-21: Begäran om uppgifter (Personal som ber om uppgifter för sitt arbete) ska ha en tydlig
+    CSS-ruta i samma formspråk som ärendena på /eht och Idag, tydligt kopplad till 'Begäran om uppgifter', och inte
+    finnas i huvudmenyn."""
+    client, db = env
+    tid = _ny(client, db)
+    for roll in ("ADMIN", "BESLUTSFATTARE", "EHT", "REVISOR", "HUVUDMAN"):
+        c = _roll(roll)
+        start = "/eht" if roll == "EHT" else ("/huvudman" if roll == "HUVUDMAN" else "/")
+        s = _soup(c.get(start))
+        nav = s.select_one("header nav.nav")
+        assert nav and not nav.select('a[href="/tjanst"]'), f"inte i huvudmenyn för {roll}"
+        if roll in ("REVISOR", "HUVUDMAN"):
+            assert not s.select(f'a[href="/tjanst/{tid}"]'), f"{roll} ska inte se tjänstebegäran"
+    # På /eht (EHT och BESLUTSFATTARE): ren kortruta (.vantar-grupp.vantar-tjanst) med 'Begäran om uppgifter',
+    # uppdrag, tydlig åtgärdslänk och länk till listan.
+    for roll in ("EHT", "BESLUTSFATTARE"):
+        s = _soup(_roll(roll).get("/eht"))
+        kort = s.select_one("#eht-tjanst.vantar-grupp")
+        assert kort is not None, f"{roll} ska se #eht-tjanst som ett vantar-grupp-kort"
+        text = kort.get_text(" ", strip=True)
+        assert "Begäran om uppgifter" in text and "Personal som ber om uppgifter för sitt arbete" in text
+        assert "Mentor till eleven" in text and BEGARAN["vad"][:40] in text
+        assert kort.select_one(f'a.knapp[href="/tjanst/{tid}"]'), "tydlig åtgärdsknapp/länk"
+        assert kort.select_one('a[href="/tjanst"]'), "länk till alla begäranden"
+    # På Idag (ADMIN och BESLUTSFATTARE): tydlig koppling till Begäran om uppgifter i både Väntar på dig och Allt som pågår.
+    for roll in ("ADMIN", "BESLUTSFATTARE"):
+        s = _soup(_roll(roll).get("/"))
+        ag = s.find(id="att-gora")
+        tjanst_ruta = ag.select_one("#fas-tjanst")
+        assert tjanst_ruta is not None, f"{roll} ska se en egen tydlig ruta för Begäran om uppgifter på Idag"
+        ag_text = tjanst_ruta.get_text(" ", strip=True)
+        assert "Begäran om uppgifter" in ag_text and "Personal som ber om uppgifter för sitt arbete" in ag_text
+        assert BEGARAN["vad"][:40] in ag_text and tjanst_ruta.select_one(f'a[href="/tjanst/{tid}"]')
+        pag = s.find(id="pagaende")
+        assert "begäran om uppgifter" in pag.select_one("summary").get_text(" ", strip=True).lower()
+        assert pag.select_one(f'a[href="/tjanst/{tid}"]')
+
+
+def test_fristaende_handling_utan_arende_kan_valjas_och_lamnas_ut(env, mejl):
+    """Användaren 2026-11-21: fristående handlingar som inte hör till något ärende ska gå att hitta och välja i en
+    tjänstebegäran — både via diarienummer/löpnummer, via filtret 'Handlingar utan ärende' och via fritextsökning."""
+    client, db = env
+    reg = _roll("ADMIN")
+    # Skapa en fristående handling via HTTP (AGENTS.md T1) så att den saknar arende_id.
+    import pymupdf
+    doc = pymupdf.open()
+    p = doc.new_page()
+    p.insert_text((72, 72), "Protokoll om arbetsmiljo och rastvakter hostterminen 2026.")
+    pdf_bytes = doc.tobytes()
+    r = reg.post("/api/skapa/filer", files={"filer": ("rastvakter.pdf", pdf_bytes, "application/pdf")},
+                 data={"riktning": "UPPRATTAD", "upprattad_av": "Skolledningen", "kanal": "EGEN"}, headers=_h(reg))
+    assert r.status_code == 200, r.text[:300]
+    hid = r.json()["nya"][0]
+    rad = _sql(db, "SELECT id, lopnr, arende_id FROM handling WHERE id = ?", (hid,))[0]
+    assert rad["arende_id"] is None and rad["lopnr"]
+    from diarium.service import diarienummer
+    dnr = diarienummer(rad["lopnr"], None)
+    assert "-0000-" in dnr
+    tid = _ny(client, db, {**BEGARAN, "vad": "Rastvaktsprotokollet från höstterminen"})
+    # 1) Hitta via diarienummer och via enbart löpnummer.
+    for sok_q in (dnr, rad["lopnr"].split("-")[1]):
+        s = _soup(reg.get(f"/tjanst/{tid}?q={sok_q}"))
+        traff = s.select_one(f"#tjanst-traffar #th-{hid}")
+        assert traff is not None, (sok_q, s.select_one("#tjanst-prova").get_text(" ", strip=True)[:300])
+        assert "utan ärende" in traff.get_text(" ", strip=True).lower()
+    # 2) Hitta via knappen/filtret 'Visa handlingar utan ärende' (?utan_arende=1), och bara fristående visas.
+    s = _soup(reg.get(f"/tjanst/{tid}"))
+    assert s.select_one(f'a[href="/tjanst/{tid}?utan_arende=1"]'), "länk för att visa handlingar utan ärende"
+    s = _soup(reg.get(f"/tjanst/{tid}?utan_arende=1"))
+    assert s.select_one(f"#tjanst-traffar #th-{hid}"), "fristående handling syns under utan_arende=1"
+    nr_med_arende, hid_med_arende = _arende(db, None)
+    assert not s.select_one(f"#tjanst-traffar #th-{hid_med_arende}"), "handling i ärende ska inte visas under utan_arende=1"
+    # 3) Lägg till i urvalet, lämna ut och visa för personalen (hela vägen via HTTP).
+    assert reg.post(f"/api/tjanst/{tid}/urval", data={"handling_id": [str(hid)]}, headers=_h(reg)).status_code == 200
+    assert _lamna(reg, tid, hid, behov=False).status_code in (200, 204, 303), "öppen fristående handling kräver inte behov-kryss"
+    vy = _soup(client.get(f"/lamna-in/mina/visa/{tid}/{hid}"))
+    assert vy.select("img.tjanst-sida")
+    # 4) Spärrad fristående handling (OSL 25 kap.) får aldrig väljas; REVISOR och HUVUDMAN får 403.
+    tid2 = _ny(client, db, {**BEGARAN, "vad": "Test spärrad fristående"})
+    _markera(db, hid, '["OSL 25:1"]')
+    s2 = _soup(reg.get(f"/tjanst/{tid2}?utan_arende=1"))
+    assert not s2.select_one(f"#th-{hid} input[name=handling_id]")
+    assert reg.post(f"/api/tjanst/{tid2}/urval", data={"handling_id": [str(hid)]}, headers=_h(reg)).status_code == 400
+    for roll in ("REVISOR", "HUVUDMAN"):
+        assert _roll(roll).get(f"/tjanst/{tid2}?utan_arende=1", follow_redirects=False).status_code in (403, 404), roll
+

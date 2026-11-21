@@ -65,7 +65,8 @@ Förslagen står i ordning, det viktigaste först. Varje förslag säger vad, va
 2. **Importer inne i funktionerna.** Många vägar importerar inne i funktionen för att undvika cirkelimporter. Det
    döljer beroenden. Det blir lättare att rätta när modulerna är uppdelade.
 3. **Statistiken som rapport (gjort nu).** Båda statistiksidorna bygger nu en rapport som både sidan och filen
-   använder. Nästa steg kan vara att mallarna också läser rapporten. Då kan sidan och filen aldrig visa olika saker.
+   använder. (2026-11-21: behåller de tillgänglighetsanpassade HTML-mallarna ovanpå samma delade dataunderlag och
+   säkrar likheten med testet `tests/test_statistik_ladda_ner.py::test_statistik_sidor_och_rapport_har_samma_nyckeltal`.)
 
 ## 5. Drift
 
@@ -73,8 +74,9 @@ Förslagen står i ordning, det viktigaste först. Varje förslag säger vad, va
    Förslag: `/halsa` (utan inloggning, bara "ok" eller "fel" per del), för kommunens övervakning.
 2. **Påminnelse när provläsningen är för gammal (S).** Läget visar det redan på sidan. Ett mejl till
    systemadministratören när veckans provläsning har misslyckats två gånger gör att ingen behöver titta.
-3. **Sammanfattning i mejl (M).** Detta står kvar sedan tidigare. Ett veckomejl som man väljer själv, med antal och
-   länkar (inga namn), för rektorn och EHT.
+3. **Sammanfattning i mejl (M).** (Gjort 2026-11-21.) Frivilligt veckomejl på måndag morgon från kl. 7.30
+   (`epostnotis.vecka`, kolumner `epost_vecka`/`epost_vecka_at` på `anvandare`, val under Mitt konto), med bara antal
+   och länkar (inga namn eller rubriker). Test: `tests/test_epostnotis.py::test_veckosammanfattning_pa_mandag_utan_namn`.
 
 ## 6. För användarna
 

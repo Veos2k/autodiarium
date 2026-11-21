@@ -3,6 +3,7 @@
 {% from "_taggval.html" import taggval %}
 {% from "_steg.html" import stegrad %}
 {% from "_hjalp.html" import hjalp %}
+{% from "_ikoner.html" import ikon %}
 {% from "_zoom.html" import zoom_bar %}
 {% block title %}Handling {{ handling | diarienr }} - Autodiarium{% endblock %}
 {% block heading %}Handling {{ handling | diarienr }}{% endblock %}
@@ -195,7 +196,7 @@ klicka <strong>Godkänn utan process</strong>. Det sparas i loggen.</p>
 </div>
 {% if user.roll == "ADMIN" and not handling.gallrad_at %}
 <details class="andra-uppgifter" id="andra">
-<summary>Ändra uppgifter</summary>
+<summary><span class="rad-ikon">{{ ikon("penna") }}</span>Ändra uppgifter</summary>
 {{ form_html }}
 </details>
 {% endif %}
@@ -209,7 +210,8 @@ klicka <strong>Godkänn utan process</strong>. Det sparas i loggen.</p>
 
 {% set kan_begaran = user.roll in ("ADMIN", "BESLUTSFATTARE") and not handling.gallrad_at and handling.riktning_kod != "UPPRATTAD" and not (begaranden | selectattr("ar_kalla") | list) %}
 {% set kan_begransa = user.roll in ("ADMIN", "BESLUTSFATTARE") and not handling.gallrad_at and not handling.makulerad_at %}
-<section class="handling-mer">
+<section class="kort handling-mer" aria-labelledby="koppling-rubrik">
+<h2 id="koppling-rubrik"><span class="del-ikon">{{ ikon("mapp") }}</span>Ärende och åtgärder</h2>
 <p id="arende"><strong>Ärende:</strong> {% if arende %}<a href="/arenden/{{ arende.id }}">{{ arende.arende_nr }} – {{ arende.rubrik }}</a>{% elif begaranden %}Se nedan (begäran){% else %}Handlingen hör inte till något ärende.{% endif %}</p>
 {% if begaranden %}<div id="begaran"><strong>Ärende av typen Begäran:</strong>
 <ul class="lista">{% for b in begaranden %}<li>{% if user.roll == "REVISOR" %}Ärende {{ b.arende_nr or b.id }}{% else %}<a href="/begaran/{{ b.id }}">Ärende {{ b.arende_nr or b.id }}</a>{% endif %}: {% if b.ar_kalla %}den här handlingen är själva begäran{% else %}handlingen är med bland de begärda{% endif %}. <small>{{ begaran_status.get(b.status, b.status) }}</small></li>{% endfor %}</ul></div>{% endif %}
@@ -308,8 +310,8 @@ Vill personen ha handlingar och inte en lista över sina uppgifter, välj Allmä
 </section>
 
 {% if rattelser %}
-<section id="rattelser">
-<h3>Rättelseförslag</h3>
+<section class="kort" id="rattelser" aria-labelledby="rattelser-rubrik">
+<h2 id="rattelser-rubrik"><span class="del-ikon">{{ ikon("penna") }}</span>Rättelseförslag</h2>
 {% for r in rattelser %}
 <div class="kort">
     <p><strong>{{ falt_namn.get(r.falt, r.falt) }}</strong> → {% if (r.nytt_varde or "").startswith("[") %}{{ (r.nytt_varde | fran_json | join(", ")) or "ingen" }}{% else %}{{ r.nytt_varde }}{% endif %}
@@ -327,11 +329,13 @@ Vill personen ha handlingar och inte en lista över sina uppgifter, välj Allmä
 {% endif %}
 
 {% if andringar %}
-<h3 id="andringar">Ändringar efter granskning</h3>
-<table>
+<section class="kort" aria-labelledby="andringar">
+<h2 id="andringar"><span class="del-ikon">{{ ikon("klocka") }}</span>Ändringar efter granskning</h2>
+<div class="tabellram"><table>
     <thead><tr><th scope="col">När</th><th scope="col">Vem</th><th scope="col">Fält</th><th scope="col">Före</th><th scope="col">Efter</th></tr></thead>
     <tbody>{% for a in andringar %}<tr><td class="nowrap">{{ a.ts | datum }}</td><td>{{ a.vem }}</td><td>{{ a.falt }}</td><td>{{ a.fore }}</td><td>{{ a.efter }}</td></tr>{% endfor %}</tbody>
-</table>
+</table></div>
+</section>
 {% endif %}
 
 {% endblock %}

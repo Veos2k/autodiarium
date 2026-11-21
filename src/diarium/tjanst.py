@@ -333,8 +333,17 @@ def att_gora(conn, roll=None):
     """Begäranden som väntar på svar: under Väntar på dig hos alla tre (TJ4) och under Allt som pågår."""
     if roll is not None and roll not in ROLLER:
         return []
-    return [dict(r) for r in conn.execute("SELECT id, uppdrag, vad, skapad_at FROM tjanstebegaran WHERE status IN "
-                                          "('NY', 'ELEVHALSAN') ORDER BY id")]
+    ut = []
+    for r in conn.execute(
+            "SELECT t.id, t.epost, t.uppdrag, t.vad, t.arende_nr, t.skapad_at, "
+            "a.klar_at AS ai_klar, a.avsla AS ai_avsla, a.fel AS ai_fel, "
+            "(SELECT COUNT(*) FROM tjanstebegaran_urval u WHERE u.tjanstebegaran_id = t.id AND u.ai_lamna = 1) AS ai_antal "
+            "FROM tjanstebegaran t LEFT JOIN tjanstebegaran_ai a ON a.tjanstebegaran_id = t.id "
+            "WHERE t.status IN ('NY', 'ELEVHALSAN') ORDER BY t.id"):
+        d = dict(r)
+        d["uppdrag_text"] = UPPDRAG.get(d["uppdrag"], "")
+        ut.append(d)
+    return ut
 
 
 def rensa(conn):
@@ -489,23 +498,52 @@ def markera(conn, tid, hid, vald):
                      (int(bool(vald)), _tid(), tid, hid))
 
 
-def sok(conn, q):
+def _traff_rad(conn, r):
+    n = niva(r["sekretess_lagrum"], r["arende_typ"])
+    return {"id": r["id"], "lopnr": r["lopnr"], "beskrivning": r["beskrivning"], "datum": (r["datum"] or "")[:10],
+            "arende_nr": r["arende_nr"], "niva": n, "niva_namn": NIVA_NAMN[n], "niva_om": NIVA_OM[n],
+            "filer": visningsfiler(conn, r["id"])}
+
+
+def handlingar_utan_arende(conn):
+    """Fristående handlingar som inte hör till något ärende, nyast först (användaren 2026-11-21)."""
+    rader_ = conn.execute(
+        "SELECT h.id, h.lopnr, h.beskrivning, h.sekretess_lagrum, COALESCE(h.inkom_at, h.upprattad_at) AS datum, "
+        "NULL AS arende_nr, NULL AS arende_typ FROM handling h "
+        "WHERE h.arende_id IS NULL AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+        "ORDER BY h.id DESC LIMIT ?", (MAX_TRAFFAR,))
+    return [_traff_rad(conn, dict(r)) for r in rader_]
+
+
+def sok(conn, q, utan_arende=False):
     """Diariets vanliga sökning (TJ16): samma sökspråk och samma begränsningar för rollen som på Sök. Ett ärendenummer
-    visar ärendets handlingar. Varje träff med nivå och filer."""
+    visar ärendets handlingar; ett diarienummer eller löpnummer hittar en enskild handling (även utan ärende).
+    utan_arende=True visar bara fristående handlingar utan ärende. Varje träff med nivå och filer."""
     q = " ".join(str(q or "").split())[:200]
     if not q:
+        return handlingar_utan_arende(conn) if utan_arende else []
+    from .service import handling_for_diarienummer
+    hid = handling_for_diarienummer(conn, q)
+    if hid:
+        r = conn.execute(
+            "SELECT h.id, h.lopnr, h.beskrivning, h.sekretess_lagrum, COALESCE(h.inkom_at, h.upprattad_at) AS datum, "
+            "a.arende_nr, a.typ AS arende_typ FROM handling h LEFT JOIN arende a ON a.id = h.arende_id "
+            "WHERE h.id = ? AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL", (hid,)).fetchone()
+        if r and (not utan_arende or r["arende_nr"] is None):
+            return [_traff_rad(conn, dict(r))]
         return []
     if ARENDE_NR.fullmatch(q):
-        return handlingar_i(conn, q)[1]
+        return [] if utan_arende else handlingar_i(conn, q)[1]
     from .soklista import sok_lista
     ut = []
-    for r in sok_lista(conn, {"q": q}, per_sida=MAX_TRAFFAR)["rader"]:
+    for r in sok_lista(conn, {"q": q}, per_sida=MAX_TRAFFAR * (3 if utan_arende else 1))["rader"]:
         if r.get("makulerad_at"):
             continue
-        n = niva(r["sekretess_lagrum"], r["arende_typ"])
-        ut.append({"id": r["id"], "lopnr": r["lopnr"], "beskrivning": r["beskrivning"], "datum": (r["datum"] or "")[:10],
-                   "arende_nr": r["arende_nr"], "niva": n, "niva_namn": NIVA_NAMN[n], "niva_om": NIVA_OM[n],
-                   "filer": visningsfiler(conn, r["id"])})
+        if utan_arende and r["arende_nr"]:
+            continue
+        ut.append(_traff_rad(conn, r))
+        if len(ut) >= MAX_TRAFFAR:
+            break
     return ut
 
 

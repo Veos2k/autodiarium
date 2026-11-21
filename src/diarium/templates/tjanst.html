@@ -7,7 +7,7 @@
 {% block content %}
 <p><a href="/tjanst">{{ ikon("tillbaka") }}Alla begäranden om uppgifter</a></p>
 <section class="kort" id="tjanst-begaran" aria-labelledby="tjanst-b-rubrik">
-<h2 id="tjanst-b-rubrik">Begäran <span class="badge{% if t.status in ('NY', 'ELEVHALSAN') %} badge-vantar{% endif %}">{{ status_text[t.status] }}</span></h2>
+<h2 id="tjanst-b-rubrik"><span class="del-ikon">{{ ikon("begaran") }}</span>Begäran <span class="badge{% if t.status in ('NY', 'ELEVHALSAN') %} badge-vantar{% endif %}">{{ status_text[t.status] }}</span></h2>
 <dl class="uppgifter">
 <dt>Från</dt><dd>{{ t.epost }}{% if personen.titel %} ({{ personen.titel }}){% elif not personen.i_registret %} <small>(finns inte i skolregistret)</small>{% endif %}</dd>
 <dt>Uppdrag</dt><dd>{{ uppdrag[t.uppdrag] }}{% if personen.mentor %} <span class="badge">Mentor till en elev i ärendet</span>{% endif %}</dd>
@@ -19,11 +19,11 @@
 </dl>
 </section>
 
-{% macro handling_cell(h, hid) %}{% if user.roll == "EHT" %}{{ h.lopnr or "Handling" }}{% else %}<a href="/handlingar/{{ hid }}">{{ h.lopnr or "Handling" }}</a>{% endif %}{% if h.beskrivning %}: {{ h.beskrivning }}{% endif %} <small>{{ h.datum }}{% if h.arende_nr %} · ärende {{ h.arende_nr }}{% endif %}</small>
+{% macro handling_cell(h, hid) %}{% if user.roll == "EHT" %}{{ h.lopnr or "Handling" }}{% else %}<a href="/handlingar/{{ hid }}">{{ h.lopnr or "Handling" }}</a>{% endif %}{% if h.beskrivning %}: {{ h.beskrivning }}{% endif %} <small>{{ h.datum }}{% if h.arende_nr %} · ärende {{ h.arende_nr }}{% else %} · utan ärende{% endif %}</small>
 {% if h.niva != "SPARRAD" %}{% for f in h.filer %} <a class="tjanst-las" href="/tjanst/{{ t.id }}/fil/{{ f.id }}">{{ ikon("dokument") }}Läs {{ f.ursprungsnamn or "filen" }}</a>{% endfor %}{% endif %}{% endmacro %}
 {% if t.status in ("NY", "ELEVHALSAN") %}
-<section class="kort" id="tjanst-prova" aria-labelledby="tjanst-p-rubrik">
-<h2 id="tjanst-p-rubrik">Pröva</h2>
+<section class="kort fas-ram fas-prova" id="tjanst-prova" aria-labelledby="tjanst-p-rubrik">
+<h2 id="tjanst-p-rubrik"><span class="del-ikon">{{ ikon("lista_bock") }}</span>Pröva</h2>
 <p class="hjalp">Personen arbetar på skolan och gör ingen begäran om allmänna handlingar. Lämna ut det som personen behöver
 för sitt arbete, och inte mer. Uppgifter från elevhälsan lämnas bara ut om de inte kan skada eleven. Handlingar markerade
 25 kap. OSL lämnas inte ut här. Personen kan visa det du lämnar ut i {{ dagar }} dagar, men inte ladda ner det.</p>
@@ -56,16 +56,21 @@ för sitt arbete, och inte mer. Uppgifter från elevhälsan lämnas bara ut om d
 <div class="knapprad"><button type="submit">Lämna ut de valda</button></div>
 </form>
 
-{# Sökningen (TJ16): diariets vanliga sökning, på samma sida. #}
+{# Sökningen (TJ16): diariets vanliga sökning, på samma sida, inkl. fristående handlingar utan ärende (2026-11-21). #}
 <h3 id="tjanst-sok-rubrik">Sök i diariet</h3>
 <form method="get" action="/tjanst/{{ t.id }}" class="tjanst-sok" role="search" aria-labelledby="tjanst-sok-rubrik">
-    <label for="tjanst-q">Sökord eller ärendenummer</label>
-    <input id="tjanst-q" name="q" type="search" value="{{ q }}" placeholder="kränkning OCH 4B">
+    {% if utan_arende %}<input type="hidden" name="utan_arende" value="1">{% endif %}
+    <label for="tjanst-q">Sökord, ärendenummer eller diarienummer</label>
+    <input id="tjanst-q" name="q" type="search" value="{{ q }}" placeholder="kränkning OCH 4B, 2026-0004 eller 2026-0000-00012">
     <button type="submit" class="sekundar">{{ ikon("sok") }}Sök</button>
 </form>
-<p class="hjalp">Samma sökning som på sidan Sök. Ett ärendenummer visar ärendets handlingar.</p>
+<div class="tjanst-sok-val">
+    <a class="chip{% if utan_arende %} aktiv{% endif %}" href="/tjanst/{{ t.id }}?utan_arende=1">{{ ikon("dokument") }}Visa handlingar utan ärende</a>
+    {% if utan_arende %}<a href="/tjanst/{{ t.id }}{% if q %}?q={{ q | urlencode }}{% endif %}">Visa alla handlingar</a>{% endif %}
+</div>
+<p class="hjalp">Samma sökning som på sidan Sök. Du kan söka på ord, ett ärendenummer eller en enskild handlings diarienummer (även fristående handlingar utan ärende).</p>
 {% if inget_arende %}<p class="notis varning" id="tjanst-inget-arende">Det finns inget ärende med numret {{ q }}.</p>
-{% elif q and not traffar %}<p class="tom-text tom-ruta" id="tjanst-inga-traffar">Inga träffar på {{ q }}.</p>{% endif %}
+{% elif (q or utan_arende) and not traffar %}<p class="tom-text tom-ruta" id="tjanst-inga-traffar">{% if q %}Inga träffar på {{ q }}.{% else %}Inga fristående handlingar utan ärende.{% endif %}</p>{% endif %}
 {% if traffar %}
 <form hx-post="/api/tjanst/{{ t.id }}/urval" hx-disabled-elt="find button" id="tjanst-traffar" aria-label="Träffar">
 <div class="tabellram"><table class="traffar">

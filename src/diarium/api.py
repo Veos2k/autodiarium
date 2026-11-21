@@ -3099,7 +3099,7 @@ async def konto_notiser(request: Request):
         raise HTTPException(400, "Revisorn har inget som väntar, så det finns inget att mejla om.")
     form = await request.form()
     nya = {}
-    for k in ("epost_ny", "epost_paminn"):
+    for k in ("epost_ny", "epost_paminn", "epost_vecka"):
         if k in form:
             # Två fält med samma namn (det dolda 0 och rutan 1): det sista gäller.
             v = str(form.getlist(k)[-1])
@@ -3115,7 +3115,7 @@ async def konto_notiser(request: Request):
     conn = get_db()
     try:
         with conn:
-            fore = dict(conn.execute("SELECT epost_ny, epost_paminn, epost_valt, epost_sorter FROM anvandare WHERE id = ?",
+            fore = dict(conn.execute("SELECT epost_ny, epost_paminn, epost_vecka, epost_valt, epost_sorter FROM anvandare WHERE id = ?",
                                      (user["id"],)).fetchone())
             ny_fore = bool(fore["epost_ny"]) or not fore["epost_valt"]
             for k, v in nya.items():

@@ -1,11 +1,12 @@
 {% extends "base.html" %}
+{% from "_ikoner.html" import ikon %}
 {% block title %}Uppgifter för arbetet - Autodiarium{% endblock %}
 {% block heading %}Uppgifter för arbetet{% endblock %}
 {# Tjänstebegäranden (TJ8, docs/plan/2026-11-19_tjanstebehov.md): det som väntar, och det som har lämnats ut och när det
    öppnades. Registratorn, rektorn och elevhälsan ser alla (beslut av användaren 2026-11-20). #}
 {% block content %}
 <section class="kort" id="tjanst-lista" aria-labelledby="tjanst-l-rubrik">
-<h2 id="tjanst-l-rubrik">Begäranden från personalen</h2>
+<h2 id="tjanst-l-rubrik"><span class="del-ikon">{{ ikon("begaran") }}</span>Begäranden från personalen</h2>
 <p class="hjalp">Personalen ber om uppgifter för sitt arbete på Personalingång. Det är inga begäranden om allmänna
 handlingar. Raderna tas bort ett år efter svaret; loggen finns kvar.</p>
 {% if lista %}

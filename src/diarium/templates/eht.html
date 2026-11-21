@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_ikoner.html" import ikon %}
+{% from "_tjanst_kort.html" import tjanst_kort %}
 {% from "_hjalp.html" import hjalp %}
 {% from "_klassval.html" import klass_knappar %}
 {% from "_eht_registrering.html" import allvar_och_larm %}
@@ -63,13 +64,8 @@
 <div class="sektion-om"><span class="sektion-om-text">Om listan</span> {% call hjalp(etikett="Om väntan") %}Dina uppgifter i elevärendena. Det som är mest bråttom står först.{% endcall %}</div>
 {% if tjanst %}
 {# Uppgifter ur diariet för arbetet: elevhälsan, registratorn och rektorn prövar och lämnar ut (beslut av användaren
-   2026-11-20). Den som hinner först svarar. #}
-<section id="eht-tjanst" aria-labelledby="eht-tjanst-rubrik">
-<h3 id="eht-tjanst-rubrik">Personal som ber om uppgifter för sitt arbete</h3>
-<ul class="lankar-lista">
-{% for t in tjanst %}<li><a href="/tjanst/{{ t.id }}">{{ t.vad | truncate(90) }}</a> <small>{{ t.skapad_at | datum }}</small></li>{% endfor %}
-</ul>
-</section>
+   2026-11-20). Samma formspråk som ärendena under (användaren 2026-11-21). #}
+{{ tjanst_kort(tjanst, "eht-tjanst", "eht-tjanst-rubrik") }}
 {% endif %}
 {% if vantar_grupper %}
 {# Grupperat per elevärende, det mest brådskande först (användaren 2026-10-24). Varje rad har ett märke för sorten

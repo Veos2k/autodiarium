@@ -20,11 +20,11 @@
 <h2>{{ arende.rubrik }}</h2>
 {% if oppet %}{{ lage_ruta(false, text=(oppna ~ " av " ~ (uppgifter | length) ~ (" uppgift är kvar." if oppna == 1 else " uppgifter är kvar.")) if oppna else ("Alla uppgifter är gjorda. Skriv resultatet och avsluta ärendet längst ned." if uppgifter else ("Inga uppgifter än." if arende.tilldelad_id else "Ingen har tagit ärendet än."))) }}
 {% else %}{{ lage_ruta(true, (arende.avslutad_at | datum).split(" ")[0]) }}{% endif %}
-<dl class="uppgifter">
-    <dt>Typ</dt><dd>{{ typ_text }}</dd>
-    <dt>Inkom</dt><dd>{{ (arende.oppnad_at | datum).split(" ")[0] }}</dd>
-    <dt>Ansvarig</dt><dd>{{ namn.get(arende.tilldelad_id) if arende.tilldelad_id else "Ingen än" }}</dd>
-    {% if arende.tidsmal_at %}<dt>Klart senast</dt><dd>{{ (arende.tidsmal_at | datum).split(" ")[0] }}</dd>{% endif %}
+<dl class="uppgifter fakta-rad" id="a-fakta">
+    <div class="fakta-ruta"><dt>Typ</dt><dd><span class="fakta-varde">{{ typ_text }}</span></dd></div>
+    <div class="fakta-ruta"><dt>Inkom</dt><dd><span class="fakta-varde">{{ (arende.oppnad_at | datum).split(" ")[0] }}</span></dd></div>
+    <div class="fakta-ruta"><dt>Ansvarig</dt><dd><span class="fakta-varde">{{ namn.get(arende.tilldelad_id) if arende.tilldelad_id else "Ingen än" }}</span></dd></div>
+    {% if arende.tidsmal_at %}<div class="fakta-ruta"><dt>Klart senast</dt><dd><span class="fakta-varde">{{ (arende.tidsmal_at | datum).split(" ")[0] }}</span></dd></div>{% endif %}
 </dl>
 {% if user.roll == "BESLUTSFATTARE" %}<p><a href="/arenden/{{ arende.id }}">Visa ärendet i diariet</a></p>{% endif %}
 
@@ -155,8 +155,8 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
 
 {% if oppet and not arende.tilldelad_id %}
 <section class="kort eht-sektion fas-ram fas-in" id="ta">
-{% if vanlig %}<h2>Anmälaren hanterar ärendet{% call hjalp(etikett="Om att ta över ärendet") %}Tar du över blir du ansvarig och får ärendetypens uppgifter, med datum räknade från i dag. Då avslutas ärendet inte av sig självt.{% endcall %}</h2>
-{% else %}<h2>Ingen har tagit ärendet än{% call hjalp(etikett="Om att ta ärendet") %}Tar du ärendet blir du ansvarig och får ärendetypens uppgifter, med datum räknade från i dag.{% endcall %}</h2>{% endif %}
+{% if vanlig %}<h2><span class="del-ikon">{{ ikon("person") }}</span>Anmälaren hanterar ärendet{% call hjalp(etikett="Om att ta över ärendet") %}Tar du över blir du ansvarig och får ärendetypens uppgifter, med datum räknade från i dag. Då avslutas ärendet inte av sig självt.{% endcall %}</h2>
+{% else %}<h2><span class="del-ikon">{{ ikon("person_fraga") }}</span>Ingen har tagit ärendet än{% call hjalp(etikett="Om att ta ärendet") %}Tar du ärendet blir du ansvarig och får ärendetypens uppgifter, med datum räknade från i dag.{% endcall %}</h2>{% endif %}
 <form hx-post="/api/eht/arenden/{{ arende.id }}/ta" hx-disabled-elt="find button">
     <button type="submit"{% if vanlig %} class="sekundar"{% endif %}>{% if vanlig %}Ta över ärendet{% else %}Jag tar ärendet{% endif %}</button>
 </form>
@@ -198,7 +198,7 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
 {# Inga uppgifter för hand innan någon har tagit ärendet (användaren 2026-10-24): annars blir det dubbletter. #}
 {% if arende.tilldelad_id or uppgifter %}
 <details class="lagg-till-del" id="lagg-till-uppgift">
-<summary>Lägg till en uppgift</summary>
+<summary><span class="rad-ikon">{{ ikon("plus") }}</span>Lägg till en uppgift</summary>
 <form hx-post="/api/arenden/{{ arende.id }}/uppgift" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
     <div class="form-row"><label for="upp-text">Vad ska göras?</label>
         <input type="text" id="upp-text" name="text" maxlength="200" autocomplete="off" required></div>
@@ -216,7 +216,7 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
 </details>
 {% endif %}
 <details class="lagg-till-del" id="ansvarig">
-<summary>Byt ansvarig eller sätt ett tidsmål</summary>
+<summary><span class="rad-ikon">{{ ikon("person") }}</span>Byt ansvarig eller sätt ett tidsmål</summary>
 <form hx-post="/api/arenden/{{ arende.id }}/tilldela" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
     <div class="tvakol">
         <div class="form-row"><label for="ansv-tilldelad">Vem ansvarar?</label>
@@ -296,7 +296,7 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
 {# Användaren 2026-11-02: hopfällt där det ger bättre översikt. Sökningen behövs sällan när deltagarna finns; utan en
    elev är den öppen, för då är det nästa steg. Personen bestämmer, och systemet minns (data-minns). #}
 <details class="lagg-till-del" id="personsok-del" data-minns="eht-arende-personsok"{% if minns("eht-arende-personsok", not antal_elever) %} open{% endif %}>
-<summary>Lägg till ur elevregistret</summary>
+<summary><span class="rad-ikon">{{ ikon("sok") }}</span>Lägg till ur elevregistret</summary>
 <div class="eht-personsok">
     <label for="personsok-q">Sök på namn, eller bläddra per klass</label>
     <small class="hjalp" id="personsok-hjalp">Har ärendet redan en elev får en elev till ett eget ärende i samma händelse.</small>
@@ -308,7 +308,7 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
 </div>
 </details>
 <details class="lagg-till-del">
-<summary>Lägg till en deltagare för hand (vårdnadshavare, någon utanför skolan)</summary>
+<summary><span class="rad-ikon">{{ ikon("personer") }}</span>Lägg till en deltagare för hand (vårdnadshavare, någon utanför skolan)</summary>
 <form hx-post="/api/arenden/{{ arende.id }}/deltagare" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
     <div class="tvakol">
         <div class="form-row"><label for="del-roll">Vem är det?</label>
@@ -331,7 +331,7 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
 
 <section class="kort eht-sektion fas-ram {% if oppet and uppgifter and not oppna %}fas-skicka{% elif not oppet %}resultat-ok{% else %}fas-klar{% endif %}" id="avsluta" aria-labelledby="avsluta-rubrik">
 {% if oppet %}
-<h2 id="avsluta-rubrik">Avsluta ärendet{% call hjalp(etikett="Om att avsluta") %}Skriv vad som utreddes och vad som gjordes. Det är ett avslut, inte ett beslut.{% if user.roll != "BESLUTSFATTARE" %} Ett beslut som går att överklaga fattar rektorn.{% endif %}{% endcall %}</h2>
+<h2 id="avsluta-rubrik"><span class="del-ikon">{{ ikon("bock") }}</span>Avsluta ärendet{% call hjalp(etikett="Om att avsluta") %}Skriv vad som utreddes och vad som gjordes. Det är ett avslut, inte ett beslut.{% if user.roll != "BESLUTSFATTARE" %} Ett beslut som går att överklaga fattar rektorn.{% endif %}{% endcall %}</h2>
 {% if oppna %}
 <p class="tom-text">Du kan avsluta ärendet när alla uppgifter är gjorda. {{ oppna }} {{ "uppgift är" if oppna == 1 else "uppgifter är" }} kvar.</p>
 {% else %}
@@ -345,7 +345,7 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
 </form>
 {% endif %}
 {% else %}
-<h2 id="avsluta-rubrik">Resultat</h2>
+<h2 id="avsluta-rubrik"><span class="del-ikon">{{ ikon("bock") }}</span>Resultat</h2>
 {% if arende.avslut_anteckning %}<p class="avslut-anteckning">{{ arende.avslut_anteckning }}</p>{% else %}<p class="tom-text">Inget resultat skrevs.</p>{% endif %}
 {% endif %}
 </section>

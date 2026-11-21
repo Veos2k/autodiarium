@@ -92,3 +92,23 @@ def test_elevhalsans_statistik_laddas_ner_hel(env):
         logga_in(client, roll)
         r = client.get("/eht/statistik/export?format=csv", follow_redirects=False)
         assert r.status_code in (303, 403), (roll, r.status_code)
+
+
+def test_statistik_sidor_och_rapport_har_samma_nyckeltal(env):
+    """Sidan och exportrapporten (statistik_rapport) använder samma underlag och visar exakt samma nyckeltal."""
+    client, _db = env
+    logga_in(client, "BESLUTSFATTARE")
+    s = BeautifulSoup(client.get("/statistik?skala=manad").text, "html.parser")
+    sida_kpi = [(k.select_one(".kpi-etikett").get_text(strip=True), k.select_one(".kpi-tal").get_text(strip=True))
+                for k in s.select(".stat-kpi .kpi-kort")]
+    rapport = json.loads(client.get("/statistik/export?format=json&skala=manad").text)
+    rapp_kpi = [(e, str(t)) for e, t, _ in rapport["nyckeltal"]]
+    assert sida_kpi and sida_kpi == rapp_kpi
+
+    logga_in(client, "EHT")
+    s2 = BeautifulSoup(client.get("/eht/statistik?skala=manad").text, "html.parser")
+    sida_eht = [(k.select_one(".kpi-etikett").get_text(strip=True), k.select_one(".kpi-tal").get_text(strip=True))
+                for k in s2.select(".kpi-rad .kpi-kort")]
+    rapp_eht = json.loads(client.get("/eht/statistik/export?format=json&skala=manad").text)
+    assert sida_eht and sida_eht == [(e, str(t)) for e, t, _ in rapp_eht["nyckeltal"]]
+

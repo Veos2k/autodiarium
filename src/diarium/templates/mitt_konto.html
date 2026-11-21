@@ -13,7 +13,7 @@
 
 {% if notiser.visas %}
 <details class="installning" id="notiser">
-<summary><span class="del-ikon">{{ ikon("ringklocka") }}</span><h2>E-post när något väntar</h2><span class="kort-om">{{ "På" if notiser.ny or notiser.paminn else "Av" }}</span></summary>
+<summary><span class="del-ikon">{{ ikon("ringklocka") }}</span><h2>E-post när något väntar</h2><span class="kort-om">{{ "På" if notiser.ny or notiser.paminn or notiser.vecka else "Av" }}</span></summary>
 <p>{{ ai_visning }} mejlar dig när något nytt väntar på dig, oftast inom en minut, och kan påminna dig varje morgon om
     det som är försenat. Mejlet säger bara hur många saker det gäller och i vilket steg. Inga namn eller rubriker står i mejlet.</p>
 {% if notiser.adress %}<p class="ledtext">Mejlen går till <strong>{{ notiser.adress }}</strong>.</p>
@@ -21,11 +21,13 @@
 {% if not notiser.server %}<p class="notis" role="status">E-postservern är inte inställd än. Mejlen skickas när den är det.</p>{% endif %}
 <form data-autospara hx-post="/api/konto/notiser" hx-trigger="change" hx-target="#sparat-konto-notiser">
     <span id="sparat-konto-notiser" class="sparat" role="status" aria-live="polite"></span>
-    <input type="hidden" name="epost_ny" value="0"><input type="hidden" name="epost_paminn" value="0">
+    <input type="hidden" name="epost_ny" value="0"><input type="hidden" name="epost_paminn" value="0"><input type="hidden" name="epost_vecka" value="0">
     <label class="notis-val"><input type="checkbox" name="epost_ny" value="1"{% if notiser.ny %} checked{% endif %}>
         <span><strong>Mejla mig när något nytt väntar på mig</strong><small>Till exempel en ny begäran, en handling att granska eller en ny uppgift i ett elevärende. Flera saker samlas i ett mejl.</small></span></label>
     <label class="notis-val"><input type="checkbox" name="epost_paminn" value="1"{% if notiser.paminn %} checked{% endif %}>
         <span><strong>Påminn mig varje arbetsdag om det som är försenat</strong><small>Ett mejl på morgonen, bara de dagar något har passerat sitt tidsmål.</small></span></label>
+    <label class="notis-val"><input type="checkbox" name="epost_vecka" value="1"{% if notiser.vecka %} checked{% endif %}>
+        <span><strong>Skicka en veckosammanfattning på måndag morgon</strong><small>En kort överblick över hur många saker som väntar och läget i stort. Bara antal och länk, aldrig namn eller rubriker.</small></span></label>
     {% if notiser.sorter | length > 1 %}
     {# E7 (2026-11-19): vilka sorter som mejlas. Tomt val: inga mejl av de sorterna. #}
     <fieldset class="notis-sorter" id="notis-sorter"><legend>Mejla om</legend>

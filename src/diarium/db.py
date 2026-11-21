@@ -176,6 +176,8 @@ CREATE TABLE IF NOT EXISTS anvandare (
     epost_ny INTEGER NOT NULL DEFAULT 0,
     epost_paminn INTEGER NOT NULL DEFAULT 0,
     epost_paminn_at TEXT,
+    epost_vecka INTEGER NOT NULL DEFAULT 0,
+    epost_vecka_at TEXT,
     epost_valt INTEGER NOT NULL DEFAULT 0,
     epost_sorter TEXT,
     notiser_lasta_at TEXT,
@@ -1113,6 +1115,7 @@ def _nya_kolumner(conn):
         conn.execute("ALTER TABLE anvandare ADD COLUMN tema TEXT")  # sparat tema eller NULL (standard)
     for kol, typ in (("epost_ny", "INTEGER NOT NULL DEFAULT 0"), ("epost_paminn", "INTEGER NOT NULL DEFAULT 0"),
                      ("epost_paminn_at", "TEXT"),
+                     ("epost_vecka", "INTEGER NOT NULL DEFAULT 0"), ("epost_vecka_at", "TEXT"),
                      # E7 (2026-11-19): har personen själv valt, och vilka sorter (JSON-lista, tomt = alla).
                      ("epost_valt", "INTEGER NOT NULL DEFAULT 0"), ("epost_sorter", "TEXT")):  # e-post när något väntar (användaren 2026-10-24)
         if anv_cols and kol not in anv_cols:

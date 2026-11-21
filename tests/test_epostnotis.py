@@ -145,3 +145,44 @@ def test_sorten_for_varje_punkt():
     assert sort_for({"id": "inlamningar", "fas": "in"}) == "inkommet"
     assert sort_for({"id": "sys-epost", "fas": "system"}) == "system"
     assert sort_for({"id": "styrelsen", "fas": "prova"}) == "ovrigt"
+
+
+def test_veckosammanfattning_pa_mandag_utan_namn(env):
+    """docs/plan/2026-11-02_analys_hela_tjansten.md (5.3): frivilligt veckomejl på måndag morgon med antal och
+    länkar, aldrig namn eller rubriker. Valet görs under Mitt konto (av från början)."""
+    client, db = env
+    from diarium import epostnotis
+    from diarium.db import connect
+    logga_in(client, "EHT")
+    s = BeautifulSoup(client.get("/mitt-konto").text, "html.parser")
+    ruta = s.select_one('#notiser input[type=checkbox][name=epost_vecka]')
+    assert ruta is not None and not ruta.has_attr("checked"), "frivilligt, av från början"
+    assert client.post("/api/konto/notiser", data={"epost_vecka": "1"}, headers=cid(client)).status_code == 200
+    uid = _uid(db, "EHT")
+    assert sqlite3.connect(db).execute("SELECT epost_vecka FROM anvandare WHERE id = ?", (uid,)).fetchone()[0] == 1
+    assert BeautifulSoup(client.get("/mitt-konto").text, "html.parser").select_one(
+        '#notiser input[type=checkbox][name=epost_vecka]'
+    ).has_attr("checked")
+    aid = skapa_elevarende(client, "KRANKNING")
+    rubrik = sqlite3.connect(db).execute("SELECT rubrik FROM arende WHERE id = ?", (aid,)).fetchone()[0]
+    c = sqlite3.connect(db)
+    with c:
+        c.execute("UPDATE anvandare SET epost = 'eva@skolan.example' WHERE id = ?", (uid,))
+    skickat = []
+    conn = connect(db)
+    # Tisdag eller måndag före 7.30: inget mejl.
+    assert epostnotis.vecka(conn, datetime(2026, 10, 27, 8, 0, tzinfo=STHLM), lambda *a: skickat.append(a)) == 0
+    assert epostnotis.vecka(conn, datetime(2026, 10, 26, 7, 0, tzinfo=STHLM), lambda *a: skickat.append(a)) == 0
+    # Måndag 08:00: ett mejl med antal, utan namn eller rubriker, en gång per vecka.
+    mandag = datetime(2026, 10, 26, 8, 0, tzinfo=STHLM)
+    assert epostnotis.vecka(conn, mandag, lambda *a: skickat.append(a)) == 1
+    till, amne, text = skickat[0]
+    assert till == "eva@skolan.example" and "Veckosammanfattning" in amne
+    assert "Öppna elevärenden" in text and rubrik not in text and "Kränk" not in text
+    assert epostnotis.vecka(conn, mandag.replace(hour=14), lambda *a: skickat.append(a)) == 0, "en gång per vecka"
+    # Nästa måndag skickas det igen.
+    assert epostnotis.vecka(conn, datetime(2026, 11, 2, 8, 0, tzinfo=STHLM), lambda *a: skickat.append(a)) == 1
+    # Revisorn får aldrig veckomejl.
+    logga_in(client, "REVISOR")
+    assert client.post("/api/konto/notiser", data={"epost_vecka": "1"}, headers=cid(client)).status_code == 400
+

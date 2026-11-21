@@ -10,7 +10,7 @@ FASER = {"in": "Ta emot", "samla": "Samla", "prova": "Pröva och besluta", "skic
          "makulerad": "Ingen begäran"}
 # Elevärendena är inte diariets fyra steg (användaren 2026-10-24 kväll: rektorn hamnade på Samla handlingar och kom inte
 # vidare). De står för sig, under Elevärenden.
-FAS_NAMN = {**FASER, "eht": "Elevärenden", "system": "Systemet"}
+FAS_NAMN = {**FASER, "eht": "Elevärenden", "tjanst": "Begäran om uppgifter (personal)", "system": "Systemet"}
 
 # Klart-meddelanden som visas efter att ett steg är klart.
 KLART = {
@@ -305,7 +305,9 @@ def att_gora(conn, user, now=None):
         # elevhälsan prövar och lämnar ut (beslut av användaren 2026-11-20). Elevhälsan ser dem på /eht.
         from .tjanst import att_gora as tjanst_att_gora
         for t in tjanst_att_gora(conn, roll):
-            ut.append(("prova", "En i personalen ber om uppgifter för sitt arbete. Pröva och lämna ut",
+            vad = " ".join((t.get("vad") or "").split())
+            kort = vad if len(vad) <= 70 else vad[:67].rstrip() + "…"
+            ut.append(("tjanst", f"Begäran om uppgifter (personal): {kort}" if kort else "Begäran om uppgifter (personal). Pröva och svara",
                        f"/tjanst/{t['id']}", "", 2, f"tj{t['id']}"))
     if roll == "ADMIN":
         # Filer från /lamna-in som AI-stödet inte registrerade själv (L6, docs/plan/2026-11-19_lamna_in.md).
