@@ -614,7 +614,7 @@ def vy(conn, qp, idag):
         "d_utfall": ring([x for x in s["kl"]["utfall"] if x[1]], "Klagomålens beslut"),
         "d_omrade": ring([(n, a + b) for n, a, b in s["kl"]["omraden"] if a + b], "Vad klagomålen gäller"),
         "d_bedom": ring(s["anm"]["bedomningar"], "Styrelsens bedömningar"),
-        "d_plats": ring(s["kr"]["platser"][:6], "Var kränkningarna sker"),
+        "d_plats": ring(s["kr"]["platser"], "Var kränkningarna sker"),
     }
     # Styrelsens läsning: alla anmälningar och larm, och hur många av dem styrelsen har läst.
     upp_anm = [a + b for a, b in zip(sum_(("kr_anm", "fr")), s["nu"]["larm"])]

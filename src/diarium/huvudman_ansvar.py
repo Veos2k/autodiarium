@@ -223,7 +223,7 @@ def bedoma(conn, user, rid, form):
     if senast:
         from .service import rektor_id
         if not rektor_id(conn):
-            raise HTTPException(409, "Det finns ingen aktiv beslutsfattare (rektor) som kan ta emot begäran.")
+            raise HTTPException(409, "Skolan har ingen rektor med konto i diariet än. Be systemadmin lägga in rektorn.")
         if len(beg_prefix) + len(text) > TEXT_MAX:
             raise HTTPException(400, f"Skriv högst {TEXT_MAX - len(beg_prefix)} tecken.", headers={"X-Fel-Falt": "text"})
     if senast and not oppet:
@@ -261,7 +261,7 @@ def bedoma(conn, user, rid, form):
             logg(conn, "ANVANDARE", "UPDATE", "huvudman_anmalan", rid, efter=json.dumps({"avslutad": True}),
                  kanal="huvudman", aktor_id=str(user["id"]))
     if senast:
-        begara(conn, user, rid, "Åtgärda och återrapportera: " + text, senast, rubrik="Huvudmans begäran om åtgärder",
+        begara(conn, user, rid, beg_prefix + text, senast, rubrik="Huvudmans begäran om åtgärder",
                sort_text="Svara huvudman: åtgärda och återrapportera")
         return f"Bedömningen är sparad som en handling. Rektorn ska åtgärda och återrapportera senast {senast}."
     _till_rektorn(conn, arende["id"], "huvudman_bedomning", f"/eht/arenden/{arende['id']}", "Huvudman har bedömt ärendet")

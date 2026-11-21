@@ -9,6 +9,15 @@ sys.path.insert(0, os.path.dirname(__file__))
 from test_elevarende_p0 import cid, env, id_for_roll, logga_in, rader, skapa_elevarende  # noqa: E402,F401
 
 
+def rader_alla(db, sql, param):
+    import sqlite3
+    c = sqlite3.connect(db)
+    try:
+        return c.execute(sql, param).fetchall()
+    finally:
+        c.close()
+
+
 def _uppgifter(db, aid):
     import sqlite3
     c = sqlite3.connect(db)
@@ -52,8 +61,18 @@ def test_krankning_avslutas_forst_nar_alla_steg_ar_gjorda(env):
     aid = skapa_elevarende(client, "KRANKNING")
     resultat = {"anteckning": "Utrett med samtal, åtgärder gjorda och uppföljda."}
     u = _uppgifter(db, aid)
+    from diarium.eht_mallar import REKTORNS
+    rektorns = {r[0] for r in rader_alla(db, "SELECT id FROM arende_uppgift WHERE arende_id = ? AND mall IN (%s)"
+                                          % ",".join("?" * len(REKTORNS)), (aid, *REKTORNS))}
     for uid, *_ in u[:-1]:
+        if uid in rektorns:  # rektorns steg (F1 i docs/plan/2026-10-24_rektorns_steg_utred_direkt.md): rektorn gör det
+            assert client.post(f"/api/arenden/{aid}/uppgift/{uid}/klar", headers=cid(client)).status_code == 403
+            client.cookies.clear()
+            logga_in(client, "BESLUTSFATTARE")
         assert client.post(f"/api/arenden/{aid}/uppgift/{uid}/klar", headers=cid(client)).status_code == 200
+        if uid in rektorns:
+            client.cookies.clear()
+            logga_in(client, "EHT")
     r = client.post(f"/api/arenden/{aid}/avsluta", headers=cid(client), data=resultat)
     assert r.status_code == 409, "Uppföljningen är inte gjord: ärendet ska inte gå att avsluta"
     assert client.post(f"/api/arenden/{aid}/uppgift/{u[-1][0]}/klar", headers=cid(client)).status_code == 200

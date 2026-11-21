@@ -620,10 +620,10 @@ def skapa_paket(conn, store, ov_id, user):
                       + (f" Det nya beslutet är bilaga {nytt_nr}." if nytt_nr else ""))
     rattid = ("Det kom in i tid." if rp["i_tid"] else
               f"Det kom in efter sista dag ({rp['sista_dag']}), men skolan avvisar det inte: {rp['undantag_text']}")
-    ej_text = ("Det här följer inte med i denna sammanslagna PDF: " + "; ".join(ej) + ". De innehåller sekretessbelagda "
-               "uppgifter som inte är maskade, eller går inte att skicka som PDF. Skicka de omaskade originalhandlingarna "
-               "separat och på ett säkert sätt (märkta \"Sekretessprövade originalhandlingar – 43 kap. 2 § OSL\") "
-               "tillsammans med överklagandet så att kammarrätten skyndsamt kan pröva sekretessen (46 § FL, 2 kap. 19 § TF)."
+    # Följebrevet skrivs till kammarrätten. Uppmaningen att skicka originalen går till skolan, i notisen nedan.
+    ej_text = ("Det här följer inte med i den sammanslagna PDF:en: " + "; ".join(ej) + ". De innehåller sekretessbelagda "
+               "uppgifter som inte är maskade, eller går inte att skicka som PDF. Skolan skickar originalen separat och "
+               "på ett säkert sätt, märkta med sekretess, så att kammarrätten kan pröva sekretessen (46 § förvaltningslagen)."
                if ej else "Alla handlingar som begäran gäller följer med.")
     foljebrev = pdf_fran_markdown(_mall("oversandelse_kammarratten", {
         "huvudman": _inst(conn, "huvudman_namn", "Huvudman"), "kammarratt": domstol, "diarienummer": nr_beslut,
@@ -647,7 +647,8 @@ def skapa_paket(conn, store, ov_id, user):
                                       "yttrande_handling_id": y_hid, "paket_handling_id": p_hid, "sidor_bilagor": len(bilagor),
                                       "ej_med": len(ej)}, fore={"status": "OVERKLAGAD"})
         text = (f"Paketet till kammarrätten för överklagandet i ärende {nr} är klart. Skicka det skyndsamt till {domstol}. "
-                "Diariet skickar inget själv.")
+                + ("Skicka också originalen som inte ligger i paketet, separat och säkert, märkta med sekretess. " if ej else "")
+                + "Diariet skickar inget själv.")
         _notis(conn, "ADMIN", None, p_hid, text, f"/arenden/{ov['arende_id']}#overklagande")
     return p_hid
 

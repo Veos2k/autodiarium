@@ -81,8 +81,10 @@ def _sakert(namn):
 
 def _undantag_pdf(dnr, lagrum):
     from .service import pdf_fran_markdown
+    skal = (f"Handlingen omfattas av sekretess ({lagrum})." if lagrum else
+            "Handlingen är inte granskad, eller så har den uppgifter som är dolda i diariet.")
     return pdf_fran_markdown(
-        f"# Handling {dnr}\n\nHandlingen omfattas av sekretess ({lagrum}). Den följer inte med i det här maskade "
+        f"# Handling {dnr}\n\n{skal} Den följer inte med i det här maskade "
         "utdraget, eftersom ingen maskning av den är prövad och godkänd.\n\nVill någon ta del av handlingen prövas "
         "det för sig, enligt 6 kap. tryckfrihetsförordningen och offentlighets- och sekretesslagen.")
 
@@ -186,8 +188,7 @@ def _filer(conn, store, handlingar, maskning, med_innehall):
                             namn = f"{h['diarienummer']}-maskad.pdf"
                         break
                 if data is None:
-                    skal_pdf = h["sekretess_lagrum"] or ("Ogranskad handling" if not h["granskad_at"] else "Sekretess")
-                    data = _undantag_pdf(h["diarienummer"], skal_pdf)
+                    data = _undantag_pdf(h["diarienummer"], h["sekretess_lagrum"])
                     rad.update(lage="UNDANTAGEN", mime="application/pdf", storlek=len(data),
                                sha256=hashlib.sha256(data).hexdigest(), ursprungsnamn=None)
                     namn = f"{h['diarienummer']}-sekretess.pdf"

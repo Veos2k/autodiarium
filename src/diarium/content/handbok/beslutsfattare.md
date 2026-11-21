@@ -99,7 +99,7 @@ Du behöver inte pröva beslutet på nytt för att skicka vidare ett överklagan
 
 **Kom in i tid** (eller får inte avvisas på grund av ett av undantagen):
 4. Skriv skolans yttrande: vad beslutet gick ut på, skolans uppfattning och skälen. Diariet har skrivit ett förslag till första rutan. Yttrandet blir en allmän handling, så skriv inte de uppgifter som är sekretessbelagda. Mallen heter `yttrande_overklagande`.
-5. Klicka **Skapa paketet**. Du får en PDF med följebrev till kammarrätten, överklagandet, yttrandet, beslutet och de maskade handlingarna. Har skolan omprövat beslutet följer också det nya beslutet med. Original med sekretess följer aldrig med. Sidan visar vad som följer med och vad som inte gör det. Kammarrätten kommer från inställningen och går inte att ändra per överklagande.
+5. Klicka **Skapa paketet**. Du får en PDF med följebrev till kammarrätten, överklagandet, yttrandet, beslutet och de maskade handlingarna. Har skolan omprövat beslutet följer också det nya beslutet med. Original med sekretess ligger aldrig i PDF:en. Dem skickar skolan separat och säkert, märkta med sekretess, så att kammarrätten kan pröva sekretessen. Sidan visar vad som följer med och vad som inte gör det. Kammarrätten kommer från inställningen och går inte att ändra per överklagande.
 6. Skicka paketet **skyndsamt** till kammarrätten (46 § förvaltningslagen). Diariet skickar ingenting själv. Överklagandet står som **Överlämnad till kammarrätten**.
 
 **Kom in för sent**, besvärshänvisningen var rätt och överklagandet kom inte in till kammarrätten i tid:

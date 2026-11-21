@@ -61,7 +61,7 @@ def utan_namn(conn, text):
             if x and len(x) >= 2 and x[:1].isupper():
                 namn.add(x.strip())
     for x in sorted(namn, key=len, reverse=True):
-        genitiv = r"(?:[:']?s)?" if x[-1].lower() not in "sxz" else ""
+        genitiv = r"(?:[:']?[sS])?" if x[-1].lower() not in "sxz" else ""
         varianter = [re.escape(x)]
         if x.upper() != x:
             varianter.append(re.escape(x.upper()))

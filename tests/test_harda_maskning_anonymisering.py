@@ -119,6 +119,9 @@ def test_eht_anonym_genitiv_versaler_bindestreck_och_chunking(env):
             karta,
         )
         assert "Vera" not in tv and "VERA" not in tv
+        # Genitiv i VERSALER ("VERAS") ska också bytas
+        assert "VERAS" not in eht_anonym.tvatta("VERAS ryggsäck och ANNA-KARINS jacka.", karta)
+        assert "ANNA-KARIN" not in eht_anonym.tvatta("VERAS ryggsäck och ANNA-KARINS jacka.", karta)
         assert "Elev A:s" in tv
         assert "Anna-Karin" not in tv and "Lind-Berg" not in tv
         # Vanliga gemena svenska ord som råkar heta som namn får inte förstöras
@@ -158,6 +161,7 @@ def test_eht_komplettera_utan_namn_genitiv_och_bindestreck(env):
             conn.execute("INSERT INTO person (namn, fornamn, efternamn, typ) VALUES ('Klara-Fina Sten-Holm', 'Klara-Fina', 'Sten-Holm', 'ELEV')")
         ut = eht_komplettera.utan_namn(conn, "Vad hände med Klara-Finas och STEN-HOLM på rasten? Kan ni klara detta?")
         assert "Klara-Fina" not in ut and "STEN-HOLM" not in ut
+        assert "STEN-HOLMS" not in eht_komplettera.utan_namn(conn, "Hos STEN-HOLMS familj.")
         assert "klara detta" in ut
     finally:
         conn.close()

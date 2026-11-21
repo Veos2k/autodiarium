@@ -2850,6 +2850,7 @@ NOTIS_TEXT = {
     "huvudman_incident": "En personuppgiftsincident har registrerats. Se 72-timmarsgränsen på din startsida.",
     "klagomal_yttrande": "Rektorns yttrande i ett klagomål har kommit in. Ta fram underlaget till styrelsen.",
     "klagomal_atgardad": "Rektorn har återrapporterat åtgärden i ett klagomål. Bedöm om bristen är åtgärdad.",
+    "klagomal_atgard_racker_inte": "Styrelsen bedömer att åtgärden i ett klagomål inte räcker. Gör mer och återrapportera igen.",
     "begaran_forslag_misslyckades": "AI-stödet kunde inte ta fram förslag till en begäran. Sök handlingar själv.",
     "klassning_misslyckades": "AI-stödet kunde inte föreslå uppgifterna för en handling. Det försöker igen om en "
                               "stund. Du kan också fylla i uppgifterna själv.",

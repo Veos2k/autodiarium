@@ -22,6 +22,21 @@ def byt(client, roll):
     return logga_in(client, roll)
 
 
+def _alla_klara(client, db, aid):
+    """EHT markerar varje steg som gjort. Rektorns steg (eht_mallar.REKTORNS, F1 i
+    docs/plan/2026-10-24_rektorns_steg_utred_direkt.md) gör rektorn: EHT får 403 på /klar, rektorn 200."""
+    from diarium.eht_mallar import REKTORNS
+    for uid, mall in __import__("sqlite3").connect(db).execute(
+            "SELECT id, mall FROM arende_uppgift WHERE arende_id = ?", (aid,)).fetchall():
+        if mall in REKTORNS:
+            assert client.post(f"/api/arenden/{aid}/uppgift/{uid}/klar", headers=cid(client)).status_code == 403
+            byt(client, "BESLUTSFATTARE")
+            assert client.post(f"/api/arenden/{aid}/uppgift/{uid}/klar", headers=cid(client)).status_code == 200
+            byt(client, "EHT")
+        else:
+            assert client.post(f"/api/arenden/{aid}/uppgift/{uid}/klar", headers=cid(client)).status_code == 200
+
+
 def vanligt_arende(client):
     """Ett ärende som inte är ett elevärende, skapat av registratorn."""
     byt(client, "ADMIN")
@@ -184,8 +199,7 @@ def test_e4_registratorn_ser_bara_nummer_rubrik_och_status(env):
     logga_in(client, "EHT")
     aid = skapa_elevarende(client, "KRANKNING")
     assert client.post(DELTAGARE_VAG.format(aid=aid), data={"roll": "ELEV", "namn": ELEV}, headers=cid(client)).status_code == 200
-    for (uid,) in __import__("sqlite3").connect(db).execute("SELECT id FROM arende_uppgift WHERE arende_id = ?", (aid,)):
-        assert client.post(f"/api/arenden/{aid}/uppgift/{uid}/klar", headers=cid(client)).status_code == 200
+    _alla_klara(client, db, aid)
     assert client.post(f"/api/arenden/{aid}/avsluta", data=RESULTAT, headers=cid(client)).status_code == 200
     nr = rader(db, "SELECT arende_nr FROM arende WHERE id = ?", (aid,))
     for roll in ("ADMIN", "SYSADMIN"):
@@ -364,8 +378,7 @@ def test_e9_eht_avslutar_nar_allt_ar_gjort(env):
     avsluta = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser").find(id="avsluta")
     assert avsluta.find("form") is None and "uppgifter är kvar" in avsluta.get_text(), \
         "Med öppna uppgifter visar sidan varför ärendet inte kan avslutas, inte ett formulär som vägras"
-    for (uid,) in __import__("sqlite3").connect(db).execute("SELECT id FROM arende_uppgift WHERE arende_id = ?", (aid,)):
-        assert client.post(f"/api/arenden/{aid}/uppgift/{uid}/klar", headers=cid(client)).status_code == 200
+    _alla_klara(client, db, aid)
     avsluta = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser").find(id="avsluta")
     assert avsluta.find("textarea", attrs={"name": "anteckning"}) is not None, "Allt gjort: formuläret syns"
     r = client.post(f"/api/arenden/{aid}/avsluta", data={"anteckning": ""}, headers=cid(client))

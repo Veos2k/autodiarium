@@ -234,5 +234,7 @@ def test_klagomal_beslut_last_efter_atgardad_och_racker_inte_notis(env):
         klagomal.atgard_bedomd(conn, aid, bedomning="RACKER_INTE", kommentar="Behöver mer uppföljning.")
         efter = conn.execute("SELECT COUNT(*) FROM notis WHERE skal = 'klagomal_atgard_racker_inte'").fetchone()[0]
         assert efter > fore
+        from diarium.service import notis_text
+        assert notis_text("klagomal_atgard_racker_inte") != "klagomal_atgard_racker_inte", "notisen behöver en text"
     finally:
         conn.close()

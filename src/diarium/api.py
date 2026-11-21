@@ -1398,7 +1398,7 @@ async def handling_spara(request: Request, id: int):
             # Sparas beskrivningen här tas en äldre markering "dold beskrivning" bort (registratorn har sett varningen).
             sekretess_kontroll_id = str(form.get("sekretess_kontroll_id", "")).strip() or None
             if sekretess_kontroll_id is not None and not sekretess_kontroll_id.isdigit():
-                raise HTTPException(400, "Ogiltig sekretesskontroll.")
+                raise HTTPException(400, "Ogiltig sekretesskontroll.", headers={"X-Fel-Falt": "sekretess_kontroll_id"})
             andrat = handling_andra(conn, id, nya, aktor=("ANVANDARE", str(user["id"])),
                                     rensa_dold_beskrivning="beskrivning" in nya,
                                     godkann_av=user["namn"] if vill_godkanna else None,
@@ -2309,8 +2309,6 @@ async def klagomal_steg(request: Request, arende_id: int):
         _klagomal_roll(request, *klagomal.STYRELSE)
     if steg == "yttrande" and str(form.get("yttrande_text", "")).strip():
         _klagomal_roll(request, *klagomal.REKTOR)  # styrelsen skriver inte rektorns yttrande (K1, R8)
-    if steg == "atgardad":
-        _klagomal_roll(request, *klagomal.REKTOR)  # styrelsen skriver inte rektorns återrapport (K2, R8)
     aktor = ("ANVANDARE", str(user["id"]))
     conn = get_db()
     try:

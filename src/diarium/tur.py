@@ -93,15 +93,15 @@ TURER = {
         _valkommen("REVISOR", 2),
         _s("/", ".nav[aria-label=Huvudmeny]", "Menyn",
            "Som revisor kan du läsa men inte ändra. Sök och Bläddra: diariet. Statistik: hur arbetet går. "
-           "Granskning: loggen över allt som har hänt. Elevärenden: avslutade elevärenden, utan namn."),
+           "Granskning: stickprov av handlingar. Elevärenden: avslutade elevärenden, utan namn."),
         _s("/sok", "#sok-q", "Sök",
            "Sök på ord, namn eller diarienummer. Du ser diariets uppgifter. Innehållet i handlingarna är dolt för dig."),
         _s("/statistik", "form.stat-urval", "Statistik",
            "Välj en period. Du ser hur många handlingar och begäranden som har kommit in, och om de blev klara inom "
            "tidsmålen."),
         _s("/granskning", "#dra-rubrik", "Granskning",
-           "Här drar du stickprov för att granska hur skolan följer reglerna, och kontrollerar att revisionsloggen "
-           "är hel och oförändrad i efterhand."),
+           "Här drar du stickprov: handlingar som väljs slumpvis ur en period. Du granskar dem en i taget.\nAtt loggen "
+           "är hel och inte ändrad i efterhand kontrollerar du på startsidan, Idag."),
         _HJALP,
         _klart("a.anvandare"),
     ],

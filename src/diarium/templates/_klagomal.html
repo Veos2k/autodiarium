@@ -263,7 +263,7 @@ visas, så att inga namn står här. Det tar oftast någon minut. Ladda om sidan
 {% if k.beslut_typ == "BRIST" and k.atgard_kommentar and not k.atgardad_at %}
 <p class="notis varning" role="status" id="klagomal-racker-inte"><strong>Styrelsen: åtgärden räcker inte.</strong> {{ k.atgard_kommentar }}</p>
 {% endif %}
-{% if k.beslut_typ == "BRIST" and not k.atgardad_at and far_rektor %}
+{% if k.beslut_typ == "BRIST" and not k.atgardad_at %}
 <form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button[type=submit]" class="klagomal-atgard-form" id="klagomal-atgard">
     <input type="hidden" name="steg" value="atgardad">
     <div class="form-row"><label for="at-text">{{ "Din återrapport" if user.roll == "BESLUTSFATTARE" else "Rektorns återrapport" }}</label>

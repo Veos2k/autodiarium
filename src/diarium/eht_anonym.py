@@ -40,7 +40,7 @@ def _nu():
 def _ersatt_ord(text, ord_, med):
     """Byt ut ord_ (helt ord) mot med. Fångar svensk genitiv (-s / 's / :s), VERSALER och hela flerordsnamn
     skiftlägesokänsligt, utan att råka byta ut korta gemena vanliga ord som 'bo', 'hans' eller 'klara'."""
-    genitiv = r"(?:[:']?s)?" if ord_ and ord_[-1].lower() not in "sxz" else ""
+    genitiv = r"(?:[:']?[sS])?" if ord_ and ord_[-1].lower() not in "sxz" else ""
     varianter = [re.escape(ord_)]
     if ord_.upper() != ord_:
         varianter.append(re.escape(ord_.upper()))
