@@ -160,6 +160,19 @@ klicka <strong>Godkänn utan process</strong>. Det sparas i loggen.</p>
 </div>
 </form>
 {% endset %}
+{% set forhand_html %}
+{% if forhand %}
+<div class="forhand-ram">{# en del i rutnätet: zoomknapparna ovanför filen, inte i en egen kolumn #}
+{% if forhand.typ in ("pdf", "bild") %}{{ zoom_bar("zoom-handling") }}{% endif %}
+<figure class="forhand zoom-yta" id="zoom-handling" data-zoom tabindex="0" aria-label="Filen">
+{% if forhand.typ == "pdf" %}{% for n in range(1, forhand.sidor + 1) %}<img src="/filer/{{ forhand.id }}/sida/{{ n }}.png" alt="Sida {{ n }} av {{ forhand.totalt }}"{% if n == 1 %} fetchpriority="high"{% else %} loading="lazy"{% endif %}>{% endfor %}
+{% if forhand.totalt > forhand.sidor %}<figcaption>Visar {{ forhand.sidor }} av {{ forhand.totalt }} sidor. <a href="/filer/{{ forhand.id }}" target="_blank" rel="noopener">Öppna hela filen</a></figcaption>{% endif %}
+{% elif forhand.typ == "bild" %}<img src="/filer/{{ forhand.id }}" alt="Filen">
+{% else %}<pre class="filtext">{{ forhand.text }}</pre>{% endif %}
+</figure>
+</div>
+{% endif %}
+{% endset %}
 {% set vy = handling.granskad_av or user.roll != "ADMIN" %}
 {% if vy %}
 <div class="handling-vy{% if forhand %} med-fil{% endif %}">
@@ -178,17 +191,7 @@ klicka <strong>Godkänn utan process</strong>. Det sparas i loggen.</p>
     <tr><th scope="row">Kom in via</th><td>{{ handling.kanal or "–" }}</td></tr>
 </table>
 </div>
-{% if forhand %}
-<div class="forhand-ram">{# en del i rutnätet: zoomknapparna ovanför filen, inte i en egen kolumn #}
-{% if forhand.typ in ("pdf", "bild") %}{{ zoom_bar("zoom-handling") }}{% endif %}
-<figure class="forhand zoom-yta" id="zoom-handling" data-zoom tabindex="0" aria-label="Filen">
-{% if forhand.typ == "pdf" %}{% for n in range(1, forhand.sidor + 1) %}<img src="/filer/{{ forhand.id }}/sida/{{ n }}.png" alt="Sida {{ n }} av {{ forhand.totalt }}"{% if n == 1 %} fetchpriority="high"{% else %} loading="lazy"{% endif %}>{% endfor %}
-{% if forhand.totalt > forhand.sidor %}<figcaption>Visar {{ forhand.sidor }} av {{ forhand.totalt }} sidor. <a href="/filer/{{ forhand.id }}" target="_blank" rel="noopener">Öppna hela filen</a></figcaption>{% endif %}
-{% elif forhand.typ == "bild" %}<img src="/filer/{{ forhand.id }}" alt="Filen">
-{% else %}<pre class="filtext">{{ forhand.text }}</pre>{% endif %}
-</figure>
-</div>
-{% endif %}
+{{ forhand_html }}
 </div>
 {% if user.roll == "ADMIN" and not handling.gallrad_at %}
 <details class="andra-uppgifter" id="andra">
@@ -197,7 +200,10 @@ klicka <strong>Godkänn utan process</strong>. Det sparas i loggen.</p>
 </details>
 {% endif %}
 {% elif user.roll == "ADMIN" and not handling.gallrad_at %}
-{{ form_html }}
+<div class="handling-vy{% if forhand %} med-fil{% endif %}">
+<div class="handling-fakta">{{ form_html }}</div>
+{{ forhand_html }}
+</div>
 {% endif %}
 </section>
 

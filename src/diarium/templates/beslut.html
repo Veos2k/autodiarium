@@ -101,9 +101,10 @@
     {% for h in b.handlingar %}
     <details class="handling" id="h{{ b.id }}-{{ h.id }}"{% if loop.first and loop.last %} open{% endif %}>
         <summary>
-            <h3>Handling {{ h | diarienr }} – <a href="/handlingar/{{ h.id }}">{{ h.beskrivning }}</a></h3>
+            <h3>Handling {{ h | diarienr }} – {{ h.beskrivning }}</h3>
             <span class="handling-meta">{{ h.provning }}{% if h.rutor %} · {{ h.rutor | length }} masknings{{ "ruta" if h.rutor | length == 1 else "rutor" }}{% elif h.status == "DELVIS" and not h.utdrag %} · <span class="badge badge-varning">Inget maskat än</span>{% endif %}</span>
         </summary>
+        <p class="handling-oppna"><small><a href="/handlingar/{{ h.id }}">Öppna handlingen {{ h | diarienr }} i diariet</a></small></p>
         <div class="granska-yta{% if h.sidor %} med-sidor{% endif %}">
         <div class="granska-dok">
         {% if h.sidor %}

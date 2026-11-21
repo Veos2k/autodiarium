@@ -11,8 +11,10 @@ FARGER = {"bg", "surface", "surface_2", "text", "muted", "primary", "on_primary"
           "border_strong", "danger", "warn", "ok", "nav_bg", "nav_text", "focus"}
 # (förgrund, bakgrund, minsta kontrast). Text 4.5:1 (1.4.3), gränssnittsdelar och fokus 3:1 (1.4.11).
 PAR = [("text", "bg", 4.5), ("text", "surface", 4.5), ("text", "surface_2", 4.5), ("muted", "surface", 4.5),
-       ("primary", "surface", 4.5), ("on_primary", "primary", 4.5), ("danger", "surface", 4.5),
-       ("warn", "surface", 4.5), ("ok", "surface", 4.5), ("muted", "bg", 4.5), ("primary", "bg", 4.5), ("nav_text", "nav_bg", 4.5),
+       ("muted", "surface_2", 4.5), ("primary", "surface", 4.5), ("primary", "surface_2", 4.5),
+       ("on_primary", "primary", 4.5), ("danger", "surface", 4.5), ("danger", "surface_2", 4.5),
+       ("warn", "surface", 4.5), ("warn", "surface_2", 4.5), ("ok", "surface", 4.5), ("ok", "surface_2", 4.5),
+       ("muted", "bg", 4.5), ("primary", "bg", 4.5), ("nav_text", "nav_bg", 4.5),
        ("focus", "surface", 3), ("border_strong", "surface", 3)]
 
 

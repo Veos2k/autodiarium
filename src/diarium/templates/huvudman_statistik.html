@@ -32,6 +32,18 @@
 <thead><tr><th scope="col">{{ kolumn }}</th><th scope="col">Antal</th></tr></thead>
 <tbody>{% for k, n in rader %}<tr><th scope="row">{{ k }}</th><td>{{ n }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
 {% endmacro %}
+{% macro siffror(rubrik, kolumner, rader, id) -%}
+{% if rader %}
+<details class="stat-siffror" id="{{ id }}">
+<summary>Visa siffrorna</summary>
+<div class="tabellram"><table class="tabell eht-stat-tabell">
+    <caption class="visually-hidden">{{ rubrik }}</caption>
+    <thead><tr>{% for k in kolumner %}<th scope="col">{{ k }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for r in rader %}<tr><th scope="row">{{ r[0] }}</th>{% for c in r[1:] %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+</table></div>
+</details>
+{% endif %}
+{%- endmacro %}
 {% macro jmf(nu, fore, fjol) %}<span class="stat-jmf">{{ forra }}: {{ fore }}{% if kol | length > 2 %} · {{ kol[2] }}: {{ fjol }}{% endif %}</span>{% endmacro %}
 {% set s_ = s %}{% set a = s_.matt[0] %}{% set b = s_.matt[1] %}{% set x = s_.matt[2] %}{% set g = s_.tider[0].grupper %}
 {% set periodtext = (kol[0] | capitalize) ~ (", till och med i dag" if pagar else "") %}
@@ -98,12 +110,13 @@
 <summary><span class="del-ikon">{{ ikon("skold") }}</span><span class="sum-rubrik">Kränkande behandling</span><span class="kort-om"><strong class="stat-del-tal">{{ a.kr_anm }}</strong> anmälda till huvudman · {{ jmf(a.kr_anm, b.kr_anm, x.kr_anm) }}</span></summary>
 <p class="tom-text">Rektorn anmäler till huvudman när en elev kan ha blivit kränkt (skollagen 6 kap. 10 §). Huvudman ska se till att det utreds och att det som behövs görs (6 kap. 10 a §).</p>
 <div class="diagram">{{ d_kr | safe }}</div>
+{{ siffror("Anmälda kränkningar per period", tabeller.kr_kol, tabeller.kr, "siffror-kr") }}
 {{ fakta("krankning-fakta", [("Anmälda till huvudman", kr.anm), ("Nya ärenden", kr.nya), ("Öppna just nu", kr.oppna), ("Dagar till avslutat (median)", kr.tid_median), ("Elever som är utsatta i fler än ett ärende", kr.flera)], "Kränkande behandling") }}
 <h3 class="stat-underrubrik">Klart inom tidsfristen</h3>
 {{ tidtabell("krankning-tid", g.krankning) }}
 {% if kr.platser or kr.former %}
 <div class="eht-stat-par">
-<div><h3 class="stat-underrubrik">Var det händer</h3><div class="diagram diagram-ring">{{ d_plats | safe }}</div></div>
+<div><h3 class="stat-underrubrik">Var det händer</h3><div class="diagram diagram-ring">{{ d_plats | safe }}</div>{{ siffror("Var kränkningarna sker", ["Plats", "Antal"], tabeller.plats, "siffror-plats") }}</div>
 <div><h3 class="stat-underrubrik">Hur det händer</h3>{{ antal("krankning-former", "Hur det händer", "Form", kr.former) }}</div>
 </div>
 {% endif %}
@@ -114,6 +127,7 @@
 <summary><span class="del-ikon">{{ ikon("brev") }}</span><span class="sum-rubrik">Klagomål</span><span class="kort-om"><strong class="stat-del-tal">{{ a.kl_h }}</strong> till huvudman · {{ a.kl_s }} till skolan · {{ jmf(a.kl_h, b.kl_h, x.kl_h) }}</span></summary>
 <p class="tom-text">Klagomål till huvudman hanterar styrelsen. Klagomål till skolan hanterar rektorn enligt huvudmans rutin. Styrelsen ser bara antalet och vad de gäller (skollagen 4 kap. 7–8 §§).</p>
 <div class="diagram">{{ d_kl | safe }}</div>
+{{ siffror("Klagomål per period", ["Period", "Till huvudman", "Till skolan"], tabeller.kl, "siffror-kl") }}
 {{ fakta("klagomal-fakta", [("Till huvudman", kl.antal), ("Har fått ett kvitto", kl.kvitterade), ("Dagar till kvitto (median)", kl.kvitto_dagar), ("Har ett beslut", kl.beslutade), ("Dagar till beslut (median)", kl.beslut_dagar), ("Klaganden har fått besked", kl.besked), ("Öppna hos huvudman just nu", kl.oppna), ("Äldsta öppna, dagar", kl.aldst_dagar), ("Till skolan", kl.skola), ("Till skolan, avslutade", kl.skola_avslutade)], "Klagomål") }}
 <div class="eht-stat-par">
 <div><h3 class="stat-underrubrik">Vad klagomålen gäller</h3>
@@ -121,7 +135,7 @@
 <thead><tr><th scope="col">Område</th><th scope="col">Till huvudman</th><th scope="col">Till skolan</th></tr></thead>
 <tbody>{% for n, h, sk in kl.omraden if h or sk %}<tr><th scope="row">{{ n }}</th><td>{{ h }}</td><td>{{ sk }}</td></tr>{% endfor %}</tbody></table></div>
 {% else %}<p class="tom-text">Inga klagomål under perioden.</p>{% endif %}</div>
-<div><h3 class="stat-underrubrik">Beslut om klagomålen till huvudman</h3><div class="diagram diagram-ring">{{ d_utfall | safe }}</div></div>
+<div><h3 class="stat-underrubrik">Beslut om klagomålen till huvudman</h3><div class="diagram diagram-ring">{{ d_utfall | safe }}</div>{{ siffror("Beslut om klagomålen till huvudman", ["Beslut", "Antal"], tabeller.utfall, "siffror-utfall") }}</div>
 </div>
 <h3 class="stat-underrubrik">Hur klagomålen till huvudman kom in</h3>
 {{ antal("klagomal-kanal", "Hur klagomålen kom in", "Hur", kl.kanaler | selectattr(1) | list) }}
@@ -133,6 +147,7 @@
 <summary><span class="del-ikon">{{ ikon("ringklocka") }}</span><span class="sum-rubrik">Frånvaro och larm</span><span class="kort-om"><strong class="stat-del-tal">{{ a.fr + a.larm }}</strong> anmälningar · {{ jmf(a.fr + a.larm, b.fr + b.larm, x.fr + x.larm) }}</span></summary>
 <p class="tom-text">Rektorn anmäler till huvudman när en elevs frånvaro utreds (skollagen 7 kap. 19 a §), och larmar om något allvarligt i ett elevärende.</p>
 <div class="diagram">{{ d_fr | safe }}</div>
+{{ siffror("Frånvaro och larm per period", ["Period", "Frånvaro", "Larm"], tabeller.fr, "siffror-fr") }}
 {{ fakta("franvaro-fakta", [("Anmäld frånvaro", a.fr), ("Larm", a.larm)], "Frånvaro och larm") }}
 </details>
 
@@ -140,16 +155,18 @@
 <details class="kort fallbar stat-del styr-del amne-uppfoljning" id="st-uppfoljning">
 <summary><span class="del-ikon">{{ ikon("lista_bock") }}</span><span class="sum-rubrik">Styrelsens uppföljning</span><span class="kort-om"><strong class="stat-del-tal">{{ anm.lasta }} av {{ anm.antal }}</strong> anmälningar lästa · {{ anm.begaran }} begäran om redovisning · {{ anm.bedomda }} bedömda</span></summary>
 <div class="diagram">{{ d_upp | safe }}</div>
+{{ siffror("Styrelsens läsning per period", ["Period", "Anmälningar och larm", "Lästa av styrelsen"], tabeller.upp, "siffror-upp") }}
 {{ fakta("uppfoljning-fakta", [("Lästa av styrelsen", anm.lasta ~ " av " ~ anm.antal), ("Dagar till läst (median)", anm.lasa_dagar), ("Begäran om redovisning", anm.begaran), ("Dagar till styrelsens bedömning (median)", anm.bedoma_dagar)], "Styrelsens uppföljning") }}
 <h3 class="stat-underrubrik">Rektorns redovisningar, klart inom tidsfristen</h3>
 {{ tidtabell("anmalan-redovisning", g.uppfoljning) }}
-{% if anm.bedomda %}<h3 class="stat-underrubrik">Styrelsens bedömningar</h3><div class="diagram diagram-ring">{{ d_bedom | safe }}</div>{% endif %}
+{% if anm.bedomda %}<h3 class="stat-underrubrik">Styrelsens bedömningar</h3><div class="diagram diagram-ring">{{ d_bedom | safe }}</div>{{ siffror("Styrelsens bedömningar", ["Bedömning", "Antal"], tabeller.bedom, "siffror-bedom") }}{% endif %}
 </details>
 
 <details class="kort fallbar stat-del styr-del amne-incident" id="st-incident">
 <summary><span class="del-ikon">{{ ikon("las") }}</span><span class="sum-rubrik">Personuppgiftsincidenter</span><span class="kort-om"><strong class="stat-del-tal">{{ a.inc }}</strong> registrerade · {{ jmf(a.inc, b.inc, x.inc) }}</span></summary>
 <p class="tom-text">Huvudman är personuppgiftsansvarig. En incident anmäls till IMY inom 72 timmar, eller så skrivs det varför det inte behövs (dataskyddsförordningen artikel 33).</p>
 <div class="diagram">{{ d_inc | safe }}</div>
+{{ siffror("Personuppgiftsincidenter per period", tabeller.inc_kol, tabeller.inc, "siffror-inc") }}
 <h3 class="stat-underrubrik">Klart inom tidsfristen</h3>
 {{ tidtabell("incident-tid", g.incident) }}
 </details>
@@ -159,6 +176,7 @@
 <summary><span class="del-ikon">{{ ikon("begaran") }}</span><span class="sum-rubrik">Allmänna handlingar och registerutdrag</span><span class="kort-om"><strong class="stat-del-tal">{{ a.tf + a.gdpr }}</strong> begäran · {{ jmf(a.tf + a.gdpr, b.tf + b.gdpr, x.tf + x.gdpr) }}</span></summary>
 <p class="tom-text">En begäran om allmänna handlingar handläggs skyndsamt (tryckfrihetsförordningen 2 kap.). Ett registerutdrag lämnas inom en månad (dataskyddsförordningen artikel 12).</p>
 <div class="diagram">{{ d_ha | safe }}</div>
+{{ siffror("Begäranden per period", ["Period", "Allmänna handlingar", "Registerutdrag"], tabeller.ha, "siffror-ha") }}
 {{ fakta("handlingar-fakta", [("Begäran om allmänna handlingar", a.tf), ("Begäran om registerutdrag", a.gdpr), ("Dagar till svar, allmänna handlingar (median)", ha.dagar[0][1]), ("Dagar till svar, registerutdrag (median)", ha.dagar[1][1]), ("Överklagade beslut", a.ov)] + ha.domar + ha.utfall, "Allmänna handlingar och registerutdrag") }}
 <h3 class="stat-underrubrik">Klart inom tidsfristen</h3>
 {{ tidtabell("handlingar-tid", g.handlingar) }}
