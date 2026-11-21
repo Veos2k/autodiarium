@@ -122,6 +122,22 @@ Provbänken `tools/tjanst_prov` kör förslaget med den riktiga modellen mot en 
 fall: det som måste föreslås och det som får föreslås. Allt annat är fel. Kravet är att alla fall blir rätt i varje
 körning.
 
+## Alla med namnet, och AI-stödets kommentar (2026-11-21)
+
+Användaren 2026-11-21: "The request says 'everything about elsa' it does not specify a specific elsa so show everything
+about all elsas at the school. Also, let the AI write a short comment if it needs to, to specify such things that can be
+confusing or make it hard to find the correct documents. For example if someone just sends a request to 'give me all'
+then the AI could recommend you to deny the request with the reason that it is not specific enough. The AI should reason
+about the request like a human and leave a comment also." Och: gör om förslaget på demons gamla Elsa-begäran.
+TJ27 ändrar TJ21 och TJ23. Detaljerna är min utformning (förslag).
+
+| Nr | Regel |
+|---|---|
+| TJ27 | Säger begäran bara ett förnamn, utan efternamn och utan klass, och är personen som ber inte mentor för en elev med namnet, gäller förslaget **alla med namnet på skolan**: alla elever med förnamnet i skolregistret, och handlingar som nämner förnamnet om en elev som inte finns i registret (till exempel "Elsa i 4B"). De är kandidater som modellen bedömer, inte *en annan elev*. Noteringen säger att begäran inte säger vilken, och vilka som finns. Är personen mentor för en elev med namnet gäller den eleven (TJ21). Med efternamn eller klass gäller TJ23 som förut. |
+| TJ28 | AI-stödet resonerar om begäran som en människa och skriver en kort kommentar till den som prövar när något behöver sägas: att begäran är oklar, att ett namn kan gälla flera, att något som begärs inte finns, eller varför det föreslår nej. Ingen kommentar när allt är klart. Kommentaren står i `tjanstebegaran_ai.kommentar` och visas bara för den som prövar, aldrig för personen som bad. |
+| TJ29 | AI-stödet kan föreslå att begäran avslås (`tjanstebegaran_ai.avsla`): när den är för allmän för att veta vad som behövs ("ge mig allt", "alla handlingar i diariet"), när den inte säger vilken elev, vilket ärende eller vilken sorts handling, eller när syftet inte är ett arbete i skolan. Då föreslås inget för utlämning; skälet står i kommentaren. En människa avgör, som förut. |
+| TJ30 | Demons gamla Elsa-begäran (nr 1) görs om: AI-stödets rad och dess förslag i urvalet tas bort, så att agenten gör ett nytt förslag med TJ20–TJ29 (användaren 2026-11-21). |
+
 ## Vägar
 
 | Väg | Vem | Vad |
@@ -144,6 +160,7 @@ körning.
 | Beslut 2026-11-20 | Gjort 2026-11-20: tre roller prövar i ett steg (`tjanst.ROLLER`), elevhälsans andra steg och `POST /api/tjanst/{id}/elevhalsan` borttagna, 7 dagar, bara visning som sidbilder (`tjanst_visa.html`, `tjanst.sida_som_bild`; `/lamna-in/mina/fil/{id}` borttagen), punkter på Idag (Väntar på dig för ADMIN och BESLUTSFATTARE, Allt som pågår i `idag.py`) och på `/eht` (`#eht-tjanst`). Handboken för registratorn har ett nytt avsnitt. Tester: `tests/test_tjanst.py` (9) |
 | TJ13–TJ19 | Gjort 2026-11-20: `tjanst.vantar_pa_ai`, `ai_klar`, `urval`, `lagg_till`, `markera`, `sok`; `agent.tjanst_forslag_once` (körs efter begäran-steget i agentens slinga); MCP-verktygen `tjanst_vantande` och `tjanst_ai_klar`; tabellerna `tjanstebegaran_ai` och `tjanstebegaran_urval`; sidan `/tjanst/{id}` med urvalet och sökningen; vägarna `POST /api/tjanst/{id}/urval` och `/urval/{handling_id}` (också i EHT_VAGAR). Tester: `tests/test_tjanst_ai.py` (6) |
 | TJ20–TJ26 | Gjort 2026-11-20 kväll: `tjanst.kandidater` (namnen till elever i skolregistret, sedan bara handlingarna om dem: elevens ärenden, länkade handlingar och texter som nämner eleven; samma förnamn i en annan klass är en annan elev), `ai_klar` prövar modellens svar mot kandidaterna, kolumnen `tjanstebegaran_ai.notering`, MCP-verktyget `tjanst_kandidater`, agentens tre steg (vem, kandidaterna, bedömning med hela texten och ärendet). Tester: `tests/test_tjanst_ai_elev.py` (4), `tests/test_tjanst_ai.py` (ändrat medvetet). Provbänk med den riktiga modellen: `tools/tjanst_prov` (22 fall med facit). Resultat: 15/15 (utdrag), 203/210 (fall 16: facit var för snävt, vidgat och fall 22 tillagt), sedan 220/220 i 10 varv med hela texten. På demon har begäran 1 kvar sitt gamla förslag (förslaget görs en gång per begäran). |
+| TJ27–TJ30 | Gjort 2026-11-21: bara ett förnamn gäller alla med namnet (`bred` i `tjanst._losa`, kopplingen och noteringen i `kandidater`, `galler` till modellen); AI-stödets kommentar och förslag om nej (`tjanstebegaran_ai.kommentar`, `avsla`, steg 1 och 3 i `agent.tjanst_forslag_once`, rutorna `#tjanst-ai-kommentar` och `#tjanst-ai-avsla`); "allt om" en elev är allt om eleven. Tester: `tests/test_tjanst_ai_elev.py` (7). Provbänken: 26 fall; 24/26 och 8/8 under arbetet, 256/260 (fall 1: modellen lämnade bort begäran och beslutet om Elsa i 4B; fall 16: facit vidgat som fall 5), sedan 260/260 i 10 varv. TJ30: demons begäran 1 görs om efter driftsättningen. |
 | Chatten minns läget | Gjort 2026-11-20 (användaren: "it should stay in the same state as you left it on the previous page, always"): den inloggade chatten har `data-minns="chatt"`, så servern minns öppen eller stängd för personen (`ui_minne`). Test: `test_utseende::test_inloggade_chatten_ar_som_man_lamnade_den` |
 | Att bekräfta | Ett år, högst 10 per dygn och nivåerna är fortfarande förslag. Namnet på sidan Lämna in: användaren valde *Personalingång* 2026-11-20. Gjort samma dag: rubriken, porten, mejlen, inloggningssidan, AI-assistentens instruktion, handböckerna och lathunden. Valet har två delar, *Lämna in* (en elev; ett mejl, brev eller dokument) och *Hämta uppgifter* (uppgifter för arbetet; Dina begäranden). Adressen `/lamna-in` och kanalen *Lämna in (personalen)* är kvar. Test: `test_porten::test_sidan_heter_personalingang_med_lamna_in_och_hamta_uppgifter` |
 | Inte gjort | Handlingar utan ärende går inte att välja (bara via ärendenummer). Ingen inställning för att stänga av vägen. Ingen menylänk till `/tjanst` (den nås från Idag, `/eht` och en begärans sida) |

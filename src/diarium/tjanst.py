@@ -372,8 +372,10 @@ def vantar_pa_ai(conn):
                                   "ORDER BY id LIMIT 5")]
 
 
-def ai_klar(conn, tid, sokord=None, val=None, fel=None, personer=None):
+def ai_klar(conn, tid, sokord=None, val=None, fel=None, personer=None, kommentar=None, avsla=False):
     """AI-stödets förslag (TJ14, TJ25): en gång per begäran, bara medan den väntar. val: [{handling_id, lamna, skal}].
+    kommentar: AI-stödets korta kommentar till den som prövar (TJ28). avsla: AI-stödet föreslår nej; då kryssas inget
+    i (TJ29).
     Servern tar fram kandidaterna igen med samma underlag (personer, sokord) och prövar svaret: ett id som inte är en
     kandidat hoppas över; ANNAN och OSAKER blir aldrig lämna ut (TJ23); en spärrad föreslås aldrig. Alla kandidater
     hamnar i urvalet, så att den som prövar ser också det som inte föreslås. Det en människa redan har valt skrivs inte
@@ -394,9 +396,12 @@ def ai_klar(conn, tid, sokord=None, val=None, fel=None, personer=None):
             continue
     nu, lamna_ids = _tid(), []
     with conn:
-        conn.execute("INSERT INTO tjanstebegaran_ai (tjanstebegaran_id, klar_at, sokord, fel, notering) VALUES (?, ?, ?, ?, ?)",
+        kommentar = " ".join(str(kommentar or "").split())[:500] or None
+        avsla = bool(avsla) and not fel
+        conn.execute("INSERT INTO tjanstebegaran_ai (tjanstebegaran_id, klar_at, sokord, fel, notering, kommentar, avsla) "
+                     "VALUES (?, ?, ?, ?, ?, ?, ?)",
                      (tid, nu, json.dumps([str(s)[:100] for s in (sokord or [])][:10], ensure_ascii=False),
-                      str(fel)[:500] if fel else None, k["notering"][:1000] or None))
+                      str(fel)[:500] if fel else None, k["notering"][:1000] or None, kommentar, int(avsla)))
         for c in k["kandidater"]:
             hid, v = c["id"], svar.get(c["id"])
             if c["sparrad"]:
@@ -406,7 +411,7 @@ def ai_klar(conn, tid, sokord=None, val=None, fel=None, personer=None):
             elif v is None:
                 lamna, skal = False, "AI-stödet bedömde inte handlingen."
             else:
-                lamna, skal = bool(v.get("lamna")), " ".join(str(v.get("skal") or "").split())[:300]
+                lamna, skal = bool(v.get("lamna")) and not avsla, " ".join(str(v.get("skal") or "").split())[:300]
             if conn.execute("SELECT 1 FROM tjanstebegaran_urval WHERE tjanstebegaran_id = ? AND handling_id = ?",
                             (tid, hid)).fetchone():
                 conn.execute("UPDATE tjanstebegaran_urval SET ai_lamna = ?, ai_skal = ? WHERE tjanstebegaran_id = ? "
@@ -417,13 +422,14 @@ def ai_klar(conn, tid, sokord=None, val=None, fel=None, personer=None):
             if lamna:
                 lamna_ids.append(hid)
         logg(conn, "AI", "TJANST_AI_FORSLAG", "tjanstebegaran", tid, kanal="MCP", aktor_id="AI",
-             efter=json.dumps({"handlingar": sorted(c["id"] for c in k["kandidater"]), "lamna": lamna_ids, "fel": bool(fel)}))
+             efter=json.dumps({"handlingar": sorted(c["id"] for c in k["kandidater"]), "lamna": lamna_ids, "fel": bool(fel),
+                              "avsla": avsla}))
     return len(k["kandidater"])
 
 
 def ai_lage(conn, tid):
-    """{klar_at, fel, notering} när AI-stödet har gått igenom begäran, annars None (TJ18)."""
-    r = conn.execute("SELECT klar_at, fel, notering FROM tjanstebegaran_ai WHERE tjanstebegaran_id = ?", (tid,)).fetchone()
+    """{klar_at, fel, notering, kommentar, avsla} när AI-stödet har gått igenom begäran, annars None (TJ18, TJ28)."""
+    r = conn.execute("SELECT klar_at, fel, notering, kommentar, avsla FROM tjanstebegaran_ai WHERE tjanstebegaran_id = ?", (tid,)).fetchone()
     return dict(r) if r else None
 
 
@@ -582,16 +588,21 @@ def _losa(conn, personer, text, epost):
             if not med_klass and traff:
                 noter.append(f"Ingen elev som heter {n} går i {', '.join(sorted(kl)).upper()} enligt skolregistret.")
             traff = med_klass
-        if len(traff) > 1 and mina & {e["id"] for e in traff}:
+        mentor = bool(mina & {e["id"] for e in traff})
+        if mentor:
             traff = [e for e in traff if e["id"] in mina]
+        # TJ27 (användaren 2026-11-21): bara ett förnamn, ingen klass och inte mentorns elev: begäran säger inte vilken,
+        # så förslaget gäller alla med namnet på skolan, också de som bara nämns i handlingarna.
+        bred = not en and not kl and not mentor
         if not traff:
-            olosta.append({"namn": n, "klass": k or (sorted(kl)[0].upper() if kl else ""), "noterad": bool(kl)})
+            olosta.append({"namn": n, "klass": k or (sorted(kl)[0].upper() if kl else ""), "noterad": bool(kl),
+                           "bred": bred})
             continue
         if len(traff) > 1:
             noter.append(f"Flera elever heter {n}: " + ", ".join(f"{e['namn']} ({e['klass']})" for e in traff)
                          + ". Förslaget gäller alla. Fråga personen vilken elev det gäller.")
         for e in traff:
-            valda[e["id"]] = e
+            valda[e["id"]] = {**e, "bred": bred}
     return list(valda.values()), noter, olosta
 
 
@@ -650,7 +661,7 @@ def kandidater(conn, tid, personer=None, sokord=None):
     text = f"{t['vad']}\n{t['varfor']}"
     elever, noter, olosta = _losa(conn, personer, text, t["epost"])
     begr = begransade(conn)
-    kand = {}
+    kand, bredd = {}, {}
 
     def lagg(hid, styrka, koppling, utdrag=""):
         if hid in begr:
@@ -694,8 +705,16 @@ def kandidater(conn, tid, personer=None, sokord=None):
             fk = _forekomster(f"{h['beskrivning'] or ''}\n{h['text'] or ''}", e)
             sakra = [p for s, p in fk if s in ("HELT", "SAMMA")]
             alla = f"{h['beskrivning'] or ''}\n{h['text'] or ''}"
+            fn_ = e["fornamn"].capitalize()
             if sakra:
                 lagg(hid, STARK, f"Texten nämner {e['namn']} ({e['klass']}).", _utdrag(alla, sakra[0]))
+            elif fk and e.get("bred"):
+                # TJ27: begäran säger inte vilken, så också en annan med förnamnet är med.
+                andra = sorted({_narmaste_klass(alla, p, p + len(fn_)) or "" for s, p in fk if s == "ANNAN"} - {""})
+                for x in andra:
+                    bredd.setdefault(fn_, set()).add(x.upper())
+                vem = f"en elev som heter {fn_} i {', '.join(x.upper() for x in andra)}" if andra else f"förnamnet {fn_}"
+                lagg(hid, STARK, f"Texten nämner {vem}. Begäran säger inte vilken {fn_}.", _utdrag(alla, fk[0][1]))
             elif fk and all(s == "ANNAN" for s, _ in fk):
                 lagg(hid, ANNAN, f"Texten nämner en annan elev med förnamnet {e['fornamn'].capitalize()}, i en annan "
                                  f"klass än {e['klass']}. Lämnas inte ut.", _utdrag(alla, fk[0][1]))
@@ -723,6 +742,9 @@ def kandidater(conn, tid, personer=None, sokord=None):
             sakra = [q for s, q in fk if s == "SAMMA" or (s == "HELT" and p["efternamn"])]
             if sakra and o["klass"]:
                 lagg(hid, STARK, f"Texten nämner {n} i {o['klass']}. Eleven finns inte i skolregistret.", _utdrag(alla, sakra[0]))
+            elif fk and o.get("bred"):
+                lagg(hid, STARK, f"Texten nämner {n.split(' ')[0].capitalize()}. Begäran säger inte vilken; eleven finns "
+                                 "inte i skolregistret.", _utdrag(alla, fk[0][1]))
             elif fk:
                 lagg(hid, OSAKER, f"Texten nämner {n.split(' ')[0].capitalize()}, men det går inte att se vilken elev. "
                                   "Kontrollera innan du kryssar i.", _utdrag(alla, fk[0][1]))
@@ -738,10 +760,21 @@ def kandidater(conn, tid, personer=None, sokord=None):
                 if len(kand) >= MAX_KANDIDATER:
                     break
                 lagg(r["id"], AMNE, f"Träff på sökordet {s}.")
+    galler = [f"{e['namn']} ({e['klass']})" for e in elever if not e.get("bred")]
+    for fn_ in sorted({e["fornamn"].capitalize() for e in elever if e.get("bred")}):
+        vilka = [f"{e['namn']} ({e['klass']})" for e in elever if e.get("bred") and e["fornamn"].capitalize() == fn_]
+        vilka += [f"en {fn_} i {x} (finns inte i skolregistret)" for x in sorted(bredd.get(fn_, ()))]
+        if len(vilka) > 1:
+            noter.append(f"Begäran säger inte vilken {fn_}. Förslaget gäller alla som heter {fn_}: {', '.join(vilka)}. "
+                         "Fråga personen om det gäller en av dem.")
+            galler.append(f"alla som heter {fn_}, eftersom begäran inte säger vilken: {', '.join(vilka)}")
+        else:
+            galler += vilka
     if (elever or olosta) and not [k for k in kand.values() if k["styrka"] == STARK]:
         namn_ = list(dict.fromkeys([e["namn"] for e in elever] or [o["namn"] for o in olosta]))
         noter.append("Inga handlingar gäller säkert " + " eller ".join(namn_) + ".")
     ordning = {STARK: 0, AMNE: 1, OSAKER: 2, ANNAN: 3}
     lista = sorted(kand.values(), key=lambda k: (ordning[k["styrka"]], k["arende_nr"] == "", k["arende_nr"], k["id"]))
     return {"elever": [{"namn": e["namn"], "klass": e["klass"]} for e in elever], "notering": " ".join(noter),
+            "galler": galler,  # vem förslaget gäller, för modellen (TJ27)
             "kandidater": lista[:MAX_KANDIDATER]}

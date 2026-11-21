@@ -528,18 +528,21 @@ def tool_tjanst_kandidater(tjanstebegaran_id: int, personer: list | None = None,
 
 @mcp.tool(name="tjanst_ai_klar")
 def tool_tjanst_ai_klar(tjanstebegaran_id: int, sokord: list | None = None, val: list | None = None,
-                        fel: str | None = None, personer: list | None = None) -> dict:
-    """Förslaget för en tjänstebegäran (TJ14, TJ25). Samma personer och sokord som till tjanst_kandidater. val:
-    [{handling_id, lamna (true/false), skal (kort, inga namn)}]. Servern prövar svaret mot kandidaterna. Lämnar aldrig
-    ut något: en människa godkänner."""
+                        fel: str | None = None, personer: list | None = None, kommentar: str | None = None,
+                        avsla: bool = False) -> dict:
+    """Förslaget för en tjänstebegäran (TJ14, TJ25, TJ28, TJ29). Samma personer och sokord som till tjanst_kandidater.
+    val: [{handling_id, lamna (true/false), skal (kort, inga namn)}]. kommentar: kort, till den som prövar, när något är
+    oklart. avsla: true när AI-stödet föreslår nej; då kryssas inget i. Servern prövar svaret mot kandidaterna. Lämnar
+    aldrig ut något: en människa godkänner."""
     from .tjanst import ai_klar
     _check_rate()
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
         _audit(conn, "tjanst_ai_klar", {"tjanstebegaran_id": tjanstebegaran_id, "antal": len(val or []),
-                                        "fel": bool(fel)}, _vem())
+                                        "fel": bool(fel), "avsla": bool(avsla)}, _vem())
         return {"tjanstebegaran_id": tjanstebegaran_id,
-                "antal": ai_klar(conn, tjanstebegaran_id, sokord=sokord, val=val, fel=fel, personer=personer)}
+                "antal": ai_klar(conn, tjanstebegaran_id, sokord=sokord, val=val, fel=fel, personer=personer,
+                                 kommentar=kommentar, avsla=avsla)}
     finally:
         conn.close()
 

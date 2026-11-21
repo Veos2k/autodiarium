@@ -74,12 +74,16 @@ async def kor(varv, valda):
         tid = ids[f["nr"]]
         rader = conn.execute("SELECT handling_id, ai_lamna, ai_skal FROM tjanstebegaran_urval WHERE "
                              "tjanstebegaran_id = ?", (tid,)).fetchall()
-        ai = conn.execute("SELECT notering, fel FROM tjanstebegaran_ai WHERE tjanstebegaran_id = ?", (tid,)).fetchone()
+        ai = conn.execute("SELECT notering, fel, kommentar, avsla FROM tjanstebegaran_ai WHERE tjanstebegaran_id = ?",
+                          (tid,)).fetchone()
         foreslagna = {r[0] for r in rader if r[1]}
         ratt = f["maste"] <= foreslagna <= (f["maste"] | f["far"]) and not (ai and ai[1])
+        if f.get("avsla") is not None:
+            ratt = ratt and bool(ai and ai[3]) == f["avsla"]
         res.append({"varv": varv, "nr": f["nr"], "ratt": ratt, "foreslagna": sorted(foreslagna),
                     "saknas": sorted(f["maste"] - foreslagna), "fel": sorted(foreslagna - f["maste"] - f["far"]),
-                    "urval": [list(r) for r in rader], "notering": ai[0] if ai else None, "ai_fel": ai[1] if ai else None})
+                    "urval": [list(r) for r in rader], "notering": ai[0] if ai else None, "ai_fel": ai[1] if ai else None,
+                    "kommentar": ai[2] if ai else None, "avsla": bool(ai and ai[3])})
     with open(UT / "res.jsonl", "a") as ut:
         for r in res:
             ut.write(json.dumps(r, ensure_ascii=False) + "\n")
@@ -102,7 +106,7 @@ def main():
         for r in res:
             if not r["ratt"]:
                 print(f"  fall {r['nr']}: föreslog {r['foreslagna']}, saknas {r['saknas']}, fel {r['fel']}, "
-                      f"fel i AI {r['ai_fel']}", flush=True)
+                      f"nej {r['avsla']}, fel i AI {r['ai_fel']}, kommentar {r['kommentar']}", flush=True)
     print(f"TOTALT {sum(r['ratt'] for r in alla)}/{len(alla)} rätt")
 
 

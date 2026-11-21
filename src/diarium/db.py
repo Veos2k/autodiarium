@@ -700,12 +700,15 @@ CREATE TABLE IF NOT EXISTS tjanstebegaran_handling (
 );
 -- AI-stödets genomgång av en tjänstebegäran (TJ13–TJ26): en rad när det är klart. sokord: JSON-lista. fel: varför det
 -- inte blev något förslag. notering: det den som prövar behöver veta, t.ex. att ett namn är tvetydigt (TJ26).
+-- kommentar: AI-stödets egen korta kommentar till den som prövar (TJ28). avsla: 1 när AI-stödet föreslår nej (TJ29).
 CREATE TABLE IF NOT EXISTS tjanstebegaran_ai (
     tjanstebegaran_id INTEGER PRIMARY KEY REFERENCES tjanstebegaran(id),
     klar_at TEXT NOT NULL,
     sokord TEXT,
     fel TEXT,
-    notering TEXT
+    notering TEXT,
+    kommentar TEXT,
+    avsla INTEGER NOT NULL DEFAULT 0
 );
 -- Urvalet på /tjanst/{id} (TJ15): en rad per handling. kalla: AI (förslaget) eller MANNISKA (lagd till från
 -- sökningen). ai_lamna och ai_skal: AI-stödets förslag (NULL om AI-stödet inte bedömde handlingen). vald: ikryssad.
@@ -1204,6 +1207,10 @@ def _nya_kolumner(conn):
     tja_cols = [r[1] for r in conn.execute("PRAGMA table_info(tjanstebegaran_ai)")]
     if tja_cols and "notering" not in tja_cols:
         conn.execute("ALTER TABLE tjanstebegaran_ai ADD COLUMN notering TEXT")
+    # AI-stödets kommentar och förslag om nej (TJ28, TJ29, 2026-11-21).
+    for col in ("kommentar TEXT", "avsla INTEGER NOT NULL DEFAULT 0"):
+        if tja_cols and col.split()[0] not in tja_cols:
+            conn.execute(f"ALTER TABLE tjanstebegaran_ai ADD COLUMN {col}")
 
 
 def _roll_sysadmin(conn):

@@ -22,16 +22,19 @@ NR = "2026-0004"
 ANMALAN, UTREDNING = 1, 14
 
 
-def _ja_till_allt(personer, sokord=(), logg=None):
-    """En modell som tar ut personerna och sedan föreslår allt den får se: servern ska ändå bara föreslå rätt."""
+def _ja_till_allt(personer, sokord=(), logg=None, vem_avsla=False, avsla=False, kommentar=""):
+    """En modell som tar ut personerna och sedan föreslår allt den får se: servern ska ändå bara föreslå rätt.
+    vem_avsla: modellen föreslår nej redan när den läser begäran; avsla: när den har läst handlingarna."""
     async def llm(prompt, system_prompt=None, schema=None):
         if logg is not None:
             logg.append(prompt)
         props = (schema or {}).get("properties", {})
         if "personer" in props:
-            return {"personer": personer, "sokord": list(sokord)}
+            return {"personer": personer, "sokord": list(sokord), "avsla": vem_avsla,
+                    "kommentar": kommentar if vem_avsla else ""}
         ids = schema["properties"]["val"]["items"]["properties"]["handling_id"]["enum"]
-        return {"val": [{"handling_id": i, "lamna": True, "skal": "Behövs."} for i in ids]}
+        return {"val": [{"handling_id": i, "lamna": True, "skal": "Behövs."} for i in ids], "avsla": avsla,
+                "kommentar": kommentar}
     return llm
 
 
@@ -73,28 +76,71 @@ def _ikryssade(s):
     return sorted(int(i["value"]) for i in s.select("form#tjanst-lamna input[name=handling_id]") if i.has_attr("checked"))
 
 
-def test_elsa_far_inga_handlingar_om_andra_elever(env, mejl):
-    """Felet på demon: "allt om elsa" gav kränkningar av andra elever. Nu: ingen allmän sökning när begäran gäller en
-    elev, och en Elsa i en annan klass än skolregistrets Elsa (9A) är en annan elev. Servern hittar "elsa" med liten
-    bokstav själv, också när modellen missar namnet."""
+def test_allt_om_elsa_galler_alla_som_heter_elsa(env, mejl):
+    """Felet på demon: "allt om elsa" gav kränkningar av andra elever. Nu (TJ22, TJ27, användaren 2026-11-21): ingen
+    allmän sökning när begäran gäller en elev, och säger begäran inte vilken Elsa gäller förslaget alla som heter Elsa på
+    skolan, också en Elsa i 4B som inte finns i skolregistret. Servern hittar "elsa" med liten bokstav själv."""
     client, db = env
-    annan = _mejl_in(db, "Begäran om allmän handling", "Jag begär utredningen om min dotter Elsa i 4B. Hon blev knuffad.")
-    _mejl_in(db, "Anmälan om kränkande behandling", "En elev i 7A blev kränkt på rasten. Utredningen pågår.")
+    elsa_4b = _mejl_in(db, "Begäran om allmän handling", "Jag begär utredningen om min dotter Elsa i 4B. Hon blev knuffad.")
+    annat = _mejl_in(db, "Anmälan om kränkande behandling", "En elev i 7A blev kränkt på rasten. Utredningen pågår.")
     tid = _ny(client, db, {"vad": "allt om elsa", "uppdrag": "MENTOR",
                            "varfor": "jag behöver bakgrund för att förstå ett nytt kränkningsärende"})
     k = asyncio.run(call_tool("tjanst_kandidater", {"tjanstebegaran_id": tid, "personer": [], "sokord": ["kränkning"]}))
     assert k["elever"] == [{"namn": "Elsa Engström", "klass": "9A"}]
-    # Demon har fler handlingar om en Elsa i 4B (begäran och utredningen i 2026-0003 och 2026-0004): alla är ANNAN.
-    assert annan in {c["id"] for c in k["kandidater"]} and {c["styrka"] for c in k["kandidater"]} == {"ANNAN"}
+    styrka = {c["id"]: c["styrka"] for c in k["kandidater"]}
+    assert styrka[elsa_4b] == "STARK" and annat not in styrka
+    assert "säger inte vilken Elsa" in k["notering"] and "4B" in k["notering"]
     logg = []
     _ai(_ja_till_allt([], ["kränkning", "utredning"], logg))
+    assert "alla som heter Elsa" in logg[-1] and "en Elsa i 4B" in logg[-1], "modellen får veta att alla Elsor gäller"
+    s = _sida(tid)
+    assert elsa_4b in _ikryssade(s)
+    assert not s.select_one(f"#tu-{annat}"), "ingen kränkning av en annan elev"
+    assert "säger inte vilken Elsa" in s.select_one("#tjanst-ai-notering").get_text()
+
+
+def test_elsa_i_9a_far_inga_handlingar_om_andra_elever(env, mejl):
+    """TJ23: med klassen gäller begäran en elev. En Elsa i en annan klass är en annan elev och föreslås aldrig, också
+    om modellen säger ja."""
+    client, db = env
+    elsa_4b = _mejl_in(db, "Begäran om allmän handling", "Jag begär utredningen om min dotter Elsa i 4B. Hon blev knuffad.")
+    tid = _ny(client, db, {"vad": "allt om Elsa i 9A", "uppdrag": "MENTOR",
+                           "varfor": "jag behöver bakgrund för att förstå ett nytt kränkningsärende"})
+    logg = []
+    _ai(_ja_till_allt([{"namn": "Elsa", "klass": "9A"}], ["kränkning"], logg))
     assert len(logg) == 1, "inget att bedöma: modellen får bara frågan om vem"
     s = _sida(tid)
     assert _ikryssade(s) == []
-    assert "annan elev" in s.select_one(f"#tu-{annan}").get_text()
+    assert "annan elev" in s.select_one(f"#tu-{elsa_4b}").get_text()
     assert "Inga handlingar gäller säkert Elsa Engström" in s.select_one("#tjanst-ai-notering").get_text()
     rader = s.select("#tjanst-urval tbody tr")
     assert rader and all("annan elev" in r.get_text() for r in rader), "inga kränkningar av andra elever"
+
+
+def test_for_allman_begaran_far_forslag_om_nej_och_en_kommentar(env, mejl):
+    """TJ28, TJ29: "ge mig allt" säger inte vad som behövs. AI-stödet föreslår nej och skriver varför. Kommentaren
+    syns för den som prövar, inte för personen som bad, och inte för revisorn."""
+    client, db = env
+    tid = _ny(client, db, {"vad": "ge mig allt", "uppdrag": "ANNAT", "varfor": "jag vill se vad som finns"})
+    _ai(_ja_till_allt([], ["allt"], vem_avsla=True, kommentar="Begäran säger inte vilken elev eller handling det gäller."))
+    s = _sida(tid)
+    assert _ikryssade(s) == []
+    assert "säger inte vilken elev eller handling" in s.select_one("#tjanst-ai-kommentar").get_text()
+    assert "föreslår att du säger nej" in s.select_one("#tjanst-ai-avsla").get_text()
+    assert "säger inte vilken elev" not in client.get("/lamna-in/mina").text
+    assert _roll("REVISOR").get(f"/tjanst/{tid}").status_code in (401, 403, 404)
+
+
+def test_forslag_om_nej_kryssar_inget(env, mejl):
+    """TJ29: föreslår AI-stödet nej när det har läst handlingarna, kryssas inget i, också om det sa ja till dem."""
+    client, db = env
+    elsa_4b = _mejl_in(db, "Begäran om allmän handling", "Jag begär utredningen om min dotter Elsa i 4B. Hon blev knuffad.")
+    tid = _ny(client, db, {"vad": "allt om elsa", "uppdrag": "ANNAT", "varfor": "jag är nyfiken"})
+    _ai(_ja_till_allt([], [], avsla=True, kommentar="Syftet är inte ett arbete i skolan."))
+    s = _sida(tid)
+    assert _ikryssade(s) == [] and s.select_one(f"#tu-{elsa_4b}")
+    assert "inte ett arbete i skolan" in s.select_one("#tjanst-ai-kommentar").get_text()
+    assert s.select_one("#tjanst-ai-avsla")
 
 
 def test_eleven_i_arendet_men_inte_namnen_i_andra_klasser(env, mejl):
@@ -104,7 +150,9 @@ def test_eleven_i_arendet_men_inte_namnen_i_andra_klasser(env, mejl):
     _elev_i_arendet(db, NR, "Wilma Wall")
     protokoll = _mejl_in(db, "Elevrådets protokoll", "Ordförande: Wilma, 9B. Sekreterare: Ella, 8A. Skolmaten diskuterades.")
     nämnd = _mejl_in(db, "Synpunkt", "Wilma i 8A har fått hjälp av kuratorn och mår bättre.")
-    tid = _ny(client, db, {"vad": "allt om wilma", "uppdrag": "MENTOR", "varfor": "Utvecklingssamtal med eleven."})
+    # Ändrat medvetet (användaren 2026-11-21, TJ27): "allt om wilma" utan klass gäller alla som heter Wilma. Med klassen
+    # gäller begäran en elev, och då är Wilma i 9B en annan elev.
+    tid = _ny(client, db, {"vad": "allt om wilma i 8A", "uppdrag": "MENTOR", "varfor": "Utvecklingssamtal med eleven."})
     logg = []
     _ai(_ja_till_allt([{"namn": "Wilma", "klass": ""}], logg=logg))
     # AI-stödet läser handlingarna och ärendet innan det föreslår (användaren 2026-11-20): hela texten, inte ett utdrag.

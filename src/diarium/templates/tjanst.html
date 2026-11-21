@@ -38,6 +38,8 @@ för sitt arbete, och inte mer. Uppgifter från elevhälsan lämnas bara ut om d
 {% elif ai.fel %}<p class="notis varning" id="tjanst-ai-fel">AI-stödet kunde inte göra ett förslag. Sök själv nedan.</p>
 {% elif urval | selectattr("ai_lamna", "equalto", 1) | list %}<p class="hjalp" id="tjanst-ai-forslag">AI-stödet har sökt i diariet och föreslår det som är ikryssat. Läs förslaget. Kryssa ur det som inte behövs, och sök nedan om något saknas.</p>
 {% else %}<p class="hjalp" id="tjanst-ai-tomt">AI-stödet föreslår inget att lämna ut.{% if urval %} Läs skälen nedan.{% endif %} Sök själv om något saknas.</p>{% endif %}
+{% if ai and ai.avsla %}<p class="notis varning" id="tjanst-ai-avsla">AI-stödet föreslår att du säger nej. Skälet står i kommentaren. Du avgör.</p>{% endif %}
+{% if ai and ai.kommentar %}<p class="notis" id="tjanst-ai-kommentar"><strong>AI-stödets kommentar:</strong> {{ ai.kommentar }}</p>{% endif %}
 {% if ai and ai.notering %}<p class="notis varning" id="tjanst-ai-notering">{{ ai.notering }}</p>{% endif %}
 {% if urval %}
 <div class="tabellram"><table class="traffar">

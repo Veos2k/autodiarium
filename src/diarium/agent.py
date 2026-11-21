@@ -645,16 +645,30 @@ TJANST_VEM = """Läs begäran och ta ut vem och vad den gäller.
 - personer: varje elev som nämns, med namnet precis som det står (också med liten bokstav, till exempel "elsa"), och
   klassen om den står (till exempel "7A"). Personen som ber och annan personal tas inte med. Inga namn: tom lista.
 - sokord: högst 5 korta sökord för den sorts handling som personen behöver, till exempel "protokoll styrelsemöte".
-  Sökorden används bara om begäran inte gäller någon elev."""
+  Sökorden används bara om begäran inte gäller någon elev.
+- avsla: tänk som en registrator. true bara om begäran inte går att pröva: den är för allmän för att veta vad som
+  behövs ("ge mig allt", "alla handlingar i diariet"), den säger varken vilken elev, vilket ärende eller vilken sorts
+  handling, eller syftet är inte ett arbete i skolan. "Allt om" en elev som nämns med namn är inte för allmänt. Annars false.
+- kommentar: en eller två korta meningar till den som prövar, bara när något behöver sägas: varför du föreslår nej,
+  eller vad i begäran som är oklart. Annars tom."""
 
 TJANST_BEDOM = """Läs varje handling och dess ärende innan du bedömer den. lamna = true bara om båda gäller:
 1. Handlingen gäller den elev eller det ärende som begäran handlar om. Kopplingen säger hur servern hittade den; texten
    visar vad handlingen faktiskt handlar om.
 2. Personen behöver handlingen för det arbete som beskrivs i begäran. Tänk på syftet: den som ska genomföra åtgärder
    efter en kränkning behöver utredningen och beslutet om åtgärder, inte handlingar om något annat som har hänt eleven.
-   Ber personen om allt om en elev, för att lära känna eleven eller förbereda ett samtal, behövs det som gäller eleven.
-Annars lamna = false. Hellre för lite än för mycket: en människa kan lägga till.
-skal: en kort mening om varför, utan namn."""
+   Ber personen om "allt om" en elev för ett arbete i skolan, har personen bett om allt: lamna = true för varje
+   handling som handlar om eleven, också begäranden, beslut, anmälningar och underlag om eleven. lamna = false då bara
+   för en handling som inte handlar om eleven (användaren 2026-11-21).
+   Säger begäran inte vilken av flera med samma namn, gäller den alla med namnet: en handling om en av dem är då inte
+   "en annan elev". Bedöm den som om den gällde eleven.
+Annars lamna = false. Gäller begäran något bestämt, hellre för lite än för mycket: en människa kan lägga till.
+skal: en kort mening om varför, utan namn.
+kommentar: resonera om begäran som en människa. Skriv en eller två korta meningar till den som prövar när något kan
+förvirra eller gör det svårt att hitta rätt handlingar: att begäran inte säger vilken av flera elever, att det som
+begärs inte finns bland handlingarna, eller att begäran är för allmän. Tom om inget behöver sägas: skriv inte att
+begäran är tydlig och upprepa inte skälen för handlingarna. Inga namn.
+avsla: true bara om begäran inte går att pröva (för allmän, eller syftet är inte ett arbete i skolan). Då lämnas inget ut."""
 
 
 async def tjanst_forslag_once(call_tool, llm):
@@ -673,18 +687,22 @@ async def tjanst_forslag_once(call_tool, llm):
         personer, sokord = [], []
         try:
             vem = await llm(underlag + "\n\n" + TJANST_VEM, TJANST_SYSTEM, {
-                "type": "object", "required": ["personer", "sokord"], "properties": {
+                "type": "object", "required": ["personer", "sokord", "avsla", "kommentar"], "properties": {
                     "personer": {"type": "array", "maxItems": 5, "items": {
                         "type": "object", "required": ["namn", "klass"],
                         "properties": {"namn": {"type": "string"}, "klass": {"type": "string"}}}},
-                    "sokord": {"type": "array", "maxItems": 5, "items": {"type": "string"}}}})
+                    "sokord": {"type": "array", "maxItems": 5, "items": {"type": "string"}},
+                    "avsla": {"type": "boolean"}, "kommentar": {"type": "string", "maxLength": 300}}})
             personer = [p for p in (vem.get("personer") or []) if isinstance(p, dict) and str(p.get("namn") or "").strip()][:5]
             sokord = [str(x).strip() for x in (vem.get("sokord") or []) if str(x).strip()][:5]
+            # TJ28, TJ29: för allmän redan när modellen läser begäran: förslaget blir nej, med kommentaren.
+            avsla, kommentar = vem.get("avsla") is True, str(vem.get("kommentar") or "").strip()
             k = await call_tool("tjanst_kandidater", {"tjanstebegaran_id": tid, "personer": personer, "sokord": sokord})
             bedom = [c for c in (k.get("kandidater") or []) if c.get("styrka") in ("STARK", "AMNE") and not c.get("sparrad")]
             val = []
-            if bedom:
-                elever = ", ".join(f"{e['namn']} ({e['klass']})" for e in k.get("elever") or []) or "ingen elev"
+            if bedom and not avsla:
+                elever = "; ".join(k.get("galler") or [f"{e['namn']} ({e['klass']})" for e in k.get("elever") or []]) \
+                    or "ingen elev"
                 # AI-stödet läser handlingarna och ärendena innan det föreslår (användaren 2026-11-20): hela texten,
                 # kortad bara när kandidaterna är många (högst TJANST_LASA tecken sammanlagt).
                 per = max(800, TJANST_LASA // len(bedom))
@@ -694,14 +712,19 @@ async def tjanst_forslag_once(call_tool, llm):
                        f"{(c.get('arende_status') or '').lower() or 'status okänd'})\n" if c.get("arende_nr") else "Inget ärende\n")
                     + f"Koppling: {c['koppling']}\nText:\n{(c.get('text') or c.get('utdrag') or '(ingen text)')[:per]}"
                     for c in bedom)
-                schema = {"type": "object", "required": ["val"], "properties": {"val": {
+                schema = {"type": "object", "required": ["val", "kommentar", "avsla"], "properties": {"val": {
                     "type": "array", "items": {"type": "object", "required": ["handling_id", "lamna", "skal"], "properties": {
                         "handling_id": {"type": "integer", "enum": [c["id"] for c in bedom]},
-                        "lamna": {"type": "boolean"}, "skal": {"type": "string", "maxLength": 200}}}}}}
-                val = (await llm(f"{underlag}\nBegäran gäller: {elever}\n\nKandidater:\n\n{lista}\n\n{TJANST_BEDOM}",
-                                 TJANST_SYSTEM, schema)).get("val") or []
+                        "lamna": {"type": "boolean"}, "skal": {"type": "string", "maxLength": 200}}}},
+                    "kommentar": {"type": "string", "maxLength": 400}, "avsla": {"type": "boolean"}}}
+                noterat = f"\nServern noterade: {k['notering']}" if k.get("notering") else ""
+                svar = await llm(f"{underlag}\nBegäran gäller: {elever}{noterat}\n\nKandidater:\n\n{lista}\n\n"
+                                 f"{TJANST_BEDOM}", TJANST_SYSTEM, schema)
+                val = svar.get("val") or []
+                avsla = svar.get("avsla") is True
+                kommentar = str(svar.get("kommentar") or "").strip() or kommentar
             await call_tool("tjanst_ai_klar", {"tjanstebegaran_id": tid, "personer": personer, "sokord": sokord,
-                                               "val": val})
+                                               "val": val, "kommentar": kommentar, "avsla": avsla})
         except Exception as e:
             print(f"tjanst_forslag error for {tid}: {e}")
             try:
