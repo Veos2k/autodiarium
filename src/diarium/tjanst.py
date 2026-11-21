@@ -51,7 +51,7 @@ def niva(lagrum, arende_typ=None):
         lag = set(json.loads(lagrum or "[]"))
     except (TypeError, ValueError):
         lag = {str(lagrum)}
-    if any(str(x).startswith("OSL 25:") for x in lag):
+    if any(re.match(r"^OSL\s+25(?::|\s*kap\b)", str(x).strip(), re.IGNORECASE) for x in lag):
         return SPARRAD
     if "OSL 23:2" in lag:
         return ELEVHALSAN
@@ -126,7 +126,7 @@ def handlingar_i(conn, arende_nr):
         return None, []
     ut = []
     for h in conn.execute("SELECT id, lopnr, beskrivning, sekretess_lagrum, inkom_at, upprattad_at FROM handling "
-                          "WHERE arende_id = ? AND gallrad_at IS NULL ORDER BY id", (a["id"],)):
+                          "WHERE arende_id = ? AND gallrad_at IS NULL AND makulerad_at IS NULL ORDER BY id", (a["id"],)):
         n = niva(h["sekretess_lagrum"], a["typ"])
         ut.append({**dict(h), "niva": n, "niva_namn": NIVA_NAMN[n], "niva_om": NIVA_OM[n],
                    "datum": (h["inkom_at"] or h["upprattad_at"] or "")[:10], "filer": visningsfiler(conn, h["id"])})
@@ -138,7 +138,7 @@ def _valda(conn, ids):
     ut = []
     for hid in ids:
         h = conn.execute("SELECT h.id, h.sekretess_lagrum, a.typ FROM handling h LEFT JOIN arende a ON a.id = h.arende_id "
-                         "WHERE h.id = ? AND h.gallrad_at IS NULL", (hid,)).fetchone()
+                         "WHERE h.id = ? AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL", (hid,)).fetchone()
         if not h:
             raise LookupError("Handlingen finns inte.")
         ut.append((h["id"], niva(h["sekretess_lagrum"], h["typ"])))
@@ -207,11 +207,16 @@ def visningsfiler(conn, handling_id):
 
 def fil_att_lasa(conn, tid, fil_id):
     """Filen som den som prövar läser innan beslutet (också elevhälsan, som annars inte ser diariet): bara medan begäran
-    väntar på svar. Annars None."""
-    return conn.execute(
-        "SELECT f.* FROM fil f JOIN handling h ON h.id = f.handling_id JOIN tjanstebegaran t ON t.id = ? "
-        "WHERE f.id = ? AND f.roll != 'OCR' AND h.gallrad_at IS NULL AND t.status IN ('NY', 'ELEVHALSAN')",
+    väntar på svar, och aldrig spärrade (25 kap. OSL), gallrade eller makulerade handlingar. Annars None."""
+    r = conn.execute(
+        "SELECT f.*, h.sekretess_lagrum, a.typ AS arende_typ FROM fil f JOIN handling h ON h.id = f.handling_id "
+        "LEFT JOIN arende a ON a.id = h.arende_id JOIN tjanstebegaran t ON t.id = ? "
+        "WHERE f.id = ? AND f.roll != 'OCR' AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+        "AND t.status IN ('NY', 'ELEVHALSAN')",
         (tid, fil_id)).fetchone()
+    if not r or niva(r["sekretess_lagrum"], r["arende_typ"]) == SPARRAD:
+        return None
+    return r
 
 
 def rader(conn, tid):
@@ -241,10 +246,14 @@ def mina(conn, epost):
 
 
 def _oppen(conn, epost, tid, handling_id):
-    return conn.execute(
-        "SELECT th.handling_id FROM tjanstebegaran_handling th JOIN tjanstebegaran t ON t.id = th.tjanstebegaran_id "
-        "WHERE t.id = ? AND th.handling_id = ? AND t.epost = ? AND th.status = 'UTLAMNAD' AND t.oppen_till > ?",
-        (tid, handling_id, epost, _tid())).fetchone() is not None
+    r = conn.execute(
+        "SELECT th.handling_id, h.sekretess_lagrum, a.typ AS arende_typ FROM tjanstebegaran_handling th "
+        "JOIN tjanstebegaran t ON t.id = th.tjanstebegaran_id "
+        "JOIN handling h ON h.id = th.handling_id LEFT JOIN arende a ON a.id = h.arende_id "
+        "WHERE t.id = ? AND th.handling_id = ? AND t.epost = ? AND th.status = 'UTLAMNAD' AND t.oppen_till > ? "
+        "AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL",
+        (tid, handling_id, epost, _tid())).fetchone()
+    return r is not None and niva(r["sekretess_lagrum"], r["arende_typ"]) != SPARRAD
 
 
 def visning(conn, epost, tid, handling_id):
@@ -448,7 +457,7 @@ def urval(conn, tid):
     for r in conn.execute(
             "SELECT u.*, h.lopnr, h.beskrivning, h.sekretess_lagrum, COALESCE(h.inkom_at, h.upprattad_at) AS datum, "
             "a.arende_nr, a.typ FROM tjanstebegaran_urval u JOIN handling h ON h.id = u.handling_id LEFT JOIN arende a "
-            "ON a.id = h.arende_id WHERE u.tjanstebegaran_id = ? AND h.gallrad_at IS NULL "
+            "ON a.id = h.arende_id WHERE u.tjanstebegaran_id = ? AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
             "ORDER BY u.kalla = 'MANNISKA', COALESCE(u.ai_lamna, 0) DESC, h.id", (tid,)):
         r = dict(r)
         n = niva(r["sekretess_lagrum"], r["typ"])
