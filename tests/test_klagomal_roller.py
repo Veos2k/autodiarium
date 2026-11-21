@@ -104,6 +104,15 @@ def test_styrelsen_skriver_inte_rektorns_svar(env):
     assert aid_ is None
 
 
+def _atgardad_som_rektor(client, aid):
+    """Ändrat medvetet (KR2, användaren 2026-11-21): bara rektorn återrapporterar, så ordningen för steget prövas som
+    rektorn. Sedan tillbaka till styrelsen."""
+    _byt(client, "BESLUTSFATTARE")
+    r = _steg(client, aid, "atgardad")
+    _byt(client, "HUVUDMAN")
+    return r
+
+
 def test_beslutet_gar_att_andra_tills_klaganden_har_fatt_beskedet(env):
     client, db = env
     logga_in(client, "ADMIN")
@@ -115,9 +124,9 @@ def test_beslutet_gar_att_andra_tills_klaganden_har_fatt_beskedet(env):
     r = _steg(client, aid, "beslut", beslut_typ="")
     assert r.status_code == 400 and r.headers.get("X-Fel-Falt") == "beslut_typ"
     assert _steg(client, aid, "aterkoppling").status_code == 409, "inget besked utan beslut"
-    assert _steg(client, aid, "atgardad").status_code == 409, "inget att åtgärda utan en konstaterad brist"
+    assert _atgardad_som_rektor(client, aid).status_code == 409, "inget att åtgärda utan en konstaterad brist"
     assert _steg(client, aid, "beslut", beslut_typ="INGA_BRISTER").status_code == 200
-    assert _steg(client, aid, "atgardad").status_code == 409
+    assert _atgardad_som_rektor(client, aid).status_code == 409
     # Fel val: beslutet går att ändra, och loggen har det gamla beslutet.
     assert _steg(client, aid, "beslut", beslut_typ="BRIST", beslut_motivering="Undervisningen kom efter bedömningen.").status_code == 200
     assert _k(db, aid, "beslut_typ") == "BRIST"
@@ -132,7 +141,8 @@ def test_beslutet_gar_att_andra_tills_klaganden_har_fatt_beskedet(env):
     assert _k(db, aid, "beslut_typ") == "BRIST"
     assert not _sida(client, f"/klagomal/{aid}").select("input[name=beslut_typ]")
     assert _steg(client, aid, "aterkoppling").status_code == 409, "beskedet ges en gång"
-    assert _steg(client, aid, "atgardad").status_code == 200
+    assert _steg(client, aid, "atgardad").status_code == 403, "styrelsen återrapporterar inte (KR2)"
+    assert _atgardad_som_rektor(client, aid).status_code == 200
 
 
 def test_stegen_gors_en_gang_och_i_ordning(env):

@@ -291,7 +291,7 @@
     <tr><td>{{ u.text }}</td>
         <td class="nowrap">{{ ansvarig_namn.get(u.ansvarig, "–") }}</td>
         <td class="datumcell nowrap">{{ (u.tidsmal_at | datum).split(" ")[0] }}</td>
-        <td class="statuscell">{% if u.klar_at %}<span class="badge badge-ok">Klar</span>{% else %}<span class="badge badge-varning">Öppen</span>{% if kan_lagga_till %}
+        <td class="statuscell">{% if u.klar_at %}<span class="badge badge-ok">Klar</span>{% else %}<span class="badge badge-varning">Öppen</span>{% if kan_lagga_till and not bara_rektorn(u.mall, user) %}
             {# Knappen gör uppgiften klar, så att den inte längre står som väntande (plan: docs/plan/2026-10-21_elevarende.md, P0.6). #}
             <form hx-post="/api/arenden/{{ arende.id }}/uppgift/{{ u.id }}/klar" hx-disabled-elt="find button" class="inline">
                 <button type="submit" class="sekundar">Markera som gjord</button></form>{% endif %}{% endif %}</td></tr>
@@ -415,12 +415,13 @@ Uppgifter som inte är gjorda tas bort.</p>
         hx-confirm="Öppna ärendet igen?">Öppna ärendet igen</button>
 {% endif %}
 </section>
-{% elif klagomal and klagomal.avslut_hinder %}
-{# Ett klagomål avslutas först när det är besvarat (S3a, docs/plan/2026-11-13_sex_beslut.md). #}
+{% elif klagomal %}
+{# Ett klagomål avslutas först när det är besvarat (S3a, docs/plan/2026-11-13_sex_beslut.md), och av styrelsen, i
+   klagomålsrutan ovan (KR3, användaren 2026-11-21). #}
 <section class="kort" id="avsluta">
 <h2><span class="del-ikon">{{ ikon("bock") }}</span>Avsluta klagomålet</h2>
-<p>Du kan avsluta klagomålet när styrelsen har beslutat och klaganden har fått beskedet. Har styrelsen konstaterat en brist, ska den också vara åtgärdad.</p>
-<p class="avslut-hinder"><span class="rad-ikon">{{ ikon("klocka") }}</span><span>Nu: {{ klagomal.avslut_hinder }}</span></p>
+<p>Styrelsen avslutar klagomålet när styrelsen har beslutat och klaganden har fått beskedet. Har styrelsen konstaterat en brist, ska den också vara åtgärdad och bedömd.{% if klagomal.far_styrelse and not klagomal.avslut_hinder %} Du för in det åt styrelsen med knappen <a href="#klagomal-avsluta">Avsluta klagomålet</a>.{% endif %}</p>
+{% if klagomal.avslut_hinder %}<p class="avslut-hinder"><span class="rad-ikon">{{ ikon("klocka") }}</span><span>Nu: {{ klagomal.avslut_hinder }}</span></p>{% endif %}
 </section>
 {% elif not begaran or begaran.nu == "klar" %}
 <section class="kort" id="avsluta">

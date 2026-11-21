@@ -411,7 +411,8 @@ def fragor_falt(mall):
 # Steg som bara rektorn gör (användaren 2026-10-24: "Steget där det står att det ska anmälas till huvudmannen är inte
 # EHT:s uppgift utan det måste göras av rektorn. Den kan stå kvar i Uppgifter, men kan enbart godkännas från rektorns
 # login.")
-REKTORNS = {"ANMAL_HUVUDMAN", "ANMAL_HUVUDMAN_FRANVARO", "SVAR_HUVUDMAN"}  # svaret till styrelsen: rektorn (2026-11-15)
+REKTORNS = {"ANMAL_HUVUDMAN", "ANMAL_HUVUDMAN_FRANVARO", "SVAR_HUVUDMAN",  # svaret till styrelsen: rektorn (2026-11-15)
+            "SKOLA_BEKRAFTA", "SKOLA_SVARA"}  # klagomål till skolan: bara rektorn (KR1, användaren 2026-11-21)
 
 
 def bara_rektorn(mall, user):

@@ -13,7 +13,7 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
 {# Stegen som en tidslinje (U11, användaren 2026-11-14): klara steg med bock och datum, steget som är nu markerat och
    med en länk till där man gör det, senare steg ljusa. Ersätter rutan "Nästa steg" och raden med datum under. #}
 {% set k_ankare = {"beredare": "klagomal-uppgifter", "jav": "klagomal-jav", "svar": "klagomal-fragor",
-                   "beslut": "klagomal-beslut-steg"} %}
+                   "beslut": "klagomal-beslut-steg", "avsluta": "klagomal-avsluta"} %}
 <ol class="klagomal-steg steg-tidslinje" aria-label="Stegen i klagomålet">
 {% for nyckel, text, vem, klar, datum in laget %}
     {% set nu = nyckel == nu_steg and not klar %}
@@ -22,7 +22,7 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
         {% set du = vem != "HUVUDMAN" and user and user.roll == "BESLUTSFATTARE" %}
         <span class="steg-punkt" aria-hidden="true">{% if klar %}{{ ikon("bock") }}{% else %}{{ loop.index }}{% endif %}</span>
         {% set st = "Ditt yttrande till styrelsen" if du and nyckel == "svar" else text %}
-        <span class="steg-text">{% if klar %}<span class="visually-hidden">Klart: </span>{% endif %}{% set gar = (nyckel in k_ankare and (nyckel != "beslut" or far_styrelse)) or nyckel in ("kvittera", "besked", "atgard") or (nyckel in ("yttrande", "underlag") and far_styrelse) %}{% if nu and kan_redigera and gar %}<a href="#{{ k_ankare.get(nyckel, 'klagomal-knappar') }}">{{ st }}</a>{% else %}{{ st }}{% endif %}</span>
+        <span class="steg-text">{% if klar %}<span class="visually-hidden">Klart: </span>{% endif %}{% set gar = (nyckel in k_ankare and (nyckel not in ("beslut", "avsluta") or far_styrelse)) or nyckel in ("kvittera", "besked", "atgard") or (nyckel in ("yttrande", "underlag") and far_styrelse) %}{% if nu and kan_redigera and gar %}<a href="#{{ k_ankare.get(nyckel, 'klagomal-knappar') }}">{{ st }}</a>{% else %}{{ st }}{% endif %}</span>
         <span class="steg-vem">{{ "styrelsen" if vem == "HUVUDMAN" else ("du" if du else "rektorn") }}</span>
         {% if nu %}<span class="steg-nu">Nu</span>{% endif %}
         {% if datum %}<span class="steg-datum tid">{{ datum | dag }}</span>{% endif %}
@@ -263,10 +263,11 @@ visas, så att inga namn står här. Det tar oftast någon minut. Ladda om sidan
 {% if k.beslut_typ == "BRIST" and k.atgard_kommentar and not k.atgardad_at %}
 <p class="notis varning" role="status" id="klagomal-racker-inte"><strong>Styrelsen: åtgärden räcker inte.</strong> {{ k.atgard_kommentar }}</p>
 {% endif %}
-{% if k.beslut_typ == "BRIST" and not k.atgardad_at %}
+{# Bara rektorn återrapporterar (KR2, användaren 2026-11-21). #}
+{% if k.beslut_typ == "BRIST" and not k.atgardad_at and klagomal.far_aterrapport %}
 <form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button[type=submit]" class="klagomal-atgard-form" id="klagomal-atgard">
     <input type="hidden" name="steg" value="atgardad">
-    <div class="form-row"><label for="at-text">{{ "Din återrapport" if user.roll == "BESLUTSFATTARE" else "Rektorns återrapport" }}</label>
+    <div class="form-row"><label for="at-text">Din återrapport</label>
         <textarea id="at-text" name="atgard_text" rows="4" maxlength="5000" required>{{ k.atgard_text or "" }}</textarea>
         <small>Skriv vad skolan har gjort åt bristen{% if k.atgard_senast %}. Senast {{ k.atgard_senast | dag }}{% endif %}. Styrelsen läser texten utan namn.</small></div>
     <p class="knapprad"><button type="submit"{% if nu_steg != "atgard" %} class="sekundar"{% endif %}>Skicka återrapporten till styrelsen</button></p></form>
@@ -286,6 +287,15 @@ visas, så att inga namn står här. Det tar oftast någon minut. Ladda om sidan
         <textarea id="at-kom" name="atgard_kommentar" rows="3" maxlength="2000"></textarea>
         <small>Krävs när åtgärden inte räcker. Rektorn läser texten. Skriv inga namn.</small></div>
     <p class="knapprad"><button type="submit"{% if nu_steg != "atgard_bedomd" %} class="sekundar"{% endif %}>Spara bedömningen</button></p></form>
+{% endif %}
+
+{# Styrelsen avslutar klagomålet (KR3, användaren 2026-11-21). #}
+{% if kan_redigera and far_styrelse and not klagomal.avslut_hinder %}
+<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button[type=submit]" id="klagomal-avsluta"
+      hx-confirm="Klagomål {{ arende_nr }} är klart och avslutas. Fortsätt?">
+    <input type="hidden" name="steg" value="avsluta">
+    <p>Allt i klagomålet är gjort. Avsluta det när styrelsen är klar. Ärendet arkiveras, och det går inte att lägga till fler handlingar.</p>
+    <p class="knapprad"><button type="submit">Avsluta klagomålet</button></p></form>
 {% endif %}
 
 {# Datumen står vid stegen i tidslinjen ovan (U11): förut stod de en gång till här. #}

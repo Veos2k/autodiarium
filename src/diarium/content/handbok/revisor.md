@@ -2,7 +2,7 @@
 
 Den här handboken är för dig som har rollen REVISOR. Du granskar att systemet används rätt och att personuppgifter behandlas lagligt. Du kan läsa loggen men inte ändra något.
 
-Du kan också bläddra och söka i diariet, läsa [informationshanteringsplanen](/ihp) och göra stickprov under **Granskning**. Där ser du för varje handling när den kom in och när den registrerades, vilken process den har och hur den visas i Öppet diarium. En kontroll som inte går att bedöma markerar du **Ej relevant**. Listan visar alla handlingar i stickprovet. Du granskar en handling i taget: klicka **Spara bedömningen och gå till nästa**, eller **Föregående** och **Nästa**. I listan står vilka som är bedömda. Öppnar du stickprovet igen börjar du på den första som inte är bedömd.
+Du kan också bläddra och söka i diariet, läsa [informationshanteringsplanen](/ihp) och göra stickprov under **Granskning**. Där ser du för varje handling när den kom in och när den registrerades, vilken process den har och hur den visas i Öppet diarium. En kontroll som inte går att bedöma markerar du **Ej relevant**. Listan visar alla handlingar i stickprovet. Makulerade handlingar är inte med. Du granskar en handling i taget: klicka **Spara bedömningen och gå till nästa**, eller **Föregående** och **Nästa**. I listan står vilka som är bedömda. Öppnar du stickprovet igen börjar du på den första som inte är bedömd.
 
 ## Vad loggen innehåller
 

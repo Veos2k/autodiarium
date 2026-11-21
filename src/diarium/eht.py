@@ -1966,15 +1966,6 @@ def register(app):
         from . import eht_utkast
         from .db import logg
         import time as _t
-        ip = request.client.host if request.client else "?"
-        nu_t = _t.time()
-        with _PERSONVAL_LAS:
-            for k in [k for k, v_ in _PERSONVAL_SENASTE.items() if not v_ or nu_t - v_[-1] >= 3600]:
-                _PERSONVAL_SENASTE.pop(k, None)
-            sen = [x for x in _PERSONVAL_SENASTE.get(ip, []) if nu_t - x < 3600]
-            if len(sen) >= 60:
-                raise HTTPException(429, "För många sökningar. Försök igen senare.")
-            _PERSONVAL_SENASTE[ip] = sen + [nu_t]
         q = " ".join(str(request.query_params.get("q", "")).split())[:80]
         klass = str(request.query_params.get("klass", "")).strip()[:20]
         conn = get_db()
@@ -1984,6 +1975,16 @@ def register(app):
             utkast = eht_utkast.hitta(conn, token)
             if not utkast:
                 raise HTTPException(404, "Länken gäller inte.")
+            # Högst 60 sökningar i timmen per person, den verifierade adressen, inte per dator (KR5, användaren
+            # 2026-11-21): på en skola delar all personal ofta en adress utåt.
+            vem, nu_t = utkast["epost"].strip().lower(), _t.time()
+            with _PERSONVAL_LAS:
+                for k in [k for k, v_ in _PERSONVAL_SENASTE.items() if not v_ or nu_t - v_[-1] >= 3600]:
+                    _PERSONVAL_SENASTE.pop(k, None)
+                sen = [x for x in _PERSONVAL_SENASTE.get(vem, []) if nu_t - x < 3600]
+                if len(sen) >= 60:
+                    raise HTTPException(429, "För många sökningar. Försök igen senare.")
+                _PERSONVAL_SENASTE[vem] = sen + [nu_t]
             from .soklista import forbered
             forbered(conn)
             traffar = []

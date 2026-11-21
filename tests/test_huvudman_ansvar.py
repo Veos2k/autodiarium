@@ -257,6 +257,11 @@ def test_klagomal_beslutet_blir_handling_och_styrelsen_bedomer_atgarden(env, kla
     assert steg("atgard_bedomd", bedomning="RACKER").status_code == 403, "rektorn bedömer inte sin egen åtgärd"
     till, amne, text = next(m for m in skickat if m[1].startswith("Rektorn har återrapporterat"))
     assert till == "huvudman@kommunen.se" and f"/klagomal/{aid}" in text and "Undervisningen" not in text
+    # Ändrat medvetet (KR3, användaren 2026-11-21, docs/plan/2026-11-21_klagomal_vem_markerar.md): styrelsen avslutar
+    # klagomålet, rektorn får 403. Hindret innan bristen är bedömd prövas som registratorn, som för in styrelsens steg.
+    r = client.post(f"/api/arenden/{aid}/avsluta", data={"anteckning": "Klart."}, headers=cid(client))
+    assert r.status_code == 403, r.text[:200]
+    byt(client, "ADMIN")
     r = client.post(f"/api/arenden/{aid}/avsluta", data={"anteckning": "Klart."}, headers=cid(client))
     assert r.status_code == 409 and "bedömt" in r.json()["detail"], r.text[:200]
     byt(client, "HUVUDMAN")

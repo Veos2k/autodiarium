@@ -178,7 +178,11 @@ def test_s3_klagomalet_gar_i_steg_och_avslutas_forst_nar_det_ar_besvarat(env):
     assert r.status_code == 409 and "beskedet" in r.json()["detail"]
     assert steg("aterkoppling").status_code == 200
     s = BeautifulSoup(client.get(f"/arenden/{aid}").text, "html.parser")
-    assert s.select_one("#avsluta button")
+    # Ändrat medvetet (KR3, användaren 2026-11-21, docs/plan/2026-11-21_klagomal_vem_markerar.md): styrelsen avslutar
+    # klagomålet, så knappen är styrelsens steg i klagomålsrutan. Registratorn för in det åt styrelsen; rutan Avsluta
+    # pekar dit och har ingen egen knapp.
+    assert not s.select("#avsluta button") and s.select_one('#avsluta a[href="#klagomal-avsluta"]')
+    assert s.select_one("#klagomal-avsluta button")
     r = client.post(f"/api/arenden/{aid}/avsluta", data={"anteckning": "Klart."}, headers=_cid(client))
     assert r.status_code == 200, r.text
 

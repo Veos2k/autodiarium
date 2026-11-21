@@ -130,7 +130,7 @@ Ett ärende har ingen egen process. På ärendesidan står **Bevaras till**: den
 När du startar ett ärende om ett klagomål väljer du typ. Texten vid valet hjälper dig.
 
 - **Klagomål till huvudman:** den som klagar vänder sig till huvudman eller styrelsen, klagomålet gäller rektorn eller ledningen, den som klagar är inte nöjd med skolans svar, eller det gäller en allvarlig brist, till exempel elevernas trygghet eller stöd. Styrelsen får klagomålet, med en notis och ett mejl.
-- **Klagomål till skolan:** det som rektorn kan ta hand om direkt, till exempel maten, schemat, lokalerna eller parkeringen. Rektorn blir ansvarig och får två uppgifter: bekräfta och svara. Styrelsen ser bara antalet i statistiken.
+- **Klagomål till skolan:** det som rektorn kan ta hand om direkt, till exempel maten, schemat, lokalerna eller parkeringen. Rektorn blir ansvarig och får två uppgifter: bekräfta och svara. Bara rektorn kan markera dem som gjorda, och klagomålet avslutas när de är gjorda. Styrelsen ser bara antalet i statistiken.
 
 Välj också **Vad gäller klagomålet?**, till exempel *Måltider* eller *Undervisning och bedömning*. Styrelsens statistik räknar klagomålen per område. Ett klagomål till skolan kan bli ett klagomål till huvudman: byt typen under *Ändra rubrik och typ*.
 
@@ -148,8 +148,9 @@ Ett ärende av typen **Klagomål till huvudman** har en egen ruta på ärendesid
 | Ge klaganden det skriftliga beskedet | huvudman, rektorn eller du |
 | Åtgärda och återrapportera, när styrelsen har konstaterat en brist | rektorn |
 | Bedöma återrapporten: räcker eller räcker inte | huvudman |
+| Avsluta klagomålet | huvudman |
 
-Du som registrator kan föra in stegen åt båda sidorna, till exempel efter ett styrelsemöte. Loggen visar att det var du. Kom rektorns yttrande på papper: skriv av det i rutan **Rektorns yttrande**, så att styrelsen kan läsa det. För du in styrelsens beslut står "Införd av" och ditt namn i beslutet. Rektorn kan inte göra styrelsens steg, och huvudman kan inte skriva rektorns svar.
+Du som registrator kan föra in styrelsens steg, till exempel efter ett styrelsemöte, och avsluta klagomålet åt styrelsen. Loggen visar att det var du. Rektorns återrapport gör bara rektorn. Kom rektorns yttrande på papper: skriv av det i rutan **Rektorns yttrande**, så att styrelsen kan läsa det. För du in styrelsens beslut står "Införd av" och ditt namn i beslutet. Rektorn kan inte göra styrelsens steg, och huvudman kan inte skriva rektorns svar.
 
 Samma regel gäller anmälningar till huvudman om kränkning, frånvaro och larm. Har styrelsen något att göra, står **Styrelsen har … steg att göra** i **Väntar på dig**. Länken leder till styrelsens **Att göra** på sidan **Anmälningar och larm**. Där för du in styrelsens begäran till rektorn eller styrelsens bedömning, i samma formulär som styrelsen använder. Det blir en handling i ärendet, och det står att du förde in det. Skriver du en elevs namn, ser styrelsen ett alias i stället. Styrelsen ser att du förde in det ("Införd av registratorn"). Aliasen är bara text för dig: sidan **Personer** är styrelsens. Du behöver inte lägga in protokollet för hand.
 

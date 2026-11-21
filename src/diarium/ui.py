@@ -1474,7 +1474,8 @@ def register_ui_routes(app):
         
         conn = get_db()
         try:
-            # Hämta alla handlingar i perioden (revisorn ser aldrig elevärenden direkt och inte makulerade).
+            # Hämta alla handlingar i perioden (revisorn ser aldrig elevärenden direkt och inte makulerade; KR4, användaren
+            # 2026-11-21).
             from .soklista import inte_elev_sql
             query = (f"SELECT h.id FROM handling h WHERE h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
                      f"AND {inte_elev_sql('h')} AND COALESCE(h.inkom_at, h.upprattad_at) >= ? "
@@ -1801,6 +1802,7 @@ def register_ui_routes(app):
                 "AND COALESCE(sekretess_lagrum, '') IN ('', '[]', 'null')", (id,)).fetchone()[0]
             from .service import (deltagar_lista, uppgift_lista, arende_fas, arende_gallringstid, DELTAGAR_ROLLER,
                                   ELEVARENDE_TYPER, arende_ta_bort_hinder as _ta_bort_hinder)
+            from .eht_mallar import bara_rektorn
             # Klagomålsprocessen (skollagen 4 kap. 8 §, användaren 2026-11-10). Sidan skriver ingenting: processen skapas
             # när ärendet skapas eller får typen Klagomål (service), och för äldre ärenden av migreringen i db.py.
             from . import klagomal as _kl
@@ -1811,6 +1813,7 @@ def register_ui_routes(app):
             html = render_template("arende.html", {
                 "active": aktiv, "mal": svc_mal_dagar(conn), "oprovade": oprovade,
                 "deltagare": deltagar_lista(conn, id), "uppgifter": uppgift_lista(conn, id),
+                "bara_rektorn": bara_rektorn,  # rektorns uppgifter har ingen knapp för andra (KR1)
                 "deltagar_roller": DELTAGAR_ROLLER, "elevarende_typer": ELEVARENDE_TYPER, "a_nu": arende_fas(conn, id, arende_dict["status_kod"]),
                 "ansvariga": ansvariga, "ansvarig_namn": {r[0]: r[1] for r in conn.execute("SELECT id, namn FROM anvandare")},  # även avstängda
                 # Elevhälsan i ärendet (användaren 2026-11-03): rektorn bjuder in någon i elevhälsan.

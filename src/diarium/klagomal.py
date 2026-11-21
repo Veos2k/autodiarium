@@ -31,6 +31,8 @@ STEG = (
     ("atgard", "Åtgärda och återrapportera", "REKTOR", "atgardad_at"),
     # Huvudmannen ska se till att bristen åtgärdas (4 kap. 7 §): styrelsen bedömer återrapporten (HA6, 2026-11-15).
     ("atgard_bedomd", "Bedöma att bristen är åtgärdad", "HUVUDMAN", "atgard_bedomd_at"),
+    # Styrelsen markerar klagomålet som klart (KR3, användaren 2026-11-21): klart när ärendet är avslutat.
+    ("avsluta", "Avsluta klagomålet", "HUVUDMAN", "avslutad_at"),
 )
 
 
@@ -47,7 +49,10 @@ def _nu():
 STYRELSE = ("ADMIN", "HUVUDMAN")
 REKTOR = ("ADMIN", "BESLUTSFATTARE")
 ALLA = ("ADMIN", "BESLUTSFATTARE", "HUVUDMAN")
-STYRELSENS_STEG = ("jav_kontrollera", "begar_yttrande", "underlag", "beslut", "atgard_bedomd")
+STYRELSENS_STEG = ("jav_kontrollera", "begar_yttrande", "underlag", "beslut", "atgard_bedomd", "avsluta")
+# Rektorns återrapport gör bara rektorn, inte registratorn och inte styrelsen (KR2, användaren 2026-11-21; ersätter B4
+# för det steget).
+ATERRAPPORTERAR = ("BESLUTSFATTARE",)
 # Yttrandets text är rektorns svar: styrelsen skriver den inte (K1, R8; api.klagomal_steg). Att yttrandet har kommit in,
 # och återrapporten, får alla tre föra in (B4 2026-11-11).
 STYRELSENS_FALT = ("beredare_id", "yttrande_senast")
@@ -574,6 +579,9 @@ def lage(conn, arende_id):
             if k.get("beslut_typ") != "BRIST":
                 continue  # bara när styrelsen har konstaterat en brist
             klar, datum = bool(k[villkor]), k[villkor]
+        elif nyckel == "avsluta":
+            datum = conn.execute("SELECT avslutad_at FROM arende WHERE id = ?", (arende_id,)).fetchone()[0]
+            klar = bool(datum)
         else:
             klar, datum = bool(k[villkor]), k[villkor]
         ut.append((nyckel, text, vem, klar, datum))
@@ -746,6 +754,15 @@ def _for_huvudmannen(conn, arende_id, k, kron):
     return k, kron, vantar
 
 
+def avsluta(conn, arende_id, aktor=("ANVANDARE", None)):
+    """Styrelsen avslutar klagomålet när inget hindrar (KR3). Last om det inte går."""
+    from .service import arende_avsluta
+    hinder = avslut_hinder(conn, arende_id)
+    if hinder:
+        raise Last(hinder + " Klagomålet avslutas när det är gjort.")
+    arende_avsluta(conn, arende_id, None, aktor=aktor)
+
+
 def avslut_hinder(conn, arende_id):
     """Varför klagomålet inte kan avslutas än, eller None. Ett klagomål är utrett och besvarat när styrelsen har
     beslutat och klaganden har fått beskedet, och en brist är åtgärdad (skollagen 4 kap. 7–8 §§; S3a i
@@ -796,7 +813,7 @@ def vy(conn, arende_id, roll):
         # Huvudmannen: tvättad text, alias för personerna, och skolans uppgifter går inte att ändra (2026-11-12).
         "huvudman": roll == "HUVUDMAN", "vantar": vantar, "personer": personer,
         "kan_redigera": oppet and roll in ALLA, "far_styrelse": oppet and roll in STYRELSE,
-        "far_rektor": oppet and roll in REKTOR,
+        "far_rektor": oppet and roll in REKTOR, "far_aterrapport": oppet and roll in ATERRAPPORTERAR,
         "beredare": [dict(r) for r in conn.execute(
             f"SELECT id, namn FROM anvandare WHERE aktiv = 1 AND roll IN ({','.join('?' * len(BEREDARE_ROLLER))}) "
             "ORDER BY namn", BEREDARE_ROLLER)],

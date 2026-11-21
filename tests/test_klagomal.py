@@ -93,6 +93,12 @@ def test_kvitto_jav_yttrande_underlag_beslut_och_besked(env):
                     headers=hdr)
     assert r.status_code == 200, r.text
     assert client.post(f"/api/klagomal/{aid}/steg", data={"steg": "aterkoppling"}, headers=hdr).status_code == 200
+    # Ändrat medvetet (KR2, användaren 2026-11-21, docs/plan/2026-11-21_klagomal_vem_markerar.md): bara rektorn
+    # återrapporterar. Registratorn får 403, och rektorn gör steget.
+    assert client.post(f"/api/klagomal/{aid}/steg", data={"steg": "atgardad", "atgard_text": "Åtgärdat."}, headers=hdr).status_code == 403
+    client.cookies.clear()
+    logga_in(client, "BESLUTSFATTARE")
+    hdr = _h(client)
     assert client.post(f"/api/klagomal/{aid}/steg", data={"steg": "atgardad", "atgard_text": "Åtgärdat."}, headers=hdr).status_code == 200
     c = sqlite3.connect(db)
     k = c.execute("SELECT bekraftad_at, yttrande_at, beslut_typ, beslut_at, aterkoppling_at, atgardad_at "
@@ -249,5 +255,11 @@ def test_klagomal_som_vantar_pa_yttrande_star_pa_idag(env):
     client.post(f"/api/klagomal/{aid}/steg", data={"steg": "yttrande", "yttrande_text": "Yttrandet."}, headers=hdr)
     client.post(f"/api/klagomal/{aid}/steg", data={"steg": "beslut", "beslut_typ": "BRIST", **BF, "atgard_senast": SENAST_K,
                                                    "beslut_motivering": "Brist i undervisningen."}, headers=hdr)
+    # Ändrat medvetet (KR2, användaren 2026-11-21): bara rektorn återrapporterar, så åtgärden står i rektorns lista och
+    # inte i registratorns.
+    s = BeautifulSoup(client.get("/").text, "html.parser")
+    assert "Åtgärda det styrelsen har beslutat" not in s.select_one("#att-gora").get_text()
+    client.cookies.clear()
+    logga_in(client, "BESLUTSFATTARE")
     s = BeautifulSoup(client.get("/").text, "html.parser")
     assert "Åtgärda det styrelsen har beslutat" in s.select_one("#att-gora").get_text()

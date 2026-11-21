@@ -2309,6 +2309,8 @@ async def klagomal_steg(request: Request, arende_id: int):
         _klagomal_roll(request, *klagomal.STYRELSE)
     if steg == "yttrande" and str(form.get("yttrande_text", "")).strip():
         _klagomal_roll(request, *klagomal.REKTOR)  # styrelsen skriver inte rektorns yttrande (K1, R8)
+    if steg == "atgardad":
+        _klagomal_roll(request, *klagomal.ATERRAPPORTERAR)  # bara rektorn återrapporterar (KR2)
     aktor = ("ANVANDARE", str(user["id"]))
     conn = get_db()
     try:
@@ -2350,6 +2352,9 @@ async def klagomal_steg(request: Request, arende_id: int):
                                        kommentar=str(form.get("atgard_kommentar", "")))
                 svar = ("Klart. Styrelsen har bedömt att bristen är åtgärdad." if bed == "RACKER" else
                         "Klart. Rektorn får steget tillbaka med det du skrev, och återrapporterar igen.")
+            elif steg == "avsluta":
+                klagomal.avsluta(conn, arende_id, aktor=aktor)
+                svar = "Klart. Klagomålet är avslutat."
             else:
                 raise HTTPException(400, "Okänt steg.")
         except (ValueError, LookupError) as e:
@@ -4221,6 +4226,8 @@ async def arende_avsluta_endpoint(request: Request, id: int):
         if conn.execute("SELECT 1 FROM begaran WHERE arende_id = ? AND status NOT IN ('EXPEDIERAD', 'MAKULERAD')", (id,)).fetchone():
             raise HTTPException(409, "Begäran i ärendet är inte klar. Gör klart begäran först.")
         from . import klagomal
+        if a["typ"] == klagomal.TYP and user["roll"] not in klagomal.STYRELSE:
+            raise HTTPException(403, "Styrelsen avslutar klagomålet.")  # KR3
         if a["typ"] == klagomal.TYP and (hinder := klagomal.avslut_hinder(conn, id)):
             raise HTTPException(409, hinder + " Klagomålet avslutas när det är gjort.")
         anteckning = str(form.get("anteckning", "")).strip()[:500]
