@@ -8,8 +8,13 @@ beslutar intygar behovet för allt som inte är öppet. En handling markerad 25 
 Det som lämnas ut visas bara i systemet, som bilder av sidorna, i 7 dagar: ingen nedladdning (beslut av användaren
 2026-11-20, GDPR: en nedladdad fil kan synkas till en molntjänst). Varje beslut, läsning och visning loggas, utan namn
 och adress. Juridiken med källor: docs/juridik/intern_atkomst.md."""
+import hashlib
+import hmac
 import json
+import os
 import re
+import secrets
+import time
 from datetime import timedelta
 
 ARENDE_NR = re.compile(r"\d{4}-\d{4}")
@@ -33,6 +38,39 @@ SPARAS_DAGAR = 365      # förslag (TJ3)
 PER_DYGN = 10           # TJ2
 MAX_TEXT = 2000
 SPARRAD_FEL = "En handling markerad 25 kap. OSL lämnas inte ut här. Ta bort den ur urvalet."
+BEGRANSAD_FEL = "Handlingen har begränsad behandling (artikel 18 dataskyddsförordningen) och kan inte lämnas ut här."
+EHT_BEHORIGHET_FEL = "Elevhälsoteamet kan bara hantera handlingar i elevärenden eller markerade med elevhälsans sekretess (23 kap. 2 § OSL)."
+
+
+def eht_far_se(arende_typ, sekretess_lagrum, process_kod=None):
+    """Alternativ A (beslut 2026-11-22): EHT arbetar bara med elevärenden, process 3.3 (Elevhälsa) eller
+    handlingar markerade med elevhälsans sekretess (23 kap. 2 § OSL) — aldrig det övriga diariet."""
+    from .service import ELEVARENDE_TYPER
+    if arende_typ in ELEVARENDE_TYPER or process_kod == "3.3":
+        return True
+    return niva(sekretess_lagrum, arende_typ) == ELEVHALSAN
+
+
+_FALLBACK_NYCKEL = secrets.token_bytes(32)
+
+
+def _signatur_nyckel():
+    nyckel = os.environ.get("DIARIUM_KOD_NYCKEL", "")
+    return nyckel.encode("utf-8") if nyckel else _FALLBACK_NYCKEL
+
+
+def fil_signatur(user_id, tid, fil_id, _slot=None):
+    """Kortlivad HMAC-signatur som binder en Läs-länk i sökresultatet till just den här användaren, begäran och filen."""
+    slot = int(time.time() // 3600) if _slot is None else _slot
+    msg = f"tjanst-fil:{user_id}:{tid}:{fil_id}:{slot}".encode("utf-8")
+    return hmac.new(_signatur_nyckel(), msg, hashlib.sha256).hexdigest()[:24]
+
+
+def fil_signatur_giltig(user_id, tid, fil_id, sig):
+    if not sig or not isinstance(sig, str):
+        return False
+    nu = int(time.time() // 3600)
+    return any(hmac.compare_digest(sig, fil_signatur(user_id, tid, fil_id, s)) for s in (nu, nu - 1))
 
 
 def _nu():
@@ -119,28 +157,39 @@ def personen(conn, epost, arende_nr=None):
     return {"i_registret": bool(p), "titel": p["titel"] if p else None, "mentor": mentor}
 
 
-def handlingar_i(conn, arende_nr):
+def handlingar_i(conn, arende_nr, roll=None):
     """Ärendet och dess handlingar med nivå, eller (None, [])."""
+    from .service import ELEVARENDE_TYPER
     a = conn.execute("SELECT id, arende_nr, rubrik, typ FROM arende WHERE arende_nr = ?", (arende_nr,)).fetchone()
     if not a:
         return None, []
     ut = []
-    for h in conn.execute("SELECT id, lopnr, beskrivning, sekretess_lagrum, inkom_at, upprattad_at FROM handling "
-                          "WHERE arende_id = ? AND gallrad_at IS NULL AND makulerad_at IS NULL ORDER BY id", (a["id"],)):
+    for h in conn.execute("SELECT id, lopnr, beskrivning, sekretess_lagrum, process_kod, inkom_at, upprattad_at FROM handling "
+                          "WHERE arende_id = ? AND gallrad_at IS NULL AND makulerad_at IS NULL AND begransad_at IS NULL ORDER BY id",
+                          (a["id"],)):
+        if roll == "EHT" and not eht_far_se(a["typ"], h["sekretess_lagrum"], h["process_kod"]):
+            continue
         n = niva(h["sekretess_lagrum"], a["typ"])
         ut.append({**dict(h), "niva": n, "niva_namn": NIVA_NAMN[n], "niva_om": NIVA_OM[n],
                    "datum": (h["inkom_at"] or h["upprattad_at"] or "")[:10], "filer": visningsfiler(conn, h["id"])})
+    if roll == "EHT" and not ut and a["typ"] not in ELEVARENDE_TYPER:
+        return None, []
     return dict(a), ut
 
 
-def _valda(conn, ids):
-    """Handlingarna med sitt ärende och sin nivå. LookupError för en okänd."""
+def _valda(conn, ids, roll=None):
+    """Handlingarna med sitt ärende och sin nivå. LookupError för en okänd, ValueError för begränsad, PermissionError för EHT."""
     ut = []
     for hid in ids:
-        h = conn.execute("SELECT h.id, h.sekretess_lagrum, a.typ FROM handling h LEFT JOIN arende a ON a.id = h.arende_id "
+        h = conn.execute("SELECT h.id, h.sekretess_lagrum, h.process_kod, h.begransad_at, a.typ FROM handling h "
+                         "LEFT JOIN arende a ON a.id = h.arende_id "
                          "WHERE h.id = ? AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL", (hid,)).fetchone()
         if not h:
             raise LookupError("Handlingen finns inte.")
+        if h["begransad_at"] is not None:
+            raise ValueError(BEGRANSAD_FEL, "handling_id")
+        if roll == "EHT" and not eht_far_se(h["typ"], h["sekretess_lagrum"], h["process_kod"]):
+            raise PermissionError(EHT_BEHORIGHET_FEL)
         ut.append((h["id"], niva(h["sekretess_lagrum"], h["typ"])))
     return ut
 
@@ -176,7 +225,7 @@ def besluta(conn, tid, user, atgard, ids, behov, skal):
         return "AVSLAGEN"
     if atgard != "lamna":
         raise ValueError("Välj Lämna ut eller Avslå.", "atgard")
-    valda = _valda(conn, ids)
+    valda = _valda(conn, ids, roll=user.get("roll"))
     if not valda:
         raise ValueError("Välj de handlingar som personen behöver.", "handling_id")
     if any(n == SPARRAD for _, n in valda):
@@ -205,17 +254,30 @@ def visningsfiler(conn, handling_id):
     return [f for f in filer if f["id"] not in har_pdf]
 
 
-def fil_att_lasa(conn, tid, fil_id):
-    """Filen som den som prövar läser innan beslutet (också elevhälsan, som annars inte ser diariet): bara medan begäran
-    väntar på svar, och aldrig spärrade (25 kap. OSL), gallrade eller makulerade handlingar. Annars None."""
+def fil_att_lasa(conn, tid, fil_id, roll=None, godkand_traff=False):
+    """Filen som den som prövar läser innan beslutet: bara medan begäran väntar på svar, bara om handlingen ingår i
+    begärans urval/ärende (eller har en signerad träfflänk från sökningen), och aldrig spärrade (25 kap. OSL),
+    begränsade (GDPR art. 18), gallrade eller makulerade handlingar. EHT ser bara elevärenden / 23 kap. 2 § OSL."""
     r = conn.execute(
-        "SELECT f.*, h.sekretess_lagrum, a.typ AS arende_typ FROM fil f JOIN handling h ON h.id = f.handling_id "
+        "SELECT f.*, h.sekretess_lagrum, h.process_kod, h.begransad_at, a.typ AS arende_typ, a.arende_nr, "
+        "t.arende_nr AS beg_arende_nr "
+        "FROM fil f JOIN handling h ON h.id = f.handling_id "
         "LEFT JOIN arende a ON a.id = h.arende_id JOIN tjanstebegaran t ON t.id = ? "
         "WHERE f.id = ? AND f.roll != 'OCR' AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
-        "AND t.status IN ('NY', 'ELEVHALSAN')",
+        "AND h.begransad_at IS NULL AND t.status IN ('NY', 'ELEVHALSAN')",
         (tid, fil_id)).fetchone()
     if not r or niva(r["sekretess_lagrum"], r["arende_typ"]) == SPARRAD:
         return None
+    if roll == "EHT" and not eht_far_se(r["arende_typ"], r["sekretess_lagrum"], r["process_kod"]):
+        return None
+    if not godkand_traff:
+        i_urval = conn.execute(
+            "SELECT 1 FROM tjanstebegaran_urval WHERE tjanstebegaran_id = ? AND handling_id = ?",
+            (tid, r["handling_id"]),
+        ).fetchone() is not None
+        i_arende = bool(r["beg_arende_nr"] and r["arende_nr"] == r["beg_arende_nr"])
+        if not (i_urval or i_arende):
+            return None
     return r
 
 
@@ -251,7 +313,7 @@ def _oppen(conn, epost, tid, handling_id):
         "JOIN tjanstebegaran t ON t.id = th.tjanstebegaran_id "
         "JOIN handling h ON h.id = th.handling_id LEFT JOIN arende a ON a.id = h.arende_id "
         "WHERE t.id = ? AND th.handling_id = ? AND t.epost = ? AND th.status = 'UTLAMNAD' AND t.oppen_till > ? "
-        "AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL",
+        "AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL AND h.begransad_at IS NULL",
         (tid, handling_id, epost, _tid())).fetchone()
     return r is not None and niva(r["sekretess_lagrum"], r["arende_typ"]) != SPARRAD
 
@@ -452,15 +514,18 @@ def ai_lage(conn, tid):
     return dict(r) if r else None
 
 
-def urval(conn, tid):
+def urval(conn, tid, roll=None):
     """Urvalet på /tjanst/{id} (TJ15), i en fast ordning: förslaget först, sedan det som lagts till."""
     ut = []
     for r in conn.execute(
-            "SELECT u.*, h.lopnr, h.beskrivning, h.sekretess_lagrum, COALESCE(h.inkom_at, h.upprattad_at) AS datum, "
+            "SELECT u.*, h.lopnr, h.beskrivning, h.sekretess_lagrum, h.process_kod, COALESCE(h.inkom_at, h.upprattad_at) AS datum, "
             "a.arende_nr, a.typ FROM tjanstebegaran_urval u JOIN handling h ON h.id = u.handling_id LEFT JOIN arende a "
             "ON a.id = h.arende_id WHERE u.tjanstebegaran_id = ? AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+            "AND h.begransad_at IS NULL "
             "ORDER BY u.kalla = 'MANNISKA', COALESCE(u.ai_lamna, 0) DESC, h.id", (tid,)):
         r = dict(r)
+        if roll == "EHT" and not eht_far_se(r["typ"], r["sekretess_lagrum"], r["process_kod"]):
+            continue
         n = niva(r["sekretess_lagrum"], r["typ"])
         ut.append({**r, "niva": n, "niva_namn": NIVA_NAMN[n], "niva_om": NIVA_OM[n], "datum": (r["datum"] or "")[:10],
                    "filer": visningsfiler(conn, r["handling_id"])})
@@ -475,17 +540,31 @@ def _maste_vanta(conn, tid):
         raise RuntimeError("Begäran är redan prövad.")
 
 
-def lagg_till(conn, tid, ids):
-    """Lägg till handlingar från sökningen i urvalet, ikryssade (TJ16). ValueError(text, falt) för en okänd eller spärrad."""
+def _kontrollera_handling(conn, hid, roll=None):
+    """Kontrollera att handlingen finns, inte är begränsad/spärrad och är tillåten för rollen."""
+    h = conn.execute(
+        "SELECT h.id, h.sekretess_lagrum, h.process_kod, h.begransad_at, a.typ FROM handling h "
+        "LEFT JOIN arende a ON a.id = h.arende_id "
+        "WHERE h.id = ? AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL",
+        (hid,),
+    ).fetchone()
+    if not h:
+        raise ValueError("Handlingen finns inte.", "handling_id")
+    if h["begransad_at"] is not None:
+        raise ValueError(BEGRANSAD_FEL, "handling_id")
+    if roll == "EHT" and not eht_far_se(h["typ"], h["sekretess_lagrum"], h["process_kod"]):
+        raise PermissionError(EHT_BEHORIGHET_FEL)
+    if niva(h["sekretess_lagrum"], h["typ"]) == SPARRAD:
+        raise ValueError(SPARRAD_FEL, "handling_id")
+
+
+def lagg_till(conn, tid, ids, roll=None):
+    """Lägg till handlingar från sökningen i urvalet, ikryssade (TJ16). ValueError(text, falt) för okänd/spärrad/begränsad."""
     _maste_vanta(conn, tid)
     if not ids:
         raise ValueError("Kryssa i de handlingar som ska läggas till.", "handling_id")
     for hid in ids:
-        n = _niva_for(conn, hid)
-        if n is None:
-            raise ValueError("Handlingen finns inte.", "handling_id")
-        if n == SPARRAD:
-            raise ValueError(SPARRAD_FEL, "handling_id")
+        _kontrollera_handling(conn, hid, roll=roll)
     nu = _tid()
     with conn:
         for hid in ids:
@@ -495,14 +574,21 @@ def lagg_till(conn, tid, ids):
     return len(ids)
 
 
-def markera(conn, tid, hid, vald):
+def markera(conn, tid, hid, vald, roll=None):
     """Kryssa i eller ur en handling i urvalet (TJ15). Ett utkast, inget beslut: loggas inte (TJ19)."""
     _maste_vanta(conn, tid)
     if not conn.execute("SELECT 1 FROM tjanstebegaran_urval WHERE tjanstebegaran_id = ? AND handling_id = ?",
                         (tid, hid)).fetchone():
         raise LookupError("Handlingen finns inte i urvalet.")
-    if vald and _niva_for(conn, hid) in (None, SPARRAD):
-        raise ValueError(SPARRAD_FEL, "handling_id")
+    if vald:
+        _kontrollera_handling(conn, hid, roll=roll)
+    elif roll == "EHT":
+        h = conn.execute(
+            "SELECT h.sekretess_lagrum, h.process_kod, a.typ FROM handling h LEFT JOIN arende a ON a.id = h.arende_id WHERE h.id = ?",
+            (hid,),
+        ).fetchone()
+        if not h or not eht_far_se(h["typ"], h["sekretess_lagrum"], h["process_kod"]):
+            raise PermissionError(EHT_BEHORIGHET_FEL)
     with conn:
         conn.execute("UPDATE tjanstebegaran_urval SET vald = ?, andrad_at = ? WHERE tjanstebegaran_id = ? AND handling_id = ?",
                      (int(bool(vald)), _tid(), tid, hid))
@@ -515,41 +601,52 @@ def _traff_rad(conn, r):
             "filer": visningsfiler(conn, r["id"])}
 
 
-def handlingar_utan_arende(conn):
+def handlingar_utan_arende(conn, roll=None):
     """Fristående handlingar som inte hör till något ärende, nyast först (användaren 2026-11-21)."""
     rader_ = conn.execute(
-        "SELECT h.id, h.lopnr, h.beskrivning, h.sekretess_lagrum, COALESCE(h.inkom_at, h.upprattad_at) AS datum, "
+        "SELECT h.id, h.lopnr, h.beskrivning, h.sekretess_lagrum, h.process_kod, COALESCE(h.inkom_at, h.upprattad_at) AS datum, "
         "NULL AS arende_nr, NULL AS arende_typ FROM handling h "
-        "WHERE h.arende_id IS NULL AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
-        "ORDER BY h.id DESC LIMIT ?", (MAX_TRAFFAR,))
-    return [_traff_rad(conn, dict(r)) for r in rader_]
+        "WHERE h.arende_id IS NULL AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL AND h.begransad_at IS NULL "
+        "ORDER BY h.id DESC LIMIT ?", (MAX_TRAFFAR * (4 if roll == "EHT" else 1),))
+    ut = []
+    for r in rader_:
+        d = dict(r)
+        if roll == "EHT" and not eht_far_se(None, d["sekretess_lagrum"], d["process_kod"]):
+            continue
+        ut.append(_traff_rad(conn, d))
+        if len(ut) >= MAX_TRAFFAR:
+            break
+    return ut
 
 
-def sok(conn, q, utan_arende=False):
-    """Diariets vanliga sökning (TJ16): samma sökspråk och samma begränsningar för rollen som på Sök. Ett ärendenummer
-    visar ärendets handlingar; ett diarienummer eller löpnummer hittar en enskild handling (även utan ärende).
-    utan_arende=True visar bara fristående handlingar utan ärende. Varje träff med nivå och filer."""
+def sok(conn, q, utan_arende=False, roll=None):
+    """Diariets vanliga sökning (TJ16): för EHT avgränsad till elevärenden och elevhälsans sekretess (alternativ A)."""
     q = " ".join(str(q or "").split())[:200]
     if not q:
-        return handlingar_utan_arende(conn) if utan_arende else []
+        return handlingar_utan_arende(conn, roll=roll) if utan_arende else []
     from .service import handling_for_diarienummer
     hid = handling_for_diarienummer(conn, q)
     if hid:
         r = conn.execute(
-            "SELECT h.id, h.lopnr, h.beskrivning, h.sekretess_lagrum, COALESCE(h.inkom_at, h.upprattad_at) AS datum, "
+            "SELECT h.id, h.lopnr, h.beskrivning, h.sekretess_lagrum, h.process_kod, COALESCE(h.inkom_at, h.upprattad_at) AS datum, "
             "a.arende_nr, a.typ AS arende_typ FROM handling h LEFT JOIN arende a ON a.id = h.arende_id "
-            "WHERE h.id = ? AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL", (hid,)).fetchone()
+            "WHERE h.id = ? AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL AND h.begransad_at IS NULL", (hid,)).fetchone()
         if r and (not utan_arende or r["arende_nr"] is None):
+            if roll == "EHT" and not eht_far_se(r["arende_typ"], r["sekretess_lagrum"], r["process_kod"]):
+                return []
             return [_traff_rad(conn, dict(r))]
         return []
     if ARENDE_NR.fullmatch(q):
-        return [] if utan_arende else handlingar_i(conn, q)[1]
+        return [] if utan_arende else handlingar_i(conn, q, roll=roll)[1]
     from .soklista import sok_lista
     ut = []
-    for r in sok_lista(conn, {"q": q}, per_sida=MAX_TRAFFAR * (3 if utan_arende else 1))["rader"]:
-        if r.get("makulerad_at"):
+    begr_ids = {x[0] for x in conn.execute("SELECT id FROM handling WHERE begransad_at IS NOT NULL")}
+    for r in sok_lista(conn, {"q": q}, per_sida=MAX_TRAFFAR * (4 if (utan_arende or roll == "EHT") else 1))["rader"]:
+        if r.get("makulerad_at") or r["id"] in begr_ids:
             continue
         if utan_arende and r["arende_nr"]:
+            continue
+        if roll == "EHT" and not eht_far_se(r.get("arende_typ"), r.get("sekretess_lagrum"), r.get("process_kod")):
             continue
         ut.append(_traff_rad(conn, r))
         if len(ut) >= MAX_TRAFFAR:
@@ -721,12 +818,14 @@ def kandidater(conn, tid, personer=None, sokord=None):
         if not h:
             return
         n = niva(h["sekretess_lagrum"], h["typ"])
+        sparrad = n == SPARRAD
+        # 25 kap. OSL (medicinsk elevhälsa) skickas aldrig som utdrag eller text till AI-stödet / MCP.
         kand[hid] = {"id": hid, "lopnr": h["lopnr"], "beskrivning": h["beskrivning"] or "", "datum": (h["datum"] or "")[:10],
                      "arende_nr": h["arende_nr"] or "", "arende_rubrik": h["arende_rubrik"] or "", "niva": NIVA_NAMN[n],
-                     "sparrad": n == SPARRAD, "styrka": styrka, "koppling": koppling,
-                     "utdrag": utdrag or _utdrag(h["text"], 0, 150),
+                     "sparrad": sparrad, "styrka": styrka, "koppling": koppling,
+                     "utdrag": "" if sparrad else (utdrag or _utdrag(h["text"], 0, 150)),
                      # Hela texten, så att AI-stödet läser handlingen innan det föreslår den (användaren 2026-11-20).
-                     "text": " ".join(str(h["text"] or "").split())[:TEXT_MAX],
+                     "text": "" if sparrad else " ".join(str(h["text"] or "").split())[:TEXT_MAX],
                      "arende_typ": h["typ"] or "", "arende_status": h["arende_status"] or ""}
 
     if t["arende_nr"]:

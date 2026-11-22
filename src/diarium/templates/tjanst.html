@@ -20,7 +20,7 @@
 </section>
 
 {% macro handling_cell(h, hid) %}{% if user.roll == "EHT" %}{{ h.lopnr or "Handling" }}{% else %}<a href="/handlingar/{{ hid }}">{{ h.lopnr or "Handling" }}</a>{% endif %}{% if h.beskrivning %}: {{ h.beskrivning }}{% endif %} <small>{{ h.datum }}{% if h.arende_nr %} · ärende {{ h.arende_nr }}{% else %} · utan ärende{% endif %}</small>
-{% if h.niva != "SPARRAD" %}{% for f in h.filer %} <a class="tjanst-las" href="/tjanst/{{ t.id }}/fil/{{ f.id }}">{{ ikon("dokument") }}Läs {{ f.ursprungsnamn or "filen" }}</a>{% endfor %}{% endif %}{% endmacro %}
+{% if h.niva != "SPARRAD" %}{% for f in h.filer %} <a class="tjanst-las" href="/tjanst/{{ t.id }}/fil/{{ f.id }}{% if f.k %}?k={{ f.k }}{% endif %}">{{ ikon("dokument") }}Läs {{ f.ursprungsnamn or "filen" }}</a>{% endfor %}{% endif %}{% endmacro %}
 {% if t.status in ("NY", "ELEVHALSAN") %}
 <section class="kort fas-ram fas-prova" id="tjanst-prova" aria-labelledby="tjanst-p-rubrik">
 <h2 id="tjanst-p-rubrik"><span class="del-ikon">{{ ikon("lista_bock") }}</span>Pröva</h2>

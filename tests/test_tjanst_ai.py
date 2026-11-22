@@ -166,10 +166,15 @@ def test_soka_lagga_till_och_ta_bort_pa_samma_sida(env, mejl):
 
 
 def test_arendenummer_i_sokningen_visar_arendets_handlingar(env, mejl):
+    # Ändrat (2026-11-22, regel T2, användarens val Alternativ A): EHT ser bara elevärenden och elevhälsans
+    # sekretess (23 kap. 2 § OSL / process 3.3); allmänna diarieärenden (som 2026-0005, process 3.1) söks av
+    # beslutsfattare/registrator.
     client, db = env
     tid = _begaran(client, db)
-    s = _sida(_roll("EHT"), tid, "2026-0005")
+    s = _sida(_roll("BESLUTSFATTARE"), tid, "2026-0005")
     assert s.select_one(f"#tjanst-traffar #th-{FRANVARO}")
+    s_eht = _sida(_roll("EHT"), tid, "2026-0005")
+    assert not s_eht.select_one(f"#tjanst-traffar #th-{FRANVARO}")
 
 
 def test_sparrad_foreslas_aldrig_och_gar_inte_att_lagga_till(env, mejl):
