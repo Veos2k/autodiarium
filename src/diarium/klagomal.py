@@ -10,6 +10,7 @@ Huvudmannens steg: ta emot, utse beredare, kontrollera jäv, begära yttrande, f
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timedelta
 
 from .db import logg
@@ -983,15 +984,26 @@ def skapa_underlag(conn, store, arende_id, user):
     return hid
 
 
+ANALYS_TIMEOUT = 45  # max sekunder för interaktiv AI-analys på Skapa (aldrig 15 min)
+
+
+def _bara_epost(raw):
+    """Plocka ut enbart e-postadressen ur t.ex. 'Anna Andersson <anna@example.org>' så inget namn följer med."""
+    import email.utils
+    _namn, addr = email.utils.parseaddr(str(raw or "").strip())
+    return addr.strip() if "@" in addr else ""
+
+
 def _las_eml_for_analys(data):
-    """Läs ut ämne, datum, avsändare och text ur en .eml-fil utan att spara något."""
+    """Läs ut ämne, datum, avsändaradress (utan visningsnamn) och text ur en .eml-fil utan att spara något."""
     import email
     import email.policy
     import email.utils
     from . import intake
     msg = email.message_from_bytes(data, policy=email.policy.default)
     amne = (intake._rubrik(msg, "Subject") or "").strip()
-    kontakt = (intake._rubrik(msg, "Reply-To") or intake._rubrik(msg, "From") or "").strip()
+    ra_kontakt = (intake._rubrik(msg, "Reply-To") or intake._rubrik(msg, "From") or "").strip()
+    kontakt = _bara_epost(ra_kontakt)
     orig_dt, _vb = intake.originalets_datum(msg, data)
     datum = None
     if orig_dt:
@@ -1033,14 +1045,17 @@ def _las_eml_for_analys(data):
     return "\n".join(delar), datum, kontakt
 
 
-async def analysera_filer(bilagor):
+async def analysera_filer(bilagor, huvudman=False):
     """Läs uppladdade filer och föreslå fält för Nytt klagomål till huvudman med lokalt AI-stöd (beslut av användaren
     2026-11-22). Sparar inget i databasen eller fillagret. Faller mjukt tillbaka på mejlmetadata om AI-stödet inte svarar."""
+    import asyncio
     import base64
+    import time as _time
     from . import agent, intake
     from .service import OMRADEN
 
     idag = _nu().date().isoformat()
+    sluttid = _time.monotonic() + ANALYS_TIMEOUT
     texter = []
     det_datum = None
     det_kontakt = ""
@@ -1066,12 +1081,15 @@ async def analysera_filer(bilagor):
                 det_kanal = det_kanal or "E-post"
             text = (intake.filtext(data, gissad, filnamn) or "").strip()
             # Skärmdump eller foto på ett klagomål: läs texten med bildmodellen om den lokala AI-servern svarar.
-            if not text and ext in (".png", ".jpg", ".jpeg", ".webp") and vision_antal < 2:
+            kvar = sluttid - _time.monotonic()
+            if not text and ext in (".png", ".jpg", ".jpeg", ".webp") and vision_antal < 2 and kvar > 3:
                 vision_antal += 1
                 try:
                     b64 = base64.b64encode(data).decode("ascii")
-                    text = (await agent.ask_vision(
-                        b64, "Läs av all text i bilden ordagrant på svenska. Svara bara med texten.") or "").strip()
+                    text = (await asyncio.wait_for(
+                        agent.ask_vision(b64, "Läs av all text i bilden ordagrant på svenska. Svara bara med texten."),
+                        timeout=min(20, kvar),
+                    ) or "").strip()
                 except Exception:
                     text = ""
         if text:
@@ -1095,6 +1113,11 @@ async def analysera_filer(bilagor):
         }
 
     omraden_text = "\n".join(f"- {k}: {n}" for k, n in OMRADEN.items())
+    kontakt_instruktion = (
+        "- kontakt: enbart e-postadress eller telefonnummer till den som klagade (ALDRIG personnamn, högst 200 tecken), eller \"\"."
+        if huvudman else
+        "- kontakt: e-postadress, telefonnummer eller adress till den som klagade (högst 200 tecken), eller \"\"."
+    )
     system = (
         "Du hjälper styrelsen (huvudman) på en svensk skola att fylla i ett formulär för ett nytt klagomål till "
         "huvudman (skollagen 4 kap. 8 §) utifrån bifogade filer eller mejl. Hitta aldrig på fakta: lämna fält tomma "
@@ -1105,7 +1128,7 @@ async def analysera_filer(bilagor):
         "- kanal: hur klagomålet kom in (\"E-post\", \"Brev\", \"Webbformulär\", \"Telefon\", \"Möte\" eller \"\").\n"
         f"- inkom_at: datumet då klagomålet kom in som ÅÅÅÅ-MM-DD (aldrig senare än {idag}), eller \"\" om det saknas.\n"
         "- vad: kort saklig sammanfattning (högst 200 tecken) av vad klagomålet gäller.\n"
-        "- kontakt: e-postadress, telefonnummer eller adress till den som klagade (högst 200 tecken), eller \"\"."
+        f"{kontakt_instruktion}"
     )
     schema = {
         "type": "object",
@@ -1122,7 +1145,11 @@ async def analysera_filer(bilagor):
     prompt = "Läs filerna nedan och föreslå värden för klagomålsformuläret:\n\n" + "\n\n".join(texter)[:12000]
 
     try:
-        svar = await agent.ask_llm(prompt, system_prompt=system, schema=schema, tank=False)
+        kvar = max(1.0, sluttid - _time.monotonic())
+        svar = await asyncio.wait_for(
+            agent.ask_llm(prompt, system_prompt=system, schema=schema, tank=False),
+            timeout=kvar,
+        )
         if not isinstance(svar, dict):
             raise ValueError("oväntat AI-svar")
     except Exception:
@@ -1153,7 +1180,14 @@ async def analysera_filer(bilagor):
             except Fel:
                 pass
     vad = " ".join(str(svar.get("vad") or "").split())[:200]
-    kontakt = " ".join(str(svar.get("kontakt") or "").split())[:200] or bas["kontakt"]
+    ra_k = " ".join(str(svar.get("kontakt") or "").split())[:200]
+    if "<" in ra_k and "@" in ra_k:
+        ra_k = _bara_epost(ra_k) or ra_k
+    elif huvudman and "@" in ra_k:
+        m_epost = re.search(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", ra_k)
+        if m_epost:
+            ra_k = m_epost.group(0)
+    kontakt = ra_k or bas["kontakt"]
 
     return {
         "forslag": {

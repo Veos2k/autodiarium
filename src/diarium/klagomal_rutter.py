@@ -61,7 +61,7 @@ def registrera_rutter(app):
         from fastapi.responses import JSONResponse
         from . import api as api_mod, klagomal, skapa
 
-        _klagomal_roll(request, *klagomal.ALLA)
+        user = _klagomal_roll(request, *klagomal.ALLA)
         form = await request.form()
         ra_filer = [f for f in form.getlist("filer") if hasattr(f, "read") and (getattr(f, "filename", "") or "")]
         if not ra_filer:
@@ -80,7 +80,7 @@ def registrera_rutter(app):
                 raise HTTPException(400, "Filen är tom.", headers={"X-Fel-Falt": "filer"})
             bilagor.append((f.filename or "bilaga", f.content_type or "application/octet-stream", data))
 
-        resultat = await klagomal.analysera_filer(bilagor)
+        resultat = await klagomal.analysera_filer(bilagor, huvudman=(user["roll"] == "HUVUDMAN"))
         return JSONResponse(resultat, headers=kvitto(None))
 
     @app.post("/api/klagomal")
@@ -137,7 +137,11 @@ def registrera_rutter(app):
         aktor = ("ANVANDARE", str(user["id"]))
         conn = get_db()
         try:
-            aid = arende_skapa(conn, rubrik, typ=klagomal.TYP, aktor=aktor, omrade=omrade or None)
+            try:
+                aid = arende_skapa(conn, rubrik, typ=klagomal.TYP, aktor=aktor, omrade=omrade or None)
+            except ValueError as e:
+                msg = str(e).removeprefix("rubrik ogiltig: ").strip()
+                raise HTTPException(400, msg or "Rubriken är ogiltig.", headers={"X-Fel-Falt": "rubrik"})
             falt = {k: v for k, v in (("vad", vad), ("kanal", kanal), ("kontakt", kontakt), ("inkom_at", inkom_at)) if v}
             if falt:
                 try:
@@ -145,12 +149,22 @@ def registrera_rutter(app):
                 except (ValueError, LookupError) as e:
                     raise _klagomal_fel(e)
             hids = []
+            dubletter = 0
             for filnamn, mime, data in bilagor:
+                # Fånga dubblettfiler (exakt samma innehåll i diariet eller upprepade i samma inskick) utan att
+                # avslöja vilket annat ärende filen hör till för huvudmannen.
+                if skapa.dublett(conn, data):
+                    dubletter += 1
+                    continue
+                fore_hid = conn.execute("SELECT COALESCE(MAX(id), 0) FROM handling").fetchone()[0]
                 in_kanal = ("MEJL" if (kanal == "E-post" or filnamn.lower().endswith((".eml", ".msg")))
                             else ("BREV" if kanal == "Brev" else "UPLOAD"))
                 hid = ingest(conn, get_store(), data, filnamn, mime, aktor=aktor, kanal=in_kanal,
                              inkom=inkom_at or None)
-                # Säkerhetsspärr (B6): flytta aldrig en handling som redan ligger i ett annat ärende (t.ex. dubblett-Message-ID).
+                if hid <= fore_hid:
+                    # Dubblett-Message-ID: flytta aldrig en handling som redan ligger i diariet (B6).
+                    dubletter += 1
+                    continue
                 rad_h = conn.execute("SELECT arende_id FROM handling WHERE id = ?", (hid,)).fetchone()
                 if rad_h and rad_h["arende_id"] is None:
                     handling_koppla(conn, hid, aid, aktor=aktor)
@@ -162,8 +176,12 @@ def registrera_rutter(app):
                         _notis(conn, adm["id"], "ADMIN", "klagomal_fran_huvudman", f"/arenden/{aid}")
             nr = conn.execute("SELECT arende_nr FROM arende WHERE id = ?", (aid,)).fetchone()["arende_nr"]
             mal = f"/klagomal/{aid}" if user["roll"] == "HUVUDMAN" else f"/arenden/{aid}"
-            return JSONResponse({"id": aid, "arende_nr": nr, "handling_ids": hids},
-                                headers=kvitto("Klart. Klagomålet är registrerat.", **{"HX-Redirect": mal}),
+            kvitto_text = "Klart. Klagomålet är registrerat."
+            if dubletter:
+                kvitto_text += (f" {dubletter} {'fil fanns' if dubletter == 1 else 'filer fanns'} redan i diariet "
+                                "och lades inte in igen.")
+            return JSONResponse({"id": aid, "arende_nr": nr, "handling_ids": hids, "dubletter": dubletter},
+                                headers=kvitto(kvitto_text, **{"HX-Redirect": mal}),
                                 background=klagomal_tvatta(aid))
         finally:
             conn.close()

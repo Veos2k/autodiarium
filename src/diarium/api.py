@@ -2677,12 +2677,20 @@ async def installningar_put(request: Request):
     if not isinstance(body, dict):
         raise HTTPException(400, "Skicka inställningarna som ett JSON-objekt.")
     from . import backup
+    from .db import HEMLIGA_INSTALLNINGAR
     if "mcp_token" in body or "mcp_token_extern" in body:
         # MCP-nycklarna byts bara med diarium-init på servern, aldrig via webben.
         raise HTTPException(400, "MCP-nycklarna kan inte ändras här.")
     if "smtp_pass" in body:
         # Lösenordet sparas bara på sidan E-post, som aldrig visar eller loggar det.
         raise HTTPException(400, "Lösenordet till e-posten sparas under Inställningar → E-post.")
+    if "google_nyckel" in body:
+        raise HTTPException(400, "Google-nyckeln sparas under Inställningar → Skolregister.")
+    if "brave_api_key" in body:
+        raise HTTPException(400, "API-nyckeln för webbsökning sparas under Inställningar → Webbsökning.")
+    for k in HEMLIGA_INSTALLNINGAR:
+        if k in body:
+            raise HTTPException(400, f"Hemliga inställningen {k} kan inte ändras här.")
     for k in ("ai_puls", "schema_senast", "lagwiki_senast_koll", "fts_version"):
         # Diariet sköter dessa själv (AI-stödets puls, schemat, sökindexet). Ändras de för hand visar sidorna fel läge.
         if k in body:

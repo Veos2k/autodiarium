@@ -102,14 +102,18 @@ def registrera_rutter(app):
     def _sida(user, conn, t, q="", utan_arende=False, status=200):
         """Sidan: begäran, urvalet med AI-stödets förslag (TJ15), sökningen (TJ16) och det som har lämnats ut."""
         vantar = t["status"] in tj.VANTAR
-        urval = tj.urval(conn, t["id"]) if vantar else []
-        traffar = tj.sok(conn, q, utan_arende=utan_arende) if (vantar and (q or utan_arende)) else []
+        roll = user["roll"]
+        urval = tj.urval(conn, t["id"], roll=roll) if vantar else []
+        traffar = tj.sok(conn, q, utan_arende=utan_arende, roll=roll) if (vantar and (q or utan_arende)) else []
+        for h in traffar:
+            for f in h.get("filer") or ():
+                f["k"] = tj.fil_signatur(user["id"], t["id"], f["id"])
         html = render_template("tjanst.html", {
             "active": None, "user": user, "t": t, "uppdrag": tj.UPPDRAG, "status_text": tj.STATUS_TEXT,
             "personen": tj.personen(conn, t["epost"], t["arende_nr"]), "ai": tj.ai_lage(conn, t["id"]),
             "urval": urval, "valda": {u["handling_id"] for u in urval if u["vald"]}, "q": q,
             "utan_arende": utan_arende, "traffar": traffar,
-            "inget_arende": bool(q and not utan_arende and tj.ARENDE_NR.fullmatch(q) and not tj.handlingar_i(conn, q)[0]),
+            "inget_arende": bool(q and not utan_arende and tj.ARENDE_NR.fullmatch(q) and not tj.handlingar_i(conn, q, roll=roll)[0]),
             "rader": tj.rader(conn, t["id"]), "niva_namn": tj.NIVA_NAMN, "dagar": tj.OPPEN_DAGAR})
         return Response(html, media_type="text/html", status_code=status)
 
@@ -140,7 +144,7 @@ def registrera_rutter(app):
             p = request.query_params
             q = " ".join(str(p.get("q") or p.get("arende_nr") or "").split())
             utan_arende = p.get("utan_arende") == "1"
-            if not q and not utan_arende and "q" not in p and not tj.urval(conn, tid):
+            if not q and not utan_arende and "q" not in p and not tj.urval(conn, tid, roll=user["roll"]):
                 q = t["arende_nr"] or ""
             return _sida(user, conn, t, q, utan_arende=utan_arende)
         finally:
@@ -148,15 +152,16 @@ def registrera_rutter(app):
 
     @app.get("/tjanst/{tid}/fil/{fil_id}")
     async def tjanst_provningsfil(request: Request, tid: int, fil_id: int):
-        """Den som prövar läser handlingen innan beslutet, också elevhälsan som annars inte ser diariet (TJ6). Bara medan
-        begäran väntar på svar. Varje läsning loggas."""
+        """Den som prövar läser handlingen innan beslutet (TJ6). Bara medan begäran väntar på svar, bara filer
+        som ingår i urvalet/ärendet eller en signerad träfflänk, och för EHT bara elevärenden / 23 kap. 2 § OSL."""
         from .db import logg
         from .store import get_store
         from .ui import fil_svar
         user = require_role(request, *tj.ROLLER)
+        godkand_traff = tj.fil_signatur_giltig(user["id"], tid, fil_id, request.query_params.get("k", ""))
         conn = get_db()
         try:
-            f = tj.fil_att_lasa(conn, tid, fil_id)
+            f = tj.fil_att_lasa(conn, tid, fil_id, roll=user["roll"], godkand_traff=godkand_traff)
             if not f:
                 raise HTTPException(404, "Filen finns inte i den här begäran.")
             try:
@@ -175,7 +180,7 @@ def registrera_rutter(app):
     @app.post("/api/tjanst/{tid}/urval")
     async def tjanst_lagg_till(request: Request, tid: int):
         """Lägg till en eller flera träffar från sökningen i urvalet, ikryssade (TJ16)."""
-        require_role(request, *tj.ROLLER)
+        user = require_role(request, *tj.ROLLER)
         form = await request.form()
         try:
             ids = [int(x) for x in form.getlist("handling_id")]
@@ -183,7 +188,9 @@ def registrera_rutter(app):
             raise HTTPException(400, "Välj handlingarna i listan.", headers={"X-Fel-Falt": "handling_id"})
         conn = get_db()
         try:
-            n = tj.lagg_till(conn, tid, ids)
+            n = tj.lagg_till(conn, tid, ids, roll=user["roll"])
+        except PermissionError as e:
+            raise HTTPException(403, str(e))
         except LookupError as e:
             raise HTTPException(404, str(e))
         except RuntimeError as e:
@@ -199,12 +206,14 @@ def registrera_rutter(app):
     async def tjanst_markera(request: Request, tid: int, hid: int):
         """Kryssa i eller ur en handling i urvalet (TJ15). Formulärets ikryssade rutor följer med (htmx): finns
         handlingen bland dem är den ikryssad. Sparas direkt, utan omladdning och utan kvitto."""
-        require_role(request, *tj.ROLLER)
+        user = require_role(request, *tj.ROLLER)
         form = await request.form()
         vald = str(hid) in {str(x) for x in form.getlist("handling_id")}
         conn = get_db()
         try:
-            tj.markera(conn, tid, hid, vald)
+            tj.markera(conn, tid, hid, vald, roll=user["roll"])
+        except PermissionError as e:
+            raise HTTPException(403, str(e))
         except LookupError as e:
             raise HTTPException(404, str(e))
         except RuntimeError as e:
@@ -228,6 +237,8 @@ def registrera_rutter(app):
         try:
             status = tj.besluta(conn, tid, user, str(form.get("atgard") or ""), ids, bool(form.get("behov")),
                                 str(form.get("skal") or ""))
+        except PermissionError as e:
+            raise HTTPException(403, str(e))
         except LookupError as e:
             raise HTTPException(404, str(e))
         except RuntimeError as e:
