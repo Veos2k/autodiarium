@@ -60,14 +60,14 @@ Du får fråga efter sökandens identitet eller syfte bara om det behövs för a
    Välj lagrum och klicka **Spara**. Raden under lagrummet säger vad det valda lagrummet skyddar. **Jämför alla lagrum** visar alla lagrum bredvid varandra.
 5. Varje ruta måste ha ett lagrum. Utan lagrum kan du inte fatta beslut.
 6. Kontrollera den maskerade versionen: texten under maskningen ska vara borta, inte bara överstruken.
-7. Finns det inga handlingar? Öppna begäransidan. I kortet **Nästa steg** klickar du **Inga handlingar finns**. Eftersom du får besluta blir svaret alltid ett beslut om avslag: handlingen finns inte. Fältet **Var har du letat?** är fyllt med det AI-stödet har letat: skriv på om ni har letat fler ställen. Klicka **Fatta beslut och skicka**. Beslutet skrivs från en mall, med skäl och hur personen överklagar, och skickas direkt. Vill du läsa svaret först, klicka **Fatta beslut och skicka senare**. Har registratorn redan skickat ett svar utan beslut, behöver du inte göra något.
+7. Finns det inga handlingar? Öppna begäransidan. I kortet **Nästa steg** klickar du **Inga handlingar finns**. Eftersom du får besluta blir svaret alltid ett beslut om avslag: handlingen finns inte. Fältet **Var har du letat?** är fyllt med det AI-stödet har letat: lägg till om ni har letat på fler ställen. Klicka **Fatta beslut och skicka**. Beslutet skrivs från en mall, med skäl och hur personen överklagar, och skickas direkt. Vill du läsa svaret först, klicka **Fatta beslut och skicka senare**. Har registratorn redan skickat ett svar utan beslut, behöver du inte göra något.
 8. Saknas en handling, eller är något med som inte ska vara det? Öppna begäransidan och ändra listan själv, eller skriv en kommentar och be en kollega ta över. Du kan också ta en begäran själv med **Jag tar den**.
 9. Vill personen ha hela diariet? Lägg till diarieutdraget under **Vill personen ha hela diariet?** på begäransidan. Avsändare och mottagare i elevärenden står som [sekretess]. Kan det inte antas att eleven eller någon närstående lider men, kryssa i **Visa avsändare och mottagare i elevärenden**. Döljs något, föreslår Beslut delvis utlämnande, och beslutet anger lagrummen och hur personen överklagar.
 10. Frågar personen om sig själv (12 kap. 1 § OSL) eller om sitt barn (12 kap. 3 § OSL)? Då maskas inte personens egna uppgifter, och de lämnas bara ut mot legitimation eller med rekommenderat brev, aldrig med e-post eller länk. Elevens namn står kvar i beslutet. Skriver du namnet i övervägandena varnar begäransidan, men beslutet sparas.
 
 ## Checklistan
 
-![Beslutsformuläret med val av beslut, maskningar, checklistan, motivering och fältet för inloggningskod](/static/hjalp/bf_checklista.png)
+![Beslutsformuläret med val av beslut, maskningar, checklistan och motivering](/static/hjalp/bf_checklista.png)
 Knappen **Fatta beslut** går inte att trycka på förrän alla tre punkter är bockade:
 - **Andra system kontrollerade:** handlingarna kan finnas även i lärplattformen, elevhälsans journal eller ekonomisystemet.
 - **Varje ruta har lagrum:** ingen maskning utan stöd i lag.
@@ -103,14 +103,14 @@ Du behöver inte pröva beslutet på nytt för att skicka vidare ett överklagan
 6. Skicka paketet **skyndsamt** till kammarrätten (46 § förvaltningslagen). Diariet skickar ingenting själv. Överklagandet står som **Överlämnad till kammarrätten**.
 
 **Kom in för sent**, besvärshänvisningen var rätt och överklagandet kom inte in till kammarrätten i tid:
-4. Klicka **Avvisa överklagandet** och bekräfta med din inloggningskod. Beslutet skrivs från mallen `beslut_avvisning_overklagande` och sparas i ärendet. Det hänvisar till 45 § förvaltningslagen och 6 kap. 11 § OSL. Skicka det till den som överklagade. En avvisning kan själv överklagas till kammarrätten inom tre veckor från att sökanden fick avvisningen. Överklagandet lämnas till skolan, och domstolen prövar bara om det första överklagandet kom in i tid. Det står i besvärshänvisningen i beslutet.
+4. Klicka **Avvisa överklagandet** och bekräfta beslutet. Beslutet skrivs från mallen `beslut_avvisning_overklagande` och sparas i ärendet. Det hänvisar till 45 § förvaltningslagen och 6 kap. 11 § OSL. Skicka det till den som överklagade. En avvisning kan själv överklagas till kammarrätten inom tre veckor från att sökanden fick avvisningen. Överklagandet lämnas till skolan, och domstolen prövar bara om det första överklagandet kom in i tid. Det står i besvärshänvisningen i beslutet.
 
 **När kammarrätten har dömt** registrerar registratorn domen: filen, hur kammarrätten dömde (Avslogs, Bifölls helt, Bifölls delvis eller Återförvisades) och dagen. Har domstolen ändrat beslutet, visar den ursprungliga begäran **Kammarrätten har ändrat beslutet: lämna ut enligt domen**. Registratorerna får en notis, och en rad står på Idag tills skolan har gjort det domen kräver.
 
 ### Ompröva beslutet
 Ett beslut att lämna ut kan sökanden inte överklaga (6 kap. 7 § OSL), och sökanden kan alltid begära handlingarna igen. Därför får skolan alltid ändra sitt beslut så att **mer** lämnas ut, men aldrig så att mindre lämnas ut. Förvaltningslagens regler om att ändra ett beslut (37–39 §§) gäller troligen inte direkt för en enskild huvudman, eftersom 6 kap. 11 § OSL bara nämner 43–47 §§. Rutinen i Diariet är ändå den här:
 1. Kom överklagandet in i tid (eller får det inte avvisas) och är det inte avgjort, klickar du **Ompröva beslutet** i överklagandets ärende. Bara den som får besluta ser knappen.
-2. Du kommer till sidan Beslut. Samma formulär som vanligt: ta bort maskningsrutor eller lämna ut en handling hel, och bekräfta med din inloggningskod. Du kan inte avslå eller maska mer än det första beslutet gjorde. Då nekar Diariet beslutet med en förklaring. Beslutet måste också lämna ut mer än förut. Du kan avbryta omprövningen.
+2. Du kommer till sidan Beslut. Samma formulär som vanligt: ta bort maskningsrutor eller lämna ut en handling hel, och bekräfta beslutet. Du kan inte avslå eller maska mer än det första beslutet gjorde. Då nekar Diariet beslutet med en förklaring. Beslutet måste också lämna ut mer än förut. Du kan avbryta omprövningen.
 3. **Lämnar du ut allt som begärdes** förfaller överklagandet. Status blir **Förföll – skolan lämnade ut**, ärendet avslutas och ett brev till den som överklagade sparas (mallen `svar_overklagande_forfallet`). Skicka brevet, det nya beslutet och handlingarna. Hade överklagandet redan skickats till kammarrätten visar ärendet en påminnelse att underrätta domstolen, med en text att kopiera (mallen `underrattelse_kammarratten_omprovning`).
 4. **Lämnar du ut en del** går överklagandet vidare. Paketet tar med det nya beslutet som **Det nya beslutet efter omprövning**, och följebrevet nämner det. Överklagandet anses omfatta det nya beslutet (46 § andra stycket förvaltningslagen). Hade paketet redan skickats, skickar du det nya beslutet till kammarrätten.
 
@@ -162,7 +162,7 @@ I menyn finns **Lagwiki**. Där finns korta förklaringar av de lagar vi arbetar
 
 ![Wikisidan om sekretess i skolan, med förklaring av 23 kap. 2 § OSL](/static/hjalp/wiki_sida.png)
 
-Nere till höger finns **Fråga AI**. Där kan du ställa frågor om reglerna och om hur Diariet fungerar. AI:n kan också söka bland diariets uppgifter, till exempel diarienummer och beskrivning, men inte i filerna. När du har en handling öppen ser AI:n alla uppgifter på handlingen, också taggar och kanal, och texten i filen. En mycket lång fil blir avkortad. Då kan den ge synpunkter på uppgifterna innan du godkänner dem. AI:n läser sidan på nytt vid varje fråga. Den kan också läsa andra handlingar, ärenden och begäran för att svara, utan att öppna dem för dig. Revisorn får inte texten ur filen.
+Nere till höger finns **Fråga AI**. Där kan du ställa frågor om reglerna och om hur Diariet fungerar. AI:n kan också söka bland diariets uppgifter, till exempel diarienummer och beskrivning, men inte i filerna. När du har en handling öppen ser AI:n alla uppgifter på handlingen, också taggar och kanal, och texten i filen. En mycket lång fil blir avkortad. Då kan den ge synpunkter på uppgifterna innan du godkänner dem. AI:n läser sidan på nytt vid varje fråga. Den kan också läsa andra handlingar, ärenden och begäranden för att svara, utan att öppna dem för dig. Revisorn får inte texten ur filen.
 
 ![Hjälpchatten med en fråga och ett svar med länk till lagwikin](/static/hjalp/chatt.png)
 
