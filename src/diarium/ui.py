@@ -2165,10 +2165,18 @@ def register_ui_routes(app):
 
     @app.get("/skapa")
     async def skapa_sida(request: Request):
-        from . import skapa
+        from . import klagomal, skapa
         from .intake import FILTYPER
         from .service import stockholm_now
         user = require_user(request)
+        if user["roll"] == "HUVUDMAN":
+            # Avgränsad Skapa för huvudman (beslut av användaren 2026-11-22): bara nytt klagomål till huvudman,
+            # aldrig diariets handlingar eller andra ärendetyper (nya/fanns läses aldrig här).
+            html = render_template("skapa_huvudman.html", {
+                "active": "skapa", "user": user, "kanaler": klagomal.KANALER,
+                "idag": stockholm_now().strftime("%Y-%m-%d"), "max_filer": skapa.MAX_FILER,
+            })
+            return Response(html, media_type="text/html")
         if user["roll"] not in ("ADMIN", "BESLUTSFATTARE"):
             raise HTTPException(403, "Bara registratorn och beslutsfattaren registrerar nya handlingar och ärenden.")
 

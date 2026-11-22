@@ -36,6 +36,8 @@
                 {# Styrelsens meny (M8, docs/plan/2026-11-16_styrelsens_sidor.md): Idag har Att göra, anmälningarna och
                    klagomålen. Klagomålen var ett eget menyval 2026-11-10–16. #}
                 {% if huvudman_anv %}<a href="/huvudman" class="{% if active in ('huvudman', 'klagomal') %}active{% endif %}"{% if active in ('huvudman', 'klagomal') %} aria-current="page"{% endif %}>Idag</a>
+                {# Huvudman registrerar klagomål som kommer direkt till styrelsen (beslut av användaren 2026-11-22). #}
+                <a href="/skapa" class="{% if active == 'skapa' %}active{% endif %}"{% if active == 'skapa' %} aria-current="page"{% endif %}>Skapa</a>
                 <a href="/huvudman/sok" class="{% if active == 'huvudman-sok' %}active{% endif %}"{% if active == 'huvudman-sok' %} aria-current="page"{% endif %}>Sök</a>
                 {# Personerna som alias: huvudmannen känner igen den som återkommer (användaren 2026-11-12). #}
                 <a href="/huvudman/personer" class="{% if active == 'personer' %}active{% endif %}"{% if active == 'personer' %} aria-current="page"{% endif %}>Personer</a>

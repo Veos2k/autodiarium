@@ -54,6 +54,91 @@ def registrera_rutter(app):
                         headers=kvitto(text, **{"HX-Refresh": "true"}),
                         background=klagomal_tvatta(arende_id) if arende_id else None)
 
+    @app.post("/api/klagomal")
+    async def klagomal_skapa(request: Request):
+        """Skapa ett nytt klagomål till huvudman, med frivilliga bilagor (beslut av användaren 2026-11-22).
+        Huvudmannen registrerar klagomål som kommer direkt till styrelsen (t.ex. e-post till ordföranden)
+        och hamnar direkt på /klagomal/{id}. Registratorn får en notis."""
+        from fastapi.responses import JSONResponse
+        from . import api as api_mod, klagomal, skapa
+        from .intake import ingest
+        from .service import OMRADEN, arende_skapa, handling_koppla, stockholm_now
+
+        user = _klagomal_roll(request, *klagomal.ALLA)
+        form = await request.form()
+        rubrik = str(form.get("rubrik", "")).strip()
+        if not rubrik:
+            raise HTTPException(400, "Skriv en rubrik.", headers={"X-Fel-Falt": "rubrik"})
+        if len(rubrik) > 80:
+            raise HTTPException(400, "Rubriken får vara högst 80 tecken.", headers={"X-Fel-Falt": "rubrik"})
+        omrade = str(form.get("omrade", "")).strip()
+        if omrade and omrade not in OMRADEN:
+            raise HTTPException(400, "Välj vad klagomålet gäller i listan.", headers={"X-Fel-Falt": "omrade"})
+        kanal = str(form.get("kanal", "")).strip()
+        if kanal not in klagomal.KANALER:
+            raise HTTPException(400, "Välj hur klagomålet kom in i listan.", headers={"X-Fel-Falt": "kanal"})
+        inkom_raw = str(form.get("inkom_at", "")).strip()
+        inkom_at = None
+        if inkom_raw:
+            try:
+                inkom_at = klagomal._dag(inkom_raw, "inkom_at")
+            except ValueError as e:
+                raise _klagomal_fel(e)
+            if inkom_at > stockholm_now().date().isoformat():
+                raise HTTPException(400, "Datumet kan inte vara senare än i dag.", headers={"X-Fel-Falt": "inkom_at"})
+        vad = str(form.get("vad", "")).strip()[:200]
+        kontakt = str(form.get("kontakt", "")).strip()[:200]
+
+        # Validera och läs eventuella bilagor innan ärendet skapas, så att ett fel aldrig lämnar ett tomt ärende.
+        ra_filer = [f for f in form.getlist("filer") if hasattr(f, "read") and (getattr(f, "filename", "") or "")]
+        if len(ra_filer) > skapa.MAX_FILER:
+            raise HTTPException(400, f"Du kan skicka högst {skapa.MAX_FILER} filer åt gången.",
+                                headers={"X-Fel-Falt": "filer"})
+        max_fil = api_mod.MAX_FIL
+        bilagor = []
+        for f in ra_filer:
+            data = await f.read(max_fil + 1)
+            if len(data) > max_fil:
+                raise HTTPException(413, f"Filen är för stor. Största tillåtna storlek är {max_fil // 1_000_000} MB.",
+                                    headers={"X-Fel-Falt": "filer"})
+            if not data:
+                raise HTTPException(400, "Filen är tom.", headers={"X-Fel-Falt": "filer"})
+            bilagor.append((f.filename or "bilaga", f.content_type or "application/octet-stream", data))
+
+        aktor = ("ANVANDARE", str(user["id"]))
+        conn = get_db()
+        try:
+            aid = arende_skapa(conn, rubrik, typ=klagomal.TYP, aktor=aktor, omrade=omrade or None)
+            falt = {k: v for k, v in (("vad", vad), ("kanal", kanal), ("kontakt", kontakt), ("inkom_at", inkom_at)) if v}
+            if falt:
+                try:
+                    klagomal.uppdatera(conn, aid, aktor=aktor, **falt)
+                except (ValueError, LookupError) as e:
+                    raise _klagomal_fel(e)
+            hids = []
+            for filnamn, mime, data in bilagor:
+                in_kanal = ("MEJL" if (kanal == "E-post" or filnamn.lower().endswith((".eml", ".msg")))
+                            else ("BREV" if kanal == "Brev" else "UPLOAD"))
+                hid = ingest(conn, get_store(), data, filnamn, mime, aktor=aktor, kanal=in_kanal,
+                             inkom=inkom_at or None)
+                # Säkerhetsspärr (B6): flytta aldrig en handling som redan ligger i ett annat ärende (t.ex. dubblett-Message-ID).
+                rad_h = conn.execute("SELECT arende_id FROM handling WHERE id = ?", (hid,)).fetchone()
+                if rad_h and rad_h["arende_id"] is None:
+                    handling_koppla(conn, hid, aid, aktor=aktor)
+                    hids.append(hid)
+            if user["roll"] == "HUVUDMAN":
+                from .eht import _notis
+                with conn:
+                    for adm in conn.execute("SELECT id FROM anvandare WHERE roll = 'ADMIN' AND aktiv = 1").fetchall():
+                        _notis(conn, adm["id"], "ADMIN", "klagomal_fran_huvudman", f"/arenden/{aid}")
+            nr = conn.execute("SELECT arende_nr FROM arende WHERE id = ?", (aid,)).fetchone()["arende_nr"]
+            mal = f"/klagomal/{aid}" if user["roll"] == "HUVUDMAN" else f"/arenden/{aid}"
+            return JSONResponse({"id": aid, "arende_nr": nr, "handling_ids": hids},
+                                headers=kvitto("Klart. Klagomålet är registrerat.", **{"HX-Redirect": mal}),
+                                background=klagomal_tvatta(aid))
+        finally:
+            conn.close()
+
     @app.post("/api/klagomal/{arende_id}/falt")
     async def klagomal_falt(request: Request, arende_id: int):
         """Uppgifterna om klagomålet: vad det gäller, enhet, årskurs, kanal, kontakt och när det kom in (bara registratorn

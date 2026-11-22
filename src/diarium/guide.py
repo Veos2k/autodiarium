@@ -428,6 +428,9 @@ def sidtext(conn, user, sida):
         text = "Det här är Idag. Överst står det du ska göra, i ordning, med det som är mest bråttom först."
     elif roll == "REVISOR" and re.fullmatch(r"/arenden/\d+", vag):
         text = "Ett ärende samlar allt om en sak. Här ser du handlingarna och besluten i ordning. Du kan läsa, men inte ändra."
+    elif roll == "HUVUDMAN" and vag == "/skapa":
+        text = ("Här registrerar du ett klagomål som har kommit direkt till huvudman eller styrelsen. "
+                "Skriv en rubrik utan namn och bifoga gärna mejlet eller underlaget.")
     return {"fas": fas, "fas_namn": FASER[fas], "text": text}
 
 
@@ -506,6 +509,10 @@ def instruktion(conn, user, sida):
     if re.fullmatch(r"/handlingar/\d+", vag) and (user or {}).get("roll") != "ADMIN":
         steg = ["Öppna filen och läs uppgifterna.", "Registratorn granskar och rättar uppgifterna.",
                 "Har du en fråga om handlingen? Klicka Fråga AI, eller fråga registratorn."]
+    if vag == "/skapa" and (user or {}).get("roll") == "HUVUDMAN":
+        steg = ["Skriv en kort rubrik utan personnamn och välj vad klagomålet gäller.",
+                "Skriv datumet när klagomålet kom in, eller lämna tomt om det kom i dag (eller om du bifogar mejlet).",
+                "Bifoga gärna mejlet eller filerna du fick. Klicka Registrera klagomålet."]
     bas = sidtext(conn, user, sida)
     if bas is None and not steg:
         return None
@@ -681,6 +688,7 @@ KLART_API = [
     ("POST", r"/api/klagomal/\d+/jav/\d+/ta-bort", "Klart. Posten är borttagen."),
     ("POST", r"/api/klagomal/\d+/handelse/\d+/ta-bort", "Klart. Raden är borttagen ur kronologin."),
     ("POST", r"/api/klagomal/\d+/handelse", "Klart. Händelsen är tillagd i kronologin."),
+    ("POST", r"/api/klagomal", "Klart. Klagomålet är registrerat."),
     ("POST", r"/api/lagwiki/kontrollera", "Diariet hämtar lagtexten nu och jämför den med wikin. Det tar någon minut."),
     ("POST", r"/granskning/spara", "Klart. Granskningsbedömningen är sparad i loggen."),
     ("POST", r"/api/begaran/\d+/gdpr-forlang", "Klart. Tiden är förlängd med två månader. Skicka mallen Vi behöver mer tid till personen."),

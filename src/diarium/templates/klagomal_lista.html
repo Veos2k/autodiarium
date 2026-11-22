@@ -9,6 +9,7 @@
 <p class="ledtext">Huvudman ska ta emot och utreda klagomål mot utbildningen, bekräfta dem, utreda skyndsamt och
 återkoppla till den som klagat (skollagen 4 kap. 8 §). Ett klagomål som styrelsen behöver behandla tas upp på ett
 styrelsemöte.</p>
+<p class="knapprad"><a class="knapp sekundar" href="{{ '/skapa' if user.roll == 'HUVUDMAN' else '/skapa?vad=arende' }}">Registrera klagomål</a></p>
 {% set klagomal_rader = rader %}{% include "_klagomal_tabell.html" %}
 </section>
 {% endblock %}

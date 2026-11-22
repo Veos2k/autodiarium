@@ -65,6 +65,7 @@ alla ärenden. Behöver {{ "du" if styrelsen else "styrelsen" }} veta mer: öppn
 <h2 id="klagomal-idag-rubrik"><span class="del-ikon">{{ ikon("chatt") }}</span>Klagomål till huvudman</h2>
 <p class="ledtext">Klagomål som kommer till huvudman eller styrelsen, gäller rektorn eller ledningen, eller gäller en
 allvarlig brist (skollagen 4 kap. 7–8 §§). Klagomål som rektorn tar hand om direkt kommer inte hit: {{ "du" if styrelsen else "styrelsen" }} ser antalet under <a href="/huvudman/statistik">Statistik</a>.</p>
+<p class="knapprad"><a class="knapp sekundar" href="{{ '/skapa' if styrelsen else '/skapa?vad=arende' }}">Registrera klagomål</a></p>
 {% include "_klagomal_tabell.html" %}
 </section>
 

@@ -30,14 +30,15 @@ def _klagomal(client, rubrik="Klagomål på undervisningen i svenska"):
 
 
 def test_menyn(env):
-    """M8: Idag, Sök, Personer, Elevärenden, Statistik. Klagomålen står på Idag, inte i menyn."""
+    """M8: Idag, Skapa, Sök, Personer, Elevärenden, Statistik. Klagomålen står på Idag, inte i menyn."""
+    # Ändrat medvetet (beslut av användaren 2026-11-22): Huvudman har Skapa i menyn för att registrera nya klagomål.
     client, _ = env
     logga_in(client, "HUVUDMAN")
-    for sida, aktiv in (("/huvudman", "Idag"), ("/klagomal", "Idag"), ("/huvudman/sok", "Sök"),
-                        ("/huvudman/statistik", "Statistik")):
+    for sida, aktiv in (("/huvudman", "Idag"), ("/klagomal", "Idag"), ("/skapa", "Skapa"),
+                        ("/huvudman/sok", "Sök"), ("/huvudman/statistik", "Statistik")):
         meny = BeautifulSoup(client.get(sida).text, "html.parser").select_one('nav[aria-label="Huvudmeny"]')
         lankar = [a.get_text(strip=True) for a in meny.find_all("a")]
-        assert lankar[:5] == ["Idag", "Sök", "Personer", "Elevärenden", "Statistik"], lankar
+        assert lankar[:6] == ["Idag", "Skapa", "Sök", "Personer", "Elevärenden", "Statistik"], lankar
         assert meny.select_one('a[aria-current="page"]').get_text(strip=True) == aktiv, sida
 
 

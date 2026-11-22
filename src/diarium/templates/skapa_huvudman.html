@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "_hjalp.html" import hjalp %}
+{% from "_ikoner.html" import ikon %}
+{% block title %}Skapa - Autodiarium{% endblock %}
+{% block heading %}Skapa{% endblock %}
+{% block content %}
+<section class="kort fas-ram fas-in" id="nytt-klagomal" aria-labelledby="nytt-klagomal-rubrik">
+<h2 id="nytt-klagomal-rubrik"><span class="del-ikon">{{ ikon("chatt") }}</span>Nytt klagomål till huvudman</h2>
+<p class="ledtext">Har någon vänt sig direkt till dig eller styrelsen med ett klagomål mot utbildningen? Registrera klagomålet här så får det ett ärendenummer i diariet och kommer direkt in i styrelsens process (skollagen 4 kap. 8 §).</p>
+<form hx-post="/api/klagomal" hx-encoding="multipart/form-data" hx-disabled-elt="button" data-kraver-inmatning>
+    <div class="form-row">
+        <label for="kl-rubrik">Rubrik (högst 80 tecken, inga namn)</label>
+        <input type="text" id="kl-rubrik" name="rubrik" maxlength="80" required autocomplete="off" placeholder="Till exempel Klagomål på särskilt stöd i undervisningen">
+    </div>
+    <div class="form-row">
+        <label for="kl-omrade">Vad gäller klagomålet?</label>
+        <select id="kl-omrade" name="omrade">
+            <option value="">Välj senare</option>
+            {% for k, n in klagomal_omraden.items() %}<option value="{{ k }}">{{ n }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="tvakol">
+        <div class="form-row">
+            <label for="kl-kanal">Hur kom klagomålet in?</label>
+            <select id="kl-kanal" name="kanal">
+                {% for k in kanaler %}<option value="{{ k }}"{% if k == "E-post" %} selected{% endif %}>{{ k or "Välj senare" }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-row">
+            <div class="etikett-rad"><label for="kl-inkom">Datum då det kom in (tomt = i dag)</label>{% call hjalp(etikett="Om datumet") %}Klagomålet har kommit in den dag du tog emot det (TF 2 kap. 9 §). Bifogar du ett sparat mejl (.eml) utan att skriva ett datum hämtar diariet datumet från mejlet.{% endcall %}</div>
+            <input type="date" id="kl-inkom" name="inkom_at" max="{{ idag }}">
+        </div>
+    </div>
+    <div class="form-row">
+        <label for="kl-vad">Sammanfattning (frivilligt)</label>
+        <textarea id="kl-vad" name="vad" rows="3" maxlength="200" placeholder="Kort om vad klagomålet gäller"></textarea>
+    </div>
+    <div class="form-row">
+        <label for="kl-kontakt">Kontakt till den som klagade (frivilligt)</label>
+        <input type="text" id="kl-kontakt" name="kontakt" maxlength="200" autocomplete="off" placeholder="E-post eller telefon" aria-describedby="kl-kontakt-tips">
+        <small id="kl-kontakt-tips">Sparas i diariet för återkopplingen och visas inte i underlaget till styrelsen.</small>
+    </div>
+    <div class="form-row">
+        <label for="kl-filer">Bifoga mejl eller filer (frivilligt, högst {{ max_filer }} filer)</label>
+        <input type="file" id="kl-filer" name="filer" multiple aria-describedby="kl-filer-tips">
+        <small id="kl-filer-tips">Till exempel det mejl du fick (.eml, .msg eller .pdf). Filerna registreras i diariet i ärendet. Registratorn får en notis och granskar dem.</small>
+    </div>
+    <button type="submit">Registrera klagomålet</button>
+</form>
+</section>
+{% endblock %}

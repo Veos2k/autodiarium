@@ -60,13 +60,16 @@ Rektorn gör aldrig styrelsens steg: klagomålet gäller rektorns skola. Registr
 
 ## Kom ett klagomål direkt till dig?
 
-Ibland mejlar någon ett klagomål direkt till dig, till exempel till ordföranden. Klagomålet har då kommit in till huvudman den dagen du fick det. Tiden för att bekräfta det räknas därifrån.
+Ibland mejlar eller ringer någon ett klagomål direkt till dig, till exempel till ordföranden. Klagomålet har då kommit in till huvudman den dagen du fick det (TF 2 kap. 9 §). Tiden för att bekräfta det räknas därifrån.
 
-1. **Vidarebefordra mejlet samma dag** till diariets adress. Skriv inte om texten och ta inte bort något: diariet ska ha klagomålet som det kom. Du kan också bifoga mejlet, då följer allt med.
-2. **Registratorn tar emot det** och gör ett klagomål av det. Datumet när du fick mejlet står i det vidarebefordrade mejlet, och Autodiarium hämtar det därifrån. Registratorn kan ändra datumet om det blev fel.
-3. **Klagomålet kommer till dig** under **Klagomål**, och du får ett mejl. Då kan du radera ditt eget exemplar.
+**Registrera själv i Autodiarium (snabbast):**
+1. Klicka på **Skapa** i menyn (eller **Registrera klagomål** under *Klagomål till huvudman* på **Idag**).
+2. Skriv en kort rubrik utan personnamn, välj vad klagomålet gäller och hur det kom in, och ange datumet när du fick det (eller bifoga mejlet som `.eml` så hämtas datumet automatiskt).
+3. Bifoga gärna mejlet eller filerna du fick och klicka **Registrera klagomålet**. Ärendet skapas direkt i diariet och registratorn får en notis för att granska handlingarna.
 
-Fick du klagomålet på papper eller i ett samtal: lämna eller berätta det för registratorn samma dag, och säg vilken dag det kom.
+**Eller vidarebefordra till diariet:**
+1. **Vidarebefordra mejlet samma dag** till diariets adress utan att ändra texten, eller lämna papperet till registratorn och säg vilken dag det kom.
+2. **Registratorn registrerar det** som ett klagomål till huvudman. När det syns under **Klagomål** kan du radera ditt eget exemplar.
 
 ## Statistik för styrelsen
 
