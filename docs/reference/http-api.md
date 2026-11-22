@@ -365,6 +365,8 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/installningar/fyra-ogon` | ADMIN | Turn the four-eyes rule on or off |
 | `POST` | `/api/installningar/provlasning` | SYSADMIN | Register a test restore made by hand |
 | `POST` | `/api/installningar/tema` | SYSADMIN | Set the default theme |
+| `POST` | `/api/installningar/varumarke` | SYSADMIN | Set the installation's display name (`varumarke_namn`, max 60 chars; empty resets to `Autodiarium`) and/or upload a custom logo (`logga`, PNG/JPEG/WebP, max 2 MB, stored in `Store`) or remove it (`ta_bort_logga=1`) |
+| `GET` | `/varumarke/logga` | public | Serve the installation's uploaded logo image (PNG/JPEG/WebP, `nosniff`), or 404 if none is set |
 | `POST` | `/api/installningar/uppgifter` | ADMIN | Save the operator's details, fees, target times, the court of appeal (`kammarratt`) and the open diarium (`portal`: `av` or `pa`) |
 | `POST` | `/api/installningar/ai-namn` | SYSADMIN | The AI assistant's name (`ai_namn`, letters, spaces and hyphens, max 30; empty: "AI-assistenten"). Always shown with "(AI)" after it, in the assistant's e-mails, conversations and the Fråga AI button (docs/plan/2026-11-19_en_sida_samtal_notiser.md, E6) |
 | `POST` | `/api/installningar/brave` | SYSADMIN | The Brave Search API key for the web search (`brave_api_key`). Form: `brave_api_key`, or `ta_bort=1`. The key is tried first; a key Brave rejects is not saved (400). Never shown again or logged |

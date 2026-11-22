@@ -2691,8 +2691,8 @@ async def installningar_put(request: Request):
     for k in HEMLIGA_INSTALLNINGAR:
         if k in body:
             raise HTTPException(400, f"Hemliga inställningen {k} kan inte ändras här.")
-    for k in ("ai_puls", "schema_senast", "lagwiki_senast_koll", "fts_version"):
-        # Diariet sköter dessa själv (AI-stödets puls, schemat, sökindexet). Ändras de för hand visar sidorna fel läge.
+    for k in ("ai_puls", "schema_senast", "lagwiki_senast_koll", "fts_version", "varumarke_logga_sha", "varumarke_logga_mime"):
+        # Diariet sköter dessa själv (AI-stödets puls, schemat, sökindexet, validerad logotyp). Ändras de för hand visar sidorna fel läge.
         if k in body:
             raise HTTPException(400, f"Inställningen {k} sköts av diariet och kan inte ändras här.")
     if "huvudman_storlek" in body and body["huvudman_storlek"] not in ("STOR", "MINDRE"):
@@ -2711,9 +2711,48 @@ async def installningar_put(request: Request):
                 conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES (?, ?)", (k, str(v)))
                 logg(conn, "ANVANDARE", "UPDATE", "installning", k, aktor_id=str(user["id"]),
                      fore=fore["varde"] if fore else None, efter=str(v))
+        if "varumarke_namn" in body:
+            from . import varumarke
+            varumarke.glom()
         return {"ok": True}
     finally:
         conn.close()
+
+
+@app.post("/api/installningar/varumarke")
+async def installningar_varumarke(request: Request):
+    """Installationens namn och logotyp (beslut av användaren 2026-11-22). Bara systemadministratören."""
+    from . import varumarke
+    from .store import get_store
+    user = require_sysadmin(request)
+    form = await request.form()
+    ta_bort = str(form.get("ta_bort_logga") or "") == "1"
+    namn = str(form.get("varumarke_namn") or "") if "varumarke_namn" in form else None
+    fil = form.get("logga")
+    logga_data = None
+    if fil is not None and hasattr(fil, "read") and (getattr(fil, "filename", "") or ""):
+        ra = await fil.read(varumarke.MAX_LOGGA_BYTES + 1)
+        if len(ra) > varumarke.MAX_LOGGA_BYTES:
+            raise HTTPException(413, "Logotypen får vara högst 2 MB.", headers={"X-Fel-Falt": "logga"})
+        if ra:
+            logga_data = ra
+    conn = get_db()
+    try:
+        try:
+            info = varumarke.spara(conn, get_store(), user, namn=namn, logga_data=logga_data, ta_bort_logga=ta_bort)
+        except OverflowError as e:
+            raise HTTPException(413, str(e), headers={"X-Fel-Falt": "logga"})
+        except ValueError as e:
+            msg = e.args[0] if e.args else "Ogiltiga uppgifter."
+            falt = e.args[1] if len(e.args) > 1 else "varumarke_namn"
+            raise HTTPException(400, msg, headers={"X-Fel-Falt": falt})
+    finally:
+        conn.close()
+    text = "Klart. Logotypen är borttagen." if ta_bort else "Klart. Namn och logotyp är sparade."
+    return JSONResponse(
+        {"ok": True, "namn": info["namn"], "har_logga": info["har_logga"]},
+        headers=kvitto(text, **{"HX-Redirect": "/installningar#utseende"}),
+    )
 
 
 

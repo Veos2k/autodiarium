@@ -631,6 +631,7 @@ KLART_API = [
     ("POST", r"/api/konto/oppna-delar", "Klart. Sidan kommer ihåg om delen är öppen."),
     ("POST", r"/api/installningar/brave", "Klart. Inställningen för webbsökningen är sparad."),
     ("POST", r"/api/installningar/ai-namn", "Klart. AI-assistentens namn är sparat."),
+    ("POST", r"/api/installningar/varumarke", "Klart. Namn och logotyp är sparade."),
     ("POST", r"/api/konto/notiser", "Klart. Ditt val om e-post är sparat."),
     ("POST", r"/api/tur/klar", "Klart. Rundturen startar inte av sig själv igen. Du startar den under Mitt konto."),
     ("POST", r"/api/konto/loggut-overallt", "Klart. Du är utloggad på alla andra enheter."),

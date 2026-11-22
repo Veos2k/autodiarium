@@ -1,13 +1,14 @@
-{% from "_ikoner.html" import ikon %}{% from "_hjalp.html" import hjalp as hjalp_ikon %}<!DOCTYPE html>
+{% from "_ikoner.html" import ikon %}{% from "_hjalp.html" import hjalp as hjalp_ikon %}{% set vm = varumarke() %}<!DOCTYPE html>
 <html lang="sv" data-datumformat="{{ (user.datumformat if user else "") or "ISO" }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="{{ 'dark' if tema_mork else 'light' }}">
-    <title>{% block title %}Autodiarium{% endblock %}</title>
-    <link rel="icon" href="{{ statisk('favicon.svg') }}" type="image/svg+xml">
+    <title>{% block title %}{{ vm.namn }}{% endblock %}</title>
+    {% if vm.har_logga %}<link rel="icon" href="{{ vm.logga_url }}">
+    {% else %}<link rel="icon" href="{{ statisk('favicon.svg') }}" type="image/svg+xml">
     <link rel="icon" href="{{ statisk('favicon-32.png') }}" sizes="32x32" type="image/png">
-    <link rel="apple-touch-icon" href="{{ statisk('apple-touch-icon.png') }}">
+    <link rel="apple-touch-icon" href="{{ statisk('apple-touch-icon.png') }}">{% endif %}
     <link rel="stylesheet" href="{{ statisk('app.css') }}">
     <link id="tema-css" rel="stylesheet" href="/tema.css{% if tema_forhand %}?tema={{ tema_forhand }}{% endif %}">
     <script src="{{ statisk('htmx.min.js') }}" defer></script>
@@ -28,8 +29,8 @@
             {% set eht_anv = user and user.roll == "EHT" %}
             {# Huvudmannen ser bara anmälningarna och larmen (2026-10-24 kväll). #}
             {% set huvudman_anv = user and user.roll == "HUVUDMAN" %}
-            {% if user %}<a class="marke" href="{{ '/eht' if eht_anv else ('/huvudman' if huvudman_anv else '/') }}"><img class="marke-logga" src="{{ statisk('favicon.svg') }}" alt="" width="28" height="28">Autodiarium</a>
-            {% else %}<span class="marke"><img class="marke-logga" src="{{ statisk('favicon.svg') }}" alt="" width="28" height="28">Autodiarium</span>{% endif %}
+            {% if user %}<a class="marke" href="{{ '/eht' if eht_anv else ('/huvudman' if huvudman_anv else '/') }}"><img class="marke-logga{% if vm.har_logga %} egen-logga{% endif %}" src="{{ vm.logga_url }}" alt="" width="28" height="28"><span>{{ vm.namn }}</span></a>
+            {% else %}<span class="marke"><img class="marke-logga{% if vm.har_logga %} egen-logga{% endif %}" src="{{ vm.logga_url }}" alt="" width="28" height="28"><span>{{ vm.namn }}</span></span>{% endif %}
             {# Begäran och Beslut nås från Idag (Att göra nu), inte från menyn (användaren 2026-10-11: mindre är mer). #}
             {% set active = 'idag' if active in ('begaran', 'beslut') else active %}
             <nav class="nav" aria-label="Huvudmeny">
