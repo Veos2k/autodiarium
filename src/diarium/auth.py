@@ -237,7 +237,7 @@ EHT_VAGAR = re.compile(
 # Klagomålen till huvudmannen (användaren 2026-11-10): sidan, ärendet och stegen i processen.
 # Avgränsad Skapa för att registrera ett nytt klagomål till huvudman (beslut av användaren 2026-11-22).
 HUVUDMAN_VAGAR = re.compile(
-    r"^/(huvudman(/\d+|/personer(/[a-z]+-\d+)?|/statistik(/export)?|/sok)?|klagomal(/\d+(/fil/\d+)?)?|skapa|api/klagomal"
+    r"^/(huvudman(/\d+|/personer(/[a-z]+-\d+)?|/statistik(/export)?|/sok)?|klagomal(/\d+(/fil/\d+)?)?|skapa|api/klagomal(/analysera)?"
     r"|api/huvudman/\d+/(last|begaran|bedomning|visa-personal)"
     r"|api/klagomal/\d+/(falt|steg|fraga|jav|handelse)"
     r"|api/klagomal/\d+/(fraga|jav|handelse)/\d+/(svar|ta-bort)"

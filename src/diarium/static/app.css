@@ -2288,7 +2288,13 @@ details.eht-fler > summary { font-weight: 600; color: var(--primary); }
 
 /* Ett val (select) var en pixel lägre än textfälten bredvid (användaren 2026-10-23, skärmbild). Samma höjd i raderna. */
 .eht-rad-falt select, .eht-rad-falt input:not([type=checkbox]):not([type=radio]), .eht-rad-falt .datum-kalender,
-.form-row > select { min-height: 2.875rem; box-sizing: border-box; }
+.form-row > select:not([multiple]),
+.form-row > .datum-ram .datum-text,
+.form-row > input[type=date] { height: 2.875rem; min-height: 2.875rem; box-sizing: border-box; }
+/* Två fält bredvid varandra i ett formulär (t.ex. Skapa): fälten linjerar i botten även med ?-ikon på ena etiketten,
+   och .datum-ram som block-flex slipper baslinje-glapp under sig (användaren 2026-11-22). */
+form .tvakol { margin-top: 0; align-items: end; }
+.form-row > .datum-ram { display: flex; }
 /* Frågorna: vem till vänster, frågan bred bredvid, svaret under. */
 .eht-rad-falt:has(.eht-falt-fraga) { grid-template-columns: minmax(9rem, 14rem) 1fr; }
 @media (max-width: 640px) { .eht-rad-falt:has(.eht-falt-fraga) { grid-template-columns: 1fr; } }

@@ -981,3 +981,189 @@ def skapa_underlag(conn, store, arende_id, user):
         logg(conn, "ANVANDARE", "UPDATE", "klagomal", arende_id, efter=json.dumps({"underlag_handling_id": hid}),
              orsak="Underlag till styrelsen skapat", aktor_id=str(user["id"]))
     return hid
+
+
+def _las_eml_for_analys(data):
+    """Läs ut ämne, datum, avsändare och text ur en .eml-fil utan att spara något."""
+    import email
+    import email.policy
+    import email.utils
+    from . import intake
+    msg = email.message_from_bytes(data, policy=email.policy.default)
+    amne = (intake._rubrik(msg, "Subject") or "").strip()
+    kontakt = (intake._rubrik(msg, "Reply-To") or intake._rubrik(msg, "From") or "").strip()
+    orig_dt, _vb = intake.originalets_datum(msg, data)
+    datum = None
+    if orig_dt:
+        datum = orig_dt.date().isoformat()
+    elif msg.get("Date"):
+        try:
+            d = email.utils.parsedate_to_datetime(str(msg.get("Date")))
+            if d:
+                datum = d.date().isoformat()
+        except (TypeError, ValueError, IndexError):
+            pass
+    delar = []
+    if amne:
+        delar.append(f"Ämne: {amne}")
+    if kontakt:
+        delar.append(f"Från: {kontakt}")
+    if datum:
+        delar.append(f"Datum: {datum}")
+    kropp = ""
+    for part in msg.walk():
+        if part.get_filename():
+            continue
+        ct = part.get_content_type()
+        if ct == "text/plain":
+            try:
+                kropp = str(part.get_content() or "").strip()
+                if kropp:
+                    break
+            except Exception:
+                pass
+        elif ct == "text/html" and not kropp:
+            try:
+                raw = part.get_payload(decode=True) or b""
+                kropp = intake._html_text(raw).strip()
+            except Exception:
+                pass
+    if kropp:
+        delar.append(kropp)
+    return "\n".join(delar), datum, kontakt
+
+
+async def analysera_filer(bilagor):
+    """Läs uppladdade filer och föreslå fält för Nytt klagomål till huvudman med lokalt AI-stöd (beslut av användaren
+    2026-11-22). Sparar inget i databasen eller fillagret. Faller mjukt tillbaka på mejlmetadata om AI-stödet inte svarar."""
+    import base64
+    from . import agent, intake
+    from .service import OMRADEN
+
+    idag = _nu().date().isoformat()
+    texter = []
+    det_datum = None
+    det_kontakt = ""
+    det_kanal = ""
+    vision_antal = 0
+
+    for filnamn, mime, data in bilagor:
+        gissad = intake.gissa_mime(filnamn, data) or mime or "application/octet-stream"
+        ext = intake._extension(filnamn)
+        text = ""
+        if ext == ".eml" or gissad in ("message/rfc822", "application/eml"):
+            det_kanal = det_kanal or "E-post"
+            try:
+                text, eml_datum, eml_kontakt = _las_eml_for_analys(data)
+                if eml_datum and eml_datum <= idag and (det_datum is None or eml_datum < det_datum):
+                    det_datum = eml_datum
+                if eml_kontakt and not det_kontakt:
+                    det_kontakt = eml_kontakt[:200]
+            except Exception:
+                text = ""
+        else:
+            if ext == ".msg":
+                det_kanal = det_kanal or "E-post"
+            text = (intake.filtext(data, gissad, filnamn) or "").strip()
+            # Skärmdump eller foto på ett klagomål: läs texten med bildmodellen om den lokala AI-servern svarar.
+            if not text and ext in (".png", ".jpg", ".jpeg", ".webp") and vision_antal < 2:
+                vision_antal += 1
+                try:
+                    b64 = base64.b64encode(data).decode("ascii")
+                    text = (await agent.ask_vision(
+                        b64, "Läs av all text i bilden ordagrant på svenska. Svara bara med texten.") or "").strip()
+                except Exception:
+                    text = ""
+        if text:
+            texter.append(f"--- Fil: {filnamn} ---\n{text[:5000]}")
+
+    bas = {
+        "rubrik": "",
+        "omrade": "",
+        "kanal": det_kanal if det_kanal in KANALER else "",
+        "inkom_at": det_datum or "",
+        "vad": "",
+        "kontakt": det_kontakt,
+    }
+    if not texter:
+        har_meta = any(bas.values())
+        return {
+            "forslag": bas,
+            "ai": False,
+            "meddelande": ("Filen innehåller ingen läsbar text. Grunduppgifter hämtades från filnamnet – fyll i resten själv."
+                           if har_meta else "Filen innehåller ingen läsbar text. Fyll i fälten själv."),
+        }
+
+    omraden_text = "\n".join(f"- {k}: {n}" for k, n in OMRADEN.items())
+    system = (
+        "Du hjälper styrelsen (huvudman) på en svensk skola att fylla i ett formulär för ett nytt klagomål till "
+        "huvudman (skollagen 4 kap. 8 §) utifrån bifogade filer eller mejl. Hitta aldrig på fakta: lämna fält tomma "
+        "(\"\") om uppgiften inte finns i filerna. Svara bara med JSON enligt schemat.\n"
+        "- rubrik: kort, saklig svensk rubrik (högst 80 tecken). SKRIV ALDRIG PERSONNAMN (varken elever, vårdnadshavare "
+        "eller personal). Exempel: \"Klagomål på särskilt stöd i årskurs 6\".\n"
+        f"- omrade: välj den nyckel som passar bäst, eller \"\" om oklart:\n{omraden_text}\n"
+        "- kanal: hur klagomålet kom in (\"E-post\", \"Brev\", \"Webbformulär\", \"Telefon\", \"Möte\" eller \"\").\n"
+        f"- inkom_at: datumet då klagomålet kom in som ÅÅÅÅ-MM-DD (aldrig senare än {idag}), eller \"\" om det saknas.\n"
+        "- vad: kort saklig sammanfattning (högst 200 tecken) av vad klagomålet gäller.\n"
+        "- kontakt: e-postadress, telefonnummer eller adress till den som klagade (högst 200 tecken), eller \"\"."
+    )
+    schema = {
+        "type": "object",
+        "properties": {
+            "rubrik": {"type": "string"},
+            "omrade": {"type": "string", "enum": ["", *OMRADEN.keys()]},
+            "kanal": {"type": "string", "enum": list(KANALER)},
+            "inkom_at": {"type": "string"},
+            "vad": {"type": "string"},
+            "kontakt": {"type": "string"},
+        },
+        "required": ["rubrik", "omrade", "kanal", "inkom_at", "vad", "kontakt"],
+    }
+    prompt = "Läs filerna nedan och föreslå värden för klagomålsformuläret:\n\n" + "\n\n".join(texter)[:12000]
+
+    try:
+        svar = await agent.ask_llm(prompt, system_prompt=system, schema=schema, tank=False)
+        if not isinstance(svar, dict):
+            raise ValueError("oväntat AI-svar")
+    except Exception:
+        har_meta = any(bas.values())
+        return {
+            "forslag": bas,
+            "ai": False,
+            "meddelande": ("AI-stödet svarar inte just nu. Uppgifter ur mejlhuvudet är ifyllda – fyll i resten själv."
+                           if har_meta else "AI-stödet svarar inte just nu. Fyll i fälten själv, eller försök igen om en stund."),
+        }
+
+    rubrik = " ".join(str(svar.get("rubrik") or "").split())[:80]
+    omrade = str(svar.get("omrade") or "").strip()
+    if omrade not in OMRADEN:
+        omrade = ""
+    kanal = str(svar.get("kanal") or "").strip()
+    if kanal not in KANALER or not kanal:
+        kanal = bas["kanal"]
+    # Deterministiskt mejldatum (TF 2 kap. 9 §) går före AI-gissning.
+    inkom = det_datum or ""
+    if not inkom:
+        ra_dag = str(svar.get("inkom_at") or "").strip()
+        if ra_dag:
+            try:
+                giltig = _dag(ra_dag, "inkom_at")
+                if giltig and giltig <= idag:
+                    inkom = giltig
+            except Fel:
+                pass
+    vad = " ".join(str(svar.get("vad") or "").split())[:200]
+    kontakt = " ".join(str(svar.get("kontakt") or "").split())[:200] or bas["kontakt"]
+
+    return {
+        "forslag": {
+            "rubrik": rubrik,
+            "omrade": omrade,
+            "kanal": kanal,
+            "inkom_at": inkom,
+            "vad": vad,
+            "kontakt": kontakt,
+        },
+        "ai": True,
+        "meddelande": "AI-stödet har läst filerna och fyllt i förslag. Kontrollera uppgifterna innan du registrerar.",
+    }

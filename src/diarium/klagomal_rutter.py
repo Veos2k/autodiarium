@@ -54,6 +54,35 @@ def registrera_rutter(app):
                         headers=kvitto(text, **{"HX-Refresh": "true"}),
                         background=klagomal_tvatta(arende_id) if arende_id else None)
 
+    @app.post("/api/klagomal/analysera")
+    async def klagomal_analysera(request: Request):
+        """Läs uppladdade filer med lokalt AI-stöd och returnera förslag till fälten i Nytt klagomål till huvudman
+        (beslut av användaren 2026-11-22). Sparar inget i databasen eller fillagret."""
+        from fastapi.responses import JSONResponse
+        from . import api as api_mod, klagomal, skapa
+
+        _klagomal_roll(request, *klagomal.ALLA)
+        form = await request.form()
+        ra_filer = [f for f in form.getlist("filer") if hasattr(f, "read") and (getattr(f, "filename", "") or "")]
+        if not ra_filer:
+            raise HTTPException(400, "Välj minst en fil att analysera.", headers={"X-Fel-Falt": "filer"})
+        if len(ra_filer) > skapa.MAX_FILER:
+            raise HTTPException(400, f"Du kan skicka högst {skapa.MAX_FILER} filer åt gången.",
+                                headers={"X-Fel-Falt": "filer"})
+        max_fil = api_mod.MAX_FIL
+        bilagor = []
+        for f in ra_filer:
+            data = await f.read(max_fil + 1)
+            if len(data) > max_fil:
+                raise HTTPException(413, f"Filen är för stor. Största tillåtna storlek är {max_fil // 1_000_000} MB.",
+                                    headers={"X-Fel-Falt": "filer"})
+            if not data:
+                raise HTTPException(400, "Filen är tom.", headers={"X-Fel-Falt": "filer"})
+            bilagor.append((f.filename or "bilaga", f.content_type or "application/octet-stream", data))
+
+        resultat = await klagomal.analysera_filer(bilagor)
+        return JSONResponse(resultat, headers=kvitto(None))
+
     @app.post("/api/klagomal")
     async def klagomal_skapa(request: Request):
         """Skapa ett nytt klagomål till huvudman, med frivilliga bilagor (beslut av användaren 2026-11-22).

@@ -64,8 +64,8 @@ Ibland mejlar eller ringer någon ett klagomål direkt till dig, till exempel ti
 
 **Registrera själv i Autodiarium (snabbast):**
 1. Klicka på **Skapa** i menyn (eller **Registrera klagomål** under *Klagomål till huvudman* på **Idag**).
-2. Skriv en kort rubrik utan personnamn, välj vad klagomålet gäller och hur det kom in, och ange datumet när du fick det (eller bifoga mejlet som `.eml` så hämtas datumet automatiskt).
-3. Bifoga gärna mejlet eller filerna du fick och klicka **Registrera klagomålet**. Ärendet skapas direkt i diariet och registratorn får en notis för att granska handlingarna.
+2. Dra in mejlet eller filerna du fick (till exempel `.eml`, `.msg`, `.pdf` eller bild). AI-stödet läser innehållet och fyller i rubrik, område, kanal, datum, sammanfattning och kontaktuppgift som förslag.
+3. Kontrollera att uppgifterna stämmer (och att rubriken inte innehåller några personnamn) och klicka **Registrera klagomålet**. Ärendet skapas direkt i diariet och registratorn får en notis för att granska handlingarna.
 
 **Eller vidarebefordra till diariet:**
 1. **Vidarebefordra mejlet samma dag** till diariets adress utan att ändra texten, eller lämna papperet till registratorn och säg vilken dag det kom.

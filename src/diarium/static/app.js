@@ -837,11 +837,86 @@ document.body.addEventListener('htmx:afterRequest', e => {
             bort.innerHTML = PAPPERSKORG;
             bort.addEventListener("click", function () {
                 valda.splice(i, 1); satt(); visa();
+                if (klagomalAi && !valda.length) {
+                    if (aiKontroll) aiKontroll.abort();
+                    if (aiStatus) aiStatus.hidden = true;
+                }
                 (lista.querySelector("button") || inp).focus();
             });
             li.appendChild(namn); li.appendChild(bort); lista.appendChild(li);
         });
     }
+    // Klagomål till huvudman: när filer släpps eller väljs analyserar det lokala AI-stödet dem och fyller i förslag.
+    var klForm = inp.form, klagomalAi = klForm && klForm.dataset ? klForm.dataset.klagomalAi : "";
+    var aiStatus = document.getElementById("klagomal-ai-status"),
+        aiText = document.getElementById("klagomal-ai-text"),
+        aiKnapp = document.getElementById("klagomal-ai-knapp");
+    var aiFalt = klagomalAi ? {
+        rubrik: klForm.querySelector('[name="rubrik"]'),
+        omrade: klForm.querySelector('[name="omrade"]'),
+        kanal: klForm.querySelector('[name="kanal"]'),
+        inkom_at: klForm.querySelector('[name="inkom_at"]'),
+        vad: klForm.querySelector('[name="vad"]'),
+        kontakt: klForm.querySelector('[name="kontakt"]')
+    } : null;
+    var aiKontroll = null;
+    if (aiFalt) {
+        Object.keys(aiFalt).forEach(function (k) {
+            var el = aiFalt[k];
+            if (!el) return;
+            ["input", "change"].forEach(function (ev) {
+                el.addEventListener(ev, function () {
+                    if (!el.dataset.aiSatter) el.dataset.andradAv = "person";
+                });
+            });
+        });
+    }
+    function fyllFalt(el, varde, skrivOver) {
+        if (!el || !varde) return;
+        if (!skrivOver && el.dataset.andradAv === "person" && el.value && el.value.trim()) return;
+        el.dataset.aiSatter = "1";
+        el.value = varde;
+        el.dataset.andradAv = "ai";
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+        delete el.dataset.aiSatter;
+    }
+    function analyseraKlagomal(skrivOver) {
+        if (!klagomalAi || !valda.length) return;
+        if (aiKontroll) aiKontroll.abort();
+        aiKontroll = typeof AbortController !== "undefined" ? new AbortController() : null;
+        if (aiStatus) { aiStatus.hidden = false; aiStatus.classList.add("pagar"); }
+        if (aiText) aiText.textContent = "AI-stödet läser filerna och föreslår uppgifter…";
+        if (aiKnapp) { aiKnapp.hidden = true; aiKnapp.disabled = true; }
+        var fd = new FormData();
+        valda.forEach(function (f) { fd.append("filer", f); });
+        var m = document.cookie.match(/(?:^|;\s*)csrf=([^;]+)/);
+        var hdrs = m ? { "X-CSRF": decodeURIComponent(m[1]) } : {};
+        fetch(klagomalAi, { method: "POST", body: fd, headers: hdrs, credentials: "same-origin",
+                            signal: aiKontroll ? aiKontroll.signal : undefined })
+            .then(function (r) {
+                return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, data: d }; });
+            })
+            .then(function (res) {
+                if (aiStatus) aiStatus.classList.remove("pagar");
+                if (!res.ok) {
+                    if (aiText) aiText.textContent = (res.data && res.data.detail) || "Kunde inte läsa filerna. Fyll i fälten själv.";
+                    if (aiKnapp) { aiKnapp.hidden = false; aiKnapp.disabled = false; }
+                    return;
+                }
+                var forslag = (res.data && res.data.forslag) || {};
+                Object.keys(aiFalt).forEach(function (k) { fyllFalt(aiFalt[k], forslag[k], skrivOver); });
+                if (aiText) aiText.textContent = (res.data && res.data.meddelande) || "AI-stödet har fyllt i förslag.";
+                if (aiKnapp) { aiKnapp.hidden = false; aiKnapp.disabled = false; }
+            })
+            .catch(function (err) {
+                if (err && err.name === "AbortError") return;
+                if (aiStatus) aiStatus.classList.remove("pagar");
+                if (aiText) aiText.textContent = "AI-stödet svarar inte just nu. Fyll i fälten själv, eller försök igen.";
+                if (aiKnapp) { aiKnapp.hidden = false; aiKnapp.disabled = false; }
+            });
+    }
+    if (aiKnapp) aiKnapp.addEventListener("click", function () { analyseraKlagomal(true); });
     ["dragenter", "dragover"].forEach(function (t) {
         ruta.addEventListener(t, function (e) { e.preventDefault(); ruta.classList.add("over"); });
     });
@@ -850,7 +925,10 @@ document.body.addEventListener('htmx:afterRequest', e => {
     });
     ruta.addEventListener("drop", function (e) {
         e.preventDefault();
-        if (e.dataTransfer && e.dataTransfer.files.length) lagg(e.dataTransfer.files);
+        if (e.dataTransfer && e.dataTransfer.files.length) {
+            lagg(e.dataTransfer.files);
+            analyseraKlagomal(false);
+        }
     });
     var rad = document.getElementById("skapa-kanal-rad"), kanal = document.getElementById("skapa-kanal");
     // Är alla filer mejl (.eml, .msg) väljer vi E-post. Annars väljer personen själv (fältet är obligatoriskt).
@@ -866,6 +944,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
         var nya = Array.prototype.slice.call(inp.files || []);
         satt();  // återställ listan först, sedan läggs de nya till
         lagg(nya); gissaKanal();
+        if (nya.length) analyseraKlagomal(false);
     });
     ruta.addEventListener("drop", gissaKanal);
     document.querySelectorAll("input[name=riktning]").forEach(function (r) {

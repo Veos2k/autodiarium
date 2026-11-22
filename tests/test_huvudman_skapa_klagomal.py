@@ -72,6 +72,14 @@ def test_huvudman_ser_skapa_i_menyn_och_pa_klagomalssidorna(env):
     assert form is not None
     assert form.get("hx-encoding") == "multipart/form-data"
     assert form.get("hx-disabled-elt")
+    assert form.get("data-klagomal-ai") == "/api/klagomal/analysera"
+    # Filsläpp som på övriga sidor (#slapp, #skapa-filer, #skapa-fillista) + AI-statusruta
+    slapp = form.select_one('label.slapp#slapp[for="skapa-filer"]')
+    assert slapp is not None
+    fil_inp = form.select_one('input#skapa-filer[type="file"][name="filer"][multiple]')
+    assert fil_inp is not None and not fil_inp.has_attr("required")
+    assert form.select_one('ul#skapa-fillista.fillista') is not None
+    assert form.select_one('#klagomal-ai-status') is not None
     # Inga allmänna Skapa-delar för huvudman
     for stangd in ("/api/skapa/filer", "/api/skapa/anteckning", "/api/arenden", "/api/begaran"):
         assert not s.find(attrs={"hx-post": stangd}), stangd
@@ -324,3 +332,118 @@ def test_isolering_roller_och_ingen_stold_av_diariehandling(env):
     r_adm = client.post("/api/klagomal", data={"rubrik": "Klagomål via registratorn"}, headers=_h(client))
     assert r_adm.status_code == 200, r_adm.text
     assert r_adm.headers.get("HX-Redirect") == f"/arenden/{r_adm.json()['id']}"
+
+
+def test_analysera_filer_fyller_i_forslag_utan_att_spara(env, monkeypatch):
+    """POST /api/klagomal/analysera läser insläppta filer med AI och ger förslag utan att skapa ärende eller handling."""
+    import diarium.agent as agent_mod
+    client, db = env
+    logga_in(client, "HUVUDMAN")
+
+    anrop = []
+
+    async def falsk_llm(prompt, system_prompt=None, schema=None, tank=None):
+        anrop.append({"prompt": prompt, "tank": tank, "schema": schema})
+        return {
+            "rubrik": "Klagomål på särskilt stöd i årskurs 6",
+            "omrade": "STOD",
+            "kanal": "E-post",
+            "inkom_at": "2099-01-01",  # ogiltigt framtida datum — mejlets datum ska vinna
+            "vad": "Vårdnadshavare klagar på att anpassningar i matematik inte har följts under terminen.",
+            "kontakt": "klagande@example.org",
+        }
+
+    monkeypatch.setattr(agent_mod, "ask_llm", falsk_llm)
+
+    c = _db(db)
+    fore_a = c.execute("SELECT COUNT(*) FROM arende").fetchone()[0]
+    fore_h = c.execute("SELECT COUNT(*) FROM handling").fetchone()[0]
+    c.close()
+
+    r = client.post(
+        "/api/klagomal/analysera",
+        files=[
+            ("filer", ("mejl.eml", _eml("Stöd i matte", "Hej ordföranden, stödet i åk 6 fungerar inte.",
+                                        datum="Wed, 18 Nov 2026 09:15:00 +0100",
+                                        msg_id="<analysera-1@example.org>"), "message/rfc822")),
+            ("filer", ("bilaga.pdf", _pdf("Bilaga med utdrag ur åtgärdsprogram."), "application/pdf")),
+        ],
+        headers=_h(client),
+        follow_redirects=False,
+    )
+    assert r.status_code == 200, r.text
+    assert "X-Klart" not in r.headers
+    d = r.json()
+    assert d["ai"] is True
+    assert d["meddelande"]
+    f = d["forslag"]
+    assert f["rubrik"] == "Klagomål på särskilt stöd i årskurs 6"
+    assert f["omrade"] == "STOD"
+    assert f["kanal"] == "E-post"
+    # Deterministiskt datum ur .eml vinner över ogiltigt framtida datum från AI
+    assert f["inkom_at"] == "2026-11-18"
+    assert "anpassningar i matematik" in f["vad"]
+    assert f["kontakt"] == "klagande@example.org"
+    # Interaktiv analys kör utan lång tanketid och får text från båda filerna
+    assert len(anrop) == 1 and anrop[0]["tank"] is False
+    assert "stödet i åk 6" in anrop[0]["prompt"] and "åtgärdsprogram" in anrop[0]["prompt"]
+
+    # Inget sparat i databasen än
+    c = _db(db)
+    assert c.execute("SELECT COUNT(*) FROM arende").fetchone()[0] == fore_a
+    assert c.execute("SELECT COUNT(*) FROM handling").fetchone()[0] == fore_h
+    c.close()
+
+
+def test_analysera_filer_faller_tillbaka_nar_ai_inte_svarar_och_kontrollerar_roller(env, monkeypatch):
+    """T3 + felhantering: AI-avbrott ger ändå mejlmetadata; ogiltiga filer och otillåtna roller nekas."""
+    import diarium.agent as agent_mod
+    import diarium.api as api_mod
+    client, _ = env
+    logga_in(client, "HUVUDMAN")
+
+    async def krasch_llm(*a, **k):
+        raise RuntimeError("Strata offline")
+
+    monkeypatch.setattr(agent_mod, "ask_llm", krasch_llm)
+
+    # AI nere, men .eml har kanal, datum och kontakt som hämtas deterministiskt
+    r = client.post(
+        "/api/klagomal/analysera",
+        files=[("filer", ("brev.eml", _eml("Klagomål", "Text om brister",
+                                           datum="Tue, 17 Nov 2026 14:00:00 +0100",
+                                           msg_id="<offline-1@example.org>"), "message/rfc822"))],
+        headers=_h(client),
+    )
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["ai"] is False
+    assert d["forslag"]["kanal"] == "E-post"
+    assert d["forslag"]["inkom_at"] == "2026-11-17"
+    assert "klagande@example.org" in d["forslag"]["kontakt"]
+
+    # Binärfil utan läsbar text
+    r_bin = client.post(
+        "/api/klagomal/analysera",
+        files=[("filer", ("okand.bin", b"\x00\x01\x02\xff\xfe", "application/octet-stream"))],
+        headers=_h(client),
+    )
+    assert r_bin.status_code == 200 and r_bin.json()["ai"] is False
+
+    # Validering: inga filer -> 400, tom fil -> 400, för stor fil -> 413
+    assert client.post("/api/klagomal/analysera", data={}, headers=_h(client)).status_code == 400
+    r_tom = client.post("/api/klagomal/analysera", files=[("filer", ("tom.txt", b"", "text/plain"))], headers=_h(client))
+    assert r_tom.status_code == 400 and r_tom.headers.get("X-Fel-Falt") == "filer"
+    monkeypatch.setattr(api_mod, "MAX_FIL", 32)
+    r_stor = client.post("/api/klagomal/analysera", files=[("filer", ("stor.txt", b"x" * 64, "text/plain"))], headers=_h(client))
+    assert r_stor.status_code == 413 and r_stor.headers.get("X-Fel-Falt") == "filer"
+
+    # Roller (T3): EHT och REVISOR nekas (403); oinloggad nekas
+    for roll in ("EHT", "REVISOR"):
+        _byt(client, roll)
+        assert client.post("/api/klagomal/analysera",
+                           files=[("filer", ("a.txt", b"hej", "text/plain"))], headers=_h(client)).status_code == 403
+    client.cookies.clear()
+    assert client.post("/api/klagomal/analysera",
+                       files=[("filer", ("a.txt", b"hej", "text/plain"))]).status_code in (401, 403)
+
