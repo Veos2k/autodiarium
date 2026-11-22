@@ -1004,8 +1004,9 @@ def _schema_nyckel(conn, path):
 
 def connect(path):
     """Create connection with row_factory and pragmas."""
-    conn = sqlite3.connect(path)
+    conn = sqlite3.connect(path, timeout=10)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout=10000")
     conn.execute("PRAGMA foreign_keys=ON")
     conn.execute("PRAGMA journal_mode=WAL")
     if _schema_nyckel(conn, path) not in _KLARA:
@@ -1500,7 +1501,7 @@ def get_last_hash(conn):
     return row[0] if row else None
 
 
-HEMLIGA_INSTALLNINGAR = ("smtp_pass", "mcp_token", "mcp_token_extern", "google_nyckel")
+HEMLIGA_INSTALLNINGAR = ("smtp_pass", "mcp_token", "mcp_token_extern", "google_nyckel", "brave_api_key")
 
 
 def logg(conn, aktor_typ, atgard, tabell=None, rad_id=None,

@@ -295,7 +295,8 @@ def _antal_sidor(data, mime):
         return 0
     import pymupdf
     try:
-        return pymupdf.open(stream=data, filetype=typ).page_count
+        with pymupdf.open(stream=data, filetype=typ) as doc:
+            return doc.page_count
     except Exception:
         return 0
 
@@ -307,14 +308,14 @@ def sida_som_bild(data, mime, n):
         return None
     import pymupdf
     try:
-        doc = pymupdf.open(stream=data, filetype=typ)
+        with pymupdf.open(stream=data, filetype=typ) as doc:
+            if not 1 <= n <= doc.page_count:
+                return None
+            sida = doc[n - 1]
+            faktor = min(150 / 72, 3000 / max(sida.rect.width, sida.rect.height, 1))
+            return sida.get_pixmap(matrix=pymupdf.Matrix(faktor, faktor)).tobytes("png")
     except Exception:
         return None
-    if not 1 <= n <= doc.page_count:
-        return None
-    sida = doc[n - 1]
-    faktor = min(150 / 72, 3000 / max(sida.rect.width, sida.rect.height, 1))
-    return sida.get_pixmap(matrix=pymupdf.Matrix(faktor, faktor)).tobytes("png")
 
 
 def oppnad(conn, tid, handling_id):
