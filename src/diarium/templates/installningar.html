@@ -49,8 +49,41 @@
 </details>
 
 {% if user.sysadmin %}
+{% set vm = varumarke() %}
 <details class="installning" id="utseende">
-<summary><span class="del-ikon">{{ ikon("palett") }}</span><h3>Utseende</h3><span class="kort-om">Tema och färger</span></summary>
+<summary><span class="del-ikon">{{ ikon("palett") }}</span><h3>Utseende</h3><span class="kort-om">Namn, logotyp, tema och färger</span></summary>
+<section class="varumarke-ruta" aria-labelledby="varumarke-rubrik">
+    <h4 id="varumarke-rubrik">Namn och logotyp</h4>
+    <p>Anpassa hur installationen presenteras i sidhuvudet, på inloggningssidan och på kontosidorna.</p>
+    <div class="varumarke-forhand">
+        <span class="varumarke-forhand-ram"><img class="varumarke-forhand-logga{% if vm.har_logga %} egen-logga{% endif %}" src="{{ vm.logga_url }}" alt=""></span>
+        <div class="varumarke-forhand-text">
+            <strong>{{ vm.namn }}</strong>
+            <small>{% if vm.har_logga %}Egen logotyp aktiv{% else %}Standardikon används{% endif %}</small>
+        </div>
+    </div>
+    <form hx-post="/api/installningar/varumarke" hx-encoding="multipart/form-data" hx-disabled-elt="find button" class="varumarke-form">
+        <div class="form-row">
+            <label for="varumarke_namn">Namn på installationen</label>
+            <input type="text" id="varumarke_namn" name="varumarke_namn" value="{{ vm.eget_namn }}" maxlength="60" placeholder="Autodiarium" autocomplete="organization">
+            <small>Visas i sidhuvudet och på inloggningssidan. Lämna tomt för att visa Autodiarium.</small>
+        </div>
+        <div class="form-row">
+            <label for="varumarke_logga">Logotyp (PNG, JPEG eller WebP, högst 2 MB)</label>
+            <input type="file" id="varumarke_logga" name="logga" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp">
+            <small>En kvadratisk eller bred logotyp med genomskinlig eller ljus bakgrund blir bäst.</small>
+        </div>
+        <button type="submit">Spara namn och logotyp</button>
+    </form>
+    {% if vm.har_logga %}
+    <form hx-post="/api/installningar/varumarke" hx-disabled-elt="find button" class="varumarke-ta-bort"
+          hx-confirm="Ta bort den egna logotypen och återgå till standardikonen?">
+        <input type="hidden" name="ta_bort_logga" value="1">
+        <button type="submit" class="fara">Ta bort egen logotyp</button>
+    </form>
+    {% endif %}
+</section>
+<hr class="varumarke-delare">
 <form data-autospara hx-post="/api/installningar/tema" hx-trigger="change" hx-target="#sparat-tema"{% if eget_tema %} data-eget-tema="1"{% endif %}>
     <span id="sparat-tema" class="sparat" role="status" aria-live="polite"></span>
     <p>Välj hur systemet ska se ut för alla användare. Temat byts direkt när du klickar. Alla teman uppfyller WCAG 2.1 AA för kontrast.</p>

@@ -1,72 +1,153 @@
-<!DOCTYPE html>
+{% set vm = varumarke() %}<!DOCTYPE html>
 <html lang="sv">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="{{ 'dark' if tema_mork else 'light' }}">
-    <title>Logga in - Autodiarium</title>
-    <link rel="icon" href="{{ statisk('favicon.svg') }}" type="image/svg+xml">
+    <title>Logga in - {{ vm.namn }}</title>
+    {% if vm.har_logga %}<link rel="icon" href="{{ vm.logga_url }}">
+    {% else %}<link rel="icon" href="{{ statisk('favicon.svg') }}" type="image/svg+xml">
     <link rel="icon" href="{{ statisk('favicon-32.png') }}" sizes="32x32" type="image/png">
-    <link rel="apple-touch-icon" href="{{ statisk('apple-touch-icon.png') }}">
+    <link rel="apple-touch-icon" href="{{ statisk('apple-touch-icon.png') }}">{% endif %}
     <link rel="stylesheet" href="{{ statisk('app.css') }}">
     <link rel="stylesheet" href="/tema.css">
     <script src="{{ statisk('skicka.js') }}" defer></script>
     <script src="{{ statisk('visa-kod.js') }}" defer></script>
 </head>
-<body>
-    <main class="inlogg konto-kort">
-        <p class="marke"><img class="marke-logga" src="{{ statisk('favicon.svg') }}" alt="" width="28" height="28">Autodiarium{% if skola %}<span class="marke-skola">{{ skola }}</span>{% endif %}</p>
-        <h1>Logga in</h1>
-        {% if fel %}<p class="fel" role="alert">{{ fel }}</p>{% endif %}
-        <form method="post" action="/inlogg" data-skickar="Loggar in …">
-            <div class="form-row">
-                <label for="epost">E-postadress</label>
-                <input type="email" id="epost" name="epost" autocomplete="username" required value="{{ epost or '' }}"{% if not epost %} autofocus{% endif %}>
-            </div>
-            <div class="form-row">
-                <label for="losenord">Lösenord</label>
-                <input type="password" id="losenord" name="losenord" autocomplete="current-password" required{% if epost %} autofocus{% endif %}>
-            </div>
-            <p class="glomt-lank"><a href="/glomt">Glömt lösenordet?</a></p>
-            <button type="submit" class="stor">Logga in</button>
-        </form>
-        {# Koden har en egen form, så att e-post och lösenord kan vara required (autofill-sign-in-form, 2026-11-14). #}
-        <details class="kod-inlogg"{% if fel and not epost %} open{% endif %}>
-            <summary>Logga in med kod i stället</summary>
-            <form method="post" action="/inlogg" data-skickar="Loggar in …">
-                <p><small>För konton som har fått en inloggningskod, till exempel program och demon.</small></p>
-                <div class="form-row">
-                    <label for="token">Inloggningskod</label>
-                    <div class="kod-falt">
-                        <input type="password" id="token" name="token" autocomplete="off" required>
-                        <button type="button" class="kod-visa" id="visa-kod" aria-controls="token" aria-label="Visa koden" title="Visa koden">
-                            <svg class="kod-ikon-visa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.06 12.35a1 1 0 0 1 0-.7C3.42 7.51 7.36 4.5 12 4.5s8.58 3.01 9.94 7.15a1 1 0 0 1 0 .7C20.58 16.49 16.64 19.5 12 19.5s-8.58-3.01-9.94-7.15z"/><circle cx="12" cy="12" r="3"/></svg>
-                            <svg class="kod-ikon-dolj" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" hidden><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c4.64 0 8.58 3.01 9.94 7.15a1 1 0 0 1 0 .7 10.75 10.75 0 0 1-1.67 3.03"/><path d="M6.61 6.61A10.75 10.75 0 0 0 2.06 11.65a1 1 0 0 0 0 .7C3.42 16.49 7.36 19.5 12 19.5a10.4 10.4 0 0 0 5.39-1.61"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="m2 2 20 20"/></svg>
-                        </button>
+<body class="inlogg-sida">
+    <main class="inlogg-scen">
+        <div class="inlogg-ram">
+            <section class="inlogg-profil" aria-label="Om installationen och öppna tjänster">
+                <div class="inlogg-marke">
+                    <div class="inlogg-logga-ram">
+                        <img class="inlogg-logga{% if vm.har_logga %} egen-logga{% endif %}" src="{{ vm.logga_url }}" alt="">
+                    </div>
+                    <div class="inlogg-marke-text">
+                        <p class="inlogg-namn">{{ vm.namn }}</p>
+                        {% if skola and skola != vm.namn %}<p class="inlogg-skola">{{ skola }}</p>{% endif %}
                     </div>
                 </div>
-                <button type="submit" class="sekundar">Logga in med kod</button>
-            </form>
-        </details>
-        {% if demo_anvandare %}
-        <section class="demo-inlogg-lista" aria-labelledby="demo-rubrik">
-            <h2 id="demo-rubrik">Demo: logga in med ett klick</h2>
-            {% for anv in demo_anvandare %}
-            <form class="demo-inlogg" method="post" action="/inlogg/demo">
-                <input type="hidden" name="anvandare_id" value="{{ anv.id }}">
-                <button type="submit">{{ anv.namn }} <small>{% if anv.roll == "SYSADMIN" %}Systemadmin{% elif anv.roll == "ADMIN" %}Registrator{% elif anv.roll == "BESLUTSFATTARE" %}Beslutsfattare{% elif anv.roll == "REVISOR" %}Revisor{% elif anv.roll == "HUVUDMAN" %}Huvudman{% elif anv.roll == "EHT" %}Elevhälsoteamet{% else %}{{ anv.roll }}{% endif %}</small></button>
-            </form>
-            {% endfor %}
-            <p><small>Bara i demoläget. Knapparna finns inte i ett riktigt diarium.</small></p>
-        </section>
-        {% endif %}
-        {# E1 (2026-11-19): en sida för allt som personalen lämnar in. #}
-        <p class="konto-ut"><a href="/lamna-in">Personalingång</a>: för skolans personal. Anmäl något som har hänt en elev, lämna in ett mejl eller dokument till diariet, eller be om uppgifter för ditt arbete (inget konto behövs)</p>
-        {% if portal_pa %}<p class="konto-ut"><a href="/oppet">Öppet diarium</a>: sök och läs skolans allmänna handlingar utan inloggning</p>{% endif %}
-        <p class="konto-ut"><a href="/hjalp">Hjälp och information för allmänheten</a></p>
-        <p class="konto-ut"><a href="/styrdokument">Skolans styrdokument</a>: planer, rutiner och beslut som gäller</p>
-        <p class="konto-fot"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-        Krypterad anslutning. Autodiarium frågar aldrig efter ditt lösenord i e-post eller telefon.</p>
+                <p class="inlogg-beskrivning">Diarium, ärendehantering och offentlighetsprincipen — samlat, ordnat och spårbart.</p>
+
+                <nav class="inlogg-lankar" aria-label="Tjänster utan inloggning">
+                    <a class="inlogg-lank-kort" href="/lamna-in">
+                        <span class="inlogg-lank-ikon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
+                        </span>
+                        <span class="inlogg-lank-innehall">
+                            <strong>Personalingång</strong>
+                            <small>Anmäl något som har hänt en elev, lämna in ett dokument eller begär uppgifter — inget konto behövs</small>
+                        </span>
+                        <span class="inlogg-lank-pil" aria-hidden="true">›</span>
+                    </a>
+                    {% if portal_pa %}
+                    <a class="inlogg-lank-kort" href="/oppet">
+                        <span class="inlogg-lank-ikon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                        </span>
+                        <span class="inlogg-lank-innehall">
+                            <strong>Öppet diarium</strong>
+                            <small>Sök och läs skolans allmänna handlingar utan inloggning</small>
+                        </span>
+                        <span class="inlogg-lank-pil" aria-hidden="true">›</span>
+                    </a>
+                    {% endif %}
+                    <a class="inlogg-lank-kort" href="/styrdokument">
+                        <span class="inlogg-lank-ikon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
+                        </span>
+                        <span class="inlogg-lank-innehall">
+                            <strong>Skolans styrdokument</strong>
+                            <small>Planer, rutiner och beslut som gäller</small>
+                        </span>
+                        <span class="inlogg-lank-pil" aria-hidden="true">›</span>
+                    </a>
+                    <a class="inlogg-lank-kort" href="/hjalp">
+                        <span class="inlogg-lank-ikon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2-3 4"/><path d="M12 17.5h.01"/></svg>
+                        </span>
+                        <span class="inlogg-lank-innehall">
+                            <strong>Hjälp och information för allmänheten</strong>
+                            <small>Så fungerar diariet och så begär du ut handlingar</small>
+                        </span>
+                        <span class="inlogg-lank-pil" aria-hidden="true">›</span>
+                    </a>
+                </nav>
+
+                <p class="inlogg-trygg">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                    <span>Krypterad anslutning. {{ vm.namn }} frågar aldrig efter ditt lösenord i e-post eller telefon.</span>
+                </p>
+            </section>
+
+            <section class="inlogg-panel" aria-labelledby="inlogg-rubrik">
+                <div class="inlogg-panel-huvud">
+                    <h1 id="inlogg-rubrik">Logga in</h1>
+                    <p class="inlogg-ingress">Ange din e-postadress och ditt lösenord för att öppna diariet.</p>
+                </div>
+
+                {% if fel %}<p class="fel inlogg-fel" role="alert">{{ fel }}</p>{% endif %}
+
+                <form method="post" action="/inlogg" data-skickar="Loggar in …" class="inlogg-form">
+                    <div class="form-row">
+                        <label for="epost">E-postadress</label>
+                        <input type="email" id="epost" name="epost" autocomplete="username" placeholder="namn@skolan.se" required value="{{ epost or '' }}"{% if not epost %} autofocus{% endif %}>
+                    </div>
+                    <div class="form-row">
+                        <div class="inlogg-rad-huvud">
+                            <label for="losenord">Lösenord</label>
+                            <a class="inlogg-glomt" href="/glomt">Glömt lösenordet?</a>
+                        </div>
+                        <input type="password" id="losenord" name="losenord" autocomplete="current-password" required{% if epost %} autofocus{% endif %}>
+                    </div>
+                    <button type="submit" class="stor inlogg-knapp">Logga in</button>
+                </form>
+
+                {# Koden har en egen form, så att e-post och lösenord kan vara required (autofill-sign-in-form, 2026-11-14). #}
+                <details class="kod-inlogg"{% if fel and not epost %} open{% endif %}>
+                    <summary>Logga in med kod i stället</summary>
+                    <form method="post" action="/inlogg" data-skickar="Loggar in …">
+                        <p><small>För konton som har fått en inloggningskod, till exempel program och demon.</small></p>
+                        <div class="form-row">
+                            <label for="token">Inloggningskod</label>
+                            <div class="kod-falt">
+                                <input type="password" id="token" name="token" autocomplete="off" required>
+                                <button type="button" class="kod-visa" id="visa-kod" aria-controls="token" aria-label="Visa koden" title="Visa koden">
+                                    <svg class="kod-ikon-visa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.06 12.35a1 1 0 0 1 0-.7C3.42 7.51 7.36 4.5 12 4.5s8.58 3.01 9.94 7.15a1 1 0 0 1 0 .7C20.58 16.49 16.64 19.5 12 19.5s-8.58-3.01-9.94-7.15z"/><circle cx="12" cy="12" r="3"/></svg>
+                                    <svg class="kod-ikon-dolj" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" hidden><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c4.64 0 8.58 3.01 9.94 7.15a1 1 0 0 1 0 .7 10.75 10.75 0 0 1-1.67 3.03"/><path d="M6.61 6.61A10.75 10.75 0 0 0 2.06 11.65a1 1 0 0 0 0 .7C3.42 16.49 7.36 19.5 12 19.5a10.4 10.4 0 0 0 5.39-1.61"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="m2 2 20 20"/></svg>
+                                </button>
+                            </div>
+                        </div>
+                        <button type="submit" class="sekundar">Logga in med kod</button>
+                    </form>
+                </details>
+
+                {% if demo_anvandare %}
+                <section class="demo-inlogg-lista" aria-labelledby="demo-rubrik">
+                    <div class="demo-rubrik-rad">
+                        <span class="demo-bricka">Demoläge</span>
+                        <h2 id="demo-rubrik">Logga in med ett klick</h2>
+                    </div>
+                    <div class="demo-inlogg-grid">
+                    {% for anv in demo_anvandare %}
+                    {% set init = anv.namn.split()[:2] | map("first") | join("") %}
+                    <form class="demo-inlogg" method="post" action="/inlogg/demo">
+                        <input type="hidden" name="anvandare_id" value="{{ anv.id }}">
+                        <button type="submit">
+                            <span class="demo-avatar" aria-hidden="true">{{ init }}</span>
+                            <span class="demo-info">
+                                <strong>{{ anv.namn }}</strong>
+                                <small>{% if anv.roll == "SYSADMIN" %}Systemadmin{% elif anv.roll == "ADMIN" %}Registrator{% elif anv.roll == "BESLUTSFATTARE" %}Beslutsfattare{% elif anv.roll == "REVISOR" %}Revisor{% elif anv.roll == "HUVUDMAN" %}Huvudman{% elif anv.roll == "EHT" %}Elevhälsoteamet{% else %}{{ anv.roll }}{% endif %}</small>
+                            </span>
+                        </button>
+                    </form>
+                    {% endfor %}
+                    </div>
+                    <p class="demo-fotnot"><small>Bara i demoläget. Knapparna finns inte i ett riktigt diarium.</small></p>
+                </section>
+                {% endif %}
+            </section>
+        </div>
     </main>
 </body>
 </html>

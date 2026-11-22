@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+{% set vm = varumarke() %}<!DOCTYPE html>
 <html lang="sv">
 <head>
     <meta charset="utf-8">
@@ -6,17 +6,18 @@
     <meta name="color-scheme" content="{{ 'dark' if tema_mork else 'light' }}">
     <meta name="robots" content="noindex, nofollow">
     <meta name="referrer" content="no-referrer">
-    <title>Logga in - Autodiarium</title>
-    <link rel="icon" href="{{ statisk('favicon.svg') }}" type="image/svg+xml">
+    <title>Logga in - {{ vm.namn }}</title>
+    {% if vm.har_logga %}<link rel="icon" href="{{ vm.logga_url }}">
+    {% else %}<link rel="icon" href="{{ statisk('favicon.svg') }}" type="image/svg+xml">
     <link rel="icon" href="{{ statisk('favicon-32.png') }}" sizes="32x32" type="image/png">
-    <link rel="apple-touch-icon" href="{{ statisk('apple-touch-icon.png') }}">
+    <link rel="apple-touch-icon" href="{{ statisk('apple-touch-icon.png') }}">{% endif %}
     <link rel="stylesheet" href="{{ statisk('app.css') }}">
     <link rel="stylesheet" href="/tema.css">
     <script src="{{ statisk('skicka.js') }}" defer></script>
 </head>
 <body>
     <main class="inlogg konto-kort">
-        <p class="marke"><img class="marke-logga" src="/static/favicon.svg" alt="" width="28" height="28">Autodiarium{% if skola %}<span class="marke-skola">{{ skola }}</span>{% endif %}</p>
+        <p class="marke"><img class="marke-logga{% if vm.har_logga %} egen-logga{% endif %}" src="{{ vm.logga_url }}" alt="" width="28" height="28">{{ vm.namn }}{% if skola and skola != vm.namn %}<span class="marke-skola">{{ skola }}</span>{% endif %}</p>
         {% if not rad %}
         <div class="konto-ikon varning" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg></div>
         <h1>Logga in igen</h1>

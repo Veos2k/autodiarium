@@ -230,7 +230,7 @@ EHT_VAGAR = re.compile(
     r"|mitt-konto|api/konto/(tema|rorelse|datumformat|loggut-overallt|notiser|oppna-delar|nytt-losenord)|api/visa-som|api/tur(/klar)?"
     r"|plan-mot-krankande-behandling|styrdokument(/[a-z_0-9]+(/fil)?)?"
     r"|hjalp|hjalp/handbok/eht"
-    r"|loggut|epost-verifiera(/skicka|/kod)?|tema\.css)$")
+    r"|loggut|epost-verifiera(/skicka|/kod)?|tema\.css|varumarke/logga)$")
 
 
 # Huvudmannen (rollen HUVUDMAN, 2026-10-24 kväll) ser bara anmälningarna och larmen till huvudmannen, och sitt konto.
@@ -248,7 +248,7 @@ HUVUDMAN_VAGAR = re.compile(
     r"|mitt-konto|api/konto/(tema|rorelse|datumformat|loggut-overallt|notiser|oppna-delar|nytt-losenord)|api/tur(/klar)?"
     r"|plan-mot-krankande-behandling|styrdokument(/[a-z_0-9]+(/fil)?)?"
     r"|hjalp|hjalp/handbok/huvudman"
-    r"|loggut|epost-verifiera(/skicka|/kod)?|tema\.css)$")
+    r"|loggut|epost-verifiera(/skicka|/kod)?|tema\.css|varumarke/logga)$")
 
 
 ROLL_ARBETAR = {

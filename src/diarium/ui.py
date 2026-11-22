@@ -546,6 +546,18 @@ def statisk_ver(rel):
 
 
 jinja_env.globals["statisk"] = lambda rel: f"/static/{rel}?v={statisk_ver(rel)}"
+
+
+def _varumarke_global():
+    """Installationens namn och logotyp (varumarke.py), alltid säkert att anropa i alla mallar."""
+    from . import varumarke
+    info = varumarke.hamta()
+    info["logga_url"] = (f"/varumarke/logga?v={info['logga_sha'][:12]}"
+                         if info["har_logga"] else f"/static/favicon.svg?v={statisk_ver('favicon.svg')}")
+    return info
+
+
+jinja_env.globals["varumarke"] = _varumarke_global
 from .service import sekretess_direkt as _sekretess_direkt  # noqa: E402
 
 
@@ -3869,6 +3881,29 @@ def register_ui_routes(app):
             "kontroll": kontroll,
         })
         return Response(html, media_type="text/html")
+
+    @app.get("/varumarke/logga")
+    async def varumarke_logga():
+        """Installationens uppladdade logotyp (PNG, JPEG eller WebP). Publik för inloggningssidan och öppna sidor."""
+        from . import varumarke
+        from .store import get_store
+        conn = get_db()
+        try:
+            res = varumarke.logga_bytes(conn, get_store())
+        finally:
+            conn.close()
+        if not res:
+            raise HTTPException(404, "Ingen egen logotyp är uppladdad.")
+        data, mime, sha = res
+        return Response(
+            data,
+            media_type=mime,
+            headers={
+                "Cache-Control": "public, max-age=3600",
+                "ETag": f'"{sha[:16]}"',
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
 
     @app.get("/tema-bild/{namn}")
     async def tema_bild_stilla(namn: str):
