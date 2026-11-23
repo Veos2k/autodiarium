@@ -68,8 +68,9 @@ def test_krankningsanmalan_upplyser_om_enklare_krankningar_med_fratecken_lathund
     assert "112" not in s.get_text()
     assert _utan_ai(s)
 
-    info = s.select_one("#anmal-enklare-info")
-    assert info is not None, "upplysning om vad som ska och inte ska anmälas saknas"
+    info = s.select_one('[data-steg="vad"] #anmal-enklare-info')
+    assert info is not None, "upplysningen ska bara visas på första steget (data-steg=vad)"
+    assert len(s.select("#anmal-enklare-info")) == 1
     info_text = info.get_text(" ", strip=True).lower()
     # Både vad som MÅSTE anmälas och vad som INTE ska anmälas framgår tydligt på första sidan
     assert "måste anmäla" in info_text
@@ -77,9 +78,12 @@ def test_krankningsanmalan_upplyser_om_enklare_krankningar_med_fratecken_lathund
     assert "enklare" in info_text
     assert info.select_one('a[href="/lamna-in?val=olycka"]') is not None
 
-    # ?-knapp med lathund och exempel på vad som räknas som vad
-    hjalp = info.select_one("details.hjalp")
-    assert hjalp is not None, "?-lathund saknas i upplysningen"
+    # ?-knapp direkt till höger om "Vad ska anmälas här?" i en div (inte <p>, som stänger sig före <details>)
+    rubrik = info.select_one("div.anmal-regler-rubrik")
+    assert rubrik is not None, "div.anmal-regler-rubrik saknas"
+    assert rubrik.find("strong", recursive=False).get_text(strip=True) == "Vad ska anmälas här?"
+    hjalp = rubrik.find("details", class_="hjalp", recursive=False)
+    assert hjalp is not None, "?-lathund ska ligga direkt bredvid rubriken i div.anmal-regler-rubrik"
     lathund_text = hjalp.get_text(" ", strip=True)
     for ord_ in ("Allvarlig", "Upprepad", "personal", "trakasserier", "exempel"):
         assert ord_.lower() in lathund_text.lower(), ord_

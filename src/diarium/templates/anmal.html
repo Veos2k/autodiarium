@@ -25,47 +25,6 @@ gäller, se över anmälan och skicka den.</p>
 {% elif olycka %}
 <p class="ledtext" id="anmal-rubrik">Berätta vad som har hänt vid olyckan eller tillbudet. Det tar några minuter.</p>
 {% else %}
-<div class="notis info anmal-regler" id="anmal-enklare-info" role="note">
-    <p class="anmal-regler-rubrik"><strong>Vad ska anmälas här?</strong>
-    {% call hjalp_ikon("anmal-exempel-hjalp", "Exempel på vad som räknas som vad") %}
-        <p><strong>Begreppen i lagen (skollagen 6 kap. 10 §):</strong></p>
-        <ul>
-            <li><strong>Kränkande behandling:</strong> ett uppträdande som utan att vara diskriminering kränker en elevs värdighet (till exempel slag, knuffar, hot, elaka kommentarer eller utfrysning).</li>
-            <li><strong>Trakasserier och sexuella trakasserier:</strong> kränkande uppträdande som har samband med en diskrimineringsgrund (kön, könsöverskridande identitet eller uttryck, etnisk tillhörighet, religion eller annan trosuppfattning, funktionsnedsättning, sexuell läggning eller ålder) eller är av sexuell natur.</li>
-        </ul>
-        <p><strong>Ska inte anmälas här — enklare, enstaka händelser mellan elever:</strong></p>
-        <ul>
-            <li>En mindre meningsskiljaktighet, retsam jargong eller en enstaka knuff utan skada som du reder ut direkt på plats och där saken är löst.</li>
-        </ul>
-        <p><strong>Måste anmälas — Allvarlig (6 kap. 10 § 2 st.):</strong></p>
-        <ul>
-            <li>Sådant som kan vara brott: hot, slag, stöld, utpressning eller sexuella trakasserier.</li>
-            <li>Allvarliga trakasserier kopplade till en diskrimineringsgrund.</li>
-            <li>Flera elever mot samma elev, en betydligt äldre elev mot en yngre, eller när eleven har särskilt svårt att skydda sig.</li>
-        </ul>
-        <p><strong>Måste anmälas — Upprepad (6 kap. 10 § 2 st.):</strong></p>
-        <ul>
-            <li>Samma sak händer igen (till exempel öknamn, knuffar eller elaka meddelanden).</li>
-            <li>Eleven utesluts återkommande ur gruppen, eller flera till synes mindre händelser upprepas.</li>
-        </ul>
-        <p><strong>Måste alltid anmälas — Personal mot elev (6 kap. 10 § 3 st.):</strong></p>
-        <ul>
-            <li>En elev anser sig utsatt för kränkande behandling, trakasserier eller sexuella trakasserier av någon i personalen — gäller alltid, även vid ett enstaka tillfälle.</li>
-        </ul>
-        <p><strong>Osäker?</strong> Rådgör med en kollega, elevhälsan eller rektorn innan du avgör.</p>
-    {% endcall %}</p>
-    <p><strong>Du måste anmäla (skollagen 6 kap. 10 § 2–3 st.):</strong></p>
-    <ul>
-        <li><strong>Allvarlig</strong> kränkande behandling, allvarliga trakasserier eller allvarliga sexuella trakasserier mot en elev.</li>
-        <li><strong>Upprepad</strong> kränkande behandling, upprepade trakasserier eller upprepade sexuella trakasserier (fler än ett tillfälle).</li>
-        <li>När någon i <strong>personalen</strong> anses ha kränkt eller trakasserat en elev — gäller alltid, även vid ett enstaka tillfälle.</li>
-    </ul>
-    <p><strong>Detta ska inte anmälas här:</strong></p>
-    <ul>
-        <li>Enklare, enstaka kränkningar eller konflikter mellan elever som du hanterar och löser direkt på plats (6 kap. 10 § 1 st.).</li>
-        <li>Olycksfall eller tillbud — registrera i stället under <a href="/lamna-in?val=olycka">Olycksfall</a>.</li>
-    </ul>
-</div>
 <p class="ledtext" id="anmal-rubrik">Berätta vad som har hänt. Det tar några minuter.</p>
 {% endif %}
 {% if fel and not falt %}<p class="fel" role="alert">{{ fel }}</p>{% endif %}
@@ -101,6 +60,48 @@ gäller, se över anmälan och skicka den.</p>
     </div>
     {% endif %}
     <div class="stegvis-steg" data-steg="vad"{{ extra }}>
+    {% if not olycka and not utkast %}
+    <div class="notis info anmal-regler" id="anmal-enklare-info" role="note">
+        <div class="anmal-regler-rubrik"><strong>Vad ska anmälas här?</strong>{% call hjalp_ikon("anmal-exempel-hjalp", "Exempel på vad som räknas som vad") %}
+            <p><strong>Begreppen i lagen (skollagen 6 kap. 10 §):</strong></p>
+            <ul>
+                <li><strong>Kränkande behandling:</strong> ett uppträdande som utan att vara diskriminering kränker en elevs värdighet (till exempel slag, knuffar, hot, elaka kommentarer eller utfrysning).</li>
+                <li><strong>Trakasserier och sexuella trakasserier:</strong> kränkande uppträdande som har samband med en diskrimineringsgrund (kön, könsöverskridande identitet eller uttryck, etnisk tillhörighet, religion eller annan trosuppfattning, funktionsnedsättning, sexuell läggning eller ålder) eller är av sexuell natur.</li>
+            </ul>
+            <p><strong>Ska inte anmälas här — enklare, enstaka händelser mellan elever:</strong></p>
+            <ul>
+                <li>En mindre meningsskiljaktighet, retsam jargong eller en enstaka knuff utan skada som du reder ut direkt på plats och där saken är löst.</li>
+            </ul>
+            <p><strong>Måste anmälas — Allvarlig (6 kap. 10 § 2 st.):</strong></p>
+            <ul>
+                <li>Sådant som kan vara brott: hot, slag, stöld, utpressning eller sexuella trakasserier.</li>
+                <li>Allvarliga trakasserier kopplade till en diskrimineringsgrund.</li>
+                <li>Flera elever mot samma elev, en betydligt äldre elev mot en yngre, eller när eleven har särskilt svårt att skydda sig.</li>
+            </ul>
+            <p><strong>Måste anmälas — Upprepad (6 kap. 10 § 2 st.):</strong></p>
+            <ul>
+                <li>Samma sak händer igen (till exempel öknamn, knuffar eller elaka meddelanden).</li>
+                <li>Eleven utesluts återkommande ur gruppen, eller flera till synes mindre händelser upprepas.</li>
+            </ul>
+            <p><strong>Måste alltid anmälas — Personal mot elev (6 kap. 10 § 3 st.):</strong></p>
+            <ul>
+                <li>En elev anser sig utsatt för kränkande behandling, trakasserier eller sexuella trakasserier av någon i personalen — gäller alltid, även vid ett enstaka tillfälle.</li>
+            </ul>
+            <p><strong>Osäker?</strong> Rådgör med en kollega, elevhälsan eller rektorn innan du avgör.</p>
+        {% endcall %}</div>
+        <p><strong>Du måste anmäla (skollagen 6 kap. 10 § 2–3 st.):</strong></p>
+        <ul>
+            <li><strong>Allvarlig</strong> kränkande behandling, allvarliga trakasserier eller allvarliga sexuella trakasserier mot en elev.</li>
+            <li><strong>Upprepad</strong> kränkande behandling, upprepade trakasserier eller upprepade sexuella trakasserier (fler än ett tillfälle).</li>
+            <li>När någon i <strong>personalen</strong> anses ha kränkt eller trakasserat en elev — gäller alltid, även vid ett enstaka tillfälle.</li>
+        </ul>
+        <p><strong>Detta ska inte anmälas här:</strong></p>
+        <ul>
+            <li>Enklare, enstaka kränkningar eller konflikter mellan elever som du hanterar och löser direkt på plats (6 kap. 10 § 1 st.).</li>
+            <li>Olycksfall eller tillbud — registrera i stället under <a href="/lamna-in?val=olycka">Olycksfall</a>.</li>
+        </ul>
+    </div>
+    {% endif %}
     <h2 class="stegvis-rubrik" tabindex="-1">Vad har hänt?</h2>
     <div class="form-row"><label for="anmal-vad">Berätta med egna ord *</label>
         <textarea id="anmal-vad" name="vad" rows="7" maxlength="8000" required aria-describedby="anmal-vad-hjalp{% if falt == 'vad' %} fel-vad{% endif %}"

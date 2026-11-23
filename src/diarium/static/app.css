@@ -4,11 +4,12 @@
   --primary:#1d4ed8; --on-primary:#fff; --accent:#0ea5e9; --border:#e5e7eb; --border-strong:#8a94a6;
   --danger:#b91c1c; --warn:#92400e; --ok:#166534; --idag:#c2410c; --nav-bg:#fff; --nav-text:#1f2937; --focus:#2563eb;
   --font:system-ui, sans-serif; --font-rubrik:var(--font); --radie:12px; --skugga:0 1px 2px rgba(0,0,0,.06);
-  --mellan:1rem; --max:1180px;
+  --mellan:1rem; --max:1260px;
 }
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 var(--font);
+/* Något större grundtypsnitt (18px vid 16px webbläsarstandard; % bevarar användarens zoom, WCAG 1.4.4, beslut av användaren 2026-11-23). */
+html { font-size: 112.5%; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 1rem/1.55 var(--font);
        -webkit-font-smoothing: antialiased; }
 a { color: var(--primary); text-underline-offset: .18em; }
 a:hover { text-decoration-thickness: 2px; }
@@ -563,7 +564,7 @@ section.nu h2 {
 }
 
 /* ===== Design 2026: luftigt och lugnt, med temats bild överst på sidan ===== */
-:root { --bild: none; --max: 1160px; }
+:root { --bild: none; --max: 1260px; }
 body { background: var(--bild) no-repeat right top / auto 400px, var(--bg); background-color: var(--bg); }
 @media (max-width: 720px) { body { background-size: auto 220px; } }
 
@@ -2571,7 +2572,8 @@ fieldset.anmal-lost { margin-top: .4rem; }
 
 /* Anmälan i två spår (eht_vanlig, användaren 2026-11-01; uppdaterad 2026-11-23 med lagstadgade grunder i 6 kap. 10 §). */
 .anmal-regler p { margin: 0 0 .35rem; }
-.anmal-regler p.anmal-regler-rubrik { margin-bottom: .45rem; }
+.anmal-regler-rubrik { display: flex; align-items: center; gap: .35rem; margin: 0 0 .45rem; }
+.anmal-regler-rubrik .hjalp-text { max-width: min(32rem, calc(100vw - 2rem)); }
 .anmal-regler ul { margin: 0 0 .5rem 1.25rem; padding: 0; }
 .anmal-regler ul:last-child { margin-bottom: 0; }
 .anmal-regler li { margin-bottom: .2rem; }
