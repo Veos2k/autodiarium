@@ -3347,10 +3347,58 @@ def register_ui_routes(app):
             "X-Robots-Tag": "noindex"})
 
     ROLL_HANDBOK = {"EHT": "eht", "HUVUDMAN": "huvudman"}
+    # Kuraterade beskrivningar, ikoner och ordning på /hjalp så besökaren ser direkt vad varje sida innehåller.
+    _HJALP_META = {
+        ("externa", "begara_handlingar"): (1, "begaran", "Hur du begär ut allmänna handlingar, svarstider, avgifter, sekretess och överklagande."),
+        ("externa", "vardnadshavare"): (2, "personer", "Vad offentlighetsprincipen betyder för dig och ditt barn, skyddade uppgifter och mejl till skolan."),
+        ("externa", "klagomal_och_synpunkter"): (3, "chatt", "Så lämnar du synpunkter eller klagomål till skolan eller huvudmannen, steg för steg."),
+        ("externa", "personuppgifter"): (4, "skold", "Hur vi behandlar personuppgifter i diariet, vårt lokala AI-stöd och dina rättigheter enligt GDPR."),
+        ("externa", "myndigheter"): (5, "skola", "Kontaktvägar för myndigheter och organisationer, tillsyn, delgivning och elevuppgifter."),
+        ("externa", "beskrivning_16e_utkast"): (6, "arkiv", "Vilka allmänna handlingar vi har, hur de hålls ordnade och vilka sekretessregler som gäller."),
+        ("handbok", "anstallda"): (1, "personer", "För all skolpersonal: allmänna handlingar, Personalingången, sekretess och meddelarfrihet."),
+        ("handbok", "admin"): (2, "inkorg", "För registrator och systemadmin: registrering, ärenden, begäranden, inställningar och drift."),
+        ("handbok", "beslutsfattare"): (3, "klubba", "För rektor och beslutsfattare: sekretessprövning, maskning, beslut och överklaganden."),
+        ("handbok", "eht"): (4, "skold", "För elevhälsoteamet: elevärenden, dokumentation, uppgifter och skyddad åtkomst."),
+        ("handbok", "huvudman"): (5, "stapel", "För huvudmannen (styrelsen): anmälningar, klagomål, uppföljning och statistik."),
+        ("handbok", "revisor"): (6, "oga", "För revisorn: läsåtkomst, granskning av loggkedjan och stickprov."),
+        ("handbok", "sakerhetskopia"): (7, "las", "Säkerhetskopiering, kryptering, provläsning och återställning av diariet."),
+        ("onboarding", "onboarding"): (1, "lista_bock", "Checklista för dag 1, övningsuppgifter, AI-modulen och kunskapsfrågor."),
+    }
+
+    def _hjalp_utdrag(md_text):
+        """Första korta brödtextraden ur en markdown-fil som reservbeskrivning."""
+        for rad in md_text.splitlines():
+            r = rad.strip()
+            if not r or r.startswith(("#", "-", "*", "|", ">")) or re.match(r"^[a-z_]+:\s", r):
+                continue
+            r = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", r)
+            r = re.sub(r"\{\{[^}]+\}\}", "…", r)
+            r = re.sub(r"[*_`]", "", r)
+            return (r[:135].rstrip() + "…") if len(r) > 138 else r
+        return ""
+
+    def _hjalp_items(mapp, mapp_path):
+        files = sorted(f for f in os.listdir(mapp_path) if f.endswith(".md"))
+        items = []
+        for f in files:
+            namn = f[:-3]
+            with open(os.path.join(mapp_path, f), "r", encoding="utf-8") as fh:
+                content = fh.read()
+            if re.match(r"[a-z_]+: ", content) and "\n---\n" in content:
+                content = content.split("\n---\n", 1)[1].lstrip()
+            heading = namn
+            for line in content.split("\n"):
+                if line.startswith("# "):
+                    heading = line[2:].strip()
+                    break
+            ordn, ik, beskr = _HJALP_META.get((mapp, namn), (99, "dokument", _hjalp_utdrag(content)))
+            items.append({"namn": namn, "heading": heading, "ikon": ik, "beskrivning": beskr, "_ordn": ordn})
+        items.sort(key=lambda x: (x["_ordn"], x["heading"].lower()))
+        return items
 
     @app.get("/hjalp")
     async def hjalp_index(request: Request):
-        # Publik sida: utan inloggning visas bara externa.
+        # Publik sida: utan inloggning visas bara externa + skolans kontaktuppgifter och öppna genvägar.
         import os
         from .katalog import CONTENT_DIR
         user = get_user(request)
@@ -3359,62 +3407,76 @@ def register_ui_routes(app):
         if user and user["roll"] in ROLL_HANDBOK:
             return Response(status_code=303, headers={"Location": f"/hjalp/handbok/{ROLL_HANDBOK[user['roll']]}"})
 
-        section_titlar = {
-            "handbok": "Handböcker",
-            "externa": "För allmänheten",
-            "dokument": "Dokumentmallar",
-            "onboarding": "Introduktion"
+        section_meta = {
+            "externa": ("För allmänheten", "Information för vårdnadshavare, medborgare, journalister och myndigheter."),
+            "handbok": ("Handböcker", "Arbetsstöd och rutiner per roll i diariet."),
+            "dokument": ("Dokumentmallar och styrdokument", "Styrelsens gällande styrdokument och mallar att fylla i."),
+            "onboarding": ("Introduktion", "Kom igång första dagen och gör den obligatoriska AI-genomgången."),
         }
-        
+
         sections = []
         for mapp in (["handbok", "externa", "dokument"] if inloggad else ["externa"]):
             mapp_path = os.path.join(CONTENT_DIR, mapp)
             if os.path.exists(mapp_path):
-                files = sorted(os.listdir(mapp_path))
-                files = [f for f in files if f.endswith('.md')]
-                file_items = []
-                for f in files:
-                    with open(os.path.join(mapp_path, f), 'r') as fh:
-                        content = fh.read()
-                    # Get first "# " heading
-                    heading = f
-                    for line in content.split('\n'):
-                        if line.startswith('# '):
-                            heading = line[2:].strip()
-                            break
-                    file_items.append({"namn": f[:-3], "heading": heading})
+                file_items = _hjalp_items(mapp, mapp_path)
+                titel, undertitel = section_meta[mapp]
                 if mapp == "dokument":
                     # Styrdokumenten (som styrelsen fastställer) och mallarna att fylla i, var för sig (användaren 2026-10-18).
                     from .styrdokument import MALL
                     styr = {m.split("/", 1)[1] for m in MALL.values() if m and m.startswith("dokument/")}
-                    sections.append({"mapp": mapp, "titel": section_titlar[mapp], "grupper": [
+                    sections.append({"mapp": mapp, "titel": titel, "undertitel": undertitel, "grupper": [
                         ("Styrdokument (fastställs av styrelsen)", [f for f in file_items if f["namn"] in styr]),
                         ("Mallar att fylla i", [f for f in file_items if f["namn"] not in styr])], "file_items": file_items})
                 else:
-                    sections.append({"mapp": mapp, "titel": section_titlar[mapp], "file_items": file_items})
-        
+                    sections.append({"mapp": mapp, "titel": titel, "undertitel": undertitel, "file_items": file_items})
+
         # Add onboarding
         onboarding_path = os.path.join(CONTENT_DIR, "onboarding.md")
         if inloggad and os.path.exists(onboarding_path):
-            with open(onboarding_path, 'r') as fh:
+            with open(onboarding_path, "r", encoding="utf-8") as fh:
                 content = fh.read()
             heading = "Introduktion"
-            for line in content.split('\n'):
-                if line.startswith('# '):
+            for line in content.split("\n"):
+                if line.startswith("# "):
                     heading = line[2:].strip()
                     break
-            sections.append({"mapp": "onboarding", "titel": "Introduktion", "file_items": [{"namn": "onboarding", "heading": heading}]})
-        
+            _, ik, beskr = _HJALP_META[("onboarding", "onboarding")]
+            titel, undertitel = section_meta["onboarding"]
+            sections.append({"mapp": "onboarding", "titel": titel, "undertitel": undertitel,
+                             "file_items": [{"namn": "onboarding", "heading": heading, "ikon": ik, "beskrivning": beskr}]})
+
         from .bladdra import portal_pa
+        from .service import mal_dagar, kammarratt
         _c = get_db()
         try:
             portal = portal_pa(_c)
+            s = {r["nyckel"]: r["varde"] for r in _c.execute("SELECT nyckel, varde FROM installning")}
+            mal = mal_dagar(_c)
+            domstol = kammarratt(_c)
         finally:
             _c.close()
+        dso_namn = (s.get("huvudman_dso_namn") or "").strip()
+        dso_epost = (s.get("huvudman_dso_epost") or "").strip()
+        dso = f"{dso_namn} ({dso_epost})" if dso_namn and dso_epost else (dso_namn or dso_epost)
+        kontakt = {
+            "skola": (s.get("huvudman_namn") or "").strip(),
+            "epost": (s.get("huvudman_epost") or "").strip(),
+            "telefon": (s.get("huvudman_telefon") or "").strip(),
+            "postadress": (s.get("huvudman_postadress") or "").strip(),
+            "besoksadress": (s.get("huvudman_besoksadress") or "").strip(),
+            "oppettider": (s.get("huvudman_oppettider") or "").strip(),
+            "dso": dso,
+            "avgift": avgift_text(s),
+            "mal_utan": mal_text(mal["utan"]),
+            "mal_med": mal_text(mal["med"]),
+            "kammarratt": domstol,
+        }
         html = render_template("hjalp.html", {
             "active": "hjalp", "portal": portal,
             "user": user,
-            "sections": sections
+            "visar_rubrik": False,
+            "sections": sections,
+            "kontakt": kontakt,
         })
         return Response(html, media_type="text/html")
 
@@ -4545,10 +4607,22 @@ def register_ui_routes(app):
         # Rubriken visas som sidans enda h1; ta bort den ur brödtexten.
         html_content = notis + fyll_uppgifter(render_markdown(re.sub(r"(?m)\A\s*# .*\n", "", md_content, count=1)))
 
+        mapp_etiketter = {
+            "externa": "För allmänheten",
+            "handbok": "Handbok",
+            "dokument": "Dokument",
+            "onboarding": "Introduktion",
+        }
+        relaterade = []
+        if mapp == "externa":
+            relaterade = [x for x in _hjalp_items("externa", os.path.join(CONTENT_DIR, "externa")) if x["namn"] != namn]
+
         html = render_template("hjalp_sida.html", {
             "active": "hjalp",
             "user": user,
             "heading": heading,
-            "content": html_content
+            "content": html_content,
+            "mapp_etikett": mapp_etiketter.get(mapp, ""),
+            "relaterade": relaterade,
         })
         return Response(html, media_type="text/html")

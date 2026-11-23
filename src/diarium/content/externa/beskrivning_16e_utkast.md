@@ -7,14 +7,14 @@ Utkast till beskrivning enligt 29 kap. 16 e § skollagen (2027–2028). Från 20
 Styrelsen leder verksamheten. Rektorer leder förskole- och skolenheterna. Den centrala administrationen sköter ekonomi, personal, IT och diarium.
 
 ## Vem kan lämna upplysningar om våra allmänna handlingar
-Registrator: {{kontakt_epost}}, {{kontakt_telefon}}. Besök: {{besoksadress}}.
+Registrator: {{kontakt_epost}}, {{kontakt_telefon}}. Postadress: {{postadress}}. Besök: {{besoksadress}}, vardagar {{oppettider}}.
 
 ## Vilka allmänna handlingar vi har och hur de är ordnade
-Allmänna handlingar som kommer in eller som vi upprättar registreras i diariet (Autodiarium). Varje handling får ett diarienummer, ett datum, avsändare eller mottagare och en kort beskrivning. Diariet visar om handlingen har kommit in eller upprättats. Handlingar som hör ihop samlas i ett ärende. Handlingarna är ordnade efter verksamhetens processer i informationshanteringsplanen, som också säger hur länge de bevaras:
+Allmänna handlingar som kommer in eller som vi upprättar registreras i vårt diarium. Varje handling får ett diarienummer, ett datum, avsändare eller mottagare och en kort, neutral beskrivning. Diariet visar om handlingen har kommit in eller upprättats. Handlingar som hör ihop — till exempel elevärenden, klagomål mot utbildningen eller begäranden om allmänna handlingar — samlas i ärenden. Handlingarna är ordnade efter verksamhetens processer i informationshanteringsplanen (se [Skolans styrdokument](/styrdokument)), som också anger hur länge de bevaras:
 
 {{handlingsbestand}}
 
-Handlingar som uppenbart är av ringa betydelse för verksamheten behöver inte hållas ordnade (29 kap. 16 e § andra stycket skollagen). Personalen lämnar in handlingar till diariet på {{lamna_in}}.
+Handlingar som uppenbart är av ringa betydelse för verksamheten behöver inte hållas ordnade (29 kap. 16 e § andra stycket skollagen). Personalen lämnar in handlingar till diariet via {{lamna_in}}.
 
 ## Sekretess som vi vanligen tillämpar
 - 23 kap. 1 § offentlighets- och sekretesslagen: förskolan: enskildas personliga förhållanden
@@ -33,7 +33,7 @@ Handlingar som uppenbart är av ringa betydelse för verksamheten behöver inte 
 - **Hemkommuner:** uppgifter om inskrivna barn och elever för beslut om bidrag, varje månad.
 - **Skolverket och Statistiska centralbyrån:** statistik om elever, personal och betyg, enligt deras insamlingsplan.
 - **Skatteverket:** arbetsgivardeklarationer, varje månad.
-- **Socialtjänsten:** anmälningar om oro för barn, när det behövs.
+- **Socialtjänsten:** anmälningar om oro för barn, när det behövs (29 kap. 13 § skollagen).
 - **Skolinspektionen:** uppgifter vid tillsyn och anmälningar, när det begärs.
 - Övriga: {{ovriga_utbyten}}
 

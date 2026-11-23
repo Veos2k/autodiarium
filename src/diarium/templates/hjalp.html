@@ -1,26 +1,130 @@
 {% extends "base.html" %}
+{% from "_ikoner.html" import ikon %}
+{% set vm = varumarke() %}
 
-{% block title %}Hjälp - Autodiarium{% endblock %}
+{% block title %}Hjälp - {{ vm.namn }}{% endblock %}
 {% block heading %}Hjälp{% endblock %}
 
 {% block content %}
-{% if user %}<p class="notis tur-start"><button type="button" class="sekundar" data-tur-start>Visa rundturen</button> Det viktigaste för din roll, en sak i taget.</p>{% endif %}
-{% if user %}<p class="notis"><a href="/sa-arbetar-vi">Så arbetar vi</a>: de tre flödena i diariet, steg för steg, med färgerna som används på alla sidor.</p>{% endif %}
-<p class="notis"><a href="/styrdokument">Styrdokument</a>: skolans planer, rutiner och beslut som gäller, med de underskrivna dokumenten, utan att logga in.</p>
-{% if portal %}<p class="notis"><a href="/oppet">Öppet diarium</a>: sök och bläddra bland skolans allmänna handlingar, utan att logga in.</p>{% endif %}
-<div class="sidor hjalp-sektioner">
-{% for bred in [false, true] %}{% for section in sections if (section.file_items | length > 8) == bred %}
-<section class="kort{% if section.file_items | length > 8 %} hjalp-bred{% endif %}" aria-labelledby="hs-{{ section.mapp }}">
-<h2 id="hs-{{ section.mapp }}">{{ section.titel }}</h2>
-{% for rubrik, lista in (section.grupper or [(None, section.file_items)]) %}
-{% if rubrik %}<h3>{{ rubrik }}</h3>{% endif %}
-<ul class="hjalp-lista">
-{% for item in lista %}
-<li><a href="/hjalp/{{ section.mapp }}/{{ item.namn }}">{{ item.heading }}</a></li>
-{% endfor %}
-</ul>
-{% endfor %}
+<section class="hjalp-hero" aria-labelledby="hjalp-rubrik">
+    <div class="hjalp-hero-inre">
+        <div class="hjalp-hero-text">
+            <span class="hjalp-bricka">{% if user %}Hjälp och handböcker{% else %}Information för allmänheten{% endif %}</span>
+            <h1 id="hjalp-rubrik">{% if user %}Hjälp och arbetsstöd{% else %}Allmänna handlingar, klagomål och integritet{% endif %}</h1>
+            {% if user %}
+            <p class="hjalp-ingress">Här hittar du handböcker för alla roller, rutiner, styrdokument, mallar och introduktionen till {{ vm.namn }}.</p>
+            {% else %}
+            <p class="hjalp-ingress">Så fungerar offentlighetsprincipen hos {% if kontakt.skola %}{{ kontakt.skola }}{% else %}{{ vm.namn }}{% endif %}: hur du begär ut allmänna handlingar, lämnar klagomål och hur vi skyddar barns och elevers uppgifter.</p>
+            {% endif %}
+        </div>
+        <div class="hjalp-hero-knappar">
+            {% if user %}
+            <button type="button" class="sekundar" data-tur-start>{{ ikon("spela") }}Visa rundturen</button>
+            <a class="knapp sekundar" href="/sa-arbetar-vi">{{ ikon("lista_bock") }}Så arbetar vi</a>
+            {% else %}
+            <a class="knapp" href="/hjalp/externa/begara_handlingar">{{ ikon("begaran") }}Begär ut handlingar</a>
+            <a class="knapp sekundar" href="/inlogg">{{ ikon("person") }}Logga in</a>
+            {% endif %}
+        </div>
+    </div>
 </section>
-{% endfor %}{% endfor %}
+
+<nav class="hjalp-genvag-grid" aria-label="Snabbvägar">
+    <a class="hjalp-genvag" href="/styrdokument">
+        <span class="hjalp-ikon-pill">{{ ikon("dokument") }}</span>
+        <span class="hjalp-genvag-text">
+            <strong>Skolans styrdokument</strong>
+            <small>Gällande planer, rutiner och styrelsebeslut med underskrivna dokument — utan inloggning.</small>
+        </span>
+        <span class="hjalp-pil" aria-hidden="true">›</span>
+    </a>
+    <a class="hjalp-genvag" href="/lamna-in">
+        <span class="hjalp-ikon-pill">{{ ikon("inkorg") }}</span>
+        <span class="hjalp-genvag-text">
+            <strong>Personalingång</strong>
+            <small>För skolans personal: anmäl elevhändelse, lämna in filer eller begär uppgifter utan konto.</small>
+        </span>
+        <span class="hjalp-pil" aria-hidden="true">›</span>
+    </a>
+    {% if portal %}
+    <a class="hjalp-genvag" href="/oppet">
+        <span class="hjalp-ikon-pill">{{ ikon("sok") }}</span>
+        <span class="hjalp-genvag-text">
+            <strong>Öppet diarium</strong>
+            <small>Sök och bläddra bland skolans allmänna handlingar utan inloggning.</small>
+        </span>
+        <span class="hjalp-pil" aria-hidden="true">›</span>
+    </a>
+    {% endif %}
+    <a class="hjalp-genvag" href="/wiki">
+        <span class="hjalp-ikon-pill">{{ ikon("lagbok") }}</span>
+        <span class="hjalp-genvag-text">
+            <strong>Lagwiki</strong>
+            <small>Offentlighetsprincipen, sekretess, GDPR och skollagen förklarade i klartext.</small>
+        </span>
+        <span class="hjalp-pil" aria-hidden="true">›</span>
+    </a>
+</nav>
+
+<div class="hjalp-sektioner-stack">
+{% for section in sections %}
+<section class="hjalp-sektion" aria-labelledby="hs-{{ section.mapp }}">
+    <header class="hjalp-sektion-huvud">
+        <h2 id="hs-{{ section.mapp }}">{{ section.titel }}</h2>
+        {% if section.undertitel %}<p class="hjalp-sektion-om">{{ section.undertitel }}</p>{% endif %}
+    </header>
+    {% if section.grupper %}
+    <div class="kort hjalp-dokument-kort">
+        {% for rubrik, lista in section.grupper %}
+        {% if rubrik %}<h3 class="hjalp-grupp-titel">{{ rubrik }}</h3>{% endif %}
+        <ul class="hjalp-lista hjalp-lista-kolumner">
+        {% for item in lista %}
+            <li><a href="/hjalp/{{ section.mapp }}/{{ item.namn }}">{{ ikon("dokument") }}<span>{{ item.heading }}</span></a></li>
+        {% endfor %}
+        </ul>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="hjalp-kort-grid">
+    {% for item in section.file_items %}
+        <a class="hjalp-kort" href="/hjalp/{{ section.mapp }}/{{ item.namn }}">
+            <span class="hjalp-ikon-pill">{{ ikon(item.ikon) }}</span>
+            <span class="hjalp-kort-body">
+                <strong>{{ item.heading }}</strong>
+                {% if item.beskrivning %}<span class="hjalp-kort-beskr">{{ item.beskrivning }}</span>{% endif %}
+            </span>
+            <span class="hjalp-pil" aria-hidden="true">›</span>
+        </a>
+    {% endfor %}
+    </div>
+    {% endif %}
+</section>
+{% endfor %}
 </div>
+
+<section class="kort hjalp-kontakt" aria-labelledby="hjalp-kontakt-rubrik">
+    <div class="hjalp-kontakt-spalt">
+        <h2 id="hjalp-kontakt-rubrik">{{ ikon("brev") }}Kontakta diariet och registrator</h2>
+        <p class="hjalp-kontakt-om">Hit vänder du dig för att begära ut allmänna handlingar, ställa frågor om diariet eller lämna klagomål till huvudmannen.</p>
+        <dl class="hjalp-kontakt-lista">
+            {% if kontakt.skola %}<div><dt>Huvudman</dt><dd>{{ kontakt.skola }}</dd></div>{% endif %}
+            {% if kontakt.epost %}<div><dt>E-post</dt><dd><a href="mailto:{{ kontakt.epost }}">{{ kontakt.epost }}</a></dd></div>{% endif %}
+            {% if kontakt.telefon %}<div><dt>Telefon</dt><dd>{{ kontakt.telefon }}</dd></div>{% endif %}
+            {% if kontakt.postadress %}<div><dt>Postadress</dt><dd>{{ kontakt.postadress }}</dd></div>{% endif %}
+            {% if kontakt.besoksadress %}<div><dt>Besöksadress</dt><dd>{{ kontakt.besoksadress }}</dd></div>{% endif %}
+            {% if kontakt.oppettider %}<div><dt>Öppettider</dt><dd>{{ kontakt.oppettider }}</dd></div>{% endif %}
+            {% if kontakt.dso %}<div><dt>Dataskyddsombud</dt><dd>{{ kontakt.dso }}</dd></div>{% endif %}
+        </dl>
+    </div>
+    <div class="hjalp-fakta-spalt">
+        <h3>{{ ikon("timglas") }}Snabbfakta om begäran</h3>
+        <ul class="hjalp-fakta-lista">
+            <li><strong>Svarstid (utan sekretess):</strong> {{ kontakt.mal_utan }}</li>
+            <li><strong>Svarstid (med sekretessprövning):</strong> {{ kontakt.mal_med }}</li>
+            <li><strong>Läsa på plats:</strong> Alltid gratis</li>
+            {% if kontakt.avgift %}<li><strong>Kopior och utskrifter:</strong> {{ kontakt.avgift }}</li>{% endif %}
+            <li><strong>Överklagande:</strong> {{ kontakt.kammarratt }} (inom 3 veckor)</li>
+        </ul>
+    </div>
+</section>
 {% endblock %}
