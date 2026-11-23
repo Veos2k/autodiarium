@@ -225,3 +225,7 @@ def test_alla_rapporteringsvagar_enhetlig_ux(env, mejl):
     s_fil = BeautifulSoup(client.get("/lamna-in?val=fil").text, "html.parser")
     assert s_fil.select_one("#li-rubrik").get_text(strip=True) == "Handling"
     assert "Något har hänt en elev" not in s_fil.select_one("#li-anmal").get_text()
+
+    css = open(os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "static", "app.css"), encoding="utf-8").read()
+    assert ".anmal-form { max-width: none; }" in css
+    assert ".li-form textarea, #tjanst-form textarea" in css

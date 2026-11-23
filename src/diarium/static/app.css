@@ -2084,9 +2084,11 @@ ol.eht-historik li + li { border-top: 1px solid var(--border); }
 ul.eht-personval { list-style: none; padding: 0; margin: .5rem 0 0; max-width: 40rem; }
 ul.eht-personval li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .35rem 0;
   border-bottom: 1px solid var(--border); }
-/* Anmälan utan konto (anmal.html) */
-.anmal-form { max-width: 46rem; }
-.anmal-form input[type=text], .anmal-form textarea { width: 100%; max-width: none; }
+/* Anmälan och övriga rapporteringsvägar (beslut av användaren 2026-11-23): formulären fyller hela kortets bredd så att
+   stegvisaren, inforutan, svarsfälten, valkorten och knappraden linjerar. Korta fält (datum/e-post) behåller sin maxbredd. */
+.anmal-form { max-width: none; }
+.anmal-form input[type=text], .anmal-form textarea,
+.li-form textarea, #tjanst-form textarea, #nytt-klagomal textarea { width: 100%; max-width: none; }
 fieldset.eht-flerval.anmal-typ { display: block; }
 .anmal-typ label { display: block; padding: .3rem 0; }
 .eht-oklara { margin: .75rem 0; }
