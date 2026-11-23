@@ -1,11 +1,31 @@
 {% extends "base.html" %}
 {% from "_tillbaka.html" import tillbaka_lank %}
-{% block title %}{{ heading }} - Autodiarium{% endblock %}
+{% from "_ikoner.html" import ikon %}
+{% set vm = varumarke() %}
+{% block title %}{{ heading }} - {{ vm.namn }}{% endblock %}
 {% block heading %}{{ heading }}{% endblock %}
 {# Elevhälsan och huvudmannen har bara sin egen handbok: tillbaka till startsidan, inte till /hjalp (S5c). #}
 {% block tillbaka %}{% if eht_anv %}{{ tillbaka_lank("/eht", "Till Elevärenden") }}{% elif huvudman_anv %}{{ tillbaka_lank("/huvudman", "Till Anmälningar och larm") }}{% elif not utan_tillbaka %}{% set tb = tillbaka("/hjalp", "Till hjälpen") %}{{ tillbaka_lank(tb[0], tb[1]) }}{% endif %}{% endblock %}
 {% block content %}
 <article class="kort prosa hjalp-innehall">
+{% if mapp_etikett %}<p class="hjalp-artikel-bricka">{{ mapp_etikett }}</p>{% endif %}
 {{ content | safe }}
 </article>
+{% if relaterade %}
+<section class="hjalp-relaterade" aria-labelledby="hjalp-las-mer">
+    <h2 id="hjalp-las-mer">Läs mer för allmänheten</h2>
+    <div class="hjalp-kort-grid hjalp-kort-grid-kompakt">
+    {% for item in relaterade %}
+        <a class="hjalp-kort" href="/hjalp/externa/{{ item.namn }}">
+            <span class="hjalp-ikon-pill">{{ ikon(item.ikon) }}</span>
+            <span class="hjalp-kort-body">
+                <strong>{{ item.heading }}</strong>
+                {% if item.beskrivning %}<span class="hjalp-kort-beskr">{{ item.beskrivning }}</span>{% endif %}
+            </span>
+            <span class="hjalp-pil" aria-hidden="true">›</span>
+        </a>
+    {% endfor %}
+    </div>
+</section>
+{% endif %}
 {% endblock %}

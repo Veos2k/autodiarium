@@ -3595,3 +3595,133 @@ body.inlogg-sida {
 @media (prefers-reduced-motion: reduce) {
   .inlogg-lank-kort, .inlogg-lank-pil, .inlogg-panel form.demo-inlogg button { transition: none; transform: none; }
 }
+
+/* ===== Lyft hjälpsida (/hjalp och /hjalp/*, 2026-11-23) ===== */
+.hjalp-hero {
+  border-radius: calc(var(--radie, 16px) + 4px);
+  padding: clamp(1.5rem, 3vw, 2.35rem);
+  margin: 0 0 1.35rem;
+  background: linear-gradient(145deg,
+    color-mix(in srgb, var(--primary) 11%, var(--surface)) 0%,
+    color-mix(in srgb, var(--accent, var(--primary)) 6%, var(--surface-2)) 100%);
+  border: 1px solid color-mix(in srgb, var(--primary) 22%, var(--border));
+  box-shadow: var(--skugga, 0 8px 24px rgba(0, 0, 0, .06));
+}
+.hjalp-hero-inre {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1.25rem 2rem;
+}
+.hjalp-hero-text { flex: 1 1 28rem; min-width: 0; }
+.hjalp-bricka, .hjalp-artikel-bricka {
+  display: inline-block; margin: 0 0 .6rem; padding: .2rem .65rem; border-radius: 999px;
+  font-size: .76rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+  background: color-mix(in srgb, var(--primary) 14%, var(--surface));
+  color: var(--primary);
+  border: 1px solid color-mix(in srgb, var(--primary) 24%, transparent);
+}
+.hjalp-hero h1 {
+  margin: 0 0 .5rem; font-family: var(--font-rubrik);
+  font-size: clamp(1.55rem, 2.5vw, 2.1rem); letter-spacing: -.025em; line-height: 1.15;
+}
+.hjalp-ingress { margin: 0; color: var(--muted); font-size: 1.02rem; line-height: 1.55; max-width: 62ch; }
+.hjalp-hero-knappar { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+.hjalp-hero-knappar .knapp, .hjalp-hero-knappar button {
+  display: inline-flex; align-items: center; gap: .45rem;
+}
+
+.hjalp-genvag-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: .85rem; margin: 0 0 1.85rem;
+}
+.hjalp-genvag, .hjalp-kort {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: start; gap: .85rem;
+  padding: 1rem 1.05rem;
+  border-radius: var(--radie, 14px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--skugga, none);
+  color: var(--text); text-decoration: none;
+  transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+}
+.hjalp-genvag:hover, .hjalp-genvag:focus-visible,
+.hjalp-kort:hover, .hjalp-kort:focus-visible {
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+  background: color-mix(in srgb, var(--primary) 3%, var(--surface));
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--primary) 12%, transparent);
+  transform: translateY(-2px);
+}
+.hjalp-ikon-pill {
+  width: 2.35rem; height: 2.35rem; border-radius: .7rem; flex: none;
+  display: grid; place-items: center;
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface-2));
+  color: var(--primary);
+}
+.hjalp-genvag-text, .hjalp-kort-body { display: grid; gap: .2rem; min-width: 0; }
+.hjalp-genvag-text strong, .hjalp-kort-body strong { font-size: 1rem; font-weight: 700; line-height: 1.25; color: var(--text); }
+.hjalp-genvag-text small, .hjalp-kort-beskr { font-size: .88rem; line-height: 1.45; color: var(--muted); }
+.hjalp-pil { font-size: 1.35rem; line-height: 1; color: var(--muted); align-self: center; transition: transform .15s ease, color .15s ease; }
+.hjalp-genvag:hover .hjalp-pil, .hjalp-kort:hover .hjalp-pil { color: var(--primary); transform: translateX(3px); }
+
+.hjalp-sektioner-stack { display: grid; gap: 2rem; margin: 0 0 2rem; }
+.hjalp-sektion-huvud { margin: 0 0 .9rem; }
+.hjalp-sektion-huvud h2 { margin: 0 0 .2rem; font-family: var(--font-rubrik); font-size: 1.35rem; letter-spacing: -.015em; }
+.hjalp-sektion-om { margin: 0; color: var(--muted); font-size: .95rem; }
+
+.hjalp-kort-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: .9rem;
+}
+.hjalp-kort-grid-kompakt { grid-template-columns: repeat(auto-fill, minmax(16.5rem, 1fr)); }
+
+.hjalp-dokument-kort { padding: 1.25rem 1.4rem; }
+.hjalp-grupp-titel { margin: 1.15rem 0 .5rem; font-size: 1rem; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+.hjalp-grupp-titel:first-child { margin-top: 0; }
+.hjalp-lista-kolumner { columns: 3 18rem; column-gap: 1.75rem; }
+.hjalp-lista-kolumner li { break-inside: avoid; border-top: none; border-bottom: 1px solid var(--border); padding: .45rem 0; }
+.hjalp-lista-kolumner a { display: inline-flex; align-items: center; gap: .45rem; text-decoration: none; font-weight: 500; }
+.hjalp-lista-kolumner a:hover, .hjalp-lista-kolumner a:focus-visible { text-decoration: underline; }
+.hjalp-lista-kolumner .ikon-svg { width: 1rem; height: 1rem; color: var(--primary); flex: none; }
+
+/* Kontakt- och snabbfaktakortet nederst på /hjalp */
+.hjalp-kontakt {
+  display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1.75rem 2.25rem;
+  padding: clamp(1.35rem, 3vw, 2rem);
+  background: var(--surface);
+}
+.hjalp-kontakt h2, .hjalp-kontakt h3 {
+  display: flex; align-items: center; gap: .5rem; margin: 0 0 .45rem;
+  font-family: var(--font-rubrik);
+}
+.hjalp-kontakt h2 { font-size: 1.25rem; }
+.hjalp-kontakt h3 { font-size: 1.1rem; }
+.hjalp-kontakt h2 .ikon-svg, .hjalp-kontakt h3 .ikon-svg { color: var(--primary); flex: none; }
+.hjalp-kontakt-om { margin: 0 0 1rem; color: var(--muted); font-size: .95rem; }
+.hjalp-kontakt-lista { display: grid; gap: .45rem; margin: 0; }
+.hjalp-kontakt-lista > div {
+  display: grid; grid-template-columns: 9.5rem 1fr; gap: .5rem; padding: .35rem 0;
+  border-top: 1px solid var(--border);
+}
+.hjalp-kontakt-lista > div:first-child { border-top: none; }
+.hjalp-kontakt-lista dt { font-weight: 600; color: var(--muted); font-size: .9rem; }
+.hjalp-kontakt-lista dd { margin: 0; font-size: .95rem; overflow-wrap: anywhere; }
+.hjalp-fakta-spalt {
+  padding: 1.1rem 1.25rem; border-radius: var(--radie, 12px);
+  background: var(--surface-2); border: 1px solid var(--border);
+  align-self: start;
+}
+.hjalp-fakta-lista { list-style: none; padding: 0; margin: .6rem 0 0; display: grid; gap: .5rem; font-size: .93rem; }
+.hjalp-fakta-lista li { padding-left: 1.1rem; position: relative; line-height: 1.45; }
+.hjalp-fakta-lista li::before {
+  content: ""; position: absolute; left: 0; top: .55rem; width: .45rem; height: .45rem;
+  border-radius: 50%; background: var(--primary);
+}
+
+/* Läs mer-sektionen under externa hjälpartiklar */
+.hjalp-relaterade { margin-top: 2rem; }
+.hjalp-relaterade h2 { margin: 0 0 .9rem; font-family: var(--font-rubrik); font-size: 1.2rem; }
+
+@media (max-width: 820px) {
+  .hjalp-kontakt { grid-template-columns: 1fr; }
+  .hjalp-kontakt-lista > div { grid-template-columns: 1fr; gap: .1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hjalp-genvag, .hjalp-kort, .hjalp-pil { transition: none; transform: none; }
+}

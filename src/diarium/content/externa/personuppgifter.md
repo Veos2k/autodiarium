@@ -1,30 +1,32 @@
 # Så behandlar vi personuppgifter i diariet
 
-Den här informationen lämnar vi enligt artikel 13 och 14 i dataskyddsförordningen. Den gäller personuppgifter i vårt diarium och i allmänna handlingar.
+Den här informationen lämnar vi enligt dataskyddsförordningen (GDPR). Den gäller personuppgifter som behandlas i vårt diarium, i ärenden och i allmänna handlingar.
 
 ## Personuppgiftsansvarig
 {{huvudman}}, organisationsnummer {{orgnr}}. Dataskyddsombud: {{kontaktperson_dso}}.
 
 ## Varför vi behandlar uppgifterna
-- Vi måste registrera eller hålla ordning på allmänna handlingar, lämna ut dem efter sekretessprövning och bevara dem. Det följer av offentlighets- och sekretesslagen, skollagen och från 2029 arkivlagen.
-- Rättslig grund: rättslig förpliktelse (artikel 6.1 c) och uppgift av allmänt intresse (artikel 6.1 e).
+- Vi måste registrera eller hålla ordning på allmänna handlingar, pröva och lämna ut dem efter sekretessprövning samt bevara dem. Det följer av offentlighets- och sekretesslagen, skollagen (bland annat 29 kap. 16 a–16 f §§ samt 6 kap. 10 § skollagen) och från 2029 arkivlagen.
+- Rättslig grund: rättslig förpliktelse (artikel 6.1 c GDPR) och uppgift av allmänt intresse (artikel 6.1 e GDPR).
 
-## Vilka uppgifter
-Namn och kontaktuppgifter för avsändare och mottagare, och de uppgifter som finns i handlingarna. Handlingar kan innehålla känsliga uppgifter, till exempel om hälsa. Sådana uppgifter behandlas bara när det behövs och skyddas av sekretess.
+## Vilka uppgifter som behandlas
+Namn och kontaktuppgifter för avsändare och mottagare, samt de uppgifter som finns i inkomna och upprättade handlingar, ärenden, klagomål och begäranden. Handlingar kan innehålla känsliga personuppgifter, till exempel om hälsa. Sådana uppgifter behandlas bara när det är nödvändigt, hålls åtkomstbegränsade och skyddas av sekretess.
 
-## AI-stöd
-Ett AI-stöd som körs på våra egna servrar läser inkomna handlingar och föreslår beskrivning och klassning. Det fattar inga beslut. En människa granskar alltid förslagen och fattar alla beslut. Uppgifterna lämnas inte till någon extern AI-tjänst.
+## AI-stöd på egna servrar
+Vi använder ett lokalt AI-stöd som körs enbart på våra egna servrar — aldrig hos någon extern AI-leverantör. AI-stödet kan föreslå beskrivningar, klassning, maskningar, vilka handlingar som hör till en begäran samt hjälpa till med avidentifiering av underlag till styrelsen. AI-stödet fattar aldrig några beslut och lämnar aldrig ut någonting. En behörig person granskar alltid förslagen och fattar alla beslut.
 
-## Vem får ta del av uppgifterna
-Behöriga anställda. Allmänheten kan begära ut allmänna handlingar, men bara efter sekretessprövning. Uppgifter kan lämnas till myndigheter när lagen kräver det. Våra IT-leverantörer behandlar uppgifter för vår räkning enligt avtal.
+## Vem som får ta del av uppgifterna
+- **Behörig personal:** Åtkomsten är rollstyrd. Elevärenden och elevhälsans uppgifter är avgränsade till behörig personal. När annan personal behöver en uppgift i tjänsten prövas behovet särskilt; handlingarna visas tidsbegränsat utan nedladdning och varje visning loggas.
+- **Allmänheten:** Kan begära ut allmänna handlingar, alltid först efter sekretessprövning och maskning.
+- **Myndigheter och biträden:** Uppgifter lämnas till myndigheter när lagen kräver det. Våra IT-leverantörer behandlar uppgifter för vår räkning enligt personuppgiftsbiträdesavtal.
 
-## Hur länge
-Allmänna handlingar bevaras enligt vår informationshanteringsplan. 2027–2028 bevaras de i minst sju år. Från 2029 bevaras eller gallras de enligt arkivmyndighetens beslut. Allmänna handlingar kan inte raderas på begäran när vi måste bevara dem enligt lag.
+## Hur länge uppgifterna sparas
+Allmänna handlingar bevaras enligt vår informationshanteringsplan (se [Skolans styrdokument](/styrdokument)). Under 2027–2028 bevaras handlingar i minst sju år. Från 2029 bevaras eller gallras de enligt arkivmyndighetens beslut. Allmänna handlingar kan inte raderas på begäran när vi är skyldiga att bevara dem enligt lag.
 
 ## Dina rättigheter
-Du har rätt att få veta vilka uppgifter vi har om dig (registerutdrag), att få felaktiga uppgifter rättade, och i vissa fall att få behandlingen begränsad eller att invända. Vi svarar inom en månad. För att lämna ut dina uppgifter behöver vi kontrollera din identitet.
+Du har rätt att få veta vilka personuppgifter vi behandlar om dig (registerutdrag), att få felaktiga uppgifter rättade och i vissa fall att begära begränsning av behandlingen eller att invända. När en handling har begränsad behandling spärras den från AI-stöd och utlämnande tills frågan är utredd. Vi svarar inom en månad och kontrollerar alltid din identitet innan vi lämnar ut personuppgifter.
 
-Du kan klaga hos Integritetsskyddsmyndigheten (IMY), www.imy.se.
+Om du tycker att vi behandlar dina personuppgifter felaktigt kan du lämna klagomål till Integritetsskyddsmyndigheten (IMY), [www.imy.se](https://www.imy.se).
 
 ## Frågor om personuppgifter
 Kontakta oss: {{kontakt_epost}}, {{kontakt_telefon}}, {{postadress}}. Besök: {{besoksadress}}, vardagar {{oppettider}}.
