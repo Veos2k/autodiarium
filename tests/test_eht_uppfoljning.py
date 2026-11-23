@@ -89,9 +89,9 @@ def test_uppfoljningen_med_lank_svar_och_forifyllt_steg(env, monkeypatch, mejl):
     assert client.get(lank).status_code == 404, "länken gäller bara en gång"
     c = sqlite3.connect(db)
     hid = c.execute("SELECT handling_id FROM anmal_komplettering").fetchone()[0]
-    # Ändrat medvetet (2026-11-02): riktningen heter INKOMMEN i hela diariet; INKOMMANDE var fel värde (klassa godtar det inte).
-    assert c.execute("SELECT riktning, beskrivning, arende_id FROM handling WHERE id = ?", (hid,)).fetchone() == (
-        "INKOMMEN", "Uppföljning från anmälaren", aid)
+    # Ändrat medvetet (beslut av användaren 2026-11-23): personalens uppföljning via Personalportalen är UPPRATTAD.
+    assert c.execute("SELECT riktning, beskrivning, arende_id, kanal FROM handling WHERE id = ?", (hid,)).fetchone() == (
+        "UPPRATTAD", "Uppföljning från anmälaren", aid, "PERSONALPORTAL")
     assert rader(db, "SELECT COUNT(*) FROM notis WHERE skal = 'eht_uppfoljning_svar'") >= 1
     # Steget Följ upp är förifyllt av koden med anmälarens svar.
     logga_in(client, "EHT")

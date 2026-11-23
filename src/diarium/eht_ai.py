@@ -615,13 +615,14 @@ async def sortera_anmalan(arende_id, llm=None, conn=None, igen=False, fraga=Fals
             if not fragor or fraga and eht_vanlig.ar_vanlig(conn, arende_id) and \
                     sum(k["skapad_av"] == "AI" for k in fragor) < eht_vanlig.FRAGA_RUNDOR:
                 eht_komplettera.skapa(conn, arende_id, saknas[:3], av="AI")
-        # Rektorn får notisen när lagen kräver det: allvarlig, upprepad eller av personal (användaren 2026-10-25).
-        from .service import handelse_arenden
-        for a_ in handelse_arenden(conn, arende_id) or [{"id": arende_id}]:
-            eht.folj_lagen(conn, a_["id"])
-        # En enstaka kränkning som anmälaren hanterar själv: nästa steg (eht_vanlig, användaren 2026-11-01).
-        from . import eht_vanlig
-        eht_vanlig.kontrollera(conn, arende_id)
+        # Rektorn får notisen när lagen kräver det, och en enstaka kränkning följs upp — bara för elevärenden
+        # (inte t.ex. OLYCKA som sorterats till diariet, beslut av användaren 2026-11-23).
+        from .service import ELEVARENDE_TYPER, handelse_arenden
+        if eht.ANMAL_ARENDETYP[nyckel] in ELEVARENDE_TYPER:
+            for a_ in handelse_arenden(conn, arende_id) or [{"id": arende_id}]:
+                eht.folj_lagen(conn, a_["id"])
+            from . import eht_vanlig
+            eht_vanlig.kontrollera(conn, arende_id)
         return True
     finally:
         if egen:

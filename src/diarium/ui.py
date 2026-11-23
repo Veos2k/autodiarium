@@ -37,7 +37,7 @@ KODER = {
     "AVSLAG": "Avslag",
 }
 
-KANAL_VAL = ("MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK", "EGEN", "DIGITAL", "USB")
+KANAL_VAL = ("MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK", "EGEN", "PERSONALPORTAL", "DIGITAL", "USB")
 
 MANADER = ("januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober",
            "november", "december")
@@ -57,7 +57,8 @@ FALT_NAMN = {"beskrivning": "Beskrivning", "avsandare": "Avsändare", "mottagare
 KODER.update({"RINGA_BETYDELSE": "Allmän, av ringa betydelse", "FORE_2027": "Från före 2027 (inte allmän)", "EXPEDIERAD": "Expedierad", "AVVISNING": "Avvisning av överklagande", "MEJL": "E-post",
               "TELEFON": "Telefon", "BESOK": "Besök", "BREV": "Brev", "SKANNER": "Skanner",
               "UPPLADDNING": "Uppladdning", "INTAKE": "Okänt sätt", "AUTO": "Via AI-stödet", "UPLOAD": "Uppladdning", "AVSLUTAD": "Avslutad", "ARENDE": "Ärende",
-              "EGEN": "Skolan skrev den själv", "DIGITAL": "Lärplattform eller chatt", "USB": "USB-minne", "WEBB": "Öppet diarium (webben)", "INLAMNING": "Lämna in (personalen)",
+              "EGEN": "Skolan skrev den själv", "DIGITAL": "Lärplattform eller chatt", "USB": "USB-minne",
+              "WEBB": "Öppet diarium (webben)", "PERSONALPORTAL": "Personalportal (webben)", "INLAMNING": "Lämna in (personalen)",
               "GOOGLE_DRIVE": "Google Drive", "GOOGLE_CHAT": "Google Chat", "INFOMENTOR": "InfoMentor",
               "NEXTCLOUD": "Nextcloud"})
 
@@ -1312,7 +1313,7 @@ def register_ui_routes(app):
             "koder": KODER, "sortlank": sortlank, "lank": lank, "snabb": snabb, "snabb_aktiv": snabb_aktiv, "filter_aktiva": filter_aktiva,
             "csv": "/sok.csv?" + urlencode([(k, v) for k, v in bas]),
             "utdrag": "/diarieutdrag.csv?" + urlencode([(k, v) for k, v in bas]),
-            "kanaler": ["INTAKE", "MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK", "EGEN", "DIGITAL", "USB"],
+            "kanaler": ["INTAKE", "MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK", "EGEN", "PERSONALPORTAL", "DIGITAL", "USB"],
             "sida_nu": sida_nu, "sidor": sidor, "visar": visar, "fler_url": fler_url,
             "max_visa": MAX_VISA, "auto_visa": AUTO_VISA, "per_sida": PER_SIDA,
             "csv_url": None if visa == "arenden" else "/sok.csv?" + urlencode([(k, v) for k, v in bas]),
@@ -2512,7 +2513,7 @@ def register_ui_routes(app):
             "sok_valda_taggar": {int(t) for t in sok["tagg"]}, "koder": KODER, "lagrum": LAGRUM_KAT,
             "processer": [{"kod": k, "namn": v["namn"]} for k, v in IHP_KAT.items()],
             "diarieutdrag": diarieutdrag,
-            "kanaler": ["INTAKE", "MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK", "EGEN", "DIGITAL", "USB"],
+            "kanaler": ["INTAKE", "MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK", "EGEN", "PERSONALPORTAL", "DIGITAL", "USB"],
         })
         return Response(html, media_type="text/html")
 

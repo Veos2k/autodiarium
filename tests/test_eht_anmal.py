@@ -109,10 +109,10 @@ def test_anmalan_utan_konto_blir_ett_elevarende(env, monkeypatch):
     assert "Har det upphört: Vet inte" in anm["original"] and anm["uppfoljning"] == UPPF_DAG
     assert anm["epost"] == "ola.idrott@skola.se" and anm["anmalare"] == "Ola Idrott", "namnet tar koden ur adressen"
     assert anm["sort_nyckel"] == "KRANKNING" and anm["plats"] == "Idrottshallen" and anm["sorterad"]["kontroll"]["gjord"]
-    h = c.execute("SELECT riktning, beskrivning, avsandare, kanal FROM handling WHERE arende_id = ?", (aid,)).fetchall()
-    # Ändrat medvetet (2026-11-02): riktningen heter INKOMMEN i hela diariet; INKOMMANDE var fel värde (klassa godtar det inte).
-    # Ändrat medvetet (användaren 2026-11-03): avsändaren är anmälaren, inte "Webbformuläret för anmälan".
-    assert h == [("INKOMMEN", "Anmälan om kränkande behandling", "Ola Idrott", "WEBB")]
+    h = c.execute("SELECT riktning, beskrivning, upprattad_av, avsandare, kanal FROM handling WHERE arende_id = ?", (aid,)).fetchall()
+    # Ändrat medvetet (beslut av användaren 2026-11-23): personalens anmälningar via Personalportalen är upprättade
+    # handlingar (2 kap. 10–11 §§ TF) med upprattad_av = anmälaren, ingen avsändare och kanal PERSONALPORTAL.
+    assert h == [("UPPRATTAD", "Anmälan om kränkande behandling", "Ola Idrott", None, "PERSONALPORTAL")]
     text = rader(db, "SELECT f.extraherad_text FROM fil f JOIN handling h ON h.id = f.handling_id WHERE h.arende_id = ?", (aid,))
     assert "omklädningsrummet vid idrottshallen" in " ".join((text or "").split()), "handlingen är anmälarens ord"
     deltagare = c.execute("SELECT namn, roll, enhet FROM arende_deltagare WHERE arende_id = ? ORDER BY id", (aid,)).fetchall()

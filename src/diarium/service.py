@@ -661,13 +661,18 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
     # Det som en människa redan har fyllt i (på Skapa, i en tjänsteanteckning eller i formuläret) skriver AI:n aldrig
     # över: det är fakta, eller ett val som någon har gjort. AI:n föreslår bara resten (beslut av användaren 2026-09-27).
     person = person_satta_falt(conn, handling_id)
-    # Det som kom in via webbformulären för anmälan (kanal WEBB: anmälan, komplettering, uppföljning) kom alltid in
-    # utifrån: AI-stödet gjorde två kompletteringar till upprättade (UX-genomgången 2026-11-02).
-    if "riktning" in person or (row["kanal"] == "WEBB" and row["riktning"] == "INKOMMEN"):
+    # Det som kom in via Personalportalen (kanal PERSONALPORTAL: anmälan, bilaga, komplettering, uppföljning) är
+    # upprättat av skolans personal i tjänst (2 kap. 10–11 §§ TF, beslut av användaren 2026-11-23).
+    # Historiska rader med kanal WEBB + INKOMMEN behåller sin riktning (UX-genomgången 2026-11-02).
+    if ("riktning" in person
+            or (row["kanal"] == "PERSONALPORTAL" and row["riktning"] == "UPPRATTAD")
+            or (row["kanal"] == "WEBB" and row["riktning"] == "INKOMMEN")):
         riktning = row["riktning"]
     avsandare, mottagare = utan_roll(avsandare), utan_roll(mottagare)
     if "avsandare" in person:
         avsandare = row["avsandare"]
+    elif riktning == "UPPRATTAD":
+        avsandare = None
     elif row["kanal"] == "WEBB" and row["riktning"] == "INKOMMEN" and row["avsandare"]:
         # Avsändaren av det som kom via webbformulären är anmälaren, som koden redan vet (användaren 2026-11-03).
         avsandare = row["avsandare"]
@@ -697,8 +702,8 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
     if "beskrivning" in json.loads(row["sekretess_falt"] or "[]"):
         sekretess_falt = sorted(set(sekretess_falt or []) | {"beskrivning"})
 
-    # R1: FORE_2027 check på datum eller lagrat inkom_at
-    inkom_at = row["inkom_at"] or datum
+    # R1: FORE_2027 check på datum eller lagrat inkom_at / upprattad_at
+    inkom_at = row["inkom_at"] or (row["upprattad_at"] if riktning == "UPPRATTAD" else None) or datum
     if inkom_at:
         try:
             dt = datetime.fromisoformat(inkom_at)
@@ -2082,8 +2087,8 @@ def plus_ar(dt, ar):
 
 ANDRA_FALT = ("beskrivning", "datum", "riktning", "avsandare", "mottagare", "upprattad_av", "allman_status",
               "process_kod", "handlingstyp", "sekretess_lagrum", "sekretess_falt", "kanal", "taggar")
-KANALER = ("INTAKE", "MEJL", "BREV", "SKANNER", "UPPLADDNING", "UPLOAD", "TELEFON", "BESOK", "EGEN", "DIGITAL", "USB", "WEBB",
-           "GOOGLE_DRIVE", "GOOGLE_CHAT", "INFOMENTOR", "NEXTCLOUD")
+KANALER = ("INTAKE", "MEJL", "BREV", "SKANNER", "UPPLADDNING", "UPLOAD", "TELEFON", "BESOK", "EGEN", "DIGITAL", "USB",
+           "WEBB", "PERSONALPORTAL", "INLAMNING", "GOOGLE_DRIVE", "GOOGLE_CHAT", "INFOMENTOR", "NEXTCLOUD")
 
 
 def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av=None, via=None, spara=True,
@@ -4659,8 +4664,9 @@ def eget_elevarende(conn, arende_id, aktor=("SYSTEM", None)):
         logg(conn, aktor[0], "UPDATE", "arende", ny, efter=json.dumps({"handelse_id": hid}),
              orsak="Ett eget elevärende för varje elev i händelsen (sekretess)", aktor_id=aktor[1])
         for (h_id,) in conn.execute(
-                "SELECT id FROM handling WHERE arende_id = ? AND riktning = 'INKOMMEN' AND makulerad_at IS NULL "
-                "AND gallrad_at IS NULL UNION SELECT handling_id FROM handling_lank WHERE arende_id = ?", (a["id"], a["id"])).fetchall():
+                "SELECT id FROM handling WHERE arende_id = ? AND (riktning = 'INKOMMEN' OR kanal = 'PERSONALPORTAL') "
+                "AND makulerad_at IS NULL AND gallrad_at IS NULL "
+                "UNION SELECT handling_id FROM handling_lank WHERE arende_id = ?", (a["id"], a["id"])).fetchall():
             conn.execute("INSERT OR IGNORE INTO handling_lank (handling_id, arende_id, lankad_at) VALUES (?, ?, ?)", (h_id, ny, nu))
             logg(conn, aktor[0], "CREATE", "handling_lank", h_id, efter=json.dumps({"arende_id": ny}),
                  orsak="Det som kom in gäller hela händelsen", aktor_id=aktor[1])

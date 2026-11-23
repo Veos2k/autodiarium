@@ -828,8 +828,10 @@ ANMAL_GRUPPER = (
         ("ELEVHALSA", "Annan oro för en elev", "ELEVHALSA", "Anmälan om oro för en elev"),
     )),
     ("Annat som har hänt", (
-        # Skadegörelse är inte elevhälsans (användaren 2026-10-24 kväll), och inte heller olyckor och klagomål
-        # (användaren 2026-11-03): de anmäls till registratorn som förut.
+        # Olycka eller tillbud som personal anmäler via /lamna-in?val=elev (beslut av användaren 2026-11-23):
+        # sorteras till diariets OLYCKA utan tvångsmässigt elevärendegolv (OSL 23:2 st.2).
+        ("OLYCKA", "Olycka eller tillbud som hänt en elev", "OLYCKA", "Anmälan om olycka eller tillbud"),
+        # Skadegörelse är inte elevhälsans (användaren 2026-10-24 kväll): anmäls till registratorn.
         ("OVRIGT", "Något annat (skriv själv vad det gäller)", "ELEVHALSA", "Anmälan till elevhälsan"),
     )),
 )
@@ -991,15 +993,17 @@ def anmal_filer(conn, store, aid, filer, v, nu=None):
     ids = [aid] + [a["id"] for a in handelse_arenden(conn, aid) if a["id"] != aid]
     ut = []
     for f in filer:
-        hid = ingest(conn, store, f["data"], f["filnamn"], f["mime"], aktor=("SYSTEM", None), kanal="WEBB")
-        # Inga namn i diariets rad: filnamnet kan ha elevens namn. Filen själv har ärendets sekretess.
+        hid = ingest(conn, store, f["data"], f["filnamn"], f["mime"], aktor=("SYSTEM", None), kanal="PERSONALPORTAL")
+        # Inga namn i diariets rad: filnamnet kan ha elevens namn. Upprättad av personal i tjänst (2 kap. 10–11 §§ TF,
+        # beslut av användaren 2026-11-23).
         besk = "Fil bifogad till en anmälan"
         with conn:
-            conn.execute("UPDATE handling SET riktning = 'INKOMMEN', inkom_at = ?, beskrivning = ?, avsandare = ?, "
-                         "datum_osaker = 0 WHERE id = ?", (nu.isoformat(timespec="seconds"), besk, anmalare_text(v), hid))
+            conn.execute("UPDATE handling SET riktning = 'UPPRATTAD', upprattad_at = ?, inkom_at = NULL, "
+                         "beskrivning = ?, avsandare = NULL, upprattad_av = ?, datum_osaker = 0 WHERE id = ?",
+                         (nu.isoformat(timespec="seconds"), besk, anmalare_text(v), hid))
             fts_uppdatera(conn, hid, besk)
-            logg(conn, "SYSTEM", "UPDATE", "handling", hid, efter=json.dumps({"riktning": "INKOMMEN", "beskrivning": besk},
-                 ensure_ascii=False), orsak="Fil bifogad till anmälan via webben", kanal="WEBB")
+            logg(conn, "SYSTEM", "UPDATE", "handling", hid, efter=json.dumps({"riktning": "UPPRATTAD", "beskrivning": besk},
+                 ensure_ascii=False), orsak="Fil bifogad till anmälan via Personalportalen", kanal="PERSONALPORTAL")
         handling_koppla(conn, hid, ids[0])
         arv_fran_arendet(conn, hid, ids[0])
         with conn:
@@ -1011,9 +1015,11 @@ def anmal_filer(conn, store, aid, filer, v, nu=None):
 
 
 def anmal_markdown(v, nu):
-    """Handlingen är bara det som kom in: anmälarens egna ord, ordagrant. AI-stödets sortering står i ärendet, inte här."""
+    """Handlingen är bara det som lämnades in: anmälarens egna ord, ordagrant. AI-stödets sortering står i ärendet, inte här."""
     rad = lambda e, x: f"**{e}:** {x}  \n" if x else ""  # noqa: E731
-    return (f"# Anmälan till elevhälsan\n\nKom in via webbformuläret {nu.strftime('%Y-%m-%d %H.%M')}.\n\n"
+    # För ANNAT (t.ex. olycka) används en neutral rubrik så att AI:ns sekretessbedömning inte leds fel av "elevhälsan".
+    titel = "Anmälan från personal" if v.get("allvar") == "ANNAT" else "Anmälan till elevhälsan"
+    return (f"# {titel}\n\nSkickades in via Personalportalen {nu.strftime('%Y-%m-%d %H.%M')}.\n\n"
             + rad("Anmäld av", (v.get("namn") or "Utan namn") + f" ({v['roll'].lower()})") + rad("E-post", v.get("epost"))
             + f"\n## Anmälarens egna ord\n\n{anmal_text(v)}\n")
 
@@ -1063,15 +1069,17 @@ def anmal_skapa(conn, store, v, nu=None, valda=()):
         personer = [{**p, "del": MED} if p["typ"] == "ELEV" and not p.get("del") else p for p in personer]
     klasser = _klasser(conn, personer)
     hid = ingest(conn, store, pdf_fran_markdown(anmal_markdown(v, nu)), f"anmalan_{nu.strftime('%Y-%m-%d')}.pdf",
-                 "application/pdf", aktor=("SYSTEM", None), kanal="WEBB")
+                 "application/pdf", aktor=("SYSTEM", None), kanal="PERSONALPORTAL")
     with conn:
-        # Inga elevnamn i diariets rader: de står i själva anmälan (PDF:en), som bara elevhälsan och rektorn ser.
-        # Avsändaren är anmälaren, som är personal i tjänst (användaren 2026-11-03; förut "Webbformuläret för anmälan").
-        conn.execute("UPDATE handling SET riktning = 'INKOMMEN', inkom_at = ?, beskrivning = ?, avsandare = ?, "
-                     "datum_osaker = 0 WHERE id = ?", (nu.isoformat(timespec="seconds"), rubrik, anmalare_text(v), hid))
+        # Inga elevnamn i diariets rader: de står i själva anmälan (PDF:en).
+        # Personal i tjänst som anmäler via Personalportalen upprättar en intern handling (2 kap. 10–11 §§ TF,
+        # beslut av användaren 2026-11-23): UPPRATTAD med upprattad_av = anmälaren, ingen avsändare.
+        conn.execute("UPDATE handling SET riktning = 'UPPRATTAD', upprattad_at = ?, inkom_at = NULL, "
+                     "beskrivning = ?, avsandare = NULL, upprattad_av = ?, datum_osaker = 0 WHERE id = ?",
+                     (nu.isoformat(timespec="seconds"), rubrik, anmalare_text(v), hid))
         fts_uppdatera(conn, hid, rubrik)
-        logg(conn, "SYSTEM", "UPDATE", "handling", hid, efter=json.dumps({"riktning": "INKOMMEN", "beskrivning": rubrik},
-             ensure_ascii=False), orsak="Anmälan via webben", kanal="WEBB")
+        logg(conn, "SYSTEM", "UPDATE", "handling", hid, efter=json.dumps({"riktning": "UPPRATTAD", "beskrivning": rubrik},
+             ensure_ascii=False), orsak="Anmälan via Personalportalen", kanal="PERSONALPORTAL")
     aid = arende_skapa(conn, rubrik + (", " + ", ".join(klasser) if 0 < len(klasser) <= 2 else ""), typ=ANMAL_ARENDETYP["OVRIGT"])
     handling_koppla(conn, hid, aid)
     ids = _lagg_deltagare(conn, aid, personer, oklara, ("SYSTEM", None), rubrik=rubrik)
@@ -1117,7 +1125,8 @@ def anmal_sortering_spara(conn, aid, nyckel, falt, kontroll, aktor=("AI", "AI"))
     """Spara AI-stödets sortering i alla ärenden i händelsen. Sorten blir ärendets typ och rubrik, men bara så länge
     ärendet inte har några uppgifter (ingen har börjat arbeta i det); annars är sorten bara ett förslag på sidan.
     falt: det som AI-stödet fyllde i enligt det första formuläret, och sammanfattning. Inga namn i loggen."""
-    from .service import handelse_arenden, _lagg_uppgiftsmall, stockholm_now, fts_uppdatera
+    from .service import (ELEVARENDE_LAGRUM, ELEVARENDE_TYPER, _lagg_uppgiftsmall, fts_uppdatera,
+                          handelse_arenden, person_satta_falt, stockholm_now)
     from .db import logg
     typ, rubrik = ANMAL_ARENDETYP[nyckel], ANMAL_RUBRIK[nyckel]
     sort = falt.pop("sort_text", "") if nyckel == "OVRIGT" else ANMAL_TYPER[nyckel]
@@ -1142,12 +1151,29 @@ def anmal_sortering_spara(conn, aid, nyckel, falt, kontroll, aktor=("AI", "AI"))
                  aktor_id=aktor[1])
             if a["tilldelad_id"]:  # någon har redan tagit ärendet: typens uppgifter kommer nu
                 _lagg_uppgiftsmall(conn, a["id"], typ, stockholm_now(), aktor, ansvarig=a["tilldelad_id"])
-            for (hid,) in conn.execute("SELECT id FROM handling WHERE arende_id = ? AND kanal = 'WEBB' AND riktning = 'INKOMMEN' "
-                                       "AND beskrivning = ?", (a["id"], ANMAL_RUBRIK["OVRIGT"])).fetchall():
+            for (hid,) in conn.execute("SELECT id FROM handling WHERE arende_id = ? AND kanal IN ('WEBB', 'PERSONALPORTAL') "
+                                       "AND riktning IN ('INKOMMEN', 'UPPRATTAD') AND beskrivning = ?",
+                                       (a["id"], ANMAL_RUBRIK["OVRIGT"])).fetchall():
                 conn.execute("UPDATE handling SET beskrivning = ? WHERE id = ?", (rubrik, hid))
                 fts_uppdatera(conn, hid, rubrik)
                 logg(conn, aktor[0], "UPDATE", "handling", hid, efter=json.dumps({"beskrivning": rubrik}, ensure_ascii=False),
                      orsak="AI-stödet sorterade anmälan", aktor_id=aktor[1])
+            # Blev ärendet inget elevärende (t.ex. OLYCKA, beslut av användaren 2026-11-23): ta bort det automatiska
+            # elevärendegolvet (OSL 23:2 st.2) om ingen människa satt sekretessen, så att innehållet styr sekretessen.
+            if typ not in ELEVARENDE_TYPER:
+                for hr in conn.execute("SELECT id, sekretess_lagrum FROM handling WHERE arende_id = ? AND gallrad_at IS NULL",
+                                       (a["id"],)).fetchall():
+                    if "sekretess_lagrum" in person_satta_falt(conn, hr["id"]):
+                        continue
+                    fore_lr = json.loads(hr["sekretess_lagrum"] or "[]")
+                    if fore_lr == [ELEVARENDE_LAGRUM]:
+                        conn.execute("UPDATE handling SET sekretess_lagrum = NULL, sekretess_ai_at = NULL WHERE id = ?", (hr["id"],))
+                        logg(conn, aktor[0], "UPDATE", "handling", hr["id"],
+                             fore=json.dumps({"sekretess_lagrum": fore_lr}), efter=json.dumps({"sekretess_lagrum": []}),
+                             orsak="Ärendet sorterades som olycka/tillbud, inte elevärende: sekretess prövas på innehållet",
+                             aktor_id=aktor[1])
+                conn.execute("UPDATE notis SET lest = 1 WHERE skal = 'eht_ny_anmalan' AND lank = ? AND lest = 0",
+                             (f"/eht/arenden/{a['id']}",))
 
 
 def elevarende_fran_larm(conn, handling_id):

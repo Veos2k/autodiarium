@@ -97,10 +97,12 @@ def test_filer_i_elevvagen_blir_handlingar_i_arendet(env, mejl):
     c = sqlite3.connect(db)
     c.row_factory = sqlite3.Row
     aid = c.execute("SELECT id FROM arende WHERE arende_nr = ?", (nr,)).fetchone()[0]
-    h = c.execute("SELECT id, beskrivning, riktning, avsandare FROM handling WHERE arende_id = ? AND beskrivning = "
+    h = c.execute("SELECT id, beskrivning, riktning, upprattad_av, avsandare, kanal FROM handling WHERE arende_id = ? AND beskrivning = "
                   "'Fil bifogad till en anmälan' ORDER BY id", (aid,)).fetchall()
-    anm = c.execute("SELECT avsandare FROM handling WHERE arende_id = ? AND beskrivning = 'Anmälan till elevhälsan'", (aid,)).fetchone()
-    assert len(h) == 2 and all(x["riktning"] == "INKOMMEN" and x["avsandare"] == anm[0] for x in h), "samma avsändare som anmälan"
+    anm = c.execute("SELECT upprattad_av FROM handling WHERE arende_id = ? AND beskrivning = 'Anmälan till elevhälsan'", (aid,)).fetchone()
+    # Ändrat medvetet (beslut av användaren 2026-11-23): personalens anmälan och bilagor är UPPRATTAD via PERSONALPORTAL.
+    assert len(h) == 2 and all(x["riktning"] == "UPPRATTAD" and x["upprattad_av"] == anm[0] and x["avsandare"] is None
+                               and x["kanal"] == "PERSONALPORTAL" for x in h), "samma upprättare som anmälan"
     assert c.execute("SELECT COUNT(*) FROM anmal_fil").fetchone()[0] == 0, "utkastets filer är borttagna"
     # Elevhälsan ser filen i ärendet; revisorn ser inte namnet i diariet, och den publika listan visar den inte.
     logga_in(client, "EHT")

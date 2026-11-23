@@ -217,10 +217,12 @@ def svara(conn, store, k, svar, ovrigt, nej, samtal=None):
             return []
     rubrik = "Komplettering av anmälan"
     hid = ingest(conn, store, pdf_fran_markdown("\n".join(md)), f"komplettering_{nu.strftime('%Y-%m-%d')}.pdf",
-                 "application/pdf", aktor=("SYSTEM", None), kanal="WEBB")
+                 "application/pdf", aktor=("SYSTEM", None), kanal="PERSONALPORTAL")
     with conn:
-        conn.execute("UPDATE handling SET riktning = 'INKOMMEN', inkom_at = ?, beskrivning = ?, avsandare = ?, "
-                     "datum_osaker = 0 WHERE id = ?", (nu.isoformat(timespec="seconds"), rubrik, _anmalaren(conn, ids[0]), hid))
+        # Personal i tjänst upprättar kompletteringen (2 kap. 10–11 §§ TF, beslut av användaren 2026-11-23).
+        conn.execute("UPDATE handling SET riktning = 'UPPRATTAD', upprattad_at = ?, inkom_at = NULL, "
+                     "beskrivning = ?, avsandare = NULL, upprattad_av = ?, datum_osaker = 0 WHERE id = ?",
+                     (nu.isoformat(timespec="seconds"), rubrik, _anmalaren(conn, ids[0]), hid))
         fts_uppdatera(conn, hid, rubrik)
         conn.execute("UPDATE anmal_komplettering SET handling_id = ? WHERE id = ?", (hid, k["id"]))
         logg(conn, "SYSTEM", "UPDATE", "anmal_komplettering", k["id"], efter=json.dumps({"status": "BESVARAD", "handling_id": hid}),
@@ -328,10 +330,12 @@ def _svara_uppfoljning(conn, store, k, svar, ovrigt, nu, ids):
           + (f"\n## Hur det är nu\n\n{ovrigt}\n" if ovrigt else ""))
     rubrik = "Uppföljning från anmälaren"
     hid = ingest(conn, store, pdf_fran_markdown(md), f"uppfoljning_{nu.strftime('%Y-%m-%d')}.pdf", "application/pdf",
-                 aktor=("SYSTEM", None), kanal="WEBB")
+                 aktor=("SYSTEM", None), kanal="PERSONALPORTAL")
     with conn:
-        conn.execute("UPDATE handling SET riktning = 'INKOMMEN', inkom_at = ?, beskrivning = ?, avsandare = ?, "
-                     "datum_osaker = 0 WHERE id = ?", (nu.isoformat(timespec="seconds"), rubrik, _anmalaren(conn, ids[0]), hid))
+        # Personal i tjänst upprättar uppföljningen (2 kap. 10–11 §§ TF, beslut av användaren 2026-11-23).
+        conn.execute("UPDATE handling SET riktning = 'UPPRATTAD', upprattad_at = ?, inkom_at = NULL, "
+                     "beskrivning = ?, avsandare = NULL, upprattad_av = ?, datum_osaker = 0 WHERE id = ?",
+                     (nu.isoformat(timespec="seconds"), rubrik, _anmalaren(conn, ids[0]), hid))
         fts_uppdatera(conn, hid, rubrik)
         conn.execute("UPDATE anmal_komplettering SET handling_id = ? WHERE id = ?", (hid, k["id"]))
         logg(conn, "SYSTEM", "UPDATE", "anmal_komplettering", k["id"], efter=json.dumps({"status": "BESVARAD", "handling_id": hid}),

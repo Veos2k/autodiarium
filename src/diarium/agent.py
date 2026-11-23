@@ -452,7 +452,10 @@ Fråga dig sedan: skulle personen eller en närstående ta skada eller lida men 
 Gå igenom hela texten, också bilagor. Lista varje kategori som finns i handlingen och som gäller en person som går
 att identifiera (ja eller kanske):
 - KRANKNING_DISCIPLIN_ELEVSTOD: kränkande behandling, trakasserier, mobbning, disciplinära åtgärder mot en elev,
-  särskilt stöd, extra anpassningar, åtgärdsprogram, en elevs svårigheter eller behov i skolan.
+  särskilt stöd, extra anpassningar, åtgärdsprogram, en elevs svårigheter eller behov i skolan. En vanlig olycka eller
+  ett tillbud (ramla på skolgården, stukning, skrubbsår) är INTE den här kategorin bara för att personalen skickade in
+  den via Personalportalen — pröva den i stället under HALSA (vid allvarlig skada/diagnos), FORSKOLEBARN_PERSONLIGT,
+  FRITIDSHEM_PERSONLIGT eller ELEVHALSA_SKOLSKOTERSKA_SKOLLAKARE.
 - SOCIALTJANST_ORO_FOR_BARN: socialtjänsten utreder ett barn, oro för att ett barn far illa, orosanmälan.
 - ELEVHALSA_KURATOR_PSYKOLOG_SPECIALPEDAGOG: kuratorns, skolpsykologens eller specialpedagogens insatser för en elev.
 - ELEVHALSA_SKOLSKOTERSKA_SKOLLAKARE: skolsköterskans eller skolläkarens journal eller insatser.
