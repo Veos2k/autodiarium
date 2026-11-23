@@ -34,10 +34,11 @@ def test_varumarke_standard_och_inloggningssidan(env, monkeypatch):
     assert soup.select_one("main.inlogg-scen .inlogg-ram .inlogg-profil") is not None
     assert soup.select_one("main.inlogg-scen .inlogg-ram .inlogg-panel") is not None
     assert soup.select_one(".inlogg-namn").get_text(strip=True) == "Autodiarium"
-    assert soup.select_one(".inlogg-lank-kort a[href='/lamna-in']") is not None
+    assert soup.select_one(".inlogg-lank-kort.inlogg-hero-kort a[href='/lamna-in']") is not None
     assert soup.select_one(".inlogg-lank-kort a[href='/styrdokument']") is not None
     assert soup.select_one(".inlogg-lank-kort a[href='/hjalp']") is not None
     assert len(soup.select(".demo-inlogg-grid form.demo-inlogg")) == 6
+    assert soup.select_one("#epost").get("autofocus") is None
 
 
 def test_sysadmin_laddar_upp_logga_och_namn_syns_over_allt(env):
