@@ -37,7 +37,7 @@
 </details>
 {% endmacro %}
 {% block content %}
-<section class="kort anmal-enkel lamna-in{% if lage == 'form' %} fas-ram fas-in{% elif lage == 'tack' %} fas-ram fas-skicka{% endif %}" aria-labelledby="li-rubrik">
+<section class="kort anmal-enkel lamna-in{% if lage in ('form', 'bekrafta') %} fas-ram fas-in{% elif lage == 'tack' %} fas-ram fas-skicka{% endif %}" aria-labelledby="li-rubrik">
 {% if lage == "val" %}
 {# Personalingång (beslut av användaren 2026-11-23): Registrera uppgifter (Kränkning, Olycksfall, Handling) och Hämta uppgifter. #}
 <section id="li-lamna" aria-labelledby="li-rubrik">
@@ -107,7 +107,10 @@ Byt e-postadress på sidan när du är klar.</p>
 <ul class="li-filer" id="li-filer">{% for f in filer %}<li>{{ f.filnamn }} <small>({{ kb(f.storlek) }})</small></li>{% endfor %}</ul>
 <p><strong>Vad det är:</strong> {{ filer[0].vad }}</p>
 <form method="post" action="/lamna-in/bekrafta/{{ token_url }}">
+<div class="knapprad stegvis-skicka">
+<button type="submit" class="sekundar anmal-avbryt" formaction="/lamna-in/avbryt/{{ token_url }}" formnovalidate>Avbryt</button>
 <button type="submit" id="li-bekrafta">Lämna in</button>
+</div>
 </form>
 <p class="hjalp">Skolan bedömer om {{ "filen" if filer|length == 1 else "filerna" }} ska sparas i diariet.
 Ska {{ "den" if filer|length == 1 else "de" }} inte sparas får du ett mejl med skälet.</p>

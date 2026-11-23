@@ -2329,7 +2329,7 @@ document.addEventListener('keydown', e => {
             const r = form.querySelector('[data-steg="' + namn + '"] .stegvis-rubrik');
             if (r) { r.focus({preventScroll: true}); }
             // Som all annan rullning: under menyraden (scroll-padding-top) och direkt för den som vill ha mindre rörelse.
-            const mal = rad || form, sp = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+            const mal = form.closest('section.kort') || rad || form, sp = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
             if (mal.getBoundingClientRect().top < sp) rulla(mal, 'start');
         }
     };

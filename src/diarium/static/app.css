@@ -2444,6 +2444,7 @@ meter.andel { width: 6rem; height: .7rem; vertical-align: middle; }
 /* Anmälan med AI först (2026-10-24): ett stort textfält, vem du är, resten frivilligt. */
 .anmal-fara { border-left: 4px solid var(--danger); }
 .anmal-enkel textarea { min-height: 11rem; font-size: 1.02rem; }
+#tjanst-form textarea { min-height: 6rem; }
 .anmal-efter { margin-top: 1rem; font-size: .9rem; }
 /* Ärendesidan: anmälarens egna ord och AI-stödets sortering. */
 .anmal-original { white-space: pre-wrap; margin: .3rem 0 1rem; padding: .75rem 1rem; border-left: 4px solid var(--border);
@@ -2561,7 +2562,7 @@ details.anmal-mer { margin: 0 0 1rem; }
 details.anmal-mer > summary { cursor: pointer; font-weight: 600; color: var(--primary); }
 details.anmal-mer[open] > summary { margin-bottom: .6rem; }
 fieldset.anmal-val { border: 0; padding: 0; margin: 0 0 .9rem; }
-fieldset.anmal-val > legend { font-weight: 600; margin-bottom: .4rem; }
+fieldset.anmal-val > legend { font-weight: 600; margin-bottom: .4rem; padding: 0; }
 details.anmal-mer textarea { min-height: 5rem; }
 
 /* Frågor till anmälaren (eht_komplettera, användaren 2026-10-26). */
@@ -2661,7 +2662,8 @@ details.anmal-tips-ruta > summary { cursor: pointer; color: var(--primary); font
   .stegvis-sammanfattning > div { grid-template-columns: minmax(0, 1fr) auto; }
   .stegvis-sammanfattning dd[data-sammanfatta] { grid-column: 1 / -1; grid-row: 2; }
   .stegvis-knappar, .stegvis-skicka { justify-content: stretch; }
-  .stegvis-knappar button, .stegvis-skicka button { flex: 1; }
+  .stegvis-knappar .anmal-avbryt, .stegvis-skicka .anmal-avbryt { margin-right: 0; }
+  .stegvis-knappar :is(button, a.knapp), .stegvis-skicka :is(button, a.knapp) { flex: 1 1 auto; justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) { .stegvis-pa .stegvis-steg.aktiv { animation: none; } }
 

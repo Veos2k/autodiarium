@@ -1907,8 +1907,10 @@ def register(app):
         return Response(html, media_type="text/html", status_code=status, headers=_UTAN_SPAR if utkast else {"X-Robots-Tag": "noindex"})
 
     def _anmal_klar(ctx, status=200, background=None):
+        from .api import kvitto
         html = render_template("anmal_klar.html", {"active": "anmal", "user": None, **ctx})
-        return Response(html, media_type="text/html", status_code=status, headers=_UTAN_SPAR, background=background)
+        return Response(html, media_type="text/html", status_code=status, headers={**_UTAN_SPAR, **kvitto(None)},
+                        background=background)
 
     ANMAL_SIDA[0] = _anmal_sida  # sidan Lämna in visar formuläret (inlamning_rutter, E1)
 

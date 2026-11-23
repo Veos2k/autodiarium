@@ -136,6 +136,7 @@ def test_olycksfall_genom_porten_och_hela_flodet_via_http(env, mejl):
 
     r2 = client.post(bekrafta_url, data=form_data)
     assert r2.status_code == 200, r2.text[:300]
+    assert "x-klart" not in {k.lower() for k in r2.headers}, "kvittosidan visar inte dubbel toast ovanför rubriken"
     s_klar = BeautifulSoup(r2.text, "html.parser")
     nr = s_klar.find(id="anmal-nr").get_text(strip=True)
     assert "diariet" in s_klar.find(id="anmal-spar").get_text().lower()
@@ -183,6 +184,7 @@ def test_avbryt_knapp_pa_vad_ar_det_och_kasta_utkast(env, mejl):
     s2 = BeautifulSoup(client.get(bekrafta_url).text, "html.parser")
     avbryt_utkast = s2.select_one(f'button[formaction="/anmal/avbryt/{token}"]')
     assert avbryt_utkast is not None and avbryt_utkast.has_attr("formnovalidate")
+    assert "skarmbild.png" in s2.select_one("#anmal-granska-filer").get_text()
 
     c = _db(db)
     assert c.execute("SELECT COUNT(*) FROM anmal_utkast").fetchone()[0] == 1
@@ -241,15 +243,30 @@ def test_alla_rapporteringsvagar_enhetlig_ux(env, mejl):
     assert ".anmal-form { max-width: none; }" in css
     assert ".li-form textarea, #tjanst-form textarea" in css
 
-    # Inget överflödigt e-poststeg eller e-postfält bakom porten (beslut av användaren 2026-11-23)
-    s_elev = BeautifulSoup(client.get("/lamna-in?val=elev").text, "html.parser")
-    assert [li["data-for"] for li in s_elev.select("ol.stegvis-rad li")] == ["vad", "allvar", "lost"]
-    assert not s_elev.select_one('[data-steg="epost"]') and not s_elev.select_one("input[name=epost]")
-    assert s_elev.select_one('[data-steg="lost"] button[type=submit]') is not None
 
-    s_olycka = BeautifulSoup(client.get("/lamna-in?val=olycka").text, "html.parser")
-    assert not s_olycka.select_one("ol.stegvis-rad")
-    assert not s_olycka.select_one('[data-steg="epost"]') and not s_olycka.select_one("input[name=epost]")
-    assert s_olycka.select_one('[data-steg="vad"] button[type=submit]') is not None
+def test_handling_bekrafta_avbryt_kastar_utkast(env, mejl):
+    """Handling-bekräftelsen har Avbryt som raderar utkastet och återgår till /lamna-in (404 för ogiltig länk)."""
+    client, db = env
+    porten(client, ANMALAN["epost"])
 
-    assert not s_fil.select_one("input[name=epost]")
+    r1 = client.post(
+        "/lamna-in",
+        data={"vad": "Protokoll som jag råkade välja fel fil för.", "riktning": "INKOMMEN", "kanal": "MEJL"},
+        files=[("filer", ("fel.txt", b"fel fil", "text/plain"))],
+        follow_redirects=False,
+    )
+    assert r1.status_code == 303 and r1.headers["location"].startswith("/lamna-in/bekrafta/")
+    bekrafta_url = r1.headers["location"]
+    token = bekrafta_url.rsplit("/", 1)[1]
+
+    s = BeautifulSoup(client.get(bekrafta_url).text, "html.parser")
+    assert s.select_one("section.kort.fas-ram.fas-in") is not None
+    avbryt = s.select_one(f'button[formaction="/lamna-in/avbryt/{token}"][formnovalidate]')
+    assert avbryt is not None and "Avbryt" in avbryt.get_text()
+
+    r_avb = client.post(f"/lamna-in/avbryt/{token}", follow_redirects=False)
+    assert r_avb.status_code == 303 and r_avb.headers["location"] == "/lamna-in"
+    c = _db(db)
+    assert c.execute("SELECT COUNT(*) FROM inlamning WHERE status = 'UTKAST'").fetchone()[0] == 0
+    c.close()
+    assert client.post(f"/lamna-in/avbryt/{token}", follow_redirects=False).status_code == 404

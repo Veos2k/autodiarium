@@ -281,6 +281,18 @@ def registrera_rutter(app):
         finally:
             conn.close()
 
+    @app.post("/lamna-in/avbryt/{token}")
+    async def lamna_in_avbryt(request: Request, token: str):
+        """Personen avbröt filinlämningen i bekräftelsesteget: utkastet raderas och personen återgår till /lamna-in."""
+        conn = get_db()
+        try:
+            ids = li.kasta(conn, token) if li.pa(conn) else []
+            if not ids:
+                return _sida(conn, "ogiltig", status=404)
+        finally:
+            conn.close()
+        return Response(status_code=303, headers={"Location": "/lamna-in", **_UTAN_SPAR, **kvitto(None)})
+
     def _samtal_sida(conn, s, kod, fel=None, status=200):
         from . import samtal
         html = render_template("samtal.html", {"active": None, "user": None, "rubrik": "Samtal om det du lämnade in",

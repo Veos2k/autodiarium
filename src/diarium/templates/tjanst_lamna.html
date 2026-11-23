@@ -30,7 +30,7 @@
 {% else %}
 <p class="notis" id="tjanst-mina-inga">Du har inte bett om något än.</p>
 {% endfor %}
-<p><a class="knapp sekundar" href="/lamna-in?val=tjanst">Be om fler uppgifter</a> <a href="/lamna-in">Tillbaka till Personalingång</a></p>
+<p class="knapprad"><a class="knapp sekundar" href="/lamna-in?val=tjanst">Be om fler uppgifter</a></p>
 </section>
 {% else %}
 <section class="kort fas-ram fas-in anmal-enkel" aria-labelledby="tjanst-rubrik">
@@ -40,18 +40,18 @@
 <p>Uppgifter du får visas här i {{ dagar }} dagar och laddas inte ner. Begär du som privatperson? <a id="tjanst-privat" href="/oppet/begar">Begär allmänna handlingar</a>.</p>
 </div>
 <form id="tjanst-form" method="post" action="/lamna-in/tjanst" novalidate>
-    <div class="form-row"><label for="tjanst-vad">Vad behöver du?</label>
-    <textarea id="tjanst-vad" name="vad" rows="3" maxlength="{{ max_text }}" required aria-describedby="tjanst-vad-hjalp">{{ v.vad or "" }}</textarea>
-    <p class="hjalp" id="tjanst-vad-hjalp">Skriv så lite som möjligt om eleven. Ett ärendenummer räcker ofta.</p>{{ fel_vid("vad") }}</div>
-    <div class="form-row"><label for="tjanst-nr">Ärendenummer, om du vet det</label>
+    <div class="form-row"><label for="tjanst-vad">Vad behöver du? *</label>
+    <small class="hjalp" id="tjanst-vad-hjalp">Skriv så lite som möjligt om eleven. Ett ärendenummer räcker ofta.</small>
+    <textarea id="tjanst-vad" name="vad" rows="3" maxlength="{{ max_text }}" required aria-describedby="tjanst-vad-hjalp">{{ v.vad or "" }}</textarea>{{ fel_vid("vad") }}</div>
+    <div class="form-row"><label for="tjanst-nr">Ärendenummer (frivilligt)</label>
     <input id="tjanst-nr" name="arende_nr" inputmode="text" placeholder="2027-0003" value="{{ v.arende_nr or '' }}">{{ fel_vid("arende_nr") }}</div>
-    <div class="form-row"><label for="tjanst-uppdrag">Ditt uppdrag</label>
+    <div class="form-row"><label for="tjanst-uppdrag">Ditt uppdrag *</label>
     <select id="tjanst-uppdrag" name="uppdrag" required>
         <option value="">Välj</option>
         {% for k, t in uppdrag.items() %}<option value="{{ k }}"{% if v.uppdrag == k %} selected{% endif %}>{{ t }}</option>{% endfor %}
     </select>{{ fel_vid("uppdrag") }}</div>
-    <div class="form-row"><label for="tjanst-varfor">Vad ska du använda uppgifterna till?</label>
-    <textarea id="tjanst-varfor" name="varfor" rows="2" maxlength="{{ max_text }}" required>{{ v.varfor or "" }}</textarea>{{ fel_vid("varfor") }}</div>
+    <div class="form-row"><label for="tjanst-varfor">Vad ska du använda uppgifterna till? *</label>
+    <textarea id="tjanst-varfor" name="varfor" rows="3" maxlength="{{ max_text }}" required>{{ v.varfor or "" }}</textarea>{{ fel_vid("varfor") }}</div>
     <div class="visually-hidden" aria-hidden="true"><label for="tjanst-webb">Lämna tomt</label><input id="tjanst-webb" name="webbplats" tabindex="-1" autocomplete="off"></div>
     <div class="knapprad stegvis-skicka"><a class="knapp sekundar anmal-avbryt" href="/lamna-in">Avbryt</a>
     <a class="knapp sekundar" href="/lamna-in/mina">Dina begäranden</a>

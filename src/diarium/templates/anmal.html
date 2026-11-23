@@ -182,6 +182,9 @@ gäller, se över anmälan och skicka den.</p>
     <h2 class="stegvis-rubrik" tabindex="-1">Stämmer det?</h2>
     <dl class="stegvis-sammanfattning" data-bara-js hidden>
         <div><dt>Vad som hände</dt><dd data-sammanfatta="vad"></dd><dd><button type="button" class="lankknapp" data-ga-till="vad">Ändra</button></dd></div>
+        {% if filer %}
+        <div><dt>Bifogade filer</dt><dd id="anmal-granska-filer">{% for f in filer %}{{ f.filnamn }}{% if not loop.last %}, {% endif %}{% endfor %}</dd><dd></dd></div>
+        {% endif %}
         <div><dt>Vilka</dt><dd data-sammanfatta="personer"></dd><dd><button type="button" class="lankknapp" data-ga-till="personer">Ändra</button></dd></div>
         {% if not olycka %}
         <div><dt>Vad det är</dt><dd data-sammanfatta="allvar"></dd><dd><button type="button" class="lankknapp" data-ga-till="allvar">Ändra</button></dd></div>

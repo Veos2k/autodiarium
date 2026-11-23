@@ -159,6 +159,21 @@ def bekrafta(conn, token):
     return ids
 
 
+def kasta(conn, token):
+    """Personen klickade Avbryt före bekräftelse: utkastets rader och temporära fildata raderas direkt."""
+    rader = hitta(conn, token)
+    if not rader:
+        return []
+    ids = [r["id"] for r in rader]
+    with conn:
+        n = conn.execute(f"DELETE FROM inlamning WHERE status = 'UTKAST' AND id IN ({','.join('?' * len(ids))})", ids).rowcount
+        if not n:
+            return []
+        for i in ids:
+            logg(conn, "SYSTEM", "DELETE", "inlamning", i, kanal="WEBB", orsak="Inlämningen avbröts av användaren")
+    return ids
+
+
 def _filtext(rad):
     from .intake import filtext
     try:
