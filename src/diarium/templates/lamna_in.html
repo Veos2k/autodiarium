@@ -116,11 +116,15 @@ Byt e-postadress på sidan när du är klar.</p>
 Ska {{ "den" if filer|length == 1 else "de" }} inte sparas får du ett mejl med skälet.</p>
 {% elif lage == "tack" %}
 <h2 id="li-rubrik">Vad händer nu?</h2>
+<div class="notis klar" id="li-bekraftelse" role="status" data-vidare-till="/lamna-in" data-vidare-sek="5">
+<p><strong>{{ "Filen har lämnats in." if antal == 1 else "Filerna har lämnats in." }}</strong></p>
 <p id="li-tack">Registratorn ser till att det som ska sparas kommer in i diariet. Behöver skolan veta mer får du ett
 mejl med en länk. Sparas {{ "filen" if antal == 1 else "en fil" }} inte får du ett mejl med skälet.</p>
+</div>
 <p id="li-kvitto">{% if mejlat %}Ett kvitto är skickat till din e-post.{% else %}Kvittot kunde inte mejlas, men {{ "filen" if antal == 1 else "filerna" }} har kommit in.{% endif %}</p>
 <p>Nu kan du ta bort {{ "filen" if antal == 1 else "filerna" }} hos dig, om du inte behöver {{ "den" if antal == 1 else "dem" }} i ditt arbete.</p>
-<p class="knapprad"><a class="knapp sekundar" href="/lamna-in">{{ ikon("tillbaka") }} Tillbaka till Personalingång</a></p>
+<p class="hjalp vidare-info" data-bara-js hidden>Du skickas tillbaka till Personalingång om <span data-vidare-raknare>5</span> sekunder. <button type="button" class="lankknapp" data-vidare-stopp>Stanna kvar</button></p>
+<p class="knapprad"><a class="knapp" href="/lamna-in">{{ ikon("tillbaka") }} Tillbaka till Personalingång</a></p>
 {% else %}
 {% if byt %}<p class="anmal-byt"><a href="/lamna-in" id="anmal-byt">{{ ikon("tillbaka") }} Tillbaka till Personalingång</a></p>{% endif %}
 <h2 id="li-rubrik"><span class="del-ikon">{{ ikon("ladda_upp") }}</span>Handling</h2>

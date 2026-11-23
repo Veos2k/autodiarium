@@ -2333,10 +2333,20 @@ document.addEventListener('keydown', e => {
             if (mal.getBoundingClientRect().top < sp) rulla(mal, 'start');
         }
     };
-    // Stegets obligatoriska fält som syns; det första som saknas visar webbläsarens egen ruta.
+    // Stegets obligatoriska fält som syns; det första som saknas eller är för kort visar webbläsarens egen ruta direkt.
+    form.addEventListener('input', e => { if (e.target && e.target.setCustomValidity) e.target.setCustomValidity(''); });
     const giltigt = namn => {
         for (const el of form.querySelectorAll('[data-steg="' + namn + '"] [required]')) {
             if (el.disabled || (el.type !== 'radio' && !el.offsetParent)) continue;
+            if (el.setCustomValidity) {
+                el.setCustomValidity('');
+                if (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !['radio', 'checkbox', 'date', 'file'].includes(el.type))) {
+                    const txt = el.value.trim();
+                    const min = parseInt(el.getAttribute('minlength') || '0', 10);
+                    if (!txt) el.setCustomValidity('Berätta vad som har hänt.');
+                    else if (min > 0 && txt.length < min) el.setCustomValidity('Skriv minst ' + min + ' tecken om vad som har hänt.');
+                }
+            }
             if (!el.checkValidity()) { el.reportValidity(); return false; }
         }
         return true;
@@ -2352,18 +2362,43 @@ document.addEventListener('keydown', e => {
         if (e.submitter && e.submitter.hasAttribute('formnovalidate')) return;
         if (nu && !giltigt(nu)) e.preventDefault();
     });
-    form.addEventListener('submit', e => {
-        if (e.submitter && e.submitter.hasAttribute('formnovalidate')) return;
-        if (nu && !giltigt(nu)) e.preventDefault();
-    });
-    // Enter i ett enradsfält går vidare i stället för att skicka formuläret för tidigt.
+    // Enter i ett sökfält eller enradsfält ska inte skicka formuläret för tidigt.
     form.addEventListener('keydown', e => {
-        if (e.key !== 'Enter' || komponerar(e) || e.target.tagName !== 'INPUT' || ['search', 'email'].includes(e.target.type)) return;
+        if (e.key !== 'Enter' || komponerar(e) || e.target.tagName !== 'INPUT') return;
+        if (e.target.type === 'search') { e.preventDefault(); return; }
+        if (e.target.type === 'email') return;
         if (e.target.closest('[data-steg]') && nu !== huvud[huvud.length - 1]) { e.preventDefault(); form.querySelector('.aktiv [data-steg-fram], .aktiv [data-ga-till]')?.click(); }
     });
     // Fel från servern: börja i steget med felet.
     const fel = form.querySelector('[aria-invalid=true], .fel');
     visa(fel ? fel.closest('[data-steg]').dataset.steg : huvud[0], !!fel);
+})();
+
+// Bekräftelseruta som skickar användaren vidare till startsidan efter några sekunder (beslut av användaren 2026-11-23).
+(() => {
+    const el = document.querySelector('[data-vidare-till]');
+    if (!el) return;
+    const till = el.dataset.vidareTill;
+    let kvar = Math.max(1, parseInt(el.dataset.vidareSek || '5', 10));
+    const sektion = el.closest('section') || document;
+    sektion.querySelectorAll('[data-bara-js]').forEach(n => { n.hidden = false; });
+    const raknare = sektion.querySelector('[data-vidare-raknare]');
+    const info = sektion.querySelector('.vidare-info');
+    const stopp = sektion.querySelector('[data-vidare-stopp]');
+    if (raknare) raknare.textContent = String(kvar);
+    let timer = setInterval(() => {
+        kvar -= 1;
+        if (raknare && kvar >= 0) raknare.textContent = String(kvar);
+        if (kvar <= 0) {
+            clearInterval(timer);
+            timer = null;
+            location.assign(till);
+        }
+    }, 1000);
+    if (stopp) stopp.addEventListener('click', () => {
+        if (timer) { clearInterval(timer); timer = null; }
+        if (info) info.textContent = 'Du stannar kvar på sidan.';
+    });
 })();
 
 // Bläddra per klass: den valda klassen är markerad (aria-pressed).

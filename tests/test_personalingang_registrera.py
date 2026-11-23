@@ -270,3 +270,56 @@ def test_handling_bekrafta_avbryt_kastar_utkast(env, mejl):
     assert c.execute("SELECT COUNT(*) FROM inlamning WHERE status = 'UTKAST'").fetchone()[0] == 0
     c.close()
     assert client.post(f"/lamna-in/avbryt/{token}", follow_redirects=False).status_code == 404
+
+
+def test_krankning_minlength_och_gron_bekraftelse_med_atergang(env, mejl):
+    """Steg 1 har minlength=10, separat fel för för kort text, säkert Avbryt-formulär och grön bekräftelseruta med återgång till /lamna-in (beslut av användaren 2026-11-23)."""
+    client, db = env
+    porten(client, ANMALAN["epost"])
+
+    s = BeautifulSoup(client.get("/lamna-in?val=elev").text, "html.parser")
+    ta = s.select_one("textarea#anmal-vad")
+    assert ta is not None and ta.get("minlength") == "10"
+
+    r_kort = client.post("/anmal", data={"vad": "testar", "allvar": "ALLVARLIG", "lost": "Ja, det har upphört"})
+    assert r_kort.status_code == 400
+    assert "minst 10 tecken" in BeautifulSoup(r_kort.text, "html.parser").select_one("#fel-vad").get_text()
+
+    r_tom = client.post("/anmal", data={"vad": "   ", "allvar": "ALLVARLIG", "lost": "Ja, det har upphört"})
+    assert r_tom.status_code == 400
+    assert "Berätta vad som har hänt" in BeautifulSoup(r_tom.text, "html.parser").select_one("#fel-vad").get_text()
+
+    r1 = client.post(
+        "/anmal",
+        data={
+            "vad": "På lunchrasten knuffade två elever en elev i 7A mot ett skåp och hotade hen.",
+            "allvar": "ALLVARLIG",
+            "lost": "Ja, det har upphört",
+        },
+        follow_redirects=False,
+    )
+    assert r1.status_code == 303 and r1.headers["location"].startswith("/anmal/bekrafta/")
+    bekrafta_url = r1.headers["location"]
+    token = bekrafta_url.rsplit("/", 1)[1]
+
+    s2 = BeautifulSoup(client.get(bekrafta_url).text, "html.parser")
+    assert s2.select_one(f'form#anmal-avbryt-form[action="/anmal/avbryt/{token}"]') is not None
+    assert s2.select_one(f'button.anmal-avbryt[form="anmal-avbryt-form"][formaction="/anmal/avbryt/{token}"]') is not None
+
+    r2 = client.post(
+        bekrafta_url,
+        data={
+            "vad": "På lunchrasten knuffade två elever en elev i 7A mot ett skåp och hotade hen.",
+            "allvar": "ALLVARLIG",
+            "lost": "Ja, det har upphört",
+        },
+    )
+    assert r2.status_code == 200
+    s_klar = BeautifulSoup(r2.text, "html.parser")
+    ruta = s_klar.select_one("#anmal-bekraftelse.notis.klar")
+    assert ruta is not None
+    assert ruta.get("data-vidare-till") == "/lamna-in"
+    assert "Anmälan är inskickad" in ruta.get_text()
+    assert s_klar.find(id="anmal-nr") is not None
+    assert s_klar.select_one("[data-vidare-raknare]") is not None
+    assert s_klar.select_one("[data-vidare-stopp]") is not None

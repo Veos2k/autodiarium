@@ -928,8 +928,10 @@ def anmal_las(form, idag=None, doman="", epost=None):
     idag = idag or _nu().date()
     if form.get("webbplats"):  # syns inte för människor; bara robotar fyller i det
         return v, "Anmälan kunde inte skickas.", "vad"
-    if len(v["vad"]) < 10:
+    if not v["vad"]:
         return v, "Berätta vad som har hänt. Några meningar räcker.", "vad"
+    if len(v["vad"]) < 10:
+        return v, "Skriv lite mer om vad som har hänt (minst 10 tecken).", "vad"
     if v["allvar"] not in ANMAL_ALLVAR_VAL:
         return v, "Välj vad det är.", "allvar"
     if not v["lost"]:

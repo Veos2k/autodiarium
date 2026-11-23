@@ -9,7 +9,7 @@
 {% from "_ikoner.html" import ikon %}
 {% from "_hjalp.html" import hjalp as hjalp_ikon %}
 {% macro fel_vid(namn) %}{% if falt == namn %}<p class="fel" id="fel-{{ namn }}" role="alert">{{ fel }}</p>{% endif %}{% endmacro %}
-{% macro avbryt_knapp(id_attr="") %}{% if utkast %}<button type="submit" class="sekundar anmal-avbryt" formaction="/anmal/avbryt/{{ token_url }}" formnovalidate{% if id_attr %} id="{{ id_attr }}"{% endif %}>Avbryt</button>{% else %}<a class="knapp sekundar anmal-avbryt" href="/lamna-in"{% if id_attr %} id="{{ id_attr }}"{% endif %}>Avbryt</a>{% endif %}{% endmacro %}
+{% macro avbryt_knapp(id_attr="") %}{% if utkast %}<button type="submit" class="sekundar anmal-avbryt" form="anmal-avbryt-form" formaction="/anmal/avbryt/{{ token_url }}" formnovalidate{% if id_attr %} id="{{ id_attr }}"{% endif %}>Avbryt</button>{% else %}<a class="knapp sekundar anmal-avbryt" href="/lamna-in"{% if id_attr %} id="{{ id_attr }}"{% endif %}>Avbryt</a>{% endif %}{% endmacro %}
 {% macro knappar(forsta=False, klar=False, avbryt_id="") %}<div class="stegvis-knappar" data-bara-js hidden>
     {{ avbryt_knapp(avbryt_id) }}
     {% if klar %}<button type="button" data-ga-till="granska">Klar</button>
@@ -113,7 +113,7 @@ gäller, se över anmälan och skicka den.</p>
     {% endif %}
     <h2 class="stegvis-rubrik" tabindex="-1">Vad har hänt?</h2>
     <div class="form-row"><label for="anmal-vad">Berätta med egna ord *</label>
-        <textarea id="anmal-vad" name="vad" rows="7" maxlength="8000" required aria-describedby="anmal-vad-hjalp{% if falt == 'vad' %} fel-vad{% endif %}"
+        <textarea id="anmal-vad" name="vad" rows="7" minlength="10" maxlength="8000" required aria-describedby="anmal-vad-hjalp{% if falt == 'vad' %} fel-vad{% endif %}"
             {% if falt == 'vad' %}aria-invalid="true"{% endif %} placeholder="{{ 'Till exempel: På lunchrasten snubblade en elev i 4B i trappan och stukade foten. Vårdnadshavare kontaktades.' if olycka else 'Till exempel: I dag på lunchrasten knuffade två elever i 8B en elev i 7A mot ett skåp och kallade hen fula ord.' }}">{{ v.vad or "" }}</textarea>{{ fel_vid("vad") }}
         <details class="anmal-tips-ruta"><summary>Vad är bra att skriva?</summary>
         <div class="hjalp anmal-tips" id="anmal-vad-hjalp"><ul><li>vem eller vilka det gäller, gärna med klass</li><li>när och var det hände</li>
@@ -202,6 +202,7 @@ gäller, se över anmälan och skicka den.</p>
     </div>
     {% endif %}
 </form>
+{% if utkast %}<form id="anmal-avbryt-form" method="post" action="/anmal/avbryt/{{ token_url }}" hidden></form>{% endif %}
 {% if not olycka %}
 {# Planen mot kränkande behandling (användaren 2026-11-01: "ska finnas tillgänglig vid anmälan"). #}
 <p class="anmal-plan" id="anmal-plan">{% if plan.kod in ("GALLER", "SASES_OVER") %}<a href="/plan-mot-krankande-behandling">Skolans plan mot kränkande behandling</a>{% else %}Skolans plan mot kränkande behandling finns inte i diariet än. Fråga rektorn.{% endif %}</p>
