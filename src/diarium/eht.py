@@ -859,6 +859,29 @@ ANMAL_ALLVAR = (
     ("ANNAT", "Inte en kränkning: oro för en elev, en olycka eller något annat", ""),
 )
 ANMAL_ALLVAR_VAL = {k: (t, a) for k, t, a in ANMAL_ALLVAR}
+# Anmälningspliktiga grunder i formuläret Kränkning (beslut av användaren 2026-11-23, skollagen 6 kap. 10 § 2–3 st.,
+# Lag 2026:1096): (nyckel, rubrik, lagrum, definition). Övriga värden i ANMAL_ALLVAR behålls i ANMAL_ALLVAR_VAL för
+# bakåtkompatibilitet (t.ex. Olycksfall med ANNAT samt befintliga ärenden och utkast).
+ANMAL_ALLVAR_KRANKNING = (
+    (
+        "ALLVARLIG",
+        "Allvarlig kränkande behandling, allvarliga trakasserier eller allvarliga sexuella trakasserier",
+        "skollagen 6 kap. 10 § 2 st.",
+        "En allvarlig händelse mot en elev — till exempel våld, hot, stöld, sexuella trakasserier, allvarliga trakasserier med koppling till en diskrimineringsgrund, flera elever mot en eller när eleven har särskilt svårt att skydda sig.",
+    ),
+    (
+        "UPPREPAD",
+        "Upprepad kränkande behandling, upprepade trakasserier eller upprepade sexuella trakasserier",
+        "skollagen 6 kap. 10 § 2 st.",
+        "Eleven anser sig utsatt vid fler än ett tillfälle — till exempel återkommande öknamn, knuffar, elaka meddelanden, trakasserier eller utfrysning.",
+    ),
+    (
+        "PERSONAL",
+        "Kränkande behandling, trakasserier eller sexuella trakasserier av någon i personalen",
+        "skollagen 6 kap. 10 § 3 st.",
+        "En elev anser sig ha blivit utsatt av någon som arbetar i verksamheten. Anmälningsplikt gäller alltid, även vid ett enstaka tillfälle.",
+    ),
+)
 _ANMAL_SENASTE = {}  # ip -> tidpunkter (i minnet; en omstart nollställer)
 ANMAL_SIDA = [None]  # formuläret, för sidan Lämna in (E1); sätts när rutterna registreras
 _KOMPL_SENASTE = {}  # ip -> tidpunkter för /komplettera (i minnet), högst 20 per timme
@@ -1870,7 +1893,7 @@ def register(app):
         html = render_template("anmal.html", {
             "active": "anmal", "user": None, "v": v or {}, "fel": fel, "falt": falt, "olycka": olycka,
             "anmal_hur": ANMAL_HUR, "anmal_lost": ANMAL_LOST, "upphort": UPPHORT, "doman": _anmal_doman(conn),
-            "anmal_allvar": ANMAL_ALLVAR, "utkast": utkast, "token_url": token, "valda": valda_rader, "byt": byt,
+            "anmal_allvar": ANMAL_ALLVAR_KRANKNING, "utkast": utkast, "token_url": token, "valda": valda_rader, "byt": byt,
             "porten": s_porten, "hjalp": porten.hjalp_ctx(conn, s_porten) if s_porten else None,
             "max_filer": ANMAL_MAX_FILER,
             "filer": (eht_utkast.filer(conn, utkast["id"]) if utkast else []),

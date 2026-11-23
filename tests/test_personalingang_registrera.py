@@ -69,16 +69,29 @@ def test_krankningsanmalan_upplyser_om_enklare_krankningar_med_fratecken_lathund
     assert _utan_ai(s)
 
     info = s.select_one("#anmal-enklare-info")
-    assert info is not None, "upplysning om enklare kränkningar saknas"
+    assert info is not None, "upplysning om vad som ska och inte ska anmälas saknas"
     info_text = info.get_text(" ", strip=True).lower()
-    assert "enklare" in info_text and "behöver inte registreras" in info_text
+    # Både vad som MÅSTE anmälas och vad som INTE ska anmälas framgår tydligt på första sidan
+    assert "måste anmäla" in info_text
+    assert "ska inte anmälas" in info_text
+    assert "enklare" in info_text
+    assert info.select_one('a[href="/lamna-in?val=olycka"]') is not None
 
     # ?-knapp med lathund och exempel på vad som räknas som vad
     hjalp = info.select_one("details.hjalp")
     assert hjalp is not None, "?-lathund saknas i upplysningen"
     lathund_text = hjalp.get_text(" ", strip=True)
-    for ord_ in ("Allvarlig", "Upprepad", "personal", "exempel"):
+    for ord_ in ("Allvarlig", "Upprepad", "personal", "trakasserier", "exempel"):
         assert ord_.lower() in lathund_text.lower(), ord_
+
+    # Under "Vad är det? *" finns ENDAST de lagstadgade alternativen i 6 kap. 10 § 2–3 st. skollagen
+    radios = s.select("fieldset#anmal-allvar input[type=radio][name=allvar]")
+    assert [r["value"] for r in radios] == ["ALLVARLIG", "UPPREPAD", "PERSONAL"]
+    for r in radios:
+        lab = r.find_parent("label")
+        assert lab is not None
+        assert "6 kap. 10 §" in lab.get_text(" ", strip=True)
+        assert lab.select_one(".urval-besk") and len(lab.select_one(".urval-besk").get_text(strip=True)) > 20
 
 
 def test_olycksfall_genom_porten_och_hela_flodet_via_http(env, mejl):

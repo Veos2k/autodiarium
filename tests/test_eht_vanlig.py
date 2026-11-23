@@ -78,7 +78,10 @@ def test_anmalan_blir_en_handling_forst_fran_lanken_i_mejlet(env, mejl):
     # Ändrat medvetet (2026-11-19, P5 i docs/plan/2026-11-19_porten.md): porten har bekräftat adressen med en länk i ett
     # mejl. Därför kommer inget andra mejl: formuläret leder direkt till sidan där anmälaren kontrollerar och skickar.
     # Utkastet är fortfarande arbetsmaterial, och anmälan blir en handling först därifrån.
-    lank = _till_sidan(client)
+    # Ändrat medvetet (beslut av användaren 2026-11-23): formuläret Kränkning visar bara de tre lagstadgade grunderna
+    # i skollagen 6 kap. 10 § 2–3 st. (ALLVARLIG, UPPREPAD, PERSONAL); inte VET_INTE.
+    anm_allvarlig = {**ANMALAN, "allvar": "ALLVARLIG"}
+    lank = _till_sidan(client, anm_allvarlig)
     assert rader(db, "SELECT COUNT(*) FROM handling") == fore and rader(db, "SELECT COUNT(*) FROM anmal_utkast") == 1
     assert not mejl, "inget mejl med en länk till"
     assert lank.rsplit("/", 1)[1] not in rader(db, "SELECT token_hash FROM anmal_utkast"), "bara kodens hash sparas"
@@ -90,7 +93,7 @@ def test_anmalan_blir_en_handling_forst_fran_lanken_i_mejlet(env, mejl):
     assert "verifierad" in s.find(id="anmal-verifierad").get_text()
     assert "omklädningsrummet" in form.find("textarea", attrs={"name": "vad"}).get_text()
     assert not form.find("input", attrs={"name": "epost"}) and "ola.idrott@skola.se" in form.find(id="anmal-epost-verifierad").get_text()
-    assert form.find("input", attrs={"name": "allvar", "value": "VET_INTE"}).has_attr("checked")
+    assert form.find("input", attrs={"name": "allvar", "value": "ALLVARLIG"}).has_attr("checked")
     assert form.select_one("[data-elevval] input[type=search]")["hx-get"] == lank + "/personer"
     # Ändrad text, och fel i formuläret ger formuläret igen med länken.
     assert client.post(lank, data={**ANMALAN, "vad": ""}).status_code == 400

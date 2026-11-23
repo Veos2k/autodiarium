@@ -25,31 +25,48 @@ gäller, se över anmälan och skicka den.</p>
 {% elif olycka %}
 <p class="ledtext" id="anmal-rubrik">Berätta vad som har hänt vid olyckan eller tillbudet. Det tar några minuter.</p>
 {% else %}
-<div class="notis info" id="anmal-enklare-info" role="note">
-    <p><strong>Enklare kränkningar behöver inte registreras här.</strong> En enstaka, lindrig händelse som du löser direkt på plats hanterar du utan registrering. Registrera när kränkningen är allvarlig, har hänt fler gånger, gäller någon i personalen — eller om du är osäker.
+<div class="notis info anmal-regler" id="anmal-enklare-info" role="note">
+    <p class="anmal-regler-rubrik"><strong>Vad ska anmälas här?</strong>
     {% call hjalp_ikon("anmal-exempel-hjalp", "Exempel på vad som räknas som vad") %}
-        <p><strong>Behöver normalt inte registreras (enklare, enstaka):</strong></p>
+        <p><strong>Begreppen i lagen (skollagen 6 kap. 10 §):</strong></p>
         <ul>
-            <li>En mindre meningsskiljaktighet, retsam jargong eller en enstaka knuff utan skada som du reder ut direkt med eleverna och där saken är löst.</li>
+            <li><strong>Kränkande behandling:</strong> ett uppträdande som utan att vara diskriminering kränker en elevs värdighet (till exempel slag, knuffar, hot, elaka kommentarer eller utfrysning).</li>
+            <li><strong>Trakasserier och sexuella trakasserier:</strong> kränkande uppträdande som har samband med en diskrimineringsgrund (kön, könsöverskridande identitet eller uttryck, etnisk tillhörighet, religion eller annan trosuppfattning, funktionsnedsättning, sexuell läggning eller ålder) eller är av sexuell natur.</li>
         </ul>
-        <p><strong>Ska registreras — Allvarlig kränkning:</strong></p>
+        <p><strong>Ska inte anmälas här — enklare, enstaka händelser mellan elever:</strong></p>
+        <ul>
+            <li>En mindre meningsskiljaktighet, retsam jargong eller en enstaka knuff utan skada som du reder ut direkt på plats och där saken är löst.</li>
+        </ul>
+        <p><strong>Måste anmälas — Allvarlig (6 kap. 10 § 2 st.):</strong></p>
         <ul>
             <li>Sådant som kan vara brott: hot, slag, stöld, utpressning eller sexuella trakasserier.</li>
-            <li>Flera elever kränker samma elev, en betydligt äldre elev kränker en yngre, eller eleven har svårt att skydda sig (till exempel på grund av funktionsnedsättning).</li>
+            <li>Allvarliga trakasserier kopplade till en diskrimineringsgrund.</li>
+            <li>Flera elever mot samma elev, en betydligt äldre elev mot en yngre, eller när eleven har särskilt svårt att skydda sig.</li>
         </ul>
-        <p><strong>Ska registreras — Upprepad kränkning:</strong></p>
+        <p><strong>Måste anmälas — Upprepad (6 kap. 10 § 2 st.):</strong></p>
         <ul>
             <li>Samma sak händer igen (till exempel öknamn, knuffar eller elaka meddelanden).</li>
             <li>Eleven utesluts återkommande ur gruppen, eller flera till synes mindre händelser upprepas.</li>
         </ul>
-        <p><strong>Ska alltid registreras — Personal mot elev:</strong></p>
+        <p><strong>Måste alltid anmälas — Personal mot elev (6 kap. 10 § 3 st.):</strong></p>
         <ul>
-            <li>Om en elev anser sig kränkt av någon i personalen ska det alltid registreras, även om det hänt en gång.</li>
+            <li>En elev anser sig utsatt för kränkande behandling, trakasserier eller sexuella trakasserier av någon i personalen — gäller alltid, även vid ett enstaka tillfälle.</li>
         </ul>
-        <p><strong>Osäker?</strong> Välj <em>Jag är osäker</em> nedan — det är alltid tillåtet att registrera om det kan hända igen.</p>
+        <p><strong>Osäker?</strong> Rådgör med en kollega, elevhälsan eller rektorn innan du avgör.</p>
     {% endcall %}</p>
+    <p><strong>Du måste anmäla (skollagen 6 kap. 10 § 2–3 st.):</strong></p>
+    <ul>
+        <li><strong>Allvarlig</strong> kränkande behandling, allvarliga trakasserier eller allvarliga sexuella trakasserier mot en elev.</li>
+        <li><strong>Upprepad</strong> kränkande behandling, upprepade trakasserier eller upprepade sexuella trakasserier (fler än ett tillfälle).</li>
+        <li>När någon i <strong>personalen</strong> anses ha kränkt eller trakasserat en elev — gäller alltid, även vid ett enstaka tillfälle.</li>
+    </ul>
+    <p><strong>Detta ska inte anmälas här:</strong></p>
+    <ul>
+        <li>Enklare, enstaka kränkningar eller konflikter mellan elever som du hanterar och löser direkt på plats (6 kap. 10 § 1 st.).</li>
+        <li>Olycksfall eller tillbud — registrera i stället under <a href="/lamna-in?val=olycka">Olycksfall</a>.</li>
+    </ul>
 </div>
-<p class="ledtext" id="anmal-rubrik">Berätta vad som har hänt, eller om du är orolig för en elev. Det tar några minuter.</p>
+<p class="ledtext" id="anmal-rubrik">Berätta vad som har hänt. Det tar några minuter.</p>
 {% endif %}
 {% if fel and not falt %}<p class="fel" role="alert">{{ fel }}</p>{% endif %}
 <ol class="stegvis-rad" data-stegrad data-bara-js hidden aria-label="Stegen i anmälan">
@@ -115,11 +132,12 @@ gäller, se över anmälan och skicka den.</p>
     {{ knappar(forsta=True, klar=utkast) }}
     </div>
     {% if not olycka %}
-    {# Anmälaren avgör vad det är (användaren 2026-11-01, skollagen 6 kap. 10 §). #}
+    {# Anmälaren avgör vilken lagstadgad grund som gäller (beslut av användaren 2026-11-23, skollagen 6 kap. 10 § 2–3 st.). #}
     <div class="stegvis-steg" data-steg="allvar"{{ extra }}>
     <fieldset class="anmal-val anmal-allvar" id="anmal-allvar"><legend class="stegvis-rubrik" tabindex="-1">Vad är det? *</legend>
+        <p class="hjalp anmal-allvar-ledtext">Välj den grund i skollagen 6 kap. 10 § som gäller. Enklare, enstaka händelser mellan elever som du löser på plats ska inte anmälas här.</p>
         <div class="urval-radlista">
-        {% for k, text, _ in anmal_allvar %}<label class="urval-rad"><input type="radio" name="allvar" value="{{ k }}" required{% if v.allvar == k %} checked{% endif %}> <span>{{ text }}</span></label>{% endfor %}
+        {% for k, text, lagrum, besk in anmal_allvar %}<label class="urval-rad urval-rad-kort"><input type="radio" name="allvar" value="{{ k }}" required{% if v.allvar == k %} checked{% endif %}> <span class="urval-rad-text"><strong>{{ text }}</strong> <small class="urval-lagrum">({{ lagrum }})</small><span class="urval-besk">{{ besk }}</span></span></label>{% endfor %}
         </div>{{ fel_vid("allvar") }}
         {% include "_allvar_hjalp.html" %}</fieldset>
     {{ knappar(klar=utkast) }}

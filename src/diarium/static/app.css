@@ -2569,10 +2569,22 @@ fieldset.anmal-lost { margin-top: .4rem; }
 .anmal-uppf input[type=date], .anmal-epost input[type=email] { max-width: 22rem; }
 .anmal-uppf .hjalp, .anmal-epost .hjalp { margin: .1rem 0 .35rem; }
 
-/* Anmälan i två spår (eht_vanlig, användaren 2026-11-01): vad det är, hjälptexten, verifieringen, planen. */
-.urval-radlista { display: flex; flex-direction: column; gap: .3rem; }
-.urval-rad { display: flex; gap: .5rem; align-items: flex-start; font-weight: 500; cursor: pointer; }
+/* Anmälan i två spår (eht_vanlig, användaren 2026-11-01; uppdaterad 2026-11-23 med lagstadgade grunder i 6 kap. 10 §). */
+.anmal-regler p { margin: 0 0 .35rem; }
+.anmal-regler p.anmal-regler-rubrik { margin-bottom: .45rem; }
+.anmal-regler ul { margin: 0 0 .5rem 1.25rem; padding: 0; }
+.anmal-regler ul:last-child { margin-bottom: 0; }
+.anmal-regler li { margin-bottom: .2rem; }
+.anmal-allvar-ledtext { margin: 0 0 .6rem; }
+.urval-radlista { display: flex; flex-direction: column; gap: .5rem; }
+.urval-rad { display: flex; gap: .55rem; align-items: flex-start; font-weight: 500; cursor: pointer; }
 .urval-rad input { margin-top: .25rem; flex: none; }
+.urval-rad-kort { border: 1px solid var(--border); border-radius: 6px; padding: .65rem .8rem; background: var(--card, transparent); }
+.urval-rad-kort:has(input:checked) { border-color: var(--primary); }
+.urval-rad-text { display: flex; flex-direction: column; gap: .18rem; }
+.urval-rad-text strong { font-weight: 600; line-height: 1.3; }
+.urval-lagrum { font-weight: 400; color: var(--muted); font-size: .85em; }
+.urval-besk { font-weight: 400; font-size: .92em; color: var(--muted); line-height: 1.4; }
 details.anmal-hjalp-allvar { margin-top: .6rem; }
 details.anmal-hjalp-allvar > summary { cursor: pointer; font-weight: 600; color: var(--primary); }
 details.anmal-hjalp-allvar .hjalp { margin-top: .4rem; }

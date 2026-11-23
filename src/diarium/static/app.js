@@ -2302,7 +2302,8 @@ document.addEventListener('keydown', e => {
         const vad = form.querySelector('[name=vad]');
         s('vad', vad && vad.value.trim().length > 220 ? vad.value.trim().slice(0, 220) + ' …' : vad && vad.value.trim());
         const vald = n => form.querySelector('input[name="' + n + '"]:checked');
-        s('allvar', vald('allvar') && text(vald('allvar').closest('label')));
+        const av = vald('allvar'), avLab = av && av.closest('label');
+        s('allvar', avLab && text(avLab.querySelector('strong') || avLab));
         const lost = vald('lost'), dag = form.querySelector('[name=uppfoljning]');
         s('lost', lost ? text(lost.closest('label')) + (lost.hasAttribute('data-upphort') || !dag || !dag.value ? '' : '. Du följer upp ' + dag.value + '.') : '');
         const personer = [...form.querySelectorAll('.valda-elever li')].map(li => text(li.querySelector('span')));
