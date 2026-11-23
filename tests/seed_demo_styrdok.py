@@ -68,6 +68,10 @@ def fyll(katalog):
 
     conn = connect(os.environ["DIARIUM_DB"])
     store = Store(os.environ["DIARIUM_STORE"])
+    # Demon visar statens och kommunernas standardavgift (15–16 §§ avgiftsförordningen) så att både
+    # Inställningar och det gällande avgiftsbeslutet speglar nyinstallationsstandarden.
+    with conn:
+        conn.executemany("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES (?, ?)", s.STATENS_AVGIFTER.items())
     rita = dict(conn.execute("SELECT * FROM anvandare WHERE roll = 'ADMIN' ORDER BY id LIMIT 1").fetchone())
     nu = s.stockholm_now()
     antal, hids = 0, []
