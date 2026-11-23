@@ -2579,12 +2579,20 @@ fieldset.anmal-lost { margin-top: .4rem; }
 .anmal-uppf .hjalp, .anmal-epost .hjalp { margin: .1rem 0 .35rem; }
 
 /* Anmälan i två spår (eht_vanlig, användaren 2026-11-01; uppdaterad 2026-11-23 med lagstadgade grunder i 6 kap. 10 §). */
+.notis.anmal-regler { font-weight: 400; padding: .95rem 1.15rem; line-height: 1.5; }
 .anmal-regler p { margin: 0 0 .35rem; }
-.anmal-regler-rubrik { display: flex; align-items: center; gap: .35rem; margin: 0 0 .45rem; }
+.anmal-regler-rubrik { display: flex; align-items: center; gap: .35rem; margin: 0 0 .7rem;
+  padding-bottom: .5rem; border-bottom: 1px solid color-mix(in srgb, var(--border-strong) 45%, transparent); }
+.anmal-regler-rubrik > strong { font-size: 1.05rem; font-weight: 700; }
 .anmal-regler-rubrik .hjalp-text { max-width: min(32rem, calc(100vw - 2rem)); }
-.anmal-regler ul { margin: 0 0 .5rem 1.25rem; padding: 0; }
+.anmal-regler-spalter { display: grid; gap: .8rem 1.5rem; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); }
+.anmal-regler-del-rubrik { font-size: .85rem; font-weight: 700; letter-spacing: .02em; color: var(--primary); margin: 0 0 .4rem; }
+.anmal-regler-del-rubrik.inte { color: var(--muted); }
+.anmal-regler-lagrum { font-weight: 400; color: var(--muted); font-size: .9em; }
+.anmal-regler ul { margin: 0 0 .2rem 1.15rem; padding: 0; font-size: .94rem; font-weight: 400; }
 .anmal-regler ul:last-child { margin-bottom: 0; }
-.anmal-regler li { margin-bottom: .2rem; }
+.anmal-regler li { margin-bottom: .28rem; }
+.anmal-regler li strong { font-weight: 600; }
 .anmal-allvar-ledtext { margin: 0 0 .6rem; }
 .urval-radlista { display: flex; flex-direction: column; gap: .5rem; }
 .urval-rad { display: flex; gap: .55rem; align-items: flex-start; font-weight: 500; cursor: pointer; }
