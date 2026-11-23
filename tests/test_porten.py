@@ -47,8 +47,9 @@ def _soup(r):
 
 
 def _ar_porten(s):
+    # Ändrat medvetet (beslut av användaren 2026-11-23): 112-boxen är borttagen från Personalingång.
     return (s.select_one('form#porten[action="/lamna-in/porten"] input[name=epost][type=email][required]') is not None
-            and "112" in s.get_text() and not s.select_one("nav.li-val") and not s.select_one("#skapa-filer")
+            and not s.select_one(".anmal-fara") and not s.select_one("nav.li-val") and not s.select_one("#skapa-filer")
             and not s.select_one("#anmal-filer") and not s.select_one("#li-fraga"))
 
 
@@ -346,8 +347,11 @@ def test_sidan_heter_personalingang_med_lamna_in_och_hamta_uppgifter(env, mejl):
     assert s.title.get_text().startswith("Personalingång")
     assert s.select_one("h1").get_text(strip=True) == "Personalingång"
     lamna, hamta = s.select_one("#li-lamna"), s.select_one("#li-hamta")
-    assert lamna.select_one("h2").get_text(strip=True) == "Lämna in"
-    assert lamna.select_one('a#li-val-elev[href="/lamna-in?val=elev"]') and lamna.select_one('a#li-val-fil[href="/lamna-in?val=fil"]')
+    # Ändrat medvetet (beslut av användaren 2026-11-23): Registrera uppgifter (Kränkning, Olycksfall, Handling) och Hämta uppgifter.
+    assert lamna.select_one("h2").get_text(strip=True) == "Registrera uppgifter"
+    assert (lamna.select_one('a#li-val-elev[href="/lamna-in?val=elev"]')
+            and lamna.select_one('a#li-val-olycka[href="/lamna-in?val=olycka"]')
+            and lamna.select_one('a#li-val-fil[href="/lamna-in?val=fil"]'))
     assert hamta.select_one("h2").get_text(strip=True) == "Hämta uppgifter"
     assert hamta.select_one('a#li-val-tjanst[href="/lamna-in?val=tjanst"]')
     assert hamta.select_one('a#li-val-mina[href="/lamna-in?val=mina"]').get_text(" ", strip=True).startswith("Dina begäranden")

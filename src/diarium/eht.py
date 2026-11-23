@@ -891,6 +891,10 @@ def anmal_las(form, idag=None, doman="", epost=None):
     from datetime import date as _date
     from .service import _epost_adress
     v = {k: " ".join(str(form.get(k) or "").split()) for k in ("epost", "hur", "lost", "uppfoljning", "allvar")}
+    v["sort_forval"] = "OLYCKA" if str(form.get("sort_forval") or "").strip() == "OLYCKA" else ""
+    if v["sort_forval"] == "OLYCKA":
+        v["allvar"] = v["allvar"] or "ANNAT"
+        v["lost"] = v["lost"] or UPPHORT
     if epost:
         v["epost"] = epost
     v["vad"] = str(form.get("vad") or "").strip()
@@ -1017,8 +1021,13 @@ def anmal_filer(conn, store, aid, filer, v, nu=None):
 def anmal_markdown(v, nu):
     """Handlingen är bara det som lämnades in: anmälarens egna ord, ordagrant. AI-stödets sortering står i ärendet, inte här."""
     rad = lambda e, x: f"**{e}:** {x}  \n" if x else ""  # noqa: E731
-    # För ANNAT (t.ex. olycka) används en neutral rubrik så att AI:ns sekretessbedömning inte leds fel av "elevhälsan".
-    titel = "Anmälan från personal" if v.get("allvar") == "ANNAT" else "Anmälan till elevhälsan"
+    # För olycka och ANNAT används en neutral rubrik så att AI:ns sekretessbedömning inte leds fel av "elevhälsan".
+    if v.get("sort_forval") == "OLYCKA":
+        titel = "Anmälan om olycka eller tillbud"
+    elif v.get("allvar") == "ANNAT":
+        titel = "Anmälan från personal"
+    else:
+        titel = "Anmälan till elevhälsan"
     return (f"# {titel}\n\nSkickades in via Personalportalen {nu.strftime('%Y-%m-%d %H.%M')}.\n\n"
             + rad("Anmäld av", (v.get("namn") or "Utan namn") + f" ({v['roll'].lower()})") + rad("E-post", v.get("epost"))
             + f"\n## Anmälarens egna ord\n\n{anmal_text(v)}\n")
@@ -1052,7 +1061,9 @@ def anmal_skapa(conn, store, v, nu=None, valda=()):
     from .db import logg
     nu = nu or _nu()
     v = {**v, "roll": "Personal", "namn": v.get("namn") or anmal_namn(conn, v["epost"])}
-    rubrik = ANMAL_RUBRIK["OVRIGT"]
+    ar_olycka = v.get("sort_forval") == "OLYCKA"
+    rubrik = ANMAL_RUBRIK["OLYCKA"] if ar_olycka else ANMAL_RUBRIK["OVRIGT"]
+    arende_typ = ANMAL_ARENDETYP["OLYCKA"] if ar_olycka else ANMAL_ARENDETYP["OVRIGT"]
     sokt = anmal_text(v) + " " + v["namn"]
     personer, oklara = hitta_personer(conn, sokt)
     # valda: person.id, eller (person.id, delen i händelsen) från personvalet (användaren 2026-11-02).
@@ -1080,15 +1091,17 @@ def anmal_skapa(conn, store, v, nu=None, valda=()):
         fts_uppdatera(conn, hid, rubrik)
         logg(conn, "SYSTEM", "UPDATE", "handling", hid, efter=json.dumps({"riktning": "UPPRATTAD", "beskrivning": rubrik},
              ensure_ascii=False), orsak="Anmälan via Personalportalen", kanal="PERSONALPORTAL")
-    aid = arende_skapa(conn, rubrik + (", " + ", ".join(klasser) if 0 < len(klasser) <= 2 else ""), typ=ANMAL_ARENDETYP["OVRIGT"])
+    aid = arende_skapa(conn, rubrik + (", " + ", ".join(klasser) if 0 < len(klasser) <= 2 else ""), typ=arende_typ)
     handling_koppla(conn, hid, aid)
-    ids = _lagg_deltagare(conn, aid, personer, oklara, ("SYSTEM", None), rubrik=rubrik)
+    ids = _lagg_deltagare(conn, aid, personer, oklara, ("SYSTEM", None), rubrik=rubrik) if not ar_olycka else [aid]
     # Anmälarens egna ord står kvar ordagrant (original), så att mottagaren kan dubbelkolla AI-stödets sortering.
     # "vad" förifyller det första formuläret tills AI-stödet har sorterat.
     # Anmälarens e-post: kvittot, uppföljningen och frågor med en säker länk (eht_komplettera, 2026-10-26). lost:
     # har det upphört; uppfoljning: dagen anmälaren följer upp (bara om det inte har upphört).
     anm = {"original": anmal_text(v), "roll": v["roll"], "vad": v["vad"], "at": nu.isoformat(timespec="seconds"),
            "epost": v["epost"], "anmalare": v["namn"], "lost": v["lost"], "uppfoljning": v["uppfoljning"]}
+    if ar_olycka:
+        anm.update({"sort": ANMAL_TYPER["OLYCKA"], "sort_nyckel": "OLYCKA"})
     # Anmälarens bedömning (användaren 2026-11-01) gäller; AI-stödet ändrar den inte (anmal_sortering_spara).
     val = v.get("allvar") or ""
     anm.update({"allvar_val": val, "spar": "ANMALAREN" if val == "ENSTAKA" else "ELEVHALSAN"})
@@ -1097,7 +1110,7 @@ def anmal_skapa(conn, store, v, nu=None, valda=()):
     with conn:
         conn.executemany("UPDATE arende SET anmalan_data = ? WHERE id = ?", [(json.dumps(anm, ensure_ascii=False), i) for i in ids])
     nr = conn.execute("SELECT arende_nr FROM arende WHERE id = ?", (aid,)).fetchone()[0]
-    if anm["spar"] != "ANMALAREN":
+    if not ar_olycka and anm["spar"] != "ANMALAREN":
         anmal_meddela(conn, ids)
     return aid, nr
 
@@ -1838,11 +1851,13 @@ def register(app):
     # --- Anmälan utan konto -------------------------------------------------------------------------------------
     _UTAN_SPAR = {"X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store"}
 
-    def _anmal_sida(request, conn, v=None, fel=None, falt=None, status=200, utkast=None, token=None, valda=(), byt=None):
+    def _anmal_sida(request, conn, v=None, fel=None, falt=None, status=200, utkast=None, token=None, valda=(), byt=None,
+                    olycka=False):
         """Formuläret. utkast och token: anmälaren har verifierat sin e-post (eht_utkast), och kan välja personer.
         byt: länken tillbaka till valet på /lamna-in syns (E1, docs/plan/2026-11-19_en_sida_samtal_notiser.md); None:
-        när sidan Lämna in också tar emot filer."""
+        när sidan Lämna in också tar emot filer. olycka: vägen Olycksfall under Registrera uppgifter (2026-11-23)."""
         from . import eht_utkast, inlamning, porten
+        olycka = bool(olycka or (v or {}).get("sort_forval") == "OLYCKA")
         s_porten = None if utkast else porten.hitta(conn, request)  # P5, P6: låst adress och hjälpen
         if byt is None:
             byt = inlamning.pa(conn)
@@ -1853,7 +1868,7 @@ def register(app):
             f"SELECT id, namn, klass, titel, typ FROM person WHERE aktiv = 1 AND typ IN ('ELEV', 'PERSONAL') AND id IN "
             f"({','.join('?' * len(delar))})", list(delar))] if delar else []
         html = render_template("anmal.html", {
-            "active": "anmal", "user": None, "v": v or {}, "fel": fel, "falt": falt,
+            "active": "anmal", "user": None, "v": v or {}, "fel": fel, "falt": falt, "olycka": olycka,
             "anmal_hur": ANMAL_HUR, "anmal_lost": ANMAL_LOST, "upphort": UPPHORT, "doman": _anmal_doman(conn),
             "anmal_allvar": ANMAL_ALLVAR, "utkast": utkast, "token_url": token, "valda": valda_rader, "byt": byt,
             "porten": s_porten, "hjalp": porten.hjalp_ctx(conn, s_porten) if s_porten else None,
@@ -1978,10 +1993,13 @@ def register(app):
         finally:
             conn.close()
         # AI-stödet sorterar anmälan när svaret har skickats: anmälaren väntar inte (användaren 2026-10-24).
+        # För olycksfall är ärendet redan direkt skapat som OLYCKA utan EHT-sortering (användaren 2026-11-23).
         from starlette.background import BackgroundTask
         from . import eht_ai
+        ar_olycka = v.get("sort_forval") == "OLYCKA"
         return _anmal_klar({"nr": nr, "nummer": nummer, "mejlat": mejlat, "epost": v["epost"], "v": v,
-                            "vanlig": v.get("allvar") == "ENSTAKA"}, background=BackgroundTask(eht_ai.sortera_anmalan, aid))
+                            "vanlig": v.get("allvar") == "ENSTAKA", "olycka": ar_olycka},
+                           background=None if ar_olycka else BackgroundTask(eht_ai.sortera_anmalan, aid))
 
     _PERSONVAL_SENASTE = {}
     _PERSONVAL_LAS = __import__("threading").Lock()

@@ -89,7 +89,9 @@ def test_formularet_har_sa_fa_falt_som_mojligt(env):
     assert all(x.has_attr("required") for x in form.select("fieldset.anmal-lost input[name=lost]"))
     assert form.select_one("input[name=uppfoljning]")["type"] == "date"
     assert not form.find(attrs={"name": "roll"}) and "Vem är du" not in form.get_text()
-    assert "112" in s.select_one(".anmal-fara").get_text()
+    # Ändrat medvetet (beslut av användaren 2026-11-23): 112-boxen är borttagen från Personalingång/anmälan och
+    # ersatt av upplysning om att enklare kränkningar inte behöver registreras (+ ?-lathund).
+    assert not s.select_one(".anmal-fara") and s.select_one("#anmal-enklare-info")
 
 
 def test_anmalan_utan_konto_blir_ett_elevarende(env, monkeypatch):

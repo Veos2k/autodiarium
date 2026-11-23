@@ -39,18 +39,19 @@
 {% block content %}
 <section class="kort anmal-enkel lamna-in" aria-labelledby="li-rubrik">
 {% if lage == "val" %}
-<p class="notis anmal-fara" role="note"><strong>Är någon i fara just nu? Ring 112.</strong></p>
-<p class="ledtext">Sidan är för skolans personal. Du behöver inte logga in. Välj det som passar bäst.</p>
-{# Personalingång (användaren 2026-11-20): två delar, Lämna in och Hämta uppgifter. Adressen /lamna-in är kvar. #}
+{# Personalingång (beslut av användaren 2026-11-23): Registrera uppgifter (Kränkning, Olycksfall, Handling) och Hämta uppgifter. #}
 <section id="li-lamna" aria-labelledby="li-rubrik">
-<h2 id="li-rubrik">Lämna in</h2>
+<h2 id="li-rubrik">Registrera uppgifter</h2>
 <nav class="li-val" aria-labelledby="li-rubrik">
     <a class="li-val-ruta" id="li-val-elev" href="/lamna-in?val=elev"><span class="del-ikon">{{ ikon("person_fraga") }}</span>
-        <strong>Något har hänt en elev</strong>
-        <span>Kränkande behandling, oro för en elev eller hög frånvaro. Elevhälsan och rektorn får veta.</span></a>
+        <strong>Kränkning</strong>
+        <span>Kränkande behandling, trakasserier eller oro för en elev.</span></a>
+    <a class="li-val-ruta" id="li-val-olycka" href="/lamna-in?val=olycka"><span class="del-ikon">{{ ikon("skold") }}</span>
+        <strong>Olycksfall</strong>
+        <span>Olycka eller tillbud som har hänt en elev eller i verksamheten.</span></a>
     <a class="li-val-ruta" id="li-val-fil" href="/lamna-in?val=fil"><span class="del-ikon">{{ ikon("ladda_upp") }}</span>
-        <strong>Ett mejl, brev eller dokument</strong>
-        <span>Det som ska sparas i skolans diarium, till exempel ett klagomål, ett beslut, ett avtal eller ett protokoll.</span></a>
+        <strong>Handling</strong>
+        <span>Mejl, brev, beslut, avtal eller protokoll som ska sparas i diariet.</span></a>
 </nav>
 </section>
 <section id="li-hamta" aria-labelledby="li-hamta-rubrik">
@@ -65,9 +66,8 @@
 </nav>
 </section>
 {% elif lage == "port" %}
-<p class="notis anmal-fara" role="note"><strong>Är någon i fara just nu? Ring 112.</strong></p>
 <h2 id="li-rubrik">Skriv din e-postadress</h2>
-<p class="ledtext">Sidan är för skolans personal. Du får en länk med e-post som öppnar sidan.</p>
+<p class="ledtext">Du får en länk med e-post som öppnar sidan.</p>
 <form id="porten" method="post" action="/lamna-in/porten" class="porten-form" novalidate>
     {% if fel %}<p class="fel" id="porten-fel" role="alert">{{ fel }}</p>{% endif %}
     <div class="form-row"><label for="porten-epost">Din e-postadress på jobbet</label>

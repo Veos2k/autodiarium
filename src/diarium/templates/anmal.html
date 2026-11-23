@@ -1,13 +1,13 @@
 {% extends "base.html" %}
-{% block title %}Personalingång: något har hänt en elev - Autodiarium{% endblock %}
+{% block title %}Personalingång: {{ "olycksfall" if olycka else "kränkning" }} - Autodiarium{% endblock %}
 {% block heading %}Personalingång{% endblock %}
 {# Anmälan utan konto (eht.py anmal_skicka), bara på intranätet för personalen (användaren 2026-10-26). Ett vanligt formulär: fungerar utan JavaScript.
-   Användaren 2026-10-24: "väldigt få anmäler något om det ser avancerat och svårt ut". AI först: anmälaren skriver
-   med egna ord, och AI-stödet sorterar efteråt (sort, elever, när, var, hur) enligt mallen för ärendet.
-   Användaren 2026-11-02: "modernt och enkelt med rätt information vid rätt tidpunkt och så lite information på en gång
-   som möjligt". En fråga i taget (data-steg, app.js stegvis); utan JavaScript syns alla frågorna under varandra. #}
+   Användaren 2026-10-24: "väldigt få anmäler något om det ser avancerat och svårt ut".
+   Användaren 2026-11-02: "modernt och enkelt med rätt information vid rätt tidpunkt och så lite information på en gång som möjligt".
+   Användaren 2026-11-23: egen väg för Olycksfall, borttagen 112-box, samt tydlig upplysning + ?-lathund om enklare kränkningar. #}
 {% from "_klassval.html" import klass_knappar %}
 {% from "_ikoner.html" import ikon %}
+{% from "_hjalp.html" import hjalp as hjalp_ikon %}
 {% macro fel_vid(namn) %}{% if falt == namn %}<p class="fel" id="fel-{{ namn }}" role="alert">{{ fel }}</p>{% endif %}{% endmacro %}
 {% macro knappar(forsta=False, klar=False) %}<div class="stegvis-knappar" data-bara-js hidden>
     {% if klar %}<button type="button" data-ga-till="granska">Klar</button>
@@ -17,29 +17,57 @@
 {% set extra = ' data-extra' if utkast else '' %}
 <section class="kort eht-sektion fas-ram fas-in anmal-enkel anmal-guide" aria-labelledby="anmal-vag">
 {% if byt and not utkast %}<p class="anmal-byt"><a href="/lamna-in" id="anmal-byt">{{ ikon("tillbaka") }} Tillbaka till Personalingång</a></p>{% endif %}
-<h2 id="anmal-vag">Något har hänt en elev</h2>
-<p class="notis anmal-fara" role="note"><strong>Är någon i fara just nu? Ring 112.</strong>
-<span class="anmal-fler-nummer">Prata med en vuxen direkt: BRIS 116 111 (barn och unga), Mind Självmordslinjen 90101.</span></p>
+<h2 id="anmal-vag">{{ "Olycksfall" if olycka else "Kränkning" }}</h2>
 {% if utkast %}
 {# Användaren 2026-11-01: länken i mejlet öppnar formuläret ifyllt, och anmälaren skickar som det är eller ändrar. #}
 <p class="notis klar" id="anmal-verifierad" role="status"><strong>Din e-postadress är verifierad.</strong> Välj vilka det
 gäller, se över anmälan och skicka den.</p>
+{% elif olycka %}
+<p class="ledtext" id="anmal-rubrik">Berätta vad som har hänt vid olyckan eller tillbudet. Det tar några minuter.</p>
 {% else %}
-<p class="ledtext" id="anmal-rubrik">Berätta vad som har hänt, eller om du är orolig för en elev. Det tar några minuter,
-och du behöver inte logga in.</p>
+<div class="notis info" id="anmal-enklare-info" role="note">
+    <p><strong>Enklare kränkningar behöver inte registreras här.</strong> En enstaka, lindrig händelse som du löser direkt på plats hanterar du utan registrering. Registrera när kränkningen är allvarlig, har hänt fler gånger, gäller någon i personalen — eller om du är osäker.
+    {% call hjalp_ikon("anmal-exempel-hjalp", "Exempel på vad som räknas som vad") %}
+        <p><strong>Behöver normalt inte registreras (enklare, enstaka):</strong></p>
+        <ul>
+            <li>En mindre meningsskiljaktighet, retsam jargong eller en enstaka knuff utan skada som du reder ut direkt med eleverna och där saken är löst.</li>
+        </ul>
+        <p><strong>Ska registreras — Allvarlig kränkning:</strong></p>
+        <ul>
+            <li>Sådant som kan vara brott: hot, slag, stöld, utpressning eller sexuella trakasserier.</li>
+            <li>Flera elever kränker samma elev, en betydligt äldre elev kränker en yngre, eller eleven har svårt att skydda sig (till exempel på grund av funktionsnedsättning).</li>
+        </ul>
+        <p><strong>Ska registreras — Upprepad kränkning:</strong></p>
+        <ul>
+            <li>Samma sak händer igen (till exempel öknamn, knuffar eller elaka meddelanden).</li>
+            <li>Eleven utesluts återkommande ur gruppen, eller flera till synes mindre händelser upprepas.</li>
+        </ul>
+        <p><strong>Ska alltid registreras — Personal mot elev:</strong></p>
+        <ul>
+            <li>Om en elev anser sig kränkt av någon i personalen ska det alltid registreras, även om det hänt en gång.</li>
+        </ul>
+        <p><strong>Osäker?</strong> Välj <em>Jag är osäker</em> nedan — det är alltid tillåtet att registrera om det kan hända igen.</p>
+    {% endcall %}</p>
+</div>
+<p class="ledtext" id="anmal-rubrik">Berätta vad som har hänt, eller om du är orolig för en elev. Det tar några minuter.</p>
 {% endif %}
 {% if fel and not falt %}<p class="fel" role="alert">{{ fel }}</p>{% endif %}
 <ol class="stegvis-rad" data-stegrad data-bara-js hidden aria-label="Stegen i anmälan">
 {% if utkast %}<li data-for="personer">Vilka</li><li data-for="granska">Skicka</li>
+{% elif olycka %}<li data-for="vad">Vad hände</li><li data-for="epost">E-post</li>
 {% else %}<li data-for="vad">Vad hände</li><li data-for="allvar">Vad är det</li><li data-for="lost">Upphört</li><li data-for="epost">E-post</li>{% endif %}
 </ol>
 <form method="post" action="{% if utkast %}/anmal/bekrafta/{{ token_url }}{% else %}/anmal{% endif %}" class="anmal-form" data-stegvis novalidate{% if not utkast %} enctype="multipart/form-data"{% endif %}>
     <div class="visually-hidden" aria-hidden="true"><label for="webbplats">Lämna tomt</label>
         <input type="text" id="webbplats" name="webbplats" tabindex="-1" autocomplete="off"></div>
+    {% if olycka %}
+    <input type="hidden" name="sort_forval" value="OLYCKA">
+    <input type="hidden" name="allvar" value="ANNAT">
+    <input type="hidden" name="lost" value="{{ v.lost or upphort }}">
+    {% endif %}
     {% if utkast %}
     {# Personerna ur skolans register (användaren 2026-11-01), samma sökning som Nytt elevärende. Bara med en
-       verifierad länk: utan den går registret inte att söka. Användaren 2026-11-02: varje vald person har en del i det
-       som hände (utsatt, utsatte någon, såg det). Bara den utsatta eleven får ett eget ärende. #}
+       verifierad länk: utan den går registret inte att söka. #}
     <div class="stegvis-steg" data-steg="personer">
     <h2 class="stegvis-rubrik" tabindex="-1">Vilka gäller det?</h2>
     <div class="form-row eht-elevval anmal-personval" data-elevval>
@@ -57,15 +85,14 @@ och du behöver inte logga in.</p>
     {% endif %}
     <div class="stegvis-steg" data-steg="vad"{{ extra }}>
     <h2 class="stegvis-rubrik" tabindex="-1">Vad har hänt?</h2>
-    {# Användaren 2026-10-26: ledande frågor om vad en anmälan behöver, så att AI-stödet kan fylla i formulären, "men
-       utan att skrämma anmälaren med allt för detaljerade krav". Obligatoriskt: texten, om det har upphört och e-posten. #}
     <div class="form-row"><label for="anmal-vad">Berätta med egna ord *</label>
         <textarea id="anmal-vad" name="vad" rows="7" maxlength="8000" required aria-describedby="anmal-vad-hjalp{% if falt == 'vad' %} fel-vad{% endif %}"
-            {% if falt == 'vad' %}aria-invalid="true"{% endif %} placeholder="Till exempel: I dag på lunchrasten knuffade två elever i 8B Sara i 7A mot ett skåp och kallade henne fula ord.">{{ v.vad or "" }}</textarea>{{ fel_vid("vad") }}
+            {% if falt == 'vad' %}aria-invalid="true"{% endif %} placeholder="{{ 'Till exempel: På lunchrasten snubblade en elev i 4B i trappan och stukade foten. Vårdnadshavare kontaktades.' if olycka else 'Till exempel: I dag på lunchrasten knuffade två elever i 8B en elev i 7A mot ett skåp och kallade hen fula ord.' }}">{{ v.vad or "" }}</textarea>{{ fel_vid("vad") }}
         <details class="anmal-tips-ruta"><summary>Vad är bra att skriva?</summary>
         <div class="hjalp anmal-tips" id="anmal-vad-hjalp"><ul><li>vem eller vilka det gäller, gärna med klass</li><li>när och var det hände</li>
-        <li>vad du såg eller hörde</li><li>vad du eller någon annan vuxen gjorde då</li></ul>
+        <li>vad som hände och om någon skadades</li><li>vad du eller någon annan vuxen gjorde då</li></ul>
         <p>Det gör inget om du inte vet allt.</p></div></details></div>
+    {% if not olycka %}
     <details class="anmal-mer"{% if v.hur or v.samtal %} open{% endif %}>
         <summary>Var du där, eller pratade du med eleverna? (frivilligt)</summary>
         <fieldset class="anmal-val"><legend>Hur fick du veta det?</legend>
@@ -73,19 +100,21 @@ och du behöver inte logga in.</p>
             {% for x in anmal_hur %}<label class="urval-chip"><input type="radio" name="hur" value="{{ x }}"{% if v.hur == x %} checked{% endif %}> <span>{{ x }}</span></label>{% endfor %}
             </div></fieldset>
         <div class="form-row"><label for="anmal-samtal">Pratade du eller någon annan vuxen med eleverna? Vad sa de?</label>
-            <textarea id="anmal-samtal" name="samtal" rows="3" maxlength="4000" placeholder="Till exempel: Jag frågade vad som hände. Sara sa att de har retat henne hela veckan.">{{ v.samtal or "" }}</textarea></div>
+            <textarea id="anmal-samtal" name="samtal" rows="3" maxlength="4000" placeholder="Till exempel: Jag frågade vad som hände. Eleven berättade att det hänt flera gånger under veckan.">{{ v.samtal or "" }}</textarea></div>
     </details>
+    {% endif %}
     {% if utkast %}{% if filer %}
     <p class="anmal-bifogat" id="anmal-bifogat"><strong>Bifogade filer:</strong> {% for f in filer %}{{ f.filnamn }}{% if not loop.last %}, {% endif %}{% endfor %}</p>
     {% endif %}{% else %}
     {# E2 (2026-11-19): filer i elevvägen, till exempel en skärmbild eller ett mejl som PDF. #}
     <div class="form-row anmal-filer"><label for="anmal-filer">Bifoga filer (frivilligt)</label>
-        <small class="hjalp" id="anmal-filer-hjalp">Till exempel en skärmbild eller ett mejl som du har sparat som PDF. Högst {{ max_filer }} filer.{% if fel %} Välj filerna igen: de följer inte med när sidan visas på nytt.{% endif %}</small>
+        <small class="hjalp" id="anmal-filer-hjalp">Till exempel en bild, en skärmbild eller ett mejl sparat som PDF. Högst {{ max_filer }} filer.{% if fel %} Välj filerna igen: de följer inte med när sidan visas på nytt.{% endif %}</small>
         <input type="file" id="anmal-filer" name="filer" multiple aria-describedby="anmal-filer-hjalp{% if falt == 'filer' %} fel-filer{% endif %}"{% if falt == 'filer' %} aria-invalid="true"{% endif %}>
         {{ fel_vid("filer") }}</div>
     {% endif %}
     {{ knappar(forsta=True, klar=utkast) }}
     </div>
+    {% if not olycka %}
     {# Anmälaren avgör vad det är (användaren 2026-11-01, skollagen 6 kap. 10 §). #}
     <div class="stegvis-steg" data-steg="allvar"{{ extra }}>
     <fieldset class="anmal-val anmal-allvar" id="anmal-allvar"><legend class="stegvis-rubrik" tabindex="-1">Vad är det? *</legend>
@@ -96,8 +125,7 @@ och du behöver inte logga in.</p>
     {{ knappar(klar=utkast) }}
     </div>
     {# Användaren 2026-10-26: anmälan säger alltid om det har upphört. Har det inte det väljer anmälaren en dag för
-       uppföljningen; då kommer en länk i kvittot och en påminnelse dagen innan (eht_komplettera). Datumfältet döljs med
-       CSS (:has) när Ja är valt; utan stöd för :has syns det, och servern struntar i det. #}
+       uppföljningen; då kommer en länk i kvittot och en påminnelse dagen innan (eht_komplettera). #}
     <div class="stegvis-steg" data-steg="lost"{{ extra }}>
     <fieldset class="anmal-val anmal-lost"><legend class="stegvis-rubrik" tabindex="-1">Har det upphört, eller är frågan löst? *</legend>
         <div class="urval-chips">
@@ -109,21 +137,27 @@ och du behöver inte logga in.</p>
             aria-describedby="anmal-uppf-hjalp{% if falt == 'uppfoljning' %} fel-uppfoljning{% endif %}"{% if falt == 'uppfoljning' %} aria-invalid="true"{% endif %}>{{ fel_vid("uppfoljning") }}</div>
     {{ knappar(klar=utkast) }}
     </div>
+    {% endif %}
     {% if utkast %}
-    {# Användaren 2026-11-02: sist en sammanfattning av svaren, med Ändra vid varje (fylls i av app.js). Utan
-       JavaScript syns frågorna ovanför, och sammanfattningen inte. #}
+    {# Användaren 2026-11-02: sist en sammanfattning av svaren, med Ändra vid varje (fylls i av app.js). #}
     <div class="stegvis-steg" data-steg="granska">
     <h2 class="stegvis-rubrik" tabindex="-1">Stämmer det?</h2>
     <dl class="stegvis-sammanfattning" data-bara-js hidden>
         <div><dt>Vad som hände</dt><dd data-sammanfatta="vad"></dd><dd><button type="button" class="lankknapp" data-ga-till="vad">Ändra</button></dd></div>
         <div><dt>Vilka</dt><dd data-sammanfatta="personer"></dd><dd><button type="button" class="lankknapp" data-ga-till="personer">Ändra</button></dd></div>
+        {% if not olycka %}
         <div><dt>Vad det är</dt><dd data-sammanfatta="allvar"></dd><dd><button type="button" class="lankknapp" data-ga-till="allvar">Ändra</button></dd></div>
         <div><dt>Upphört</dt><dd data-sammanfatta="lost"></dd><dd><button type="button" class="lankknapp" data-ga-till="lost">Ändra</button></dd></div>
+        {% endif %}
     </dl>
     <p class="anmal-epost" id="anmal-epost-verifierad">Din e-postadress: <strong>{{ utkast.epost }}</strong> (verifierad). Du får kvittot hit.</p>
     <div class="knapprad stegvis-skicka"><button type="button" class="sekundar" data-steg-bak data-bara-js hidden>Tillbaka</button><button type="submit">Skicka anmälan</button></div>
+    {% if olycka %}
+    <p class="ledtext anmal-efter">Anmälan sparas i skolans diarium så att registratorn och rektorn kan följa upp den.</p>
+    {% else %}
     <p class="ledtext anmal-efter">Elevhälsan läser det du skrev, ordagrant. Tror du att ett barn far illa måste du också
     anmäla till socialtjänsten; elevhälsan kan hjälpa dig.</p>
+    {% endif %}
     </div>
     {% else %}
     <div class="stegvis-steg" data-steg="epost">
@@ -136,8 +170,10 @@ och du behöver inte logga in.</p>
     </div>
     {% endif %}
 </form>
+{% if not olycka %}
 {# Planen mot kränkande behandling (användaren 2026-11-01: "ska finnas tillgänglig vid anmälan"). #}
 <p class="anmal-plan" id="anmal-plan">{% if plan.kod in ("GALLER", "SASES_OVER") %}<a href="/plan-mot-krankande-behandling">Skolans plan mot kränkande behandling</a>{% else %}Skolans plan mot kränkande behandling finns inte i diariet än. Fråga rektorn.{% endif %}</p>
+{% endif %}
 </section>
 {% if porten %}{% include "_li_fraga.html" %}{% include "_li_porten.html" %}{% endif %}
 {% endblock %}

@@ -176,13 +176,14 @@ def _system(conn):
             "svenska: högst fyra meningar. Följ lathunden nedan och hitta inte på egna regler. Är du osäker, säg att "
             "personen kan lämna in för bedömning: registratorn bedömer. Du ser inga filer, anmälningar eller ärenden och "
             "kan inte lämna in något åt personen. Skriv inga namn på elever eller andra personer. Säg inte att du är en "
-            "människa.\n\nSå fungerar sidan: personen väljer först Något har hänt en elev (en kränkning, oro för en elev, "
-            "en skada: anmälan går till elevhälsan och rektorn) eller Ett mejl, brev eller dokument (filer till diariet), "
-            "under Lämna in. Under Hämta uppgifter ber personen om uppgifter ur diariet för sitt arbete; registratorn, "
+            "människa.\n\nSå fungerar sidan: under Registrera uppgifter väljer personen Kränkning (kränkande behandling "
+            "eller oro för en elev — enklare, enstaka kränkningar som löses på plats behöver inte registreras), Olycksfall "
+            "(olycka eller tillbud som registreras i diariet) eller Handling (mejl, brev, beslut, avtal eller protokoll "
+            "till diariet). Under Hämta uppgifter ber personen om uppgifter ur diariet för sitt arbete; registratorn, "
             "rektorn eller elevhälsan prövar, och svaret finns under Dina begäranden. "
             "För filer drar personen filerna till rutan, skriver kort vad det är, väljer om det kom in till skolan eller "
             "skrevs här, hur det kom in och datumet. Sedan kontrollerar personen och lämnar in, och får ett kvitto med "
-            "e-post. Är någon i fara just nu: ring 112.\n\nLathunden:\n\n" + lathund_md())
+            "e-post.\n\nLathunden:\n\n" + lathund_md())
 
 
 async def fraga(conn, s, text, llm=None):
