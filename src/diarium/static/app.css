@@ -103,7 +103,7 @@ legend { font-weight: 600; padding: 0 .4rem; }
 /* AI-utkast (R15) */
 .ai-utkast { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); border: 1px dashed var(--border-strong);
         border-left: 4px solid var(--accent); border-radius: calc(var(--radie) * .6); padding: .75rem 1rem; margin: .75rem 0; }
-.ai-utkast-label { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.ai-utkast-label { font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 
 /* Beslutsvyn: sidbild med maskningsrutor */
 .sidor { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); margin: 1rem 0; }
@@ -233,7 +233,9 @@ dl.uppgifter { display: grid; grid-template-columns: max-content 1fr; gap: .4rem
 dl.uppgifter dt { font-weight: 600; color: var(--muted); }
 dl.uppgifter dd { margin: 0; }
 
-table.fakta th { text-transform: none; letter-spacing: normal; font-size: inherit; background: none; color: var(--muted); width: 14rem; }
+table.fakta th { text-transform: none; letter-spacing: normal; font-size: inherit; background: none; color: var(--muted); width: 12rem; }
+table.fakta td { overflow-wrap: anywhere; }
+@media (max-width: 640px) { table.fakta th { width: auto; } }
 
 /* Redigerbar faktatabell på handlingssidan */
 table.fakta.redigera td { padding-top: .35rem; padding-bottom: .35rem; }
@@ -287,15 +289,15 @@ button.tagg-ta-bort:hover { border-color: var(--danger); color: var(--danger); }
 /* E-post visad läsbart */
 .epost-text { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 1rem; padding-top: 1rem;
               border-top: 1px solid var(--border); }
-table.traffar td:nth-child(3) { min-width: 13rem; }
+table.traffar td:nth-child(3) { min-width: 10.5rem; }
 
 /* Visuell genomgång 2 */
 /* Söklistan (genomgång 2026-09-27): taggarna står under beskrivningen, märkena bryts aldrig mitt i. */
 table.traffar .badge { white-space: nowrap; }
-table.traffar td.statuscell { min-width: 8.5rem; }
+table.traffar td.statuscell { min-width: 7rem; }
 table.traffar td.statuscell small { display: block; margin-top: .2rem; line-height: 1.3; }
 .rad-taggar { display: flex; flex-wrap: wrap; gap: .25rem; margin: .35rem 0 0; }
-.rad-taggar .tagg { font-size: .72rem; padding: .05rem .45rem; text-decoration: none; }
+.rad-taggar .tagg { font-size: .78rem; padding: .05rem .45rem; text-decoration: none; }
 .rad-taggar .tagg:hover { color: var(--primary); border-color: var(--primary); }
 .rad-taggar small { color: var(--muted); align-self: center; }
 .chip.aktiv { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
@@ -969,7 +971,7 @@ body.med-nasta-bar main.container { padding-bottom: calc(var(--nasta-bar-h, 6rem
 .sparlage { color: var(--muted); font-size: .9rem; }
 
 /* Sök: flikar för handlingar och ärenden. */
-.flikar { display: flex; gap: .25rem; margin: .75rem 0 .5rem; border-bottom: 1px solid var(--border); }
+.flikar { display: flex; flex-wrap: wrap; gap: .25rem; max-width: 100%; margin: .75rem 0 .5rem; border-bottom: 1px solid var(--border); }
 .flikar a { padding: .5rem .9rem; text-decoration: none; color: var(--muted); font-weight: 600; border-bottom: 3px solid transparent; margin-bottom: -1px; }
 .flikar a[aria-current="page"] { color: var(--primary); border-bottom-color: var(--primary); }
 .flikar .antal { font-size: .8rem; background: var(--surface-2); border-radius: 999px; padding: .05rem .45rem; margin-left: .25rem; color: var(--muted); }
@@ -982,11 +984,12 @@ details.ihp-process > summary { cursor: pointer; font-weight: 600; }
 /* Mobil: rubriken och läget i en hopfälld del får bryta rad (annars blev sidan bredare än skärmen). */
 @media (max-width: 640px) {
   details.installning > summary, details.backup-del > summary { flex-wrap: wrap; }
+  details.installning > summary > * { min-width: 0; max-width: 100%; }
   details.installning > summary .del-status, details.installning > summary .kort-om { flex-basis: 100%; }
 }
 
 /* Långa ord i rubriker (Informationshanteringsplan) bryts på en mobil i stället för att göra sidan bredare. */
-h1, h2 { overflow-wrap: break-word; hyphens: auto; }
+h1, h2, h3, .sum-rubrik { overflow-wrap: break-word; hyphens: auto; }
 
 /* Ärendesidan: Lägg till i ärendet har tre delar, var och en med en tydlig rubrik. Ändra rubrik är hopfälld. */
 details.lagg-till-del { border-top: 1px solid var(--border); padding: .6rem 0; }
@@ -1203,7 +1206,8 @@ details.hjalp > summary .ikon-svg { width: 1.2rem; height: 1.2rem; }
 details.hjalp[open] > summary, details.hjalp > summary:hover { color: var(--primary); }
 details.hjalp:not(.chatt):not(.installning) > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
 .hjalp-text { position: absolute; left: 0; top: calc(100% + .3rem); z-index: 30; width: max-content;
-  max-width: min(24rem, calc(100vw - 1rem)); background: var(--surface); color: var(--text); font-size: .88rem;
+  max-width: min(24rem, calc(100vw - 1rem)); max-height: calc(100dvh - 1rem); overflow-y: auto; overscroll-behavior: contain;
+  background: var(--surface); color: var(--text); font-size: .88rem;
   font-weight: 400; line-height: 1.4; padding: .55rem .75rem; border: 1px solid var(--border-strong, var(--border));
   border-radius: calc(var(--radie) * .6); box-shadow: 0 4px 14px rgba(0,0,0,.15); white-space: normal; }
 .statusrad { margin: 0 0 .75rem; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
@@ -1232,7 +1236,8 @@ button.flik:active { transform: none; }
 .flikpanel { margin-top: .75rem; padding: 1rem; border: 1px solid var(--border-strong); border-radius: var(--radie); }
 /* Godkänd handling: uppgifterna och filen bredvid varandra. Ändra fälls ut vid behov. */
 .handling-vy.med-fil { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 1.25rem; align-items: start; }
-@media (max-width: 900px) { .handling-vy.med-fil { grid-template-columns: 1fr; } }
+.handling-fakta { min-width: 0; overflow-x: auto; }
+@media (max-width: 900px) { .handling-vy.med-fil { grid-template-columns: minmax(0, 1fr); } }
 .forhand { margin: 0; max-height: 80vh; overflow: auto; border: 1px solid var(--border-strong); border-radius: var(--radie);
   background: var(--surface-2, var(--surface)); padding: .5rem; }
 .forhand img { display: block; width: 100%; height: auto; margin: 0 0 .5rem; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
@@ -1630,6 +1635,7 @@ ul.bladdra-handlingar a:hover, ul.bladdra-handlingar a:focus-visible { backgroun
   .bladdra-hero { padding: 1.1rem 1rem 1rem; }
   .bladdra-fakta .knapp { margin-left: 0; }
   ul.bladdra-handlingar a { grid-template-columns: auto 1fr; }
+  .dok-rubrik { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .dok-meta { grid-column: 2; justify-content: flex-start; }
   .bladdra-trad { position: static; }
 }

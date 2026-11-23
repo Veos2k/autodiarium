@@ -1525,12 +1525,16 @@ document.addEventListener('submit', e => {
 function hjalpPlacera(d) {
     const t = d.querySelector('.hjalp-text'), s = d.querySelector('summary');
     if (!t || !s) return;
-    const r = s.getBoundingClientRect();
+    const r = s.getBoundingClientRect(), kant = 8;
     t.style.position = 'fixed'; t.style.left = '0px'; t.style.top = '0px';
-    const w = t.offsetWidth, h = t.offsetHeight, kant = 8;
+    t.style.maxHeight = Math.max(120, window.innerHeight - kant * 2) + 'px';
+    const w = t.offsetWidth, h = t.offsetHeight;
     const x = Math.max(kant, Math.min(r.left, window.innerWidth - w - kant));
     let y = r.bottom + 5;
-    if (y + h > window.innerHeight - kant && r.top - h - 5 > kant) y = r.top - h - 5;
+    if (y + h > window.innerHeight - kant) {
+        const over = r.top - h - 5;
+        y = over >= kant ? over : Math.max(kant, window.innerHeight - h - kant);
+    }
     t.style.left = x + 'px'; t.style.top = y + 'px';
 }
 document.addEventListener('toggle', e => {
@@ -2466,7 +2470,9 @@ document.addEventListener('click', e => {
         let valRuta = null;
         if (val && synlig(val) && !(mal && (mal.contains(val) || val.contains(mal)))) {
             const R = val.getBoundingClientRect();
-            valRuta = {top: R.top - 4, left: R.left - 4, right: R.right + 4, bottom: R.bottom + 4, r: 10};
+            if (R.left >= 0 && R.right <= innerWidth) {
+                valRuta = {top: R.top - 4, left: R.left - 4, right: R.right + 4, bottom: R.bottom + 4, r: 10};
+            }
         }
         if (malRuta) ut.push(malRuta);
         if (valRuta) ut.push(valRuta);
