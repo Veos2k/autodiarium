@@ -73,10 +73,14 @@ def validera_logga(data):
 
 def _las(conn):
     rader = dict(conn.execute(
-        "SELECT nyckel, varde FROM installning WHERE nyckel IN (?, ?, ?)",
+        "SELECT nyckel, varde FROM installning WHERE nyckel IN (?, ?, ?, 'huvudman_namn')",
         (NYCKEL_NAMN, NYCKEL_LOGGA_SHA, NYCKEL_LOGGA_MIME),
     ).fetchall())
     eget_namn = " ".join(str(rader.get(NYCKEL_NAMN) or "").split())[:MAX_NAMN]
+    huvudman_namn = " ".join(str(rader.get("huvudman_namn") or "").split())[:MAX_NAMN]
+    skol_namn = eget_namn or huvudman_namn
+    if skol_namn.lower() == STANDARD_NAMN.lower():
+        skol_namn = ""
     sha = (rader.get(NYCKEL_LOGGA_SHA) or "").strip()
     mime = (rader.get(NYCKEL_LOGGA_MIME) or "").strip()
     if not (len(sha) == 64 and all(c in "0123456789abcdef" for c in sha) and mime in TILLATNA_MIME):
@@ -84,6 +88,7 @@ def _las(conn):
     return {
         "namn": eget_namn or STANDARD_NAMN,
         "eget_namn": eget_namn,
+        "skol_namn": skol_namn,
         "har_logga": bool(sha),
         "logga_sha": sha,
         "logga_mime": mime,
@@ -102,7 +107,7 @@ def hamta(conn=None):
         try:
             varde = _las(c)
         except Exception:
-            varde = {"namn": STANDARD_NAMN, "eget_namn": "", "har_logga": False, "logga_sha": "", "logga_mime": ""}
+            varde = {"namn": STANDARD_NAMN, "eget_namn": "", "skol_namn": "", "har_logga": False, "logga_sha": "", "logga_mime": ""}
         finally:
             c.close()
         _CACHE[sokvag] = (time.monotonic(), varde)

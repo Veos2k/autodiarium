@@ -29,8 +29,12 @@
             {% set eht_anv = user and user.roll == "EHT" %}
             {# Huvudmannen ser bara anmälningarna och larmen (2026-10-24 kväll). #}
             {% set huvudman_anv = user and user.roll == "HUVUDMAN" %}
-            {% if user %}<a class="marke" href="{{ '/eht' if eht_anv else ('/huvudman' if huvudman_anv else '/') }}"><img class="marke-logga{% if vm.har_logga %} egen-logga{% endif %}" src="{{ vm.logga_url }}" alt="" width="28" height="28"><span>{{ vm.namn }}</span></a>
-            {% else %}<span class="marke"><img class="marke-logga{% if vm.har_logga %} egen-logga{% endif %}" src="{{ vm.logga_url }}" alt="" width="28" height="28"><span>{{ vm.namn }}</span></span>{% endif %}
+            {# Autodiarium-loggan och namnet länkar alltid till huvudsidan; skolans namn och logga visas bredvid (beslut av användaren 2026-11-23). #}
+            {% set hem_url = '/eht' if eht_anv else ('/huvudman' if huvudman_anv else '/') %}
+            <div class="marke-grupp">
+                <a class="marke" href="{{ hem_url }}" title="Till startsidan"><img class="marke-logga" src="{{ vm.app_logga_url }}" alt="" width="28" height="28"><span class="marke-app">Autodiarium</span></a>
+                {% if vm.har_logga or vm.skol_namn %}<span class="marke-skola-del"{% if vm.skol_namn %} title="{{ vm.skol_namn }}"{% endif %}>{% if vm.har_logga %}<img class="marke-skola-logga egen-logga" src="{{ vm.logga_url }}" alt="">{% endif %}{% if vm.skol_namn %}<span class="marke-skola-namn">{{ vm.skol_namn }}</span>{% endif %}</span>{% endif %}
+            </div>
             {# Begäran och Beslut nås från Idag (Att göra nu), inte från menyn (användaren 2026-10-11: mindre är mer). #}
             {% set active = 'idag' if active in ('begaran', 'beslut') else active %}
             <nav class="nav" aria-label="Huvudmeny">

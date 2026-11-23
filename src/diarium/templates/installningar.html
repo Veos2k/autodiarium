@@ -53,20 +53,20 @@
 <details class="installning" id="utseende">
 <summary><span class="del-ikon">{{ ikon("palett") }}</span><h3>Utseende</h3><span class="kort-om">Namn, logotyp, tema och färger</span></summary>
 <section class="varumarke-ruta" aria-labelledby="varumarke-rubrik">
-    <h4 id="varumarke-rubrik">Namn och logotyp</h4>
-    <p>Anpassa hur installationen presenteras i sidhuvudet, på inloggningssidan och på kontosidorna.</p>
+    <h4 id="varumarke-rubrik">Skolans namn och logotyp</h4>
+    <p>Skolans namn och logotyp visas tillsammans med Autodiarium i sidhuvudet, på inloggningssidan och på kontosidorna.</p>
     <div class="varumarke-forhand">
         <span class="varumarke-forhand-ram"><img class="varumarke-forhand-logga{% if vm.har_logga %} egen-logga{% endif %}" src="{{ vm.logga_url }}" alt=""></span>
         <div class="varumarke-forhand-text">
-            <strong>{{ vm.namn }}</strong>
-            <small>{% if vm.har_logga %}Egen logotyp aktiv{% else %}Standardikon används{% endif %}</small>
+            <strong>{{ vm.skol_namn or vm.namn }}</strong>
+            <small>{% if vm.har_logga %}Skolans logotyp aktiv{% else %}Ingen egen skollogotyp uppladdad ännu{% endif %}</small>
         </div>
     </div>
     <form hx-post="/api/installningar/varumarke" hx-encoding="multipart/form-data" hx-disabled-elt="find button" class="varumarke-form">
         <div class="form-row">
-            <label for="varumarke_namn">Namn på installationen</label>
-            <input type="text" id="varumarke_namn" name="varumarke_namn" value="{{ vm.eget_namn }}" maxlength="60" placeholder="Autodiarium" autocomplete="organization">
-            <small>Visas i sidhuvudet och på inloggningssidan. Lämna tomt för att visa Autodiarium.</small>
+            <label for="varumarke_namn">Visningsnamn för skolan</label>
+            <input type="text" id="varumarke_namn" name="varumarke_namn" value="{{ vm.eget_namn }}" maxlength="60" placeholder="{{ vm.skol_namn or 'Skolans namn' }}" autocomplete="organization">
+            <small>Visas bredvid Autodiarium i sidhuvudet och på inloggningssidan. Lämna tomt för att använda huvudmannens namn automatiskt.</small>
         </div>
         <div class="form-row">
             <label for="varumarke_logga">Logotyp (PNG, JPEG eller WebP, högst 2 MB)</label>

@@ -32,7 +32,7 @@ p { margin: .5rem 0 1rem; }
 /* Toppmeny */
 .topp { position: sticky; top: 0; z-index: 50; background: var(--nav-bg); color: var(--nav-text);
         border-bottom: 1px solid var(--border); box-shadow: var(--skugga); }
-.topp-inre { max-width: var(--max); margin: 0 auto; display: flex; align-items: center; gap: 1.5rem;
+.topp-inre { max-width: var(--max); margin: 0 auto; display: flex; align-items: center; gap: 1rem;
              padding: .7rem var(--mellan); }
 .marke { font-family: var(--font-rubrik); font-weight: 700; font-size: 1.1rem; color: var(--nav-text);
          text-decoration: none; display: flex; align-items: center; gap: .5rem; }
@@ -3185,7 +3185,22 @@ ul#huvudman-att-gora > li a { font-weight: 600; }
   .vantar-tjanst-rad { grid-template-columns: 1fr; }
 }
 
-/* ===== Varumärke (eget namn + logotyp) och lyft inloggningssida (2026-11-22) ===== */
+/* ===== Varumärke (eget namn + logotyp) och lyft inloggningssida (2026-11-22; samprofilering i sidhuvud 2026-11-23) ===== */
+.marke-grupp { display: inline-flex; align-items: center; gap: .55rem; flex: 0 1 auto; min-width: 0; }
+.marke-grupp .marke { flex: none; padding: .2rem .35rem .2rem .2rem; margin-left: -.2rem; border-radius: calc(var(--radie) * .65);
+  transition: background-color .15s ease; }
+.marke-grupp .marke:hover { background: color-mix(in srgb, var(--nav-text) 8%, transparent); }
+.marke-skola-del { display: inline-flex; align-items: center; gap: .45rem; min-width: 0;
+  padding-left: .6rem; border-left: 1px solid color-mix(in srgb, var(--nav-text) 22%, transparent); }
+.marke-skola-logga { width: auto; max-width: 5.5rem; height: 1.55rem; object-fit: contain; display: block;
+  border-radius: .3rem; flex: none; }
+.marke-skola-namn { font-size: .86rem; font-weight: 500; color: color-mix(in srgb, var(--nav-text) 78%, transparent);
+  white-space: nowrap; max-width: 11.5rem; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
+@media (max-width: 1120px) { .marke-skola-namn { max-width: 8.5rem; } }
+@media (max-width: 640px) {
+  .marke-grupp { flex-wrap: wrap; row-gap: .25rem; }
+  .marke-skola-namn { max-width: 11rem; }
+}
 .marke-logga.egen-logga { width: auto; max-width: 7.5rem; height: 1.9rem; object-fit: contain;
   border-radius: .35rem; box-shadow: none; background: transparent; }
 

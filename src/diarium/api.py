@@ -657,6 +657,9 @@ async def installningar_uppgifter_post(request: Request):
             if mal_andrat:
                 from .service import tidsmal_uppdatera_alla_oppna
                 tidsmal_uppdatera_alla_oppna(conn, ("ANVANDARE", str(user["id"])))
+        if "huvudman_namn" in body:
+            from . import varumarke
+            varumarke.glom()
         is_htmx = request.headers.get("hx-request") == "true"
         if is_htmx:
             from datetime import datetime

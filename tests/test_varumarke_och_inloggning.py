@@ -178,3 +178,57 @@ def test_varumarke_behorighet_och_validering(env):
         headers=_h(client),
     )
     assert r_put.status_code == 400
+
+
+def test_sidhuvud_visar_autodiarium_och_skola_samt_lankar_alltid_till_huvudsidan(env):
+    """Beslut av användaren 2026-11-23: sidhuvudet visar alltid Autodiariums namn + logga som länk till huvudsidan,
+    tillsammans med skolans namn och uppladdad skollogga."""
+    client, _ = env
+
+    # Utan inloggning: Autodiarium + logga är fortfarande en klickbar länk till huvudsidan (/), med skolans namn bredvid
+    for vag in ("/lamna-in", "/hjalp", "/wiki"):
+        s = BeautifulSoup(client.get(vag).text, "html.parser")
+        topp = s.select_one("header.topp")
+        lank = topp.select_one(".marke-grupp a.marke")
+        assert lank is not None and lank["href"] == "/", vag
+        assert lank.select_one(".marke-app").get_text(strip=True) == "Autodiarium"
+        assert "/static/favicon.svg" in lank.select_one("img.marke-logga")["src"]
+        assert topp.select_one(".marke-skola-namn").get_text(strip=True) == "Exempelskolan AB"
+
+    # Inloggade roller: rätt huvudsida per roll + skolans namn
+    for roll, hem in (("ADMIN", "/"), ("EHT", "/eht"), ("HUVUDMAN", "/huvudman")):
+        logga_in(client, roll)
+        s = BeautifulSoup(client.get(hem).text, "html.parser")
+        lank = s.select_one("header.topp .marke-grupp a.marke")
+        assert lank is not None and lank["href"] == hem, roll
+        assert lank.select_one(".marke-app").get_text(strip=True) == "Autodiarium"
+        assert s.select_one("header.topp .marke-skola-namn").get_text(strip=True) == "Exempelskolan AB"
+
+    # Med egen skollogga och eget namn: båda Autodiarium och skolan + skolloggan syns tillsammans i sidhuvudet
+    logga_in(client, "SYSADMIN")
+    r = client.post(
+        "/api/installningar/varumarke",
+        data={"varumarke_namn": "Solbacka Friskola"},
+        files={"logga": ("solbacka.png", _png_bytes(), "image/png")},
+        headers=_h(client),
+    )
+    assert r.status_code == 200, r.text
+
+    for roll, hem in (("ADMIN", "/"), ("EHT", "/eht"), ("HUVUDMAN", "/huvudman")):
+        logga_in(client, roll)
+        s = BeautifulSoup(client.get(hem).text, "html.parser")
+        lank = s.select_one("header.topp .marke-grupp a.marke")
+        assert lank["href"] == hem and lank.select_one(".marke-app").get_text(strip=True) == "Autodiarium"
+        assert "/static/favicon.svg" in lank.select_one("img.marke-logga")["src"]
+        skola_del = s.select_one("header.topp .marke-skola-del")
+        assert skola_del is not None
+        assert "/varumarke/logga?v=" in skola_del.select_one("img.marke-skola-logga")["src"]
+        assert skola_del.select_one(".marke-skola-namn").get_text(strip=True) == "Solbacka Friskola"
+
+    # Rensa varumarke_namn och ändra huvudman_namn via ADMIN: sidhuvudet uppdateras direkt (cache rensad)
+    logga_in(client, "SYSADMIN")
+    assert client.post("/api/installningar/varumarke", data={"varumarke_namn": ""}, headers=_h(client)).status_code == 200
+    logga_in(client, "ADMIN")
+    assert client.post("/api/installningar/uppgifter", data={"huvudman_namn": "Ekdunge Skola"}, headers=_h(client)).status_code == 200
+    s_ny = BeautifulSoup(client.get("/").text, "html.parser")
+    assert s_ny.select_one("header.topp .marke-skola-namn").get_text(strip=True) == "Ekdunge Skola"

@@ -553,8 +553,9 @@ def _varumarke_global():
     """Installationens namn och logotyp (varumarke.py), alltid säkert att anropa i alla mallar."""
     from . import varumarke
     info = varumarke.hamta()
+    info["app_logga_url"] = f"/static/favicon.svg?v={statisk_ver('favicon.svg')}"
     info["logga_url"] = (f"/varumarke/logga?v={info['logga_sha'][:12]}"
-                         if info["har_logga"] else f"/static/favicon.svg?v={statisk_ver('favicon.svg')}")
+                         if info["har_logga"] else info["app_logga_url"])
     return info
 
 
