@@ -153,3 +153,75 @@ def test_olycksfall_genom_porten_och_hela_flodet_via_http(env, mejl):
     assert c.execute("SELECT COUNT(*) FROM notis WHERE skal = 'eht_ny_anmalan' AND lank = ?",
                      (f"/eht/arenden/{a['id']}",)).fetchone()[0] == 0
     c.close()
+
+
+def test_avbryt_knapp_pa_vad_ar_det_och_kasta_utkast(env, mejl):
+    """Beslut av användaren 2026-11-23: Avbryt på steget 'Vad är det?' (och på utkast) kastar anmälan och återgår till /lamna-in."""
+    client, db = env
+    porten(client, ANMALAN["epost"])
+
+    # Steg 2 ('Vad är det?') på /lamna-in?val=elev har Avbryt bredvid Tillbaka och Nästa
+    s = BeautifulSoup(client.get("/lamna-in?val=elev").text, "html.parser")
+    steg_allvar = s.select_one('[data-steg="allvar"]')
+    avbryt = steg_allvar.select_one("a#anmal-avbryt")
+    assert avbryt is not None and avbryt["href"] == "/lamna-in" and "Avbryt" in avbryt.get_text()
+    assert steg_allvar.select_one("[data-steg-bak]") and steg_allvar.select_one("[data-steg-fram]")
+
+    # Skapa ett riktigt utkast via POST /anmal (med en bilaga) och avbryt det via POST /anmal/avbryt/{token}
+    fore_h = _db(db).execute("SELECT COUNT(*) FROM handling").fetchone()[0]
+    fore_a = _db(db).execute("SELECT COUNT(*) FROM arende").fetchone()[0]
+    r1 = client.post(
+        "/anmal",
+        data={**ANMALAN, "allvar": "ALLVARLIG"},
+        files={"filer": ("skarmbild.png", b"\x89PNG\r\n\x1a\n1234", "image/png")},
+        follow_redirects=False,
+    )
+    assert r1.status_code == 303 and r1.headers["location"].startswith("/anmal/bekrafta/")
+    bekrafta_url = r1.headers["location"]
+    token = bekrafta_url.rsplit("/", 1)[1]
+
+    s2 = BeautifulSoup(client.get(bekrafta_url).text, "html.parser")
+    avbryt_utkast = s2.select_one(f'button[formaction="/anmal/avbryt/{token}"]')
+    assert avbryt_utkast is not None and avbryt_utkast.has_attr("formnovalidate")
+
+    c = _db(db)
+    assert c.execute("SELECT COUNT(*) FROM anmal_utkast").fetchone()[0] == 1
+    assert c.execute("SELECT COUNT(*) FROM anmal_fil").fetchone()[0] == 1
+    c.close()
+
+    r_avbryt = client.post(f"/anmal/avbryt/{token}", follow_redirects=False)
+    assert r_avbryt.status_code == 303 and r_avbryt.headers["location"] == "/lamna-in"
+
+    c = _db(db)
+    assert c.execute("SELECT COUNT(*) FROM anmal_utkast").fetchone()[0] == 0
+    assert c.execute("SELECT COUNT(*) FROM anmal_fil").fetchone()[0] == 0
+    assert c.execute("SELECT COUNT(*) FROM handling").fetchone()[0] == fore_h
+    assert c.execute("SELECT COUNT(*) FROM arende").fetchone()[0] == fore_a
+    logg_rad = c.execute(
+        "SELECT atgard, tabell, orsak FROM audit_logg WHERE tabell = 'anmal_utkast' AND atgard = 'DELETE' ORDER BY id DESC LIMIT 1"
+    ).fetchone()
+    assert logg_rad is not None and "avbröts" in (logg_rad["orsak"] or "").lower()
+    assert "ola" not in (logg_rad["orsak"] or "").lower()
+    c.close()
+    assert client.get(bekrafta_url).status_code == 404
+
+
+def test_alla_rapporteringsvagar_enhetlig_ux(env, mejl):
+    """Beslut av användaren 2026-11-23: enhetlig UI/UX (fas-ram, tillbakalänk, ikon i rubrik, Avbryt, inga gamla vägnamn)."""
+    client, _ = env
+    porten(client, ANMALAN["epost"])
+
+    s_start = BeautifulSoup(client.get("/lamna-in").text, "html.parser")
+    assert "oro för en elev" not in s_start.select_one("#li-val-elev").get_text().lower()
+
+    for url in ("/lamna-in?val=elev", "/lamna-in?val=olycka", "/lamna-in?val=fil", "/lamna-in?val=tjanst"):
+        s = BeautifulSoup(client.get(url).text, "html.parser")
+        assert _utan_ai(s), url
+        assert s.select_one("section.kort.fas-ram.fas-in") is not None, f"saknar fas-ram fas-in på {url}"
+        assert s.select_one('a#anmal-byt[href="/lamna-in"]') is not None, f"saknar tillbakalänk på {url}"
+        assert s.select_one("section.kort.fas-ram.fas-in h2 .del-ikon") is not None, f"saknar rubrikikon på {url}"
+        assert s.select_one('a.anmal-avbryt[href="/lamna-in"]') is not None, f"saknar Avbryt-knapp på {url}"
+
+    s_fil = BeautifulSoup(client.get("/lamna-in?val=fil").text, "html.parser")
+    assert s_fil.select_one("#li-rubrik").get_text(strip=True) == "Handling"
+    assert "Något har hänt en elev" not in s_fil.select_one("#li-anmal").get_text()

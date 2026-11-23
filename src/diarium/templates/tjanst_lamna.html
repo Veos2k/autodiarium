@@ -4,11 +4,13 @@
 {# Tjänstebegäran bakom porten (TJ1, TJ2, TJ7, docs/plan/2026-11-19_tjanstebehov.md). Ingen AI i flödet (TJ10); hjälpen
    på sidan är samma Fråga {namn} (AI) som på Lämna in. #}
 {% from "_ikoner.html" import ikon %}
+{% from "_hjalp.html" import hjalp as hjalp_ikon %}
 {% macro fel_vid(namn) %}{% if falt == namn %}<p class="fel" id="fel-{{ namn }}" role="alert">{{ fel }}</p>{% endif %}{% endmacro %}
 {% block content %}
 {% if lage == "mina" %}
-<section class="kort" id="tjanst-mina" aria-labelledby="tjanst-mina-rubrik">
-<h2 id="tjanst-mina-rubrik">Det du har bett om</h2>
+<section class="kort fas-ram fas-in anmal-enkel" id="tjanst-mina" aria-labelledby="tjanst-mina-rubrik">
+<p class="anmal-byt"><a href="/lamna-in" id="anmal-byt">{{ ikon("tillbaka") }} Tillbaka till Personalingång</a></p>
+<h2 id="tjanst-mina-rubrik"><span class="del-ikon">{{ ikon("dokument") }}</span>Det du har bett om</h2>
 <p class="ledtext">Handlingarna går att visa här i {{ dagar }} dagar efter svaret. De laddas inte ner. Varje gång du visar en handling sparas det i loggen.</p>
 {% for t in mina %}
 <article class="tjanst-mina-rad" id="tjanst-{{ t.id }}" aria-labelledby="tjanst-mina-{{ t.id }}">
@@ -31,14 +33,11 @@
 <p><a class="knapp sekundar" href="/lamna-in?val=tjanst">Be om fler uppgifter</a> <a href="/lamna-in">Tillbaka till Personalingång</a></p>
 </section>
 {% else %}
-<section class="kort anmal-enkel" aria-labelledby="tjanst-rubrik">
-<h2 id="tjanst-rubrik">Vad behöver du för ditt arbete?</h2>
+<section class="kort fas-ram fas-in anmal-enkel" aria-labelledby="tjanst-rubrik">
+<p class="anmal-byt"><a href="/lamna-in" id="anmal-byt">{{ ikon("tillbaka") }} Tillbaka till Personalingång</a></p>
+<div class="rubrik-med-hjalp"><h2 id="tjanst-rubrik"><span class="del-ikon">{{ ikon("sok") }}</span>Vad behöver du för ditt arbete?</h2>{% call hjalp_ikon("tjanst-hjalp", "Så fungerar det") %}<p>Registratorn, rektorn eller elevhälsan prövar om du behöver uppgifterna i ditt arbete. Du får ett mejl när det finns ett svar.</p><p>Journaler från skolsköterskan och skolläkaren lämnas inte ut här — fråga dem direkt.</p>{% endcall %}</div>
 <div id="tjanst-om" class="hjalp">
-<p>Du arbetar på skolan och behöver uppgifter ur diariet, till exempel en utredning om en elev i din klass. Registratorn,
-rektorn eller elevhälsan prövar om du behöver dem för ditt arbete. Du får ett mejl när det finns ett svar.</p>
-<p>Det du får går att visa här i {{ dagar }} dagar. Det laddas inte ner, så att uppgifterna inte hamnar utanför skolan.</p>
-<p>Journaler från skolsköterskan och skolläkaren lämnas inte ut här. Fråga skolsköterskan eller skolläkaren direkt.</p>
-<p>Vill du ha handlingar som privatperson, och inte för ditt arbete? <a id="tjanst-privat" href="/oppet/begar">Begär allmänna handlingar</a>.</p>
+<p>Uppgifter du får visas här i {{ dagar }} dagar och laddas inte ner. Begär du som privatperson? <a id="tjanst-privat" href="/oppet/begar">Begär allmänna handlingar</a>.</p>
 </div>
 <form id="tjanst-form" method="post" action="/lamna-in/tjanst" novalidate>
     <div class="form-row"><label for="tjanst-vad">Vad behöver du?</label>
@@ -54,8 +53,9 @@ rektorn eller elevhälsan prövar om du behöver dem för ditt arbete. Du får e
     <div class="form-row"><label for="tjanst-varfor">Vad ska du använda uppgifterna till?</label>
     <textarea id="tjanst-varfor" name="varfor" rows="2" maxlength="{{ max_text }}" required>{{ v.varfor or "" }}</textarea>{{ fel_vid("varfor") }}</div>
     <div class="visually-hidden" aria-hidden="true"><label for="tjanst-webb">Lämna tomt</label><input id="tjanst-webb" name="webbplats" tabindex="-1" autocomplete="off"></div>
-    <div class="knapprad"><button type="submit">{{ ikon("skicka") }}Skicka</button>
-    <a href="/lamna-in/mina">Dina begäranden</a></div>
+    <div class="knapprad stegvis-skicka"><a class="knapp sekundar anmal-avbryt" href="/lamna-in">Avbryt</a>
+    <a class="knapp sekundar" href="/lamna-in/mina">Dina begäranden</a>
+    <button type="submit">{{ ikon("skicka") }}Skicka</button></div>
 </form>
 </section>
 {% endif %}

@@ -37,7 +37,7 @@
 </details>
 {% endmacro %}
 {% block content %}
-<section class="kort anmal-enkel lamna-in" aria-labelledby="li-rubrik">
+<section class="kort anmal-enkel lamna-in{% if lage == 'form' %} fas-ram fas-in{% elif lage == 'tack' %} fas-ram fas-skicka{% endif %}" aria-labelledby="li-rubrik">
 {% if lage == "val" %}
 {# Personalingång (beslut av användaren 2026-11-23): Registrera uppgifter (Kränkning, Olycksfall, Handling) och Hämta uppgifter. #}
 <section id="li-lamna" aria-labelledby="li-rubrik">
@@ -45,7 +45,7 @@
 <nav class="li-val" aria-labelledby="li-rubrik">
     <a class="li-val-ruta" id="li-val-elev" href="/lamna-in?val=elev"><span class="del-ikon">{{ ikon("person_fraga") }}</span>
         <strong>Kränkning</strong>
-        <span>Kränkande behandling, trakasserier eller oro för en elev.</span></a>
+        <span>Allvarlig eller upprepad kränkning, trakasserier, eller personal mot elev.</span></a>
     <a class="li-val-ruta" id="li-val-olycka" href="/lamna-in?val=olycka"><span class="del-ikon">{{ ikon("skold") }}</span>
         <strong>Olycksfall</strong>
         <span>Olycka eller tillbud som har hänt en elev eller i verksamheten.</span></a>
@@ -117,11 +117,12 @@ Ska {{ "den" if filer|length == 1 else "de" }} inte sparas får du ett mejl med 
 mejl med en länk. Sparas {{ "filen" if antal == 1 else "en fil" }} inte får du ett mejl med skälet.</p>
 <p id="li-kvitto">{% if mejlat %}Ett kvitto är skickat till din e-post.{% else %}Kvittot kunde inte mejlas, men {{ "filen" if antal == 1 else "filerna" }} har kommit in.{% endif %}</p>
 <p>Nu kan du ta bort {{ "filen" if antal == 1 else "filerna" }} hos dig, om du inte behöver {{ "den" if antal == 1 else "dem" }} i ditt arbete.</p>
-<p><a href="/lamna-in">Tillbaka till Personalingång</a></p>
+<p class="knapprad"><a class="knapp sekundar" href="/lamna-in">{{ ikon("tillbaka") }} Tillbaka till Personalingång</a></p>
 {% else %}
-<h2 id="li-rubrik">Ett mejl, brev eller dokument</h2>
-<p class="ledtext">Här lämnar du in mejl och filer som ska sparas i skolans diarium. Du behöver inte logga in.</p>
-{% if byt %}<p class="hjalp" id="li-anmal">Har något hänt en elev? <a href="/lamna-in?val=elev">Välj Något har hänt en elev</a> i stället.</p>{% endif %}
+{% if byt %}<p class="anmal-byt"><a href="/lamna-in" id="anmal-byt">{{ ikon("tillbaka") }} Tillbaka till Personalingång</a></p>{% endif %}
+<h2 id="li-rubrik"><span class="del-ikon">{{ ikon("ladda_upp") }}</span>Handling</h2>
+<p class="ledtext">Lämna in mejl, brev, beslut eller andra filer som ska sparas i skolans diarium.</p>
+{% if byt %}<p class="hjalp" id="li-anmal">Gäller det en elev? Använd <a href="/lamna-in?val=elev">Kränkning</a> eller <a href="/lamna-in?val=olycka">Olycksfall</a> i stället.</p>{% endif %}
 {% if fel and not falt %}<p class="fel" role="alert">{{ fel }}</p>{% endif %}
 {# Samma utseende och ordning som Skapa → Filer (användaren 2026-11-19): dra in många filer, se listan och ta bort en fil,
    sedan frågorna. app.js (Skapa) sköter listan; id:na är desamma. Ett vanligt formulär: fungerar utan JavaScript. #}
@@ -167,7 +168,7 @@ mejl med en länk. Sparas {{ "filen" if antal == 1 else "en fil" }} inte får du
     <div class="form-row"><label for="li-epost">Din e-postadress</label>
         <small class="hjalp" id="li-epost-hjalp">Bekräftad. Kvittot kommer hit, och skälet om en fil inte sparas.</small>
         <input type="email" id="li-epost" name="epost" required readonly value="{{ porten.epost }}" aria-describedby="li-epost-hjalp"></div>
-    <button type="submit" id="li-skicka">Lämna in filerna</button>
+    <div class="knapprad stegvis-skicka"><a class="knapp sekundar anmal-avbryt" href="/lamna-in">Avbryt</a><button type="submit" id="li-skicka">Lämna in filerna</button></div>
     </div>
 </form>
 {% endif %}

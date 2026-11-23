@@ -92,6 +92,17 @@ def anvand(conn, uid):
     return bool(n)
 
 
+def kasta(conn, uid):
+    """Anmälaren avbröt anmälan innan den skickades: arbetsmaterialet och eventuella filer tas bort direkt."""
+    from .db import logg
+    with conn:
+        n = conn.execute("DELETE FROM anmal_utkast WHERE id = ?", (uid,)).rowcount
+        conn.execute("DELETE FROM anmal_fil WHERE utkast_id = ?", (uid,))
+        if n:
+            logg(conn, "SYSTEM", "DELETE", "anmal_utkast", uid, orsak="Anmälan avbröts av anmälaren", kanal="WEBB")
+    return bool(n)
+
+
 def rensa(conn):
     """Utkasten som har gått ut tas bort (agentens slinga). Returnerar antalet."""
     with conn:

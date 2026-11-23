@@ -2024,6 +2024,22 @@ def register(app):
                             "vanlig": v.get("allvar") == "ENSTAKA", "olycka": ar_olycka},
                            background=None if ar_olycka else BackgroundTask(eht_ai.sortera_anmalan, aid))
 
+    @app.post("/anmal/avbryt/{token}")
+    async def anmal_avbryt(request: Request, token: str):
+        """Anmälaren klickade Avbryt på ett utkast (beslut av användaren 2026-11-23): arbetsmaterial och bifogade filer
+        kastas direkt och personen återvänder till Personalingång (/lamna-in)."""
+        from .api import kvitto
+        from . import eht_utkast
+        conn = get_db()
+        try:
+            u = eht_utkast.hitta(conn, token) if anmal_pa(conn) else None
+            if not u:
+                return _anmal_klar({"ogiltig": True}, 404)
+            eht_utkast.kasta(conn, u["id"])
+        finally:
+            conn.close()
+        return Response(status_code=303, headers={"Location": "/lamna-in", **_UTAN_SPAR, **kvitto(None)})
+
     _PERSONVAL_SENASTE = {}
     _PERSONVAL_LAS = __import__("threading").Lock()
 

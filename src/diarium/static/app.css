@@ -2628,8 +2628,11 @@ table.kortlista .k-rubrik a, .tagg-kallor a { overflow-wrap: anywhere; }
 .stegvis-rubrik { display: block; font-size: 1.25rem; font-weight: 700; line-height: 1.25; margin: .2rem 0 .8rem; }
 .stegvis-rubrik:focus { outline: none; }
 .anmal-epost label.stegvis-rubrik { font-size: 1.25rem; }
-.stegvis-knappar { display: flex; gap: .6rem; justify-content: flex-end; margin-top: 1.2rem; }
-.stegvis-skicka { display: flex; gap: .6rem; justify-content: flex-end; margin-top: 1.2rem; }
+.stegvis-knappar { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: flex-end; align-items: center; margin-top: 1.2rem; }
+.stegvis-skicka { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: flex-end; align-items: center; margin-top: 1.2rem; }
+.stegvis-knappar .anmal-avbryt, .stegvis-skicka .anmal-avbryt { margin-right: auto; }
+.anmal-enkel h2:has(> .del-ikon) { display: flex; align-items: center; gap: .55rem; }
+.rubrik-med-hjalp h2 { margin: 0; }
 .stegvis-rad { display: flex; gap: .4rem; list-style: none; padding: 0; margin: .4rem 0 1.4rem; }
 .stegvis-rad li { flex: 1; font-size: .82rem; color: var(--muted); padding-top: .45rem; border-top: 4px solid var(--border); }
 .stegvis-rad li.klar, .stegvis-rad li[aria-current] { border-top-color: var(--primary); color: var(--text); }

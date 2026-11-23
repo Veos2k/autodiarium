@@ -22,7 +22,7 @@
 {# Nytt elevärende står överst (användaren 2026-10-23), sedan 2026-11-02 för sig ovanför listorna. #}
 <details class="lagg-till-del eht-ny" id="ny">
 <summary>Nytt elevärende</summary>
-<p class="ledtext">Välj vad ärendet gäller, skriv en kort rubrik utan namn, till exempel "Kränkande behandling, åk 7", och välj vilken elev det gäller. Gäller det flera elever, välj alla: varje elev får ett eget ärende i samma händelse, av sekretesskäl. Du blir ansvarig och får ärendetypens uppgifter. Fler deltagare, till exempel vårdnadshavare, lägger du till på ärendets sida.</p>
+<p class="ledtext">Välj typ, skriv en kort rubrik utan namn och välj vilken elev det gäller. Gäller det flera elever skapas ett eget ärende per elev i samma händelse.</p>
 <form hx-post="/api/arenden" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
     <div class="tvakol">
         <div class="form-row"><label for="ny-typ">Vad gäller det?</label>
