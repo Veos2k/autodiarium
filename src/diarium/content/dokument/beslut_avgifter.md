@@ -7,21 +7,23 @@ nar_anvands: När styrelsen fastställer avgiften för kopior och utskrifter av 
 # Styrelsens beslut om avgifter för kopior och utskrifter
 
 ## Syfte
-Beslutet fastställer vad vi tar betalt när någon vill ha en kopia eller utskrift av en allmän handling. Att läsa handlingen på plats hos oss är alltid gratis.
+Beslutet fastställer att {{huvudman}} alltid tar ut samma avgift för kopior och utskrifter av allmänna handlingar som beslutas gälla för statliga myndigheter och som kommuner normalt tillämpar — respektive den avgift som följer av regeringens föreskrifter för enskilda huvudmän. Att läsa handlingen på plats hos oss är alltid gratis.
 
 ## Lagstöd
 - 29 kap. 16 b § skollagen: den som begär en handling har rätt att ta del av den på stället utan avgift. En avskrift eller kopia får lämnas mot en fastställd avgift.
 - 6 kap. 1 b § OSL: från 2027 får regeringen bestämma i vilken utsträckning en enskild huvudman får ta ut avgifter för avskrift, kopia och elektroniskt utlämnande.
+- Avgiftsförordningen (1992:191) (15–16 §§): den avgift för kopior och utskrifter av allmänna handlingar som gäller för statliga myndigheter och som kommunerna normalt följer i sina taxor.
 
 ## Styrelsen beslutar
 Styrelsen för {{huvudman}} beslutar
-1. att avgiften för kopior och utskrifter av allmänna handlingar är: {{avgift_text}};
-2. att inget annat belopp tas ut;
-3. att den som vill läsa en handling på plats hos oss alltid får göra det utan avgift;
-4. att regeringens föreskrifter om avgifter gäller i stället, om de begränsar vad vi får ta ut.
+1. att avgiften för kopior och utskrifter av allmänna handlingar alltid ska följa samma avgift som beslutas gälla för kommuner och statliga myndigheter enligt avgiftsförordningen (1992:191), eller de föreskrifter om avgifter för enskilda huvudmän som regeringen meddelar med stöd av 6 kap. 1 b § OSL;
+2. att den nu gällande avgiften i diariet därmed är: {{avgift_text}};
+3. att beloppen i diariets inställningar ska uppdateras utan nytt styrelsebeslut när den fastställda avgiften för kommuner och statliga myndigheter ändras;
+4. att inget högre eller annat belopp tas ut;
+5. att den som vill läsa en handling på plats hos oss alltid får göra det utan avgift.
 
 ## Så räknas avgiften
-Beloppen i punkt 1 kommer från inställningarna i diariet när beslutet skrevs ut. Ändras beloppen i diariet, ska styrelsen fatta ett nytt beslut.
+Standard för nya installationer av diariet är statens och kommunernas gällande avgift enligt avgiftsförordningen (1992:191). Beloppen i punkt 2 hämtas från inställningarna i diariet när beslutet tas fram. Ändras den fastställda avgiften för myndigheter eller kommuner uppdateras inställningarna i diariet så att de alltid speglar den nya taxan. Vill huvudmannen i stället tillämpa en egen, avvikande avgift krävs ett nytt styrelsebeslut.
 
 ## Avgiften och offentlighetsprincipen
 Att ta betalt för en kopia får inte bli ett hinder för att ta del av en allmän handling. Den som inte vill betala kan alltid läsa handlingen på plats hos oss, utan avgift.
@@ -30,4 +32,4 @@ Att ta betalt för en kopia får inte bli ett hinder för att ta del av en allm�
 Från 2029 gäller 2 kap. 15 och 16 §§ tryckfrihetsförordningen för oss i stället, eftersom vi är en stor huvudman. De innebär samma sak: att läsa på stället är gratis, och en avskrift eller kopia lämnas mot en fastställd avgift.
 
 ## Översyn
-Beslutet ses över när regeringen meddelar föreskrifter om avgifter, och när beloppen i diariet ändras.
+Beslutet ses över årligen samt när regeringen meddelar föreskrifter om avgifter för enskilda huvudmän eller när den statliga och kommunala taxan ändras.
