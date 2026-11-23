@@ -98,7 +98,8 @@ def test_sidan_ar_oppen_och_har_lathunden(env):
     # Samma utseende som Skapa → Filer: rutan att dra filerna till, listan, och sedan frågorna.
     assert s.select_one("label.slapp#slapp input#skapa-filer[type=file][name=filer][multiple]")
     assert s.select_one("ul#skapa-fillista") and s.select_one(".efter-filer select#skapa-kanal")
-    assert s.select_one("input[name=epost][required]") and s.select_one("input#skapa-datum[type=date]")
+    # Ändrat medvetet (beslut av användaren 2026-11-23): inget e-postfält bakom porten (bekräftad adress används automatiskt).
+    assert not s.select_one("input[name=epost]") and s.select_one("input#skapa-datum[type=date]")
     assert "registratorn tar hand om dem" not in s.get_text() and "AI-stödet bedömer först" not in s.get_text()
     lat = s.select_one("details#lathund")
     assert lat and not lat.has_attr("open")

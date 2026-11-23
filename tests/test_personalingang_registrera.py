@@ -222,10 +222,34 @@ def test_alla_rapporteringsvagar_enhetlig_ux(env, mejl):
         assert s.select_one("section.kort.fas-ram.fas-in h2 .del-ikon") is not None, f"saknar rubrikikon på {url}"
         assert s.select_one('a.anmal-avbryt[href="/lamna-in"]') is not None, f"saknar Avbryt-knapp på {url}"
 
+    s_elev = BeautifulSoup(client.get("/lamna-in?val=elev").text, "html.parser")
+    assert [li["data-for"] for li in s_elev.select("ol.stegvis-rad li")] == ["vad", "allvar", "lost"]
+    assert s_elev.select_one('[data-steg="epost"]') is None and s_elev.select_one("input[name=epost]") is None
+    assert s_elev.select_one('[data-steg="lost"] button[type=submit]') is not None
+
+    s_olycka = BeautifulSoup(client.get("/lamna-in?val=olycka").text, "html.parser")
+    assert s_olycka.select_one("ol.stegvis-rad") is None
+    assert s_olycka.select_one('[data-steg="epost"]') is None and s_olycka.select_one("input[name=epost]") is None
+    assert s_olycka.select_one('[data-steg="vad"] button[type=submit]') is not None
+
     s_fil = BeautifulSoup(client.get("/lamna-in?val=fil").text, "html.parser")
     assert s_fil.select_one("#li-rubrik").get_text(strip=True) == "Handling"
     assert "Något har hänt en elev" not in s_fil.select_one("#li-anmal").get_text()
+    assert s_fil.select_one("input[name=epost]") is None
 
     css = open(os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "static", "app.css"), encoding="utf-8").read()
     assert ".anmal-form { max-width: none; }" in css
     assert ".li-form textarea, #tjanst-form textarea" in css
+
+    # Inget överflödigt e-poststeg eller e-postfält bakom porten (beslut av användaren 2026-11-23)
+    s_elev = BeautifulSoup(client.get("/lamna-in?val=elev").text, "html.parser")
+    assert [li["data-for"] for li in s_elev.select("ol.stegvis-rad li")] == ["vad", "allvar", "lost"]
+    assert not s_elev.select_one('[data-steg="epost"]') and not s_elev.select_one("input[name=epost]")
+    assert s_elev.select_one('[data-steg="lost"] button[type=submit]') is not None
+
+    s_olycka = BeautifulSoup(client.get("/lamna-in?val=olycka").text, "html.parser")
+    assert not s_olycka.select_one("ol.stegvis-rad")
+    assert not s_olycka.select_one('[data-steg="epost"]') and not s_olycka.select_one("input[name=epost]")
+    assert s_olycka.select_one('[data-steg="vad"] button[type=submit]') is not None
+
+    assert not s_fil.select_one("input[name=epost]")

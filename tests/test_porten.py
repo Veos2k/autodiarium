@@ -163,9 +163,11 @@ def test_bakom_porten_ar_adressen_last_och_inget_andra_mejl(env, mejl):
     client, db = env
     porten(client, LISA)
     antal = len(mejl)
+    # Ändrat medvetet (beslut av användaren 2026-11-23): användaren har redan loggat in med e-post genom porten, så
+    # formulären hoppar över e-poststeget/fältet och använder den bekräftade adressen direkt (visas i #li-porten).
     s = _soup(client.get("/lamna-in?val=fil"))
-    falt = s.select_one("input[name=epost]")
-    assert falt.has_attr("readonly") and falt["value"] == LISA
+    assert not s.select_one("input[name=epost]")
+    assert LISA in s.select_one("#li-porten").get_text()
     assert s.select_one('form[action="/lamna-in/byt"] button')
     r = client.post("/lamna-in", data={"epost": "nagon.annan@birkaskolan.se", "vad": "Ett klagomål från en förälder",
                                        "riktning": "INKOMMEN", "kanal": "MEJL"},
@@ -177,9 +179,10 @@ def test_bakom_porten_ar_adressen_last_och_inget_andra_mejl(env, mejl):
     assert LISA in s.select_one("#li-verifierad").get_text()
     assert client.post(r.headers["location"]).status_code == 200
     assert {x["epost"] for x in _sql(db, "SELECT epost FROM inlamning")} == {LISA}
-    # Elevvägen: samma adress, direkt till sidan där personen väljer eleverna och skickar.
+    # Elevvägen: inget e-poststeg; portens adress används direkt och leder till sidan där personen väljer elever och skickar.
     s = _soup(client.get("/lamna-in?val=elev"))
-    assert s.select_one("input[name=epost]").has_attr("readonly")
+    assert not s.select_one('[data-steg="epost"]') and not s.select_one("input[name=epost]")
+    assert LISA in s.select_one("#li-porten").get_text()
     r = client.post("/anmal", data={**ANMALAN, "epost": "nagon.annan@birkaskolan.se"}, follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"].startswith("/anmal/bekrafta/"), r.text[:300]
     assert {x["epost"] for x in _sql(db, "SELECT epost FROM anmal_utkast")} == {LISA}

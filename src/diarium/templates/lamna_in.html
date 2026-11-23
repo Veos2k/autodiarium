@@ -123,7 +123,7 @@ mejl med en länk. Sparas {{ "filen" if antal == 1 else "en fil" }} inte får du
 <h2 id="li-rubrik"><span class="del-ikon">{{ ikon("ladda_upp") }}</span>Handling</h2>
 <p class="ledtext">Lämna in mejl, brev, beslut eller andra filer som ska sparas i skolans diarium.</p>
 {% if byt %}<p class="hjalp" id="li-anmal">Gäller det en elev? Använd <a href="/lamna-in?val=elev">Kränkning</a> eller <a href="/lamna-in?val=olycka">Olycksfall</a> i stället.</p>{% endif %}
-{% if fel and not falt %}<p class="fel" role="alert">{{ fel }}</p>{% endif %}
+{% if fel and (not falt or falt == 'epost') %}<p class="fel"{% if falt == 'epost' %} id="fel-epost"{% endif %} role="alert">{{ fel }}</p>{% endif %}
 {# Samma utseende och ordning som Skapa → Filer (användaren 2026-11-19): dra in många filer, se listan och ta bort en fil,
    sedan frågorna. app.js (Skapa) sköter listan; id:na är desamma. Ett vanligt formulär: fungerar utan JavaScript. #}
 <form method="post" action="/lamna-in" enctype="multipart/form-data" class="li-form{% if not fel %} li-dolj{% endif %}" novalidate>
@@ -165,9 +165,6 @@ mejl med en länk. Sparas {{ "filen" if antal == 1 else "en fil" }} inte får du
     <div class="form-row"><label for="li-vad">Vad är det? *</label>
         <textarea id="li-vad" name="vad" rows="3" maxlength="{{ max_text }}" required placeholder="Till exempel: Mejl från en vårdnadshavare som klagar på betygssättningen i svenska."
             {% if falt == 'vad' %}aria-invalid="true" aria-describedby="fel-vad"{% endif %}>{{ v.vad or "" }}</textarea>{{ fel_vid("vad") }}</div>
-    <div class="form-row"><label for="li-epost">Din e-postadress</label>
-        <small class="hjalp" id="li-epost-hjalp">Bekräftad. Kvittot kommer hit, och skälet om en fil inte sparas.</small>
-        <input type="email" id="li-epost" name="epost" required readonly value="{{ porten.epost }}" aria-describedby="li-epost-hjalp"></div>
     <div class="knapprad stegvis-skicka"><a class="knapp sekundar anmal-avbryt" href="/lamna-in">Avbryt</a><button type="submit" id="li-skicka">Lämna in filerna</button></div>
     </div>
 </form>

@@ -2347,6 +2347,15 @@ document.addEventListener('keydown', e => {
         else if (bak) visa(huvud[Math.max(huvud.indexOf(nu) - 1, 0)]);
         else if (till) { if (!huvud.includes(nu) && !giltigt(nu)) return; visa(till.dataset.gaTill); }
     });
+    // Sista steget skickar direkt: pröva dess obligatoriska fält innan POST, utom vid Avbryt (formnovalidate).
+    form.addEventListener('submit', e => {
+        if (e.submitter && e.submitter.hasAttribute('formnovalidate')) return;
+        if (nu && !giltigt(nu)) e.preventDefault();
+    });
+    form.addEventListener('submit', e => {
+        if (e.submitter && e.submitter.hasAttribute('formnovalidate')) return;
+        if (nu && !giltigt(nu)) e.preventDefault();
+    });
     // Enter i ett enradsfält går vidare i stället för att skicka formuläret för tidigt.
     form.addEventListener('keydown', e => {
         if (e.key !== 'Enter' || komponerar(e) || e.target.tagName !== 'INPUT' || ['search', 'email'].includes(e.target.type)) return;

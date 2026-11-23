@@ -79,13 +79,14 @@ def test_formularet_har_sa_fa_falt_som_mojligt(env):
     # Ändrat medvetet (användaren 2026-11-01): anmälaren väljer vad det är (allvar, obligatoriskt), eftersom det är
     # personalen som avgör om kränkningen är allvarlig eller upprepad (skollagen 6 kap. 10 §).
     # Ändrat medvetet (2026-11-19, E2 i docs/plan/2026-11-19_en_sida_samtal_notiser.md): frivilliga filer.
+    # Ändrat medvetet (beslut av användaren 2026-11-23): inget separat e-poststeg/fält bakom porten; inloggad adress används automatiskt.
     assert {f["name"] for f in form.find_all(["input", "textarea", "select"])} == {
-        "webbplats", "vad", "epost", "hur", "samtal", "lost", "uppfoljning", "allvar", "filer"}
+        "webbplats", "vad", "hur", "samtal", "lost", "uppfoljning", "allvar", "filer"}
     assert all(x.has_attr("required") for x in form.select("fieldset.anmal-allvar input[name=allvar]"))
     assert {f["name"] for f in form.select("details.anmal-mer input, details.anmal-mer textarea")} == {"hur", "samtal"}
     assert not form.select("details.anmal-mer [required]"), "de ledande frågorna är frivilliga"
     assert form.find("textarea", attrs={"name": "vad"}).has_attr("required")
-    assert form.find("input", attrs={"name": "epost"}).has_attr("required")
+    assert form.find("input", attrs={"name": "epost"}) is None
     assert all(x.has_attr("required") for x in form.select("fieldset.anmal-lost input[name=lost]"))
     assert form.select_one("input[name=uppfoljning]")["type"] == "date"
     assert not form.find(attrs={"name": "roll"}) and "Vem är du" not in form.get_text()

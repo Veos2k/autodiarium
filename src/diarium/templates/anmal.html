@@ -29,12 +29,13 @@ gäller, se över anmälan och skicka den.</p>
 {% else %}
 <p class="ledtext" id="anmal-rubrik">Berätta vad som har hänt. Det tar några minuter.</p>
 {% endif %}
-{% if fel and not falt %}<p class="fel" role="alert">{{ fel }}</p>{% endif %}
+{% if fel and (not falt or falt == 'epost') %}<p class="fel"{% if falt == 'epost' %} id="fel-epost"{% endif %} role="alert">{{ fel }}</p>{% endif %}
+{% if utkast or not olycka %}
 <ol class="stegvis-rad" data-stegrad data-bara-js hidden aria-label="Stegen i anmälan">
 {% if utkast %}<li data-for="personer">Vilka</li><li data-for="granska">Skicka</li>
-{% elif olycka %}<li data-for="vad">Vad hände</li><li data-for="epost">E-post</li>
-{% else %}<li data-for="vad">Vad hände</li><li data-for="allvar">Vad är det</li><li data-for="lost">Upphört</li><li data-for="epost">E-post</li>{% endif %}
+{% else %}<li data-for="vad">Vad hände</li><li data-for="allvar">Vad är det</li><li data-for="lost">Upphört</li>{% endif %}
 </ol>
+{% endif %}
 <form method="post" action="{% if utkast %}/anmal/bekrafta/{{ token_url }}{% else %}/anmal{% endif %}" class="anmal-form" data-stegvis novalidate{% if not utkast %} enctype="multipart/form-data"{% endif %}>
     <div class="visually-hidden" aria-hidden="true"><label for="webbplats">Lämna tomt</label>
         <input type="text" id="webbplats" name="webbplats" tabindex="-1" autocomplete="off"></div>
@@ -91,17 +92,23 @@ gäller, se över anmälan och skicka den.</p>
             </ul>
             <p><strong>Osäker?</strong> Rådgör med en kollega, elevhälsan eller rektorn innan du avgör.</p>
         {% endcall %}</div>
-        <p><strong>Du måste anmäla (skollagen 6 kap. 10 § 2–3 st.):</strong></p>
-        <ul>
-            <li><strong>Allvarlig</strong> kränkande behandling eller trakasserier mot en elev.</li>
-            <li><strong>Upprepad</strong> kränkning eller trakasserier (fler än ett tillfälle).</li>
-            <li><strong>Personal mot elev</strong> — gäller alltid, även vid ett enstaka tillfälle.</li>
-        </ul>
-        <p><strong>Detta ska inte anmälas här:</strong></p>
-        <ul>
-            <li>Enklare, enstaka händelser mellan elever som du löser på plats (6 kap. 10 § 1 st.).</li>
-            <li>Olycksfall eller tillbud — använd <a href="/lamna-in?val=olycka">Olycksfall</a>.</li>
-        </ul>
+        <div class="anmal-regler-spalter">
+            <div class="anmal-regler-del">
+                <p class="anmal-regler-del-rubrik">Du måste anmäla <small class="anmal-regler-lagrum">(skollagen 6 kap. 10 § 2–3 st.)</small></p>
+                <ul>
+                    <li><strong>Allvarlig</strong> kränkande behandling eller trakasserier mot en elev.</li>
+                    <li><strong>Upprepad</strong> kränkning eller trakasserier (fler än ett tillfälle).</li>
+                    <li><strong>Personal mot elev</strong> — gäller alltid, även vid ett enstaka tillfälle.</li>
+                </ul>
+            </div>
+            <div class="anmal-regler-del">
+                <p class="anmal-regler-del-rubrik inte">Detta ska inte anmälas här</p>
+                <ul>
+                    <li>Enklare, enstaka händelser mellan elever som du löser på plats <small class="anmal-regler-lagrum">(6 kap. 10 § 1 st.)</small>.</li>
+                    <li>Olycksfall eller tillbud — använd <a href="/lamna-in?val=olycka">Olycksfall</a>.</li>
+                </ul>
+            </div>
+        </div>
     </div>
     {% endif %}
     <h2 class="stegvis-rubrik" tabindex="-1">Vad har hänt?</h2>
@@ -132,7 +139,12 @@ gäller, se över anmälan och skicka den.</p>
         <input type="file" id="anmal-filer" name="filer" multiple aria-describedby="anmal-filer-hjalp{% if falt == 'filer' %} fel-filer{% endif %}"{% if falt == 'filer' %} aria-invalid="true"{% endif %}>
         {{ fel_vid("filer") }}</div>
     {% endif %}
+    {% if olycka and not utkast %}
+    <div class="knapprad stegvis-skicka">{{ avbryt_knapp() }}<button type="submit">Fortsätt</button></div>
+    <p class="ledtext anmal-efter">Skolan sparar ingenting förrän du har skickat anmälan.</p>
+    {% else %}
     {{ knappar(forsta=True, klar=utkast) }}
+    {% endif %}
     </div>
     {% if not olycka %}
     {# Anmälaren avgör vilken lagstadgad grund som gäller (beslut av användaren 2026-11-23, skollagen 6 kap. 10 § 2–3 st.). #}
@@ -156,7 +168,12 @@ gäller, se över anmälan och skicka den.</p>
         <p class="hjalp" id="anmal-uppf-hjalp">Du får en länk i kvittot och en påminnelse dagen innan. Då svarar du om det har upphört.</p>
         <input type="date" id="anmal-uppfoljning" name="uppfoljning" value="{{ v.uppfoljning or om_tva_veckor }}" min="{{ imorgon }}" max="{{ senast }}"
             aria-describedby="anmal-uppf-hjalp{% if falt == 'uppfoljning' %} fel-uppfoljning{% endif %}"{% if falt == 'uppfoljning' %} aria-invalid="true"{% endif %}>{{ fel_vid("uppfoljning") }}</div>
-    {{ knappar(klar=utkast) }}
+    {% if utkast %}
+    {{ knappar(klar=True) }}
+    {% else %}
+    <div class="knapprad stegvis-skicka">{{ avbryt_knapp() }}<button type="button" class="sekundar" data-steg-bak data-bara-js hidden>Tillbaka</button><button type="submit">Fortsätt</button></div>
+    <p class="ledtext anmal-efter">Skolan sparar ingenting förrän du har skickat anmälan.</p>
+    {% endif %}
     </div>
     {% endif %}
     {% if utkast %}
@@ -179,15 +196,6 @@ gäller, se över anmälan och skicka den.</p>
     <p class="ledtext anmal-efter">Elevhälsan läser det du skrev, ordagrant. Tror du att ett barn far illa måste du också
     anmäla till socialtjänsten; elevhälsan kan hjälpa dig.</p>
     {% endif %}
-    </div>
-    {% else %}
-    <div class="stegvis-steg" data-steg="epost">
-    <div class="form-row anmal-epost"><label for="anmal-epost" class="stegvis-rubrik" tabindex="-1">Din e-postadress</label>
-        <p class="hjalp" id="anmal-epost-hjalp">Bekräftad. Kvittot kommer hit. Sedan väljer du vilka det gäller och skickar anmälan.</p>
-        <input type="email" id="anmal-epost" name="epost" value="{{ porten.epost if porten else (v.epost or '') }}" maxlength="200" required readonly
-            aria-describedby="anmal-epost-hjalp">{{ fel_vid("epost") }}</div>
-    <div class="knapprad stegvis-skicka">{{ avbryt_knapp() }}<button type="button" class="sekundar" data-steg-bak data-bara-js hidden>Tillbaka</button><button type="submit">Fortsätt</button></div>
-    <p class="ledtext anmal-efter">Skolan sparar ingenting förrän du har skickat anmälan.</p>
     </div>
     {% endif %}
 </form>
