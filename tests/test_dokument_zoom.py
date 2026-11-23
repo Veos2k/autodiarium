@@ -225,3 +225,28 @@ def test_revisor_far_samma_svar_som_forut(env):
     med = client.get(f"/filer/{fid}{FILTER}?skala=2")
     assert utan.status_code == med.status_code == 403, (utan.status_code, med.status_code)
     assert med.status_code == 403, "revisorn ska inte få en skarpare bild heller"
+
+
+def test_forhandsvisning_ligger_i_full_bredd_under_uppgifterna(env):
+    """Beslut av användaren 2026-11-23: uppgifter/verktyg först i kolumner och förhandsgranskningen i full bredd under."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    _fid, hid = pdf_fil(db)
+    s_h = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser")
+    vy = s_h.select_one(".handling-vy.med-fil")
+    assert vy is not None
+    barn = [c for c in vy.find_all(recursive=False) if c.name == "div"]
+    assert "handling-fakta" in barn[0].get("class", []) and "forhand-ram" in barn[1].get("class", [])
+    assert s_h.select_one(".forhand-ram > h3.forhand-rubrik") is not None
+
+    bid = begaran_med_rutor(db)
+    s_b = BeautifulSoup(client.get(f"/beslut/{bid}").text, "html.parser")
+    gy = s_b.select_one(".granska-yta.med-sidor")
+    assert gy is not None
+    gy_barn = [c for c in gy.find_all(recursive=False) if c.name == "div"]
+    assert "granska-verktyg" in gy_barn[0].get("class", []) and "granska-dok" in gy_barn[1].get("class", [])
+
+    css = client.get("/static/app.css").text
+    assert ".handling-vy { display: flex; flex-direction: column;" in css
+    assert ".granska-yta { display: flex; flex-direction: column;" in css
+    assert ".begaran .sidor { grid-template-columns: 1fr; max-width: none;" in css

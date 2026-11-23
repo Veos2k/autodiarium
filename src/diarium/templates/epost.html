@@ -5,12 +5,12 @@
 {% block tillbaka %}{{ tillbaka_lank("/handlingar/" ~ fil.handling_id, "Till handlingen") }}{% endblock %}
 {% block content %}
 <section class="kort">
-<table class="fakta">
-    <tr><th scope="row">Ämne</th><td>{{ epost.amne or "–" }}</td></tr>
+<table class="fakta epost-fakta">
+    <tr class="fakta-span-2"><th scope="row">Ämne</th><td>{{ epost.amne or "–" }}</td></tr>
+    <tr><th scope="row">Skickat</th><td>{{ epost.datum or "–" }}</td></tr>
     <tr><th scope="row">Från</th><td>{{ epost.fran or "–" }}</td></tr>
     <tr><th scope="row">Till</th><td>{{ epost.till or "–" }}</td></tr>
     {% if epost.kopia %}<tr><th scope="row">Kopia</th><td>{{ epost.kopia }}</td></tr>{% endif %}
-    <tr><th scope="row">Skickat</th><td>{{ epost.datum or "–" }}</td></tr>
 </table>
 <div class="epost-text">{{ epost.text or "(Meddelandet har ingen text.)" }}</div>
 </section>

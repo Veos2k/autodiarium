@@ -303,7 +303,7 @@ table.traffar td.statuscell small { display: block; margin-top: .2rem; line-heig
 .chip.aktiv { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
 .chip.aktiv:hover { filter: brightness(1.08); background: var(--primary); }
 .sidvisning > summary { cursor: pointer; font-weight: 600; margin: .75rem 0 .25rem; }
-.begaran .sidor { grid-template-columns: 1fr; max-width: 800px; }
+.begaran .sidor { grid-template-columns: 1fr; max-width: none; width: 100%; margin: 0; }
 .lucka { background: color-mix(in srgb, var(--warn) 12%, var(--surface)); border: 1px dashed var(--warn);
          border-radius: 4px; padding: 0 .3rem; font-size: .9em; }
 .prosa:has(table) { max-width: 64rem; }
@@ -1234,15 +1234,75 @@ button.flik[aria-expanded="true"] { background: var(--primary); color: var(--on-
 button.flik[aria-expanded="true"]::after { transform: translateY(2px) rotate(-135deg); }
 button.flik:active { transform: none; }
 .flikpanel { margin-top: .75rem; padding: 1rem; border: 1px solid var(--border-strong); border-radius: var(--radie); }
-/* Godkänd handling: uppgifterna och filen bredvid varandra. Ändra fälls ut vid behov. */
-.handling-vy.med-fil { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 1.25rem; align-items: start; }
-.handling-fakta { min-width: 0; overflow-x: auto; }
-@media (max-width: 900px) { .handling-vy.med-fil { grid-template-columns: minmax(0, 1fr); } }
-.forhand { margin: 0; max-height: 80vh; overflow: auto; border: 1px solid var(--border-strong); border-radius: var(--radie);
-  background: var(--surface-2, var(--surface)); padding: .5rem; }
-.forhand img { display: block; width: 100%; height: auto; margin: 0 0 .5rem; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
-.forhand figcaption { font-size: .9rem; padding: .25rem; }
-.forhand .filtext { white-space: pre-wrap; margin: 0; font-size: .9rem; }
+/* Handling + förhandsgranskning (beslut av användaren 2026-11-23): uppgifter först i 2–3 kolumner,
+   därefter förhandsgranskningen i full bredd så att dokumentet blir lättläst. */
+.handling-vy { display: flex; flex-direction: column; gap: 1.4rem; }
+.handling-fakta { min-width: 0; }
+.handling-fakta > table.fakta:not(.redigera),
+table.fakta.epost-fakta,
+table.fakta.redigera { display: block; width: 100%; border: 0; margin: 0 0 .75rem; }
+.handling-fakta > table.fakta:not(.redigera) > tbody,
+table.fakta.epost-fakta > tbody {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7rem; align-items: stretch;
+}
+table.fakta.redigera > tbody {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; align-items: stretch;
+}
+.handling-fakta > table.fakta:not(.redigera) tr,
+table.fakta.epost-fakta tr,
+table.fakta.redigera tr {
+  display: flex; flex-direction: column; gap: .28rem; min-width: 0;
+  background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: calc(var(--radie, 12px) * .85); padding: .7rem .95rem;
+}
+table.fakta.redigera tr[hidden] { display: none; }
+.handling-fakta > table.fakta:not(.redigera) tr.fakta-span-2,
+table.fakta.epost-fakta tr.fakta-span-2,
+table.fakta.redigera tr.fakta-span-2 { grid-column: span 2; }
+.handling-fakta > table.fakta:not(.redigera) tr.fakta-bred,
+table.fakta.epost-fakta tr.fakta-bred,
+table.fakta.redigera tr.fakta-bred { grid-column: 1 / -1; }
+.handling-fakta > table.fakta:not(.redigera) th,
+table.fakta.epost-fakta th,
+table.fakta.redigera th {
+  display: flex; align-items: center; gap: .35rem; flex-wrap: wrap;
+  width: auto; padding: 0; border: 0; background: none;
+  font-size: .74rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted);
+}
+table.fakta.redigera th label { margin: 0; font-size: inherit; font-weight: inherit; letter-spacing: inherit; color: inherit; }
+.handling-fakta > table.fakta:not(.redigera) td,
+table.fakta.epost-fakta td,
+table.fakta.redigera td {
+  display: block; padding: 0; border: 0; min-width: 0;
+  font-size: .95rem; line-height: 1.4; color: var(--text); overflow-wrap: anywhere;
+}
+table.fakta.redigera input[type=text], table.fakta.redigera input[type=datetime-local],
+table.fakta.redigera select { width: 100%; max-width: none; box-sizing: border-box; margin: 0; }
+table.fakta.redigera .hint { margin: .35rem 0 0; font-size: .82rem; color: var(--muted); line-height: 1.35; }
+@media (max-width: 960px) {
+  .handling-fakta > table.fakta:not(.redigera) > tbody,
+  table.fakta.epost-fakta > tbody,
+  table.fakta.redigera > tbody { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  table.fakta.redigera tr.fakta-span-2,
+  table.fakta.epost-fakta tr.fakta-span-2 { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  .handling-fakta > table.fakta:not(.redigera) > tbody,
+  table.fakta.epost-fakta > tbody,
+  table.fakta.redigera > tbody { grid-template-columns: minmax(0, 1fr); }
+  .handling-fakta > table.fakta:not(.redigera) tr.fakta-span-2,
+  table.fakta.epost-fakta tr.fakta-span-2,
+  table.fakta.redigera tr.fakta-span-2 { grid-column: auto; }
+}
+.forhand-ram { min-width: 0; width: 100%; padding-top: 1.15rem; border-top: 1px solid var(--border); }
+.forhand-rubrik { margin: 0 0 .5rem; font-size: 1.05rem; font-weight: 700; color: var(--text); }
+.forhand { margin: 0; width: 100%; box-sizing: border-box; max-height: 85vh; overflow: auto;
+  border: 1px solid var(--border-strong); border-radius: var(--radie);
+  background: var(--surface-2, var(--surface)); padding: .85rem; }
+.forhand img { display: block; width: 100%; height: auto; margin: 0 auto .75rem; background: #fff;
+  box-shadow: 0 2px 8px rgba(0,0,0,.12); border-radius: 2px; }
+.forhand figcaption { font-size: .9rem; padding: .35rem .25rem; text-align: center; }
+.forhand .filtext { white-space: pre-wrap; margin: 0; font-size: .95rem; line-height: 1.55; }
 details.andra-uppgifter { margin-top: 1rem; }
 details.andra-uppgifter:not(.chatt):not(.installning) > summary { font-weight: 600; color: var(--primary); }
 details.andra-uppgifter[open] > summary { margin-bottom: .75rem; }
@@ -1419,12 +1479,28 @@ details.begaran > summary .bricka { margin-right: .35rem; }
 details.mer-om, details.maska-mer, details.maskningar-i-beslut, details.utlamning-val { margin: .5rem 0; }
 details.mer-om > summary, details.maskningar-i-beslut > summary, details.utlamning-val > summary { cursor: pointer; font-size: .9rem; color: var(--primary); }
 details.maska-mer > summary { cursor: pointer; font-weight: 600; color: var(--primary); }
-.granska-verktyg > .ai-utkast:first-child { margin-top: 0; }
-.granska-verktyg .ta-bort-handling { margin-top: .75rem; }
-@media (min-width: 1000px) {
-  .granska-yta.med-sidor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: 1.25rem; align-items: start; }
-  .granska-yta.med-sidor .granska-verktyg { position: sticky; top: 4.5rem; max-height: calc(100vh - 5.5rem); overflow: auto; padding-right: .25rem; }
-  .granska-yta.med-sidor .sidram { max-width: 100%; }
+/* Pröva handling i Beslut (beslut av användaren 2026-11-23): bedömning och maskningsverktyg först i två kolumner,
+   därefter dokumentet i full bredd under för bästa läsbarhet. */
+.granska-yta { display: flex; flex-direction: column; gap: 1.25rem; }
+.granska-verktyg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: stretch; }
+.granska-verktyg > .ai-utkast { margin: 0; min-width: 0; }
+.granska-verktyg > .ai-utkast:only-child,
+.granska-yta:not(.med-sidor) .granska-verktyg > .ai-utkast { grid-column: 1 / -1; }
+.granska-verktyg > .maskning-verktyg {
+  min-width: 0; padding: .85rem 1rem; border-radius: var(--radie);
+  background: var(--surface-2); border: 1px solid var(--border);
+}
+.granska-verktyg > .maskning-verktyg > p:first-child { margin-top: 0; }
+.granska-verktyg .ta-bort-handling { grid-column: 1 / -1; margin: 0; justify-self: start; }
+.granska-dok { min-width: 0; width: 100%; }
+.granska-dok .zoom-yta {
+  width: 100%; box-sizing: border-box; max-height: 85vh;
+  border: 1px solid var(--border-strong); border-radius: var(--radie);
+  background: var(--surface-2, var(--surface)); padding: .85rem;
+}
+.granska-yta.med-sidor .sidram { max-width: 100%; }
+@media (max-width: 860px) {
+  .granska-verktyg { grid-template-columns: minmax(0, 1fr); }
 }
 details.senaste > summary { cursor: pointer; }
 details.senaste > summary h2 { display: inline; margin: 0; }
@@ -2140,10 +2216,8 @@ details.eht-visa-alla > .tabellram, details.eht-visa-alla > ol { margin-top: .5r
 main figure.forhand img { max-width: none; width: calc(100% * var(--zoom, 1)); }
 .forhand-ram { min-width: 0; }
 .forhand-ram .zoom-bar { margin-top: 0; }
-/* Beslutsvyn: figuren runt sidan växer med zoomen. Webbläsarens egen marginal (1em 40px) skalas också,
-   så att sidan blir lika stor proportionellt som vid 100 procent och rutnätet ser likadana ut som förut. */
-.granska-yta .zoom-yta .sidram { width: calc((100% - 5rem) * var(--zoom, 1)); max-width: none;
-                                  margin-left: calc(2.5rem * var(--zoom, 1)); margin-right: calc(2.5rem * var(--zoom, 1)); }
+/* Beslutsvyn: dokumentet fyller rutans bredd (beslut av användaren 2026-11-23) och växer med zoomen. */
+.granska-yta .zoom-yta .sidram { width: calc(100% * var(--zoom, 1)); max-width: none; margin: 0; }
 
 /* Idag: kalendariet som en tabell, en rad per sak: när, vad, öppna (användaren 2026-10-22). */
 .planering .rubrik-rad { display: flex; align-items: baseline; gap: .75rem; flex-wrap: wrap; }
@@ -3179,7 +3253,7 @@ ul#huvudman-att-gora > li a { font-weight: 600; }
 
 /* Uppgifter för arbetet (docs/plan/2026-11-19_tjanstebehov.md, TJ7): handlingen visas som bilder av sidorna, en under
    en annan, utan nedladdning. Varje sida har en tunn kant så att sidorna går att skilja åt. */
-#tjanst-visa img.tjanst-sida { display: block; width: 100%; max-width: 60rem; height: auto; margin: 0 auto 1rem; box-shadow: none; }
+#tjanst-visa img.tjanst-sida { display: block; width: 100%; max-width: 100%; height: auto; margin: 0 auto 1rem; box-shadow: 0 2px 8px rgba(0,0,0,.1); }
 #tjanst-visa .tjanst-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: none; }
 .tjanst-las { white-space: nowrap; margin-left: .5rem; }
 /* Begäran om uppgifter på /eht och Idag (användaren 2026-11-21): tydlig kortruta i samma formspråk som ärendena. */

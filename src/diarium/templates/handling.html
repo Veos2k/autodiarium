@@ -75,7 +75,7 @@
 {% if arende_tillbaka %}<input type="hidden" name="arende_tillbaka" value="{{ arende_tillbaka }}">{% endif %}
 <input type="hidden" name="laddad" value="{{ laddad }}"><input type="hidden" name="andrade" value="">
 <table class="fakta redigera">
-    <tr><th scope="row"><label for="f-beskrivning">Beskrivning</label></th>
+    <tr class="fakta-span-2"><th scope="row"><label for="f-beskrivning">Beskrivning</label></th>
         <td><input type="text" id="f-beskrivning" name="beskrivning" data-handling="{{ handling.id }}" value="{{ handling.beskrivning or '' }}" maxlength="80" required aria-describedby="tips-beskrivning">
             {% call hjalp("tips-beskrivning") %}Högst 80 tecken. Inga namn, personnummer eller känsliga uppgifter. Beskrivningen visas alltid i diariet.{% endcall %}
             {% if "beskrivning" in handling.dolda %}<p class="notis varning" id="dold-beskrivning" role="note"><strong>Beskrivningen är dold i diariet sedan tidigare.</strong> Skriv om den så att den inte innehåller namn eller känsliga uppgifter. När du sparar en ny beskrivning visas den i diariet. Sparar du utan att ändra den förblir den dold.</p>{% endif %}</td></tr>
@@ -100,7 +100,7 @@
     <tr><th scope="row"><label for="f-typ">Typ av handling</label></th>
         <td><select id="f-typ" name="handlingstyp"><option value="">Ingen typ: längsta tiden i processen gäller</option>{% for p, ts in typer %}{% if ts %}<optgroup label="{{ p.kod }} {{ p.namn }}">{% for namn, tid in ts %}<option value="{{ namn }}"{% if handling.handlingstyp == namn and handling.process_kod == p.kod %} selected{% endif %}>{{ namn }} ({{ tid }})</option>{% endfor %}</optgroup>{% endif %}{% endfor %}</select>
         <p class="hint">Typen styr hur länge handlingen bevaras, enligt <a href="/ihp">informationshanteringsplanen</a>. {% if handling.process_kod %}Nu: {% if handling.bevaras_till %}bevaras till {{ handling.bevaras_till }}{% else %}bevaras för alltid{% endif %}.{% endif %}</p></td></tr>
-    <tr><th scope="row">Sekretess {% call hjalp(etikett="Om sekretessmarkeringen") %}Markering, inte ett beslut. Håll musen över ett lagrum för att se vad det skyddar.
+    <tr class="fakta-bred"><th scope="row">Sekretess {% call hjalp(etikett="Om sekretessmarkeringen") %}Markering, inte ett beslut. Håll musen över ett lagrum för att se vad det skyddar.
             Rutorna Dölj under avsändare och mottagare döljer bara det fältet i det offentliga diariet. Handlingen syns ändå där. Beskrivningen visas alltid: skriv den utan namn och känsliga uppgifter. <a href="/wiki/osl-5#dolj">Vad ska döljas?</a>{% endcall %}</th>
         <td><fieldset class="lagrumval"><legend class="visually-hidden">Sekretessmarkering (lagrum)</legend>
             <label class="ingen-sekretess"><input type="checkbox" id="ingen-sekretess"{% if not handling.lagrum_lista and not sekr_forslag and (handling.sekretess_ai_at or handling.granskad_av) %} checked{% endif %}> Ingen sekretess</label>
@@ -109,7 +109,7 @@
             {% if sekr_forslag %}<p class="foreslas-text">AI-stödet föreslår en ändring av sekretessen som väntar på ditt beslut. <a href="#rattelser">Godkänn eller avslå förslaget</a>. Tills dess gäller markeringen som är ikryssad.</p>{% endif %}
             {% if not handling.lagrum_lista and not handling.sekretess_ai_at and not handling.granskad_av %}<div class="sekretess-under"><small>Inte prövad än.</small></div>{% endif %}
             {% if handling.ai_skal %}<details class="ai-skal"><summary>Visa AI:ns anledning</summary><p>{{ handling.ai_skal }}</p></details>{% endif %}</td></tr>
-    <tr><th scope="row">Taggar</th>
+    <tr class="fakta-span-2"><th scope="row">Taggar</th>
         <td>{{ taggval(tagg_grupper, valda_taggar, "taggar", "f-taggar") }}</td></tr>
     <tr><th scope="row"><label for="f-kanal">Kom in via</label></th>
         <td><select id="f-kanal" name="kanal" required>{% if handling.kanal_kod not in kanaler %}<option value="" disabled selected>Klicka för att välja</option>{% endif %}{% for k in kanaler %}<option value="{{ k }}"{% if handling.kanal_kod == k %} selected{% endif %}>{{ koder.get(k, k) }}</option>{% endfor %}</select></td></tr>
@@ -163,7 +163,8 @@ klicka <strong>Godkänn utan process</strong>. Det sparas i loggen.</p>
 {% endset %}
 {% set forhand_html %}
 {% if forhand %}
-<div class="forhand-ram">{# en del i rutnätet: zoomknapparna ovanför filen, inte i en egen kolumn #}
+<div class="forhand-ram">{# Fullbredds förhandsgranskning under uppgifterna (beslut av användaren 2026-11-23) #}
+<h3 class="forhand-rubrik">Förhandsgranskning</h3>
 {% if forhand.typ in ("pdf", "bild") %}{{ zoom_bar("zoom-handling") }}{% endif %}
 <figure class="forhand zoom-yta" id="zoom-handling" data-zoom tabindex="0" aria-label="Filen">
 {% if forhand.typ == "pdf" %}{% for n in range(1, forhand.sidor + 1) %}<img src="/filer/{{ forhand.id }}/sida/{{ n }}.png" alt="Sida {{ n }} av {{ forhand.totalt }}"{% if n == 1 %} fetchpriority="high"{% else %} loading="lazy"{% endif %}>{% endfor %}
@@ -179,7 +180,7 @@ klicka <strong>Godkänn utan process</strong>. Det sparas i loggen.</p>
 <div class="handling-vy{% if forhand %} med-fil{% endif %}">
 <div class="handling-fakta">
 <table class="fakta">
-    <tr><th scope="row">Beskrivning</th><td>{{ handling.beskrivning or "–" }}</td></tr>
+    <tr{% if handling.mottagare %} class="fakta-span-2"{% endif %}><th scope="row">Beskrivning</th><td>{{ handling.beskrivning or "–" }}</td></tr>
     <tr><th scope="row">Datum</th><td>{{ (handling.inkom_at or handling.upprattad_at or "") | datum }}{% if handling.datum_osaker %} <span class="badge badge-varning">osäkert datum</span>{% endif %}</td></tr>
     <tr><th scope="row">Riktning</th><td>{{ handling.riktning or "–" }}</td></tr>
     {% if handling.riktning_kod == "UPPRATTAD" %}<tr><th scope="row">Upprättad av</th><td>{{ handling.upprattad_av or "–" }}</td></tr>
@@ -188,7 +189,7 @@ klicka <strong>Godkänn utan process</strong>. Det sparas i loggen.</p>
     <tr><th scope="row">Allmän handling</th><td>{{ handling.allman_status or "–" }}</td></tr>
     <tr><th scope="row">Process</th><td>{% if handling.process_kod %}{{ handling.process_kod }} {{ handling.process_namn }}{% else %}–{% endif %}</td></tr>
     <tr><th scope="row">Sekretess</th><td>{% for l in handling.sekretess_lagrum | fran_json %}{% set lank = l | lagrum_lank %}{% if lank %}<a href="{{ lank }}" title="Läs om {{ l }} i lagwikin">{{ l }}</a>{% else %}{{ l }}{% endif %}{% if not loop.last %}, {% endif %}{% else %}Ingen{% endfor %}{% if handling.sekretess_lagrum | fran_json %} <small>(markering, inte ett beslut)</small>{% endif %}{% if ns.foreslagna %} <a href="#rattelser" class="badge badge-varning">AI-stödet föreslår {{ ns.foreslagna | join(", ") }}</a>{% endif %}</td></tr>
-    <tr><th scope="row">Taggar</th><td><div class="taggar">{% for tag in tags %}<span class="tagg">{{ tag.namn }}{% if not tag.godkand %} (förslag){% endif %}</span> {% else %}–{% endfor %}</div></td></tr>
+    <tr{% if handling.mottagare %} class="fakta-span-2"{% endif %}><th scope="row">Taggar</th><td><div class="taggar">{% for tag in tags %}<span class="tagg">{{ tag.namn }}{% if not tag.godkand %} (förslag){% endif %}</span> {% else %}–{% endfor %}</div></td></tr>
     <tr><th scope="row">Kom in via</th><td>{{ handling.kanal or "–" }}</td></tr>
 </table>
 </div>

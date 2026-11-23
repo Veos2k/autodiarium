@@ -106,32 +106,7 @@
         </summary>
         <p class="handling-oppna"><small><a href="/handlingar/{{ h.id }}">Öppna handlingen {{ h | diarienr }} i diariet</a></small></p>
         <div class="granska-yta{% if h.sidor %} med-sidor{% endif %}">
-        <div class="granska-dok">
-        {% if h.sidor %}
-        {% if h.pdf_kopia %}<p><small>Originalet är inte en PDF. Du ser och maskar en PDF-kopia av det. Originalet sparas oförändrat i diariet, och personen får den maskade kopian.</small></p>{% endif %}
-        {# Delvis sekretess utan rutor lämnar ut allt (fel hittat av användaren 2026-10-09). #}
-        {% if h.status == "DELVIS" and not h.rutor and not h.utdrag %}<p class="notis varning inget-maskat" role="status"><strong>Inget är maskat.</strong> Bedömningen är delvis sekretess, men handlingen har inga maskningsrutor. Lämnas den ut så här syns allt. Lägg till rutor över det som ska döljas, eller ändra bedömningen.</p>{% endif %}
-        <details class="sidvisning"{% if h.rutor or h.status == "DELVIS" %} open{% endif %}>
-            <summary>{% if h.rutor %}Föreslagen maskning ({{ h.rutor | length }} {{ "ruta" if h.rutor | length == 1 else "rutor" }}){% else %}Visa handlingen ({{ h.sidor | length }} {{ "sida" if h.sidor | length == 1 else "sidor" }}){% endif %}</summary>
-        {{ zoom_bar("zoom-b" ~ b.id ~ "-h" ~ h.id) }}
-        <div class="zoom-yta" id="zoom-b{{ b.id }}-h{{ h.id }}" data-zoom tabindex="0" aria-label="Handlingens sidor">
-        <div class="sidor">
-            {% for s in h.sidor %}
-            <figure class="sidram" data-sida="{{ s.nr - 1 }}" data-w="{{ s.w }}" data-h="{{ s.h }}" style="aspect-ratio:{{ s.w }}/{{ s.h }}">
-                <img class="sida" src="/filer/{{ h.fil_id }}/sida/{{ s.nr }}.png" alt="Sida {{ s.nr }} av {{ h.beskrivning }}" loading="lazy">
-                {% for r in s.rutor %}
-                <div class="maskruta{% if r.kalla != 'AI' %} egen{% endif %}" data-nr="{{ r.nr }}" data-lagrum="{{ r.lagrum }}" title="Ruta {{ r.nr }}: {{ r.lagrum }}"
-                     style="left:{{ r.left }}%;top:{{ r.top }}%;width:{{ r.width }}%;height:{{ r.height }}%">{{ r.lagrum }}</div>
-                {% endfor %}
-            </figure>
-            {% endfor %}
-        </div>
-        </div>
-        </details>
-        {% elif h.fil_id %}
-        <p><a href="/filer/{{ h.fil_id }}">Öppna filen</a>. Filen går inte att göra om till PDF, så den kan inte maskas här. Lämna ut den hel, eller avslå.</p>
-        {% endif %}
-        </div>
+        {# Beslut av användaren 2026-11-23: uppgifter och maskningsverktyg först i två kolumner, därefter förhandsgranskningen i full bredd. #}
         <div class="granska-verktyg">
         <div class="ai-utkast">
             <span class="ai-utkast-label">{{ "Diariets prövning" if h.utdrag else "AI-utkast" }} – du beslutar</span>
@@ -193,6 +168,32 @@
             <input type="hidden" name="handling_id" value="{{ h.id }}">
             <button type="submit" class="fara">Ta bort från begäran</button>
         </form>
+        {% endif %}
+        </div>
+        <div class="granska-dok">
+        {% if h.sidor %}
+        {% if h.pdf_kopia %}<p><small>Originalet är inte en PDF. Du ser och maskar en PDF-kopia av det. Originalet sparas oförändrat i diariet, och personen får den maskade kopian.</small></p>{% endif %}
+        {# Delvis sekretess utan rutor lämnar ut allt (fel hittat av användaren 2026-10-09). #}
+        {% if h.status == "DELVIS" and not h.rutor and not h.utdrag %}<p class="notis varning inget-maskat" role="status"><strong>Inget är maskat.</strong> Bedömningen är delvis sekretess, men handlingen har inga maskningsrutor. Lämnas den ut så här syns allt. Lägg till rutor över det som ska döljas, eller ändra bedömningen.</p>{% endif %}
+        <details class="sidvisning"{% if h.rutor or h.status == "DELVIS" %} open{% endif %}>
+            <summary>{% if h.rutor %}Föreslagen maskning ({{ h.rutor | length }} {{ "ruta" if h.rutor | length == 1 else "rutor" }}){% else %}Visa handlingen ({{ h.sidor | length }} {{ "sida" if h.sidor | length == 1 else "sidor" }}){% endif %}</summary>
+        {{ zoom_bar("zoom-b" ~ b.id ~ "-h" ~ h.id) }}
+        <div class="zoom-yta" id="zoom-b{{ b.id }}-h{{ h.id }}" data-zoom tabindex="0" aria-label="Handlingens sidor">
+        <div class="sidor">
+            {% for s in h.sidor %}
+            <figure class="sidram" data-sida="{{ s.nr - 1 }}" data-w="{{ s.w }}" data-h="{{ s.h }}" style="aspect-ratio:{{ s.w }}/{{ s.h }}">
+                <img class="sida" src="/filer/{{ h.fil_id }}/sida/{{ s.nr }}.png" alt="Sida {{ s.nr }} av {{ h.beskrivning }}" loading="lazy">
+                {% for r in s.rutor %}
+                <div class="maskruta{% if r.kalla != 'AI' %} egen{% endif %}" data-nr="{{ r.nr }}" data-lagrum="{{ r.lagrum }}" title="Ruta {{ r.nr }}: {{ r.lagrum }}"
+                     style="left:{{ r.left }}%;top:{{ r.top }}%;width:{{ r.width }}%;height:{{ r.height }}%">{{ r.lagrum }}</div>
+                {% endfor %}
+            </figure>
+            {% endfor %}
+        </div>
+        </div>
+        </details>
+        {% elif h.fil_id %}
+        <p><a href="/filer/{{ h.fil_id }}">Öppna filen</a>. Filen går inte att göra om till PDF, så den kan inte maskas här. Lämna ut den hel, eller avslå.</p>
         {% endif %}
         </div>
         </div>
