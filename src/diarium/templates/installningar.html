@@ -73,7 +73,7 @@
             <input type="file" id="varumarke_logga" name="logga" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp">
             <small>En kvadratisk eller bred logotyp med genomskinlig eller ljus bakgrund blir bäst.</small>
         </div>
-        <button type="submit">Spara namn och logotyp</button>
+        <button type="submit">Använd namn och logotyp</button>
     </form>
     {% if vm.har_logga %}
     <form hx-post="/api/installningar/varumarke" hx-disabled-elt="find button" class="varumarke-ta-bort"

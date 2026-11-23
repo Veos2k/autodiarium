@@ -3410,12 +3410,27 @@ def register_ui_routes(app):
         section_meta = {
             "externa": ("För allmänheten", "Information för vårdnadshavare, medborgare, journalister och myndigheter."),
             "handbok": ("Handböcker", "Arbetsstöd och rutiner per roll i diariet."),
-            "dokument": ("Dokumentmallar och styrdokument", "Styrelsens gällande styrdokument och mallar att fylla i."),
+            "dokument": ("Dokumentmallar", "Styrelsens gällande styrdokument och mallar att fylla i."),
             "onboarding": ("Introduktion", "Kom igång första dagen och gör den obligatoriska AI-genomgången."),
         }
 
         sections = []
-        for mapp in (["handbok", "externa", "dokument"] if inloggad else ["externa"]):
+        for mapp in (["handbok", "externa", "onboarding", "dokument"] if inloggad else ["externa"]):
+            if mapp == "onboarding":
+                onboarding_path = os.path.join(CONTENT_DIR, "onboarding.md")
+                if os.path.exists(onboarding_path):
+                    with open(onboarding_path, "r", encoding="utf-8") as fh:
+                        content = fh.read()
+                    heading = "Introduktion"
+                    for line in content.split("\n"):
+                        if line.startswith("# "):
+                            heading = line[2:].strip()
+                            break
+                    _, ik, beskr = _HJALP_META[("onboarding", "onboarding")]
+                    titel, undertitel = section_meta["onboarding"]
+                    sections.append({"mapp": "onboarding", "titel": titel, "undertitel": undertitel,
+                                     "file_items": [{"namn": "onboarding", "heading": heading, "ikon": ik, "beskrivning": beskr}]})
+                continue
             mapp_path = os.path.join(CONTENT_DIR, mapp)
             if os.path.exists(mapp_path):
                 file_items = _hjalp_items(mapp, mapp_path)
@@ -3429,21 +3444,6 @@ def register_ui_routes(app):
                         ("Mallar att fylla i", [f for f in file_items if f["namn"] not in styr])], "file_items": file_items})
                 else:
                     sections.append({"mapp": mapp, "titel": titel, "undertitel": undertitel, "file_items": file_items})
-
-        # Add onboarding
-        onboarding_path = os.path.join(CONTENT_DIR, "onboarding.md")
-        if inloggad and os.path.exists(onboarding_path):
-            with open(onboarding_path, "r", encoding="utf-8") as fh:
-                content = fh.read()
-            heading = "Introduktion"
-            for line in content.split("\n"):
-                if line.startswith("# "):
-                    heading = line[2:].strip()
-                    break
-            _, ik, beskr = _HJALP_META[("onboarding", "onboarding")]
-            titel, undertitel = section_meta["onboarding"]
-            sections.append({"mapp": "onboarding", "titel": titel, "undertitel": undertitel,
-                             "file_items": [{"namn": "onboarding", "heading": heading, "ikon": ik, "beskrivning": beskr}]})
 
         from .bladdra import portal_pa
         from .service import mal_dagar, kammarratt
