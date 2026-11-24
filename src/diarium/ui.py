@@ -135,10 +135,9 @@ def avgift_text(s):
 
 def _styrdok_att_gora(conn):
     """Styrdokument som krävs i år (tidigast 2027) och som saknas, väntar på underskrift eller ska ses över: antal per läge."""
-    from .styrdokument import oversikt
-    from .service import stockholm_now
-    ar = max(stockholm_now().year, 2027)
-    n = Counter(d["kod"] for d in oversikt(conn) if d["kravs"] <= ar and d["kod"] != "GALLER")
+    from .styrdokument import aktuella
+    akt, _framtida = aktuella(conn)
+    n = Counter(d["kod"] for d in akt if d["kod"] != "GALLER")
     return dict(n) if n else None
 
 
@@ -565,6 +564,23 @@ def _varumarke_global():
 
 
 jinja_env.globals["varumarke"] = _varumarke_global
+
+
+def _ovningslage_global():
+    """Sant när installationen är i övningsläge, alltid säkert att anropa i basmallen."""
+    try:
+        from .api import get_db
+        from .ovningslage import ovningslage_pa
+        conn = get_db()
+        try:
+            return ovningslage_pa(conn)
+        finally:
+            conn.close()
+    except Exception:
+        return False
+
+
+jinja_env.globals["ovningslage"] = _ovningslage_global
 from .service import sekretess_direkt as _sekretess_direkt  # noqa: E402
 
 
@@ -1128,7 +1144,7 @@ def register_ui_routes(app):
             taggforslag = conn.execute(
                 "SELECT id, namn, facett, beskrivning FROM tagg WHERE godkand = 0 ORDER BY id").fetchall()
 
-            from .guide import ai_ko, ai_puls_minuter, att_gora
+            from .guide import ai_aktivitet, ai_ko, ai_puls_minuter, att_gora
             from .eht import att_anmala_huvudman
             from .tjanst import att_gora as tjanst_att_gora
             from .service import notiser_sedan_sist, auto_godkann_pa as _auto_godkann_pa, godkann_hinder as _godkann_hinder
@@ -1150,6 +1166,7 @@ def register_ui_routes(app):
                 # i AI-stödet direkt på Idag, i stället för att en registrator upptäcker det (användaren 2026-11-09).
                 "ai_ko": ai_ko(conn),
                 "ai_puls_min": ai_puls_minuter(conn),
+                "ai_aktivitet": ai_aktivitet(conn),
                 "taggforslag": [dict(r, kallor=[dict(k) for k in conn.execute(
                     "SELECT h.id, h.beskrivning FROM tagg_kalla k JOIN handling h ON h.id = k.handling_id WHERE k.tagg_id = ? "
                     "AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL ORDER BY h.id", (r["id"],))])
@@ -4214,12 +4231,17 @@ def register_ui_routes(app):
         finally:
             conn.close()
         # Samma namn som lägena i tabellen (genomgången 2026-11-03).
+        from .service import stockholm_now
+        grans = max(stockholm_now().year, 2027)
         grupper = [("Saknas", [d for d in alla if d["kod"] == "SAKNAS"]),
                    ("Väntar på underskrift", [d for d in alla if d["kod"] == "UNDERSKRIFT"]),
                    ("Dags att se över", [d for d in alla if d["kod"] == "SASES_OVER"]),
                    ("Gäller", [d for d in alla if d["kod"] == "GALLER"])]
-        html = render_template("styrdokument.html", {"active": "installningar", "user": user, "grupper": grupper,
-                                                     "alla": alla, "mapp": mapp, "mapp_fel": mapp_fel, "stangda": stangda})
+        sd_framtida_saknas = sum(1 for d in grupper[0][1] if d["kravs"] > grans)
+        html = render_template("styrdokument.html", {
+            "active": "installningar", "user": user, "grupper": grupper, "sd_framtida_saknas": sd_framtida_saknas,
+            "alla": alla, "mapp": mapp, "mapp_fel": mapp_fel, "stangda": stangda
+        })
         return Response(html, media_type="text/html")
 
     @app.get("/kalendarium")
@@ -4391,7 +4413,11 @@ def register_ui_routes(app):
             from . import ihp as ihp_modul
             ihp_gallande = ihp_modul.gallande(conn)
             from . import styrdokument as _sd
-            sd_lage = Counter(d["kod"] for d in _sd.oversikt(conn))
+            sd_akt, sd_framtid = _sd.aktuella(conn)
+            sd_lage = Counter(d["kod"] for d in sd_akt)
+            sd_framtid_saknas = sum(1 for d in sd_framtid if d["kod"] != "GALLER")
+            from .ovningslage import ovningslage_pa
+            ovningslage = ovningslage_pa(conn)
             sd_mapp, sd_mapp_fel = _sd._installning(conn, "styrdokument_mapp"), _sd._installning(conn, "styrdokument_mapp_fel")
             avgift_beslut = _sd.avgifter_i_beslutet(conn)
             from . import lagkallor as _lk
@@ -4462,7 +4488,8 @@ def register_ui_routes(app):
             "mapp_idag": mapp_idag, "mapp_idag_inlasta": sum(d["inlasta"] for d in mapp_idag.values()),
             "mapp_idag_fel": sum(len(d["fel"]) for d in mapp_idag.values()), "mapp_skylt_pa": _kallor.SKYLT_PA,
             "mapp_skylt_av": _kallor.SKYLT_AV, "mapp_index": _kallor.INDEX,
-            "ihp_gallande": ihp_gallande, "sd_lage": sd_lage, "sd_mapp": sd_mapp, "sd_mapp_fel": sd_mapp_fel,
+            "ihp_gallande": ihp_gallande, "sd_lage": sd_lage, "sd_framtid_saknas": sd_framtid_saknas,
+            "ovningslage_aktiv": ovningslage, "sd_mapp": sd_mapp, "sd_mapp_fel": sd_mapp_fel,
             "lagwiki_forslag": lagwiki_forslag, "lagwiki_senast": lagwiki_senast,
             "teman": teman["teman"],
             "standard_id": teman["standard"],

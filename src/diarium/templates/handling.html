@@ -94,7 +94,8 @@
     <tr><th scope="row"><label for="f-kanal">Kom in via</label></th>
         <td><select id="f-kanal" name="kanal" required>{% if handling.kanal_kod not in kanaler %}<option value="" disabled selected>Klicka för att välja</option>{% endif %}{% for k in kanaler %}<option value="{{ k }}"{% if handling.kanal_kod == k %} selected{% endif %}>{{ koder.get(k, k) }}</option>{% endfor %}</select></td></tr>
     <tr><th scope="row"><label for="f-allman">Allmän handling</label></th>
-        <td><select id="f-allman" name="allman_status">{% for k in ("ALLMAN", "RINGA_BETYDELSE", "EJ_ALLMAN", "FORE_2027") %}<option value="{{ k }}"{% if handling.allman_kod == k %} selected{% endif %}>{{ koder.get(k, k) }}</option>{% endfor %}</select></td></tr>
+        <td><select id="f-allman" name="allman_status">{% for k in ("ALLMAN", "RINGA_BETYDELSE", "EJ_ALLMAN", "FORE_2027") %}<option value="{{ k }}"{% if handling.allman_kod == k %} selected{% endif %}>{{ koder.get(k, k) }}</option>{% endfor %}</select>
+        {% if handling.allman_kod == "FORE_2027" or ovningslage() %}<p class="hint">Före 2027-01-01 blir nya handlingar i skarpt läge märkta som från före 2027 (inte allmänna).</p>{% endif %}</td></tr>
     <tr><th scope="row"><label for="f-process">Process</label></th>
         <td><select id="f-process" name="process_kod"><option value="">Välj process</option>{% for p in processer %}<option value="{{ p.kod }}"{% if handling.process_kod == p.kod %} selected{% endif %}>{{ p.kod }} {{ p.namn }}</option>{% endfor %}</select></td></tr>
     <tr class="fakta-span-2"><th scope="row"><label for="f-typ">Typ av handling</label></th>

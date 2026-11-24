@@ -401,7 +401,7 @@
 {% endif %}
 
 <details class="installning" id="styrdokument">
-<summary><span class="del-ikon">{{ ikon("dokument") }}</span><h3>Styrdokument</h3><span class="kort-om">Planer, rutiner och beslut som styrelsen skriver under</span><span class="del-status">{% if sd_lage.SAKNAS %}<span class="badge badge-fel">{{ sd_lage.SAKNAS }} saknas</span> {% endif %}{% if sd_lage.UNDERSKRIFT %}<span class="badge badge-varning">{{ sd_lage.UNDERSKRIFT }} väntar på underskrift</span> {% endif %}{% if not sd_lage.SAKNAS and not sd_lage.UNDERSKRIFT %}<span class="badge badge-ok">Alla gäller</span>{% endif %}</span></summary>
+<summary><span class="del-ikon">{{ ikon("dokument") }}</span><h3>Styrdokument</h3><span class="kort-om">Planer, rutiner och beslut som styrelsen skriver under</span><span class="del-status">{% if sd_lage.SAKNAS %}<span class="badge badge-fel">{{ sd_lage.SAKNAS }} saknas</span> {% endif %}{% if sd_lage.UNDERSKRIFT %}<span class="badge badge-varning">{{ sd_lage.UNDERSKRIFT }} väntar på underskrift</span> {% endif %}{% if not sd_lage.SAKNAS and not sd_lage.UNDERSKRIFT %}<span class="badge badge-ok">Alla gäller</span> {% endif %}{% if sd_framtid_saknas %}<small>+ {{ sd_framtid_saknas }} från 2029</small>{% endif %}</span></summary>
 <section>
 <p>Översikten visar vad som är underskrivet och gäller, vad som väntar på styrelsens underskrift och vad som saknas. Varje dokument har en mall. Styrelsen skriver under på papper eller digitalt, och du laddar upp det underskrivna dokumentet.</p>
 <p>Alla dokument som gäller visas för alla, utan inloggning, på <a href="/styrdokument">den öppna sidan Styrdokument</a>.</p>
@@ -875,6 +875,32 @@ för appar på <code>myaccount.google.com/apppasswords</code>. Skriv <code>smtp.
 </ul>
 {% endif %}
 <p><a class="knapp" href="/sakerhetskopia">Öppna Säkerhetskopia</a> – där ser du allt, tar kopior, provläser, exporterar och väljer var och när kopiorna tas.</p>
+</section>
+</details>
+
+<details class="installning" id="ovningslage">
+<summary><span class="del-ikon">{{ ikon("info") }}</span><h3>Övningsläge före 2027</h3><span class="kort-om">Öva utan att handlingar före 2027 låses, och nollställ före skarp drift</span><span class="del-status">{% if ovningslage_aktiv %}<span class="badge badge-varning">På</span>{% else %}<span class="badge">Av</span>{% endif %}</span></summary>
+<section>
+<p>När övningsläget är på kan personalen öva med ärenden och begäranden redan under 2026 utan att nya handlingar automatiskt märks som <em>Från före 2027</em>. Användare, inställningar, skolregister, kalendarium, lagwikikällor och fastställda styrdokument (inklusive IHP och delegationsbeslut) sparas när du nollställer.</p>
+<form hx-post="/api/installningar/ovningslage" hx-disabled-elt="button">
+    <input type="hidden" name="ovningslage" value="{{ 'av' if ovningslage_aktiv else 'pa' }}">
+    <p class="knapprad"><button type="submit" class="sekundar">{{ "Stäng av övningsläget" if ovningslage_aktiv else "Slå på övningsläget" }}</button></p>
+</form>
+{% if ovningslage_aktiv %}
+<hr>
+<h4>Nollställ all övningsdata</h4>
+<p class="notis varning" role="note">Tar bort alla övningshandlingar, ärenden, begäranden, elevärenden, klagomål, loggrader och ej fastställda utkast så att numreringen börjar om inför skarpt bruk. Fastställda styrdokument som gäller behålls.</p>
+<form hx-post="/api/installningar/ovningslage/nollstall" hx-disabled-elt="button" hx-confirm="All övningsdata tas bort. Användare, inställningar och fastställda styrdokument behålls. Fortsätta?">
+    <div class="form-row">
+        <label for="ovning-bekraftelse">Skriv <code>NOLLSTÄLL</code> för att bekräfta</label>
+        <input type="text" id="ovning-bekraftelse" name="bekraftelse" placeholder="NOLLSTÄLL" autocomplete="off" required>
+    </div>
+    <div class="form-row">
+        <label class="kryss"><input type="checkbox" name="avsluta_ovning" value="1" checked> Stäng av övningsläget efter nollställningen (skarpt läge 2027)</label>
+    </div>
+    <p class="knapprad"><button type="submit" class="fara">Nollställ övningsdata</button></p>
+</form>
+{% endif %}
 </section>
 </details>
 {% endif %}

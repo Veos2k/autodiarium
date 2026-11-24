@@ -344,6 +344,16 @@ def oversikt(conn):
     return ut
 
 
+def aktuella(conn, ar=None):
+    """Dela upp översikten i `(aktuella, framtida)` efter `kravs <= max(ar, 2027)` så att Idag, Inställningar och
+    Styrdokument räknar lika (P2-SLIM-03)."""
+    if ar is None:
+        ar = _nu().year
+    grans = max(int(ar), 2027)
+    alla = oversikt(conn)
+    return [d for d in alla if d["kravs"] <= grans], [d for d in alla if d["kravs"] > grans]
+
+
 
 def registrera_fardigt(conn, store, nyckel, data, filnamn, mime, user, bekraftar):
     """Ett styrdokument som redan är skrivet och underskrivet utanför diariet, till exempel i Word och med BankID

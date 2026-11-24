@@ -1688,10 +1688,24 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
         f.dataset.egenText = ''; f.dataset.aiText = ny;
         visa(f, 'ai');
     };
-    const syns = 'IntersectionObserver' in window ? new IntersectionObserver(poster => poster.forEach(p => {
-        if (p.isIntersecting) { syns.unobserve(p.target); if (!p.target.value.trim()) fyll(p.target); }
-    })) : null;
-    document.querySelectorAll('[data-ai-forslag]').forEach(f => syns ? syns.observe(f) : fyll(f));
+    // Fält med data-ai-forslag fylls bara när användaren klickar på knappen (inte automatiskt via IntersectionObserver),
+    // så att en ensam GPU (--parallel 1) inte låses utan att användaren har bett om ett förslag.
+    document.querySelectorAll('[data-ai-forslag]').forEach(f => {
+        const {ram} = delar(f);
+        const rad = document.createElement('div');
+        rad.className = 'renskriv-rad';
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'sekundar liten';
+        btn.textContent = 'Föreslå motivering med AI-stödet';
+        btn.addEventListener('click', async () => {
+            if (f.dataset.arbetar || f.value.trim()) return;
+            btn.disabled = true; btn.classList.add('arbetar');
+            try { await fyll(f); }
+            finally { btn.disabled = false; btn.classList.remove('arbetar'); }
+        });
+        rad.append(btn);
+        ram.after(rad);
+    });
 
     document.addEventListener('change', e => {
         const f = e.target.closest && e.target.closest('[data-formulera]');

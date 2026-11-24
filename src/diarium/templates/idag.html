@@ -127,7 +127,7 @@
 {# Kön som väntar på AI-stödets förslag. Då syns ett stopp i AI-stödet direkt (användaren 2026-11-09). #}
 <p class="notis {% if ai_puls_min is none or ai_puls_min > 10 %}varning{% else %}info{% endif %}" role="status" id="ai-ko">
 {% if ai_puls_min is none %}AI-stödet har inte hört av sig än.{% elif ai_puls_min > 10 %}AI-stödet hördes senast för {{ ai_puls_min }} minuter sedan.{% endif %}
-{{ ai_ko.antal }} {{ "handling väntar" if ai_ko.antal == 1 else "handlingar väntar" }} på AI-stödets förslag{% if ai_ko.aldsta_min is not none %} (den äldsta i {{ ai_ko.aldsta_min }} minuter){% endif %}.
+{{ ai_ko.antal }} {{ "handling väntar" if ai_ko.antal == 1 else "handlingar väntar" }} på AI-stödets förslag{% if ai_ko.aldsta_min is not none %} (den äldsta i {{ ai_ko.aldsta_min }} minuter){% endif %}.{% if ai_aktivitet %} Just nu arbetar AI-stödet med en sak i taget ({{ ai_aktivitet.steg }}).{% endif %}
 Du kan fylla i uppgifterna själv genom att öppna handlingen.</p>
 {% endif %}
 {% if granska_rader %}

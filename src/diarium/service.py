@@ -587,7 +587,8 @@ def arv_fran_arendet(conn, handling_id, arende_id, aktor=("SYSTEM", None)):
     status = (k and k["allman_status"]) or h["allman_status"]
     if h["inkom_at"]:
         try:
-            if fore_2027(datetime.fromisoformat(h["inkom_at"])):
+            from .ovningslage import ovningslage_pa
+            if not ovningslage_pa(conn) and fore_2027(datetime.fromisoformat(h["inkom_at"])):
                 status = "FORE_2027"
         except ValueError:
             pass
@@ -708,9 +709,10 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
     if "beskrivning" in json.loads(row["sekretess_falt"] or "[]"):
         sekretess_falt = sorted(set(sekretess_falt or []) | {"beskrivning"})
 
-    # R1: FORE_2027 check på datum eller lagrat inkom_at / upprattad_at
+    # R1: FORE_2027 check på datum eller lagrat inkom_at / upprattad_at (avstängd i övningsläge)
+    from .ovningslage import ovningslage_pa
     inkom_at = row["inkom_at"] or (row["upprattad_at"] if riktning == "UPPRATTAD" else None) or datum
-    if inkom_at:
+    if inkom_at and not ovningslage_pa(conn):
         try:
             dt = datetime.fromisoformat(inkom_at)
             if fore_2027(dt):
@@ -2201,10 +2203,13 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
             fel.append("Skriv datum och tid, till exempel 2027-02-11 08:20.")
     try:
         # R1 gäller datumet som sparas, också när datumet inte ändras (slutgranskningen 2026-10-17).
-        if fore_2027(datetime.fromisoformat(efter["datum"])):
-            efter["allman_status"] = "FORE_2027"
-        elif efter["allman_status"] == "FORE_2027" and (efter["allman_status"], efter["datum"]) != (fore["allman_status"], fore["datum"]):
-            fel.append("Handlingen är daterad 2027 eller senare och kan inte vara från före 2027.")
+        # Undantag i övningsläge samt för fastställda styrdokument/delegation/IHP som redan registrerats 2026.
+        from .ovningslage import _gallande_styrdokument_handling, ovningslage_pa
+        if not ovningslage_pa(conn) and not _gallande_styrdokument_handling(conn, handling_id):
+            if fore_2027(datetime.fromisoformat(efter["datum"])):
+                efter["allman_status"] = "FORE_2027"
+            elif efter["allman_status"] == "FORE_2027" and (efter["allman_status"], efter["datum"]) != (fore["allman_status"], fore["datum"]):
+                fel.append("Handlingen är daterad 2027 eller senare och kan inte vara från före 2027.")
     except (TypeError, ValueError):
         pass
     if not efter["beskrivning"]:

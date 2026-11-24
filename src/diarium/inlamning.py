@@ -13,6 +13,7 @@ Flödet (L1–L11):
 Filen ligger i raden (kolumnen data) tills den är bedömd, inte i filförrådet: en fil som inte sparas ska inte ligga
 kvar (L3). Loggraderna har inga namn och inga adresser.
 """
+import asyncio
 import hashlib
 import json
 import os
@@ -238,7 +239,10 @@ async def bedom(conn, iid, llm=None):
               f"Det här skrev personen som lämnade in den: {rad['vad']}\n\n"
               f"Filens text (början):\n{text[:6000] or '(ingen text att läsa: en bild eller en skannad fil)'}")
     try:
-        svar = await (llm or agent.ask_llm)(prompt, system_text(), SCHEMA)
+        if llm is None:
+            svar = await asyncio.wait_for(agent.ask_llm(prompt, system_text(), SCHEMA, tank=False), timeout=45)
+        else:
+            svar = await llm(prompt, system_text(), SCHEMA)
     except Exception as e:  # noqa: BLE001 – AI-stödet svarade inte: agentens slinga försöker igen
         print(f"inlamning: ingen bedömning för {iid}: {type(e).__name__}: {e}")
         return False

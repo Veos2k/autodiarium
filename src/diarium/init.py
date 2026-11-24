@@ -30,6 +30,11 @@ def main(argv=None):
     p.add_argument("--ny-kod", metavar="NAMN",
                    help="ge registratorn NAMN en ny inloggningskod, om ingen annan registrator kan göra det på sidan "
                         "Inställningar (den gamla koden slutar gälla och personen loggas ut överallt)")
+    p.add_argument("--nollstall-ovning", action="store_true",
+                   help="nollställ all övningsdata inför skarpt bruk 2027 (kräver att övningsläget är på och --bekrafta)")
+    p.add_argument("--bekrafta", action="store_true", help="bekräfta nollställning med --nollstall-ovning")
+    p.add_argument("--avsluta-ovning", action="store_true",
+                   help="stäng av övningsläget i samma steg efter nollställningen")
     a = p.parse_args(argv if argv is not None else
                      (sys.argv[1:] if os.path.basename(sys.argv[0]).startswith("diarium-init") else []))
 
@@ -39,6 +44,22 @@ def main(argv=None):
     try:
         finns = conn.execute("SELECT COUNT(*) FROM anvandare").fetchone()[0]
         mcp_token = secrets.token_hex(16)
+        if a.nollstall_ovning:
+            if not finns:
+                print("Diariet är inte startat. Kör diarium-init först.", file=sys.stderr)
+                return 1
+            if not a.bekrafta:
+                print("Ange --bekrafta för att nollställa all övningsdata.", file=sys.stderr)
+                return 1
+            from .ovningslage import nollstall_ovningslage
+            from .store import get_store
+            try:
+                res = nollstall_ovningslage(conn, store=get_store(), avsluta_ovning=a.avsluta_ovning)
+            except ValueError as e:
+                print(str(e), file=sys.stderr)
+                return 1
+            print(json.dumps(res, ensure_ascii=False))
+            return 0
         if a.ny_kod:
             rader = conn.execute("SELECT id FROM anvandare WHERE namn = ? AND roll IN ('SYSADMIN', 'ADMIN') AND aktiv = 1",
                                  (a.ny_kod,)).fetchall()

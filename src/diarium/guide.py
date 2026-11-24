@@ -773,6 +773,8 @@ KLART_API = [
     ("POST", r"/api/sakerhetskopia/ladda-upp-export", "Klart. Exporten finns nu i listan. Läs in den därifrån."),
     ("POST", r"/api/sakerhetskopia/godkannande/\d+/godkann", "Klart. Förslaget är godkänt och genomfört."),
     ("POST", r"/api/sakerhetskopia/godkannande/\d+/avsla", "Klart. Förslaget är avslaget. Inget ändrades."),
+    ("POST", r"/api/installningar/ovningslage$", "Klart. Inställningen för övningsläge är sparad."),
+    ("POST", r"/api/installningar/ovningslage/nollstall$", "Klart. All övningsdata är nollställd inför skarpt bruk."),
 ]
 
 
@@ -934,3 +936,23 @@ def ai_puls_minuter(conn, nu=None):
         d = d.replace(tzinfo=timezone.utc)
     nu = nu or datetime.now(timezone.utc)
     return int((nu - d).total_seconds() / 60)
+
+
+def ai_aktivitet(conn, nu=None):
+    """Pågående AI-uppgift från installning.ai_aktivitet om den är färsk (<= 20 min), annars None."""
+    import json
+    from datetime import datetime, timezone
+    rad = conn.execute("SELECT varde FROM installning WHERE nyckel = 'ai_aktivitet'").fetchone()
+    if not rad or not rad["varde"]:
+        return None
+    try:
+        d = json.loads(rad["varde"])
+        sedan = datetime.fromisoformat(d.get("sedan") or "")
+        if sedan.tzinfo is None:
+            sedan = sedan.replace(tzinfo=timezone.utc)
+        nu = nu or datetime.now(timezone.utc)
+        if (nu - sedan).total_seconds() > 20 * 60:
+            return None
+        return d if d.get("steg") else None
+    except (TypeError, ValueError):
+        return None

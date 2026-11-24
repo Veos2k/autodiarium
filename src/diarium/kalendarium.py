@@ -77,7 +77,7 @@ def _system(conn, idag):
             saknas.setdefault(d["kravs"], []).append({"titel": d["titel"], "lank": d["lank"]})
     for ar, lista in sorted(saknas.items()):
         titlar = [x["titel"] for x in lista]
-        ut.append({"datum": date(ar, 1, 1), "kalla": "Styrdokument", "paminn": 120,
+        ut.append({"datum": max(date(ar, 1, 1), idag), "kalla": "Styrdokument", "paminn": 120,
                    "lank": "/installningar/styrdokument" if len(lista) > 1 else lista[0]["lank"],
                    "titel": f"{len(titlar)} styrdokument ska finnas" if len(titlar) > 1 else f"Ska finnas: {titlar[0]}",
                    "text": f"Krävs från 1 januari {ar}: " + ", ".join(titlar) + ".", "lista": lista})

@@ -368,9 +368,9 @@ async def anropa_llm(messages, tools):
     """Anropa lokal LLM via OpenAI-kompatibel API."""
     steg_satt(_steg_text(messages, tools))
     url = get_llm_url()
-    # Modellen tänker först och svarar sedan. "medium" är en avvägning: svaret blir mer genomtänkt
-    # och tar några tiotals sekunder. Tanken kommer i reasoning_content och visas inte för personen.
-    tank = {"enable_thinking": True, "reasoning_effort": os.environ.get("DIARIUM_CHATT_TANKE", "medium")}
+    # Modellen tänker först och svarar sedan. "low" är standard för snabbare svar på --parallel 1.
+    # Tanken kommer i reasoning_content och visas inte för personen.
+    tank = {"enable_thinking": True, "reasoning_effort": os.environ.get("DIARIUM_CHATT_TANKE", "low")}
     if os.environ.get("DIARIUM_CHATT_TANKE") == "av":
         tank = {"enable_thinking": False}
     body = {"model": llm_modell(), "temperature": 0, "messages": messages, "chat_template_kwargs": tank,

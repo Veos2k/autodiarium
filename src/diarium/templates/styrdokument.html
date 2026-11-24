@@ -18,7 +18,7 @@
 <section class="kort" id="sammanfattning">
 <h2><span class="del-ikon">{{ ikon("puls") }}</span>Läget</h2>
 <ul class="lista">
-{% for rubrik, lista in grupper %}<li><a href="#grupp-{{ loop.index }}">{{ rubrik }}</a>: <strong>{{ lista | length }}</strong></li>{% endfor %}
+{% for rubrik, lista in grupper %}<li><a href="#grupp-{{ loop.index }}">{{ rubrik }}</a>: <strong>{{ lista | length }}</strong>{% if loop.first and sd_framtida_saknas %} <small>(varav {{ sd_framtida_saknas }} krävs först 2029)</small>{% endif %}</li>{% endfor %}
 </ul>
 </section>
 

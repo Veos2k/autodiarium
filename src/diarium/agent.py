@@ -506,7 +506,7 @@ async def granska_sekretessandring(handling_text, fore, efter, skal, sekretess_t
     """Kontrollera en människas ändring av en sekretessmarkering.
     Returnerar {"instammer": bool, "kommentar": str}.
     Fel/timeout -> {"instammer": None, "kommentar": "AI-stödet kunde inte kontrollera ändringen just nu."}."""
-    llm = llm or ask_llm
+    raw_llm = llm
     schema = {
         "type": "object",
         "properties": {
@@ -528,7 +528,10 @@ async def granska_sekretessandring(handling_text, fore, efter, skal, sekretess_t
              "Instämmer du? Säg kort varför, eller förklara kort vad som verkar fel. Du beslutar inget."]
     prompt = "\n".join(delar)
     try:
-        svar = await llm(prompt, KONTROLL_SYSTEM, schema)
+        if raw_llm is None:
+            svar = await asyncio.wait_for(ask_llm(prompt, KONTROLL_SYSTEM, schema, tank=False), timeout=20)
+        else:
+            svar = await raw_llm(prompt, KONTROLL_SYSTEM, schema)
         instammer = svar.get("instammer")
         if instammer is not None:
             instammer = bool(instammer)
@@ -536,6 +539,9 @@ async def granska_sekretessandring(handling_text, fore, efter, skal, sekretess_t
     except Exception as e:
         print("granska_sekretessandring misslyckades: " + str(e))
         return {"instammer": None, "kommentar": "AI-stödet kunde inte kontrollera ändringen just nu."}
+
+
+_granska_sekretessandring_riktig = granska_sekretessandring
 async def granska_kanslighet(handling_text, llm=None):
     """Tredje passet. Returnerar (lagrum som borde finnas med, skäl). Går det inte, ([], "")."""
     llm = llm or ask_llm
@@ -1644,6 +1650,33 @@ async def eht_natt_steg(nu=None, llm=None, synk=None):
     return True
 
 
+def _skriv_puls(steg=None):
+    """Uppdatera ai_puls och nuvarande aktivitet i installning så att långkörningar på --parallel 1 inte falsklarmar /halsa."""
+    from datetime import datetime, timezone
+    from .db import connect, db_sokvag
+    nu = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    akt = json.dumps({"steg": steg, "sedan": nu}, ensure_ascii=False) if steg else ""
+    try:
+        c = connect(db_sokvag())
+        try:
+            with c:
+                c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('ai_puls', ?)", (nu,))
+                c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('ai_aktivitet', ?)", (akt,))
+        finally:
+            c.close()
+    except Exception:
+        pass
+
+
+async def _puls_task(stop, steg_ref):
+    while not stop.is_set():
+        _skriv_puls(steg_ref[0])
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=30)
+        except TimeoutError:
+            pass
+
+
 async def main():
     """Main agent loop."""
     parser = argparse.ArgumentParser(
@@ -1669,102 +1702,125 @@ async def main():
         except Exception as e:
             print(f"OCR error: {e}")
         await process_inkorg_once(token)
+        _skriv_puls(None)
         return
 
-    while True:
-        try:
-            await process_ocr_once(token)
-        except Exception as e:
-            print(f"OCR error: {e}")
-        try:
-            await process_inkorg_once(token)
-        except Exception as e:
-            print(f"Agent loop error: {e}")
-        # Nattlig sekretessprövning: går alltid, även utan ny handling i inkorgen.
-        try:
-            mcp_url = os.environ.get("MCP_SERVER_URL", "http://127.0.0.1:8765/mcp")
-            async with _mcp_klient(mcp_url, token) as (read, write):
-                async with ClientSession(read, write) as session:
-                    await session.initialize()
-                    # Katalogen gick inte att läsa: då körs inte prövningen den här gången (se _las_sekretesskatalog).
-                    await sekretess_natt_steg(session)
-        except Exception as e:
-            print(f"sekretess_natt error: {e}")
-        # Nattjobbet för elevhälsan: skolregistret och AI-utkast i elevärendenas formulär (en gång per dygn).
-        try:
-            await eht_natt_steg()
-        except Exception as e:
-            print(f"eht_natt error: {e}")
-        # Avslutade elevärenden som inte är anonymiserade än (eht_anonym, 2026-10-25).
-        try:
-            from . import eht_anonym
-            from .db import connect, db_sokvag
-            c = connect(db_sokvag())
+    steg_ref = [None]
+    stop = asyncio.Event()
+    pulsar = asyncio.create_task(_puls_task(stop, steg_ref))
+    try:
+        while True:
+            steg_ref[0] = "OCR av handlingar"
+            _skriv_puls(steg_ref[0])
             try:
-                await eht_anonym.vantande(c)
-            finally:
-                c.close()
-        except Exception as e:
-            print(f"eht_anonym error: {e}")
-        # Klagomål med text som inte är tvättad för huvudmannen än (klagomal.anonymisera, användaren 2026-11-12).
-        try:
-            from . import klagomal
-            from .db import connect, db_sokvag
-            c = connect(db_sokvag())
+                await process_ocr_once(token)
+            except Exception as e:
+                print(f"OCR error: {e}")
+            steg_ref[0] = "Klassning och begäranden"
+            _skriv_puls(steg_ref[0])
             try:
-                await klagomal.vantande_anonym(c)
-            finally:
-                c.close()
-        except Exception as e:
-            print(f"klagomal anonym error: {e}")
-        # Rektorns svar till styrelsen som inte är tvättat än (huvudman_ansvar.anonymisera, 2026-11-15).
-        try:
-            from . import huvudman_ansvar
-            from .db import connect, db_sokvag
-            c = connect(db_sokvag())
+                await process_inkorg_once(token)
+            except Exception as e:
+                print(f"Agent loop error: {e}")
+            # Nattlig sekretessprövning: går alltid, även utan ny handling i inkorgen.
+            steg_ref[0] = "Sekretessprövning"
+            _skriv_puls(steg_ref[0])
             try:
-                await huvudman_ansvar.vantande(c)
-            finally:
-                c.close()
-        except Exception as e:
-            print(f"huvudman svar anonym error: {e}")
-        # Påminnelser om anmälarens uppföljning, dagen före och dagen efter (eht_komplettera, 2026-10-26).
-        try:
-            from . import eht_komplettera
-            from .db import connect, db_sokvag
-            c = connect(db_sokvag())
+                mcp_url = os.environ.get("MCP_SERVER_URL", "http://127.0.0.1:8765/mcp")
+                async with _mcp_klient(mcp_url, token) as (read, write):
+                    async with ClientSession(read, write) as session:
+                        await session.initialize()
+                        # Katalogen gick inte att läsa: då körs inte prövningen den här gången (se _las_sekretesskatalog).
+                        await sekretess_natt_steg(session)
+            except Exception as e:
+                print(f"sekretess_natt error: {e}")
+            # Nattjobbet för elevhälsan: skolregistret och AI-utkast i elevärendenas formulär (en gång per dygn).
+            steg_ref[0] = "Elevhälsans nattjobb"
+            _skriv_puls(steg_ref[0])
             try:
-                eht_komplettera.paminn(c)
-            finally:
-                c.close()
-        except Exception as e:
-            print(f"eht_paminn error: {e}")
-        # Enstaka kränkningar som anmälaren hanterar själv: nästa steg, och utkasten som inte blev verifierade inom
-        # 24 timmar tas bort (eht_vanlig, eht_utkast, användaren 2026-11-01).
-        try:
-            from . import eht_utkast, eht_vanlig
-            from .db import connect, db_sokvag
-            c = connect(db_sokvag())
+                await eht_natt_steg()
+            except Exception as e:
+                print(f"eht_natt error: {e}")
+            # Avslutade elevärenden som inte är anonymiserade än (eht_anonym, 2026-10-25).
+            steg_ref[0] = "Anonymisering och tvätt"
+            _skriv_puls(steg_ref[0])
             try:
-                eht_utkast.rensa(c)
-                eht_vanlig.kontrollera_alla(c)
-            finally:
-                c.close()
-        except Exception as e:
-            print(f"eht_vanlig error: {e}")
-        # Lämna in: filer som AI-stödet inte hann bedöma, och utkast och gamla rader som tas bort (inlamning.py, L3, L4).
-        try:
-            from . import inlamning
-            from .db import connect, db_sokvag
-            c = connect(db_sokvag())
+                from . import eht_anonym
+                from .db import connect, db_sokvag
+                c = connect(db_sokvag())
+                try:
+                    await eht_anonym.vantande(c)
+                finally:
+                    c.close()
+            except Exception as e:
+                print(f"eht_anonym error: {e}")
+            # Klagomål med text som inte är tvättad för huvudmannen än (klagomal.anonymisera, användaren 2026-11-12).
             try:
-                inlamning.rensa(c)
-                await inlamning.vantande(c)
-            finally:
-                c.close()
-        except Exception as e:
-            print(f"inlamning error: {e}")
-        time.sleep(interval)
+                from . import klagomal
+                from .db import connect, db_sokvag
+                c = connect(db_sokvag())
+                try:
+                    await klagomal.vantande_anonym(c)
+                finally:
+                    c.close()
+            except Exception as e:
+                print(f"klagomal anonym error: {e}")
+            # Rektorns svar till styrelsen som inte är tvättat än (huvudman_ansvar.anonymisera, 2026-11-15).
+            try:
+                from . import huvudman_ansvar
+                from .db import connect, db_sokvag
+                c = connect(db_sokvag())
+                try:
+                    await huvudman_ansvar.vantande(c)
+                finally:
+                    c.close()
+            except Exception as e:
+                print(f"huvudman svar anonym error: {e}")
+            # Påminnelser om anmälarens uppföljning, dagen före och dagen efter (eht_komplettera, 2026-10-26).
+            try:
+                from . import eht_komplettera
+                from .db import connect, db_sokvag
+                c = connect(db_sokvag())
+                try:
+                    eht_komplettera.paminn(c)
+                finally:
+                    c.close()
+            except Exception as e:
+                print(f"eht_paminn error: {e}")
+            # Enstaka kränkningar som anmälaren hanterar själv: nästa steg, och utkasten som inte blev verifierade inom
+            # 24 timmar tas bort (eht_vanlig, eht_utkast, användaren 2026-11-01).
+            try:
+                from . import eht_utkast, eht_vanlig
+                from .db import connect, db_sokvag
+                c = connect(db_sokvag())
+                try:
+                    eht_utkast.rensa(c)
+                    eht_vanlig.kontrollera_alla(c)
+                finally:
+                    c.close()
+            except Exception as e:
+                print(f"eht_vanlig error: {e}")
+            # Lämna in: filer som AI-stödet inte hann bedöma, och utkast och gamla rader som tas bort (inlamning.py, L3, L4).
+            steg_ref[0] = "Inlämning"
+            _skriv_puls(steg_ref[0])
+            try:
+                from . import inlamning
+                from .db import connect, db_sokvag
+                c = connect(db_sokvag())
+                try:
+                    inlamning.rensa(c)
+                    await inlamning.vantande(c)
+                finally:
+                    c.close()
+            except Exception as e:
+                print(f"inlamning error: {e}")
+            steg_ref[0] = None
+            _skriv_puls(None)
+            await asyncio.sleep(interval)
+    finally:
+        stop.set()
+        pulsar.cancel()
+        _skriv_puls(None)
 
 
 def run():

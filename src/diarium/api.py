@@ -2668,7 +2668,8 @@ async def installningar_put(request: Request):
     for k in HEMLIGA_INSTALLNINGAR:
         if k in body:
             raise HTTPException(400, f"Hemliga inställningen {k} kan inte ändras här.")
-    for k in ("ai_puls", "schema_senast", "lagwiki_senast_koll", "fts_version", "varumarke_logga_sha", "varumarke_logga_mime"):
+    for k in ("ai_puls", "ai_aktivitet", "ovningslage", "schema_senast", "lagwiki_senast_koll", "fts_version",
+              "varumarke_logga_sha", "varumarke_logga_mime"):
         # Diariet sköter dessa själv (AI-stödets puls, schemat, sökindexet, validerad logotyp). Ändras de för hand visar sidorna fel läge.
         if k in body:
             raise HTTPException(400, f"Inställningen {k} sköts av diariet och kan inte ändras här.")
@@ -2730,6 +2731,50 @@ async def installningar_varumarke(request: Request):
         {"ok": True, "namn": info["namn"], "har_logga": info["har_logga"]},
         headers=kvitto(text, **{"HX-Redirect": "/installningar#utseende"}),
     )
+
+
+@app.post("/api/installningar/ovningslage")
+async def installningar_ovningslage(request: Request):
+    """Slå på eller av övningsläget före skarpt bruk 2027 (P4-EXT-05). Bara systemadministratören."""
+    from .ovningslage import ovningslage_pa
+    user = require_sysadmin(request)
+    form = await request.form()
+    varde = str(form.get("ovningslage") or "").strip()
+    if varde not in ("pa", "av"):
+        raise HTTPException(400, "Välj På eller Av.", headers={"X-Fel-Falt": "ovningslage"})
+    conn = get_db()
+    try:
+        fore = "pa" if ovningslage_pa(conn) else "av"
+        if fore != varde:
+            with conn:
+                conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('ovningslage', ?)", (varde,))
+                logg(conn, "ANVANDARE", "UPDATE", "installning", "ovningslage", aktor_id=str(user["id"]),
+                     fore=fore, efter=varde)
+        text = "Övningsläget är påslaget." if varde == "pa" else "Övningsläget är avstängt (skarpt läge)."
+        return JSONResponse({"ok": True, "ovningslage": varde}, headers=kvitto("Klart. " + text, **{"HX-Refresh": "true"}))
+    finally:
+        conn.close()
+
+
+@app.post("/api/installningar/ovningslage/nollstall")
+async def installningar_ovningslage_nollstall(request: Request):
+    """Nollställ all övningsdata när övningsläget är påslaget och användaren skriver NOLLSTÄLL (P4-EXT-05)."""
+    from .ovningslage import nollstall_ovningslage, ovningslage_pa
+    from .store import get_store
+    user = require_sysadmin(request)
+    form = await request.form()
+    if str(form.get("bekraftelse") or "").strip().upper() != "NOLLSTÄLL":
+        raise HTTPException(400, "Skriv NOLLSTÄLL i bekräftelserutan för att ta bort övningsdata.",
+                            headers={"X-Fel-Falt": "bekraftelse"})
+    avsluta = str(form.get("avsluta_ovning") or "").strip() == "1"
+    conn = get_db()
+    try:
+        if not ovningslage_pa(conn):
+            raise HTTPException(400, "Övningsläget måste vara påslaget för att nollställa övningsdata.")
+        res = nollstall_ovningslage(conn, store=get_store(), anvandare_id=user["id"], avsluta_ovning=avsluta)
+        return JSONResponse({"ok": True, **res}, headers=kvitto("Klart. Övningsdata är nollställd.", **{"HX-Refresh": "true"}))
+    finally:
+        conn.close()
 
 
 

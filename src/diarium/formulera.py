@@ -130,7 +130,7 @@ async def overvaganden(conn, begaran_id):
               "räcker eller varför ett delvis utlämnande inte räcker. Ingen hälsning, ingen rubrik.")
     schema = {"type": "object", "properties": {"text": {"type": "string", "maxLength": 1500}}, "required": ["text"]}
     try:
-        svar = await _llm(prompt, SYSTEM, schema, vanta=120)  # längre text; fältet är tomt, inget hindrar att spara
+        svar = await _llm(prompt, SYSTEM, schema, vanta=45)  # längre text; fältet är tomt, inget hindrar att spara
     except Exception as e:
         print("overvaganden misslyckades: " + str(e))
         return None

@@ -16,6 +16,7 @@ PER_TIMME meddelanden per timme och dator, och högst MAX_SVAR från personen pe
 (och för en fil: filens namn, det personen skrev och lathunden), aldrig anmälan eller ärendet. Loggraderna har ingen
 text, inga namn och inga adresser. Assistentens meddelanden är märkta med "(AI)" (E3, E6).
 """
+import asyncio
 import hashlib
 import json
 import secrets
@@ -210,8 +211,15 @@ async def svara(conn, s, text, llm=None):
     historik = "\n".join(f"{'Personen' if r['fran'] == 'PERSON' else 'Du' if r['fran'] == 'AI' else 'Elevhälsan'}: {r['text']}"
                           for r in rader(conn, s["id"]))
     try:
-        ut = await (llm or agent.ask_llm)("Samtalet hittills:\n" + historik + "\n\nSkriv ditt nästa meddelande.",
-                                          _system(conn, s), SCHEMA)
+        if llm is None:
+            ut = await asyncio.wait_for(
+                agent.ask_llm("Samtalet hittills:\n" + historik + "\n\nSkriv ditt nästa meddelande.",
+                              _system(conn, s), SCHEMA, tank=False),
+                timeout=25,
+            )
+        else:
+            ut = await llm("Samtalet hittills:\n" + historik + "\n\nSkriv ditt nästa meddelande.",
+                           _system(conn, s), SCHEMA)
     except Exception as e:  # noqa: BLE001 – utan assistentens svar sparas personens text ändå
         print(f"samtal {s['id']}: inget svar: {type(e).__name__}: {e}")
         ut = {}

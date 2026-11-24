@@ -421,6 +421,8 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/sakerhetskopia/godkannande/{gid}/avsla` | SYSADMIN | Reject an AI request about backups |
 | `POST` | `/api/sakerhetskopia/godkannande/{gid}/godkann` | SYSADMIN | Approve an AI request about backups |
 | `POST` | `/api/sakerhetskopia/installning` | SYSADMIN | Save backup settings |
+| `POST` | `/api/installningar/ovningslage` | SYSADMIN | Toggle pre-2027 practice mode (`ovningslage=pa|av`), allowing 2026 test cases without `FORE_2027` lock-in |
+| `POST` | `/api/installningar/ovningslage/nollstall` | SYSADMIN | Reset all practice documents, cases, requests, student cases and logs (requires `ovningslage=pa` and `bekraftelse=NOLLSTÄLL`), preserving users, settings, calendar and adopted governing documents (`GALLER`) |
 | `POST` | `/api/sakerhetskopia/jobb` | SYSADMIN | Start a backup job: copy, test restore, export, archive package, cloud test, cleanup, restore or extract. `typ=EARKIV`: optional `fran`, `till` (ISO dates; the documents dated in the period and their cases). `typ=UTDRAG` (`utdrag.py`): `fran`, `till` (required), `format` (`paket`: zip with Excel, CSV, JSON, the files and MANIFEST.sha256; `xlsx`: the register only), `maskning` (`1`: as the public register, secret fields and files withheld unless an approved masking exists; `0`: everything) — 400 when a value is missing or wrong. `typ=ATERSTALL` with `export=<name>` instead of `kopia`: read in a whole export (checked against its manifest and the log chain; a copy is taken first; extracts and archive packages are refused) |
 | `POST` | `/api/sakerhetskopia/nyckel` | SYSADMIN | Add a public gpg key |
 | `POST` | `/api/sakerhetskopia/ta-bort` | SYSADMIN | Delete an export or archive package |

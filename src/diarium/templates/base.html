@@ -22,6 +22,11 @@
         Från 2029-01-01 gäller arkivlagen och registreringsplikt – kontrollera gallringsbeslut från arkivmyndigheten
     </div>
     {% endif %}
+    {% if user and ovningslage() %}
+    <div class="warning-banner" id="ovningslage-banner" role="status">
+        <strong>Övningsläge</strong> – diariet används för övning. Systemadministratören kan nollställa övningsdata under <a href="/installningar#ovningslage">Inställningar</a> inför skarpt bruk 2027.
+    </div>
+    {% endif %}
 
     <header class="topp">
         <div class="topp-inre">

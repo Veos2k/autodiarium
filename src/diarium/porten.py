@@ -4,6 +4,7 @@ Personen skriver sin e-postadress på jobbet och får en länk (30 minuter, en g
 lamna_in, som gäller i 12 timmar i den webbläsaren. Elevernas adresser (fornamn.efternamn.elev@...) får aldrig en länk.
 Bara hash av koderna sparas. Hjälpen (Fråga {namn} (AI)) svarar på frågor om lathunden och sidan; den ser inga filer,
 utkast eller ärenden. Meddelandena tas bort med sessionen."""
+import asyncio
 import hashlib
 import os
 import secrets
@@ -209,7 +210,13 @@ async def fraga(conn, s, text, llm=None):
         conn.execute("INSERT INTO porten_rad (porten_id, fran, text, skapad_at) VALUES (?, 'PERSON', ?, ?)", (s["id"], text, _tid()))
     historik = "\n".join(f"{'Personen' if r['fran'] == 'PERSON' else 'Du'}: {r['text']}" for r in rader(conn, s["id"])[-12:])
     try:
-        ut = await (llm or agent.ask_llm)("Samtalet hittills:\n" + historik + "\n\nSkriv ditt nästa svar.", _system(conn), SCHEMA)
+        if llm is None:
+            ut = await asyncio.wait_for(
+                agent.ask_llm("Samtalet hittills:\n" + historik + "\n\nSkriv ditt nästa svar.", _system(conn), SCHEMA, tank=False),
+                timeout=25,
+            )
+        else:
+            ut = await llm("Samtalet hittills:\n" + historik + "\n\nSkriv ditt nästa svar.", _system(conn), SCHEMA)
     except Exception as e:  # noqa: BLE001 – personen får ett svar ändå
         print(f"porten {s['id']}: inget svar: {type(e).__name__}: {e}")
         ut = {}
