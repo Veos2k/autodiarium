@@ -27,11 +27,17 @@
     </div>
     <div class="form-row"><label for="fran">Från</label><input type="date" id="fran" name="fran" value="{{ fran }}" data-skicka-direkt></div>
     <div class="form-row"><label for="till">Till</label><input type="date" id="till" name="till" value="{{ till }}" data-skicka-direkt></div>
+    <div class="form-row">
+        <label for="verksamhet">Verksamhet</label>
+        <select id="verksamhet" name="verksamhet" data-skicka-direkt>
+            {% for k, namn in verksamhet_val %}<option value="{{ k }}"{% if verksamhet == k %} selected{% endif %}>{{ namn }}</option>{% endfor %}
+        </select>
+    </div>
     <noscript><div class="form-row"><button type="submit" class="sekundar">Visa</button></div></noscript>
 </form>
 <p class="stat-ladda">Ladda ner allt som visas här:
     {% for f, namn in ladda_ner %}
-    <a href="/statistik/export?format={{ f }}&amp;skala={{ skala }}&amp;fran={{ fran }}&amp;till={{ till }}">{{ namn }}</a>{% if not loop.last %} · {% endif %}
+    <a href="/statistik/export?format={{ f }}&amp;skala={{ skala }}&amp;fran={{ fran }}&amp;till={{ till }}{% if verksamhet %}&amp;verksamhet={{ verksamhet }}{% endif %}">{{ namn }}</a>{% if not loop.last %} · {% endif %}
     {% endfor %}
 </p>
 </section>

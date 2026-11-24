@@ -122,8 +122,10 @@ def _spara_handling(conn, user, arende, mall, data):
     namn.update({str(i): d["namn"] + " (" + ", ".join(x for x in (d["klass"], d["del_text"].lower()) if x) + ")"
                  for d in inblandade_lista(conn, arende["id"], arende.get("typ")) for i in d["ids"]})
     datum = _nu().strftime("%Y-%m-%d")
-    md = M.markdown(mall, data, namn, arende) + f"\nUpprättad {datum} av {user['namn']}.\n"
-    rubrik = M.MALLAR[mall]["dokument"]
+    from .skolregister import ar_forskola_arende
+    forskola = ar_forskola_arende(conn, arende["id"])
+    md = M.markdown(mall, data, namn, arende, forskola=forskola) + f"\nUpprättad {datum} av {user['namn']}.\n"
+    rubrik = M.mall_for_arende(mall, forskola=forskola)["dokument"]
     hid = ingest(conn, get_store(), pdf_fran_markdown(md), f"{mall.lower()}_{datum}.pdf", "application/pdf",
                  aktor=("ANVANDARE", str(user["id"])))
     with conn:
@@ -1216,7 +1218,7 @@ def anmal_sortering_spara(conn, aid, nyckel, falt, kontroll, aktor=("AI", "AI"))
                     if "sekretess_lagrum" in person_satta_falt(conn, hr["id"]):
                         continue
                     fore_lr = json.loads(hr["sekretess_lagrum"] or "[]")
-                    if fore_lr == [ELEVARENDE_LAGRUM]:
+                    if fore_lr in ([ELEVARENDE_LAGRUM], ["OSL 23:1"]):
                         conn.execute("UPDATE handling SET sekretess_lagrum = NULL, sekretess_ai_at = NULL WHERE id = ?", (hr["id"],))
                         logg(conn, aktor[0], "UPDATE", "handling", hr["id"],
                              fore=json.dumps({"sekretess_lagrum": fore_lr}), efter=json.dumps({"sekretess_lagrum": []}),
@@ -1732,23 +1734,32 @@ def register(app):
             deltagare = deltagar_lista(conn, id)
             inblandade = inblandade_lista(conn, id, arende["typ"])
             from .service import uppgift_vantar_pa, steg_text
+            from .skolregister import ar_forskola_arende
+            forskola = ar_forskola_arende(conn, id)
+            mall_def = M.mall_for_arende(u["mall"], forskola=forskola, sparade_varden=varden)
+            grund_namn = {f["namn"] for f in M.grund_falt(u["mall"])}
+            svar_namn = {f["namn"] for f in M.svar_falt(u["mall"])}
+            skriv_namn = M.skriv_sjalv(u["mall"])
             vantar = [] if u["klar_at"] else uppgift_vantar_pa(conn, id, uid)
             html = render_template("eht_uppgift.html", {
                 "vantar": vantar, "vantar_text": steg_text(vantar) if vantar else "",
                 "inblandade": inblandade, "inblandade_id": {str(i): d for d in inblandade for i in d["ids"]},
-                "active": "eht", "user": user, "arende": arende, "u": u, "mall": M.MALLAR[u["mall"]], "varden": varden,
+                "active": "eht", "user": user, "arende": arende, "u": u, "mall": mall_def, "varden": varden,
                 # gjord: formuläret är låst (gjort, eller rektorns steg för någon annan); klar: uppgiften är gjord.
                 "kalla": kalla, "gjord": bool(u["klar_at"]) or M.bara_rektorn(u["mall"], user), "klar": bool(u["klar_at"]),
                 "rektorns_las": not u["klar_at"] and M.bara_rektorn(u["mall"], user),
-                "pagar": uid in eht_ai.PAGAR, "fragor_falt": M.fragor_falt(u["mall"]), "rader_max": M.RADER_MAX,
+                "pagar": uid in eht_ai.PAGAR,
+                "fragor_falt": [f for f in mall_def["falt"] if f["namn"] == "fragor"], "rader_max": M.RADER_MAX,
                 "deltagare": deltagare, "personal": personal,
                 "oppet": arende["status"] == "OPPEN", "utkast_at": u["data_"].get("utkast_at"),
-                "idag": _nu().strftime("%Y-%m-%d"), "ai_falt": M.grund_falt(u["mall"]), "svar_falt": M.svar_falt(u["mall"]),
+                "idag": _nu().strftime("%Y-%m-%d"),
+                "ai_falt": [f for f in mall_def["falt"] if f["namn"] in grund_namn],
+                "svar_falt": [f for f in mall_def["falt"] if f["namn"] in svar_namn],
                 "malltexter": {f: t for (m, f), t in M.MALLTEXTER.items() if m == u["mall"]},
-                "skriv_sjalv": M.skriv_sjalv(u["mall"]),
-                "du_skriver": [f for f in M.MALLAR[u["mall"]]["falt"]
-                               if f["namn"] in M.skriv_sjalv(u["mall"]) and f["namn"] not in M.SVAR_FALT.get(u["mall"], ())
-                               or (f["typ"] == "rader" and any(n.startswith(f["namn"] + "-") for n in M.skriv_sjalv(u["mall"])))],
+                "skriv_sjalv": skriv_namn,
+                "du_skriver": [f for f in mall_def["falt"]
+                               if f["namn"] in skriv_namn and f["namn"] not in M.SVAR_FALT.get(u["mall"], ())
+                               or (f["typ"] == "rader" and any(n.startswith(f["namn"] + "-") for n in skriv_namn))],
             })
             return Response(html, media_type="text/html")
         finally:
@@ -1771,10 +1782,13 @@ def register(app):
                 raise HTTPException(403, REKTORNS_TEXT)
             if u["mall"] == "ANMAL_HUVUDMAN":
                 raise HTTPException(409, "Anmälan till huvudman görs med knappen på ärendets sida (/api/eht/arenden/.../huvudman).")
+            from .skolregister import ar_forskola_arende
+            forskola = ar_forskola_arende(conn, id)
         finally:
             conn.close()
         form = await request.form()
-        data, fel = M.las_formular(u["mall"], form)
+        sparade_v = (u.get("data_") or {}).get("varden") or (u.get("data_") or {}).get("utkast")
+        data, fel = M.las_formular(u["mall"], form, forskola=forskola, sparade_varden=sparade_v)
         utkast = str(form.get("utkast") or "") == "1"
         conn = get_db()
         try:
@@ -2579,13 +2593,20 @@ def register(app):
                                          (p["klass"],)).fetchone()[0] if p["klass"] else 0
             with conn:
                 logg(conn, "ANVANDARE", "READ", "person", pid, kanal="EHT", aktor_id=str(user["id"]))
-            from .skolregister import KON
+            from .skolregister import KON, ar_forskola
+            ar_forskola_person = p["typ"] == "ELEV" and ar_forskola(p.get("klass"), p.get("enhet"), conn)
+            personal_lista = [dict(r) for r in conn.execute(
+                "SELECT id, namn, titel FROM person WHERE typ = 'PERSONAL' AND aktiv = 1 ORDER BY namn"
+            )]
             html = render_template("eht_kort.html", {
                 "active": "eht-sok", "user": user, "p": p, "KON": KON, "mentorer": mentorer, "elever": elever, "arenden": arenden,
                 "mentors_arenden": mentors_arenden, "historik": historik, "vardnadshavare": vardnadshavare, "barn": barn, "klasskamrater": klasskamrater,
                 "typer": {k: ARENDE_TYPER[k] for k in ELEVARENDE_TYPER}, "deltagar_roller": DELTAGAR_ROLLER,
                 "allvar_val": M.ALLVAR, "larm_skal": LARM_SKAL,
                 "oppna": sum(1 for a in arenden if a["status"] == "OPPEN"),
+                "ar_forskola_person": ar_forskola_person,
+                "personal_lista": personal_lista,
+                "aktuell_mentor_id": mentorer[0]["id"] if mentorer else None,
             })
             return Response(html, media_type="text/html")
         finally:
@@ -2767,5 +2788,65 @@ def register(app):
             except ValueError as e:
                 raise HTTPException(404, str(e))
             return JSONResponse({"ok": True}, headers={"HX-Refresh": "true"})
+        finally:
+            conn.close()
+
+    @app.post("/api/eht/personer")
+    async def eht_person_ny(request: Request):
+        """Lägg till ett barn/en elev eller personal för hand i skolregistret (EHT, BESLUTSFATTARE)."""
+        from fastapi.responses import RedirectResponse
+        from . import skolregister_import as SI
+        user = user_for(request)
+        if user.get("visa_som_av"):
+            raise HTTPException(403, "Du ser Autodiarium som någon annan och kan inte ändra registret.")
+        form = await request.form()
+        conn = get_db()
+        try:
+            try:
+                ny_id = SI.skapa_person_manuell(
+                    conn,
+                    typ=form.get("typ") or "ELEV",
+                    namn=form.get("namn"),
+                    klass=form.get("klass") or form.get("avdelning"),
+                    enhet=form.get("enhet"),
+                    titel=form.get("titel"),
+                    epost=form.get("epost"),
+                    telefon=form.get("telefon"),
+                    kon=form.get("kon"),
+                    mentor_id=form.get("mentor_id"),
+                    aktor=("ANVANDARE", str(user["id"])),
+                    kanal="EHT",
+                )
+            except ValueError as e:
+                msg, falt = e.args[0] if isinstance(e.args[0], tuple) else (str(e), "namn")
+                raise HTTPException(400, msg, headers={"X-Fel-Falt": falt})
+            if request.headers.get("hx-request") == "true":
+                return JSONResponse({"id": ny_id}, headers={"HX-Redirect": f"/eht/personer/{ny_id}"})
+            return RedirectResponse(f"/eht/personer/{ny_id}", status_code=303)
+        finally:
+            conn.close()
+
+    @app.post("/api/eht/personer/{pid}/andra")
+    async def eht_person_andra(request: Request, pid: int):
+        """Ändra avdelning/klass, enhet, titel, mentor eller aktiv-status på MANUELL/IMPORT-rader (EHT, BESLUTSFATTARE)."""
+        from . import skolregister_import as SI
+        user = user_for(request)
+        if user.get("visa_som_av"):
+            raise HTTPException(403, "Du ser Autodiarium som någon annan och kan inte ändra kortet.")
+        form = dict(await request.form())
+        if "avdelning" in form and "klass" not in form:
+            form["klass"] = form["avdelning"]
+        conn = get_db()
+        try:
+            try:
+                res = SI.uppdatera_person(conn, pid, form, aktor=("ANVANDARE", str(user["id"])), kanal="EHT")
+            except LookupError as e:
+                raise HTTPException(404, str(e))
+            except PermissionError as e:
+                raise HTTPException(409, str(e))
+            except ValueError as e:
+                msg, falt = e.args[0] if isinstance(e.args[0], tuple) else (str(e), "klass")
+                raise HTTPException(400, msg, headers={"X-Fel-Falt": falt})
+            return JSONResponse(res, headers={"HX-Refresh": "true"})
         finally:
             conn.close()

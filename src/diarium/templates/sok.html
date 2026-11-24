@@ -30,6 +30,9 @@
     {# Samma ikon som samma sak på andra sidor (F6): Att granska = öga, tid = klocka, år = kalender, ärende = mapp. #}
     {% set snabb_ikon = {"Att granska": "oga", "Sekretessmarkerade": "las", "Senaste 7 dagarna": "klocka", "I år": "kalender", "Utan ärende": "mapp"} %}
     <p class="snabbval">Snabbval: {% for namn, url, aktiv in snabb %}{% if aktiv %}<a class="chip aktiv" href="/sok{% if q %}?q={{ q | urlencode }}{% endif %}" aria-current="true" title="Visa alla igen">{% if snabb_ikon[namn] %}{{ ikon(snabb_ikon[namn]) }}{% endif %}{{ namn }} <span aria-hidden="true">×</span><span class="visually-hidden"> (valt, klicka för att visa alla)</span></a>{% else %}<a class="chip" href="{{ url }}">{% if snabb_ikon[namn] %}{{ ikon(snabb_ikon[namn]) }}{% endif %}{{ namn }}</a>{% endif %} {% endfor %}</p>
+    {% if verksamhet_val %}
+    <p class="snabbval verksamhet-val">Verksamhet: {% for kod, namn, url, aktiv in verksamhet_val %}{% if aktiv %}<a class="chip aktiv" href="{{ url }}" aria-current="true" title="Visa alla verksamheter">{{ ikon("skola") }}{{ namn }} <span aria-hidden="true">×</span><span class="visually-hidden"> (valt, klicka för att visa alla)</span></a>{% else %}<a class="chip" href="{{ url }}">{{ ikon("skola") }}{{ namn }}</a>{% endif %} {% endfor %}</p>
+    {% endif %}
     {# Filtret öppnas bara av sig självt när man har valt något i det. Ett snabbval syns redan på sin knapp. #}
     {{ sokfilter(p, processer, lagrum, kanaler, koder, tagg_grupper, valda_taggar, "/sok", filter_aktiva, oppen=(filter_aktiva and not snabb_aktiv)) }}
     {% else %}

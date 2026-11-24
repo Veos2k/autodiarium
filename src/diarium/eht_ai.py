@@ -121,12 +121,13 @@ def underlag(conn, arende_id, uppgift_id):
     return "\n".join(rader)[:20000]
 
 
-def stada(mall, svar, deltagar_id):
+def stada(mall, svar, deltagar_id, forskola=False):
     """Håll förslaget inom formuläret: okända fält bort, val utanför listan bort, deltagare bara ärendets."""
+    m = M.mall_for_arende(mall, forskola=forskola) if forskola else M.MALLAR[mall]
     ut = M.tomma_varden(mall)
     if not isinstance(svar, dict):
         return ut
-    for f in M.MALLAR[mall]["falt"]:
+    for f in m["falt"]:
         v = svar.get(f["namn"])
         if f["typ"] == "val":
             ut[f["namn"]] = v if v in f["val"] else ""
@@ -266,7 +267,11 @@ async def fyll_uppgift(uppgift_id, llm=None, conn=None, ifyllt=None, steg=None):
         if mall == "ANMAL_HUVUDMAN" and conn.execute("SELECT typ FROM arende WHERE id = ?",
                                                      (u["arende_id"],)).fetchone()[0] == "KRANKNING":
             return False
-        ai = M.svar_falt(mall) if steg == "svar" else M.fragor_falt(mall) if steg == "fragor" else M.grund_falt(mall)
+        from .skolregister import ar_forskola_arende
+        forskola = ar_forskola_arende(conn, u["arende_id"])
+        mall_def = M.mall_for_arende(mall, forskola=forskola)
+        ai_namn = [f["namn"] for f in (M.svar_falt(mall) if steg == "svar" else M.fragor_falt(mall) if steg == "fragor" else M.grund_falt(mall))]
+        ai = [f for f in mall_def["falt"] if f["namn"] in ai_namn]
         if not ai:
             return False  # här skriver människan själv: AI-stödet har inget underlag att fylla i från
         if steg == "svar" and not M.har_svar(ifyllt or {}):
@@ -284,8 +289,8 @@ async def fyll_uppgift(uppgift_id, llm=None, conn=None, ifyllt=None, steg=None):
         gammalt = {k: v for k, v in (data.get("utkast") or {}).items() if k not in mal} if ifyllt is None else {}
         bas = {**M.tomma_varden(mall), **gammalt, **{k: v for k, v in (ifyllt or {}).items() if not _tom(v)}}
         fragor_forut = [r for r in bas.get("fragor") or [] if isinstance(r, dict) and str(r.get("fraga") or "").strip()]
-        redan = {f["etikett"]: bas[f["namn"]] for f in M.MALLAR[mall]["falt"] if not _tom(bas.get(f["namn"]))}
-        prompt = (f"Formulär: {M.MALLAR[mall]['titel']}. I dag är {idag}. Datum skrivs ÅÅÅÅ-MM-DD.\n"
+        redan = {f["etikett"]: bas[f["namn"]] for f in mall_def["falt"] if not _tom(bas.get(f["namn"]))}
+        prompt = (f"Formulär: {mall_def['titel']}. I dag är {idag}. Datum skrivs ÅÅÅÅ-MM-DD.\n"
                   f"Fälten du fyller i:\n{falt}\n\n"
                   + (FRAGOR_RAD + "\n" if any(f["namn"] == "fragor" for f in ai) else "")
                   + (FLER_FRAGOR_RAD + "\n" if steg == "fragor" and fragor_forut else "")
@@ -312,7 +317,7 @@ async def fyll_uppgift(uppgift_id, llm=None, conn=None, ifyllt=None, steg=None):
                 svar = json.loads(svar)
             except ValueError:
                 return False
-        forslag = stada(mall, svar, deltagar_id)
+        forslag = stada(mall, svar, deltagar_id, forskola=forskola)
         if isinstance(forslag.get("atgarder"), list):
             forslag["atgarder"] = _atgarder_utan_elever(conn, u["arende_id"], forslag["atgarder"])
         if steg != "fragor" and forslag.get("motivering"):

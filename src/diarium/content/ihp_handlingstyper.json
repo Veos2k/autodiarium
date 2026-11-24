@@ -141,6 +141,36 @@
    "bevarande": 10,
    "stod": "SKR gallringsråd (praxis)",
    "anmarkning": ""
+  },
+  {
+   "namn": "Beslut om plats i förskola",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Elevregistret",
+   "sekretess": "23 kap. 1 § OSL",
+   "personuppgifter": "JA",
+   "bevarande": 10,
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": ""
+  },
+  {
+   "namn": "Avgift / maxtaxa i förskola",
+   "hantering": "ORDNAD",
+   "forvaring": "Ekonomisystemet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "Bokföringslagen 7 kap. 2 §",
+   "anmarkning": ""
+  },
+  {
+   "namn": "Tillbudsrapport i förskola",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "23 kap. 1 § OSL",
+   "personuppgifter": "KANSLIGA",
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": ""
   }
  ],
  "3.3": [

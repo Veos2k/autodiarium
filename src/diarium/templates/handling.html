@@ -66,6 +66,9 @@
 {% else %}AI-stödet prövar handlingen under sin arbetstid ({{ ai_arbetstid_fran }}–{{ ai_arbetstid_till }}).{% endif %}
 {% if not handling.sekretess_ai_begard_at and not sekr_forslag %}<button type="button" class="lankknapp" hx-post="/api/handlingar/{{ handling.id }}/sekretess-forslag" hx-disabled-elt="this">{% if handling.sekretess_ai_at or handling.lagrum_lista %}Pröva om (klassa och pröva sekretess){% else %}Pröva nu{% endif %}</button>{% endif %}
 </p>
+{% if sekretess_verksamhet_tips %}
+<p class="notis info" id="sekretess-verksamhet-tips" role="note">{{ sekretess_verksamhet_tips }}</p>
+{% endif %}
 {% endif %}
 </div>
 {% endif %}

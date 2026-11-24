@@ -20,7 +20,8 @@ Då föreslås inga vårdnadshavare automatiskt, den som har delegation prövar 
 i det öppna diariet utan ett beslut.{% endcall %}</h2>
 <dl class="eht-fakta">
     {% if p.typ == "ELEV" %}
-    <dt>Klass</dt><dd>{% if p.klass %}<a href="/eht/personer?klass={{ p.klass | urlencode }}">{{ p.klass }}</a> ({{ klasskamrater }} elever){% else %}–{% endif %}</dd>
+    <dt>{{ "Avdelning" if ar_forskola_person else "Klass" }}</dt><dd>{% if p.klass %}<a href="/eht/personer?klass={{ p.klass | urlencode }}">{{ p.klass }}</a> ({{ klasskamrater }} {{ "barn" if ar_forskola_person else "elever" }}){% else %}–{% endif %}</dd>
+    {% if p.enhet %}<dt>Enhet</dt><dd>{{ p.enhet }}</dd>{% endif %}
     {# Kön, för statistikens urval (användaren 2026-10-24). Från Google eller InfoMentor, annars väljs det här. #}
     <dt><label for="kort-kon">Kön</label></dt><dd>
         <form data-autospara hx-post="/api/eht/personer/{{ p.id }}/kon" hx-trigger="change" hx-target="#sparat-kon" class="kon-val">
@@ -28,12 +29,13 @@ i det öppna diariet utan ett beslut.{% endcall %}</h2>
                 {% for k, t in KON.items() %}<option value="{{ k }}"{% if p.kon == k %} selected{% endif %}>{{ t }}</option>{% endfor %}
             </select> <span id="sparat-kon" class="sparat" role="status" aria-live="polite"></span>
         </form></dd>
-    <dt>Mentor</dt><dd>{% for m in mentorer %}<a href="/eht/personer/{{ m.id }}">{{ m.namn }}</a>{% if m.epost %} (<a href="mailto:{{ m.epost }}">{{ m.epost }}</a>){% endif %}{% if not loop.last %}, {% endif %}{% else %}–{% endfor %}</dd>
+    <dt>{{ "Ansvarig pedagog" if ar_forskola_person else "Mentor" }}</dt><dd>{% for m in mentorer %}<a href="/eht/personer/{{ m.id }}">{{ m.namn }}</a>{% if m.epost %} (<a href="mailto:{{ m.epost }}">{{ m.epost }}</a>){% endif %}{% if not loop.last %}, {% endif %}{% else %}–{% endfor %}</dd>
     {% elif p.typ == "VARDNADSHAVARE" %}
     <dt>Vårdnadshavare till</dt><dd>{% for b in barn %}<a href="/eht/personer/{{ b.id }}">{{ b.namn }}</a>{% if b.klass %} ({{ b.klass }}){% endif %}{% if not loop.last %}, {% endif %}{% else %}–{% endfor %}</dd>
     {% if p.telefon %}<dt>Telefon</dt><dd><a href="tel:{{ p.telefon | replace(" ", "") }}">{{ p.telefon }}</a></dd>{% endif %}
     {% else %}
     <dt>Titel</dt><dd>{{ p.titel or "–" }}</dd>
+    {% if p.enhet %}<dt>Enhet</dt><dd>{{ p.enhet }}</dd>{% endif %}
     {% if elever %}<dt>Mentor för</dt><dd>{{ elever | length }} elever</dd>{% endif %}
     {% endif %}
     {% if p.epost %}<dt>E-post</dt><dd><a href="mailto:{{ p.epost }}">{{ p.epost }}</a></dd>{% endif %}
@@ -51,19 +53,51 @@ i det öppna diariet utan ett beslut.{% endcall %}</h2>
 {% if p.typ == "ELEV" and p.aktiv %}
 <details class="lagg-till-del">
 <summary>Nytt elevärende för {{ p.namn }}</summary>
-<p class="ledtext">Eleven blir deltagare i ärendet direkt.</p>
+<p class="ledtext">{{ "Barnet blir deltagare i ärendet direkt." if ar_forskola_person else "Eleven blir deltagare i ärendet direkt." }}</p>
 <form hx-post="/api/arenden" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
     <input type="hidden" name="person_id" value="{{ p.id }}">
     <div class="tvakol">
         <div class="form-row"><label for="ny-typ">Vad gäller det?</label>
             <select id="ny-typ" name="typ" required><option value="" disabled selected>Klicka för att välja</option>
-            {% for k, t in typer.items() %}<option value="{{ k }}">{{ t }}</option>{% endfor %}</select></div>
+            {% for k, t in typer.items() if not (ar_forskola_person and k == "FRANVARO") %}<option value="{{ k }}">{{ "Barnets stöd och hälsa (8 kap. 9 §)" if (ar_forskola_person and k == "ELEVHALSA") else t }}</option>{% endfor %}</select></div>
         <div class="form-row"><label for="ny-rubrik">Rubrik (utan namn)</label>
             <input type="text" id="ny-rubrik" name="rubrik" data-formulera="elevarende_rubrik" maxlength="200" autocomplete="off" required
                    value="{{ ("Elevärende, " ~ p.klass) if p.klass else "" }}"></div>
     </div>
     {% from "_eht_registrering.html" import allvar_och_larm %}{{ allvar_och_larm(allvar_val, larm_skal) }}
     <button type="submit">Skapa elevärendet</button>
+</form>
+</details>
+{% endif %}
+{% if p.kalla in ("MANUELL", "IMPORT") and p.typ in ("ELEV", "PERSONAL") %}
+<details class="lagg-till-del" id="kort-andra">
+<summary>Ändra uppgifter eller status</summary>
+<form hx-post="/api/eht/personer/{{ p.id }}/andra" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
+    <div class="tvakol">
+        {% if p.typ == "ELEV" %}
+        <div class="form-row"><label for="andra-klass">{{ "Avdelning" if ar_forskola_person else "Klass eller avdelning" }}</label>
+            <input type="text" id="andra-klass" name="klass" value="{{ p.klass or '' }}" maxlength="80" autocomplete="off"></div>
+        {% else %}
+        <div class="form-row"><label for="andra-titel">Titel</label>
+            <input type="text" id="andra-titel" name="titel" value="{{ p.titel or '' }}" maxlength="120" autocomplete="off"></div>
+        {% endif %}
+        <div class="form-row"><label for="andra-enhet">Enhet</label>
+            <input type="text" id="andra-enhet" name="enhet" value="{{ p.enhet or '' }}" maxlength="80" autocomplete="off" placeholder="T.ex. Förskola, Fritidshem eller Grundskola"></div>
+    </div>
+    <div class="tvakol">
+        {% if p.typ == "ELEV" %}
+        <div class="form-row"><label for="andra-mentor">{{ "Ansvarig pedagog" if ar_forskola_person else "Mentor" }}</label>
+            <select id="andra-mentor" name="mentor_id"><option value="">Ingen vald</option>
+                {% for m in personal_lista %}<option value="{{ m.id }}"{% if aktuell_mentor_id == m.id %} selected{% endif %}>{{ m.namn }}{% if m.titel %} ({{ m.titel }}){% endif %}</option>{% endfor %}
+            </select></div>
+        {% endif %}
+        <div class="form-row"><label for="andra-aktiv">Status</label>
+            <select id="andra-aktiv" name="aktiv">
+                <option value="1"{% if p.aktiv %} selected{% endif %}>Aktiv i registret</option>
+                <option value="0"{% if not p.aktiv %} selected{% endif %}>Inaktiv (har slutat)</option>
+            </select></div>
+    </div>
+    <button type="submit">Spara ändringar</button>
 </form>
 </details>
 {% endif %}
@@ -79,7 +113,7 @@ i det öppna diariet utan ett beslut.{% endcall %}</h2>
     {% for v in vardnadshavare %}
     <tr><td class="beskrcell"><a href="/eht/personer/{{ v.id }}">{{ v.namn }}</a></td>
         <td class="partcell" data-etikett="Kontakt">{% if v.telefon %}<a href="tel:{{ v.telefon | replace(" ", "") }}">{{ v.telefon }}</a>{% endif %}{% if v.telefon and v.epost %}<br>{% endif %}{% if v.epost %}<a href="mailto:{{ v.epost }}">{{ v.epost }}</a>{% endif %}{% if not v.telefon and not v.epost %}–{% endif %}</td>
-        <td class="partcell" data-etikett="Källa">{{ {"INFOMENTOR": "InfoMentor", "MANUELL": "För hand", "DEMO": "Demo"}.get(v.kalla, v.kalla) }}</td>
+        <td class="partcell" data-etikett="Källa">{{ {"INFOMENTOR": "InfoMentor", "IMPORT": "Filimport", "MANUELL": "För hand", "DEMO": "Demo"}.get(v.kalla, v.kalla) }}</td>
         <td class="partcell"><form hx-post="/api/eht/personer/{{ p.id }}/vardnadshavare/{{ v.id }}/ta-bort" hx-confirm="Ta bort {{ v.namn }} som vårdnadshavare till {{ p.namn }}?" class="inline">
             <button type="submit" class="sekundar">Ta bort</button></form></td></tr>
     {% endfor %}

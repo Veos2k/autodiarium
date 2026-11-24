@@ -1337,9 +1337,12 @@ def register_ui_routes(app):
             conn.close()
 
     def _sok_params(request):
+        from .soklista import VERKSAMHET_TAGGAR
         qp = request.query_params
         p = {k: qp.get(k, "") for k in ("q", "fran", "till", "riktning", "granskning", "allman", "process",
-                                         "sekretess", "kanal", "arende", "sort", "ordning")}
+                                         "sekretess", "kanal", "arende", "sort", "ordning", "verksamhet")}
+        if p["verksamhet"] not in VERKSAMHET_TAGGAR:
+            p["verksamhet"] = ""
         p["tagg"] = [t for t in qp.getlist("tagg") if t.isdecimal()]
         # Datumfiltren tar bara datum. Annat (som ?fran=beslut förut) ska inte bli ett filter som visar hela diariet.
         for k in ("fran", "till"):
@@ -1440,6 +1443,10 @@ def register_ui_routes(app):
         valda_nu = {(k, str(p.get(k))) for k in FILTER if p.get(k) and k != "tagg"} | {("tagg", str(t)) for t in p["tagg"]}
         snabb = [(namn, url, set(parse_qsl(urlsplit(url).query)) == valda_nu) for namn, url in snabb]
         snabb_aktiv = any(a for _, _, a in snabb)
+        verksamhet_val = [
+            (kod, namn, lank(verksamhet="" if p["verksamhet"] == kod else kod, sida=""), p["verksamhet"] == kod)
+            for kod, namn in (("forskola", "Förskola"), ("fritidshem", "Fritidshem"), ("grundskola", "Grundskola"))
+        ]
 
         def arende_url(**andra):
             par = {"visa": "arenden", "q": p["q"], "status": a_status, "typ": a_typ, "process": a_process, "beslut": a_beslut,
@@ -1465,7 +1472,8 @@ def register_ui_routes(app):
             "kan_massa": kan_massa, "massa_arenden": massa_arenden,
             "arenden": arenden, "tagg_grupper": grupper, "valda_taggar": {int(t) for t in p["tagg"]},
             "processer": [{"kod": k, "namn": v["namn"]} for k, v in IHP.items()], "lagrum": LAGRUM,
-            "koder": KODER, "sortlank": sortlank, "lank": lank, "snabb": snabb, "snabb_aktiv": snabb_aktiv, "filter_aktiva": filter_aktiva,
+            "koder": KODER, "sortlank": sortlank, "lank": lank, "snabb": snabb, "snabb_aktiv": snabb_aktiv,
+            "verksamhet_val": verksamhet_val, "filter_aktiva": filter_aktiva,
             "csv": "/sok.csv?" + urlencode([(k, v) for k, v in bas]),
             "utdrag": "/diarieutdrag.csv?" + urlencode([(k, v) for k, v in bas]),
             "kanaler": ["INTAKE", "MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK", "EGEN", "PERSONALPORTAL", "DIGITAL", "USB"],
@@ -2312,6 +2320,9 @@ def register_ui_routes(app):
             ar_koder = [r[0] for r in conn.execute(
                 f"SELECT DISTINCT substr(oppnad_at, 1, 4) FROM arende WHERE typ IN ({','.join('?' * len(ELEVARENDE_TYPER))}) "
                 "AND oppnad_at IS NOT NULL AND substr(oppnad_at, 1, 4) <> '' ORDER BY 1 DESC", ELEVARENDE_TYPER)]
+            personal_lista = [dict(r) for r in conn.execute(
+                "SELECT id, namn, titel FROM person WHERE typ = 'PERSONAL' AND aktiv = 1 ORDER BY namn"
+            )]
             html = render_template("eht_sok.html", {
                 "active": "eht-sok", "user": user, **u_, "sokt": sokt,
                 "arenden": arenden[:grans], "fler": len(arenden) > grans, "grans": grans,
@@ -2320,6 +2331,7 @@ def register_ui_routes(app):
                 "namn": {r[0]: r[1] for r in conn.execute("SELECT id, namn FROM anvandare")},
                 "ar_koder": ar_koder, "ansvariga": _eht_ansvariga(conn), "senast": senast(conn),
                 "har_register": conn.execute("SELECT 1 FROM person LIMIT 1").fetchone() is not None,
+                "personal_lista": personal_lista,
             })
             return Response(html, media_type="text/html")
         finally:
@@ -2404,10 +2416,12 @@ def register_ui_routes(app):
                     and f["namn"] in anm and anm[f["namn"]] not in ("", [], None)
                     and not (f["namn"] == "vad" and anm["vad"] == anm["original"])]
                 anm_rader = [r for r in anm_rader if r[1]]
+            from .skolregister import ar_forskola_arende
             e = request.query_params.get("eget", "")
             eget = next((h for h in handelse if e.isdigit() and h["id"] == int(e)), None)
             html = render_template("eht_arende.html", {
                 "active": "eht", "user": user, "arende": a, "typ_text": ARENDE_TYPER.get(a["typ"], a["typ"]),
+                "ar_forskola": ar_forskola_arende(conn, id),
                 "oppet": a["status"] == "OPPEN", "deltagare": deltagar_lista(conn, id), "uppgifter": uppgifter,
                 "oppna": sum(1 for u in uppgifter if not u["klar_at"]), "handlingar": handlingar,
                 "deltagar_roller": DELTAGAR_ROLLER, "ansvariga": _eht_ansvariga(conn), "namn": namn,
@@ -4077,11 +4091,26 @@ def register_ui_routes(app):
                 ).fetchone()
                 if af and af["status"] != "AVSLUTAD":
                     arende_forslag = dict(af)
+            # Sammanhangstips om OSL 23:1 (förskola) / OSL 23:3 (fritidshem) på handlingssidan (P4-EXT-04).
+            from .skolregister import verksamhet_for_arende
+            tag_slugs = {t["slug"] for t in tags if t["slug"]}
+            ar_verk = verksamhet_for_arende(conn, arende["id"]) if arende else None
+            soktext = f"{handling.get('beskrivning') or ''} {(arende or {}).get('rubrik') or ''}".lower()
+            har_forskola_ord = bool(re.search(r"f[öo]rskol(?!eklass)", soktext))
+            har_fritids_ord = "fritids" in soktext
+            if "forskola" in tag_slugs or ar_verk == "FORSKOLA" or har_forskola_ord:
+                sekretess_verksamhet_tips = ("Förskola: OSL 23:1 har omvänt skaderekvisit (sekretess som huvudregel "
+                                             "för barns och familjers personliga förhållanden).")
+            elif "fritidshem" in tag_slugs or ar_verk == "FRITIDSHEM" or har_fritids_ord:
+                sekretess_verksamhet_tips = "Fritidshem: använd OSL 23:3 (inte 23:1 eller 23:2)."
+            else:
+                sekretess_verksamhet_tips = None
             html = render_template("handling.html", {
                 "active": aktiv,
                 "user": user,
                 "handling": handling,
                 "arende_forslag": arende_forslag,
+                "sekretess_verksamhet_tips": sekretess_verksamhet_tips,
                 # Vem som lämnade in filen på /lamna-in och vad hen skrev (L5), bara för registratorn och rektorn.
                 "inlamning": _inlamning.for_handling(conn, handling["id"]) if user["roll"] in ("ADMIN", "BESLUTSFATTARE") else None,
                 # "Lägg i ett ärende" (UX-svepet 2026-11-13): de öppna ärendena att välja bland, nyast först.
@@ -4779,6 +4808,21 @@ def register_ui_routes(app):
             # Vårdnadshavarna från InfoMentor (import av en fil).
             from . import infomentor as _infomentor
             infomentor_senast = _infomentor.senast(conn)
+            # Filimport och manuella rader i skolregistret (P3-EXT-05 + P4-EXT-02).
+            from . import skolregister_import as _si
+            skolregister_import_senast = _si.senast(conn)
+            skolregister_personal = [dict(r) for r in conn.execute(
+                "SELECT id, namn, titel FROM person WHERE typ = 'PERSONAL' AND aktiv = 1 ORDER BY namn"
+            )]
+            skolregister_icke_google = [dict(r) for r in conn.execute(
+                "SELECT id, typ, kalla, namn, klass, titel, enhet, epost, aktiv FROM person "
+                "WHERE kalla IN ('IMPORT', 'MANUELL') AND typ IN ('ELEV', 'PERSONAL') "
+                "ORDER BY aktiv DESC, typ, klass, namn LIMIT 200"
+            )]
+            skolregister_antal = {
+                "elever": conn.execute("SELECT COUNT(*) FROM person WHERE typ = 'ELEV' AND aktiv = 1").fetchone()[0],
+                "personal": conn.execute("SELECT COUNT(*) FROM person WHERE typ = 'PERSONAL' AND aktiv = 1").fetchone()[0],
+            }
         finally:
             conn.close()
         
@@ -4856,6 +4900,10 @@ def register_ui_routes(app):
             "skolregister": skolregister_varde, "skolregister_nyckel_sparat": skolregister_nyckel_sparat,
             "skolregister_senast": skolregister_senast,
             "infomentor_senast": infomentor_senast,
+            "skolregister_import_senast": skolregister_import_senast,
+            "skolregister_personal": skolregister_personal,
+            "skolregister_icke_google": skolregister_icke_google,
+            "skolregister_antal": skolregister_antal,
         })
         return Response(html, media_type="text/html")
 

@@ -89,13 +89,27 @@ def serie(rader, skala, fran, till):
     return [(lbl, tall.get(lbl, 0)) for lbl in labels]
 
 
-def handlingar_per_period(conn, fran, till, skala):
+def _verk_sql(verksamhet, alias="handling"):
+    """SQL-villkor och parametrar för valfritt verksamhetsurval (via verksamhetstaggar)."""
+    from .soklista import VERKSAMHET_TAGGAR
+    if not verksamhet or verksamhet not in VERKSAMHET_TAGGAR:
+        return "", ()
+    slugs = VERKSAMHET_TAGGAR[verksamhet]
+    return (
+        f" AND EXISTS (SELECT 1 FROM handling_tagg ht_v JOIN tagg tg_v ON tg_v.id = ht_v.tagg_id "
+        f"WHERE ht_v.handling_id = {alias}.id AND tg_v.slug IN ({','.join('?' * len(slugs))}))",
+        tuple(slugs),
+    )
+
+
+def handlingar_per_period(conn, fran, till, skala, verksamhet=None):
     """Mått 1: Handlingar per period (inkomna vs upprättade)."""
+    vsql, vpar = _verk_sql(verksamhet, "handling")
     r = conn.execute(
         "SELECT riktning, COALESCE(inkom_at, upprattad_at) AS datum FROM handling "
-        "WHERE gallrad_at IS NULL AND COALESCE(inkom_at, upprattad_at) >= ? AND COALESCE(inkom_at, upprattad_at) <= ? "
+        f"WHERE gallrad_at IS NULL AND COALESCE(inkom_at, upprattad_at) >= ? AND COALESCE(inkom_at, upprattad_at) <= ?{vsql} "
         "ORDER BY datum",
-        (fran, dagens_slut(till)))
+        (fran, dagens_slut(till), *vpar))
     rader = [dict(row) for row in r.fetchall()]
     ink = [(row["datum"], 1) for row in rader if row["riktning"] == "INKOMMEN"]
     upp = [(row["datum"], 1) for row in rader if row["riktning"] == "UPPRATTAD"]
@@ -111,13 +125,14 @@ def handlingar_per_period(conn, fran, till, skala):
     }
 
 
-def handlingar_per_process(conn, fran, till):
+def handlingar_per_process(conn, fran, till, verksamhet=None):
     """Mått 2: Handlingar per process, top 8 + Övrigt."""
+    vsql, vpar = _verk_sql(verksamhet, "handling")
     r = conn.execute(
         "SELECT process_kod, COUNT(*) AS antal FROM handling "
-        "WHERE gallrad_at IS NULL AND COALESCE(inkom_at, upprattad_at) >= ? AND COALESCE(inkom_at, upprattad_at) <= ? "
+        f"WHERE gallrad_at IS NULL AND COALESCE(inkom_at, upprattad_at) >= ? AND COALESCE(inkom_at, upprattad_at) <= ?{vsql} "
         "GROUP BY process_kod ORDER BY antal DESC",
-        (fran, dagens_slut(till)))
+        (fran, dagens_slut(till), *vpar))
     rows = [dict(row) for row in r.fetchall()]
     top = rows[:8]
     ovrigt = sum(row["antal"] for row in rows[8:])
@@ -127,13 +142,14 @@ def handlingar_per_process(conn, fran, till):
     return {"delar": delar}
 
 
-def kanal_fordelning(conn, fran, till):
+def kanal_fordelning(conn, fran, till, verksamhet=None):
     """Mått 3: Kanal-fördelning."""
+    vsql, vpar = _verk_sql(verksamhet, "handling")
     r = conn.execute(
         "SELECT kanal, COUNT(*) AS antal FROM handling "
-        "WHERE gallrad_at IS NULL AND COALESCE(inkom_at, upprattad_at) >= ? AND COALESCE(inkom_at, upprattad_at) <= ? "
+        f"WHERE gallrad_at IS NULL AND COALESCE(inkom_at, upprattad_at) >= ? AND COALESCE(inkom_at, upprattad_at) <= ?{vsql} "
         "GROUP BY kanal ORDER BY antal DESC",
-        (fran, dagens_slut(till)))
+        (fran, dagens_slut(till), *vpar))
     rows = [dict(row) for row in r.fetchall()]
     return {"delar": [(row["kanal"] or "Ej kanal", row["antal"]) for row in rows]}
 
@@ -218,14 +234,15 @@ def utfall_fordelning(conn, fran, till):
     return {"delar": delar}
 
 
-def sekretess_andel(conn, fran, till):
+def sekretess_andel(conn, fran, till, verksamhet=None):
     """Mått 8: Andel handlingar med sekretessmarkering."""
+    vsql, vpar = _verk_sql(verksamhet, "handling")
     r = conn.execute(
         "SELECT COUNT(*) AS total, "
         "SUM(CASE WHEN COALESCE(sekretess_lagrum, '[]') != '[]' THEN 1 ELSE 0 END) AS med "
         "FROM handling WHERE gallrad_at IS NULL "
-        "AND COALESCE(inkom_at, upprattad_at) >= ? AND COALESCE(inkom_at, upprattad_at) <= ?",
-        (fran, dagens_slut(till)))
+        f"AND COALESCE(inkom_at, upprattad_at) >= ? AND COALESCE(inkom_at, upprattad_at) <= ?{vsql}",
+        (fran, dagens_slut(till), *vpar))
     row = r.fetchone()
     total = row[0] or 0
     med = row[1] or 0
@@ -235,9 +252,9 @@ def sekretess_andel(conn, fran, till):
         "SELECT j.value AS lagrum, COUNT(*) AS antal FROM handling "
         "JOIN json_each(COALESCE(sekretess_lagrum, '[]')) j ON 1=1 "
         "WHERE gallrad_at IS NULL AND COALESCE(sekretess_lagrum, '[]') != '[]' "
-        "AND COALESCE(inkom_at, upprattad_at) >= ? AND COALESCE(inkom_at, upprattad_at) <= ? "
+        f"AND COALESCE(inkom_at, upprattad_at) >= ? AND COALESCE(inkom_at, upprattad_at) <= ?{vsql} "
         "GROUP BY j.value ORDER BY antal DESC LIMIT 5",
-        (fran, dagens_slut(till)))
+        (fran, dagens_slut(till), *vpar))
     top = [(row["lagrum"], row["antal"]) for row in r2.fetchall()]
     return {"pct": pct, "total": total, "med": med, "top_lagrum": top}
 
@@ -265,13 +282,14 @@ def arenden_status(conn):
     return {"status": status, "aldre": buckets}
 
 
-def granskningstid(conn, fran, till):
+def granskningstid(conn, fran, till, verksamhet=None):
     """Mått 10: Tid från intag till granskad (median)."""
+    vsql, vpar = _verk_sql(verksamhet, "handling")
     r = conn.execute(
         "SELECT julianday(granskad_at) - julianday(COALESCE(inkom_at, upprattad_at)) AS dagar "
         "FROM handling WHERE granskad_at IS NOT NULL "
-        "AND COALESCE(inkom_at, upprattad_at) >= ? AND COALESCE(inkom_at, upprattad_at) <= ?",
-        (fran, dagens_slut(till)))
+        f"AND COALESCE(inkom_at, upprattad_at) >= ? AND COALESCE(inkom_at, upprattad_at) <= ?{vsql}",
+        (fran, dagens_slut(till), *vpar))
     dagar = [row[0] for row in r.fetchall() if row[0] is not None]
     if not dagar:
         return {"median": 0}
@@ -281,27 +299,29 @@ def granskningstid(conn, fran, till):
     return {"median": round(median)}
 
 
-def gallring_per_period(conn, fran, till, skala):
+def gallring_per_period(conn, fran, till, skala, verksamhet=None):
     """Mått 12: Gallrade handlingar per period."""
+    vsql, vpar = _verk_sql(verksamhet, "handling")
     r = conn.execute(
-        "SELECT gallrad_at FROM handling WHERE gallrad_at >= ? AND gallrad_at <= ?",
-        (fran, dagens_slut(till)))
+        f"SELECT gallrad_at FROM handling WHERE gallrad_at >= ? AND gallrad_at <= ?{vsql}",
+        (fran, dagens_slut(till), *vpar))
     rader = [(row[0], 1) for row in r.fetchall()]
     serie_data = serie(rader, skala, fran, till)
     return {"labels": [lbl for lbl, _ in serie_data], "values": [v for _, v in serie_data]}
 
 
-def krankande_per_period(conn, fran, till, skala):
+def krankande_per_period(conn, fran, till, skala, verksamhet=None):
     """Mått 13: Kränkande behandling-anmälningar per period."""
     # Process 3.3 or tag
     # En handling räknas en gång, också med flera taggar (förut räknades den en gång per tagg, 2026-10-25).
+    vsql, vpar = _verk_sql(verksamhet, "h")
     r = conn.execute(
         "SELECT COALESCE(h.inkom_at, h.upprattad_at) AS datum FROM handling h "
         "WHERE (h.process_kod = '3.3' OR EXISTS (SELECT 1 FROM handling_tagg ht JOIN tagg t ON t.id = ht.tagg_id "
         "WHERE ht.handling_id = h.id AND t.slug IN ('krankande-behandling', 'larm-kranking'))) "
         "AND gallrad_at IS NULL "
-        "AND COALESCE(h.inkom_at, h.upprattad_at) >= ? AND COALESCE(h.inkom_at, h.upprattad_at) <= ?",
-        (fran, dagens_slut(till)))
+        f"AND COALESCE(h.inkom_at, h.upprattad_at) >= ? AND COALESCE(h.inkom_at, h.upprattad_at) <= ?{vsql}",
+        (fran, dagens_slut(till), *vpar))
     rader = [(row[0], 1) for row in r.fetchall()]
     serie_data = serie(rader, skala, fran, till)
     return {"labels": [lbl for lbl, _ in serie_data], "values": [v for _, v in serie_data]}

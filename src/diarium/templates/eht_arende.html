@@ -26,6 +26,9 @@
     <div class="fakta-ruta"><dt>Ansvarig</dt><dd><span class="fakta-varde">{{ namn.get(arende.tilldelad_id) if arende.tilldelad_id else "Ingen än" }}</span></dd></div>
     {% if arende.tidsmal_at %}<div class="fakta-ruta"><dt>Klart senast</dt><dd><span class="fakta-varde">{{ (arende.tidsmal_at | datum).split(" ")[0] }}</span></dd></div>{% endif %}
 </dl>
+{% if arende.typ == "FRANVARO" and ar_forskola %}
+<p class="notis varning" id="forskola-franvaro-varning" role="note"><strong>Skolplikt och 7 kap. 19 a § skollagen gäller inte i förskolan.</strong> Om frånvaron skapar oro för barnet, arbeta i ett ärende om barnets stöd och hälsa (8 kap. 9 §) eller gör en orosanmälan till socialtjänsten.</p>
+{% endif %}
 {% if user.roll == "BESLUTSFATTARE" %}<p><a href="/arenden/{{ arende.id }}">Visa ärendet i diariet</a></p>{% endif %}
 
 {# Anmälan till huvudmannen (användaren 2026-10-24 kväll): rektorn läser ärendet och skickar anmälan med ett klick.
