@@ -2925,6 +2925,23 @@ async def konto_notiser(request: Request):
     return Response(f"Sparat kl. {datetime.now().strftime('%H.%M')}.", media_type="text/plain")
 
 
+@app.post("/api/konto/dag1")
+async def konto_dag1(request: Request):
+    """Dölj eller visa checklistan 'Dag 1 — Kom igång' på Idag per användare (P4-EXT-01)."""
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    dold = 1 if str(form.get("dold", "1")).strip() in ("1", "true", "pa") else 0
+    conn = get_db()
+    try:
+        with conn:
+            conn.execute("UPDATE anvandare SET dag1_dold = ? WHERE id = ?", (dold, user["id"]))
+            logg(conn, "ANVANDARE", "UPDATE", "anvandare", user["id"],
+                 kanal="konto/dag1", aktor_id=str(user["id"]), efter=json.dumps({"dag1_dold": dold}))
+    finally:
+        conn.close()
+    return JSONResponse({"dag1_dold": bool(dold)}, headers={"HX-Refresh": "true"})
+
+
 @app.post("/api/konto/rorelse")
 async def konto_rorelse(request: Request):
     """Ska temabilden röra sig på alla sidor? PA, AV eller "" (som temat säger: bara Enhörning).

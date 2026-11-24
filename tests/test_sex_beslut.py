@@ -351,8 +351,9 @@ def test_s5e_systemadmin_ser_systemets_punkter_inte_registratorns(env, monkeypat
     assert "/installningar#epost" in lankar and "/sakerhetskopia" in lankar, lankar
     assert "/installningar#anvandare-sektion" in lankar and "/installningar#grupp-ai" in lankar, lankar
     assert "1 konto är inte aktiverat" in txt and "AI-stödet har inte hört av sig" in txt, txt
-    # Registratorns steg och punkter står inte här.
-    assert not ag.select(".fasflode") and "Granska" not in txt and "Begäran" not in txt, txt
+    # Ändrat medvetet (P2-IMP-03): i en liten skola har systemadmin ofta dubbelroll som registrator och ser därför
+    # både Systemet (#fas-system) och arbetets fyra steg (1-2-3-4) på Idag.
+    assert ag.select(".fasflode")
     # Registratorn ser inte systemets punkter.
     logga_in(client, "ADMIN")
     ag = BeautifulSoup(client.get("/").text, "html.parser").find(id="att-gora")

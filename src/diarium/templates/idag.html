@@ -5,23 +5,46 @@
 {% block title %}Idag - Autodiarium{% endblock %}
 {% block heading %}Idag{% endblock %}
 {% block content %}
+{% if dag1 and not dag1.dold %}
+{# P4-EXT-01: 5-stegs 'Dag 1 — Kom igång'-checklista för ADMIN/SYSADMIN härledd ur verkligt läge. #}
+<section class="kort dag1-kort" id="dag1-checklista" aria-labelledby="dag1-rubrik">
+<div class="rubrik-rad">
+    <h2 id="dag1-rubrik"><span class="del-ikon">{{ ikon("lista_bock") }}</span>Dag 1 – Kom igång</h2>
+    <span class="badge{% if dag1.alla_klara %} badge-ok{% endif %}">{{ dag1.klara }} av {{ dag1.totalt }} klara</span>
+</div>
+<p class="ledtext">{% if dag1.alla_klara %}Alla grundsteg för skolan är klara. Du kan dölja checklistan nedan.{% else %}Fem grundsteg för att göra diariet klart inför 2027. Varje steg bockas av automatiskt när det är klart.{% endif %}</p>
+<ol class="dag1-lista">
+{% for s in dag1.steg %}
+    <li class="dag1-steg{% if s.klar %} klar{% endif %}">
+        <span class="badge {{ 'badge-ok' if s.klar else 'badge-varning' }}">{{ "Klart" if s.klar else "Kvar" }}</span>
+        <span class="dag1-steg-text"><a href="{{ s.lank }}"><strong>{{ s.titel }}</strong></a> <small>{{ s.text }}</small></span>
+    </li>
+{% endfor %}
+</ol>
+<form hx-post="/api/konto/dag1" hx-disabled-elt="button" class="dag1-dolj">
+    <input type="hidden" name="dold" value="1">
+    <button type="submit" class="sekundar liten">Dölj checklistan</button>
+</form>
+</section>
+{% endif %}
 <section class="kort" id="att-gora" aria-labelledby="att-gora-rubrik">
 <h2 id="att-gora-rubrik"><span class="del-ikon">{{ ikon("inkorg") }}</span>Väntar på dig</h2>
 <p class="ledtext">Det som du ska göra, efter din roll och det som är tilldelat dig. Det som är mest bråttom står först. Allt annat som pågår på skolan står längre ned.</p>
 {% if user.sysadmin %}
-{# Systemadministratören: systemets punkter, inte registratorns lista (S5e, docs/plan/2026-11-13_sex_beslut.md). #}
+{# Dual-hat systemadmin (P2-IMP-03): visar både Systemet och arbetets fyra steg (1-2-3-4) för skolor där systemadmin också är registrator. #}
+{% set sys_punkter = att_gora | selectattr("fas", "equalto", "system") | list %}
 <div class="att-gora-fas fas-yta att-gora-system" id="fas-system">
     <h3>Systemet</h3>
-    {% if att_gora %}
+    {% if sys_punkter %}
     <ul class="att-gora">
-    {% for p in att_gora %}<li><a href="{{ p.url }}">{{ p.text }}</a></li>{% endfor %}
+    {% for p in sys_punkter %}<li><a href="{{ p.url }}">{{ p.text }}</a></li>{% endfor %}
     </ul>
     {% else %}<p class="tom-text">Systemet är i ordning: e-posten, säkerhetskopian, kontona och AI-stödet.</p>{% endif %}
 </div>
-{% else %}
+{% endif %}
 {% set FASLISTA = [("in", "Ta emot"), ("samla", "Samla handlingar"), ("prova", "Pröva och besluta"), ("skicka", "Skicka")] %}
-{# Överblick först (2026-10-11): arbetets fyra steg, utan antal (stora siffror tog fokus från 1-2-3-4, användaren 2026-10-11), i samma färger som på Begäran och Beslut.
-   Under: bara de steg där något väntar. Ett klick på ett steg leder till dess lista. #}
+{# Överblick först (2026-10-11): arbetets fyra steg i samma färger som på Begäran och Beslut.
+   P4-IMP-03: tomma steg fälls ihop till en kompakt rad så att sidan blir lugnare, särskilt på mobil. #}
 <ol class="fasflode" aria-label="Arbetets steg och hur mycket som väntar">
 {% for k, namn in FASLISTA %}{% set n = att_gora | selectattr("fas", "equalto", k) | list | length %}
     <li class="fas-{{ k }}{% if n %} har{% endif %}">{% if n %}<a href="#fas-{{ k }}">{% else %}<span>{% endif %}
@@ -31,19 +54,22 @@
     {% if n %}</a>{% else %}</span>{% endif %}</li>
 {% endfor %}
 </ol>
-{# Alla fyra stegen syns. Steg utan något att göra är tonade och hopkrympta, så de inte tar fokus (användaren 2026-10-11). #}
 {% for k, namn in FASLISTA %}
 {% set punkter = att_gora | selectattr("fas", "equalto", k) | list %}
-<div class="att-gora-fas fas-yta fas-{{ k }}{% if not punkter %} tom{% endif %}" id="fas-{{ k }}">
-    <h3><span class="fas-nr" aria-hidden="true">{{ loop.index }}</span> <span class="fas fas-{{ k }}">{{ namn }}</span>{% if not punkter %} <span class="tom-text">Inget just nu</span>{% endif %}</h3>
-    {% if punkter %}
+{% if punkter %}
+<div class="att-gora-fas fas-yta fas-{{ k }}" id="fas-{{ k }}">
+    <h3><span class="fas-nr" aria-hidden="true">{{ loop.index }}</span> <span class="fas fas-{{ k }}">{{ namn }}</span></h3>
     <ul class="att-gora">
     {% for p in punkter %}
         <li><a href="{{ p.url }}">{{ p.text }}</a>{% if p.tid %} <span class="bricka {{ 'fel' if p.tid.startswith('Försenad') else ('varning' if p.tid == 'Senast i dag' else 'ok') }}">{{ p.tid }}</span>{% endif %}</li>
     {% endfor %}
     </ul>
-    {% endif %}
 </div>
+{% else %}
+<div class="att-gora-fas fas-yta fas-{{ k }} tom kompakt-tom" id="fas-{{ k }}">
+    <h3 class="kompakt-tom-rubrik"><span class="fas-nr" aria-hidden="true">{{ loop.index }}</span> <span class="fas fas-{{ k }}">{{ namn }}</span> <span class="tom-text">Inget just nu</span></h3>
+</div>
+{% endif %}
 {% endfor %}
 {# Personal som ber om uppgifter för sitt arbete: inte en TF-begäran, står i en egen tydlig ruta (användaren 2026-11-21). #}
 {{ tjanst_kort(tjanst, "fas-tjanst", "fas-tjanst-rubrik") }}
@@ -60,8 +86,15 @@
 </div>
 {% endif %}
 <p class="knapprad"><small>Varje steg har sin färg, på alla sidor. Läs mer i <a href="/sa-arbetar-vi">Så arbetar vi</a>.</small></p>
-{% endif %}
 </section>
+{% if user.roll in ("ADMIN", "BESLUTSFATTARE") %}
+<nav class="idag-genvag-rad" aria-label="Genvägar">
+    {% if user.roll == "ADMIN" %}<a class="knapp sekundar liten" href="/inlamningar">{{ ikon("inkorg") }}Inlämningar från personal</a>{% endif %}
+    <a class="knapp sekundar liten" href="/tjanst">{{ ikon("personer") }}Uppgifter för arbetet</a>
+    <a class="knapp sekundar liten" href="/kalendarium">{{ ikon("kalender") }}Kalendarium</a>
+    {% if user.roll == "ADMIN" %}<a class="knapp sekundar liten" href="/gallring">{{ ikon("arkiv") }}Gallring</a>{% endif %}
+</nav>
+{% endif %}
 {% if huvudman_lista is not none %}
 {# Rektorn (användaren 2026-10-24 kväll, som Att granska): kränkningar att anmäla till huvudmannen. #}
 <section class="kort{% if not huvudman_lista %} tom{% endif %}" id="huvudman-kort" aria-labelledby="huvudman-kort-rubrik">
@@ -222,14 +255,6 @@ Du kan fylla i uppgifterna själv genom att öppna handlingen.</p>
     </tbody>
 </table>
 </section>
-{% endif %}
-
-{% if user.roll in ("ADMIN", "BESLUTSFATTARE") %}
-<nav class="planering-mer" aria-label="Genvägar">
-    <a href="/kalendarium">Kalendarium</a> ·
-    {% if user.roll == "ADMIN" %}<a href="/gallring">Gallring</a> · <a href="/inlamningar">Inlämningar från personal</a> · {% endif %}
-    <a href="/tjanst">Uppgifter för arbetet</a>
-</nav>
 {% endif %}
 
 {% endblock %}

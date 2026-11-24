@@ -95,10 +95,10 @@ def att_gora(conn, user, now=None):
     roll, uid = user["roll"], user["id"]
     if roll in ("REVISOR", "HUVUDMAN"):  # huvudmannen ser bara /huvudman (2026-10-24 kväll)
         return []
-    if user.get("sysadmin"):
-        # Systemadministratören har egna punkter, inte registratorns lista (S5e, docs/plan/2026-11-13_sex_beslut.md).
-        return [{"id": i, "fas": "system", "fas_namn": FAS_NAMN["system"], "text": t, "url": u, "tid": ""}
-                for t, u, i in system_punkter(conn, now)]
+    # Dual-hat systemadmin (P2-IMP-03): i en liten skola har systemadministratören ofta även registratorsrollen och
+    # ser både Systemet (#fas-system) och arbetets fyra steg (1-2-3-4) på Idag.
+    system_ut = ([{"id": i, "fas": "system", "fas_namn": FAS_NAMN["system"], "text": t, "url": u, "tid": ""}
+                  for t, u, i in system_punkter(conn, now)] if user.get("sysadmin") else [])
     far = conn.execute("SELECT far_besluta FROM anvandare WHERE id = ?", (uid,)).fetchone()
     beslutar = kan_besluta(roll, far[0] if far else 0)
     namn = {str(r[0]): r[1] for r in conn.execute("SELECT id, namn FROM anvandare")}
@@ -328,7 +328,7 @@ def att_gora(conn, user, now=None):
     # Arbetets ordning: Ta emot, Samla, Pröva, Skicka. Inom varje fas kommer det försenade först.
     ordning = list(FAS_NAMN)
     ut.sort(key=lambda x: (ordning.index(x[0]), x[4]))
-    return [{"id": i, "fas": f, "fas_namn": FAS_NAMN[f], "text": t, "url": u, "tid": tid} for f, t, u, tid, _, i in ut]
+    return system_ut + [{"id": i, "fas": f, "fas_namn": FAS_NAMN[f], "text": t, "url": u, "tid": tid} for f, t, u, tid, _, i in ut]
 
 # Guidens text för varje sida. (mönster, fas, text). Texten beskriver sidan och nästa steg, med knapparnas namn.
 _SIDOR = [
@@ -775,6 +775,7 @@ KLART_API = [
     ("POST", r"/api/sakerhetskopia/godkannande/\d+/avsla", "Klart. Förslaget är avslaget. Inget ändrades."),
     ("POST", r"/api/installningar/ovningslage$", "Klart. Inställningen för övningsläge är sparad."),
     ("POST", r"/api/installningar/ovningslage/nollstall$", "Klart. All övningsdata är nollställd inför skarpt bruk."),
+    ("POST", r"/api/konto/dag1$", "Klart. Inställningen för kom-igång-checklistan är sparad."),
 ]
 
 

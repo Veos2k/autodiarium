@@ -12,6 +12,10 @@
     {"n": rader | length, "text": "Personer i ärendena", "href": lista, "amne": "amne-ingen"},
     {"n": rader | selectattr("oppet") | list | length, "text": "Har ett ärende som pågår", "href": lista, "amne": "amne-uppfoljning"},
     {"n": rader | selectattr("antal", "gt", 1) | list | length, "text": "Finns i fler än ett ärende", "href": lista, "amne": "amne-blandat"}]) }}
+<nav class="flikar" aria-label="Sök och personer">
+    <a href="/huvudman/sok">{{ ikon("sok") }} Sök</a>
+    <a href="/huvudman/personer" aria-current="page">{{ ikon("personer") }} Personer (alias)</a>
+</nav>
 {# Huvudmannen känner igen samma person i flera ärenden, utan att se vem det är (användaren 2026-11-12). #}
 <section class="kort styr-del" aria-labelledby="personer-rubrik">
 <h2 id="personer-rubrik"><span class="del-ikon">{{ ikon("personer") }}</span>Personer i ärendena</h2>

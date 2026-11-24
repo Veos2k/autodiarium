@@ -10,6 +10,10 @@
    samma tvättade text och alias. Inga handlingar och inga namn. #}
 {% set styrelsen = user.roll == "HUVUDMAN" %}
 {% call styr_topp("Sök", "Allt som styrelsen ser: anmälningar, larm, klagomål, elevärenden och incidenter. Utan namn.", "sok", tal) %}
+<nav class="flikar" aria-label="Sök och personer">
+    <a href="/huvudman/sok" aria-current="page">{{ ikon("sok") }} Sök</a>
+    <a href="/huvudman/personer">{{ ikon("personer") }} Personer (alias)</a>
+</nav>
 <form method="get" action="/huvudman/sok" class="sok-form styr-sok" role="search" aria-label="Sök bland styrelsens ärenden">
     <div class="form-row"><label for="sok-q">Sök</label>
         <input type="search" id="sok-q" name="q" value="{{ q }}" maxlength="100" autocomplete="off" placeholder="Ärendenummer, alias eller ord" aria-describedby="sok-q-tips">
