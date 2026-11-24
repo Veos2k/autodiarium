@@ -1,6 +1,7 @@
 # Så behandlar vi personuppgifter i diariet
 
 > **Kort på lätt svenska**
+>
 > - Vi sparar bara de personuppgifter som lagen kräver att vi har i diariet och i ärenden.
 > - Vårt lokala AI-stöd körs bara på våra egna servrar och fattar aldrig egna beslut.
 > - Bara behörig personal får läsa känsliga uppgifter, och varje utlämnande prövas av en människa.

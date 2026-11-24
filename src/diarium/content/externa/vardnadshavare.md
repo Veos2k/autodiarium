@@ -1,6 +1,7 @@
 # Information till vårdnadshavare
 
 > **Kort på lätt svenska**
+>
 > - Känsliga uppgifter om ditt barn, elevhälsan och förskolan är skyddade av sekretess.
 > - En utsedd beslutsfattare granskar alltid handlingar innan något lämnas ut, och stryker över hemliga uppgifter.
 > - Skriv gärna en enkel ämnesrad utan barnets namn när du mejlar skolan eller förskolan.

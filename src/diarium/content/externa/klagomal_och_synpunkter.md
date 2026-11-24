@@ -1,6 +1,7 @@
 # Lämna klagomål eller synpunkter
 
 > **Kort på lätt svenska**
+>
 > - Är något fel i förskolan, skolan eller fritidshemmet vill vi veta det så att vi kan rätta till det.
 > - Börja gärna med att prata med personalen eller rektorn på enheten.
 > - Om problemet finns kvar kan du [lämna ditt klagomål här på webben](/klagomal/lamna), skicka mejl, skriva brev eller ringa.

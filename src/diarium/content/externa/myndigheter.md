@@ -1,6 +1,7 @@
 # Information till myndigheter och andra organisationer
 
 > **Kort på lätt svenska**
+>
 > - Skicka handlingar till vår registrator via e-post eller post, inte till enskilda anställda.
 > - Ni kan [begära ut handlingar i vårt webbformulär](/oppet/begar) och ange ert diarienummer samt eventuellt lagstöd.
 > - Ange alltid sista svarsdag och ert ärendenummer vid tillsyn, delgivning eller föreläggande.

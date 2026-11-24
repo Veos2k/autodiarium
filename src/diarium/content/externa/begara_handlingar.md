@@ -1,6 +1,7 @@
 # Så begär du att få ta del av handlingar
 
 > **Kort på lätt svenska**
+>
 > - Alla får be att läsa våra allmänna handlingar från den 1 januari 2027.
 > - Du behöver inte säga vem du är eller varför du vill se pappren.
 > - Att läsa handlingar på plats hos oss är alltid gratis.
