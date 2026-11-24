@@ -7,7 +7,7 @@ Utkast till beskrivning enligt 29 kap. 16 e § skollagen (2027–2028). Från 20
 Styrelsen leder verksamheten. Rektorer leder förskole- och skolenheterna. Den centrala administrationen sköter ekonomi, personal, IT och diarium.
 
 ## Vem kan lämna upplysningar om våra allmänna handlingar
-Registrator: {{kontakt_epost}}, {{kontakt_telefon}}. Postadress: {{postadress}}. Besök: {{besoksadress}}, vardagar {{oppettider}}.
+Registrator: {{kontakt_epost}}, {{kontakt_telefon}}. Postadress: {{postadress}}. Besök: {{besoksadress}}, {{oppettider}}.
 
 ## Vilka allmänna handlingar vi har och hur de är ordnade
 Allmänna handlingar som kommer in eller som vi upprättar registreras i vårt diarium. Varje handling får ett diarienummer, ett datum, avsändare eller mottagare och en kort, neutral beskrivning. Diariet visar om handlingen har kommit in eller upprättats. Handlingar som hör ihop — till exempel elevärenden, klagomål mot utbildningen eller begäranden om allmänna handlingar — samlas i ärenden. Handlingarna är ordnade efter verksamhetens processer i informationshanteringsplanen (se [Skolans styrdokument](/styrdokument)), som också anger hur länge de bevaras:

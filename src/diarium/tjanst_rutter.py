@@ -15,7 +15,8 @@ def personens_sida(conn, s, lage="form", status=200, falt=None, **ctx):
     from .ui import render_template
     html = render_template("tjanst_lamna.html", {
         "active": None, "user": None, "porten": s, "hjalp": pt.hjalp_ctx(conn, s), "lage": lage,
-        "uppdrag": tj.UPPDRAG, "max_text": tj.MAX_TEXT, "dagar": tj.OPPEN_DAGAR, "falt": falt, "v": {}, **ctx})
+        "uppdrag": tj.UPPDRAG, "max_text": tj.MAX_TEXT, "dagar": tj.OPPEN_DAGAR, "ar": tj._nu().year,
+        "falt": falt, "v": {}, **ctx})
     return Response(html, media_type="text/html", status_code=status,
                     headers={**_UTAN_SPAR, **kvitto(None), **({"X-Fel-Falt": falt} if falt else {})})
 

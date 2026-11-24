@@ -15,15 +15,24 @@ def test_hjalp_publik_har_kort_kontakt_och_klagomalsguide(env):
     assert soup.select_one(".hjalp-genvag[href='/styrdokument']") is not None
     assert soup.select_one(".hjalp-genvag[href='/lamna-in']") is not None
     assert soup.select_one(".hjalp-genvag[href='/wiki']") is not None
-    # Ny guide för klagomål och synpunkter samt de befintliga 5 externa guiderna
+    # Ny guide för klagomål och synpunkter samt de fastställda externa guiderna; utkast döljs publikt före beslut (P1-SLIM-01)
     kort_hrefs = {a["href"] for a in soup.select(".hjalp-kort")}
     for namn in ("begara_handlingar", "vardnadshavare", "klagomal_och_synpunkter",
-                 "personuppgifter", "myndigheter", "beskrivning_16e_utkast"):
+                 "personuppgifter", "myndigheter"):
         assert f"/hjalp/externa/{namn}" in kort_hrefs
+    assert "/hjalp/externa/beskrivning_16e_utkast" not in kort_hrefs
+    assert client.get("/hjalp/externa/beskrivning_16e_utkast", follow_redirects=False).status_code == 404
     # Kontaktkortet visar huvudmannens sparade uppgifter och snabbfakta
     kontakt = soup.select_one(".hjalp-kontakt").get_text(" ", strip=True)
     assert "Exempelskolan AB" in kontakt
     assert "Snabbfakta" in kontakt
+    # Hero-knappen går direkt till begärans webbformulär och ingen "Logga in"-knapp ligger bredvid; DSO & vardagar utan skräptext
+    hero_hrefs = {a["href"] for a in soup.select(".hjalp-hero-knappar a")}
+    assert "/oppet/begar" in hero_hrefs and "/inlogg" not in hero_hrefs
+    beg_html = client.get("/hjalp/externa/begara_handlingar").text
+    assert "vardagar vardagar" not in beg_html and "/oppet/begar" in beg_html
+    pu_html = client.get("/hjalp/externa/personuppgifter").text
+    assert "[kontaktperson dso]" not in pu_html and "Dataskyddsombudet" in pu_html
     # Inga interna länkar för oinloggade
     assert "/installningar" not in r.text
     assert "/hjalp/handbok/" not in r.text

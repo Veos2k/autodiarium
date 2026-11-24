@@ -146,8 +146,8 @@ def fragor_om_fil(conn, iid, fraga, elev):
         fraga = "Kan du berätta lite mer om vad filen är, och varför den ska sparas?"
     text = f"Om filen \"{rad['filnamn']}\":" + (f" {fraga}" if fraga else "")
     if elev:
-        text += (" Gäller det något som har hänt en elev, till exempel en kränkning eller oro för en elev? Då är det "
-                 "bättre att anmäla det: välj Något har hänt en elev på Personalingång. Elevhälsan och rektorn får då veta.")
+        text += (" Gäller det något som har hänt ett barn eller en elev, till exempel en kränkning eller oro? Då är det "
+                 "bättre att anmäla det: välj Kränkning eller Oro för barn eller elev på Personalingång. Elevhälsan och rektorn får då veta.")
     oppet = conn.execute("SELECT s.id FROM samtal s JOIN inlamning i ON i.samtal_id = s.id WHERE s.status = 'OPPET' "
                          "AND s.sort = 'FIL' AND i.epost = ? AND i.inlamnad_at IS ? LIMIT 1",
                          (rad["epost"], rad["inlamnad_at"])).fetchone()
@@ -195,8 +195,8 @@ def _system(conn, s):
                       if f["ai_elev"] else "") for f in filer)
     return (grund + "Personen har lämnat in filer till skolans diarium, och du behöver veta mer om dem för att de ska "
             "hamna rätt. Filerna:\n" + fl + "\nSkolan följer den här lathunden för vad som ska sparas:\n\n" + lathund_md() +
-            "\nHjälp personen och svara på frågor om lathunden. Gäller en fil något som har hänt en elev (en kränkning, "
-            "oro för en elev, en elevs hälsa) ska personen anmäla det på Personalingång under Något har hänt en elev; "
+            "\nHjälp personen och svara på frågor om lathunden. Gäller en fil något som har hänt ett barn eller en elev (en kränkning, "
+            "oro för barn eller elev, en elevs hälsa) ska personen anmäla det på Personalingång under Kränkning eller Oro för barn eller elev; "
             "säg det vänligt. Registratorn bestämmer om filen sparas. Sätt klar till true när du vet det du behöver, "
             "eller när personen inte vet mer; tacka då.")
 

@@ -54,9 +54,10 @@ def test_valet_forst_och_anmal_leder_till_elevvagen(env, mejl):
     # Ändrat medvetet (2026-11-20, användaren: Personalingång): Dina begäranden är ett fjärde val, under Hämta uppgifter.
     # Ändrat medvetet (beslut av användaren 2026-11-23): Registrera uppgifter har Kränkning, Olycksfall och Handling;
     # 112-boxen och "Sidan är för skolans..." är borttagna.
-    assert [a["href"] for a in s.select("nav.li-val a")] == ["/lamna-in?val=elev", "/lamna-in?val=olycka",
-                                                            "/lamna-in?val=fil", "/lamna-in?val=tjanst",
-                                                            "/lamna-in?val=mina"]
+    # Ändrat medvetet (P1-IMP-01): fjärde kortet Oro för barn eller elev (/lamna-in?val=oro) tillagt under Registrera uppgifter.
+    assert [a["href"] for a in s.select("nav.li-val a")] == ["/lamna-in?val=elev", "/lamna-in?val=oro",
+                                                            "/lamna-in?val=olycka", "/lamna-in?val=fil",
+                                                            "/lamna-in?val=tjanst", "/lamna-in?val=mina"]
     assert not s.select_one(".anmal-fara") and "112" not in s.get_text() and _utan_ai(s)
     r = client.get("/anmal", follow_redirects=False)
     assert r.status_code == 302 and r.headers["location"] == "/lamna-in?val=elev"

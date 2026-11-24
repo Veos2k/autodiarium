@@ -13,6 +13,7 @@ Här står det som AI-stödet föreslår att inte spara, är osäkert på, eller
 <h3 id="li-titel-{{ i.id }}"><a href="/inlamningar/{{ i.id }}/fil">{{ i.filnamn }}</a> <small>({% if i.storlek < 1000 %}under 1 kB{% else %}{{ (i.storlek / 1000) | round(0) | int }} kB{% endif %})</small></h3>
 <p class="li-fran">Från {{ i.namn or i.epost }} ({{ i.epost }}), {{ i.inlamnad_at | datum }}. {{ riktningar[i.riktning] }}{% if i.kanal %} ({{ kanaler[i.kanal] | default(i.kanal) | lower }}{% if i.datum %}, {{ i.datum }}{% endif %}){% elif i.datum %} ({{ i.datum }}){% endif %}.</p>
 <p class="li-vad"><strong>Personen skrev:</strong> {{ i.vad }}</p>
+{% if i.ej_sokbar %}<p class="notis varning li-ej-sokbar">Filtypen kan inte läsas automatiskt — hämta filen ovan för att granska den.</p>{% endif %}
 {% if i.status == "BEDOMD" %}
 <p class="li-ai"><span class="badge{% if i.ai_forslag == 'OSAKER' %} badge-varning{% endif %}">AI-stödet: {{ forslag[i.ai_forslag] }}</span> {{ i.ai_skal }}</p>
 {% if i.ai_elev %}<p class="notis varning li-elev" id="li-elev-{{ i.id }}"><strong>Filen kan gälla en elev</strong> (en kränkning, oro för en elev eller en elevs hälsa). Den registreras inte av sig själv. Behöver elevhälsan få veta, be personen anmäla det på Personalingång.</p>{% endif %}
@@ -41,6 +42,17 @@ Här står det som AI-stödet föreslår att inte spara, är osäkert på, eller
 {% else %}
 <p class="notis klar" id="li-inget">Inget att bestämma just nu.</p>
 {% endfor %}
+{% if vantar_pa_ai %}
+<details class="kort li-vantar" id="li-vantar-ai">
+<summary>Väntar på AI-bedömning ({{ vantar_pa_ai|length }})</summary>
+<p class="hjalp">Nyinkomna filer som AI-stödet bedömer just nu. Svarar AI-stödet inte inom {{ vanta_min }} minuter flyttas de upp till Att bestämma automatiskt.</p>
+<ul class="li-vantar-lista">
+{% for v_rad in vantar_pa_ai %}
+<li><strong>{{ v_rad.filnamn }}</strong> — från {{ v_rad.namn or v_rad.epost }}, {{ v_rad.inlamnad_at | datum }}{% if v_rad.ej_sokbar %} <span class="badge badge-varning">Kan inte läsas automatiskt</span>{% endif %}</li>
+{% endfor %}
+</ul>
+</details>
+{% endif %}
 </section>
 <section class="kort" id="li-beslutade" aria-labelledby="li-beslutade-rubrik">
 <h2 id="li-beslutade-rubrik">Senaste besluten</h2>

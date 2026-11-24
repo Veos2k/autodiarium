@@ -29,4 +29,4 @@ Du har rätt att få veta vilka personuppgifter vi behandlar om dig (registerutd
 Om du tycker att vi behandlar dina personuppgifter felaktigt kan du lämna klagomål till Integritetsskyddsmyndigheten (IMY), [www.imy.se](https://www.imy.se).
 
 ## Frågor om personuppgifter
-Kontakta oss: {{kontakt_epost}}, {{kontakt_telefon}}, {{postadress}}. Besök: {{besoksadress}}, vardagar {{oppettider}}.
+Kontakta oss: {{kontakt_epost}}, {{kontakt_telefon}}, {{postadress}}. Besök: {{besoksadress}}, {{oppettider}}.

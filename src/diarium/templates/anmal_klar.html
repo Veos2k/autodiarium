@@ -20,7 +20,7 @@
 anmälan igen och skickar den, som den är eller med ändringar.</p>
 <p>Skolan sparar ingenting förrän du har skickat anmälan från länken. Hittar du inte mejlet, titta i skräpposten.</p>
 {% endif %}
-<p><a href="/lamna-in?val={{ 'olycka' if olycka else 'elev' }}">Skrev du fel adress? Börja om</a></p>
+<p><a href="/lamna-in?val={{ 'olycka' if olycka else ('oro' if oro else 'elev') }}">Skrev du fel adress? Börja om</a></p>
 </section>
 {% elif ogiltig %}
 <section class="kort eht-sektion fas-ram fas-in anmal-enkel" aria-labelledby="ogiltig-rubrik">
@@ -34,8 +34,8 @@ anmälan igen och skickar den, som den är eller med ändringar.</p>
 <h2 id="klar-rubrik">Mottagningsbevis</h2>
 {# Beslut av användaren 2026-11-23: tydlig grön bekräftelseruta att anmälan är inskickad, sedan tillbaka till startsidan.
    Användaren 2026-10-26: kvittot har alltid ärendets nummer, alla om anmälan gäller flera elever. #}
-<div class="notis klar" id="anmal-bekraftelse" role="status" data-vidare-till="/lamna-in" data-vidare-sek="5">
-<p><strong>{{ "Olycksfallet är anmält." if olycka else "Anmälan är inskickad." }}</strong>
+<div class="notis klar" id="anmal-bekraftelse" role="status"{% if mejlat %} data-vidare-till="/lamna-in" data-vidare-sek="5"{% endif %}>
+<p><strong>{{ "Olycksfallet är anmält." if olycka else ("Anmälan om oro är inskickad." if oro else "Anmälan är inskickad.") }}</strong>
 {% if nummer|length > 1 %}
 Anmälan gäller {{ nummer|length }} elever, och varje elev har ett eget ärende. Ärendenas nummer:
 <strong id="anmal-nr">{{ nummer[0] }}</strong>{% for n in nummer[1:] %}, <strong class="anmal-nr-fler">{{ n }}</strong>{% endfor %}.
@@ -55,11 +55,11 @@ upprepat får rektorn och elevhälsan veta.</p>
 </div>
 {% if mejlat %}<p id="anmal-kvitto">Ett kvitto med numret är skickat till {{ epost }}.</p>
 {% else %}<p id="anmal-kvitto">Kvittot kunde inte mejlas. Spara numret, och hänvisa till det om du kontaktar {{ "skolan" if olycka else "elevhälsan" }}.</p>{% endif %}
-{% if not olycka %}
+{% if not olycka and not oro %}
 {% if v.uppfoljning %}<p id="anmal-uppf">Du följer upp {{ v.uppfoljning }}. {% if mejlat %}Länken står i kvittot, och du{% else %}Du{% endif %} får en påminnelse med länken dagen innan.</p>
 {% else %}<p id="anmal-uppf">Du skrev att det har upphört. Då behövs ingen uppföljning från dig.</p>{% endif %}
 {% endif %}
-<p class="hjalp vidare-info" data-bara-js hidden>Du skickas tillbaka till Personalingång om <span data-vidare-raknare>5</span> sekunder. <button type="button" class="lankknapp" data-vidare-stopp>Stanna kvar</button></p>
+{% if mejlat %}<p class="hjalp vidare-info" data-bara-js hidden>Du skickas tillbaka till Personalingång om <span data-vidare-raknare>5</span> sekunder. <button type="button" class="lankknapp" data-vidare-stopp>Stanna kvar</button></p>{% endif %}
 <p class="knapprad"><a class="knapp" href="/lamna-in">{{ ikon("tillbaka") }} Tillbaka till Personalingång</a></p>
 </section>
 {% endif %}

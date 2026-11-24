@@ -77,8 +77,10 @@ def test_pdf_ar_en_knapp_och_elevvagen_en_lank(env):
     knapp = lat.select_one('a.knapp.sekundar[download][href="/lamna-in/lathund.pdf"]')
     assert knapp is not None and knapp.select_one("svg") and "PDF" in knapp.get_text()
     rod = lat.select_one("section.lathund-ROD")
-    assert "Något har hänt en elev" in rod.get_text() and "Anmäl till elevhälsan" not in rod.get_text()
+    # Ändrat medvetet (P1-IMP-01): lathunden pekar nu till Kränkning och Oro för barn eller elev i stället för "Något har hänt en elev".
+    assert "Oro för barn eller elev" in rod.get_text() and "Anmäl till elevhälsan" not in rod.get_text()
     assert rod.select_one('a.lathund-elev[href="/lamna-in?val=elev"]')
+    assert rod.select_one('a.lathund-oro[href="/lamna-in?val=oro"]')
     # Är elevvägen avstängd finns ingen länk dit.
     c = sqlite3.connect(db)
     c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('eht_anmalan', 'av')")

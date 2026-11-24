@@ -19,4 +19,4 @@ Under 2027–2028 gäller reglerna i 29 kap. 16 a–16 f §§ skollagen om rätt
 
 Se även [Så begär du att få ta del av handlingar](/hjalp/externa/begara_handlingar) och [Skolans styrdokument](/styrdokument).
 
-Kontakta oss: {{kontakt_epost}}, {{kontakt_telefon}}, {{postadress}}. Besök: {{besoksadress}}, vardagar {{oppettider}}.
+Kontakta oss: {{kontakt_epost}}, {{kontakt_telefon}}, {{postadress}}. Besök: {{besoksadress}}, {{oppettider}}.

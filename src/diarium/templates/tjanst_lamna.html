@@ -15,6 +15,7 @@
 {% for t in mina %}
 <article class="tjanst-mina-rad" id="tjanst-{{ t.id }}" aria-labelledby="tjanst-mina-{{ t.id }}">
 <h3 id="tjanst-mina-{{ t.id }}">{{ t.skapad_at | dag }}: <span class="badge{% if t.status == 'AVSLAGEN' %} badge-varning{% elif t.status in ('NY', 'ELEVHALSAN') %} badge-vantar{% endif %}">{{ t.status_text }}</span></h3>
+{% if t.oppen and t.oppen_till %}<p class="hjalp tjanst-oppen-till">Kan visas till och med {{ t.oppen_till | dag }}.</p>{% endif %}
 <p class="tjanst-vad">{{ t.vad }}</p>
 {% if t.status == "AVSLAGEN" %}<p class="tjanst-skal"><strong>Svar:</strong> {{ t.skal }}</p>{% endif %}
 {% if t.handlingar %}
@@ -44,7 +45,7 @@
     <small class="hjalp" id="tjanst-vad-hjalp">Skriv så lite som möjligt om eleven. Ett ärendenummer räcker ofta.</small>
     <textarea id="tjanst-vad" name="vad" rows="3" maxlength="{{ max_text }}" required aria-describedby="tjanst-vad-hjalp">{{ v.vad or "" }}</textarea>{{ fel_vid("vad") }}</div>
     <div class="form-row"><label for="tjanst-nr">Ärendenummer (frivilligt)</label>
-    <input id="tjanst-nr" name="arende_nr" inputmode="text" placeholder="2027-0003" value="{{ v.arende_nr or '' }}">{{ fel_vid("arende_nr") }}</div>
+    <input id="tjanst-nr" name="arende_nr" inputmode="text" placeholder="{{ ar }}-0003" value="{{ v.arende_nr or '' }}">{{ fel_vid("arende_nr") }}</div>
     <div class="form-row"><label for="tjanst-uppdrag">Ditt uppdrag *</label>
     <select id="tjanst-uppdrag" name="uppdrag" required>
         <option value="">Välj</option>

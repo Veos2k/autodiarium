@@ -98,6 +98,7 @@ def _datum_sql():
 # ärendets sort i stället, och söker inte på rubriken (T15, användaren 2026-11-14). Styrelsen får klagomålets tvättade
 # rubrik; i elevärenden räcker sorten, som i utdraget till kommunen.
 _DOLD_RUBRIK = ("KRANKNING", "ELEVHALSA", "FRANVARO", "KLAGOMAL", "KLAGOMAL_SKOLA")  # ELEVARENDE_TYPER, KLAGOMAL_TYPER
+PUBLIKA_FACETTER = ("amne", "dokumenttyp", "verksamhet", "motpart")
 
 
 def publik_rubrik(typ, rubrik):
@@ -116,8 +117,9 @@ def _filter(conn, publik, process=None, ar=None, taggar=(), q=""):
     if ar:
         sql += f" AND substr({_datum_sql()}, 1, 4) = ?"; par.append(str(ar))
     for t in taggar:
+        fac_filter = f" AND tg.facett IN ({', '.join(repr(f) for f in PUBLIKA_FACETTER)})" if publik else ""
         sql += (" AND EXISTS (SELECT 1 FROM handling_tagg ht JOIN tagg tg ON tg.id = ht.tagg_id "
-                "WHERE ht.handling_id = h.id AND tg.slug = ?)")
+                f"WHERE ht.handling_id = h.id AND tg.slug = ? AND tg.godkand = 1{fac_filter})")
         par.append(t)
     q = " ".join((q or "").split())[:100]
     if q:
@@ -145,19 +147,23 @@ def trad(conn, publik=False, process=None, ar=None, taggar=(), q=""):
     processer = [dict(r) for r in conn.execute(
         "SELECT p.kod, p.namn, COUNT(h.id) AS antal FROM process p JOIN (SELECT h.id, h.process_kod " + bas + sql
         + ") h ON h.process_kod = p.kod GROUP BY p.kod ORDER BY p.kod", par)]
-    ut = {"processer": processer, "ar": [], "arenden": [], "fria": [], "taggar": [], "antal": 0, "senaste": []}
+    ut = {"processer": processer, "ar": [], "arenden": [], "fria": [], "taggar": [], "antal": 0, "senaste": [], "platt": False}
     if process:
         sql, par = _filter(conn, publik, process=process, taggar=taggar, q=q)
         ut["ar"] = [dict(r) for r in conn.execute(
             f"SELECT substr({_datum_sql()}, 1, 4) AS ar, COUNT(*) AS antal " + bas + sql
             + " GROUP BY 1 HAVING ar IS NOT NULL ORDER BY 1 DESC", par)]
+        ut["platt"] = not ar and not q and not taggar and (
+            len(ut["ar"]) <= 1 or sum(x["antal"] for x in ut["ar"]) <= 25
+        )
     sql, par = _filter(conn, publik, process=process, ar=ar, taggar=taggar, q=q)
+    fac_tagg = f" AND tg.facett IN ({', '.join(repr(f) for f in PUBLIKA_FACETTER)})" if publik else ""
     ut["taggar"] = [dict(r) for r in conn.execute(
-        "SELECT tg.slug, tg.namn, COUNT(*) AS antal FROM handling_tagg ht JOIN tagg tg ON tg.id = ht.tagg_id "
-        "WHERE tg.godkand = 1 AND ht.handling_id IN (SELECT h.id " + bas + sql + ") "
+        f"SELECT tg.slug, tg.namn, COUNT(*) AS antal FROM handling_tagg ht JOIN tagg tg ON tg.id = ht.tagg_id "
+        f"WHERE tg.godkand = 1{fac_tagg} AND ht.handling_id IN (SELECT h.id " + bas + sql + ") "
         "GROUP BY tg.id ORDER BY antal DESC, tg.namn LIMIT 20", par)]
     ut["totalt"] = sum(p["antal"] for p in processer)
-    if not ((process and ar) or q or taggar):
+    if not ((process and (ar or ut["platt"])) or q or taggar):
         if not process:  # startsidan: de senaste handlingarna, så att sidan inte är tom (2026-10-11)
             sql, par = _filter(conn, publik)
             ut["senaste"] = [dict(r, markerad=bool(json.loads(r["sekretess_lagrum"] or "[]"))) for r in conn.execute(

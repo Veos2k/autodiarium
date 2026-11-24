@@ -23,6 +23,7 @@ DEMO = {"dataskyddsombud": "Dataskyddsbyrån Exempel AB, dso@exempelskolan.se", 
 # (nyckel, hur, dagar sedan det registrerades). PAPPER: skannad kopia. DIGITAL: signerad PDF med kontrollkoden.
 # UNDERSKRIFT: utkastet väntar på styrelsen. Över 365 dagar: dags att se över.
 LAGEN = [
+    ("plan_krankande", "DIGITAL", 15),
     ("ihp", "PAPPER", 20),
     ("rutin_begaran", "DIGITAL", 25),
     ("beslut_avgifter", "PAPPER", 25),

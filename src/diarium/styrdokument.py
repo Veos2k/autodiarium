@@ -417,8 +417,15 @@ def gallande_alla(conn):
             continue
         f = conn.execute("SELECT id, sha256, mime, ursprungsnamn FROM fil WHERE handling_id = ? AND roll = 'ORIGINAL' "
                          "ORDER BY id LIMIT 1", (d["handling_id"],)).fetchone()
-        g = gallande(conn, d["nyckel"]) if d["nyckel"] != "delegation" else None
-        ut.append({**d, "lopnr": h["lopnr"], "fil": dict(f) if f else None, "text_md": (g or {}).get("text_md") or "",
+        if d["nyckel"] == "delegation":
+            from . import delegation as _del
+            dg = _del.galler(conn)
+            md = _del.utkast_text(conn, dg) if dg else ""
+            text_md = re.sub(r"(?ms)^## Underskrift\b.*", "", md).strip()
+        else:
+            g = gallande(conn, d["nyckel"])
+            text_md = (g or {}).get("text_md") or ""
+        ut.append({**d, "lopnr": h["lopnr"], "fil": dict(f) if f else None, "text_md": text_md,
                    "publik": publiceras(conn, d["nyckel"])})
     return ut
 

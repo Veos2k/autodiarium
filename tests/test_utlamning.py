@@ -256,3 +256,26 @@ def test_generell_expediering_stoppas_for_kanslig_begaran_med_epost(env):
     r = _post(client, f"/api/begaran/{bid}/expediera")
     assert r.status_code == 409 and "e-post går inte" in r.json()["detail"].lower()
     assert rader(db, f"SELECT status FROM begaran WHERE id = {bid}") == "BESLUTAD"
+
+
+def test_ensam_pdf_hamtas_direkt_utan_zip(env):
+    """P1-IMP-10: När en hämtlänk bara innehåller en enda PDF hämtas den som ren PDF i stället för zip."""
+    client, db = env
+    _satt(db, "UPDATE installning SET varde = '0' WHERE nyckel = 'avgift_fri_sidor'")
+    bid = _med_handlingar(db)
+    _satt(db, "UPDATE begaran_handling SET status = 'SEKRETESS', lagrum = 'OSL 23:2 st.2' WHERE begaran_id = ?", bid)
+    logga_in(client, "BESLUTSFATTARE")
+    from test_ui_flows import KOD
+    r_bes = _post(client, f"/api/begaran/{bid}/beslut", {
+        "typ": "AVSLAG", "motivering": "Sekretess.", "andra_system": "1", "lagrum_varje_ruta": "1",
+        "resten_lamnas_ut": "1", "step_up": KOD["BESLUTSFATTARE"][1]})
+    assert r_bes.status_code == 200, r_bes.text
+    logga_in(client, "ADMIN")
+    r_sk = _post(client, f"/api/begaran/{bid}/skicka", {"text": "Beslut. [länken läggs automatiskt in här]", "max_antal": "2"})
+    assert r_sk.status_code == 200, r_sk.text
+    token = r_sk.json()["lank"].rsplit("/", 1)[1]
+    client.cookies.clear()
+    sida = _soup(client, f"/hamta/{token}")
+    assert "Ladda ner (PDF)" in sida.get_text()
+    r = client.post(f"/hamta/{token}")
+    assert r.status_code == 200 and r.headers["content-type"] == "application/pdf" and r.content.startswith(b"%PDF")

@@ -61,33 +61,54 @@ def _mottagare(b):
     return (b.get("sokande") or "").strip() or "Den som begärde"
 
 
-def paket_zip(conn, store, beslut):
-    """Beslutet och de handlingar som lämnas ut (maskade där beslutet säger det), som en zip-fil."""
+def _beslut_filer(conn, beslut):
+    """Deduplicerad lista [(filnamn, sha256, mime)] för beslutets leveranspaket."""
     fil_ids = json.loads(beslut["omfattning"] or "{}").get("fil_ids", [])
     if beslut["typ"] == "AVSLAG":
         fil_ids = []  # avslag: bara beslutet, aldrig handlingarna (också för beslut som sparades med filer)
+    sedda, namn_, ut = set(), set(), []
+    for fid in fil_ids:
+        f = conn.execute("SELECT f.sha256, f.mime, f.ursprungsnamn, f.handling_id, h.lopnr, a.arende_nr FROM fil f "
+                         "LEFT JOIN handling h ON h.id = f.handling_id LEFT JOIN arende a ON a.id = h.arende_id "
+                         "WHERE f.id = ?", (fid,)).fetchone()
+        if not f or f["sha256"] in sedda:
+            continue
+        sedda.add(f["sha256"])
+        namn = _unikt_namn(_neutralt_namn(f, fid), namn_)
+        ut.append((namn, f["sha256"], f["mime"] or ""))
+    if beslut["dokument_fil_id"]:
+        bf = conn.execute("SELECT sha256, mime FROM fil WHERE id = ?", (beslut["dokument_fil_id"],)).fetchone()
+        if bf:
+            ut.append(("beslut.pdf", bf["sha256"], bf["mime"] or "application/pdf"))
+    return ut
+
+
+def _paket_filer(conn, store, beslut):
+    """Läser [(filnamn, bytes, mime)] för beslutets filer."""
+    ut = []
+    for namn, sha, mime in _beslut_filer(conn, beslut):
+        try:
+            ut.append((namn, store.read(sha), mime))
+        except FileNotFoundError:
+            pass
+    return ut
+
+
+def _ar_en_pdf(conn, beslut):
+    """Sant när leveransen består av exakt en PDF-fil (som hämtas direkt i stället för zip)."""
+    filer = _beslut_filer(conn, beslut)
+    if len(filer) != 1:
+        return False
+    namn, _, mime = filer[0]
+    return mime == "application/pdf" or namn.lower().endswith(".pdf")
+
+
+def paket_zip(conn, store, beslut):
+    """Beslutet och de handlingar som lämnas ut (maskade där beslutet säger det), som en zip-fil."""
     buf = io.BytesIO()
-    sedda, namn_ = set(), set()
     with zipfile.ZipFile(buf, "w") as zf:
-        for fid in fil_ids:
-            f = conn.execute("SELECT f.sha256, f.ursprungsnamn, f.handling_id, h.lopnr, a.arende_nr FROM fil f "
-                             "LEFT JOIN handling h ON h.id = f.handling_id LEFT JOIN arende a ON a.id = h.arende_id "
-                             "WHERE f.id = ?", (fid,)).fetchone()
-            if not f or f["sha256"] in sedda:
-                continue  # samma innehåll en gång räcker
-            sedda.add(f["sha256"])
-            namn = _unikt_namn(_neutralt_namn(f, fid), namn_)
-            try:
-                zf.writestr(namn, store.read(f["sha256"]))
-            except FileNotFoundError:
-                pass
-        if beslut["dokument_fil_id"]:
-            bf = conn.execute("SELECT sha256 FROM fil WHERE id = ?", (beslut["dokument_fil_id"],)).fetchone()
-            if bf:
-                try:
-                    zf.writestr("beslut.pdf", store.read(bf["sha256"]))
-                except FileNotFoundError:
-                    pass
+        for namn, data, _mime in _paket_filer(conn, store, beslut):
+            zf.writestr(namn, data)
     return buf.getvalue()
 
 
@@ -235,10 +256,11 @@ def lank_info(conn, token):
         return None
     d = dict(r)
     d["status"] = _status(r)
-    if d["status"] == "GILTIG" and lank_hinder(conn, r["begaran_id"], conn.execute(
-            "SELECT * FROM beslut WHERE id = ?", (r["beslut_id"],)).fetchone()):
+    beslut = conn.execute("SELECT * FROM beslut WHERE id = ?", (r["beslut_id"],)).fetchone()
+    if d["status"] == "GILTIG" and lank_hinder(conn, r["begaran_id"], beslut):
         d["status"] = "SPARRAD"  # begäran har blivit känslig efter att länken gjordes
     d["kvar"] = max(0, r["max_antal"] - r["antal"])
+    d["ar_pdf"] = bool(beslut and _ar_en_pdf(conn, beslut))
     return d
 
 
@@ -267,8 +289,17 @@ def hamta(conn, store, token):
             conn.execute("INSERT INTO notis (ts, roll, handling_id, skal, lank) VALUES (?, 'ADMIN', ?, ?, ?)",
                          (nu.isoformat(), b["kalla_handling_id"], text, f"/begaran/{info['begaran_id']}"))
     beslut = conn.execute("SELECT * FROM beslut WHERE id = ?", (info["beslut_id"],)).fetchone()
+    filer = _paket_filer(conn, store, beslut)
+    if len(filer) == 1 and (filer[0][2] == "application/pdf" or filer[0][0].lower().endswith(".pdf")):
+        pdf_namn = (f"beslut-{info['arende_nr'] or info['begaran_id']}.pdf"
+                    if filer[0][0] == "beslut.pdf" else filer[0][0])
+        return filer[0][1], pdf_namn, "application/pdf"
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        for namn, data, _mime in filer:
+            zf.writestr(namn, data)
     namn = f"handlingar-{info['arende_nr'] or info['begaran_id']}.zip"
-    return paket_zip(conn, store, beslut), namn
+    return buf.getvalue(), namn, "application/zip"
 
 
 def lankar(conn, begaran_id):

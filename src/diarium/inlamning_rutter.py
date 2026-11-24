@@ -76,10 +76,10 @@ def registrera_rutter(app):
                 from .tjanst_rutter import personens_sida
                 return personens_sida(conn, s)
             elev, fil = eht.anmal_pa(conn), li.pa(conn)
-            if val in ("elev", "olycka") or (elev and not fil and val != "fil"):
+            if val in ("elev", "olycka", "oro") or (elev and not fil and val != "fil"):
                 if not elev:
                     raise HTTPException(404, "Anmälan på webben är inte påslagen. Kontakta skolan.")
-                vag = "olycka" if val == "olycka" else "elev"
+                vag = val if val in ("olycka", "oro") else "elev"
             elif val == "fil" or not elev:
                 _pa(conn)
                 vag = "fil"
@@ -89,8 +89,8 @@ def registrera_rutter(app):
             s = pt.hitta(conn, request)
             if not s:
                 return pt.sida(conn, val="lathund" if "lathund" in request.query_params else request.query_params.get("val", ""))
-            if vag in ("elev", "olycka"):
-                return eht.ANMAL_SIDA[0](request, conn, byt=fil, olycka=(vag == "olycka"))
+            if vag in ("elev", "olycka", "oro"):
+                return eht.ANMAL_SIDA[0](request, conn, byt=fil, olycka=(vag == "olycka"), oro=(vag == "oro"))
             if vag == "fil":
                 return _sida(conn, oppen_lathund="lathund" in request.query_params, byt=elev, porten=s)
             return _sida(conn, lage="val", porten=s)
@@ -107,7 +107,7 @@ def registrera_rutter(app):
             if not (li.pa(conn) or eht.anmal_pa(conn)):
                 raise HTTPException(404, "Personalingången är inte påslagen. Kontakta registratorn.")
             val = str(form.get("val") or "")
-            val = val if val in ("elev", "olycka", "fil", "lathund", "tjanst", "mina") else ""
+            val = val if val in ("elev", "olycka", "oro", "fil", "lathund", "tjanst", "mina") else ""
             a, fel = pt.prova(conn, form.get("epost"))
             if fel:
                 return pt.sida(conn, fel=fel, epost=a, val=val, status=400, falt="epost")
@@ -149,7 +149,7 @@ def registrera_rutter(app):
         finally:
             conn.close()
         sess, val = res
-        dit = "/lamna-in" + {"elev": "?val=elev", "olycka": "?val=olycka", "fil": "?val=fil",
+        dit = "/lamna-in" + {"elev": "?val=elev", "olycka": "?val=olycka", "oro": "?val=oro", "fil": "?val=fil",
                              "lathund": "?lathund=1", "tjanst": "?val=tjanst", "mina": "/mina"}.get(val, "")
         resp = Response(status_code=303, headers={"Location": dit, **_UTAN_SPAR, **kvitto(None)})
         pt.satt_kaka(resp, sess)
@@ -358,16 +358,21 @@ def registrera_rutter(app):
         user = require_role(request, "ADMIN", "BESLUTSFATTARE")
         conn = get_db()
         try:
-            from . import samtal
+            from . import intake, samtal
             att = li.att_besluta(conn)
             for i in att:
                 i["text"] = li.text_for(conn, i["id"])
+                i["ej_sokbar"] = not intake.sokbar(i["filnamn"])
                 # E5: samtalet med personen, för registratorn (namnen står kvar: sidan kräver inloggning).
                 i["samtal"] = [r | {"vem": samtal.vem(conn, r["fran"]) if r["fran"] != "PERSON" else (i["namn"] or i["epost"])}
                                for r in samtal.rader(conn, i["samtal_id"])] if i["samtal_id"] else []
+            vantar = li.vantar_pa_ai(conn)
+            for v_rad in vantar:
+                v_rad["ej_sokbar"] = not intake.sokbar(v_rad["filnamn"])
             html = render_template("inlamningar.html", {
-                "active": None, "user": user, "att_besluta": att, "beslutade": li.beslutade(conn),
-                "forslag": li.FORSLAG, "riktningar": li.RIKTNINGAR, "kanaler": KANALER_IN, "dagar": li.SPARAS_DAGAR})
+                "active": None, "user": user, "att_besluta": att, "vantar_pa_ai": vantar, "vanta_min": li.VANTA_PA_AI_MINUTER,
+                "beslutade": li.beslutade(conn), "forslag": li.FORSLAG, "riktningar": li.RIKTNINGAR,
+                "kanaler": KANALER_IN, "dagar": li.SPARAS_DAGAR})
         finally:
             conn.close()
         return Response(html, media_type="text/html")

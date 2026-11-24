@@ -13,13 +13,13 @@ En handling är allmän när den finns hos oss och har kommit in till oss eller 
 Formatet spelar ingen roll. Ett sms kan vara en allmän handling, lika väl som ett protokoll.
 
 ## Det här gör du
-1. **Mejl som kommer in och rör verksamheten:** vidarebefordra till arkiv@ samma dag. Du behöver inte göra något mer.
-2. **Mejl som du skickar i tjänsten:** lägg arkiv@ som dold kopia (BCC).
+1. **Mejl som kommer in och rör verksamheten (utan känsliga personuppgifter):** vidarebefordra till arkiv@ samma dag, eller lämna in mejlfilen (`.eml`) under **Handling** på [Personalingång](/lamna-in). Du behöver inte göra något mer.
+2. **Mejl som du skickar i tjänsten:** lägg arkiv@ som dold kopia (BCC) när ärendet ska sparas i diariet och inte innehåller känsliga uppgifter om en elevs hälsa eller kränkning.
 3. **Papper:** skriv dagens datum på handlingen och lägg den i skannerfacket samma dag.
-4. **Viktiga uppgifter som du får muntligt:** skriv en kort tjänsteanteckning och skicka den till arkiv@.
+4. **Viktiga uppgifter som du får muntligt:** skriv en kort tjänsteanteckning och lämna in på [Personalingång](/lamna-in) eller skicka till arkiv@.
 5. **Privata meddelanden:** håll dem utanför tjänstens kanaler. Använd inte tjänstemejlen för privata ärenden.
-6. **Filer, och mejl med känsliga uppgifter:** lämna in dem på [Personalingång](/lamna-in), under **Lämna in**. Ett mejl sparar du som PDF först. Skicka aldrig känsliga uppgifter vidare med e-post. Du behöver inte logga in. Första gången skriver du din e-postadress på skolan och öppnar sidan med länken i mejlet. Sedan är sidan öppen i 12 timmar i den webbläsaren. På sidan kan du fråga AI-assistenten om vad som ska lämnas in. Du kan lämna in många filer på en gång. Du får ett kvitto med e-post. Behöver skolan veta mer får du ett mejl med en länk till ett samtal. Sparas en fil inte får du ett mejl med skälet. På sidan finns lathunden för lärare: grönt lämnar du inte in, gult och rött lämnar du in.
-7. **Något har hänt en elev**, till exempel kränkande behandling eller oro för en elev: välj **Något har hänt en elev** på samma sida, [Personalingång](/lamna-in). Du kan bifoga skärmbilder och mejl som PDF.
+6. **Filer, och mejl med känsliga uppgifter:** lämna in dem på [Personalingång](/lamna-in), under **Handling**. Skicka aldrig känsliga uppgifter vidare till arkiv@ med e-post. Du kan dra in mejl sparade som `.eml` direkt, eller spara som PDF / ta en skärmbild. Du behöver inte logga in. Första gången skriver du din e-postadress på skolan och öppnar sidan med länken i mejlet. Sedan är sidan öppen i 12 timmar i den webbläsaren. På sidan finns lathunden, en snabb koll ("Ska detta lämnas in?") och AI-assistenten. Du kan lämna in många filer på en gång och får ett kvitto med e-post. Behöver skolan veta mer får du ett mejl med en länk till ett samtal. Sparas en fil inte får du ett mejl med skälet.
+7. **Kränkning, oro eller olycksfall:** välj **Kränkning**, **Oro för barn eller elev** eller **Olycksfall** på [Personalingång](/lamna-in). Du kan bifoga skärmbilder och mejl (`.eml` eller PDF).
 
 Diariet gör resten: AI-stödet föreslår en beskrivning och klassning, och en registrator granskar förslaget.
 

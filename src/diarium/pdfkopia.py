@@ -27,7 +27,7 @@ def _ext(namn):
 def kan_konverteras(mime, namn):
     """Går filen att göra en PDF-kopia av? Inte för PDF (den maskas direkt) och inte för okända format."""
     e = _ext(namn)
-    if mime == "application/pdf" or e == ".pdf":
+    if mime == "application/pdf" or e in (".pdf", ".heic", ".heif", ".msg"):
         return False
     return (e in KONTOR | BILD | TEXT or e == ".eml" or mime == "application/eml"
             or (mime or "").startswith(("image/", "text/")))

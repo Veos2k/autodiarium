@@ -207,10 +207,13 @@ def test_portalens_pdf_saknar_personuppgifter_och_begaran_fran_portalen(env, mon
     b = c.execute("SELECT id, kanal, sokande_kontakt, onskad_form FROM begaran ORDER BY id DESC LIMIT 1").fetchone()
     assert tuple(b)[1:] == ("WEBB", "anna@example.se", "EPOST")
     assert c.execute("SELECT handling_id FROM begaran_handling WHERE begaran_id = ?", (b["id"],)).fetchone()[0] == hid
-    # Portalen avstängd: inget att begära här.
+    # Portalen avstängd: /oppet stängs men /oppet/begar är fortsatt tillgängligt utan förifyllning (P1-IMP-03).
     c.execute("UPDATE installning SET varde = 'av' WHERE nyckel = 'portal'")
     c.commit()
-    assert anonym.get("/oppet/begar").status_code == 404
+    assert anonym.get("/oppet").status_code == 404
+    assert anonym.get(f"/oppet/begar?handling={hid}").status_code == 200
+    r_av = anonym.get(f"/oppet/begar?handling={hid}")
+    assert 'name="handling"' not in r_av.text and "Jag vill ta del av handling" not in r_av.text
 
 
 def test_oppna_sidor_har_egen_meny(env):

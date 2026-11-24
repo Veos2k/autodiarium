@@ -38,6 +38,13 @@ def _mejla(till, amne, text):
     return mejla(till, amne, text, avsandare="Personalingång")
 
 
+PRIVATA_DOMANER = {
+    "gmail.com", "googlemail.com", "hotmail.com", "hotmail.se", "outlook.com",
+    "live.com", "live.se", "icloud.com", "me.com", "yahoo.com", "yahoo.se",
+    "telia.com", "proton.me", "protonmail.com",
+}
+
+
 def prova(conn, epost):
     """(adressen i små bokstäver, fel). Giltig adress, aldrig en elevs (P2), och på skolans domän om den är satt."""
     from .eht import anmal_doman_krav
@@ -45,12 +52,15 @@ def prova(conn, epost):
     a = " ".join(str(epost or "").split()).lower()
     if not a or len(a) > 200 or _epost_adress(a) != a:
         return a, "Skriv din e-postadress på jobbet."
-    if ELEV in a:
+    lokal, _, e_dom = a.rpartition("@")
+    if lokal == "elev" or lokal.endswith(".elev") or lokal.startswith("elev.") or e_dom.startswith("elev."):
         return a, ("Sidan är för skolans personal. Är du elev? Prata med en vuxen på skolan som du litar på. "
                    "Är någon i fara, ring 112.")
     doman = anmal_doman_krav(conn)
-    if doman and a.rpartition("@")[2] != doman:
+    if doman and e_dom != doman:
         return a, f"Använd din e-postadress på jobbet, den som slutar på @{doman}."
+    if not doman and e_dom in PRIVATA_DOMANER:
+        return a, "Använd din e-postadress på jobbet, inte en privat adress."
     return a, None
 
 
@@ -127,10 +137,10 @@ def sida(conn, lage="port", status=200, falt=None, **ctx):
     """Porten och dess steg (lamna_in.html: port, skickat, oppna). Används också av elevvägen (POST /anmal)."""
     from fastapi.responses import Response
     from .api import kvitto
-    from .eht import _anmal_doman
+    from .eht import _anmal_doman, anmal_doman_krav
     from .ui import render_template
     html = render_template("lamna_in.html", {"active": None, "user": None, "lage": lage, "v": {}, "porten": None,
-                                             "doman": _anmal_doman(conn), **ctx})
+                                             "doman": _anmal_doman(conn), "doman_krav": anmal_doman_krav(conn), **ctx})
     return Response(html, media_type="text/html", status_code=status,
                     headers={**_UTAN_SPAR, **kvitto(None), **({"X-Fel-Falt": falt} if falt else {})})
 
@@ -176,11 +186,15 @@ def _system(conn):
             "svenska: högst fyra meningar. Följ lathunden nedan och hitta inte på egna regler. Är du osäker, säg att "
             "personen kan lämna in för bedömning: registratorn bedömer. Du ser inga filer, anmälningar eller ärenden och "
             "kan inte lämna in något åt personen. Skriv inga namn på elever eller andra personer. Säg inte att du är en "
-            "människa.\n\nSå fungerar sidan: under Registrera uppgifter väljer personen Kränkning (kränkande behandling "
-            "eller oro för en elev — enklare, enstaka kränkningar som löses på plats behöver inte registreras), Olycksfall "
-            "(olycka eller tillbud som registreras i diariet) eller Handling (mejl, brev, beslut, avtal eller protokoll "
-            "till diariet). Under Hämta uppgifter ber personen om uppgifter ur diariet för sitt arbete; registratorn, "
-            "rektorn eller elevhälsan prövar, och svaret finns under Dina begäranden. "
+            "människa.\n\nSå fungerar sidan: under Registrera uppgifter väljer personen Kränkning (allvarlig eller upprepad "
+            "kränkande behandling eller personal mot elev — enklare, enstaka kränkningar som löses på plats behöver inte "
+            "registreras), Oro för barn eller elev (frånvaro, psykisk ohälsa, hemsituation, behov av stöd eller annan oro "
+            "till elevhälsan; även bitskador eller liknande mellan barn kan behöva bedömas som oro/tillbud/olycksfall), "
+            "Olycksfall (olycka eller tillbud, till exempel en skada på gården eller i verksamheten) eller Handling (mejl, "
+            "brev, beslut, avtal eller protokoll till diariet). Under Hämta uppgifter ber personen om uppgifter ur diariet "
+            "för sitt arbete; registratorn, rektorn eller elevhälsan prövar, och svaret finns under Dina begäranden. "
+            "Stödda format är PDF, Word/Excel/PowerPoint, JPG/PNG, skärmbilder (även av SMS) och sparade mejl (.eml). "
+            "Outlook-mejl (.msg) och iPhone-bilder (.heic) bör sparas som .eml/PDF respektive JPG/PNG före inlämning. "
             "För filer drar personen filerna till rutan, skriver kort vad det är, väljer om det kom in till skolan eller "
             "skrevs här, hur det kom in och datumet. Sedan kontrollerar personen och lämnar in, och får ett kvitto med "
             "e-post.\n\nLathunden:\n\n" + lathund_md())

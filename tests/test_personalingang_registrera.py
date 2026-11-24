@@ -51,9 +51,11 @@ def test_personalingang_utan_112_och_med_registrera_uppgifter(env, mejl):
     assert reg.select_one("h2").get_text(strip=True) == "Registrera uppgifter"
     assert hamta.select_one("h2").get_text(strip=True) == "Hämta uppgifter"
 
+    # Ändrat medvetet (P1-IMP-01): Registrera uppgifter har nu fyra val inkl. Oro för barn eller elev (?val=oro).
     reg_kort = [(a["id"], a["href"], a.select_one("strong").get_text(strip=True)) for a in reg.select("a.li-val-ruta")]
     assert reg_kort == [
         ("li-val-elev", "/lamna-in?val=elev", "Kränkning"),
+        ("li-val-oro", "/lamna-in?val=oro", "Oro för barn eller elev"),
         ("li-val-olycka", "/lamna-in?val=olycka", "Olycksfall"),
         ("li-val-fil", "/lamna-in?val=fil", "Handling"),
     ], reg_kort
@@ -216,7 +218,7 @@ def test_alla_rapporteringsvagar_enhetlig_ux(env, mejl):
     s_start = BeautifulSoup(client.get("/lamna-in").text, "html.parser")
     assert "oro för en elev" not in s_start.select_one("#li-val-elev").get_text().lower()
 
-    for url in ("/lamna-in?val=elev", "/lamna-in?val=olycka", "/lamna-in?val=fil", "/lamna-in?val=tjanst"):
+    for url in ("/lamna-in?val=elev", "/lamna-in?val=oro", "/lamna-in?val=olycka", "/lamna-in?val=fil", "/lamna-in?val=tjanst"):
         s = BeautifulSoup(client.get(url).text, "html.parser")
         assert _utan_ai(s), url
         assert s.select_one("section.kort.fas-ram.fas-in") is not None, f"saknar fas-ram fas-in på {url}"
@@ -323,3 +325,55 @@ def test_krankning_minlength_och_gron_bekraftelse_med_atergang(env, mejl):
     assert s_klar.find(id="anmal-nr") is not None
     assert s_klar.select_one("[data-vidare-raknare]") is not None
     assert s_klar.select_one("[data-vidare-stopp]") is not None
+
+
+def test_oro_for_barn_eller_elev_genom_porten_och_kvitto_utan_mejl(env, monkeypatch):
+    """P1-IMP-01 + P1-IMP-09: /lamna-in?val=oro skapar elevärende utan kränkningssteg; ingen auto-omdirigering när mejl fallerar."""
+    from diarium import eht
+    eht._ANMAL_SENASTE.clear()
+    monkeypatch.setattr(eht, "_mejla", lambda *a, **k: "Ingen e-postserver")
+    client, db = env
+    porten(client, ANMALAN["epost"])
+
+    s = BeautifulSoup(client.get("/lamna-in?val=oro").text, "html.parser")
+    assert _utan_ai(s)
+    assert s.select_one("#anmal-oro-info") is not None
+    assert s.select_one("select#anmal-oro-typ") is not None
+    assert s.select_one("ol.stegvis-rad") is None
+    assert s.select_one("#anmal-plan") is None
+
+    r1 = client.post(
+        "/anmal",
+        data={
+            "sort_forval": "ORO",
+            "oro_typ": "PSYKISK",
+            "allvar": "ANNAT",
+            "lost": "Ja, det har upphört",
+            "vad": "Eleven har verkat mycket nedstämd och dragit sig undan hela veckan.",
+        },
+        follow_redirects=False,
+    )
+    assert r1.status_code == 303 and r1.headers["location"].startswith("/anmal/bekrafta/")
+    bekrafta_url = r1.headers["location"]
+    s2 = BeautifulSoup(client.get(bekrafta_url).text, "html.parser")
+    assert s2.select_one("button.anmal-avbryt[data-bekrafta]") is not None
+
+    r2 = client.post(
+        bekrafta_url,
+        data={
+            "sort_forval": "ORO",
+            "oro_typ": "PSYKISK",
+            "allvar": "ANNAT",
+            "lost": "Ja, det har upphört",
+            "vad": "Eleven har verkat mycket nedstämd och dragit sig undan hela veckan.",
+        },
+    )
+    assert r2.status_code == 200
+    s_klar = BeautifulSoup(r2.text, "html.parser")
+    ruta = s_klar.select_one("#anmal-bekraftelse")
+    assert ruta is not None and "Anmälan om oro är inskickad" in ruta.get_text()
+    assert not ruta.has_attr("data-vidare-till"), "ingen automatisk omdirigering när mejl inte kunde skickas"
+    assert s_klar.select_one(".vidare-info") is None
+    assert "psykisk ohälsa" in str(
+        _db(db).execute("SELECT rubrik FROM arende ORDER BY id DESC LIMIT 1").fetchone()["rubrik"]
+    ).lower()

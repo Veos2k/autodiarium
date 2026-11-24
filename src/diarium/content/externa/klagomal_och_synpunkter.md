@@ -32,4 +32,4 @@ Om du efter vår utredning fortfarande anser att skolan inte följer lagen kan d
 
 Läs även [Information till vårdnadshavare](/hjalp/externa/vardnadshavare) och [Skolans styrdokument](/styrdokument).
 
-Kontakta oss: {{kontakt_epost}}, {{kontakt_telefon}}, {{postadress}}. Besök: {{besoksadress}}, vardagar {{oppettider}}.
+Kontakta oss: {{kontakt_epost}}, {{kontakt_telefon}}, {{postadress}}. Besök: {{besoksadress}}, {{oppettider}}.

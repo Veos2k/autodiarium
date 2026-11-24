@@ -20,7 +20,7 @@
 <section class="lathund-del lathund-ljus lathund-{{ d.ljus }}" aria-labelledby="{{ hid }}">
 <h2 id="{{ hid }}"><span class="sakerhet sakerhet-{{ d.ljus }}">{{ d.ord }}<span class="visually-hidden">:</span></span> <span class="lathund-vad">{{ d.resten }}</span></h2>
 <div class="lathund-kropp">{{ d.text | markdown | safe }}</div>
-{% if d.ljus == "ROD" and anmal %}<p class="lathund-lank"><a class="lathund-elev" href="/lamna-in?val=elev">{{ ikon("person_fraga") }}Något har hänt en elev</a></p>{% endif %}
+{% if d.ljus == "ROD" and anmal %}<p class="lathund-lank"><a class="lathund-elev" href="/lamna-in?val=elev">{{ ikon("person_fraga") }}Kränkning</a> eller <a class="lathund-oro" href="/lamna-in?val=oro">Oro för barn eller elev</a></p>{% endif %}
 </section>
 {% else %}
 <section class="lathund-del {{ 'lathund-steg' if d.steg else 'lathund-info' }}" aria-labelledby="{{ hid }}">
@@ -37,18 +37,32 @@
 </details>
 {% endmacro %}
 {% block content %}
+{% if lage in ("val", "form") %}
+<details class="kort snabbkoll" id="li-snabbkoll">
+<summary><span class="del-ikon">{{ ikon("hjalp") }}</span><h3>Ska detta lämnas in?</h3><span class="kort-om">Få svar direkt på några sekunder</span></summary>
+<div class="snabbkoll-inre" data-snabbkoll data-anmal="{{ '1' if anmal else '0' }}" data-li="{{ '1' if lage == 'val' or byt else '0' }}">
+    <p class="hjalp">Välj det som passar bäst för att se vad du ska göra.</p>
+    <div class="snabbkoll-val" data-snabbkoll-val></div>
+    <div class="snabbkoll-svar" data-snabbkoll-svar aria-live="polite"></div>
+    <noscript><p class="hjalp">Öppna lathunden nedan för att se vad som ska lämnas in.</p></noscript>
+</div>
+</details>
+{% endif %}
 <section class="kort anmal-enkel lamna-in{% if lage in ('form', 'bekrafta') %} fas-ram fas-in{% elif lage == 'tack' %} fas-ram fas-skicka{% endif %}" aria-labelledby="li-rubrik">
 {% if lage == "val" %}
-{# Personalingång (beslut av användaren 2026-11-23): Registrera uppgifter (Kränkning, Olycksfall, Handling) och Hämta uppgifter. #}
+{# Personalingång (beslut av användaren 2026-11-23): Registrera uppgifter (Kränkning, Oro för barn eller elev, Olycksfall, Handling) och Hämta uppgifter. #}
 <section id="li-lamna" aria-labelledby="li-rubrik">
 <h2 id="li-rubrik">Registrera uppgifter</h2>
 <nav class="li-val" aria-labelledby="li-rubrik">
     <a class="li-val-ruta" id="li-val-elev" href="/lamna-in?val=elev"><span class="del-ikon">{{ ikon("person_fraga") }}</span>
         <strong>Kränkning</strong>
         <span>Allvarlig eller upprepad kränkning, trakasserier, eller personal mot elev.</span></a>
+    <a class="li-val-ruta" id="li-val-oro" href="/lamna-in?val=oro"><span class="del-ikon">{{ ikon("hjalp") }}</span>
+        <strong>Oro för barn eller elev</strong>
+        <span>Frånvaro, psykisk ohälsa, hemsituation, behov av stöd eller annan oro till elevhälsan.</span></a>
     <a class="li-val-ruta" id="li-val-olycka" href="/lamna-in?val=olycka"><span class="del-ikon">{{ ikon("skold") }}</span>
         <strong>Olycksfall</strong>
-        <span>Olycka eller tillbud som har hänt en elev eller i verksamheten.</span></a>
+        <span>Olycka eller tillbud som har hänt ett barn, en elev eller i verksamheten.</span></a>
     <a class="li-val-ruta" id="li-val-fil" href="/lamna-in?val=fil"><span class="del-ikon">{{ ikon("ladda_upp") }}</span>
         <strong>Handling</strong>
         <span>Mejl, brev, beslut, avtal eller protokoll som ska sparas i diariet.</span></a>
@@ -73,7 +87,7 @@
     <div class="form-row"><label for="porten-epost">Din e-postadress på jobbet</label>
         <input type="email" id="porten-epost" name="epost" required autocomplete="email" value="{{ epost or '' }}" placeholder="fornamn.efternamn@{{ doman }}"
             aria-describedby="porten-om{% if fel %} porten-fel{% endif %}"{% if fel %} aria-invalid="true"{% endif %}>
-        <small class="hjalp" id="porten-om">Länken gäller i 30 minuter. Sedan är sidan öppen i den här webbläsaren i 12 timmar.</small></div>
+        <small class="hjalp" id="porten-om">{% if doman_krav %}Använd din e-postadress på @{{ doman_krav }}. {% endif %}Länken gäller i 30 minuter. Sedan är sidan öppen i den här webbläsaren i 12 timmar.</small></div>
     <input type="hidden" name="val" value="{{ val or '' }}">
     <div class="knapprad"><button type="submit" id="porten-skicka">{{ ikon("brev") }}Skicka länken</button></div>
 </form>
@@ -108,7 +122,7 @@ Byt e-postadress på sidan när du är klar.</p>
 <p><strong>Vad det är:</strong> {{ filer[0].vad }}</p>
 <form method="post" action="/lamna-in/bekrafta/{{ token_url }}">
 <div class="knapprad stegvis-skicka">
-<button type="submit" class="sekundar anmal-avbryt" formaction="/lamna-in/avbryt/{{ token_url }}" formnovalidate>Avbryt</button>
+<button type="submit" class="sekundar anmal-avbryt" formaction="/lamna-in/avbryt/{{ token_url }}" formnovalidate data-bekrafta="Vill du avbryta och ta bort det du har skrivit?">Avbryt</button>
 <button type="submit" id="li-bekrafta">Lämna in</button>
 </div>
 </form>
@@ -116,20 +130,20 @@ Byt e-postadress på sidan när du är klar.</p>
 Ska {{ "den" if filer|length == 1 else "de" }} inte sparas får du ett mejl med skälet.</p>
 {% elif lage == "tack" %}
 <h2 id="li-rubrik">Vad händer nu?</h2>
-<div class="notis klar" id="li-bekraftelse" role="status" data-vidare-till="/lamna-in" data-vidare-sek="5">
+<div class="notis klar" id="li-bekraftelse" role="status"{% if mejlat %} data-vidare-till="/lamna-in" data-vidare-sek="5"{% endif %}>
 <p><strong>{{ "Filen har lämnats in." if antal == 1 else "Filerna har lämnats in." }}</strong></p>
 <p id="li-tack">Registratorn ser till att det som ska sparas kommer in i diariet. Behöver skolan veta mer får du ett
 mejl med en länk. Sparas {{ "filen" if antal == 1 else "en fil" }} inte får du ett mejl med skälet.</p>
 </div>
 <p id="li-kvitto">{% if mejlat %}Ett kvitto är skickat till din e-post.{% else %}Kvittot kunde inte mejlas, men {{ "filen" if antal == 1 else "filerna" }} har kommit in.{% endif %}</p>
 <p>Nu kan du ta bort {{ "filen" if antal == 1 else "filerna" }} hos dig, om du inte behöver {{ "den" if antal == 1 else "dem" }} i ditt arbete.</p>
-<p class="hjalp vidare-info" data-bara-js hidden>Du skickas tillbaka till Personalingång om <span data-vidare-raknare>5</span> sekunder. <button type="button" class="lankknapp" data-vidare-stopp>Stanna kvar</button></p>
+{% if mejlat %}<p class="hjalp vidare-info" data-bara-js hidden>Du skickas tillbaka till Personalingång om <span data-vidare-raknare>5</span> sekunder. <button type="button" class="lankknapp" data-vidare-stopp>Stanna kvar</button></p>{% endif %}
 <p class="knapprad"><a class="knapp" href="/lamna-in">{{ ikon("tillbaka") }} Tillbaka till Personalingång</a></p>
 {% else %}
 {% if byt %}<p class="anmal-byt"><a href="/lamna-in" id="anmal-byt">{{ ikon("tillbaka") }} Tillbaka till Personalingång</a></p>{% endif %}
 <h2 id="li-rubrik"><span class="del-ikon">{{ ikon("ladda_upp") }}</span>Handling</h2>
 <p class="ledtext">Lämna in mejl, brev, beslut eller andra filer som ska sparas i skolans diarium.</p>
-{% if byt %}<p class="hjalp" id="li-anmal">Gäller det en elev? Använd <a href="/lamna-in?val=elev">Kränkning</a> eller <a href="/lamna-in?val=olycka">Olycksfall</a> i stället.</p>{% endif %}
+{% if byt %}<p class="hjalp" id="li-anmal">Gäller det ett barn eller en elev? Använd <a href="/lamna-in?val=elev">Kränkning</a>, <a href="/lamna-in?val=oro">Oro för barn eller elev</a> eller <a href="/lamna-in?val=olycka">Olycksfall</a> i stället.</p>{% endif %}
 {% if fel and (not falt or falt == 'epost') %}<p class="fel"{% if falt == 'epost' %} id="fel-epost"{% endif %} role="alert">{{ fel }}</p>{% endif %}
 {# Samma utseende och ordning som Skapa → Filer (användaren 2026-11-19): dra in många filer, se listan och ta bort en fil,
    sedan frågorna. app.js (Skapa) sköter listan; id:na är desamma. Ett vanligt formulär: fungerar utan JavaScript. #}
@@ -139,9 +153,10 @@ mejl med en länk. Sparas {{ "filen" if antal == 1 else "en fil" }} inte får du
     <label class="slapp" for="skapa-filer" id="slapp">
         <span class="slapp-ikon">{{ ikon("ladda_upp") }}</span>
         <strong>Dra filerna hit</strong> eller klicka och välj dem.<br>
-        <small>Du kan välja många filer på en gång (högst {{ max_filer }}, högst {{ max_mb }} MB per fil). Alla filtyper går bra. Ett mejl: spara det som PDF först.</small>
+        <small>Du kan välja många filer på en gång (högst {{ max_filer }}, högst {{ max_mb }} MB per fil). PDF, Word/Excel/PowerPoint, JPG/PNG, skärmbilder och sparade mejl (.eml) kan läsas och granskas direkt. Använder du Outlook (.msg) eller iPhone (.heic): spara gärna som .eml/PDF eller JPG/PNG först.</small>
         <input type="file" id="skapa-filer" name="filer" multiple required{% if falt == 'filer' %} aria-invalid="true" aria-describedby="fel-filer"{% endif %}>
     </label>
+    <div id="skapa-filvarning" aria-live="polite"></div>
     {{ fel_vid("filer") }}
     {% if fel and falt != "filer" %}<p class="hjalp" id="li-valj-igen">Välj filerna igen. De följer inte med när sidan visas på nytt.</p>{% endif %}
     <ul id="skapa-fillista" class="fillista" aria-live="polite"></ul>

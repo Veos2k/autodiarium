@@ -82,7 +82,7 @@
     </ul>
 </div>
 <div class="bladdra-innehall">
-    {% if process and not ar and not q and not taggar %}
+    {% if process and not ar and not q and not taggar and not trad.platt %}
     <h2 class="bladdra-rubrik">Välj ett år</h2>
     <ul class="ar-kort">{% for a in trad.ar %}<li><a href="{{ lank(ar=a.ar) }}"><span class="ar">{{ a.ar }}</span><span class="antal">{{ a.antal }} {{ "handling" if a.antal == 1 else "handlingar" }}</span></a></li>{% endfor %}</ul>
     {% else %}

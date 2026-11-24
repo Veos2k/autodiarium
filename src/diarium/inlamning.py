@@ -25,7 +25,7 @@ GILTIG_TIMMAR = 24
 MAX_FILER = 50  # som Skapa → Filer (användaren 2026-11-19: många filer samtidigt)
 MAX_TOTAL = 200_000_000  # byte för alla filer i en inlämning: allt läses in i minnet
 MAX_TEXT = 1000
-VANTA_PA_AI_MINUTER = 15  # sedan står filen hos registratorn också, och registratorn kan bestämma själv (L6)
+VANTA_PA_AI_MINUTER = 5  # sedan står filen hos registratorn också, och registratorn kan bestämma själv (L6)
 SPARAS_DAGAR = 90  # raden utan fil och text, efter beslutet (L3)
 FORSLAG = {"SPARA": "Ska sparas i diariet", "SPARA_INTE": "Behöver inte sparas i diariet",
            "OSAKER": "AI-stödet är osäkert"}
@@ -280,11 +280,20 @@ async def vantande(conn, llm=None, max_antal=5):
 
 def att_besluta(conn):
     """Det registratorn ska bestämma (L6): AI-stödet föreslår att filen inte sparas eller är osäkert, eller har inte
-    svarat på 15 minuter."""
+    svarat inom VANTA_PA_AI_MINUTER minuter."""
     grans = (_nu() - timedelta(minutes=VANTA_PA_AI_MINUTER)).isoformat(timespec="seconds")
     return [dict(r) for r in conn.execute(
         "SELECT id, status, epost, namn, vad, riktning, kanal, datum, filnamn, mime, storlek, inlamnad_at, ai_forslag, ai_skal, "
         "ai_elev, samtal_id FROM inlamning WHERE status = 'BEDOMD' OR (status = 'VANTAR_AI' AND inlamnad_at <= ?) ORDER BY inlamnad_at, id",
+        (grans,))]
+
+
+def vantar_pa_ai(conn):
+    """Nyligen inkomna filer som fortfarande väntar på automatisk bedömning (visas direkt i översikten på /inlamningar)."""
+    grans = (_nu() - timedelta(minutes=VANTA_PA_AI_MINUTER)).isoformat(timespec="seconds")
+    return [dict(r) for r in conn.execute(
+        "SELECT id, epost, namn, vad, riktning, kanal, datum, filnamn, storlek, inlamnad_at "
+        "FROM inlamning WHERE status = 'VANTAR_AI' AND inlamnad_at > ? ORDER BY inlamnad_at DESC, id DESC",
         (grans,))]
 
 

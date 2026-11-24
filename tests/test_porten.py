@@ -74,7 +74,7 @@ def test_utan_porten_syns_bara_porten(env, mejl):
 
 
 @pytest.mark.parametrize("adress", ["anna.berg.elev@birkaskolan.se", "Anna.Berg.ELEV@Birkaskolan.se", "elev@birkaskolan.se",
-                                    "ali.khan.elev@gmail.com"])
+                                    "elev.anna@birkaskolan.se", "anna@elev.birkaskolan.se", "ali.khan.elev@gmail.com"])
 def test_elevernas_adresser_far_ingen_lank(env, mejl, adress):
     client, _ = env
     r = _begar(client, adress)
@@ -90,9 +90,13 @@ def test_bara_skolans_doman(env, mejl):
         r = _begar(client, adress)
         assert r.status_code == 400 and r.headers.get("X-Fel-Falt") == "epost", adress
     assert "@birkaskolan.se" in _soup(_begar(client, "lisa@gmail.com")).select_one("#porten-fel").get_text()
-    # Elevhälsans adress innehåller elev men inte elev@: den släpps fram.
+    # Elevhälsans adress och namn som slutar på elev men inte .elev@ släpps fram; privat e-post nekas om domän saknas.
     assert _begar(client, "elevhalsan@birkaskolan.se").status_code == 200
-    assert not [m for m in mejl if m[0] != "elevhalsan@birkaskolan.se"]
+    assert _begar(client, "anna.brelev@birkaskolan.se").status_code == 200
+    assert not [m for m in mejl if m[0] not in ("elevhalsan@birkaskolan.se", "anna.brelev@birkaskolan.se")]
+    _satt(env[1], "eht_anmal_doman", "")
+    r_priv = _begar(client, "larare@gmail.com")
+    assert r_priv.status_code == 400 and "privat" in r_priv.text.lower()
 
 
 def test_lanken_oppnar_sidan_en_gang(env, mejl):

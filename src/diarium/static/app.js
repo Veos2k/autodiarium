@@ -824,6 +824,25 @@ document.body.addEventListener('htmx:afterRequest', e => {
         Array.prototype.forEach.call(filer, function (f) { if (!finns[nyckel(f)]) { valda.push(f); finns[nyckel(f)] = 1; } });
         satt(); visa();
     }
+    function uppdateraFilVarning(files, mal) {
+        if (!mal) return;
+        mal.textContent = "";
+        var okanda = [];
+        Array.prototype.forEach.call(files || [], function (f) {
+            var m = (f.name || "").toLowerCase().match(/(\.[a-z0-9]+)$/);
+            var ext = m ? m[1] : "";
+            if ([".msg", ".heic", ".heif", ".zip", ".pages", ".numbers", ".key"].indexOf(ext) >= 0) {
+                okanda.push(f.name + " (" + ext + ")");
+            }
+        });
+        if (!okanda.length) return;
+        var p = document.createElement("p");
+        p.className = "notis varning";
+        p.setAttribute("role", "status");
+        p.textContent = "Observera för " + okanda.join(", ") + ": Outlook-mejl (.msg) och iPhone-bilder (.heic) kan inte läsas automatiskt. Spara mejlet som .eml eller PDF och bilden som JPG/PNG om du vill att texten ska gå att läsa direkt — annars granskar registratorn filen manuellt.";
+        mal.appendChild(p);
+    }
+    var liFilVarning = document.getElementById("skapa-filvarning");
     function visa() {
         lista.textContent = "";
         valda.forEach(function (f, i) {
@@ -845,6 +864,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
             });
             li.appendChild(namn); li.appendChild(bort); lista.appendChild(li);
         });
+        uppdateraFilVarning(valda, liFilVarning);
     }
     // Klagomål till huvudman: när filer släpps eller väljs analyserar det lokala AI-stödet dem och fyller i förslag.
     var klForm = inp.form, klagomalAi = klForm && klForm.dataset ? klForm.dataset.klagomalAi : "";
@@ -2399,6 +2419,132 @@ document.addEventListener('keydown', e => {
         if (timer) { clearInterval(timer); timer = null; }
         if (info) info.textContent = 'Du stannar kvar på sidan.';
     });
+})();
+
+// Bekräftelseruta för Avbryt m.fl. samt snabb varning för oläsbara filtyper på anmälan + 0 ms "Ska detta lämnas in?".
+document.addEventListener('click', e => {
+    const knapp = e.target.closest && e.target.closest('[data-bekrafta]');
+    if (!knapp) return;
+    if (!window.confirm(knapp.dataset.bekrafta)) e.preventDefault();
+});
+
+(() => {
+    const anmalInp = document.getElementById('anmal-filer');
+    const anmalVarn = document.getElementById('anmal-filvarning');
+    if (anmalInp && anmalVarn) {
+        anmalInp.addEventListener('change', () => {
+            anmalVarn.textContent = '';
+            const okanda = [];
+            for (const f of anmalInp.files || []) {
+                const m = (f.name || '').toLowerCase().match(/(\.[a-z0-9]+)$/);
+                if (m && ['.msg', '.heic', '.heif', '.zip', '.pages', '.numbers', '.key'].includes(m[1])) {
+                    okanda.push(f.name + ' (' + m[1] + ')');
+                }
+            }
+            if (okanda.length) {
+                const p = document.createElement('p');
+                p.className = 'notis varning';
+                p.setAttribute('role', 'status');
+                p.textContent = 'Observera för ' + okanda.join(', ') + ': .msg och .heic kan inte visas som sidor i efterhand. Spara gärna mejl som .eml/PDF och bilder som JPG/PNG.';
+                anmalVarn.appendChild(p);
+            }
+        });
+    }
+    const sk = document.querySelector('[data-snabbkoll]');
+    if (!sk) return;
+    const valYta = sk.querySelector('[data-snabbkoll-val]');
+    const svarYta = sk.querySelector('[data-snabbkoll-svar]');
+    if (!valYta || !svarYta) return;
+    const harAnmal = sk.dataset.anmal === '1';
+    const harLi = sk.dataset.li === '1';
+    const ritaKnapp = (label, fn) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'sekundar';
+        b.textContent = label;
+        b.addEventListener('click', fn);
+        return b;
+    };
+    const visaSvar = (klass, bricka, rubrik, text, lankUrl, lankText) => {
+        svarYta.replaceChildren();
+        const box = document.createElement('div');
+        box.className = 'snabbkoll-resultat';
+        const pHead = document.createElement('p');
+        const sp = document.createElement('span');
+        sp.className = 'sakerhet ' + klass;
+        sp.textContent = bricka;
+        const st = document.createElement('strong');
+        st.textContent = ' ' + rubrik;
+        pHead.append(sp, st);
+        const pText = document.createElement('p');
+        pText.textContent = text;
+        box.append(pHead, pText);
+        const rad = document.createElement('p');
+        rad.className = 'knapprad';
+        if (lankUrl && lankText) {
+            const a = document.createElement('a');
+            a.className = 'knapp';
+            a.href = lankUrl;
+            a.textContent = lankText;
+            rad.append(a);
+        }
+        rad.append(ritaKnapp('Börja om', ritaStart));
+        box.append(rad);
+        svarYta.append(box);
+    };
+    const fragaDokument = () => {
+        valYta.replaceChildren();
+        svarYta.replaceChildren();
+        const p = document.createElement('p');
+        p.className = 'hjalp';
+        p.textContent = 'Vad handlar mejlet, dokumentet eller bilden om?';
+        valYta.append(p);
+        valYta.append(ritaKnapp('Vardag: läxor, kort frånvaro, eget utkast, nyhetsbrev', () =>
+            visaSvar('sakerhet-GRON', 'Grönt', 'Behöver inte lämnas in.', 'Vardagsmeddelanden och eget arbetsmaterial hanteras på plats och raderas när frågan är klar.')
+        ));
+        valYta.append(ritaKnapp('Klagomål, beslut, protokoll, avtal, myndighet eller särskilt stöd', () =>
+            visaSvar('sakerhet-ROD', 'Rött', 'Ska sparas i diariet.', 'Lämna in som .eml, PDF eller bild under Handling. Känsliga mejl ska aldrig skickas vidare med e-post.', harLi ? '/lamna-in?val=fil' : '', 'Gå till Handling')
+        ));
+        valYta.append(ritaKnapp('Osäker eller oklart om det behöver sparas', () =>
+            visaSvar('sakerhet-GUL', 'Gult', 'Lämna in för bedömning.', 'Registratorn avgör om handlingen ska sparas i diariet. Du får besked med e-post.', harLi ? '/lamna-in?val=fil' : '', 'Gå till Handling')
+        ));
+        valYta.append(ritaKnapp('Tillbaka', ritaStart));
+    };
+    const fragaKrankning = () => {
+        valYta.replaceChildren();
+        svarYta.replaceChildren();
+        const p = document.createElement('p');
+        p.className = 'hjalp';
+        p.textContent = 'Är händelsen allvarlig, upprepad (fler än en gång), eller handlar det om personal mot elev?';
+        valYta.append(p);
+        valYta.append(ritaKnapp('Ja — allvarlig, upprepad eller personal mot elev', () =>
+            visaSvar('sakerhet-ROD', 'Rött', 'Måste anmälas (6 kap. 10 § skollagen).', 'Anmäl under Kränkning så att elevhälsan och rektorn får veta direkt.', harAnmal ? '/lamna-in?val=elev' : '', 'Gå till Kränkning')
+        ));
+        valYta.append(ritaKnapp('Nej — enklare enstaka händelse mellan elever som är löst på plats', () =>
+            visaSvar('sakerhet-GRON', 'Grönt', 'Hanteras på plats (6 kap. 10 § 1 st.).', 'Enklare enstaka händelser som du reder ut direkt och som är lösta behöver inte registreras här.')
+        ));
+        valYta.append(ritaKnapp('Tillbaka', ritaStart));
+    };
+    function ritaStart() {
+        valYta.replaceChildren();
+        svarYta.replaceChildren();
+        if (harAnmal) {
+            valYta.append(ritaKnapp('Kränkning eller trakasserier mot elev', fragaKrankning));
+            valYta.append(ritaKnapp('Oro för barn eller elev (frånvaro, hälsa, hemmet, stöd)', () =>
+                visaSvar('sakerhet-ROD', 'Rött', 'Anmäl till elevhälsan.', 'Misstänker du att ett barn far illa måste du också genast anmäla till socialtjänsten (29 kap. 13 § skollagen).', '/lamna-in?val=oro', 'Gå till Oro för barn eller elev')
+            ));
+            valYta.append(ritaKnapp('Olycksfall eller tillbud (även skada på förskolegård)', () =>
+                visaSvar('sakerhet-ROD', 'Rött', 'Registrera som Olycksfall.', 'Anmäl olyckan eller tillbudet i diariet.', '/lamna-in?val=olycka', 'Gå till Olycksfall')
+            ));
+        }
+        if (harLi) {
+            valYta.append(ritaKnapp('Mejl, SMS, bild, avtal eller protokoll', fragaDokument));
+        }
+        valYta.append(ritaKnapp('Jag behöver hämta uppgifter ur diariet för mitt arbete', () =>
+            visaSvar('sakerhet-GUL', 'Behörighet', 'Begär uppgifter för ditt arbete.', 'Registratorn, rektorn eller elevhälsan prövar vad du behöver för ditt uppdrag.', '/lamna-in?val=tjanst', 'Gå till Hämta uppgifter')
+        ));
+    }
+    ritaStart();
 })();
 
 // Bläddra per klass: den valda klassen är markerad (aria-pressed).

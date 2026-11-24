@@ -25,4 +25,4 @@ Vill du veta vilka personuppgifter vi behandlar om dig eller ditt barn kan du be
 - **Kränkande behandling:** Skolan är skyldig att skyndsamt utreda och sätta in åtgärder om ett barn eller en elev upplever sig utsatt för kränkande behandling (6 kap. 10 § skollagen). Anmälningar och utredningar diarieförs med en neutral beskrivning — utan namn eller detaljer — och själva handlingarna skyddas av sekretess. När huvudmannen (styrelsen) tar del av underlag är barnets och familjens identitet avidentifierad.
 - Skolans gällande plan mot kränkande behandling och andra beslut finns under [Skolans styrdokument](/styrdokument).
 
-Kontakta oss: {{kontakt_epost}}, {{kontakt_telefon}}, {{postadress}}. Besök: {{besoksadress}}, vardagar {{oppettider}}.
+Kontakta oss: {{kontakt_epost}}, {{kontakt_telefon}}, {{postadress}}. Besök: {{besoksadress}}, {{oppettider}}.

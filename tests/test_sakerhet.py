@@ -126,7 +126,9 @@ def test_avslag_lamnar_aldrig_ut_handlingarna(env):
     assert r.status_code == 200, r.text
     client.cookies.clear()
     r = client.post("/hamta/" + r.json()["lank"].rsplit("/", 1)[1])
-    assert zipfile.ZipFile(io.BytesIO(r.content)).namelist() == ["beslut.pdf"]
+    # Ändrat medvetet (P1-IMP-10): en ensam PDF (här avslagets beslut.pdf) hämtas direkt som PDF utan zip-omslag.
+    assert r.status_code == 200 and r.headers["content-type"] == "application/pdf"
+    assert r.content.startswith(b"%PDF")
 
 
 def test_bearer_kod_kan_inte_gissas(env):

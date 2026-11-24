@@ -113,7 +113,7 @@ def las(form):
         if len(v[k]) > MAX_TEXT:
             return v, f"Skriv högst {MAX_TEXT} tecken.", k
     if v["arende_nr"] and not ARENDE_NR.fullmatch(v["arende_nr"]):
-        return v, "Skriv ärendenumret som 2027-0003, eller lämna rutan tom.", "arende_nr"
+        return v, f"Skriv ärendenumret som {_nu().year}-0003, eller lämna rutan tom.", "arende_nr"
     return v, None, None
 
 
@@ -323,8 +323,15 @@ def visning(conn, epost, tid, handling_id):
     En fil som inte går att visa som bild (ett Word-dokument) visas som sin text."""
     if not _oppen(conn, epost, tid, handling_id):
         return None
-    h = dict(conn.execute("SELECT h.id, h.lopnr, h.beskrivning, a.arende_nr FROM handling h LEFT JOIN arende a ON "
-                          "a.id = h.arende_id WHERE h.id = ?", (handling_id,)).fetchone())
+    h = dict(conn.execute(
+        "SELECT h.id, h.lopnr, h.beskrivning, h.riktning, COALESCE(h.inkom_at, h.upprattad_at) AS datum, "
+        "h.process_kod, p.namn AS process_namn, a.arende_nr, t.oppen_till "
+        "FROM handling h LEFT JOIN arende a ON a.id = h.arende_id "
+        "LEFT JOIN process p ON p.kod = h.process_kod "
+        "JOIN tjanstebegaran t ON t.id = ? WHERE h.id = ?",
+        (tid, handling_id),
+    ).fetchone())
+    h["riktning_namn"] = {"INKOMMEN": "Inkommen", "UPPRATTAD": "Upprättad"}.get(h.get("riktning") or "", h.get("riktning") or "")
     from .store import get_store
     h["filer"] = []
     for f in visningsfiler(conn, handling_id):

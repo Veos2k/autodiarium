@@ -155,6 +155,17 @@ def _kalender_snart(conn, roll):
         return None
 
 
+def _dso_text(s):
+    """Sammanställ dataskyddsombudets namn och e-post från inställningarna."""
+    dso_namn = (s.get("huvudman_dso") or s.get("huvudman_dso_namn") or "").strip()
+    dso_epost = (s.get("huvudman_dso_epost") or "").strip()
+    if dso_namn and "@" in dso_namn and not dso_epost:
+        return dso_namn
+    if dso_namn and dso_epost:
+        return f"{dso_namn}, {dso_epost}"
+    return dso_namn or dso_epost
+
+
 def fyll_uppgifter(html):
     """Byt {{platshållare}} i hjälpsidor mot huvudmannens uppgifter. Saknas en uppgift syns det tydligt."""
     import html as _h
@@ -180,10 +191,14 @@ def fyll_uppgifter(html):
             _c2.close()
     except Exception:
         pass
+    dso = _dso_text(s)
+    if dso:
+        varden["kontaktperson_dso"] = dso
     varden["avgift_text"] = avgift_text(s)
     varden["mal_utan"], varden["mal_med"] = mal_text(mal["utan"]), mal_text(mal["med"])
     etikett = {plats: e for _, plats, e in UPPGIFTER}
     etikett["avgift_text"] = "avgift för kopior"
+    etikett["kontaktperson_dso"] = "dataskyddsombud, namn och e-post"
 
     def byt(m):
         namn = m.group(1)
@@ -432,17 +447,7 @@ def svarsmall(conn, mall_id, arende_nr, b, extra=None):
         varden["{{" + plats + "}}"] = s.get(nyckel) or f"[{etikett.lower()}]"
 
     # kontaktperson_dso: sammanställ namn och e-post
-    dso_namn = s.get("huvudman_dso")
-    dso_epost = s.get("huvudman_dso_epost")
-    if dso_namn and "@" in dso_namn and not dso_epost:
-        # Gammal data: namnfältet innehåller e-post
-        varden["{{kontaktperson_dso}}"] = dso_namn
-    elif dso_namn and dso_epost:
-        varden["{{kontaktperson_dso}}"] = f"{dso_namn}, {dso_epost}"
-    elif dso_namn or dso_epost:
-        varden["{{kontaktperson_dso}}"] = dso_namn or dso_epost
-    else:
-        varden["{{kontaktperson_dso}}"] = "[dataskyddsombud, namn och e-post]"
+    varden["{{kontaktperson_dso}}"] = _dso_text(s) or "[dataskyddsombud, namn och e-post]"
     varden["{{plats}}"] = varden["{{besoksadress}}"]
     varden["{{tider}}"] = varden["{{oppettider}}"]
     varden.update(extra or {})
@@ -2638,12 +2643,13 @@ def register_ui_routes(app):
         conn = get_db()
         try:
             try:
-                data, namn = hamta(conn, get_store(), token)
+                data, namn, mime = hamta(conn, get_store(), token)
             except LookupError:
                 return _hamta_sida(conn, token, lank_info(conn, token), 410)
-            return Response(data, media_type="application/zip",
-                             headers={"Content-Disposition": f'attachment; filename="{namn}"',
-                                      "Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
+            from urllib.parse import quote
+            return Response(data, media_type=mime,
+                            headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(namn)}",
+                                     "Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
         finally:
             conn.close()
 
@@ -3235,8 +3241,9 @@ def register_ui_routes(app):
     def _begar_mall(request, conn, handling=None, arende=None, fel=None, falt=None, varden=None):
         from .service import ONSKAD_FORMER
         from . import bladdra
-        h = bladdra.publik_handling(conn, int(handling)) if str(handling or "").isdecimal() else None
-        a = bladdra.publik_arende(conn, int(arende)) if str(arende or "").isdecimal() else None
+        portal = bladdra.portal_pa(conn)
+        h = bladdra.publik_handling(conn, int(handling)) if portal and str(handling or "").isdecimal() else None
+        a = bladdra.publik_arende(conn, int(arende)) if portal and str(arende or "").isdecimal() else None
         if h:
             text = f"Jag vill ta del av handling {h['lopnr']} ({h['beskrivning']}) i sin helhet."
         elif a:
@@ -3245,16 +3252,13 @@ def register_ui_routes(app):
             text = ""
         v = {"text": text, "onskad_form": "EPOST", "namn": "", "kontakt": "", **(varden or {})}
         return render_template("oppet_begar.html", {
-            "active": "bladdra", "user": get_user(request), "oppet": True, "h": h, "a": a, "v": v,
-            "former": ONSKAD_FORMER, "fel": fel, "fel_falt": falt})
+            "active": "bladdra" if portal else "hjalp", "user": get_user(request), "oppet": portal,
+            "portal": portal, "h": h, "a": a, "v": v, "former": ONSKAD_FORMER, "fel": fel, "fel_falt": falt})
 
     @app.get("/oppet/begar")
     async def oppet_begar(request: Request, handling: str = "", arende: str = ""):
-        from . import bladdra
         conn = get_db()
         try:
-            if not bladdra.portal_pa(conn):
-                raise HTTPException(404, "Det öppna diariet är inte påslaget.")
             html = _begar_mall(request, conn, handling, arende)
         finally:
             conn.close()
@@ -3271,8 +3275,7 @@ def register_ui_routes(app):
         handling, arende = str(form.get("handling") or ""), str(form.get("arende") or "")
         conn = get_db()
         try:
-            if not bladdra.portal_pa(conn):
-                raise HTTPException(404, "Det öppna diariet är inte påslaget.")
+            portal = bladdra.portal_pa(conn)
             fel = falt = None
             if form.get("webbplats"):  # fältet syns inte för människor; bara robotar fyller i det
                 fel, falt = "Begäran kunde inte skickas.", "text"
@@ -3295,16 +3298,21 @@ def register_ui_routes(app):
                 html = _begar_mall(request, conn, handling, arende, fel, falt, v)
                 return Response(html, media_type="text/html", status_code=400)
             _BEGAR_SENASTE[ip] = senaste + [nu]
-            h = bladdra.publik_handling(conn, int(handling)) if handling.isdecimal() else None
+            h = bladdra.publik_handling(conn, int(handling)) if portal and handling.isdecimal() else None
             bid, aid = begaran_skapa(conn, text=v["text"], kanal="WEBB", typ="TF", aktor=("SYSTEM", None),
                                      sokande=v["namn"] or None, kontakt=v["kontakt"] or None,
                                      onskad_form=v["onskad_form"], handling_ids=[h["id"]] if h else None)
             b = conn.execute("SELECT b.tidsmal_at, a.arende_nr FROM begaran b JOIN arende a ON a.id = b.arende_id "
                              "WHERE b.id = ?", (bid,)).fetchone()
+            s = {r["nyckel"]: (r["varde"] or "").strip() for r in conn.execute(
+                "SELECT nyckel, varde FROM installning WHERE nyckel IN ('huvudman_epost', 'huvudman_telefon')")}
+            kontakt_skola = ", ".join(x for x in (s.get("huvudman_epost"), s.get("huvudman_telefon")) if x)
             from .service import ONSKAD_FORMER as F
             html = render_template("oppet_begar_klar.html", {
-                "active": "bladdra", "user": get_user(request), "oppet": True, "arende_nr": b["arende_nr"],
-                "tidsmal": b["tidsmal_at"], "form": F[v["onskad_form"]], "kontakt": v["kontakt"]})
+                "active": "bladdra" if portal else "hjalp", "user": get_user(request), "oppet": portal,
+                "portal": portal, "arende_nr": b["arende_nr"], "tidsmal": b["tidsmal_at"],
+                "form": F[v["onskad_form"]], "onskad_form": v["onskad_form"], "kontakt": v["kontakt"],
+                "kontakt_skola": kontakt_skola})
         finally:
             conn.close()
         return Response(html, media_type="text/html", headers={"X-Robots-Tag": "noindex"})
@@ -3436,6 +3444,8 @@ def register_ui_routes(app):
             mapp_path = os.path.join(CONTENT_DIR, mapp)
             if os.path.exists(mapp_path):
                 file_items = _hjalp_items(mapp, mapp_path)
+                if mapp == "externa" and not inloggad:
+                    file_items = [x for x in file_items if x["namn"] != "beskrivning_16e_utkast"]
                 titel, undertitel = section_meta[mapp]
                 if mapp == "dokument":
                     # Styrdokumenten (som styrelsen fastställer) och mallarna att fylla i, var för sig (användaren 2026-10-18).
@@ -3457,9 +3467,7 @@ def register_ui_routes(app):
             domstol = kammarratt(_c)
         finally:
             _c.close()
-        dso_namn = (s.get("huvudman_dso_namn") or "").strip()
-        dso_epost = (s.get("huvudman_dso_epost") or "").strip()
-        dso = f"{dso_namn} ({dso_epost})" if dso_namn and dso_epost else (dso_namn or dso_epost)
+        dso = _dso_text(s)
         kontakt = {
             "skola": (s.get("huvudman_namn") or "").strip(),
             "epost": (s.get("huvudman_epost") or "").strip(),
@@ -4569,10 +4577,19 @@ def register_ui_routes(app):
         if not os.path.exists(full_path):
             raise HTTPException(404, "Sidan finns inte.")
         
-        # Require login except for externa
-        user = None
-        if mapp != "externa":
+        # Require login except for externa (beskrivning_16e_utkast visas bara för inloggade före beslut)
+        user = get_user(request)
+        if mapp != "externa" and not user:
             user = require_user(request)
+        if mapp == "externa" and namn == "beskrivning_16e_utkast" and not user:
+            from . import styrdokument as _sd_pub
+            _c_pub = get_db()
+            try:
+                if _sd_pub.gallande(_c_pub, "beskrivning_16e"):
+                    return Response(status_code=303, headers={"Location": "/styrdokument/beskrivning_16e"})
+            finally:
+                _c_pub.close()
+            raise HTTPException(404, "Beskrivningen är inte fastställd ännu.")
         
         with open(full_path, 'r') as fh:
             md_content = fh.read()
@@ -4617,7 +4634,10 @@ def register_ui_routes(app):
         }
         relaterade = []
         if mapp == "externa":
-            relaterade = [x for x in _hjalp_items("externa", os.path.join(CONTENT_DIR, "externa")) if x["namn"] != namn]
+            relaterade = [
+                x for x in _hjalp_items("externa", os.path.join(CONTENT_DIR, "externa"))
+                if x["namn"] != namn and (user is not None or x["namn"] != "beskrivning_16e_utkast")
+            ]
 
         html = render_template("hjalp_sida.html", {
             "active": "hjalp",

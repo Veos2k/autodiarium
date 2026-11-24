@@ -1,14 +1,15 @@
 {% extends "base.html" %}
 {% from "_tillbaka.html" import tillbaka_lank %}
-{% block title %}Begäran mottagen - Öppet diarium{% endblock %}
+{% block title %}Begäran mottagen{% if portal %} - Öppet diarium{% endif %}{% endblock %}
 {% block heading %}Tack, din begäran har kommit in{% endblock %}
-{% block tillbaka %}{{ tillbaka_lank("/oppet", "Till Öppet diarium") }}{% endblock %}
+{% block tillbaka %}{{ tillbaka_lank("/oppet" if portal else "/hjalp", "Till Öppet diarium" if portal else "Till Hjälp") }}{% endblock %}
 {% block content %}
 <p class="notis klar" role="status">Din begäran har ärendenummer <strong>{{ arende_nr }}</strong>. Spara numret om du vill fråga hur det går.</p>
 <ul>
     <li>Skolan prövar begäran skyndsamt, oftast inom några dagar. Senast <strong>{{ tidsmal | dag }}</strong> ska du ha fått svar.</li>
     <li>Du får handlingarna som: {{ form }}{% if kontakt %} ({{ kontakt }}){% endif %}. Gäller det uppgifter om dig själv eller
-        ditt barn som är sekretess för andra, lämnas de bara ut mot legitimation, inte med e-post. Skolan hör av sig.</li>
+        ditt barn som är sekretess för andra, lämnas de bara ut mot legitimation, inte med e-post.
+        {% if kontakt %}Skolan hör av sig.{% else %}Eftersom du valde att vara anonym kan skolan inte höra av sig — kontakta skolan{% if kontakt_skola %} ({{ kontakt_skola }}){% endif %} och uppge ärendenumret <strong>{{ arende_nr }}</strong> när du vill ta del av handlingarna.{% endif %}</li>
     <li>Lämnar skolan inte ut allt får du ett skriftligt beslut med skälen, och information om hur du överklagar.</li>
 </ul>
 {% endblock %}

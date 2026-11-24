@@ -31,7 +31,7 @@ Mejl och brev:
 
 - formella klagomål på skolan eller undervisningen
 - brev och mejl till och från myndigheter, till exempel Skolinspektionen, socialtjänsten, polisen och kommunen
-- nya mejl i en tråd som redan är ett ärende i diariet
+- nya mejl i en tråd som redan är ett ärende i diariet (skicka vidare till arkiv@ eller lämna in .eml på Personalingång)
 
 Dokument och andra filer:
 
@@ -44,14 +44,14 @@ Dokument och andra filer:
 - tjänsteanteckningar om viktiga samtal, i telefon eller på plats
 - sms och meddelanden i lärplattformen eller en chatt om något av det här: ta en skärmbild eller spara som PDF
 
-Kränkande behandling och oro för en elev anmäler du till elevhälsan: välj Något har hänt en elev på Personalingång.
+Kränkande behandling och oro för barn eller elev anmäler du till elevhälsan: välj Kränkning eller Oro för barn eller elev på Personalingång.
 
 ## Mejl och filer med känsliga uppgifter
 
 Hälsa, diagnoser och kränkningar:
 
 1. Skicka det inte vidare med e-post.
-2. Spara mejlet som PDF (Skriv ut, Spara som PDF) eller ta en skärmbild.
+2. Spara mejlet som en mejlfil (.eml) eller som PDF (Skriv ut, Spara som PDF), eller ta en skärmbild.
 3. Lämna in filen på Personalingång.
 4. Radera mejlet och töm papperskorgen.
 5. Svara kort utan att upprepa innehållet: ”Tack för ditt mejl. Jag har tagit emot uppgifterna och hanterar ärendet i vårt säkra system.”

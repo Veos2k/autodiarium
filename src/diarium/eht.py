@@ -838,7 +838,9 @@ ANMAL_GRUPPER = (
 ANMAL_TYPER = {k: t for _, rader in ANMAL_GRUPPER for k, t, _, _ in rader}
 ANMAL_ARENDETYP = {k: typ for _, rader in ANMAL_GRUPPER for k, _, typ, _ in rader}
 ANMAL_RUBRIK = {k: r for _, rader in ANMAL_GRUPPER for k, _, _, r in rader}
-# Sorterna där formuläret frågar "Hur?" (formerna för kränkningar).
+# Kategorier som personalen kan välja i vägen Oro för barn eller elev (/lamna-in?val=oro).
+ORO_KATEGORIER = tuple((k, t) for k, t, _, _ in ANMAL_GRUPPER[1][1])
+ORO_KATEGORI_KODER = {k for k, _ in ORO_KATEGORIER}
 ANMAL_HUR = tuple(k for k, typ in ANMAL_ARENDETYP.items() if typ == "KRANKNING")
 # Sorterna där skolans personal också måste göra en orosanmälan till socialtjänsten om ett barn kan fara illa.
 ANMAL_OROSANMALAN = ("SJALVSKADA", "HEMMET", "HEDER", "SEXUELLT", "ALKOHOL_DROGER", "KRIMINALITET", "EXTREMISM")
@@ -914,8 +916,11 @@ def anmal_las(form, idag=None, doman="", epost=None):
     from datetime import date as _date
     from .service import _epost_adress
     v = {k: " ".join(str(form.get(k) or "").split()) for k in ("epost", "hur", "lost", "uppfoljning", "allvar")}
-    v["sort_forval"] = "OLYCKA" if str(form.get("sort_forval") or "").strip() == "OLYCKA" else ""
-    if v["sort_forval"] == "OLYCKA":
+    sf = str(form.get("sort_forval") or "").strip()
+    v["sort_forval"] = sf if sf in ("OLYCKA", "ORO") else ""
+    oro_typ = str(form.get("oro_typ") or "").strip()
+    v["oro_typ"] = oro_typ if v["sort_forval"] == "ORO" and oro_typ in ORO_KATEGORI_KODER else ""
+    if v["sort_forval"] in ("OLYCKA", "ORO"):
         v["allvar"] = v["allvar"] or "ANNAT"
         v["lost"] = v["lost"] or UPPHORT
     if epost:
@@ -1049,6 +1054,8 @@ def anmal_markdown(v, nu):
     # För olycka och ANNAT används en neutral rubrik så att AI:ns sekretessbedömning inte leds fel av "elevhälsan".
     if v.get("sort_forval") == "OLYCKA":
         titel = "Anmälan om olycka eller tillbud"
+    elif v.get("sort_forval") == "ORO":
+        titel = "Anmälan om oro för barn eller elev"
     elif v.get("allvar") == "ANNAT":
         titel = "Anmälan från personal"
     else:
@@ -1065,7 +1072,10 @@ def anmalare_text(v):
 
 def anmal_text(v):
     """Anmälarens ord med svaren på frågorna (användaren 2026-10-26). Det är det AI-stödet läser."""
-    return (v["vad"] + (f"\n\nHur anmälaren fick veta det: {v['hur']}" if v.get("hur") else "")
+    oro_rad = (f"\n\nVad oron gäller: {ANMAL_TYPER[v['oro_typ']]}"
+               if v.get("sort_forval") == "ORO" and v.get("oro_typ") in ANMAL_TYPER else "")
+    return (v["vad"] + oro_rad
+            + (f"\n\nHur anmälaren fick veta det: {v['hur']}" if v.get("hur") else "")
             + (f"\n\nSamtal med eleverna: {v['samtal']}" if v.get("samtal") else "")
             + (f"\n\nAnmälarens bedömning: {ANMAL_ALLVAR_VAL[v['allvar']][0]}" if v.get("allvar") in ANMAL_ALLVAR_VAL else "")
             + (f"\n\nHar det upphört: {v['lost']}" if v.get("lost") else "")
@@ -1087,8 +1097,10 @@ def anmal_skapa(conn, store, v, nu=None, valda=()):
     nu = nu or _nu()
     v = {**v, "roll": "Personal", "namn": v.get("namn") or anmal_namn(conn, v["epost"])}
     ar_olycka = v.get("sort_forval") == "OLYCKA"
-    rubrik = ANMAL_RUBRIK["OLYCKA"] if ar_olycka else ANMAL_RUBRIK["OVRIGT"]
-    arende_typ = ANMAL_ARENDETYP["OLYCKA"] if ar_olycka else ANMAL_ARENDETYP["OVRIGT"]
+    ar_oro = v.get("sort_forval") == "ORO"
+    oro_nyckel = v.get("oro_typ") if ar_oro and v.get("oro_typ") in ANMAL_ARENDETYP else "ELEVHALSA"
+    rubrik = ANMAL_RUBRIK["OLYCKA"] if ar_olycka else (ANMAL_RUBRIK[oro_nyckel] if ar_oro else ANMAL_RUBRIK["OVRIGT"])
+    arende_typ = ANMAL_ARENDETYP["OLYCKA"] if ar_olycka else (ANMAL_ARENDETYP[oro_nyckel] if ar_oro else ANMAL_ARENDETYP["OVRIGT"])
     sokt = anmal_text(v) + " " + v["namn"]
     personer, oklara = hitta_personer(conn, sokt)
     # valda: person.id, eller (person.id, delen i händelsen) från personvalet (användaren 2026-11-02).
@@ -1127,6 +1139,8 @@ def anmal_skapa(conn, store, v, nu=None, valda=()):
            "epost": v["epost"], "anmalare": v["namn"], "lost": v["lost"], "uppfoljning": v["uppfoljning"]}
     if ar_olycka:
         anm.update({"sort": ANMAL_TYPER["OLYCKA"], "sort_nyckel": "OLYCKA"})
+    elif ar_oro and v.get("oro_typ") in ANMAL_TYPER:
+        anm.update({"sort": ANMAL_TYPER[oro_nyckel], "sort_nyckel": oro_nyckel})
     # Anmälarens bedömning (användaren 2026-11-01) gäller; AI-stödet ändrar den inte (anmal_sortering_spara).
     val = v.get("allvar") or ""
     anm.update({"allvar_val": val, "spar": "ANMALAREN" if val == "ENSTAKA" else "ELEVHALSAN"})
@@ -1182,7 +1196,8 @@ def anmal_sortering_spara(conn, aid, nyckel, falt, kontroll, aktor=("AI", "AI"))
             uppg = conn.execute("SELECT COUNT(*) FROM arende_uppgift WHERE arende_id = ?", (a["id"],)).fetchone()[0]
             if a["status"] != "OPPEN" or uppg or a["typ"] == typ and a["rubrik"].startswith(rubrik):
                 continue
-            kl = a["rubrik"][len(ANMAL_RUBRIK["OVRIGT"]):] if a["rubrik"].startswith(ANMAL_RUBRIK["OVRIGT"]) else ""
+            bas_rubrik = next((r for r in (ANMAL_RUBRIK["OVRIGT"], ANMAL_RUBRIK["ELEVHALSA"]) if a["rubrik"].startswith(r)), "")
+            kl = a["rubrik"][len(bas_rubrik):] if bas_rubrik else ""
             conn.execute("UPDATE arende SET typ = ?, rubrik = ? WHERE id = ?", (typ, rubrik + kl, a["id"]))
             logg(conn, aktor[0], "UPDATE", "arende", a["id"], fore=json.dumps({"typ": a["typ"], "rubrik": a["rubrik"]}, ensure_ascii=False),
                  efter=json.dumps({"typ": typ, "rubrik": rubrik + kl}, ensure_ascii=False), orsak="AI-stödet sorterade anmälan",
@@ -1190,8 +1205,8 @@ def anmal_sortering_spara(conn, aid, nyckel, falt, kontroll, aktor=("AI", "AI"))
             if a["tilldelad_id"]:  # någon har redan tagit ärendet: typens uppgifter kommer nu
                 _lagg_uppgiftsmall(conn, a["id"], typ, stockholm_now(), aktor, ansvarig=a["tilldelad_id"])
             for (hid,) in conn.execute("SELECT id FROM handling WHERE arende_id = ? AND kanal IN ('WEBB', 'PERSONALPORTAL') "
-                                       "AND riktning IN ('INKOMMEN', 'UPPRATTAD') AND beskrivning = ?",
-                                       (a["id"], ANMAL_RUBRIK["OVRIGT"])).fetchall():
+                                       "AND riktning IN ('INKOMMEN', 'UPPRATTAD') AND beskrivning IN (?, ?)",
+                                       (a["id"], ANMAL_RUBRIK["OVRIGT"], ANMAL_RUBRIK["ELEVHALSA"])).fetchall():
                 conn.execute("UPDATE handling SET beskrivning = ? WHERE id = ?", (rubrik, hid))
                 fts_uppdatera(conn, hid, rubrik)
                 logg(conn, aktor[0], "UPDATE", "handling", hid, efter=json.dumps({"beskrivning": rubrik}, ensure_ascii=False),
@@ -1877,12 +1892,13 @@ def register(app):
     _UTAN_SPAR = {"X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store"}
 
     def _anmal_sida(request, conn, v=None, fel=None, falt=None, status=200, utkast=None, token=None, valda=(), byt=None,
-                    olycka=False):
+                    olycka=False, oro=False):
         """Formuläret. utkast och token: anmälaren har verifierat sin e-post (eht_utkast), och kan välja personer.
         byt: länken tillbaka till valet på /lamna-in syns (E1, docs/plan/2026-11-19_en_sida_samtal_notiser.md); None:
-        när sidan Lämna in också tar emot filer. olycka: vägen Olycksfall under Registrera uppgifter (2026-11-23)."""
+        när sidan Lämna in också tar emot filer. olycka: vägen Olycksfall (2026-11-23); oro: vägen Oro för barn eller elev."""
         from . import eht_utkast, inlamning, porten
         olycka = bool(olycka or (v or {}).get("sort_forval") == "OLYCKA")
+        oro = bool(oro or (v or {}).get("sort_forval") == "ORO") and not olycka
         s_porten = None if utkast else porten.hitta(conn, request)  # P5, P6: låst adress och hjälpen
         if byt is None:
             byt = inlamning.pa(conn)
@@ -1893,9 +1909,10 @@ def register(app):
             f"SELECT id, namn, klass, titel, typ FROM person WHERE aktiv = 1 AND typ IN ('ELEV', 'PERSONAL') AND id IN "
             f"({','.join('?' * len(delar))})", list(delar))] if delar else []
         html = render_template("anmal.html", {
-            "active": "anmal", "user": None, "v": v or {}, "fel": fel, "falt": falt, "olycka": olycka,
-            "anmal_hur": ANMAL_HUR, "anmal_lost": ANMAL_LOST, "upphort": UPPHORT, "doman": _anmal_doman(conn),
-            "anmal_allvar": ANMAL_ALLVAR_KRANKNING, "utkast": utkast, "token_url": token, "valda": valda_rader, "byt": byt,
+            "active": "anmal", "user": None, "v": v or {}, "fel": fel, "falt": falt, "olycka": olycka, "oro": oro,
+            "oro_kategorier": ORO_KATEGORIER, "anmal_hur": ANMAL_HUR, "anmal_lost": ANMAL_LOST, "upphort": UPPHORT,
+            "doman": _anmal_doman(conn), "anmal_allvar": ANMAL_ALLVAR_KRANKNING, "utkast": utkast, "token_url": token,
+            "valda": valda_rader, "byt": byt,
             "porten": s_porten, "hjalp": porten.hjalp_ctx(conn, s_porten) if s_porten else None,
             "max_filer": ANMAL_MAX_FILER,
             "filer": (eht_utkast.filer(conn, utkast["id"]) if utkast else []),
@@ -2024,8 +2041,9 @@ def register(app):
         from starlette.background import BackgroundTask
         from . import eht_ai
         ar_olycka = v.get("sort_forval") == "OLYCKA"
+        ar_oro = v.get("sort_forval") == "ORO"
         return _anmal_klar({"nr": nr, "nummer": nummer, "mejlat": mejlat, "epost": v["epost"], "v": v,
-                            "vanlig": v.get("allvar") == "ENSTAKA", "olycka": ar_olycka},
+                            "vanlig": v.get("allvar") == "ENSTAKA", "olycka": ar_olycka, "oro": ar_oro},
                            background=None if ar_olycka else BackgroundTask(eht_ai.sortera_anmalan, aid))
 
     @app.post("/anmal/avbryt/{token}")

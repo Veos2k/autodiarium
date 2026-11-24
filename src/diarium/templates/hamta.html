@@ -19,10 +19,10 @@
         <p class="marke">{{ huvudman or "Autodiarium" }}</p>
         {% if info and info.status == "GILTIG" %}
         <h1>{{ "Hämta beslutet" if info.beslut_typ == "AVSLAG" else "Hämta handlingarna" }}</h1>
-        <p>Ärende {{ info.arende_nr }}. Filerna kommer i en zip-fil. Spara den på din dator.</p>
+        <p>Ärende {{ info.arende_nr }}. {% if info.ar_pdf %}Filen hämtas som PDF. Spara den på din dator.{% else %}Filerna kommer i en zip-fil. Spara den på din dator.{% endif %}</p>
         <p>Du kan hämta {{ {1: "en gång till", 2: "två gånger till", 3: "tre gånger till"}.get(info.kvar, info.kvar ~ " gånger till") }}. Länken gäller till och med {{ info.giltig_till[:10] }}.</p>
         <form method="post" action="/hamta/{{ token }}">
-            <button type="submit">Ladda ner (zip)</button>
+            <button type="submit">{{ "Ladda ner (PDF)" if info.ar_pdf else "Ladda ner (zip)" }}</button>
         </form>
         {% else %}
         <h1>Länken går inte att använda</h1>

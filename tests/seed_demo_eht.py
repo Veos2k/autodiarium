@@ -259,6 +259,12 @@ def fyll(katalog):
                                         "De städade upp och satte sig."})
     assert r.status_code == 200, r.text[:300]
     antal += 1
+    # Demon: ta bort den enskilda frånvaroanmälan från Öppet diarium så inget barns feberanteckning syns publikt (P1-IMP-08).
+    with d.db:
+        d.db.execute(
+            "UPDATE handling SET allman_status = 'RINGA_BETYDELSE' "
+            "WHERE beskrivning LIKE 'Frånvaroanmälan%' AND allman_status = 'ALLMAN'"
+        )
     d.db.close()
     return antal, borta
 
