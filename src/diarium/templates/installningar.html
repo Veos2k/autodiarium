@@ -89,6 +89,7 @@ finns kvar i loggen. <strong>Återställ konto</strong> om någon har tappat bor
             {% elif a.pagaende and not a.har_losen %}<span class="badge badge-varning">Länk skickad</span><br><small>Väntar på att hen hämtar lösenordet</small>
             {% elif a.har_losen and not a.aktiverad_at %}<span class="badge badge-varning">Nästan klar</span><br><small>Lägger till en reservadress</small>
             {% else %}<span class="badge badge-ok">Aktiv</span>{% endif %}
+            {% if a.franvarande_aktiv %}<br><span class="badge badge-varning">Frånvarande t.o.m. {{ a.franvarande_till | dag }}</span>{% endif %}
 </td>
         <td class="datum" data-etikett="Senast inloggad">{{ (a.senast | datum) if a.senast else "Aldrig" }}</td>
         <td class="knapprad" data-etikett="Åtgärd">
@@ -134,6 +135,35 @@ finns kvar i loggen. <strong>Återställ konto</strong> om någon har tappat bor
     </tbody>
 </table>
 </div>
+<section class="kort" id="anvandare-franvaro">
+<h3>Semesterläge och ställföreträdare</h3>
+<p>Ange frånvaro och ställföreträdare för en kollega (eller lämna datumet tomt för att stänga av). Ersättaren får aldrig mer behörighet än sin egen roll och sitt eget delegationsbeslut.</p>
+<form hx-post="/api/anvandare/franvaro" hx-disabled-elt="find button" data-kraver-inmatning>
+    <div class="form-row">
+        <label for="fr-anvandare">Användare</label>
+        <select id="fr-anvandare" name="anvandare_id" required>
+            <option value="">Välj användare</option>
+            {% for a in anvandare if a.kan_franvaro %}
+            <option value="{{ a.id }}">{{ a.namn }} ({{ ROLLNAMN.get(a.roll, a.roll) }})</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="form-row">
+        <label for="fr-till">Frånvarande till och med (lämna tomt för att stänga av)</label>
+        <input type="date" id="fr-till" name="franvarande_till">
+    </div>
+    <div class="form-row">
+        <label for="fr-ersattare">Ställföreträdare</label>
+        <select id="fr-ersattare" name="ersattare_id">
+            <option value="">Ingen</option>
+            {% for k in anvandare if k.kan_franvaro %}
+            <option value="{{ k.id }}">{{ k.namn }} ({{ ROLLNAMN.get(k.roll, k.roll) }})</option>
+            {% endfor %}
+        </select>
+    </div>
+    <button type="submit">Uppdatera frånvaro</button>
+</form>
+</section>
 <section class="kort">
 <h3>Lägg till användare</h3>
 <p>Personen får ett mejl med en engångslänk. Med länken hämtar hen sitt lösenord, som visas en gång. Sedan lägger

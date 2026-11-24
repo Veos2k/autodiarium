@@ -5,6 +5,36 @@
 {% block content %}
 <p>Du är inloggad som revisor. Du kan kontrollera att loggen är hel och exportera den. Du ser inte handlingarnas innehåll.</p>
 
+{% if tillsyn %}
+<section class="kort" id="revisor-tillsyn" aria-labelledby="tillsyn-rubrik">
+<h2 id="tillsyn-rubrik"><span class="del-ikon">{{ ikon("puls") }}</span>Regelefterlevnad och tillsyn</h2>
+<p class="ledtext">Skrivskyddad översikt med enbart antal och status – aldrig namn eller innehåll i handlingar.</p>
+<div class="kpi-rad tillsyn-grid">
+    <div class="kort kpi-kort">
+        <span class="kpi-tal">{{ tillsyn.logg_antal }}</span>
+        <span class="kpi-etikett">Rader i hashkedjan</span>
+        <small class="kpi-text">{% if tillsyn.senast_verifierad_ts %}{{ "Hel" if tillsyn.senast_verifierad_ok else "Bruten" }} {{ tillsyn.senast_verifierad_ts | dag }}{% else %}Inte verifierad via webben än{% endif %} · AI-anrop: {{ tillsyn.ai_anrop }} · AI-beslut: {{ tillsyn.ai_beslut }}</small>
+    </div>
+    <div class="kort kpi-kort">
+        <span class="kpi-tal">{{ tillsyn.forsenade_totalt }}</span>
+        <span class="kpi-etikett">Försenade begäranden</span>
+        <small class="kpi-text">TF: {{ tillsyn.forsenade_tf }} · GDPR: {{ tillsyn.forsenade_gdpr }} · Öppna PU-incidenter: {{ tillsyn.incidenter_oppna }}{% if tillsyn.incidenter_sena %} ({{ tillsyn.incidenter_sena }} sena){% endif %}</small>
+    </div>
+    <div class="kort kpi-kort">
+        <span class="kpi-tal">{{ tillsyn.gallring_redo }}</span>
+        <span class="kpi-etikett">Redo för gallring</span>
+        <small class="kpi-text">Gallrade hittills: {{ tillsyn.gallring_klara }} · Ogranskade &gt; 2 arbetsdagar: {{ tillsyn.ogranskade_sena }}</small>
+    </div>
+    <div class="kort kpi-kort">
+        <span class="kpi-tal">{{ tillsyn.styrdok_galler }} / {{ tillsyn.styrdok_totalt }}</span>
+        <span class="kpi-etikett">Gällande styrdokument</span>
+        <small class="kpi-text">Saknas: {{ tillsyn.styrdok_saknas }} · Väntar på underskrift: {{ tillsyn.styrdok_underskrift }} · Dags att se över: {{ tillsyn.styrdok_oversyn }}</small>
+    </div>
+</div>
+<p class="ledtext"><small>Aktiva konton utan inloggning på 90 dagar: <strong>{{ tillsyn.inaktiva_konton }}</strong> · Stickprovsbedömningar i år: <strong>{{ tillsyn.granskade_ar }}</strong> (<a href="/granskning">Öppna granskning</a>).</small></p>
+</section>
+{% endif %}
+
 <div class="tvakol">
 <section class="kort">
 <h2><span class="del-ikon">{{ ikon("skold") }}</span>Verifiera loggen</h2>

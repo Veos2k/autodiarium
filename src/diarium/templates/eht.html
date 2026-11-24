@@ -10,6 +10,16 @@
    elever står bara bland deltagarna i ärendet, aldrig i rubriken. Samma byggstenar som Idag: kort, ledtext, brickor.
    Användaren 2026-10-22: förklaringarna ligger bakom ?-ikonen, inte som en rad text (B3). #}
 {% block content %}
+{% if semester and (semester.franvarande or semester.ersatter) %}
+<div class="notis info" id="semesterlage-banner" role="status">
+    {% if semester.franvarande %}
+    <p><strong>Semesterläge är aktivt</strong> till och med {{ semester.till | dag }}.{% if semester.ersattare %} Dina uppgifter och e-postnotiser styrs till <strong>{{ semester.ersattare.namn }}</strong>.{% endif %} <a href="/mitt-konto#franvaro">Ändra under Mitt konto</a>.</p>
+    {% endif %}
+    {% if semester.ersatter %}
+    <p><strong>Du är ställföreträdare</strong> för {% for e in semester.ersatter %}<strong>{{ e.namn }}</strong> (t.o.m. {{ e.franvarande_till | dag }}){% if not loop.last %}, {% endif %}{% endfor %}.</p>
+    {% endif %}
+</div>
+{% endif %}
 {% if user.roll != "EHT" %}<p class="eht-lankar"><a href="/eht/sok">Sök</a> · <a href="/eht/statistik">Statistik för elevhälsan</a> · <a href="/plan-mot-krankande-behandling">Plan mot kränkande behandling</a></p>
 {% else %}<p class="eht-lankar"><a href="/plan-mot-krankande-behandling">Plan mot kränkande behandling</a></p>{% endif %}
 {# Planen mot kränkande behandling ses över varje år (6 kap. 8 § skollagen, användaren 2026-11-01). #}

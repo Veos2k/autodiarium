@@ -91,15 +91,32 @@ def att_gora(conn, user, now=None):
     försenade först. Varje punkt har ett id, en fas, en text och en länk."""
     from .service import stockholm_now, arende_fas
     from .delegation import kan_besluta
+    from . import semesterlage
     now = now or stockholm_now()
     roll, uid = user["roll"], user["id"]
     if roll in ("REVISOR", "HUVUDMAN"):  # huvudmannen ser bara /huvudman (2026-10-24 kväll)
         return []
+    # P2-EXT-01: när användaren har aktivt semesterläge med ställföreträdare styrs Att göra till ersättaren.
+    if semesterlage.aktiv_ersattare(conn, uid, now.date()):
+        return []
+    ersatter = semesterlage.ersatter_lista(conn, uid, now.date())
+    ersatter_ids = {e["id"] for e in ersatter}
+    ersatter_str_ids = {str(e["id"]) for e in ersatter}
+    ersatter_namn = {e["id"]: e["namn"] for e in ersatter}
+    mina_ids = {uid} | ersatter_ids
+    mina_str_ids = {str(uid)} | ersatter_str_ids
+
+    def _via(ansv_id):
+        if ansv_id is not None and ansv_id in ersatter_namn:
+            return f" (ställföreträdare för {ersatter_namn[ansv_id]})"
+        return ""
+
     # Dual-hat systemadmin (P2-IMP-03): i en liten skola har systemadministratören ofta även registratorsrollen och
     # ser både Systemet (#fas-system) och arbetets fyra steg (1-2-3-4) på Idag.
     system_ut = ([{"id": i, "fas": "system", "fas_namn": FAS_NAMN["system"], "text": t, "url": u, "tid": ""}
                   for t, u, i in system_punkter(conn, now)] if user.get("sysadmin") else [])
     far = conn.execute("SELECT far_besluta FROM anvandare WHERE id = ?", (uid,)).fetchone()
+    # Ersättare får ALDRIG mer beslutsrätt än sin egen roll och sitt eget delegationsbeslut.
     beslutar = kan_besluta(roll, far[0] if far else 0)
     namn = {str(r[0]): r[1] for r in conn.execute("SELECT id, namn FROM anvandare")}
     ut = []
@@ -118,29 +135,30 @@ def att_gora(conn, user, now=None):
             "ORDER BY b.tidsmal_at"):
         tid, prio, niva = _tid(b, now)
         vad = "Begäran " + (b["arende_nr"] or str(b["id"])) + (" (GDPR)" if b["typ"] == "BEGARAN_GDPR" else "")
-        mig = b["tilldelad_id"] == uid
+        mig = b["tilldelad_id"] in mina_ids
+        via = _via(b["tilldelad_id"])
         if b["status"] == "BESLUTAD":
             if b["beslutsfattare"]:
                 # Beslutet är fattat: registratorn och den som fattade beslutet skickar (användaren 2026-10-20).
-                if roll == "ADMIN" or b["beslutsfattare"] == str(uid):
+                if roll == "ADMIN" or b["beslutsfattare"] in mina_str_ids:
                     # "och handlingarna" bara när något dokument följer med; ett avslag utan handlingar har bara beslutet.
                     # Samma verb som steget och knappen på sidan (UX-svepet 2026-11-13): "expedierad" finns inte som knapp.
                     text = ("skicka beslutet och handlingarna till personen" if b["antal"]
                             else "skicka beslutet till personen")
-                    ut.append(("skicka", f"{vad}: {text}",
+                    ut.append(("skicka", f"{vad}: {text}{via}",
                                f"/begaran/{b['id']}", tid, prio, f"b{b['id']}-skicka"))
             elif b["ingar_av"]:
                 # Svaret "inget finns" är sparat och väntar på leveransen: den som skrev det och registratorn sköter
                 # det. Ingen andra kontroll (beslut av användaren 2026-11-12, regel M1).
-                if roll == "ADMIN" or str(b["ingar_av"]) == str(uid):
-                    ut.append(("skicka", f"{vad}: registrera hur svaret lämnades och avsluta",
+                if roll == "ADMIN" or str(b["ingar_av"]) in mina_str_ids:
+                    ut.append(("skicka", f"{vad}: registrera hur svaret lämnades och avsluta{via}",
                                f"/begaran/{b['id']}", tid, prio, f"b{b['id']}-skicka"))
         elif b["ingar_av"]:
             # Svaret "inget finns" är sparat men inte skickat: den som skrev det skickar det själv, eller registratorn.
             # Rektorn behövs inte (beslut av användaren 2026-11-12, regel M1 i docs/plan/2026-11-12_rektorn_bara_nar_det_behovs.md).
-            if roll == "ADMIN" or mig or str(b["ingar_av"]) == str(uid):
+            if roll == "ADMIN" or mig or str(b["ingar_av"]) in mina_str_ids:
                 vad_finns = "inga personuppgifter" if b["typ"] == "BEGARAN_GDPR" else "inga handlingar"
-                ut.append(("skicka", f"{vad}: skicka svaret att {vad_finns} finns", f"/begaran/{b['id']}#inga-handlingar",
+                ut.append(("skicka", f"{vad}: skicka svaret att {vad_finns} finns{via}", f"/begaran/{b['id']}#inga-handlingar",
                            tid, prio, f"b{b['id']}-skicka"))
         elif b["antal"] == 0:
             # En ny begäran utan handlingar syns för registratorn och för den som får besluta
@@ -148,11 +166,11 @@ def att_gora(conn, user, now=None):
             # är flyttad till hen: ingen ansvarar för den, så den är registratorns (beslut av användaren 2026-11-12,
             # regel L6 i docs/plan/2026-11-12_lankar_och_begaran_vy.md).
             if roll == "ADMIN" or (beslutar and mig):
-                ut.append(("samla", f"{vad}: ta fram de handlingar som begärs", f"/begaran/{b['id']}", tid, prio,
+                ut.append(("samla", f"{vad}: ta fram de handlingar som begärs{via}", f"/begaran/{b['id']}", tid, prio,
                            f"b{b['id']}-samla"))
         elif roll == "ADMIN" and not b["sokning_intygad_at"]:
             # Samma fas som på begärans sida (ui.begaran_nu): registratorn samlar tills listan är klar (2026-10-11).
-            ut.append(("samla", f"{vad}: gå igenom listan och klicka Listan är klar", f"/begaran/{b['id']}", tid, prio,
+            ut.append(("samla", f"{vad}: gå igenom listan och klicka Listan är klar{via}", f"/begaran/{b['id']}", tid, prio,
                        f"b{b['id']}-samla"))
         else:
             # Regel M3 (beslut av användaren 2026-11-12): den som får besluta får en begäran bara när den är flyttad till
@@ -164,12 +182,12 @@ def att_gora(conn, user, now=None):
                 from .service import skydd_i_begaran
                 kraver = skydd_i_begaran(conn, b["id"])
             ansv_far = bool(b["tilldelad_id"]) and kan_besluta(b["ansv_roll"], b["ansv_far"] or 0)
-            prova_ = (f"/beslut/{b['id']}", f"{vad}: pröva handlingarna och besluta" if kraver
-                     else f"{vad}: allt är offentligt. Pröva och lämna ut")
+            prova_ = (f"/beslut/{b['id']}", (f"{vad}: pröva handlingarna och besluta" if kraver
+                      else f"{vad}: allt är offentligt. Pröva och lämna ut") + via)
             if mig and (beslutar or not kraver):
                 ut.append(("prova", prova_[1], prova_[0], tid, prio, f"b{b['id']}-prova"))
             elif mig:
-                ut.append(("prova", f"{vad}: du är ansvarig men har inte rätt att besluta. Lämna över till någon som har det",
+                ut.append(("prova", f"{vad}: du är ansvarig men har inte rätt att besluta. Lämna över till någon som har det{via}",
                            f"/begaran/{b['id']}#kommentarer", tid, prio, f"b{b['id']}-lamna"))
             elif intygad and kraver and beslutar and not ansv_far:
                 ut.append(("prova", prova_[1], prova_[0], tid, prio, f"b{b['id']}-prova"))
@@ -180,44 +198,59 @@ def att_gora(conn, user, now=None):
                 ut.append(("prova", f"{vad}: väntar på beslut" + (f" av {vem}" if vem else ". Be någon med rätt att besluta pröva den"),
                            f"/begaran/{b['id']}", tid, prio + 3, f"b{b['id']}-vantar"))
     # Elevärendemodulen (R6 i plan: docs/plan/2026-10-21_elevarende.md): det tilldelade ärendet och uppgifterna hör hit.
-    # Ett ärende utan tilldelning syns för alla som får besluta, ett tilldelat bara för den tilldelade.
+    # Ett ärende utan tilldelning syns för alla som får besluta, ett tilldelat bara för den tilldelade (eller ersättaren).
     # Begärandens ärenden har egna punkter ovan och tas inte med här (de blev dubbletter, granskning 2026-10-21).
     from .service import ELEVARENDE_TYPER, BEGARAN_TYPER
     # En enstaka kränkning som anmälaren hanterar själv (eht_vanlig, användaren 2026-11-01) väntar inte på någon.
+    ph_mina = ",".join("?" * len(mina_ids))
     for a in conn.execute("SELECT id, arende_nr, rubrik, typ, tilldelad_id, tidsmal_at FROM arende "
                           "WHERE status = 'OPPEN' AND typ NOT IN (%s) AND NOT (tilldelad_id IS NULL AND "
                           "COALESCE(json_extract(anmalan_data, '$.spar'), '') = 'ANMALAREN') ORDER BY tidsmal_at"
                           % ",".join("?" * len(BEGARAN_TYPER)), tuple(BEGARAN_TYPER)):
         if a["tilldelad_id"] is not None:
-            if a["tilldelad_id"] != uid:
+            if a["tilldelad_id"] not in mina_ids:
                 continue
         elif not (beslutar and a["typ"] in ELEVARENDE_TYPER):
             continue
+        # Behörighetsgräns för ersättare: en ställföreträdare får inte ärenden utanför sin egen roll.
+        if a["tilldelad_id"] is not None and a["tilldelad_id"] != uid:
+            if a["typ"] in ELEVARENDE_TYPER and roll not in ("EHT", "BESLUTSFATTARE"):
+                continue
+            if a["typ"] not in ELEVARENDE_TYPER and roll == "EHT":
+                continue
         if a["typ"] == "KLAGOMAL_SKOLA" and conn.execute(
-                "SELECT 1 FROM arende_uppgift WHERE arende_id = ? AND ansvarig = ? AND klar_at IS NULL", (a["id"], uid)).fetchone():
+                f"SELECT 1 FROM arende_uppgift WHERE arende_id = ? AND ansvarig IN ({ph_mina}) AND klar_at IS NULL",
+                (a["id"], *mina_ids)).fetchone():
             continue  # uppgiften nedan är raden för klagomålet: en rad, inte tre (granskningen 2026-11-18, F3)
         tid, prio, niva = _tid(a, now)
         fas_nr = arende_fas(conn, a["id"])
+        via = _via(a["tilldelad_id"])
         vad = f"Ärende {a['arende_nr']}: {a['rubrik']}"
         # Ett elevärende har sin sida under /eht (användaren 2026-10-24 kväll: länken till /arenden/{id} ledde till en
         # sida där rektorn inte kunde göra något).
         if a["typ"] in ELEVARENDE_TYPER:
-            ut.append(("eht", vad + ("" if a["tilldelad_id"] else ". Ingen ansvarar för det än"),
+            ut.append(("eht", vad + ("" if a["tilldelad_id"] else ". Ingen ansvarar för det än") + via,
                        f"/eht/arenden/{a['id']}", tid, prio, f"a{a['id']}"))
             continue
         if fas_nr == 3:
-            ut.append(("prova", f"{vad}. Allt är gjort: skriv resultatet och avsluta ärendet", f"/arenden/{a['id']}#avsluta",
+            ut.append(("prova", f"{vad}. Allt är gjort: skriv resultatet och avsluta ärendet{via}", f"/arenden/{a['id']}#avsluta",
                        tid, prio, f"a{a['id']}"))
         else:
             ut.append(("in" if fas_nr == 1 else "samla",
-                       vad + ("" if a["tilldelad_id"] else ". Ingen ansvarar för det än"),
+                       vad + ("" if a["tilldelad_id"] else ". Ingen ansvarar för det än") + via,
                        f"/arenden/{a['id']}", tid, prio, f"a{a['id']}"))
     from . import eht_mallar as M
     huvudman, huvudman_typer, skola_klagomal = [], set(), set()
-    for u in conn.execute("SELECT u.id, u.arende_id, u.text, u.tidsmal_at, u.mall, a.arende_nr, a.typ FROM arende_uppgift u "
-                          "JOIN arende a ON a.id = u.arende_id WHERE u.ansvarig = ? AND u.klar_at IS NULL "
-                          "AND a.status = 'OPPEN' ORDER BY u.tidsmal_at", (uid,)):
+    for u in conn.execute(f"SELECT u.id, u.arende_id, u.text, u.tidsmal_at, u.mall, u.ansvarig, a.arende_nr, a.typ FROM arende_uppgift u "
+                          f"JOIN arende a ON a.id = u.arende_id WHERE u.ansvarig IN ({ph_mina}) AND u.klar_at IS NULL "
+                          "AND a.status = 'OPPEN' ORDER BY u.tidsmal_at", tuple(mina_ids)):
+        if u["ansvarig"] != uid:
+            if u["typ"] in ELEVARENDE_TYPER and roll not in ("EHT", "BESLUTSFATTARE"):
+                continue
+            if u["typ"] not in ELEVARENDE_TYPER and roll == "EHT":
+                continue
         tid, prio, niva = _tid(u, now)
+        via = _via(u["ansvarig"])
         # En uppgift i ett elevärende leder till sitt formulär, eller till ärendets uppgifter (användaren 2026-10-24 kväll).
         if u["typ"] in ELEVARENDE_TYPER:
             if u["mall"] in M.REKTORNS and u["mall"].startswith("ANMAL_HUVUDMAN"):  # inte Svara huvudmannen
@@ -225,7 +258,7 @@ def att_gora(conn, user, now=None):
                 huvudman_typer.add(u["typ"])
                 continue
             from .service import huvudman_ord
-            ut.append(("eht", f"Uppgift i ärende {u['arende_nr']}: {huvudman_ord(u['text'])}",
+            ut.append(("eht", f"Uppgift i ärende {u['arende_nr']}: {huvudman_ord(u['text'])}{via}",
                        f"/eht/arenden/{u['arende_id']}/uppgifter/{u['id']}" if u["mall"]
                        else f"/eht/arenden/{u['arende_id']}#eht-uppgifter", tid, prio, f"u{u['id']}"))
             continue
@@ -234,7 +267,7 @@ def att_gora(conn, user, now=None):
             from .service import incident_tid_kvar
             tid, _niva = incident_tid_kvar(u["tidsmal_at"], now)
             ut.append(("in", f"Personuppgiftsincident i ärende {u['arende_nr']}: anmäl till IMY senast "
-                             f"{u['tidsmal_at'][:16].replace('T', ' kl. ')}, eller skriv varför det inte behövs",
+                             f"{u['tidsmal_at'][:16].replace('T', ' kl. ')}, eller skriv varför det inte behövs{via}",
                        f"/arenden/{u['arende_id']}#uppgifter-lista", tid, -1, f"u{u['id']}"))
             continue
         if u["typ"] == "KLAGOMAL_SKOLA" and (u["mall"] or "").startswith("SKOLA_"):
@@ -242,7 +275,7 @@ def att_gora(conn, user, now=None):
             if u["arende_id"] in skola_klagomal:
                 continue
             skola_klagomal.add(u["arende_id"])
-        ut.append(("samla", f"Uppgift i ärende {u['arende_nr']}: {u['text']}",
+        ut.append(("samla", f"Uppgift i ärende {u['arende_nr']}: {u['text']}{via}",
                    f"/arenden/{u['arende_id']}#uppgifter-lista", tid, prio, f"u{u['id']}"))
     # Klagomål där rektorn har något att göra (skollagen 4 kap. 8 §, användaren 2026-11-10): yttrandet till styrelsen,
     # eller att åtgärda det styrelsen har beslutat.
@@ -779,6 +812,14 @@ KLART_API = [
     ("POST", r"/api/installningar/ovningslage$", "Klart. Inställningen för övningsläge är sparad."),
     ("POST", r"/api/installningar/ovningslage/nollstall$", "Klart. All övningsdata är nollställd inför skarpt bruk."),
     ("POST", r"/api/konto/dag1$", "Klart. Inställningen för kom-igång-checklistan är sparad."),
+    ("POST", r"/api/konto/franvaro$", "Klart. Semesterläget är sparat."),
+    ("POST", r"/api/anvandare/franvaro$", "Klart. Semesterläget för användaren är sparat."),
+    ("POST", r"/api/anvandare/\d+/franvaro$", "Klart. Semesterläget för användaren är sparat."),
+    ("POST", r"/api/handlingar/massa$", "Klart. Massåtgärden är genomförd."),
+    ("POST", r"/api/overklaganden/\d+/malnummer$", "Klart. Domstolens målnummer är sparat."),
+    ("POST", r"/api/begaran/\d+/avgift-betald$", "Klart. Avgiftsnoteringen är sparad."),
+    ("POST", r"/api/klagomal/\d+/sjalv-jav$", "Klart. Eget jäv är anmält och ärendet är dolt för dig."),
+    ("POST", r"/api/huvudman/\d+/sjalv-jav$", "Klart. Eget jäv är anmält och anmälan är dold för dig."),
 ]
 
 

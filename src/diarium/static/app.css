@@ -4007,3 +4007,20 @@ details.begar-myndighet[open] > summary { margin-bottom: .75rem; }
   .topp-inre .nav:not(.ikoner) { flex-wrap: wrap; overflow-x: visible; mask-image: none; -webkit-mask-image: none; gap: .2rem; }
   .topp-inre .nav:not(.ikoner) a { padding: .3rem .5rem; font-size: .88rem; }
 }
+
+/* Batch 4 (spår 8): massåtgärder, avgiftsnotering, målnummer, självanmält jäv och inbäddad granskningsbild. */
+.massa-rad { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; padding: .7rem .9rem;
+  margin-bottom: .75rem; border: 1px solid var(--border); border-radius: var(--radie); background: var(--surface-2); }
+.massa-antal { font-weight: 600; color: var(--text); margin-right: auto; }
+.massa-grupp { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.massa-kol { width: 2.2rem; text-align: center; }
+.avgift-betald-ruta { margin-top: 1rem; padding-top: .85rem; border-top: 1px solid var(--border); }
+.malnummer-form { margin-top: .75rem; }
+.jav-sjalv-kort { border: 1px solid var(--border); background: var(--surface-2); }
+.granskning-forhand { margin: 1rem 0; padding: .9rem 1rem; border: 1px solid var(--border);
+  border-radius: var(--radie); background: var(--surface-2); }
+.granskning-sidor { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; margin-top: .6rem; }
+.granskning-sida { margin: 0; padding: .5rem; border: 1px solid var(--border); border-radius: var(--radie); background: var(--surface); }
+.granskning-sida img { display: block; width: 100%; height: auto; border: 1px solid var(--border); }
+.granskning-sida figcaption { margin-top: .35rem; font-size: .85rem; color: var(--muted); text-align: center; }
+.stat-plan-lank { margin: .5rem 0 0; }

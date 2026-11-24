@@ -211,3 +211,40 @@ def berakna(conn, fran, till, skala, idag, typer, typ_namn, urval=None):
         "kon": [(KON_URVAL[k], kon[k]) for k in KON_URVAL if k in kon],
         "tid": sorted(tid, key=lambda r: r["typ"]),
     }
+
+
+def plan_sammanfattning(conn, idag=None, min_antal=5):
+    """Anonymiserad årssammanfattning från EHT-statistiken som underlag till plan mot kränkande behandling (P3-EXT-06).
+
+    Visar enbart aggregerade antal för de senaste 12 månaderna (ett läsår bakåt). Fördelningar per plats, form eller
+    klass med färre än min_antal (5) ärenden undertrycks för att skydda enskilda elever.
+    """
+    from .service import ARENDE_TYPER, ELEVARENDE_TYPER, stockholm_now
+    idag = idag or stockholm_now().date()
+    fran = ett_ar_innan(idag)
+    till = idag
+    s = berakna(conn, fran, till, "manad", idag, ELEVARENDE_TYPER, ARENDE_TYPER)
+    kr = next((r for r in s["per_typ"] if r["kod"] == "KRANKNING"), None)
+    platser_synliga = [(k, n) for k, n in s["platser"] if n >= min_antal]
+    platser_dolda = sum(n for _, n in s["platser"] if n < min_antal)
+    former_synliga = [(k, n) for k, n in s["former"] if n >= min_antal]
+    former_dolda = sum(n for _, n in s["former"] if n < min_antal)
+    klasser_synliga = [(k, n) for k, n in s["klasser"] if n >= min_antal]
+    klasser_dolda = sum(1 for _, n in s["klasser"] if n < min_antal)
+    return {
+        "fran": fran.isoformat(),
+        "till": till.isoformat(),
+        "lasar": lasar_text(lasar_for(idag)),
+        "min_antal": min_antal,
+        "antal_totalt": s["nya"],
+        "antal_totalt_fjol": s["nya_fjol"],
+        "antal_krankning": kr["antal"] if kr else 0,
+        "antal_krankning_fjol": kr["fjol"] if kr else 0,
+        "i_tid_andel": s["i_tid_andel"],
+        "platser": platser_synliga,
+        "platser_dolda": platser_dolda,
+        "former": former_synliga,
+        "former_dolda": former_dolda,
+        "klasser": klasser_synliga,
+        "klasser_dolda": klasser_dolda,
+    }

@@ -1309,6 +1309,129 @@ async def rattelse_avsla(request: Request, id: int):
         conn.close()
 
 
+@app.post("/api/handlingar/massa")
+async def handlingar_massa(request: Request):
+    """Massåtgärder på handlingar i /sok och Att granska (P2-EXT-03): sätt process, koppla till ärende eller begär
+    sekretessförslag. Endast ADMIN/SYSADMIN, högst MAX_MASSA per anrop, varje ändring loggas."""
+    user = require_role(request, "ADMIN")
+    MAX_MASSA = 50
+    if request.headers.get("content-type", "").startswith("application/json"):
+        body = await request.json()
+        ra_ids = body.get("handling_ids") or []
+        if not isinstance(ra_ids, list):
+            raise HTTPException(400, "handling_ids måste vara en lista.", headers={"X-Fel-Falt": "handling_ids"})
+        atgard = str(body.get("atgard") or "").strip()
+        process_kod = str(body.get("process_kod") or "").strip()
+        arende_id_raw = str(body.get("arende_id") or "").strip()
+        arende_nr_raw = str(body.get("arende_nr") or "").strip()
+    else:
+        form = await request.form()
+        ra_ids = form.getlist("handling_ids")
+        atgard = str(form.get("atgard") or "").strip()
+        process_kod = str(form.get("process_kod") or "").strip()
+        arende_id_raw = str(form.get("arende_id") or "").strip()
+        arende_nr_raw = str(form.get("arende_nr") or "").strip()
+
+    if atgard not in ("process", "arende", "sekretess"):
+        raise HTTPException(400, "Välj en giltig massåtgärd (process, arende eller sekretess).",
+                            headers={"X-Fel-Falt": "atgard"})
+    if not ra_ids:
+        raise HTTPException(400, "Markera minst en handling.", headers={"X-Fel-Falt": "handling_ids"})
+    ids, sedda = [], set()
+    for x in ra_ids:
+        try:
+            hid = int(x)
+        except (TypeError, ValueError):
+            raise HTTPException(400, "Ogiltigt handlings-id.", headers={"X-Fel-Falt": "handling_ids"})
+        if hid > 0 and hid not in sedda:
+            sedda.add(hid)
+            ids.append(hid)
+    if not ids:
+        raise HTTPException(400, "Markera minst en handling.", headers={"X-Fel-Falt": "handling_ids"})
+    if len(ids) > MAX_MASSA:
+        raise HTTPException(400, f"Du kan ändra högst {MAX_MASSA} handlingar åt gången.",
+                            headers={"X-Fel-Falt": "handling_ids"})
+
+    from .katalog import IHP
+    from .service import ELEVARENDE_TYPER, berakna_bevaras_till, handling_koppla, sekretess_begar
+    aktor = ("ANVANDARE", str(user["id"]))
+
+    if atgard == "process" and process_kod not in IHP:
+        raise HTTPException(400, "Välj en giltig process ur listan.", headers={"X-Fel-Falt": "process_kod"})
+
+    conn = get_db()
+    try:
+        ph = ",".join("?" * len(ids))
+        rader = [dict(r) for r in conn.execute(
+            f"SELECT id, process_kod, inkom_at, upprattad_at, bevaras_till FROM handling "
+            f"WHERE id IN ({ph}) AND gallrad_at IS NULL AND makulerad_at IS NULL",
+            ids,
+        ).fetchall()]
+        giltiga_ids = [r["id"] for r in rader]
+        hoppade = len(ids) - len(giltiga_ids)
+        if not giltiga_ids:
+            raise HTTPException(404, "Inga giltiga handlingar hittades (de kan vara gallrade eller makulerade).")
+
+        if atgard == "process":
+            uppdaterade = 0
+            with conn:
+                for r in rader:
+                    datum = r["inkom_at"] or r["upprattad_at"]
+                    ny_bev = berakna_bevaras_till(conn, process_kod, datum) if datum else r["bevaras_till"]
+                    conn.execute(
+                        "UPDATE handling SET process_kod = ?, bevaras_till = ? WHERE id = ?",
+                        (process_kod, ny_bev, r["id"]),
+                    )
+                    logg(
+                        conn,
+                        aktor[0],
+                        "UPDATE",
+                        "handling",
+                        r["id"],
+                        fore=json.dumps({"process_kod": r["process_kod"]}, ensure_ascii=False),
+                        efter=json.dumps({"process_kod": process_kod}, ensure_ascii=False),
+                        orsak="Massåtgärd: process",
+                        kanal="massa",
+                        aktor_id=aktor[1],
+                    )
+                    uppdaterade += 1
+            text = f"Klart. Process {process_kod} satt på {uppdaterade} {'handling' if uppdaterade == 1 else 'handlingar'}."
+        elif atgard == "arende":
+            a = None
+            if arende_id_raw:
+                if not arende_id_raw.isdigit():
+                    raise HTTPException(400, "Välj ett giltigt ärende.", headers={"X-Fel-Falt": "arende_id"})
+                a = conn.execute("SELECT id, arende_nr, status, typ FROM arende WHERE id = ?",
+                                 (int(arende_id_raw),)).fetchone()
+            elif arende_nr_raw:
+                a = conn.execute("SELECT id, arende_nr, status, typ FROM arende WHERE arende_nr = ?",
+                                 (arende_nr_raw,)).fetchone()
+            else:
+                raise HTTPException(400, "Välj ett ärende att koppla till.", headers={"X-Fel-Falt": "arende_id"})
+            if not a:
+                raise HTTPException(404, "Ärendet finns inte.", headers={"X-Fel-Falt": "arende_id"})
+            if a["status"] == "AVSLUTAD":
+                raise HTTPException(409, "Ärendet är avslutat. Välj ett öppet ärende.", headers={"X-Fel-Falt": "arende_id"})
+            if a["typ"] in ELEVARENDE_TYPER:
+                raise HTTPException(400, "Elevärenden kopplas i elevhälsans vy, inte via massåtgärd.",
+                                    headers={"X-Fel-Falt": "arende_id"})
+            uppdaterade = 0
+            for hid in giltiga_ids:
+                handling_koppla(conn, hid, a["id"], aktor=aktor)
+                uppdaterade += 1
+            text = f"Klart. {uppdaterade} {'handling kopplad' if uppdaterade == 1 else 'handlingar kopplade'} till ärende {a['arende_nr']}."
+        else:
+            uppdaterade = sekretess_begar(conn, giltiga_ids, aktor)
+            text = f"Klart. Sekretessförslag beställt för {uppdaterade} {'handling' if uppdaterade == 1 else 'handlingar'}."
+
+        return JSONResponse(
+            {"uppdaterade": uppdaterade, "hoppade": hoppade, "atgard": atgard},
+            headers=kvitto(text, **{"HX-Refresh": "true"}),
+        )
+    finally:
+        conn.close()
+
+
 @app.post("/api/handlingar/{id}")
 async def handling_spara(request: Request, id: int):
     """Spara uppgifterna i en handling från webbsidan (alla fält i ett formulär).
@@ -2943,6 +3066,34 @@ async def konto_dag1(request: Request):
     return JSONResponse({"dag1_dold": bool(dold)}, headers={"HX-Refresh": "true"})
 
 
+@app.post("/api/konto/franvaro")
+async def konto_franvaro(request: Request):
+    """Semesterläge och ställföreträdare på Mitt konto (P2-EXT-01)."""
+    from . import semesterlage
+    user = get_user(request)
+    if user.get("visa_som_av"):
+        raise HTTPException(403, "Du ser Autodiarium som någon annan och kan inte ändra hens frånvaro.")
+    if user.get("rollkod", user["roll"]) not in semesterlage.FRANVARO_ROLLER:
+        raise HTTPException(403, "Semesterläge gäller inte din roll.")
+    data = await las_data(request)
+    conn = get_db()
+    try:
+        try:
+            efter = semesterlage.spara(
+                conn, user["id"], data.get("franvarande_till"), data.get("ersattare_id"),
+                user["id"], kanal="konto/franvaro",
+            )
+        except semesterlage.FranvaroFel as e:
+            raise HTTPException(400, str(e), headers={"X-Fel-Falt": e.falt})
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        text = ("Klart. Semesterläget är sparat." if efter["franvarande_till"]
+                else "Klart. Semesterläget är avstängt.")
+        return JSONResponse({"ok": True, **efter}, headers=kvitto(text, **{"HX-Refresh": "true"}))
+    finally:
+        conn.close()
+
+
 @app.post("/api/konto/rorelse")
 async def konto_rorelse(request: Request):
     """Ska temabilden röra sig på alla sidor? PA, AV eller "" (som temat säger: bara Enhörning).
@@ -3310,6 +3461,57 @@ async def anvandare_ny_kod(request: Request, id: int):
         avsluta_alla(conn, rad["id"], utom=request.cookies.get("token"))
         return {"kod": "byts"}, {"kod": "ny kod satt"}
     return _anvandare_andra(request, id, andring)
+
+
+@app.post("/api/anvandare/franvaro")
+async def anvandare_franvaro_val(request: Request):
+    """Administratör sätter eller stänger av semesterläge via användarlistans formulär (P2-EXT-01)."""
+    from . import semesterlage
+    user = require_role(request, "ADMIN")
+    data = await las_data(request)
+    raw_id = str(data.get("anvandare_id") or "").strip()
+    if not raw_id.isdigit():
+        raise HTTPException(400, "Välj en användare i listan.", headers={"X-Fel-Falt": "anvandare_id"})
+    conn = get_db()
+    try:
+        try:
+            efter = semesterlage.spara(
+                conn, int(raw_id), data.get("franvarande_till"), data.get("ersattare_id"),
+                user["id"], kanal="anvandare/franvaro",
+            )
+        except semesterlage.FranvaroFel as e:
+            raise HTTPException(400, str(e), headers={"X-Fel-Falt": e.falt})
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        text = ("Klart. Semesterläget för användaren är sparat." if efter["franvarande_till"]
+                else "Klart. Semesterläget för användaren är avstängt.")
+        return JSONResponse({"ok": True, **efter}, headers=kvitto(text, **{"HX-Refresh": "true"}))
+    finally:
+        conn.close()
+
+
+@app.post("/api/anvandare/{id}/franvaro")
+async def anvandare_franvaro(request: Request, id: int):
+    """Administratör sätter eller stänger av semesterläge och ställföreträdare för en användare (P2-EXT-01)."""
+    from . import semesterlage
+    user = require_role(request, "ADMIN")
+    data = await las_data(request)
+    conn = get_db()
+    try:
+        try:
+            efter = semesterlage.spara(
+                conn, id, data.get("franvarande_till"), data.get("ersattare_id"),
+                user["id"], kanal="anvandare/franvaro",
+            )
+        except semesterlage.FranvaroFel as e:
+            raise HTTPException(400, str(e), headers={"X-Fel-Falt": e.falt})
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        text = ("Klart. Semesterläget för användaren är sparat." if efter["franvarande_till"]
+                else "Klart. Semesterläget för användaren är avstängt.")
+        return JSONResponse({"ok": True, **efter}, headers=kvitto(text, **{"HX-Refresh": "true"}))
+    finally:
+        conn.close()
 
 
 @app.post("/api/anvandare/{id}/aterhallning")
@@ -4215,6 +4417,51 @@ async def arende_sekretess_forslag(request: Request, id: int):
             raise HTTPException(400, "Ärendet har inga handlingar.")
         sekretess_begar(conn, handlingar, ("ANVANDARE", str(user["id"])))
         return Response(status_code=204, headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
+@app.post("/api/begaran/{id}/avgift-betald")
+async def begaran_avgift_betald(request: Request, id: int):
+    """Bokföringsnotering om att avgiften för en begäran är betald (P2-EXT-06). Spärrar ALDRIG utlämnande."""
+    from .service import stockholm_now
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    if request.headers.get("content-type", "").startswith("application/json"):
+        body = await request.json()
+        betald = bool(body.get("betald", True))
+    else:
+        form = await request.form()
+        val = form.getlist("betald")
+        betald = (str(val[-1]) in ("1", "true", "on")) if val else False
+    conn = get_db()
+    try:
+        b = conn.execute("SELECT id, avgift_betald_at, avgift_betald_av FROM begaran WHERE id = ?", (id,)).fetchone()
+        if not b:
+            raise HTTPException(404, "Begäran finns inte.")
+        ny_at = stockholm_now().isoformat() if betald else None
+        ny_av = user["id"] if betald else None
+        with conn:
+            conn.execute(
+                "UPDATE begaran SET avgift_betald_at = ?, avgift_betald_av = ? WHERE id = ?",
+                (ny_at, ny_av, id),
+            )
+            logg(
+                conn,
+                "ANVANDARE",
+                "UPDATE",
+                "begaran",
+                id,
+                fore=json.dumps({"avgift_betald": bool(b["avgift_betald_at"])}),
+                efter=json.dumps({"avgift_betald": bool(betald)}),
+                orsak="Avgiftsnotering uppdaterad",
+                kanal="avgift_betald",
+                aktor_id=str(user["id"]),
+            )
+        text = "Klart. Avgiften är noterad som betald." if betald else "Klart. Betalningsnoteringen är borttagen."
+        return JSONResponse(
+            {"ok": True, "avgift_betald_at": ny_at},
+            headers=kvitto(text, **{"HX-Refresh": "true"}),
+        )
     finally:
         conn.close()
 

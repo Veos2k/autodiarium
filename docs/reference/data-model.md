@@ -633,3 +633,13 @@ The numbered questions to the rektor (`nr` = a, b, c …), with `svar` and `svar
 
 The chronology in a klagomål, besides the documents: `datum`, `text` and `handling_id` when the event is a document in the diary.
 
+### `huvudman_jav`
+
+Per-user self-declared conflict of interest (*jäv*) for board members (`HUVUDMAN`): `anvandare_id`, `sort` (`KLAGOMAL` or `ANMALAN`), `objekt_id` (`arende_id` or `huvudman_anmalan.id`), and `skapad_at`. Masks the case from that specific user's views while unconflicted board members continue normally. Logged without pupil PII.
+
+### Additional operational columns
+
+- `anvandare.franvarande_till` (`TEXT`) and `anvandare.ersattare_id` (`INTEGER REFERENCES anvandare(id)`): vacation mode end date (ISO) and acting deputy; routes *Att göra*, `epostnotis`, and `service.rektor_id` while active without elevating role/delegation rights.
+- `overklagande.malnummer` (`TEXT`): optional administrative court case number (*domstolens målnummer*).
+- `begaran.avgift_betald_at` (`TEXT`) and `begaran.avgift_betald_av` (`INTEGER REFERENCES anvandare(id)`): non-blocking accounting timestamp and user id for fee-bearing requests.
+

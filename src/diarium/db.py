@@ -109,7 +109,10 @@ CREATE TABLE IF NOT EXISTS begaran (
     -- P1-EXT-07: myndighetsbegäran med extern referens och åberopat lagstöd
     myndighet INTEGER NOT NULL DEFAULT 0,
     extern_ref TEXT,
-    lagstod TEXT
+    lagstod TEXT,
+    -- P2-EXT-06 (spår 8): bokföringsnotering för avgift (spärrar aldrig utlämnande)
+    avgift_betald_at TEXT,
+    avgift_betald_av INTEGER REFERENCES anvandare(id)
 );
 
 -- Utlämning med länk: personen hämtar handlingarna på en egen sida, högst max_antal gånger.
@@ -193,7 +196,10 @@ CREATE TABLE IF NOT EXISTS anvandare (
     aterhall_verifierad_at TEXT,
     aktiverad_at TEXT,
     forsta_inlogg_utan_kod_till TEXT,
-    forsta_inlogg_hash TEXT
+    forsta_inlogg_hash TEXT,
+    -- P2-EXT-01: semesterläge och ställföreträdare
+    franvarande_till TEXT,
+    ersattare_id INTEGER REFERENCES anvandare(id)
 );
 
 -- Inloggade sessioner (bara hash av sessions-id; se auth.py)
@@ -791,7 +797,8 @@ CREATE TABLE IF NOT EXISTS overklagande (
     forfallen_at TEXT,
     forfallen_handling_id INTEGER,
     kr_ska_underrattas INTEGER NOT NULL DEFAULT 0,
-    kr_underrattad_at TEXT
+    kr_underrattad_at TEXT,
+    malnummer TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_overklagande_begaran ON overklagande(begaran_id);
 CREATE INDEX IF NOT EXISTS idx_overklagande_arende ON overklagande(arende_id);
@@ -979,6 +986,18 @@ CREATE INDEX IF NOT EXISTS idx_tjanst_status ON tjanstebegaran(status);
 CREATE INDEX IF NOT EXISTS idx_handling_lopnr_text ON handling(lopnr);
 CREATE INDEX IF NOT EXISTS idx_arende_typ_status ON arende(typ, status);
 
+-- Per-användare självanmält jäv för styrelseledamöter (HUVUDMAN, P3-EXT-03):
+-- döljer klagomål eller huvudmansanmälan enbart för den jäviga ledamoten, utan elev-PII i loggen.
+CREATE TABLE IF NOT EXISTS huvudman_jav (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    anvandare_id INTEGER NOT NULL REFERENCES anvandare(id),
+    sort TEXT NOT NULL CHECK(sort IN ('KLAGOMAL','ANMALAN')),
+    objekt_id INTEGER NOT NULL,
+    skapad_at TEXT NOT NULL,
+    UNIQUE(anvandare_id, sort, objekt_id)
+);
+CREATE INDEX IF NOT EXISTS idx_huvudman_jav_anv ON huvudman_jav(anvandare_id, sort);
+
 
 """
 
@@ -1112,13 +1131,18 @@ def _nya_kolumner(conn):
         for col in ("myndighet INTEGER NOT NULL DEFAULT 0", "extern_ref TEXT", "lagstod TEXT"):
             if col.split()[0] not in beg_cols:
                 conn.execute(f"ALTER TABLE begaran ADD COLUMN {col}")
-    # överklagande: andra undantaget i 45 § FL och omprövning (2026-10-06)
+    # --- P2-EXT-06 (spår 8): begaran-kolumner för avgiftsnotering (spärrar aldrig utlämnande) ---
+    if beg_cols:
+        for col in ("avgift_betald_at TEXT", "avgift_betald_av INTEGER REFERENCES anvandare(id)"):
+            if col.split()[0] not in beg_cols:
+                conn.execute(f"ALTER TABLE begaran ADD COLUMN {col}")
+    # överklagande: andra undantaget i 45 § FL och omprövning (2026-10-06), samt domstolens målnummer (P2-EXT-06)
     ov_cols = [r[1] for r in conn.execute("PRAGMA table_info(overklagande)")]
     if ov_cols:
         for col in ("kr_inkom INTEGER NOT NULL DEFAULT 0", "kr_inkom_at TEXT", "omprovning_pagar INTEGER NOT NULL DEFAULT 0",
                     "omprovning_beslut_id INTEGER", "omprovning_at TEXT", "forfallen_at TEXT",
                     "forfallen_handling_id INTEGER", "kr_ska_underrattas INTEGER NOT NULL DEFAULT 0",
-                    "kr_underrattad_at TEXT"):
+                    "kr_underrattad_at TEXT", "malnummer TEXT"):
             if col.split()[0] not in ov_cols:
                 conn.execute(f"ALTER TABLE overklagande ADD COLUMN {col}")
     # AI-stödets granskning av handlingar som en person lade till i en begäran (användaren 2026-10-09):
@@ -1222,7 +1246,9 @@ def _nya_kolumner(conn):
                 "aterhall_verifierad_at TEXT", "aktiverad_at TEXT", "forsta_inlogg_utan_kod_till TEXT",
                 # forsta_inlogg_hash: genvägen gäller bara i webbläsaren som klickade på länken (konto_spec, 2026-11-18).
                 # farg_topp (v2026.11.18.2) togs bort med den färgade toppen; databaser som fick den behåller den.
-                "forsta_inlogg_hash TEXT"):
+                "forsta_inlogg_hash TEXT",
+                # P2-EXT-01: semesterläge och ställföreträdare
+                "franvarande_till TEXT", "ersattare_id INTEGER REFERENCES anvandare(id)"):
         if anv_cols and col.split()[0] not in anv_cols:
             conn.execute(f"ALTER TABLE anvandare ADD COLUMN {col}")
     # Lämna in (2026-11-19): hur filen kom till skolan och när, som i Skapa → Filer. Tabellen fick dem efter v2026.11.19.2.

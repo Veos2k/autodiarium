@@ -7,6 +7,22 @@
 {% block content %}
 {% set styrelsen = user.roll == "HUVUDMAN" %}
 <p class="ledtext"><a href="/huvudman">Alla anmälningar och larm</a></p>
+{% if eget_jav %}
+<section class="kort" id="eget-jav-dold" role="status">
+    <h2>Eget jäv anmält</h2>
+    <p>Du har anmält eget jäv i ärende <strong>{{ r.arende_nr }}</strong>. Innehållet, personuppgifterna och uppföljningen visas inte för dig, och du deltar inte i handläggningen eller beslutet.</p>
+    <p><small>Övriga ledamöter i styrelsen som inte har jäv handlägger ärendet som vanligt.</small></p>
+</section>
+{% else %}
+{% if styrelsen %}
+<section class="kort jav-sjalv-kort" id="sjalv-jav-ruta">
+    <p><strong>Har du koppling till saken (jäv)?</strong> Om du är jävig kan du anmäla eget jäv och dölja anmälan för dig själv.</p>
+    <form hx-post="/api/huvudman/{{ r.id }}/sjalv-jav" hx-disabled-elt="find button"
+          hx-confirm="Anmäla eget jäv och dölja ärende {{ r.arende_nr }} för dig? Du kommer inte längre se anmälans innehåll.">
+        <button type="submit" class="sekundar">Anmäl eget jäv (dölj ärendet för mig)</button>
+    </form>
+</section>
+{% endif %}
 {% if r.oppet %}{{ lage_ruta(false, text="Skolan arbetar med ärendet.") }}{% else %}{{ lage_ruta(true, r.avslutat) }}{% endif %}
 <section class="kort" aria-labelledby="anmalan-rubrik" id="huvudman-anmalan">
 <h2 id="anmalan-rubrik"><span class="del-ikon">{{ ikon("skicka") }}</span>{{ r.sort_text }} · ärende {{ r.arende_nr }}</h2>
@@ -105,4 +121,5 @@ ett namn, ser styrelsen aliaset i stället. Handlingen visar att du förde in de
 {% endif %}
 {% endif %}
 </section>
+{% endif %}
 {% endblock %}

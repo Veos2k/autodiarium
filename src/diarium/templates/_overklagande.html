@@ -68,7 +68,20 @@
     <dt>Resultat</dt><dd><span class="bricka {{ 'ok' if o.rp.i_tid else 'fel' }}">{{ o.rp.text }}</span></dd>
     <dt>Besvärshänvisningen</dt><dd>{% if o.rp.hanvisning_fel %}<span class="bricka varning">Var fel eller saknades</span>{% else %}Var rätt{% endif %}</dd>
     <dt>Kom in till kammarrätten</dt><dd>{% if o.rp.kr_inkom %}<span class="bricka varning">Inom tre veckor{% if o.rp.kr_inkom_at %} ({{ o.rp.kr_inkom_at | dag }}){% endif %}</span>{% else %}Nej, eller inte känt{% endif %}</dd>
+    {% if o.malnummer %}<dt>Domstolens målnummer</dt><dd id="ov-malnummer-varde">{{ o.malnummer }}</dd>{% endif %}
 </dl>
+{% if o.kan_malnummer and o.status != "AVVISAD" %}
+<form id="malnummer-form" hx-post="/api/overklaganden/{{ o.id }}/malnummer" hx-disabled-elt="find button" class="malnummer-form">
+    <div class="form-row">
+        <label for="ov-malnummer">Domstolens målnummer</label>
+        <div class="knapprad">
+            <input type="text" id="ov-malnummer" name="malnummer" maxlength="80" value="{{ o.malnummer or '' }}" placeholder="Till exempel 1234-27">
+            <button type="submit" class="sekundar">Spara målnummer</button>
+        </div>
+        <small>Valfritt. Fyll i målnumret när kammarrätten har meddelat det.</small>
+    </div>
+</form>
+{% endif %}
 {% if o.rp.undantag and not o.rp.i_tid %}
 <p class="notis varning" role="status" id="rattid-undantag">Överklagandet kom in för sent, men det får inte avvisas. {% for u in o.rp.undantag %}{{ u.text }} ({{ u.lag }}).{% if not loop.last %} {% endif %}{% endfor %} Behandla det som om det kom in i tid (45 § andra stycket förvaltningslagen).</p>
 {% elif o.rp.undantag %}
@@ -211,6 +224,10 @@
             <label for="d-datum">Dag då domen kom</label>
             <input type="date" id="d-datum" name="datum" value="{{ idag }}" max="{{ idag }}" required>
         </div>
+    </div>
+    <div class="form-row">
+        <label for="d-malnummer">Domstolens målnummer (valfritt)</label>
+        <input type="text" id="d-malnummer" name="malnummer" maxlength="80" value="{{ o.malnummer or '' }}" placeholder="Till exempel 1234-27">
     </div>
     <p><small>Avslogs: kammarrätten avslog överklagandet, och beslutet står kvar. Bifölls: kammarrätten ändrade beslutet. Återförvisades: skolan ska pröva begäran på nytt.</small></p>
     <button type="submit">Registrera domen</button>

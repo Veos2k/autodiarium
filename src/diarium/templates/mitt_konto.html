@@ -17,6 +17,45 @@
 {% endif %}
 </section>
 
+{% if semester_visas %}
+<details class="installning" id="franvaro"{% if semester and (semester.franvarande or semester.ersatter) %} open{% endif %}>
+<summary><span class="del-ikon">{{ ikon("kalender") }}</span><h2>Semesterläge och ställföreträdare</h2><span class="kort-om">{% if semester and semester.franvarande %}Frånvarande t.o.m. {{ semester.till | dag }}{% else %}Av{% endif %}</span></summary>
+<p>När du är frånvarande styrs dina uppgifter i <em>Väntar på dig</em> och dina e-postnotiser till din ställföreträdare. Ersättaren får aldrig mer behörighet än sin egen roll och sitt eget delegationsbeslut.</p>
+{% if semester and semester.franvarande %}
+<p class="notis info" role="status"><strong>Semesterläge aktivt</strong> till och med {{ semester.till | dag }}{% if semester.ersattare %}. Ställföreträdare: <strong>{{ semester.ersattare.namn }}</strong>{% endif %}.</p>
+{% endif %}
+{% if semester and semester.ersatter %}
+<p class="notis info" role="status">Du är just nu ställföreträdare för {% for e in semester.ersatter %}<strong>{{ e.namn }}</strong> (t.o.m. {{ e.franvarande_till | dag }}){% if not loop.last %}, {% endif %}{% endfor %}.</p>
+{% endif %}
+<form hx-post="/api/konto/franvaro" hx-disabled-elt="find button" data-kraver-inmatning>
+    <div class="tvakol">
+        <div class="form-row">
+            <label for="franvarande-till">Frånvarande till och med</label>
+            <input type="date" id="franvarande-till" name="franvarande_till" min="{{ idag }}" value="{{ (semester.till if semester else '') or '' }}">
+            <small>Lämna tomt och uppdatera för att stänga av semesterläget.</small>
+        </div>
+        <div class="form-row">
+            <label for="ersattare-id">Ställföreträdare (ersättare)</label>
+            <select id="ersattare-id" name="ersattare_id">
+                <option value="">Välj kollega</option>
+                {% for k in semester_kandidater %}
+                <option value="{{ k.id }}"{% if semester and semester.ersattare_id == k.id %} selected{% endif %}>{{ k.namn }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+    <p class="knapprad"><button type="submit">Aktivera semesterläge</button></p>
+</form>
+{% if semester and semester.franvarande %}
+<form hx-post="/api/konto/franvaro" hx-disabled-elt="find button" class="inline">
+    <input type="hidden" name="franvarande_till" value="">
+    <input type="hidden" name="ersattare_id" value="">
+    <button type="submit" class="sekundar">Stäng av semesterläge nu</button>
+</form>
+{% endif %}
+</details>
+{% endif %}
+
 {% if notiser.visas %}
 <details class="installning" id="notiser">
 <summary><span class="del-ikon">{{ ikon("ringklocka") }}</span><h2>E-post när något väntar</h2><span class="kort-om">{{ "På" if notiser.ny or notiser.paminn or notiser.vecka else "Av" }}</span></summary>

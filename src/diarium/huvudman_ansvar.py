@@ -385,13 +385,83 @@ def _forslag_senast():
     return arbetsdagar_fram(_nu(), BEGARAN_DAGAR).strftime("%Y-%m-%d")
 
 
-def att_gora(conn):
+def sjalv_jav_set(conn, anvandare_id):
+    """Mängder av klagomål (arende_id) och anmälningar (anmalan_id) som ledamoten själv har anmält jäv på (P3-EXT-03)."""
+    if not anvandare_id:
+        return {"KLAGOMAL": set(), "ANMALAN": set()}
+    ut = {"KLAGOMAL": set(), "ANMALAN": set()}
+    for sort, oid in conn.execute(
+        "SELECT sort, objekt_id FROM huvudman_jav WHERE anvandare_id = ?", (int(anvandare_id),)
+    ).fetchall():
+        if sort in ut:
+            ut[sort].add(int(oid))
+    return ut
+
+
+def har_sjalv_jav(conn, anvandare_id, sort, objekt_id) -> bool:
+    """Sant om anvandare_id har anmält eget jäv för (sort, objekt_id)."""
+    if not anvandare_id or sort not in ("KLAGOMAL", "ANMALAN"):
+        return False
+    return conn.execute(
+        "SELECT 1 FROM huvudman_jav WHERE anvandare_id = ? AND sort = ? AND objekt_id = ?",
+        (int(anvandare_id), sort, int(objekt_id)),
+    ).fetchone() is not None
+
+
+def anmal_sjalv_jav(conn, user, sort, objekt_id):
+    """Registrera eget jäv för en styrelseledamot (HUVUDMAN). Döljer ärendet enbart för hen och loggar utan elev-PII."""
+    from .db import logg
+    from . import klagomal
+    if user.get("roll") != "HUVUDMAN":
+        raise HTTPException(403, "Bara styrelseledamöter (huvudman) kan anmäla eget jäv.")
+    if sort == "KLAGOMAL":
+        if not klagomal.finns(conn, objekt_id):
+            raise HTTPException(404, "Klagomålet finns inte.")
+    elif sort == "ANMALAN":
+        if not conn.execute("SELECT 1 FROM huvudman_anmalan WHERE id = ?", (objekt_id,)).fetchone():
+            raise HTTPException(404, "Anmälan finns inte.")
+    else:
+        raise HTTPException(400, "Ogiltig sort.")
+    nu = _nu().isoformat(timespec="seconds")
+    with conn:
+        cur = conn.execute(
+            "INSERT OR IGNORE INTO huvudman_jav (anvandare_id, sort, objekt_id, skapad_at) VALUES (?, ?, ?, ?)",
+            (int(user["id"]), sort, int(objekt_id), nu),
+        )
+        if cur.rowcount:
+            logg(
+                conn,
+                "ANVANDARE",
+                "CREATE",
+                "huvudman_jav",
+                f"{sort}:{int(objekt_id)}",
+                efter=json.dumps({"sort": sort, "objekt_id": int(objekt_id)}, ensure_ascii=False),
+                orsak="Styrelseledamot anmälde eget jäv",
+                kanal="huvudman_jav",
+                aktor_id=str(user["id"]),
+            )
+    # För öppna klagomål antecknas ledamoten även i klagomålets jävslista (utan elev-PII i loggen).
+    if sort == "KLAGOMAL":
+        a = conn.execute("SELECT status FROM arende WHERE id = ?", (objekt_id,)).fetchone()
+        k = klagomal.hamta(conn, objekt_id)
+        if a and a["status"] != "AVSLUTAD" and k:
+            finns_redan = any((j.get("namn") or "").strip().casefold() == (user.get("namn") or "").strip().casefold()
+                              for j in k.get("jav_lista") or [])
+            if not finns_redan and (user.get("namn") or "").strip():
+                klagomal.jav_lagg_till(conn, objekt_id, user["namn"], "Anmält eget jäv",
+                                       aktor=("ANVANDARE", str(user["id"])))
+
+
+def att_gora(conn, anvandare_id=None):
     """HA4: det som väntar på styrelsen, äldst först. [{"sort", "text", "lank", "arende_nr", "sedan"}]."""
     from . import klagomal
+    jav = sjalv_jav_set(conn, anvandare_id) if anvandare_id else {"KLAGOMAL": set(), "ANMALAN": set()}
     ut = []
     idag = _nu().strftime("%Y-%m-%d")
     for a in conn.execute("SELECT h.*, a.arende_nr, a.status FROM huvudman_anmalan h JOIN arende a ON a.id = h.arende_id "
                           "WHERE h.avslutad_at IS NULL ORDER BY h.id").fetchall():
+        if a["id"] in jav["ANMALAN"]:
+            continue
         lank = f"/huvudman/{a['id']}"
         sista = conn.execute("SELECT * FROM huvudman_steg WHERE anmalan_id = ? ORDER BY id DESC LIMIT 1", (a["id"],)).fetchone()
         n = len(ut)
@@ -417,6 +487,8 @@ def att_gora(conn):
                        "amne": amne("INCIDENT")})
     for k in conn.execute("SELECT a.id, a.arende_nr, a.oppnad_at FROM arende a WHERE a.typ = ? AND a.status <> 'AVSLUTAD' "
                           "ORDER BY a.id", (klagomal.TYP,)).fetchall():
+        if k["id"] in jav["KLAGOMAL"]:
+            continue
         # Steget efter det senaste som är gjort: styrelsen kan ha beslutat utan ett tidigare steg (beslut B4).
         lage = klagomal.lage(conn, k["id"])
         sist = max([i for i, s in enumerate(lage) if s[3]] or [-1])
@@ -472,21 +544,26 @@ SOK_SORTER = {"KRANKNING": "Anmälan om kränkande behandling", "FRANVARO": "Anm
 SOK_LAGE = {"oppna": "Pågår", "avslutade": "Avslutade"}
 
 
-def sok(conn, roll, q="", sort="", ar="", lage=""):
+def sok(conn, roll, q="", sort="", ar="", lage="", anvandare_id=None):
     """Det som styrelsen redan ser på sina sidor, som en lista att söka i: samma tvättade text och samma alias (M10).
     Inga handlingar och inga namn. Fritexten söks i det som står på raden."""
     from . import eht_anonym
     from . import klagomal as _kl
     from .eht import HUVUDMAN_SORT, huvudman_rad
     alias = roll == "HUVUDMAN"
+    jav = sjalv_jav_set(conn, anvandare_id) if (roll == "HUVUDMAN" and anvandare_id) else {"KLAGOMAL": set(), "ANMALAN": set()}
     rader = []
     for r in conn.execute("SELECT * FROM huvudman_anmalan ORDER BY id DESC"):
+        if r["id"] in jav["ANMALAN"]:
+            continue
         h = huvudman_rad(conn, r)
         text = h["skal"] if h["sort"] == "LARM" and h.get("skal") else HUVUDMAN_SORT[h["sort"]]
         rader.append({"sort": h["sort"], "text": text, "arende_nr": h["arende_nr"], "datum": h["skickad_at"],
                       "lank": f"/huvudman/{h['id']}", "personer": h["personer"], "oppet": h["oppet"],
                       "extra": " ".join(str(v) for _, v in h["falt"])})
     for k in _kl.for_huvudman(conn, roll):
+        if k["arende_id"] in jav["KLAGOMAL"]:
+            continue
         rader.append({"sort": "KLAGOMAL", "text": k["rubrik"], "arende_nr": k["arende_nr"],
                       "datum": k["inkom_at"] or k["oppnad_at"], "lank": f"/klagomal/{k['arende_id']}",
                       "personer": k.get("personer") or [], "oppet": k["status"] != "AVSLUTAD", "extra": k["vad"] or ""})
@@ -561,6 +638,8 @@ def register(app):
         form = await request.form()
         conn = get_db()
         try:
+            if user["roll"] == "HUVUDMAN" and har_sjalv_jav(conn, user["id"], "ANMALAN", rid):
+                raise HTTPException(403, "Du har anmält eget jäv i den här anmälan.")
             text = begara(conn, user, rid, form.get("text"), form.get("senast"))
             from .api import kvitto
             return JSONResponse({"ok": True, "text": text}, headers=kvitto("Klart. " + text, **{"HX-Refresh": "true"}))
@@ -574,6 +653,8 @@ def register(app):
         form = await request.form()
         conn = get_db()
         try:
+            if user["roll"] == "HUVUDMAN" and har_sjalv_jav(conn, user["id"], "ANMALAN", rid):
+                raise HTTPException(403, "Du har anmält eget jäv i den här anmälan.")
             a = anmalan(conn, rid)
             vantar_ids = _vantar_svar(conn, rid)
             if not a.get("avslutad_at") and not _oppen_begaran(conn, rid) and vantar_ids:
@@ -596,6 +677,8 @@ def register(app):
         form = await request.form()
         conn = get_db()
         try:
+            if har_sjalv_jav(conn, user["id"], "ANMALAN", rid):
+                raise HTTPException(403, "Du har anmält eget jäv i den här anmälan.")
             lista = visa_personal(conn, user, rid, form.get("skal"))
         finally:
             conn.close()
@@ -604,3 +687,19 @@ def register(app):
         # Svaret visas på sidan: utan X-Ingen-Omladdning laddar app.js om sidan, och namnet syns aldrig (genomgången 2026-11-15).
         return HTMLResponse(f'<ul id="personal-lista">{rader}</ul><p><small>Det är loggat att du såg namnet, och varför.'
                             "</small></p>", headers={"X-Ingen-Omladdning": "1", "Cache-Control": "no-store"})
+
+    @app.post("/api/huvudman/{rid}/sjalv-jav")
+    async def huvudman_sjalv_jav(request: Request, rid: int):
+        """Styrelseledamot (HUVUDMAN) anmäler eget jäv i en huvudmansanmälan och döljer den för sig själv (P3-EXT-03)."""
+        from .api import kvitto
+        user = require_role(request, "HUVUDMAN")
+        conn = get_db()
+        try:
+            anmal_sjalv_jav(conn, user, "ANMALAN", rid)
+            return JSONResponse(
+                {"ok": True},
+                headers=kvitto("Klart. Eget jäv är anmält och anmälan är dold för dig.",
+                               **{"HX-Redirect": f"/huvudman/{rid}"}),
+            )
+        finally:
+            conn.close()

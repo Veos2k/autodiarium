@@ -39,6 +39,7 @@
     <p class="stat-ladda">Ladda ner allt som visas här:
         {% for f, namn in ladda_ner %}<a href="/eht/statistik/export?format={{ f }}&amp;{{ alla_qs }}">{{ namn }}</a>{% if not loop.last %} · {% endif %}{% endfor %}
     </p>
+    <p class="stat-plan-lank">{% if user.roll in ("BESLUTSFATTARE", "ADMIN") %}<a href="/installningar/styrdokument/plan_krankande">Använd statistiken i planen mot kränkande behandling</a>{% else %}<a href="/plan-mot-krankande-behandling">Visa skolans plan mot kränkande behandling</a>{% endif %}</p>
 </form>
 
 <section class="stat-sektion" aria-labelledby="st-nu">

@@ -1298,9 +1298,14 @@ UPPGIFTSMALLAR = {
 
 
 def rektor_id(conn):
-    """En aktiv rektor (BESLUTSFATTARE), den med lägst id. None om det inte finns någon."""
+    """En aktiv rektor (BESLUTSFATTARE), den med lägst id. Har rektorn aktivt semesterläge med ställföreträdare
+    styrs nya uppgifter till ersättaren (P2-EXT-01). None om det inte finns någon."""
+    from . import semesterlage
     r = conn.execute("SELECT id FROM anvandare WHERE roll = 'BESLUTSFATTARE' AND aktiv = 1 ORDER BY id LIMIT 1").fetchone()
-    return r[0] if r else None
+    if not r:
+        return None
+    ers = semesterlage.aktiv_ersattare(conn, r[0])
+    return ers["id"] if ers else r[0]
 
 
 def _elevarende_ansvarig(conn, typ, aktor):

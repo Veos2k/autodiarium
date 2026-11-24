@@ -86,13 +86,37 @@ def _punkter(conn, user, nu):
     return att_gora(conn, user, nu)
 
 
-def personer(conn, kolumn):
+def personer(conn, kolumn, nu=None):
     """Aktiva personer med e-postadress som får mejlen i kolumn (epost_ny eller epost_paminn). epost_ny gäller också
-    den som inte själv har valt (E7)."""
+    den som inte själv har valt (E7). Personer med aktivt semesterläge och ställföreträdare hoppas över; deras
+    ställföreträdare tas med så att notiserna går fram under frånvaron (P2-EXT-01)."""
+    from . import semesterlage
+    dag = nu.date() if nu else None
     villkor = "(epost_ny = 1 OR epost_valt = 0)" if kolumn == "epost_ny" else f"{kolumn} = 1"
-    return [dict(r) | {"sysadmin": r["roll"] == "SYSADMIN"} for r in conn.execute(
-        f"SELECT id, namn, epost, roll, far_besluta, epost_valt, epost_sorter FROM anvandare WHERE aktiv = 1 AND {villkor} "
+    rader = [dict(r) | {"sysadmin": r["roll"] == "SYSADMIN"} for r in conn.execute(
+        f"SELECT id, namn, epost, roll, far_besluta, epost_valt, epost_sorter, franvarande_till, ersattare_id "
+        f"FROM anvandare WHERE aktiv = 1 AND {villkor} "
         "AND epost IS NOT NULL AND epost != '' AND roll NOT IN ('REVISOR', 'HUVUDMAN')")]
+    ut, sedda = [], set()
+    for r in rader:
+        ers = semesterlage.aktiv_ersattare(conn, r["id"], dag)
+        if ers:
+            # Frånvarande användare mejlas inte; se till att ersättaren ingår om hen har e-postadress.
+            if ers.get("epost") and ers["id"] not in sedda:
+                ers_rad = conn.execute(
+                    "SELECT id, namn, epost, roll, far_besluta, epost_valt, epost_sorter, franvarande_till, ersattare_id "
+                    "FROM anvandare WHERE id = ? AND aktiv = 1 AND epost IS NOT NULL AND epost != '' "
+                    "AND roll NOT IN ('REVISOR', 'HUVUDMAN')",
+                    (ers["id"],),
+                ).fetchone()
+                if ers_rad:
+                    sedda.add(ers["id"])
+                    ut.append(dict(ers_rad) | {"sysadmin": ers_rad["roll"] == "SYSADMIN"})
+            continue
+        if r["id"] not in sedda:
+            sedda.add(r["id"])
+            ut.append(r)
+    return ut
 
 
 def _lank(user):
@@ -124,7 +148,7 @@ def nya(conn, nu, skicka):
     Returnerar antal mejl."""
     forbered(conn)
     n = 0
-    for user in personer(conn, "epost_ny"):
+    for user in personer(conn, "epost_ny", nu=nu):
         punkter = _punkter(conn, user, nu)
         sedda = {r[0] for r in conn.execute("SELECT punkt FROM epost_notis WHERE anvandare_id = ?", (user["id"],))}
         if not user["epost_valt"] and START not in sedda:
@@ -166,7 +190,7 @@ def paminn(conn, nu, skicka):
         return 0
     dag = nu.date().isoformat()
     n = 0
-    for user in personer(conn, "epost_paminn"):
+    for user in personer(conn, "epost_paminn", nu=nu):
         if (conn.execute("SELECT epost_paminn_at FROM anvandare WHERE id = ?", (user["id"],)).fetchone()[0] or "") >= dag:
             continue
         sorter = valda_sorter(user)
@@ -207,7 +231,7 @@ def vecka(conn, nu, skicka):
     iso = nu.isocalendar()
     vecka_nyckel = f"{iso.year}-W{iso.week:02d}"
     n = 0
-    for user in personer(conn, "epost_vecka"):
+    for user in personer(conn, "epost_vecka", nu=nu):
         if (conn.execute("SELECT epost_vecka_at FROM anvandare WHERE id = ?", (user["id"],)).fetchone()[0] or "") >= vecka_nyckel:
             continue
         punkter = _punkter(conn, user, nu)

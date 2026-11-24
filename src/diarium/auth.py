@@ -227,7 +227,7 @@ EHT_VAGAR = re.compile(
     r"|api/arenden"
     r"|tjanst(/\d+(/fil/\d+)?)?|api/tjanst/\d+/(beslut|urval(/\d+)?)"
     r"|api/arenden/\d+/(deltagare|uppgift|uppgift/\d+/klar|tilldela|avsluta)"
-    r"|mitt-konto|api/konto/(tema|rorelse|loggut-overallt|notiser|oppna-delar|nytt-losenord)|api/visa-som|api/tur(/klar)?"
+    r"|mitt-konto|api/konto/(tema|rorelse|loggut-overallt|notiser|oppna-delar|nytt-losenord|franvaro)|api/visa-som|api/tur(/klar)?"
     r"|plan-mot-krankande-behandling|styrdokument(/[a-z_0-9]+(/fil)?)?"
     r"|hjalp|hjalp/handbok/eht"
     r"|loggut|epost-verifiera(/skicka|/kod)?|tema\.css|varumarke/logga)$")
@@ -238,8 +238,8 @@ EHT_VAGAR = re.compile(
 # Avgränsad Skapa för att registrera ett nytt klagomål till huvudman (beslut av användaren 2026-11-22).
 HUVUDMAN_VAGAR = re.compile(
     r"^/(huvudman(/\d+|/personer(/[a-z]+-\d+)?|/statistik(/export)?|/sok)?|klagomal(/\d+(/fil/\d+)?)?|skapa|api/klagomal(/analysera)?"
-    r"|api/huvudman/\d+/(last|begaran|bedomning|visa-personal)"
-    r"|api/klagomal/\d+/(falt|steg|fraga|jav|handelse)"
+    r"|api/huvudman/\d+/(last|begaran|bedomning|visa-personal|sjalv-jav)"
+    r"|api/klagomal/\d+/(falt|steg|fraga|jav|handelse|sjalv-jav)"
     r"|api/klagomal/\d+/(fraga|jav|handelse)/\d+/(svar|ta-bort)"
     # Ladda upp en ny fil i ett klagomål, och läsa filerna i klagomålets handlingar (klagomal/N/fil/N). Att koppla en
     # handling som redan finns i diariet gör registratorn eller rektorn (beslut B6 2026-11-11).

@@ -47,7 +47,7 @@ alla ärenden. Behöver {{ "du" if styrelsen else "styrelsen" }} veta mer: öppn
 {% for r in rader %}
 <tr{% if not r.sedd_at %} class="olast"{% endif %}>
     <td data-etikett="Skickad" class="nowrap">{{ r.skickad_at | datum }}</td>
-    <td class="s-namn"><span class="amne-prick {{ amne(r.sort) }}" aria-hidden="true"></span><a href="/huvudman/{{ r.id }}">{% if r.sort == "LARM" %}<span class="badge badge-fel">Larm</span> {{ r.skal }}{% else %}{{ r.sort_text }}{% endif %}</a></td>
+    <td class="s-namn"><span class="amne-prick {{ amne(r.sort) }}" aria-hidden="true"></span><a href="/huvudman/{{ r.id }}">{% if r.eget_jav %}<span class="badge">Eget jäv</span> {{ r.sort_text }}{% elif r.sort == "LARM" %}<span class="badge badge-fel">Larm</span> {{ r.skal }}{% else %}{{ r.sort_text }}{% endif %}</a></td>
     <td data-etikett="Ärende" class="nowrap">{{ r.arende_nr }}</td>
     <td data-etikett="Personer">{{ alias_lankar(r.personer, lankar=styrelsen) }}</td>
     <td data-etikett="Läge">{% if r.oppet %}Pågår{% else %}Avslutat {{ r.avslutat }}{% endif %}</td>
