@@ -75,7 +75,8 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `store.py` | The content-addressed file store |
 | `service.py` | The business rules: classify and review documents, cases, requests, target times, decisions, masking, disposal and voiding, corrections, tags, the gallring journal, the rules that apply now (`effektivt_lage`), and `begaran_fas`: the one source for where a request (*begäran*) is in the work (samla, prova, skicka, klar, makulerad) |
 | `intake.py` | Receiving bytes: e-mail parsing with attachments, text extraction from PDF and office formats, the unclassified document |
-| `skolregister.py` | The school register: students (class, mentor) and staff fetched from Google Workspace (Directory API, read-only service account), plus the demo school |
+| `skolregister.py` | The school register: students (class, mentor) and staff fetched from Google Workspace (Directory API, read-only service account), unit classification (`verksamhet_for`, `ar_forskola`, `ar_forskola_arende`), plus the demo school |
+| `skolregister_import.py` | Non-Google school register import (CSV/Excel, standard library only) and manual add/edit/deactivate for children/students (without e-mail), staff, guardians and mentors (`kalla = 'IMPORT'` / `'MANUELL'`, never overwritten by Google sync) |
 | `infomentor.py` | The guardians from InfoMentor: reading the exported class list (CSV or `.xlsx`, standard library only) and importing it into the school register (the links are rebuilt, the ones added by hand are never touched) |
 | `skapa.py` | The **Skapa** page's actions: registering files and file notes, filing new documents in cases |
 | `ovningslage.py` | Pre-2027 practice mode (`ovningslage_pa`) and FK/trigger-safe reset of practice data (`nollstall_ovningslage`) before launch |

@@ -25,7 +25,13 @@ SORTERING = {
     "status": "(h.granskad_av IS NOT NULL)",
     "arende": "COALESCE(a.arende_nr, '')",
 }
-FILTER = ("fran", "till", "riktning", "granskning", "allman", "process", "sekretess", "kanal", "arende", "tagg")
+FILTER = ("fran", "till", "riktning", "granskning", "allman", "process", "sekretess", "kanal", "arende", "tagg", "verksamhet")
+
+VERKSAMHET_TAGGAR = {
+    "forskola": ("forskola",),
+    "fritidshem": ("fritidshem",),
+    "grundskola": ("forskoleklass", "grundskola-f-3", "grundskola-4-6", "grundskola-7-9", "anpassad-grundskola"),
+}
 
 # Revisorn och huvudmannen ser elevärendena bara anonymiserade, i en egen lista (användaren 2026-10-25: "det ska inte gå
 # att lista ut vem som finns i ärende genom att till exempel söka efter en elev och se att handlingen/ärendet dyker upp,
@@ -419,6 +425,14 @@ def sok_lista(conn, params, sida=1, per_sida=PER_SIDA, inom=None):
         if str(tid).isdecimal():
             villkor.append("EXISTS (SELECT 1 FROM handling_tagg WHERE handling_id = h.id AND tagg_id = ?)")
             param.append(int(tid))
+    verk = g("verksamhet")
+    if verk in VERKSAMHET_TAGGAR:
+        slugs = VERKSAMHET_TAGGAR[verk]
+        villkor.append(
+            f"EXISTS (SELECT 1 FROM handling_tagg ht JOIN tagg tg ON tg.id = ht.tagg_id "
+            f"WHERE ht.handling_id = h.id AND tg.slug IN ({','.join('?' * len(slugs))}))"
+        )
+        param.extend(slugs)
 
     har_term = bool(trad)
     sort = g("sort") if g("sort") in SORTERING or (g("sort") == "relevans" and har_term) else (

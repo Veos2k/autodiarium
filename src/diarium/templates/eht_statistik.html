@@ -27,7 +27,7 @@
             <div class="urval-chips">
             {% for x in lista %}{% set valt = x in urval[{"ak": "arskurs"}.get(namn, namn)] %}
             <label class="urval-chip"><input type="checkbox" name="{{ namn }}" value="{{ x }}" data-skicka-direkt{% if valt %} checked{% endif %}>
-                <span>{{ ("Åk " ~ x) if namn == "ak" else (kon_namn[x] if namn == "kon" else x) }}</span></label>
+                <span>{{ (x if x in ("Förskola", "Fritidshem") else ("Åk " ~ x)) if namn == "ak" else (kon_namn[x] if namn == "kon" else x) }}</span></label>
             {% endfor %}
             </div>
         </fieldset>

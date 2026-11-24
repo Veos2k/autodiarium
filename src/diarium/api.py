@@ -894,6 +894,105 @@ async def installningar_infomentor_post(request: Request):
                         f'{antal.get("elever", 0)} elever.{hoppat}</p>')
 
 
+@app.post("/api/installningar/skolregister/importera")
+async def installningar_skolregister_importera_post(request: Request):
+    """Importera barn, elever, personal, vårdnadshavare och mentorer från CSV eller Excel (ADMIN, SYSADMIN).
+
+    Additivt som standard så att flera listor (t.ex. förskola + F–3) kan laddas upp efter varandra.
+    Rör aldrig rader från Google Workspace eller manuellt tillagda personer.
+    """
+    user = require_role(request, "ADMIN", "SYSADMIN")
+    from fastapi.responses import HTMLResponse, RedirectResponse
+    from . import skolregister_import as SI
+    form = await request.form()
+    fil = form.get("fil")
+    if fil is None or not hasattr(fil, "filename"):
+        raise HTTPException(400, "Välj en CSV- eller Excel-fil att importera.", headers={"X-Fel-Falt": "fil"})
+    data = await fil.read(SI.MAX_FIL + 1)
+    if len(data) > SI.MAX_FIL:
+        raise HTTPException(413, "Filen är för stor. Största tillåtna storlek är 5 MB.")
+    try:
+        rader = SI.las_fil(data, getattr(fil, "filename", "") or "")
+    except ValueError as e:
+        raise HTTPException(400, str(e), headers={"X-Fel-Falt": "fil"})
+    ersatt = str(form.get("ersatt_import") or "").strip() in ("1", "true", "on")
+    conn = get_db()
+    try:
+        antal = SI.importera_skolregister(conn, rader, ersatt_import=ersatt, aktor=("ANVANDARE", str(user["id"])))
+    except ValueError as e:
+        raise HTTPException(400, str(e), headers={"X-Fel-Falt": "fil"})
+    finally:
+        conn.close()
+    if request.headers.get("hx-request") == "true":
+        delar = [f'{antal["elever"]} barn/elever', f'{antal["personal"]} i personalen']
+        if antal["vardnadshavare"]:
+            delar.append(f'{antal["vardnadshavare"]} vårdnadshavare')
+        if antal["mentorspar"]:
+            delar.append(f'{antal["mentorspar"]} mentorskopplingar')
+        if antal["inaktiverade"]:
+            delar.append(f'{antal["inaktiverade"]} inaktiverade')
+        return HTMLResponse(f'<p class="notis klar" role="status">Importerat: {", ".join(delar)}.</p>')
+    if "text/html" in (request.headers.get("accept") or "").lower():
+        return RedirectResponse("/installningar#skolregister", status_code=303)
+    return JSONResponse(antal)
+
+
+@app.post("/api/installningar/skolregister/person")
+async def installningar_skolregister_person_post(request: Request):
+    """Lägg till en enskild person (barn/elev eller personal) i skolregistret för hand (ADMIN, SYSADMIN)."""
+    user = require_role(request, "ADMIN", "SYSADMIN")
+    from fastapi.responses import RedirectResponse
+    from . import skolregister_import as SI
+    form = await request.form()
+    conn = get_db()
+    try:
+        try:
+            pid = SI.skapa_person_manuell(
+                conn,
+                typ=form.get("typ") or "ELEV",
+                namn=form.get("namn"),
+                klass=form.get("klass") or form.get("avdelning"),
+                enhet=form.get("enhet"),
+                titel=form.get("titel"),
+                epost=form.get("epost"),
+                telefon=form.get("telefon"),
+                kon=form.get("kon"),
+                mentor_id=form.get("mentor_id"),
+                aktor=("ANVANDARE", str(user["id"])),
+                kanal="ADMIN",
+            )
+        except ValueError as e:
+            msg, falt = e.args[0] if isinstance(e.args[0], tuple) else (str(e), "namn")
+            raise HTTPException(400, msg, headers={"X-Fel-Falt": falt})
+        if request.headers.get("hx-request") == "true":
+            return JSONResponse({"id": pid}, headers={"HX-Redirect": "/installningar#skolregister"})
+        if "text/html" in (request.headers.get("accept") or "").lower():
+            return RedirectResponse("/installningar#skolregister", status_code=303)
+        return JSONResponse({"id": pid})
+    finally:
+        conn.close()
+
+
+@app.post("/api/installningar/skolregister/person/{pid}/aktiv")
+async def installningar_skolregister_person_aktiv_post(request: Request, pid: int):
+    """Aktivera eller inaktivera en person i skolregistret (ADMIN, SYSADMIN)."""
+    user = require_role(request, "ADMIN", "SYSADMIN")
+    from . import skolregister_import as SI
+    form = await request.form()
+    raw = str(form.get("aktiv") or "").strip()
+    if raw not in ("0", "1"):
+        raise HTTPException(400, "Ange aktiv 0 eller 1.", headers={"X-Fel-Falt": "aktiv"})
+    conn = get_db()
+    try:
+        try:
+            ny = SI.satt_person_aktiv(conn, pid, raw == "1", aktor=("ANVANDARE", str(user["id"])), kanal="ADMIN")
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        return JSONResponse({"ok": True, "aktiv": ny}, headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
 @app.post("/api/installningar/provlasning")
 async def installningar_provlasning_post(request: Request):
     """Systemadminen registrerar en provläsning som gjorts för hand (utanför servern)."""
@@ -1642,15 +1741,23 @@ async def arende_ny(request: Request):
             if omrade and omrade not in OMRADEN:
                 raise HTTPException(400, "Välj vad klagomålet gäller i listan.", headers={"X-Fel-Falt": "omrade"})
             stod_steg = str(form.get("stod_steg") or "").strip() == "1"
+            pids = list(dict.fromkeys(str(p).strip() for p in form.getlist("person_id") if str(p).strip().isdecimal()))[:30]
+            ar_forsk = False
+            if pids and typ in ELEVARENDE_TYPER:
+                from .skolregister import ar_forskola
+                prader = conn.execute(
+                    f"SELECT typ, klass, enhet FROM person WHERE id IN ({','.join('?' * len(pids))}) AND typ = 'ELEV'",
+                    [int(x) for x in pids],
+                ).fetchall()
+                ar_forsk = bool(prader) and all(ar_forskola(r["klass"], r["enhet"], conn) for r in prader)
             aid = arende_skapa(conn, rubrik, typ=typ, process_kod=None, aktor=("ANVANDARE", str(user["id"])),
-                               allvar=allvar, kannedom=kannedom, omrade=omrade, stod_steg=stod_steg)
+                               allvar=allvar, kannedom=kannedom, omrade=omrade, stod_steg=stod_steg, forskola=ar_forsk)
         except ValueError as e:
             raise HTTPException(400, _rubrik_fel(e))
         if hid:
             handling_koppla(conn, int(hid), aid, aktor=("ANVANDARE", str(user["id"])))
         # Nytt elevärende från Elevkortet eller med eleverna valda i Nytt elevärende: de blir deltagare direkt
         # (användaren 2026-10-21 och 2026-10-23).
-        pids = list(dict.fromkeys(str(p).strip() for p in form.getlist("person_id") if str(p).strip().isdecimal()))[:30]
         if pids and typ in ELEVARENDE_TYPER and user["roll"] in ELEVARENDE_ROLLER:
             from .eht import deltagare_fran_person
             for pid in pids:

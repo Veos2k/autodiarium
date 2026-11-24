@@ -503,18 +503,19 @@ The card never shows records from the school nurse or psychologist (patientdatal
 | Column | Meaning |
 |---|---|
 | `typ` | `ELEV`, `PERSONAL` or `VARDNADSHAVARE` |
-| `kalla`, `extern_id` | Where the row comes from (`GOOGLE`, `DEMO`) and its id there. Unique together |
-| `epost`, `namn` | E-mail address and full name |
+| `kalla`, `extern_id` | Where the row comes from (`GOOGLE`, `IMPORT`, `MANUELL`, `INFOMENTOR`, `DEMO`) and its id there. Unique together |
+| `epost`, `namn` | E-mail address (optional, e.g. for preschool children) and full name |
 | `fornamn`, `efternamn` | Given and family name (each can have several words, from Google `givenName` and `familyName`). Used to link a name in a report to a person |
-| `telefon` | A guardian's phone number |
-| `klass` | A student's class: the innermost organisational unit in Google, or the department field |
+| `telefon` | A guardian's or staff member's phone number |
+| `klass` | A student's class or preschool group (avdelning): the innermost organisational unit in Google, the department field, or from CSV/manual import |
 | `titel` | A staff member's title |
+| `enhet` | School/unit name or verksamhet (e.g. `Förskola`, `Fritidshem`, `Grundskola`, nullable) |
 | `aktiv` | `1` while the person is in the register |
 | `kon` | The student's gender for the statistics filter: `FLICKA`, `POJKE`, `ANNAT`, or empty (not known). From Google (`gender`), the InfoMentor file (column "Kön") or set by hand on the student card |
 | `skydd` | `1` if the person has protected personal data (confidentiality marking or protected registration). Only yes or no; never the kind, the reason or an address. Never shown to the auditor or the chat |
-| `synkad_at` | When the row was last fetched (ISO time) |
+| `synkad_at` | When the row was last fetched or imported (ISO time) |
 
-All columns: `id`, `typ`, `kalla`, `extern_id`, `epost`, `namn`, `fornamn`, `efternamn`, `telefon`, `klass`, `titel`, `aktiv`, `synkad_at`, `skydd`, `kon`
+All columns: `id`, `typ`, `kalla`, `extern_id`, `epost`, `namn`, `fornamn`, `efternamn`, `telefon`, `klass`, `titel`, `enhet`, `aktiv`, `synkad_at`, `skydd`, `kon`
 
 ### `person_mentor`
 

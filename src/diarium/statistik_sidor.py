@@ -18,8 +18,11 @@ def registrera_rutter(app, require_user):
             raise HTTPException(403, "Bara elevhälsoteamet och rektorn arbetar i EHT.")
         return user
 
+    VERKSAMHET_VAL = (("", "Alla verksamheter"), ("forskola", "Förskola"),
+                      ("fritidshem", "Fritidshem"), ("grundskola", "Grundskola"))
+
     def _statistik_urval(request):
-        """Rollen och urvalet för diariets statistik: (user, skala, fran, till)."""
+        """Rollen och urvalet för diariets statistik: (user, skala, fran, till, verksamhet)."""
         user = require_user(request)
         if user["roll"] not in ("ADMIN", "REVISOR", "BESLUTSFATTARE") and not user.get("sysadmin"):
             raise HTTPException(403, "Statistiken är för registratorn, rektorn (beslutsfattaren), revisorn och systemadministratören.")
@@ -27,12 +30,15 @@ def registrera_rutter(app, require_user):
         skala = qp.get("skala", "manad")
         if skala not in ("vecka", "manad", "kvartal", "lasar", "ar"):
             skala = "manad"
+        verksamhet = qp.get("verksamhet", "")
+        if verksamhet not in {k for k, _ in VERKSAMHET_VAL}:
+            verksamhet = ""
         nu = datetime.now()
         till = datum_param(qp.get("till"), nu.strftime("%Y-%m-%d"))
         fran = datum_param(qp.get("fran"), (nu - timedelta(days=365)).strftime("%Y-%m-%d"))
-        return user, skala, fran, till
+        return user, skala, fran, till, verksamhet
 
-    def _statistik_data(skala, fran, till):
+    def _statistik_data(skala, fran, till, verksamhet=""):
         """Allt som statistiksidan visar, och som Ladda ner lägger i filen (samma siffror, användaren 2026-11-02)."""
         from .eht_statistik import ett_ar_innan
         from .statistik import handlingar_per_period, handlingar_per_process, kanal_fordelning, \
@@ -41,26 +47,27 @@ def registrera_rutter(app, require_user):
         from .diagram import stapel, ring, period_kort
         fjol_fran = ett_ar_innan(_date.fromisoformat(fran)).isoformat()
         fjol_till = ett_ar_innan(_date.fromisoformat(till)).isoformat()
+        v = verksamhet or None
         conn = get_db()
         try:
-            m1 = handlingar_per_period(conn, fran, till, skala)
-            m2 = handlingar_per_process(conn, fran, till)
-            m3 = kanal_fordelning(conn, fran, till)
+            m1 = handlingar_per_period(conn, fran, till, skala, verksamhet=v)
+            m2 = handlingar_per_process(conn, fran, till, verksamhet=v)
+            m3 = kanal_fordelning(conn, fran, till, verksamhet=v)
             m4 = begaran_per_period(conn, fran, till, skala)
             m5 = handlangningstid(conn, fran, till)
             m6 = tidsmal_andel(conn, fran, till)
             m7 = utfall_fordelning(conn, fran, till)
-            m8 = sekretess_andel(conn, fran, till)
+            m8 = sekretess_andel(conn, fran, till, verksamhet=v)
             m9 = arenden_status(conn)
-            m10 = granskningstid(conn, fran, till)
-            m12 = gallring_per_period(conn, fran, till, skala)
-            m13 = krankande_per_period(conn, fran, till, skala)
+            m10 = granskningstid(conn, fran, till, verksamhet=v)
+            m12 = gallring_per_period(conn, fran, till, skala, verksamhet=v)
+            m13 = krankande_per_period(conn, fran, till, skala, verksamhet=v)
             # Jämförelse med samma period ett år tidigare (analysen 2026-11-02, 6.2).
-            f_m1 = handlingar_per_period(conn, fjol_fran, fjol_till, skala)
+            f_m1 = handlingar_per_period(conn, fjol_fran, fjol_till, skala, verksamhet=v)
             f_m6 = tidsmal_andel(conn, fjol_fran, fjol_till)
-            f_m8 = sekretess_andel(conn, fjol_fran, fjol_till)
-            f_m12 = gallring_per_period(conn, fjol_fran, fjol_till, skala)
-            f_m13 = krankande_per_period(conn, fjol_fran, fjol_till, skala)
+            f_m8 = sekretess_andel(conn, fjol_fran, fjol_till, verksamhet=v)
+            f_m12 = gallring_per_period(conn, fjol_fran, fjol_till, skala, verksamhet=v)
+            f_m13 = krankande_per_period(conn, fjol_fran, fjol_till, skala, verksamhet=v)
         finally:
             conn.close()
         fjol = {
@@ -168,11 +175,12 @@ def registrera_rutter(app, require_user):
     async def statistik_page(request: Request):
         """Statistik: aggregerade nyckeltal. Rollerna REVISOR, BESLUTSFATTARE och SYSADMIN."""
         from .statistik_rapport import FORMAT, SIDAN
-        user, skala, fran, till = _statistik_urval(request)
-        c = _statistik_data(skala, fran, till)
+        user, skala, fran, till, verksamhet = _statistik_urval(request)
+        c = _statistik_data(skala, fran, till, verksamhet)
         html = render_template("statistik.html", {
             **c, "active": "statistik", "user": user, "ladda_ner": [(f, FORMAT[f][0]) for f in SIDAN],
             "skala_val": [("vecka", "Vecka"), ("manad", "Månad"), ("kvartal", "Kvartal"), ("lasar", "Läsår"), ("ar", "År")],
+            "verksamhet": verksamhet, "verksamhet_val": VERKSAMHET_VAL,
         })
         return Response(html, media_type="text/html")
 
@@ -181,11 +189,11 @@ def registrera_rutter(app, require_user):
         """Ladda ner statistiken: allt som sidan visar för urvalet (alla diagram, tabeller och nyckeltal), som Excel,
         CSV, PDF, PowerPoint, JSON, SVG eller PNG (användaren 2026-11-02)."""
         from . import statistik_rapport as R
-        _user, skala, fran, till = _statistik_urval(request)
+        _user, skala, fran, till, verksamhet = _statistik_urval(request)
         format_ = request.query_params.get("format", "csv")
         if format_ not in R.FORMAT:
             raise HTTPException(400, f"Okänt format: {format_}")
-        c = _statistik_data(skala, fran, till)
+        c = _statistik_data(skala, fran, till, verksamhet)
         innehall, mime = R.fil(_statistik_rapport(c), format_, extra_json={"matt": c["matt"]})
         return Response(innehall, media_type=mime, headers={
             "Content-Disposition": f'attachment; filename="statistik-{skala}-{fran}-{till}.{format_}"'})
@@ -227,7 +235,10 @@ def registrera_rutter(app, require_user):
                        [r["typ"] for r in s["per_typ"]], "Nya elevärenden per sort", rubrik=False, bredd=900)
         d_period = stapel(s["serier"], s["labels"], f"Nya elevärenden per {skala_namn}", staplad=True, rubrik=False,
                           bredd=900)
-        delar = (["årskurs " + " eller ".join(urval["arskurs"])] if urval["arskurs"] else []) \
+        ak_skola = [x for x in urval["arskurs"] if x not in ("Förskola", "Fritidshem")]
+        ak_ovrig = [x for x in urval["arskurs"] if x in ("Förskola", "Fritidshem")]
+        ak_delar = (["årskurs " + " eller ".join(ak_skola)] if ak_skola else []) + ak_ovrig
+        delar = ([" eller ".join(ak_delar)] if ak_delar else []) \
             + (["klass " + " eller ".join(urval["klass"])] if urval["klass"] else []) \
             + ([" eller ".join(ES.KON_URVAL[k].lower() for k in urval["kon"])] if urval["kon"] else [])
         period_text = f"från {fran} till {till}"

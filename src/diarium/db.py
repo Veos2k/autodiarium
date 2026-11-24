@@ -354,6 +354,7 @@ CREATE TABLE IF NOT EXISTS person (
     telefon TEXT,
     klass TEXT,
     titel TEXT,
+    enhet TEXT,
     aktiv INTEGER NOT NULL DEFAULT 1,
     synkad_at TEXT,
     -- Skyddade personuppgifter (sekretessmarkering eller skyddad folkbokföring), bara ja eller nej: varken sorten,
@@ -1058,7 +1059,7 @@ def _nya_kolumner(conn):
                              ("arende", ("anmalan_data TEXT", "oklara_namn TEXT", "handelse_id INTEGER", "allvar TEXT",
                                          "anonym TEXT", "anonymiserad_at TEXT", "omrade TEXT")),
                              ("person", ("fornamn TEXT", "efternamn TEXT", "telefon TEXT",
-                                         "skydd INTEGER NOT NULL DEFAULT 0", "kon TEXT")),
+                                         "skydd INTEGER NOT NULL DEFAULT 0", "kon TEXT", "enhet TEXT")),
                              ("session", ("visa_som INTEGER REFERENCES anvandare(id)",)),
                              # Styrelsens uppföljning är klar (huvudman_ansvar.py, 2026-11-15).
                              ("huvudman_anmalan", ("avslutad_at TEXT", "avslutad_av INTEGER REFERENCES anvandare(id)")),

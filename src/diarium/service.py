@@ -545,12 +545,17 @@ ELEVARENDE_LAGRUM = "OSL 23:2 st.2"
 
 
 def elevarende_lagrum(conn, arende_id, lagrum):
-    """lagrum, med ELEVARENDE_LAGRUM tillagt när ärendet är ett elevärende och inget skollagrum står där."""
+    """lagrum, med OSL 23:1 för förskoleärenden eller ELEVARENDE_LAGRUM (OSL 23:2 st.2) för övriga elevärenden
+    när inget skollagrum står där."""
     lagrum = list(lagrum or [])
     if not arende_id or set(lagrum) & set(SKOLANS_LAGRUM):
         return lagrum
     a = conn.execute("SELECT typ FROM arende WHERE id = ?", (arende_id,)).fetchone()
-    return lagrum + [ELEVARENDE_LAGRUM] if a and a["typ"] in ELEVARENDE_TYPER else lagrum
+    if not a or a["typ"] not in ELEVARENDE_TYPER:
+        return lagrum
+    from .skolregister import ar_forskola_arende
+    golv = "OSL 23:1" if ar_forskola_arende(conn, arende_id) else ELEVARENDE_LAGRUM
+    return lagrum + [golv]
 
 
 def sekretess_golv(conn, handling_id, aktor=("SYSTEM", None)):
@@ -1297,6 +1302,13 @@ UPPGIFTSMALLAR = {
 }
 
 
+# Förskola (8 kap. 9 § skollagen): särskilt stöd i förskolan har inget åtgärdsprogram enligt 3 kap. 9 §.
+UPPGIFTSMALLAR_FORSKOLA_ELEVHALSA = (
+    ("Kartlägg och utforma särskilt stöd i förskolan (skollagen 8 kap. 9 §)", 5, "KARTLAGG_STOD", None),
+    ("Följ upp stödet med vårdnadshavarna (skollagen 8 kap. 9 §)", 25, "FOLJ_UPP_STOD", None),
+)
+
+
 def rektor_id(conn):
     """En aktiv rektor (BESLUTSFATTARE), den med lägst id. None om det inte finns någon."""
     r = conn.execute("SELECT id FROM anvandare WHERE roll = 'BESLUTSFATTARE' AND aktiv = 1 ORDER BY id LIMIT 1").fetchone()
@@ -1312,7 +1324,7 @@ def _elevarende_ansvarig(conn, typ, aktor):
     return int(aktor[1]) if u and u["roll"] in ELEVARENDE_ROLLER else None
 
 
-def _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor, ansvarig=None, stod_steg=False):
+def _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor, ansvarig=None, stod_steg=False, forskola=False):
     """Den som skapar eller tar ett elevärende blir ansvarig för det och får ärendetypens fasta uppgifter
     (UPPGIFTSMALLAR). Körs inne i en transaktion. Bara en människa i elevhälsoteamet eller rektorn (E6, E7): skapar
     registratorn ett elevärende i diariet står det utan ansvarig, tills någon i EHT tar det (arende_ta)."""
@@ -1323,9 +1335,12 @@ def _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor, ansvarig=None, stod_steg
     if conn.execute("SELECT 1 FROM arende_uppgift WHERE arende_id = ?", (arende_id,)).fetchone():
         return
     from .eht import lagen_kraver, UPPHORT
+    from .skolregister import ar_forskola_arende
     anm = json.loads(conn.execute("SELECT anmalan_data FROM arende WHERE id = ?", (arende_id,)).fetchone()[0] or "{}")
     if typ == "ELEVHALSA" and not stod_steg and anm.get("oro_typ") != "STOD" and anm.get("sort_nyckel") != "STOD":
         mallar = ()
+    elif typ == "ELEVHALSA" and (forskola or ar_forskola_arende(conn, arende_id)):
+        mallar = UPPGIFTSMALLAR_FORSKOLA_ELEVHALSA
     else:
         mallar = UPPGIFTSMALLAR.get(typ, ())
     for text, dagar, mall, vem in mallar:
@@ -1446,7 +1461,7 @@ def arende_bevaras_till(conn, process_kod, oppnad_at):
 
 
 def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None,
-                aktor=("SYSTEM", None), allvar=None, kannedom=None, omrade=None, stod_steg=False):
+                aktor=("SYSTEM", None), allvar=None, kannedom=None, omrade=None, stod_steg=False, forskola=False):
     """Skapa nytt ärende med sekventiellt nummer per år. allvar: vad en kränkning gäller (eht_mallar.ALLVAR), satt
     innan de fasta uppgifterna läggs, eftersom den avgör om steget Anmäl till huvudmannen behövs (2026-10-25)."""
     fel = validate_beskrivning(rubrik)
@@ -1487,7 +1502,7 @@ def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None,
              efter=json.dumps({"nr": arende_nr, "typ": typ, **({"tilldelad_id": ansvarig} if ansvarig else {}),
                                **({"omrade": omrade} if omrade and typ in KLAGOMAL_TYPER else {})}),
              aktor_id=aktor[1])
-        _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor, stod_steg=stod_steg)
+        _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor, stod_steg=stod_steg, forskola=forskola)
         if typ == "PU_INCIDENT":
             _incident_klocka(conn, arende_id, kannedom or nu, aktor)
         if typ == "KLAGOMAL_SKOLA":
@@ -4784,6 +4799,26 @@ def deltagare_lagg_till(conn, arende_id, roll, namn, enhet=None, aktor=("SYSTEM"
              efter=json.dumps({"roll": str(roll), "enhet": enhet, "person_id": person_id,
                                **({"del_roll": del_roll} if del_roll else {})}, ensure_ascii=False),
              kanal="arende_deltagare", aktor_id=aktor[1])
+        # Om ärendet nu är ett rent förskoleärende: lyft automatiskt OSL 23:2 st.2-golv till OSL 23:1
+        # på handlingar som ingen människa har ändrat sekretessen på.
+        if str(roll) == "ELEV" and typ in ELEVARENDE_TYPER:
+            from .skolregister import ar_forskola_arende
+            if ar_forskola_arende(conn, arende_id):
+                for hr in conn.execute(
+                    "SELECT id, sekretess_lagrum FROM handling WHERE arende_id = ? AND gallrad_at IS NULL",
+                    (arende_id,),
+                ).fetchall():
+                    if "sekretess_lagrum" in person_satta_falt(conn, hr["id"]):
+                        continue
+                    fore_lr = json.loads(hr["sekretess_lagrum"] or "[]")
+                    if fore_lr == [ELEVARENDE_LAGRUM]:
+                        conn.execute("UPDATE handling SET sekretess_lagrum = ? WHERE id = ?",
+                                     (json.dumps(["OSL 23:1"]), hr["id"]))
+                        logg(conn, aktor[0], "UPDATE", "handling", hr["id"],
+                             fore=json.dumps({"sekretess_lagrum": fore_lr}),
+                             efter=json.dumps({"sekretess_lagrum": ["OSL 23:1"]}),
+                             orsak="Förskoleärende: automatiskt sekretessgolv OSL 23:1",
+                             aktor_id=aktor[1])
     return cur.lastrowid
 
 

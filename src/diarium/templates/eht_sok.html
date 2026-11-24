@@ -51,6 +51,38 @@
     <button type="submit" class="eht-sok-knapp">Sök</button>
 </form>
 {% if sokt %}<p class="eht-sok-rad"><a href="/eht/sok">Rensa sökningen</a></p>{% endif %}
+<details class="lagg-till-del" id="eht-ny-person">
+<summary>Lägg till barn, elev eller personal för hand</summary>
+<p class="ledtext">Rader som läggs till här rörs aldrig av Google-hämtningen. E-post är frivilligt (t.ex. för förskolebarn).</p>
+<form hx-post="/api/eht/personer" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
+    <div class="tvakol">
+        <div class="form-row"><label for="ep-typ">Roll</label>
+            <select id="ep-typ" name="typ">
+                <option value="ELEV">Barn eller elev</option>
+                <option value="PERSONAL">Personal</option>
+            </select></div>
+        <div class="form-row"><label for="ep-namn">Namn</label>
+            <input type="text" id="ep-namn" name="namn" maxlength="120" autocomplete="off" required></div>
+    </div>
+    <div class="tvakol">
+        <div class="form-row"><label for="ep-klass">Avdelning eller klass</label>
+            <input type="text" id="ep-klass" name="klass" maxlength="80" autocomplete="off" placeholder="T.ex. Förskola Ekorren eller 4A"></div>
+        <div class="form-row"><label for="ep-enhet">Enhet</label>
+            <input type="text" id="ep-enhet" name="enhet" maxlength="80" autocomplete="off" placeholder="T.ex. Förskola, Fritidshem eller Grundskola"></div>
+    </div>
+    <div class="tvakol">
+        <div class="form-row"><label for="ep-titel">Titel (för personal)</label>
+            <input type="text" id="ep-titel" name="titel" maxlength="120" autocomplete="off" placeholder="T.ex. Förskollärare eller Barnskötare"></div>
+        <div class="form-row"><label for="ep-epost">E-post (frivilligt)</label>
+            <input type="email" id="ep-epost" name="epost" maxlength="200" autocomplete="off"></div>
+    </div>
+    <div class="form-row"><label for="ep-mentor">Ansvarig pedagog eller mentor (för barn/elev, frivilligt)</label>
+        <select id="ep-mentor" name="mentor_id"><option value="">Ingen vald</option>
+            {% for m in personal_lista %}<option value="{{ m.id }}">{{ m.namn }}{% if m.titel %} ({{ m.titel }}){% endif %}</option>{% endfor %}
+        </select></div>
+    <button type="submit">Lägg till i registret</button>
+</form>
+</details>
 </section>
 
 <section class="kort eht-sektion fas-ram fas-samla" id="sok-arenden-del" aria-labelledby="sok-arenden-rubrik">

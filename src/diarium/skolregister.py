@@ -275,6 +275,8 @@ DEMO_ELEVER = {
     "9A": ("Elsa Engström", "Frank Fredriksson", "Hedda Hammar", "Melvin Mattsson"),
 }
 DEMO_VARDNADSHAVARE = {
+    "Alma Asp": (("Sara Asp", "070-321 45 67"),),
+    "Ines Ivarsson": (("Henrik Ivarsson", "073-456 78 90"),),
     "Vera Vaskadotter": (("Karin Vaskadotter", "070-123 45 67"), ("Per Vaskadotter", "070-765 43 21")),
     "Öjvind Åkesson": ((("Lena Maria", "Åkesson"), "073-111 22 33"),),
     "Hanna Holm": (("Sofia Holm", "076-222 33 44"),),
@@ -303,15 +305,74 @@ def _demo_kon(conn):
                 conn.execute("UPDATE person SET kon = ? WHERE id = ?", ("FLICKA" if r["fornamn"] in DEMO_FLICKOR else "POJKE", r["id"]))
 
 
-def klass_ordning(klass):
-    """Sorteringsnyckel för klasser: förskolan först, sedan förskoleklassen (F...) och årskurs 1–9."""
-    k = str(klass or "")
-    if k.lower().startswith("förskola"):
-        return (0, 0, k)
-    m = re.match(r"\s*(\d{1,2})", k)
+_FORSKOLA_KLASS_RE = re.compile(r"^\s*(?:f[öo]rskol(?!eklass)|avd(?:elning)?\b|fsk\b)", re.I)
+_FORSKOLEKLASS_RE = re.compile(r"^\s*(?:f[öo]rskoleklass|f(?:[a-d1-9]|\b|-klass))", re.I)
+
+
+def verksamhet_for(klass=None, enhet=None, conn=None) -> str:
+    """Klassificera en elev/grupp som FORSKOLA, FRITIDSHEM eller GRUNDSKOLA."""
+    e = str(enhet or "").strip().lower()
+    k = str(klass or "").strip()
+    kl = k.lower()
+    if e == "forskola" or (e.startswith(("förskol", "forskol")) and not e.startswith(("förskoleklass", "forskoleklass"))):
+        return "FORSKOLA"
+    if _FORSKOLA_KLASS_RE.match(k):
+        return "FORSKOLA"
+    if conn is not None and kl:
+        rad = conn.execute("SELECT varde FROM installning WHERE nyckel = 'forskola_avdelningar'").fetchone()
+        if rad and rad[0]:
+            avd = {d.strip().lower() for d in str(rad[0]).split(",") if d.strip()}
+            if kl in avd:
+                return "FORSKOLA"
+    if e.startswith("fritids") or kl.startswith("fritids"):
+        return "FRITIDSHEM"
+    return "GRUNDSKOLA"
+
+
+def ar_forskola(klass=None, enhet=None, conn=None) -> bool:
+    """True när klassen/avdelningen eller enheten hör till förskolan."""
+    return verksamhet_for(klass, enhet, conn) == "FORSKOLA"
+
+
+def verksamhet_for_arende(conn, arende_id: int) -> str | None:
+    """FORSKOLA / FRITIDSHEM / GRUNDSKOLA utifrån ärendets ELEV-deltagare, eller None om inga finns."""
+    if not arende_id:
+        return None
+    rader = conn.execute(
+        "SELECT d.enhet AS d_enhet, p.klass AS p_klass, p.enhet AS p_enhet "
+        "FROM arende_deltagare d LEFT JOIN person p ON p.id = d.person_id "
+        "WHERE d.arende_id = ? AND d.roll = 'ELEV'",
+        (arende_id,),
+    ).fetchall()
+    if not rader:
+        return None
+    typer = {verksamhet_for(r["p_klass"] or r["d_enhet"], r["p_enhet"], conn) for r in rader}
+    if typer == {"FORSKOLA"}:
+        return "FORSKOLA"
+    if typer == {"FRITIDSHEM"}:
+        return "FRITIDSHEM"
+    return "GRUNDSKOLA"
+
+
+def ar_forskola_arende(conn, arende_id: int) -> bool:
+    """True när ärendet har minst en ELEV-deltagare och samtliga hör till förskolan."""
+    return verksamhet_for_arende(conn, arende_id) == "FORSKOLA"
+
+
+def klass_ordning(klass, enhet=None):
+    """Sorteringsnyckel för klasser: förskolan först, sedan förskoleklassen (F...), årskurs 1–9 och fritidshem."""
+    k = str(klass or "").strip()
+    v = verksamhet_for(k, enhet)
+    if v == "FORSKOLA":
+        return (0, 0, k.lower())
+    if v == "FRITIDSHEM":
+        return (3, 0, k.lower())
+    if _FORSKOLEKLASS_RE.match(k):
+        return (1, 0, k.lower())
+    m = re.match(r"^\s*(\d{1,2})", k)
     if m:
-        return (2, int(m.group(1)), k)
-    return (1, 0, k) if k[:1].upper() == "F" else (3, 0, k)
+        return (2, int(m.group(1)), k.lower())
+    return (4, 0, k.lower())
 
 
 def demo_seed(conn, domain="demo.skola.se"):
@@ -330,15 +391,16 @@ def demo_seed(conn, domain="demo.skola.se"):
         s = unicodedata.normalize("NFKD", namn.lower()).encode("ascii", "ignore").decode()
         return s.replace(" ", ".") + "@" + domain
 
-    def ny(typ, post, klass=None, titel=None, epost=True, telefon=None):
+    def ny(typ, post, klass=None, titel=None, epost=True, telefon=None, enhet=None):
         f, e = _delat(post)
         namn = f"{f} {e}".strip()
         a, n = adr(namn), 2
         while conn.execute("SELECT 1 FROM person WHERE kalla = 'DEMO' AND extern_id = ?", (a,)).fetchone():
             a, n = adr(namn).replace("@", f"{n}@"), n + 1  # som Google: adam.ahlberg2@ för den andra
-        return conn.execute("INSERT INTO person (typ, kalla, extern_id, epost, namn, fornamn, efternamn, klass, titel, telefon, synkad_at) "
-                            "VALUES (?, 'DEMO', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                            (typ, a, a if epost else None, namn, f, e, klass, titel, telefon, nu)).lastrowid
+        return conn.execute(
+            "INSERT INTO person (typ, kalla, extern_id, epost, namn, fornamn, efternamn, klass, titel, enhet, telefon, synkad_at) "
+            "VALUES (?, 'DEMO', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (typ, a, a if epost else None, namn, f, e, klass, titel, enhet, telefon, nu)).lastrowid
 
     def har(typ, namn, klass=None):
         r = conn.execute("SELECT id FROM person WHERE kalla = 'DEMO' AND typ = ? AND namn = ? AND COALESCE(klass, '') = ?",
@@ -348,16 +410,19 @@ def demo_seed(conn, domain="demo.skola.se"):
     with conn:
         mentor = {}
         for namn, titel, klasser in DEMO_PERSONAL:
-            pid = har("PERSONAL", namn) or ny("PERSONAL", namn, titel=titel)
+            enhet = "Förskola" if any(ar_forskola(k) for k in klasser) else ("Fritidshem" if "fritids" in titel.lower() else None)
+            pid = har("PERSONAL", namn) or ny("PERSONAL", namn, titel=titel, enhet=enhet)
             for k in klasser:
                 mentor[k] = pid
         elev_id = {}
         for klass, namnen in DEMO_ELEVER.items():
+            forsk = ar_forskola(klass)
             for namn in namnen:
                 hela = " ".join(_delat(namn)).strip()
                 pid = har("ELEV", hela, klass)
                 if not pid:
-                    pid = ny("ELEV", namn, klass=klass)
+                    # Förskolebarn har ingen skol-e-postadress (P3-EXT-05 / förskoleläge).
+                    pid = ny("ELEV", namn, klass=klass, epost=not forsk, enhet="Förskola" if forsk else None)
                     conn.execute("INSERT INTO person_mentor (elev_id, mentor_id, kalla) VALUES (?, ?, 'DEMO')", (pid, mentor[klass]))
                 elev_id[hela] = pid
         # Vårdnadshavarna finns inte i Google; i en riktig skola kommer de från InfoMentor eller läggs till för hand.

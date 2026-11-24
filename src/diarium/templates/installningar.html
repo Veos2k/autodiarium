@@ -649,6 +649,100 @@ ligger kvar när en fil importeras.</p>
     <button type="submit">Importera</button>
     <span id="infomentor-status" class="sparat" role="status" aria-live="polite"></span>
 </form>
+<hr>
+<h4>Importera barn, elever och personal (CSV eller Excel)</h4>
+<p>För förskolor och skolor utan Google Workspace – eller för att lägga till barn som saknar e-postadress och
+personal utöver Google. Rader som importeras här eller läggs till för hand rörs aldrig när Google-registret hämtas.
+Just nu aktiva i registret: <strong>{{ skolregister_antal.elever }} barn/elever</strong> och
+<strong>{{ skolregister_antal.personal }} i personalen</strong>.</p>
+{% if skolregister_import_senast %}
+<p role="status"><strong>Senaste filimport:</strong> {{ skolregister_import_senast.elever }} barn/elever,
+{{ skolregister_import_senast.personal }} i personalen, {{ skolregister_import_senast.vardnadshavare }} vårdnadshavare
+och {{ skolregister_import_senast.mentorspar }} mentorskopplingar
+{% if skolregister_import_senast.at %}({{ skolregister_import_senast.at | datum }}){% endif %}.</p>
+{% endif %}
+<form id="skolregister-import-form" hx-post="/api/installningar/skolregister/importera" hx-encoding="multipart/form-data" hx-target="#skolregister-import-status" hx-disabled-elt="button" data-kraver-inmatning>
+    <div class="form-row">
+        <label for="skolregister-import-fil">Lista med barn/elever eller personal (CSV eller Excel)</label>
+        <input type="file" id="skolregister-import-fil" name="fil" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
+        <small>Barn i förskolan behöver ingen e-postadress. Flera listor (t.ex. förskola och F–3) kan laddas upp efter varandra.</small>
+    </div>
+    <div class="form-row">
+        <label><input type="checkbox" name="ersatt_import" value="1"> Avaktivera tidigare filimporterade personer av samma sort som saknas i filen (rör aldrig Google eller manuella)</label>
+    </div>
+    <button type="submit">Importera lista</button>
+    <span id="skolregister-import-status" class="sparat" role="status" aria-live="polite"></span>
+</form>
+<details class="sokande" id="skolregister-import-exempel">
+<summary>Exempel på CSV-format (Förskola och Personal)</summary>
+<p><small>Spara med semikolon (<code>;</code>) eller komma som avgränsare, eller som Excel (<code>.xlsx</code>). Rubrikerna matchas utan hänsyn till stora/små bokstäver.</small></p>
+<p><strong>Förskola (barn utan e-post, med vårdnadshavare):</strong></p>
+<pre><code>Barn;Avdelning;Enhet;Vårdnadshavare 1;Telefon 1
+Alma Asp;Förskola Ekorren;Förskola;Sara Asp;070-123 45 67
+Loke Lövgren;Förskola Ekorren;Förskola;Per Lövgren;073-456 78 90</code></pre>
+<p><strong>Personal (med titel, enhet och avdelning/mentorsklass):</strong></p>
+<pre><code>Namn;Titel;E-post;Enhet;Avdelning
+Tove Törnqvist;Förskollärare;tove@exempelskolan.se;Förskola;Förskola Ekorren
+Siv Sandberg;Fritidspedagog;siv@exempelskolan.se;Fritidshem;Fritidshemmet</code></pre>
+</details>
+<details class="sokande" id="skolregister-manuell-ny">
+<summary>Lägg till barn, elev eller personal för hand</summary>
+<form hx-post="/api/installningar/skolregister/person" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
+    <div class="tvakol">
+        <div class="form-row"><label for="sr-typ">Roll</label>
+            <select id="sr-typ" name="typ">
+                <option value="ELEV">Barn eller elev</option>
+                <option value="PERSONAL">Personal</option>
+            </select></div>
+        <div class="form-row"><label for="sr-namn">Namn</label>
+            <input type="text" id="sr-namn" name="namn" maxlength="120" autocomplete="off" required></div>
+    </div>
+    <div class="tvakol">
+        <div class="form-row"><label for="sr-klass">Avdelning eller klass</label>
+            <input type="text" id="sr-klass" name="klass" maxlength="80" autocomplete="off" placeholder="T.ex. Förskola Ekorren eller 4A"></div>
+        <div class="form-row"><label for="sr-enhet">Enhet</label>
+            <input type="text" id="sr-enhet" name="enhet" maxlength="80" autocomplete="off" placeholder="T.ex. Förskola, Fritidshem eller Grundskola"></div>
+    </div>
+    <div class="tvakol">
+        <div class="form-row"><label for="sr-titel">Titel (för personal)</label>
+            <input type="text" id="sr-titel" name="titel" maxlength="120" autocomplete="off" placeholder="T.ex. Förskollärare"></div>
+        <div class="form-row"><label for="sr-epost">E-post (frivilligt)</label>
+            <input type="email" id="sr-epost" name="epost" maxlength="200" autocomplete="off"></div>
+    </div>
+    <div class="tvakol">
+        <div class="form-row"><label for="sr-telefon">Telefon (frivilligt)</label>
+            <input type="tel" id="sr-telefon" name="telefon" maxlength="40" autocomplete="off"></div>
+        <div class="form-row"><label for="sr-mentor">Ansvarig pedagog eller mentor (frivilligt)</label>
+            <select id="sr-mentor" name="mentor_id"><option value="">Ingen vald</option>
+                {% for m in skolregister_personal %}<option value="{{ m.id }}">{{ m.namn }}{% if m.titel %} ({{ m.titel }}){% endif %}</option>{% endfor %}
+            </select></div>
+    </div>
+    <button type="submit">Lägg till i skolregistret</button>
+</form>
+</details>
+{% if skolregister_icke_google %}
+<details class="sokande" id="skolregister-icke-google">
+<summary>Importerade och manuella personer ({{ skolregister_icke_google | length }})</summary>
+<div class="tabellram"><table class="traffar">
+    <thead><tr><th scope="col">Namn</th><th scope="col">Roll</th><th scope="col">Avdelning / titel</th><th scope="col">Enhet</th><th scope="col">Status</th><th scope="col">Åtgärd</th></tr></thead>
+    <tbody>
+    {% for p in skolregister_icke_google %}
+    <tr{% if not p.aktiv %} class="inaktiv"{% endif %}>
+        <td>{{ p.namn }}</td>
+        <td>{{ "Barn/elev" if p.typ == "ELEV" else "Personal" }}</td>
+        <td>{{ p.klass or p.titel or "–" }}</td>
+        <td>{{ p.enhet or "–" }}</td>
+        <td><span class="badge{{ ' badge-ok' if p.aktiv else '' }}">{{ "Aktiv" if p.aktiv else "Inaktiv" }}</span></td>
+        <td><form hx-post="/api/installningar/skolregister/person/{{ p.id }}/aktiv" hx-disabled-elt="button" class="inline">
+            <input type="hidden" name="aktiv" value="{{ '0' if p.aktiv else '1' }}">
+            <button type="submit" class="sekundar liten">{{ "Inaktivera" if p.aktiv else "Aktivera" }}</button>
+        </form></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table></div>
+</details>
+{% endif %}
 </details>
 </section>
 {% endif %}

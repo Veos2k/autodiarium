@@ -39,31 +39,42 @@ KON_URVAL = {"FLICKA": "Flickor", "POJKE": "Pojkar", "ANNAT": "Annat", "SAKNAS":
 # 1.2). Risken att knyta en elev till en händelse är liten, och värdet av de exakta talen väger tyngre.
 
 
-def arskurs(klass):
-    """Årskursen ur klassens namn: "8A" -> "8", "F-klass" -> "F", "Förskola Ekorren" -> "Förskola". None om den inte
-    går att läsa."""
+def arskurs(klass, enhet=None, conn=None):
+    """Årskursen eller verksamheten ur klassens/avdelningens namn: "8A" -> "8", "F-klass" -> "F",
+    "Förskola Ekorren" -> "Förskola", "Fritidshem" -> "Fritidshem". None om den inte går att läsa."""
     import re
-    if str(klass or "").strip().lower().startswith("förskola"):
+    from .skolregister import verksamhet_for, _FORSKOLEKLASS_RE
+    v = verksamhet_for(klass, enhet, conn)
+    if v == "FORSKOLA":
         return "Förskola"
-    m = re.match(r"\s*(\d{1,2}|F)", str(klass or ""), re.I)
-    return m.group(1).upper() if m else None
+    if v == "FRITIDSHEM":
+        return "Fritidshem"
+    k = str(klass or "").strip()
+    if _FORSKOLEKLASS_RE.match(k):
+        return "F"
+    m = re.match(r"^\s*([1-9])(?:\b|[A-Za-zÅÄÖåäö])", k)
+    return m.group(1) if m else None
 
 
 def elever_per_arende(conn, typer):
     """{ärende: [(klass, årskurs, kön), ...]} för eleverna i elevärendena."""
     q = ",".join("?" * len(typer))
     ut = {}
-    for aid, klass, kon in conn.execute(
-            "SELECT d.arende_id, COALESCE(pe.klass, d.enhet), pe.kon FROM arende_deltagare d JOIN arende a ON a.id = d.arende_id "
+    for aid, klass, kon, enhet in conn.execute(
+            "SELECT d.arende_id, COALESCE(pe.klass, d.enhet), pe.kon, pe.enhet FROM arende_deltagare d JOIN arende a ON a.id = d.arende_id "
             f"LEFT JOIN person pe ON pe.id = d.person_id WHERE d.roll = 'ELEV' AND a.typ IN ({q})", typer):
-        ut.setdefault(aid, []).append((klass, arskurs(klass), kon or "SAKNAS"))
+        ut.setdefault(aid, []).append((klass, arskurs(klass, enhet, conn), kon or "SAKNAS"))
     return ut
 
 
 def urval_val(elever):
     """Det som går att välja: årskurser, klasser och kön som finns bland eleverna i ärendena."""
     alla = [e for v in elever.values() for e in v]
-    ak = sorted({e[1] for e in alla if e[1]}, key=lambda x: (x != "Förskola", x != "F", int(x) if x.isdigit() else 0))
+    ak = sorted(
+        {e[1] for e in alla if e[1]},
+        key=lambda x: (0 if x == "Förskola" else (1 if x == "F" else (2 if x.isdigit() else 3)),
+                       int(x) if x.isdigit() else 0, x),
+    )
     return {"arskurs": ak, "klass": sorted({e[0] for e in alla if e[0]}),
             "kon": [k for k in KON_URVAL if any(e[2] == k for e in alla)]}
 

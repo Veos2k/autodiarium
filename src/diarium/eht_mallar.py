@@ -13,8 +13,9 @@ högst föreslår; tomma rader hoppas över).
 import json
 from datetime import datetime
 
-PLATSER = ("Klassrummet", "Korridoren", "Skolgården", "Matsalen", "Omklädningsrummet", "Toaletten", "Idrottshallen",
-           "På nätet eller i mobilen", "På väg till eller från skolan", "Utflykt eller resa", "Annan plats")
+PLATSER = ("Klassrummet", "Korridoren", "Skolgården", "Fritidshemmet", "Matsalen", "Omklädningsrummet", "Toaletten",
+           "Idrottshallen", "På nätet eller i mobilen", "På väg till eller från skolan", "Utflykt eller resa", "Annan plats")
+FORSKOLA_PLATSER = ("Avdelningen", "Förskolegården", "Tamburen", "Vilorummet")
 FORMER = ("Ord (verbalt)", "Fysiskt (slag, sparkar, knuffar)", "Utfrysning", "På nätet eller i mobilen", "Hot",
           "Sexuella trakasserier", "Förstörd eller tagen egendom", "Annat")
 GRUNDER = ("Nej, ingen diskrimineringsgrund", "Kön", "Könsöverskridande identitet eller uttryck", "Etnisk tillhörighet",
@@ -39,8 +40,8 @@ FRANVARO_ORSAKER = ("Hälsa", "Skolsituationen (studier, stöd)", "Relationer me
                     "Ingen känd orsak", "Annat")
 # Skadegörelse (användaren 2026-10-23). Skollagen 5 kap. 9 § (lag 2025:729): vid en allvarligare förseelse ska rektorn
 # se till att saken utreds, i samråd med vårdnadshavarna; 10 §: åtgärder så att eleven ändrar sitt beteende.
-SKADA_PLATSER = ("Klassrummet", "Korridoren", "Skolgården", "Matsalen", "Toaletten", "Omklädningsrummet", "Idrottshallen",
-                 "Skolans fasad eller utemiljö", "Annan elevs eller personals saker", "Annan plats")
+SKADA_PLATSER = ("Klassrummet", "Korridoren", "Skolgården", "Fritidshemmet", "Matsalen", "Toaletten", "Omklädningsrummet",
+                 "Idrottshallen", "Skolans fasad eller utemiljö", "Annan elevs eller personals saker", "Annan plats")
 VET_INTE = ("Ja", "Nej", "Inte bestämt än")
 SARSKILT_STOD = ("Nej", "Ja, en utredning om särskilt stöd inleds")
 SKADA_ATGARDER = ("Samtal med eleven", "Samtal med vårdnadshavare", "Kontakt med elevhälsan (kurator)",
@@ -487,9 +488,99 @@ def _datum(v):
     return v
 
 
-def las_formular(mall, form):
+_FORSKOLA_ATGARD_ERSATT = {
+    "Samtal med eleven som kränkt": "Samtal med barnet (åldersanpassat)",
+    "Arbete i klassen om bemötande": "Anpassning på avdelningen",
+    "Uppföljningssamtal med den utsatta eleven": "Uppföljning med barnet och vårdnadshavare",
+    "Utvecklingssamtal om studiero och trygghet": "Samtal om trygghet i barngruppen",
+    "Samtal med eleven": "Samtal med barnet",
+    "Utredning om särskilt stöd (3 kap. 7 §)": "Kartläggning av särskilt stöd i förskolan (8 kap. 9 §)",
+}
+_FORSKOLA_DOLDA_ATGARDER = ("Disciplinär åtgärd (skollagen 5 kap.)",)
+
+
+def _forskola_text(text: str) -> str:
+    """Anpassa en fältetikett eller hjälptext till förskolan (barn/barnet/avdelningen)."""
+    if not text:
+        return text
+    for g, n in (
+        ("elevens skolsituation", "barnets situation på förskolan"),
+        ("elevens/vårdnadshavarnas", "barnets och vårdnadshavarnas"),
+        ("elev och vårdnadshavare", "vårdnadshavare och barn"),
+        ("eleverna", "barnen"),
+        ("eleven", "barnet"),
+        ("Eleven", "Barnet"),
+        ("skolans bedömning", "förskolans bedömning"),
+        ("Skolans bedömning", "Förskolans bedömning"),
+        ("bedömer skolan", "bedömer förskolan"),
+        ("skolan har gjort", "förskolan har gjort"),
+        ("klassen", "avdelningen"),
+    ):
+        text = text.replace(g, n)
+    return text
+
+
+def mall_for_arende(mall_namn: str, forskola: bool = False, sparade_varden: dict | None = None) -> dict:
+    """Returnera en kopia av mallen anpassad för ärendet (P3-IMP-06 + P3-EXT-01).
+
+    För förskoleärenden:
+    - Döljer 'Disciplinär åtgärd (skollagen 5 kap.)' (om den inte redan är sparad i sparade_varden).
+    - Lägger förskoleplatser (Avdelningen, Förskolegården, Tamburen, Vilorummet) först i platslistan.
+    - Anpassar etiketter och texter från elev/klass/skola till barn/avdelning/förskola, och 8 kap. 9 § för stöd.
+    """
+    import copy
+    m = copy.deepcopy(MALLAR[mall_namn])
+    if not forskola:
+        return m
+    sparade_atg = {
+        r.get("atgard") for r in (sparade_varden or {}).get("atgarder") or [] if isinstance(r, dict) and r.get("atgard")
+    }
+    if mall_namn == "KARTLAGG_STOD":
+        m["titel"] = "Kartlägg och utforma särskilt stöd i förskolan"
+        m["dokument"] = "Kartläggning och utformning av särskilt stöd i förskolan (skollagen 8 kap. 9 §)"
+        m["hjalp"] = ("Skollagen 8 kap. 9 §: barn som av fysiska, psykiska eller andra skäl behöver särskilt stöd i "
+                      "sin utveckling ska ges det stöd som deras speciella behov kräver. Rektorn ansvarar för att "
+                      "stödet utformas tillsammans med barnets vårdnadshavare.")
+    elif mall_namn == "FOLJ_UPP_STOD":
+        m["titel"] = "Följ upp stödet i förskolan"
+        m["dokument"] = "Uppföljning av särskilt stöd i förskolan (skollagen 8 kap. 9 §)"
+        m["hjalp"] = "Har stödet hjälpt barnet? Följ upp tillsammans med vårdnadshavarna."
+    if m.get("hjalp"):
+        m["hjalp"] = _forskola_text(m["hjalp"])
+
+    def _anpassa_falt(f):
+        if f.get("etikett"):
+            f["etikett"] = _forskola_text(f["etikett"])
+        if f.get("hjalp"):
+            f["hjalp"] = _forskola_text(f["hjalp"])
+        if f.get("namn") == "plats" and f.get("val"):
+            f["val"] = tuple(dict.fromkeys((*FORSKOLA_PLATSER, *f["val"])))
+        if f.get("namn") == "atgard" and f.get("val"):
+            nya = []
+            for v in f["val"]:
+                if v in _FORSKOLA_DOLDA_ATGARDER:
+                    if v in sparade_atg:
+                        nya.append(v)
+                    continue
+                ny_v = _FORSKOLA_ATGARD_ERSATT.get(v, v)
+                if v in sparade_atg and v != ny_v and v not in nya:
+                    nya.append(v)
+                if ny_v not in nya:
+                    nya.append(ny_v)
+            f["val"] = tuple(nya)
+        if f.get("typ") == "rader":
+            for uf in f.get("falt", []):
+                _anpassa_falt(uf)
+
+    for f in m.get("falt", []):
+        _anpassa_falt(f)
+    return m
+
+
+def las_formular(mall, form, forskola=False, sparade_varden=None):
     """Läs och kontrollera ett postat formulär (form.getlist för flerval). Returnerar (data, fel), där fel är
     {fältnamn: text}. Värden som inte står i listan för ett val-fält vägras."""
+    m = mall_for_arende(mall, forskola=forskola, sparade_varden=sparade_varden) if forskola else MALLAR[mall]
     data, fel = {}, {}
     getlist = getattr(form, "getlist", lambda k: [form[k]] if k in form else [])
 
@@ -506,7 +597,7 @@ def las_formular(mall, form):
             return ""
         return v[:8000]
 
-    for f in MALLAR[mall]["falt"]:
+    for f in m["falt"]:
         n = f["namn"]
         if f["typ"] in ("flerval", "deltagare"):
             v = [str(x) for x in getlist(n) if str(x).strip()]
@@ -542,9 +633,9 @@ def atgard_text(r):
     return f"Åtgärd: {t}" + (f" (ansvarig: {r['vem']})" if r.get("vem") else "")
 
 
-def markdown(mall, data, deltagare_namn=None, arende=None):
+def markdown(mall, data, deltagare_namn=None, arende=None, forskola=False):
     """Det ifyllda formuläret som text till handlingen (PDF). deltagare_namn: id -> namn."""
-    m = MALLAR[mall]
+    m = mall_for_arende(mall, forskola=forskola, sparade_varden=data) if forskola else MALLAR[mall]
     rader = [f"# {m['dokument']}", ""]
     if arende:
         rader += [f"Ärende: {arende['arende_nr']} – {arende['rubrik']}", ""]
