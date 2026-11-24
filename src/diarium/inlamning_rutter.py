@@ -43,6 +43,9 @@ def registrera_rutter(app):
         from .eht import _anmal_doman, anmal_pa
         if porten:
             ctx["hjalp"] = pt.hjalp_ctx(conn, porten)
+            if lage == "val" and "mina_sammanfattning" not in ctx:
+                from .tjanst_rutter import mina_sammanfattning
+                ctx["mina_sammanfattning"] = mina_sammanfattning(conn, porten["epost"])
         html = render_template("lamna_in.html", {"porten": porten,
             "active": None, "user": None, "lage": lage, "v": {}, "riktningar": li.RIKTNINGAR, "max_filer": li.MAX_FILER,
             "max_mb": MAX_FIL // 1_000_000, "max_text": li.MAX_TEXT, "doman": _anmal_doman(conn), "anmal": anmal_pa(conn),
@@ -293,16 +296,40 @@ def registrera_rutter(app):
             conn.close()
         return Response(status_code=303, headers={"Location": "/lamna-in", **_UTAN_SPAR, **kvitto(None)})
 
-    def _samtal_sida(conn, s, kod, fel=None, status=200):
+    def _samtal_sida(conn, s, action, fel=None, status=200):
         from . import samtal
         html = render_template("samtal.html", {"active": None, "user": None, "rubrik": "Samtal om det du lämnade in",
-                                               **samtal.sidans_ctx(conn, s, f"/samtal/{kod}", fel=fel)})
+                                               **samtal.sidans_ctx(conn, s, action, fel=fel)})
         return Response(html, media_type="text/html", status_code=status, headers={**_UTAN_SPAR, **kvitto(None)})
 
     def _samtal_slut(status=200, klart=False, avslut=None, elev=False):
         html = render_template("samtal_slut.html", {"active": None, "user": None, "klart": klart, "avslut": avslut,
                                                     "elev": elev})
         return Response(html, media_type="text/html", status_code=status, headers={**_UTAN_SPAR, **kvitto(None)})
+
+    async def _samtal_fil_post(conn, s, action, form, hamta_igen):
+        from starlette.background import BackgroundTask
+        from . import samtal
+        klar = form.get("val") == "klar"
+        text = str(form.get("meddelande") or "").strip()
+        if len(text) > samtal.MAX_TEXT:
+            return _samtal_sida(conn, s, action, fel=f"Skriv högst {samtal.MAX_TEXT} tecken i ett meddelande.", status=400)
+        if not text and not klar:
+            return _samtal_sida(conn, s, action, fel="Skriv något först, eller klicka Jag är klar.", status=400)
+        if text and klar:
+            samtal._lagg_till(conn, s["id"], "PERSON", text)
+        elif text:
+            klar = await samtal.svara(conn, s, text)
+        if not klar:
+            return _samtal_sida(conn, hamta_igen(conn) or s, action)
+        # Assistentens sista ord syns på sidan efter samtalet (till exempel: anmäl det på elevvägen).
+        ctx = samtal.sidans_ctx(conn, s, "")
+        sista = [m for m in ctx["meddelanden"] if m["fran"] == "AI"][-1:]
+        avslut = sista[0] if sista and form.get("val") != "klar" else None  # bara när assistenten avslutade
+        ids = samtal.klart_fil(conn, s)
+        resp = _samtal_slut(klart=True, avslut=avslut, elev=ctx["elev"])
+        resp.background = BackgroundTask(bedom_alla, ids)
+        return resp
 
     @app.get("/samtal/{kod}")
     async def samtal_sida(request: Request, kod: str):
@@ -311,14 +338,13 @@ def registrera_rutter(app):
         conn = get_db()
         try:
             s = samtal.hitta(conn, kod)
-            return _samtal_sida(conn, s, kod) if s else _samtal_slut(404)
+            return _samtal_sida(conn, s, f"/samtal/{kod}") if s else _samtal_slut(404)
         finally:
             conn.close()
 
     @app.post("/samtal/{kod}")
     async def samtal_skriv(request: Request, kod: str):
         """Ett meddelande i samtalet, eller Jag är klar. Klart: det personen skrev följer med filerna, som bedöms igen."""
-        from starlette.background import BackgroundTask
         from . import samtal
         ip = request.client.host if request.client else "?"
         if samtal.for_manga(ip):
@@ -329,28 +355,44 @@ def registrera_rutter(app):
             s = samtal.hitta(conn, kod)
             if not s:
                 return _samtal_slut(404)
-            klar = form.get("val") == "klar"
-            text = str(form.get("meddelande") or "").strip()
-            if len(text) > samtal.MAX_TEXT:
-                return _samtal_sida(conn, s, kod, fel=f"Skriv högst {samtal.MAX_TEXT} tecken i ett meddelande.", status=400)
-            if not text and not klar:
-                return _samtal_sida(conn, s, kod, fel="Skriv något först, eller klicka Jag är klar.", status=400)
-            if text and klar:
-                samtal._lagg_till(conn, s["id"], "PERSON", text)
-            elif text:
-                klar = await samtal.svara(conn, s, text)
-            if not klar:
-                return _samtal_sida(conn, samtal.hitta(conn, kod) or s, kod)
-            # Assistentens sista ord syns på sidan efter samtalet (till exempel: anmäl det på elevvägen).
-            ctx = samtal.sidans_ctx(conn, s, "")
-            sista = [m for m in ctx["meddelanden"] if m["fran"] == "AI"][-1:]
-            avslut = sista[0] if sista and form.get("val") != "klar" else None  # bara när assistenten avslutade
-            ids = samtal.klart_fil(conn, s)
+            return await _samtal_fil_post(conn, s, f"/samtal/{kod}", form, lambda c: samtal.hitta(c, kod))
         finally:
             conn.close()
-        resp = _samtal_slut(klart=True, avslut=avslut, elev=ctx["elev"])
-        resp.background = BackgroundTask(bedom_alla, ids)
-        return resp
+
+    @app.get("/lamna-in/mina/samtal/{sid}")
+    async def mina_samtal_sida(request: Request, sid: int):
+        """Öppet samtal om inlämnade filer, öppnat direkt från /lamna-in/mina med verifierad porten-session (P1-EXT-02)."""
+        from . import samtal
+        conn = get_db()
+        try:
+            p = pt.hitta(conn, request)
+            if not p:
+                return pt.sida(conn, val="mina", status=403)
+            s = samtal.hitta_for_epost(conn, sid, p["epost"])
+            return _samtal_sida(conn, s, f"/lamna-in/mina/samtal/{sid}") if s else _samtal_slut(404)
+        finally:
+            conn.close()
+
+    @app.post("/lamna-in/mina/samtal/{sid}")
+    async def mina_samtal_skriv(request: Request, sid: int):
+        """Svar i samtal om inlämnade filer via /lamna-in/mina (P1-EXT-02). Avslut ogiltigförklarar även mejllänken."""
+        from . import samtal
+        form = await request.form()
+        conn = get_db()
+        try:
+            p = pt.hitta(conn, request)
+            if not p:
+                return pt.sida(conn, val="mina", status=403)
+            ip = request.client.host if request.client else "?"
+            if samtal.for_manga(ip):
+                return _samtal_slut(429)
+            s = samtal.hitta_for_epost(conn, sid, p["epost"])
+            if not s:
+                return _samtal_slut(404)
+            return await _samtal_fil_post(conn, s, f"/lamna-in/mina/samtal/{sid}", form,
+                                          lambda c: samtal.hitta_for_epost(c, sid, p["epost"]))
+        finally:
+            conn.close()
 
     @app.get("/inlamningar")
     async def inlamningar_sida(request: Request):

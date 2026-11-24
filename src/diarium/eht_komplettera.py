@@ -137,12 +137,8 @@ def skapa(conn, aid, fragor, av="AI", aktor_id=None):
     return token, None
 
 
-def hitta(conn, token):
-    """Raden för en giltig länk (väntar på svar, inte för gammal, ärendet öppet), annars None."""
-    if not token or len(token) > 100:
-        return None
-    r = conn.execute("SELECT k.*, a.arende_nr, a.status AS arende_status, a.anmalan_data FROM anmal_komplettering k "
-                     "JOIN arende a ON a.id = k.arende_id WHERE k.token_hash = ?", (_hash(token),)).fetchone()
+def _bygg_hitta(conn, r):
+    """Berika en giltig rad från anmal_komplettering + arende (gemensamt för token-länk och porten-session)."""
     oppet = r and (r["arende_status"] == "OPPEN" or r["sort"] == "KOMPLETTERING")  # frågorna: också efter avslutet
     if not r or r["status"] != "VANTAR" or not oppet or r["giltig_till"] < _nu().isoformat(timespec="seconds"):
         return None
@@ -153,6 +149,51 @@ def hitta(conn, token):
                       # En enstaka kränkning som anmälaren hanterar själv (eht_vanlig, användaren 2026-11-01).
                       "vanlig": eht_vanlig.ar_vanlig(conn, r["arende_id"]),
                       "andra": len(eht_vanlig.andra_anmalningar(conn, r["arende_id"])) if r["sort"] == "UPPREPAD" else 0}
+
+
+def hitta(conn, token):
+    """Raden för en giltig länk (väntar på svar, inte för gammal, ärendet öppet), annars None."""
+    if not token or len(token) > 100:
+        return None
+    r = conn.execute("SELECT k.*, a.arende_nr, a.status AS arende_status, a.anmalan_data FROM anmal_komplettering k "
+                     "JOIN arende a ON a.id = k.arende_id WHERE k.token_hash = ?", (_hash(token),)).fetchone()
+    return _bygg_hitta(conn, r)
+
+
+def hitta_for_epost(conn, kid, epost):
+    """Raden för en väntande komplettering/uppföljning åt den verifierade porten-adressen (P1-EXT-02), annars None."""
+    if not epost:
+        return None
+    r = conn.execute(
+        "SELECT k.*, a.arende_nr, a.status AS arende_status, a.anmalan_data FROM anmal_komplettering k "
+        "JOIN arende a ON a.id = k.arende_id "
+        "WHERE k.id = ? AND lower(json_extract(a.anmalan_data, '$.epost')) = ?",
+        (kid, epost.strip().lower()),
+    ).fetchone()
+    return _bygg_hitta(conn, r)
+
+
+def oppna_for_epost(conn, epost):
+    """Väntande frågor och uppföljningar för en verifierad e-postadress på /lamna-in/mina (P1-EXT-02).
+    Visar aldrig elevnamn eller anmälningens fritext — bara ärendenummer, sort och datum."""
+    if not epost:
+        return []
+    nu = _nu().isoformat(timespec="seconds")
+    rader = conn.execute(
+        "SELECT MIN(k.id) AS id, k.sort, k.skapad_at, k.giltig_till, k.planerad, MIN(a.arende_nr) AS arende_nr "
+        "FROM anmal_komplettering k JOIN arende a ON a.id = k.arende_id "
+        "WHERE k.status = 'VANTAR' AND k.giltig_till >= ? "
+        "AND (a.status = 'OPPEN' OR k.sort = 'KOMPLETTERING') "
+        "AND lower(json_extract(a.anmalan_data, '$.epost')) = ? "
+        "GROUP BY k.sort, k.skapad_at, k.fragor ORDER BY id DESC",
+        (nu, epost.strip().lower()),
+    ).fetchall()
+    etikett = {
+        "KOMPLETTERING": "Fråga om din anmälan",
+        "UPPFOLJNING": "Uppföljning av din anmälan",
+        "UPPREPAD": "Fråga om upprepad kränkning",
+    }
+    return [dict(r) | {"sort_text": etikett.get(r["sort"], "Fråga om din anmälan")} for r in rader]
 
 
 def nummer(conn, aid):

@@ -14,7 +14,7 @@
 <p class="ledtext">Du anmälde {{ k.anmald }} (nummer {{ k.nr_lista|join(", ") }}) och planerade att följa upp {{ k.planerad }}.
 Elevhälsan vill veta hur det är nu.</p>
 {% if fel %}<p class="fel" role="alert" id="fel-fungerar">{{ fel }}</p>{% endif %}
-<form method="post" action="/komplettera/{{ token_url }}" class="anmal-form" id="kompl-form" novalidate>
+<form method="post" action="{{ post_url or ('/komplettera/' ~ token_url) }}" class="anmal-form" id="kompl-form" novalidate>
     <fieldset class="anmal-val"><legend>{{ fraga }} *</legend>
         <div class="urval-chips">
         {% for x in fungerar %}<label class="urval-chip"><input type="radio" name="fungerar" value="{{ x }}" required{% if loop.first %} data-slutat{% endif %}> <span>{{ x }}</span></label>{% endfor %}
@@ -46,7 +46,7 @@ Elevhälsan vill veta hur det är nu.</p>
 också i {{ k.andra if k.andra > 1 else "en" }} {{ "andra anmälningar" if k.andra > 1 else "annan anmälan" }} om kränkande behandling det här läsåret. Det betyder inte
 säkert att det är en upprepad kränkning. Du avgör.</p>
 {% if fel %}<p class="fel" role="alert">{{ fel }}</p>{% endif %}
-<form method="post" action="/komplettera/{{ token_url }}" class="anmal-form" id="kompl-form" novalidate>
+<form method="post" action="{{ post_url or ('/komplettera/' ~ token_url) }}" class="anmal-form" id="kompl-form" novalidate>
     <fieldset class="anmal-val"><legend>Är det en upprepad kränkning? *</legend>
         <div class="urval-radlista">
         {% for x in upprepad_val %}<label class="urval-rad"><input type="radio" name="upprepad" value="{{ x }}" required> <span>{{ x }}</span></label>{% endfor %}
@@ -63,7 +63,7 @@ säkert att det är en upprepad kränkning. Du avgör.</p>
 <p class="ledtext">Elevhälsan har läst anmälan du skickade {{ k.anmald }} (nummer {{ k.arende_nr }}) och har några frågor.
 Svara på det du vet. Det gör inget om du inte vet allt.</p>
 {% if fel %}<p class="fel" role="alert">{{ fel }}</p>{% endif %}
-<form method="post" action="/komplettera/{{ token_url }}" class="anmal-form" id="kompl-form" novalidate>
+<form method="post" action="{{ post_url or ('/komplettera/' ~ token_url) }}" class="anmal-form" id="kompl-form" novalidate>
     {% for f in k.fragor_ %}
     <div class="form-row"><label for="svar-{{ loop.index0 }}">{{ f }}</label>
         <textarea id="svar-{{ loop.index0 }}" name="svar-{{ loop.index0 }}" rows="3" maxlength="4000"></textarea></div>

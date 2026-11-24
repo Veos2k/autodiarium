@@ -118,11 +118,7 @@ def for_anmalan(conn, k):
 
 # ---- FIL -----------------------------------------------------------------------------------------------------------
 
-def hitta(conn, kod):
-    """Ett öppet samtal om filer för en giltig länk, annars None."""
-    if not kod or len(kod) > 100:
-        return None
-    r = conn.execute("SELECT * FROM samtal WHERE token_hash = ? AND sort = 'FIL'", (_hash(kod),)).fetchone()
+def _fil_giltigt(conn, r):
     if not r or r["status"] != "OPPET" or (r["giltig_till"] or "") < _tid():
         return None
     # Har registratorn redan bestämt om alla filerna behövs inget samtal.
@@ -130,6 +126,43 @@ def hitta(conn, kod):
         stang(conn, dict(r))
         return None
     return dict(r)
+
+
+def hitta(conn, kod):
+    """Ett öppet samtal om filer för en giltig länk, annars None."""
+    if not kod or len(kod) > 100:
+        return None
+    r = conn.execute("SELECT * FROM samtal WHERE token_hash = ? AND sort = 'FIL'", (_hash(kod),)).fetchone()
+    return _fil_giltigt(conn, r)
+
+
+def hitta_for_epost(conn, sid, epost):
+    """Ett öppet samtal om filer för den verifierade porten-adressen (P1-EXT-02), annars None."""
+    if not epost:
+        return None
+    r = conn.execute("SELECT * FROM samtal WHERE id = ? AND sort = 'FIL' AND lower(epost) = ?",
+                     (sid, epost.strip().lower())).fetchone()
+    return _fil_giltigt(conn, r)
+
+
+def oppna_fil_for_epost(conn, epost):
+    """Öppna filsamtal för en verifierad e-postadress på /lamna-in/mina (P1-EXT-02)."""
+    if not epost:
+        return []
+    rader_ = conn.execute(
+        "SELECT id, skapad_at, giltig_till FROM samtal "
+        "WHERE sort = 'FIL' AND lower(epost) = ? AND status = 'OPPET' AND giltig_till >= ? ORDER BY id DESC",
+        (epost.strip().lower(), _tid()),
+    ).fetchall()
+    ut = []
+    for r in rader_:
+        filer = [f["filnamn"] for f in conn.execute(
+            "SELECT filnamn FROM inlamning WHERE samtal_id = ? AND status IN ('BEDOMD', 'VANTAR_AI') ORDER BY id",
+            (r["id"],)).fetchall()]
+        if not filer:
+            continue
+        ut.append(dict(r) | {"filer": filer})
+    return ut
 
 
 def fragor_om_fil(conn, iid, fraga, elev):

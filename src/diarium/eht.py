@@ -2190,31 +2190,33 @@ def register(app):
             conn.close()
         if not k:
             return _kompl_sida("komplettera.html", {"k": None}, 404)
+        action = f"/komplettera/{token}"
         if k["sort"] == "KOMPLETTERING":
-            return _samtal_sida(k, token)
-        return _kompl_sida("komplettera.html", _kompl_ctx(k, token))
+            return _samtal_sida(k, action)
+        return _kompl_sida("komplettera.html", _kompl_ctx(k, token, post_url=action))
 
-    def _samtal_sida(k, token, fel=None, status=200):
+    def _samtal_sida(k, action, fel=None, status=200):
         """En fråga om en anmälan är ett samtal (E5, samtal.py). Formuläret med svar per fråga tar emot svar från äldre
         sidor (POST med svar-0 …)."""
         from . import samtal
         conn = get_db()
         try:
             s = samtal.for_anmalan(conn, k)
-            ctx = samtal.sidans_ctx(conn, s, f"/komplettera/{token}", fel=fel)
+            ctx = samtal.sidans_ctx(conn, s, action, fel=fel)
         finally:
             conn.close()
         return _kompl_sida("samtal.html", {**ctx, "rubrik": "Samtal om din anmälan"}, status, utan_kvitto=True)
 
-    def _kompl_ctx(k, token, **extra):
+    def _kompl_ctx(k, token, post_url=None, **extra):
         from . import eht_komplettera, eht_vanlig
-        return {"k": k, "token_url": token, "fungerar": M.FUNGERAR, "fraga": eht_komplettera.UPPF_FRAGA,
+        return {"k": k, "token_url": token, "post_url": post_url or f"/komplettera/{token}",
+                "fungerar": M.FUNGERAR, "fraga": eht_komplettera.UPPF_FRAGA,
                 "upprepad_val": eht_vanlig.UPPREPAD_VAL, "igen_val": eht_vanlig.IGEN_VAL,
                 "imorgon": (_nu() + timedelta(days=1)).strftime("%Y-%m-%d"),
                 "om_tva_veckor": (_nu() + timedelta(days=14)).strftime("%Y-%m-%d"),
                 "senast": (_nu() + timedelta(days=120)).strftime("%Y-%m-%d"), **extra}
 
-    async def _samtal_post(k, token, form):
+    async def _samtal_post(k, action, form):
         """Ett meddelande i samtalet, eller Jag är klar (E5). Klart: kompletteringen sparas, och sedan samma steg som
         efter ett svar i formuläret."""
         from . import eht_ai, eht_vanlig, samtal
@@ -2227,15 +2229,15 @@ def register(app):
             klar = form.get("val") == "klar"
             text = str(form.get("meddelande") or "").strip()
             if len(text) > samtal.MAX_TEXT:
-                return _samtal_sida(k, token, fel=f"Skriv högst {samtal.MAX_TEXT} tecken i ett meddelande.", status=400)
+                return _samtal_sida(k, action, fel=f"Skriv högst {samtal.MAX_TEXT} tecken i ett meddelande.", status=400)
             if not text and not klar:
-                return _samtal_sida(k, token, fel="Skriv något först, eller klicka Jag är klar.", status=400)
+                return _samtal_sida(k, action, fel="Skriv något först, eller klicka Jag är klar.", status=400)
             if text and klar:
                 samtal._lagg_till(conn, s["id"], "PERSON", text)
             elif text:
                 klar = await samtal.svara(conn, s, text)
             if not klar:
-                return _samtal_sida(k, token)
+                return _samtal_sida(k, action)
             sista = [r for r in samtal.rader(conn, s["id"]) if r["fran"] == "AI"][-1:]
             avslut = {"vem": samtal.vem(conn, "AI"), "text": eht_komplettera_utan_namn(conn, sista[0]["text"])} \
                 if sista and form.get("val") != "klar" else None  # bara när assistenten avslutade samtalet
@@ -2256,71 +2258,55 @@ def register(app):
         resp.background = bg
         return resp
 
-    @app.post("/komplettera/{token}")
-    async def komplettera_svara(request: Request, token: str):
-        """Anmälaren svarar, eller säger att hen inte har mer att lägga till. Länken gäller bara en gång."""
-        import time
+    async def _komplettera_hantera_post(conn, k, token, action, form):
+        """Gemensam POST-hantering för /komplettera/{token} och /lamna-in/mina/komplettera/{kid}."""
         from . import eht_komplettera, eht_ai, eht_vanlig
         from .api import get_store
         from starlette.background import BackgroundTasks
-        ip = request.client.host if request.client else "?"
-        t = time.time()
-        senaste = [x for x in _KOMPL_SENASTE.get(ip, []) if t - x < 3600]
-        if len(senaste) >= 20:
-            return _kompl_sida("komplettera.html", {"k": None}, 429)
-        _KOMPL_SENASTE[ip] = senaste + [t]
-        form = await request.form()
-        conn = get_db()
-        try:
-            k = eht_komplettera.hitta(conn, token)
-            if not k:
-                return _kompl_sida("komplettera.html", {"k": None}, 404)
-            if k["sort"] == "KOMPLETTERING" and ("meddelande" in form or form.get("val") == "klar"):
-                conn.close()
-                return await _samtal_post(k, token, form)
-            nej = str(form.get("val") or "") == "nej"
-            svar = [str(form.get(f"svar-{i}") or "").strip()[:4000] for i in range(len(k["fragor_"]))]
-            ovrigt = str(form.get("ovrigt") or "").strip()[:4000]
-            igen, ny_dag = str(form.get("igen") or ""), str(form.get("ny_uppfoljning") or "")
-            if k["sort"] == "UPPREPAD":
-                # Anmälaren avgör om det är en upprepad kränkning (eht_vanlig, användaren 2026-11-01).
-                val = str(form.get("upprepad") or "")
-                if val not in eht_vanlig.UPPREPAD_VAL:
-                    return _kompl_sida("komplettera.html", _kompl_ctx(k, token, fel="Svara om det är en upprepad kränkning."), 400)
-                eht_vanlig.svara_upprepning(conn, k, val, ovrigt)
-                return _kompl_sida("komplettera_klar.html", {"sort": "UPPREPAD", "svar": [val], "nej": False})
-            if k["sort"] == "UPPFOLJNING":
-                # Uppföljningen: har kränkningen upphört? Ett av svaren i steget Följ upp (eht_mallar.FUNGERAR).
-                nej, svar = False, [str(form.get("fungerar") or "")]
-                if svar[0] not in M.FUNGERAR:
-                    return _kompl_sida("komplettera.html", _kompl_ctx(k, token, fel="Svara om det har upphört."), 400)
-                # En enstaka kränkning som inte har slutat: rektorn ska få veta, eller en ny dag (eht_vanlig).
-                if k["vanlig"] and svar[0] != M.FUNGERAR[0]:
-                    if igen not in eht_vanlig.IGEN_VAL:
-                        return _kompl_sida("komplettera.html", _kompl_ctx(k, token, fel="Svara om rektorn ska få veta.",
-                                                                          falt="igen"), 400)
-                    if igen not in eht_vanlig.IGEN_ALLVAR:
-                        try:
-                            dag = date.fromisoformat(ny_dag)
-                        except ValueError:
-                            dag = None
-                        if not dag or not _nu().date() < dag <= _nu().date() + timedelta(days=120):
-                            return _kompl_sida("komplettera.html", _kompl_ctx(
-                                k, token, fel="Välj en dag efter i dag och inom fyra månader.", falt="ny_uppfoljning"), 400)
-            elif not nej and not any(svar) and not ovrigt:
-                return _kompl_sida("komplettera.html", {"k": k, "token_url": token, "fel": "Skriv ett svar, eller klicka "
-                                                        "Jag har inget mer att lägga till."}, 400)
-            ids = eht_komplettera.svara(conn, get_store(), k, svar, ovrigt, nej)
-            vanlig, steg = bool(ids) and eht_vanlig.ar_vanlig(conn, k["arende_id"]), None
-            if vanlig and k["sort"] == "UPPFOLJNING":
-                if svar[0] == M.FUNGERAR[0]:
-                    steg = eht_vanlig.kontrollera(conn, k["arende_id"])
-                else:
-                    steg = eht_vanlig.efter_uppfoljning(conn, k["arende_id"], igen, ny_dag)
-            elif vanlig and nej:
-                steg = eht_vanlig.kontrollera(conn, k["arende_id"])
-        finally:
+        if k["sort"] == "KOMPLETTERING" and ("meddelande" in form or form.get("val") == "klar"):
             conn.close()
+            return await _samtal_post(k, action, form)
+        nej = str(form.get("val") or "") == "nej"
+        svar = [str(form.get(f"svar-{i}") or "").strip()[:4000] for i in range(len(k["fragor_"]))]
+        ovrigt = str(form.get("ovrigt") or "").strip()[:4000]
+        igen, ny_dag = str(form.get("igen") or ""), str(form.get("ny_uppfoljning") or "")
+        if k["sort"] == "UPPREPAD":
+            # Anmälaren avgör om det är en upprepad kränkning (eht_vanlig, användaren 2026-11-01).
+            val = str(form.get("upprepad") or "")
+            if val not in eht_vanlig.UPPREPAD_VAL:
+                return _kompl_sida("komplettera.html", _kompl_ctx(k, token, post_url=action, fel="Svara om det är en upprepad kränkning."), 400)
+            eht_vanlig.svara_upprepning(conn, k, val, ovrigt)
+            return _kompl_sida("komplettera_klar.html", {"sort": "UPPREPAD", "svar": [val], "nej": False})
+        if k["sort"] == "UPPFOLJNING":
+            # Uppföljningen: har kränkningen upphört? Ett av svaren i steget Följ upp (eht_mallar.FUNGERAR).
+            nej, svar = False, [str(form.get("fungerar") or "")]
+            if svar[0] not in M.FUNGERAR:
+                return _kompl_sida("komplettera.html", _kompl_ctx(k, token, post_url=action, fel="Svara om det har upphört."), 400)
+            # En enstaka kränkning som inte har slutat: rektorn ska få veta, eller en ny dag (eht_vanlig).
+            if k["vanlig"] and svar[0] != M.FUNGERAR[0]:
+                if igen not in eht_vanlig.IGEN_VAL:
+                    return _kompl_sida("komplettera.html", _kompl_ctx(k, token, post_url=action, fel="Svara om rektorn ska få veta.",
+                                                                      falt="igen"), 400)
+                if igen not in eht_vanlig.IGEN_ALLVAR:
+                    try:
+                        dag = date.fromisoformat(ny_dag)
+                    except ValueError:
+                        dag = None
+                    if not dag or not _nu().date() < dag <= _nu().date() + timedelta(days=120):
+                        return _kompl_sida("komplettera.html", _kompl_ctx(
+                            k, token, post_url=action, fel="Välj en dag efter i dag och inom fyra månader.", falt="ny_uppfoljning"), 400)
+        elif not nej and not any(svar) and not ovrigt:
+            return _kompl_sida("komplettera.html", {"k": k, "token_url": token, "post_url": action,
+                                                    "fel": "Skriv ett svar, eller klicka Jag har inget mer att lägga till."}, 400)
+        ids = eht_komplettera.svara(conn, get_store(), k, svar, ovrigt, nej)
+        vanlig, steg = bool(ids) and eht_vanlig.ar_vanlig(conn, k["arende_id"]), None
+        if vanlig and k["sort"] == "UPPFOLJNING":
+            if svar[0] == M.FUNGERAR[0]:
+                steg = eht_vanlig.kontrollera(conn, k["arende_id"])
+            else:
+                steg = eht_vanlig.efter_uppfoljning(conn, k["arende_id"], igen, ny_dag)
+        elif vanlig and nej:
+            steg = eht_vanlig.kontrollera(conn, k["arende_id"])
         # Svaret är nytt underlag: AI-stödet fyller i formulären igen (bara de som ingen människa har sparat).
         bg = BackgroundTasks()
         if vanlig and not nej and k["sort"] == "KOMPLETTERING":
@@ -2333,6 +2319,70 @@ def register(app):
                                                      "steg": steg, "ny_dag": ny_dag})
         resp.background = bg
         return resp
+
+    @app.post("/komplettera/{token}")
+    async def komplettera_svara(request: Request, token: str):
+        """Anmälaren svarar, eller säger att hen inte har mer att lägga till. Länken gäller bara en gång."""
+        import time
+        from . import eht_komplettera
+        ip = request.client.host if request.client else "?"
+        t = time.time()
+        senaste = [x for x in _KOMPL_SENASTE.get(ip, []) if t - x < 3600]
+        if len(senaste) >= 20:
+            return _kompl_sida("komplettera.html", {"k": None}, 429)
+        _KOMPL_SENASTE[ip] = senaste + [t]
+        form = await request.form()
+        conn = get_db()
+        try:
+            k = eht_komplettera.hitta(conn, token)
+            if not k:
+                return _kompl_sida("komplettera.html", {"k": None}, 404)
+            return await _komplettera_hantera_post(conn, k, token, f"/komplettera/{token}", form)
+        finally:
+            conn.close()
+
+    @app.get("/lamna-in/mina/komplettera/{kid}")
+    async def mina_komplettera_sida(request: Request, kid: int):
+        """Komplettering/uppföljning öppnad direkt från /lamna-in/mina via verifierad porten-session (P1-EXT-02)."""
+        from . import eht_komplettera, porten as pt
+        conn = get_db()
+        try:
+            p = pt.hitta(conn, request)
+            if not p:
+                return pt.sida(conn, val="mina", status=403)
+            k = eht_komplettera.hitta_for_epost(conn, kid, p["epost"])
+        finally:
+            conn.close()
+        if not k:
+            return _kompl_sida("komplettera.html", {"k": None}, 404)
+        action = f"/lamna-in/mina/komplettera/{kid}"
+        if k["sort"] == "KOMPLETTERING":
+            return _samtal_sida(k, action)
+        return _kompl_sida("komplettera.html", _kompl_ctx(k, "", post_url=action))
+
+    @app.post("/lamna-in/mina/komplettera/{kid}")
+    async def mina_komplettera_svara(request: Request, kid: int):
+        """Svar på komplettering/uppföljning via /lamna-in/mina (P1-EXT-02)."""
+        import time
+        from . import eht_komplettera, porten as pt
+        form = await request.form()
+        conn = get_db()
+        try:
+            p = pt.hitta(conn, request)
+            if not p:
+                return pt.sida(conn, val="mina", status=403)
+            ip = request.client.host if request.client else "?"
+            t = time.time()
+            senaste = [x for x in _KOMPL_SENASTE.get(ip, []) if t - x < 3600]
+            if len(senaste) >= 20:
+                return _kompl_sida("komplettera.html", {"k": None}, 429)
+            _KOMPL_SENASTE[ip] = senaste + [t]
+            k = eht_komplettera.hitta_for_epost(conn, kid, p["epost"])
+            if not k:
+                return _kompl_sida("komplettera.html", {"k": None}, 404)
+            return await _komplettera_hantera_post(conn, k, "", f"/lamna-in/mina/komplettera/{kid}", form)
+        finally:
+            conn.close()
 
     @app.post("/api/eht/arenden/{id}/komplettering")
     async def eht_be_om_komplettering(request: Request, id: int):

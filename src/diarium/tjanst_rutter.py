@@ -7,6 +7,57 @@ from fastapi.responses import JSONResponse, Response
 _UTAN_SPAR = {"X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store"}
 
 
+_INLAMNING_STATUS = {
+    "VANTAR_AI": ("Mottagen – väntar på registrator", "badge-vantar"),
+    "BEDOMD": ("Mottagen – väntar på registrator", "badge-vantar"),
+    "REGISTRERAD": ("Registrerad", ""),
+    "FANNS": ("Fanns redan i diariet", ""),
+    "AVVISAD": ("Inte registrerad", "badge-varning"),
+}
+
+
+def mina_data(conn, epost):
+    """Samlat underlag för /lamna-in/mina (P1-EXT-02): öppna frågor, inlämnade filer och tjänstebegäranden.
+    Aldrig några elevnamn och aldrig ordet 'AI' i statustexter."""
+    from . import eht_komplettera, samtal, tjanst as tj
+    ep = (epost or "").strip().lower()
+    inlamningar = []
+    for r in conn.execute(
+        "SELECT i.id, i.status, i.filnamn, i.inlamnad_at, i.beslut_at, i.beslut_skal, h.lopnr, a.arende_nr "
+        "FROM inlamning i LEFT JOIN handling h ON h.id = i.handling_id LEFT JOIN arende a ON a.id = h.arende_id "
+        "WHERE lower(i.epost) = ? AND i.status != 'UTKAST' ORDER BY i.id DESC LIMIT 50",
+        (ep,),
+    ).fetchall():
+        etikett, klass = _INLAMNING_STATUS.get(r["status"], ("Mottagen – väntar på registrator", "badge-vantar"))
+        if r["status"] == "REGISTRERAD" and r["lopnr"]:
+            etikett = f"Registrerad ({r['lopnr']})"
+        elif r["status"] == "FANNS" and r["lopnr"]:
+            etikett = f"Fanns redan i diariet ({r['lopnr']})"
+        inlamningar.append(dict(r) | {"status_text": etikett, "status_klass": klass})
+    return {
+        "mina": tj.mina(conn, epost),
+        "inlamningar": inlamningar,
+        "fil_samtal": samtal.oppna_fil_for_epost(conn, ep),
+        "eht_fragor": eht_komplettera.oppna_for_epost(conn, ep),
+    }
+
+
+def mina_sammanfattning(conn, epost):
+    """Kort statusrad för kortet #li-val-mina på /lamna-in (P1-SLIM-06). Utan ordet 'AI'."""
+    d = mina_data(conn, epost)
+    delar = []
+    n_fragor = len(d["fil_samtal"]) + len(d["eht_fragor"])
+    if n_fragor:
+        delar.append(f"{n_fragor} {'fråga' if n_fragor == 1 else 'frågor'} väntar")
+    n_filer = len(d["inlamningar"])
+    if n_filer:
+        delar.append(f"{n_filer} {'inlämnad fil' if n_filer == 1 else 'inlämnade filer'}")
+    n_tjanst = sum(1 for t in d["mina"] if t["status"] in ("NY", "ELEVHALSAN") or t.get("oppen"))
+    if n_tjanst:
+        delar.append(f"{n_tjanst} {'begäran' if n_tjanst == 1 else 'begäranden'}")
+    return " · ".join(delar)
+
+
 def personens_sida(conn, s, lage="form", status=200, falt=None, **ctx):
     """Personens sida bakom porten: formuläret (GET /lamna-in?val=tjanst, TJ1, TJ2) eller Dina begäranden (TJ7)."""
     from . import porten as pt
@@ -50,13 +101,13 @@ def registrera_rutter(app):
 
     @app.get("/lamna-in/mina")
     async def tjanst_mina(request: Request):
-        """Dina begäranden och de handlingar du har fått (TJ7)."""
+        """Dina begäranden och inlämningar (TJ7 + P1-EXT-02): öppna frågor, inlämnade filer och tjänstebegäranden."""
         conn = get_db()
         try:
             s = pt.hitta(conn, request)
             if not s:
                 return pt.sida(conn, val="mina")
-            return _personens(conn, s, "mina", mina=tj.mina(conn, s["epost"]))
+            return _personens(conn, s, "mina", **mina_data(conn, s["epost"]))
         finally:
             conn.close()
 

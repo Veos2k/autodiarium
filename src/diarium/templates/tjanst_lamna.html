@@ -1,15 +1,56 @@
 {% extends "base.html" %}
-{% block title %}{% if lage == "mina" %}Dina begäranden{% else %}Uppgifter för ditt arbete{% endif %} - Autodiarium{% endblock %}
-{% block heading %}{% if lage == "mina" %}Dina begäranden{% else %}Uppgifter ur diariet för ditt arbete{% endif %}{% endblock %}
-{# Tjänstebegäran bakom porten (TJ1, TJ2, TJ7, docs/plan/2026-11-19_tjanstebehov.md). Ingen AI i flödet (TJ10); hjälpen
+{% block title %}{% if lage == "mina" %}Dina begäranden och inlämningar{% else %}Uppgifter för ditt arbete{% endif %} - Autodiarium{% endblock %}
+{% block heading %}{% if lage == "mina" %}Dina begäranden och inlämningar{% else %}Uppgifter ur diariet för ditt arbete{% endif %}{% endblock %}
+{# Tjänstebegäran bakom porten (TJ1, TJ2, TJ7, docs/plan/2026-11-19_tjanstebehov.md) samt samlat nav (P1-EXT-02). Ingen AI i flödet (TJ10); hjälpen
    på sidan är samma Fråga {namn} (AI) som på Lämna in. #}
 {% from "_ikoner.html" import ikon %}
 {% from "_hjalp.html" import hjalp as hjalp_ikon %}
 {% macro fel_vid(namn) %}{% if falt == namn %}<p class="fel" id="fel-{{ namn }}" role="alert">{{ fel }}</p>{% endif %}{% endmacro %}
 {% block content %}
 {% if lage == "mina" %}
-<section class="kort fas-ram fas-in anmal-enkel" id="tjanst-mina" aria-labelledby="tjanst-mina-rubrik">
+{% if fil_samtal or eht_fragor %}
+<section class="kort fas-ram fas-in anmal-enkel mina-sektion" id="mina-fragor" aria-labelledby="mina-fragor-rubrik">
 <p class="anmal-byt"><a href="/lamna-in" id="anmal-byt">{{ ikon("tillbaka") }} Tillbaka till Personalingång</a></p>
+<h2 id="mina-fragor-rubrik"><span class="del-ikon">{{ ikon("chatt") }}</span>Öppna frågor och uppföljningar</h2>
+<p class="ledtext">Här kan du svara direkt utan att behöva leta upp mejlet.</p>
+<ul class="mina-lista">
+{% for c in fil_samtal %}
+<li class="mina-rad" id="mina-samtal-{{ c.id }}">
+<div class="mina-rad-topp"><strong>Fråga om inlämnad fil</strong> <span class="badge badge-vantar">Väntar på svar</span></div>
+<p>{{ c.filer | join(", ") }}</p>
+<p class="hjalp">Skickad {{ c.skapad_at | dag }} · Gäller till {{ c.giltig_till | dag }}</p>
+<p class="knapprad"><a class="knapp" href="/lamna-in/mina/samtal/{{ c.id }}">Svara på frågan</a></p>
+</li>
+{% endfor %}
+{% for k in eht_fragor %}
+<li class="mina-rad" id="mina-komplettera-{{ k.id }}">
+<div class="mina-rad-topp"><strong>{{ k.sort_text }} ({{ k.arende_nr }})</strong> <span class="badge badge-vantar">Väntar på svar</span></div>
+<p class="hjalp">{% if k.planerad %}Planerad uppföljning {{ k.planerad }} · {% endif %}Gäller till {{ k.giltig_till | dag }}</p>
+<p class="knapprad"><a class="knapp" href="/lamna-in/mina/komplettera/{{ k.id }}">Svara</a></p>
+</li>
+{% endfor %}
+</ul>
+</section>
+{% endif %}
+<section class="kort fas-ram fas-in anmal-enkel mina-sektion" id="mina-inlamningar" aria-labelledby="mina-inlamningar-rubrik">
+{% if not (fil_samtal or eht_fragor) %}<p class="anmal-byt"><a href="/lamna-in" id="anmal-byt">{{ ikon("tillbaka") }} Tillbaka till Personalingång</a></p>{% endif %}
+<h2 id="mina-inlamningar-rubrik"><span class="del-ikon">{{ ikon("ladda_upp") }}</span>Dina inlämnade filer</h2>
+{% if inlamningar %}
+<ul class="mina-lista">
+{% for f in inlamningar %}
+<li class="mina-rad" id="mina-fil-{{ f.id }}">
+<div class="mina-rad-topp"><strong>{{ f.filnamn }}</strong> <span class="badge{% if f.status_klass %} {{ f.status_klass }}{% endif %}">{{ f.status_text }}</span></div>
+<p class="hjalp">Inlämnad {{ (f.inlamnad_at or f.beslut_at) | dag }}{% if f.arende_nr %} · Ärende {{ f.arende_nr }}{% endif %}</p>
+{% if f.status == "AVVISAD" and f.beslut_skal %}<p><strong>Skäl:</strong> {{ f.beslut_skal }}</p>{% endif %}
+</li>
+{% endfor %}
+</ul>
+{% else %}
+<p class="notis" id="mina-inlamningar-inga">Du har inte lämnat in några filer här än.</p>
+{% endif %}
+<p class="knapprad"><a class="knapp sekundar" href="/lamna-in?val=fil">Lämna in en fil</a></p>
+</section>
+<section class="kort fas-ram fas-in anmal-enkel" id="tjanst-mina" aria-labelledby="tjanst-mina-rubrik">
 <h2 id="tjanst-mina-rubrik"><span class="del-ikon">{{ ikon("dokument") }}</span>Det du har bett om</h2>
 <p class="ledtext">Handlingarna går att visa här i {{ dagar }} dagar efter svaret. De laddas inte ner. Varje gång du visar en handling sparas det i loggen.</p>
 {% for t in mina %}
