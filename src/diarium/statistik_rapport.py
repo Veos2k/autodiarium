@@ -20,7 +20,7 @@ FORMAT = {  # format: (namn på sidan, MIME-typ)
     "svg": ("Diagram (SVG)", "image/svg+xml"),
     "png": ("Diagram (PNG)", "image/png"),
 }
-SIDAN = ["xlsx", "csv", "pdf", "pptx", "json"]  # länkarna under Ladda ner
+SIDAN = ["xlsx", "csv", "pdf", "pptx"]  # länkarna under Ladda ner (Decision #5 / P4-SLIM-07: JSON/SVG/PNG dolda i UI, finns kvar i API)
 TEXTFARG = "#1f2937"
 
 

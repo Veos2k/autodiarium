@@ -33,8 +33,10 @@ def test_var_och_en_valjer_rorelse_for_alla_teman(env):
     from test_ui_flows import logga_in
     client, _ = env
     logga_in(client, "SYSADMIN")
+    # Ändrat medvetet (P2-SLIM-01 / P4-SLIM-04): Rörelse-inställningen togs bort från Mitt konto-gränssnittet;
+    # API:t /api/konto/rorelse och beteendet i /tema.css behålls för bakåtkompatibilitet.
     sida = client.get("/mitt-konto").text
-    assert 'hx-post="/api/konto/rorelse"' in sida and 'value="PA"' in sida and 'value="AV"' in sida
+    assert 'id="rorelse"' not in sida
 
     def bild(tema):
         t = client.get(f"/tema.css?tema={tema}").text.replace(" ", "")

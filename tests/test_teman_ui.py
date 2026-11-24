@@ -65,7 +65,9 @@ def test_sidan_visar_alla_teman_med_provbild(env):
     s = BeautifulSoup(client.get("/installningar", follow_redirects=False).text, "html.parser")
     assert len(s.find_all("h1")) == 1
     kort = s.select(".temakort")
-    assert len(kort) == len(TEMAN["teman"])
+    # Ändrat medvetet (P2-SLIM-01 / P4-SLIM-04): temaväljaren visar 6 lugna WCAG AA-teman (övriga teman i teman.json
+    # fungerar fortsatt i backend för användare som redan valt ett).
+    assert len(kort) == 6
     valda = []
     for k in kort:
         radio = k.select_one("input[type=radio][name=tema]")

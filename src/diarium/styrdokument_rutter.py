@@ -46,6 +46,24 @@ def registrera_rutter(app):
             "dok": dok, "diariet": diariet, "portal": portal, "admin": bool(user) and user["roll"] == "ADMIN"})
         return Response(html, media_type="text/html", headers=_OPPEN)
 
+    @app.get("/styrdokument/styrelsepaket.zip")
+    async def styrdokument_styrelsepaket(request: Request):
+        """Ladda ner samlat styrelsepaket (ZIP) med aktuella 2027-styrdokument och mallutkast (P4-EXT-03)."""
+        user = require_role(request, "ADMIN", "BESLUTSFATTARE", "HUVUDMAN")
+        conn = get_db()
+        try:
+            data, filnamn = sd.styrelsepaket_zip(conn, get_store())
+        finally:
+            conn.close()
+        return Response(
+            data,
+            media_type="application/zip",
+            headers={
+                "Content-Disposition": f'attachment; filename="{filnamn}"',
+                "Cache-Control": "no-store",
+            },
+        )
+
     @app.get("/styrdokument/{nyckel}")
     async def styrdokument_oppen_ett(request: Request, nyckel: str):
         """Ett gällande styrdokument: texten som styrelsen skrev under, och det underskrivna dokumentet."""

@@ -5,7 +5,7 @@
 {% block heading %}Informationshanteringsplan{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/installningar", "Till Inställningar") }}{% endblock %}
 {% block content %}
-<p>Informationshanteringsplanen beskriver vilka handlingar skolan har, hur de hanteras och hur länge de bevaras. Styrelsen fastställer den. Den gällande planen styr bevarandetiderna i diariet. Mallen nedan är ett förslag för en ny skola. Har skolan redan en plan, kan ni behålla den och bara ange bevarandetiderna här. Läs om reglerna i <a href="/wiki/skollagen-29#p16f">29 kap. 16 f § skollagen</a> och <a href="/wiki/arkivlagen">arkivlagen</a>.</p>
+<p>Informationshanteringsplanen beskriver vilka handlingar skolan har, hur de hanteras och hur länge de bevaras. Styrelsen fastställer den. Den gällande planen styr bevarandetiderna i diariet. Läs om reglerna i <a href="/wiki/skollagen-29#p16f">29 kap. 16 f § skollagen</a> och <a href="/wiki/arkivlagen">arkivlagen</a>.</p>
 
 <section class="kort" id="lage">
 <h2><span class="del-ikon">{{ ikon("puls") }}</span>Läget</h2>
@@ -20,7 +20,19 @@
 {% if u.status == "UTKAST" and g %}<p><small>Du arbetar i ett utkast{% if u.kalla == "AI" %} med AI-stödets ändringar{% endif %}. Den gällande planen gäller tills styrelsen har skrivit under utkastet och det är registrerat.</small></p>{% endif %}
 </section>
 
-
+{# Inline Nästa steg-rad (P4-IMP-04): aldrig fixerad över tabeller eller kort. #}
+<div class="nasta-bar" id="nasta-bar" data-kort="fastsla">
+    <div class="nasta-bar-inre">
+        <p><strong>Nästa steg:</strong>
+        {% if forslag %}Godkänn eller avslå AI-stödets förslag på ändringar.
+        {% elif jobb and jobb.status == "KOR" %}AI-stödet {{ "granskar planen" if jobb.typ == "GRANSKA" else "ändrar planen" }}. Vänta tills det är klart.
+        {% elif sd %}Låt styrelsen skriva under planen, och ladda upp den.
+        {% elif u.status == "GALLER" %}Planen är fastställd. Ändra och spara utkastet om något behöver ändras.
+        {% elif granskning %}{{ "AI-stödet hittade inga brister." if granskning.res.foljer_lagen else "Läs AI-stödets synpunkter." }} Gör dokumentet för styrelsens underskrift.
+        {% else %}Spara utkastet. Sedan granskar AI-stödet planen.{% endif %}</p>
+        <a class="knapp{{ '' if not (jobb and jobb.status == 'KOR') else ' sekundar' }}" href="{{ '#ai-forslag' if forslag else '#fastsla' }}">{{ "Till förslaget" if forslag else ("Till underskriften" if sd else ("Till granskningen" if (jobb and jobb.status == "KOR") or not granskning else "Till nästa steg")) }}</a>
+    </div>
+</div>
 
 {% if forslag %}
 <section class="kort" id="ai-forslag">
@@ -49,10 +61,6 @@
 </section>
 {% endif %}
 
-
-
-
-
 <form id="ihp-form" hx-post="/api/ihp/utkast" hx-disabled-elt="find button" data-spara-vid-andring>
 <section class="kort">
 <h2><span class="del-ikon">{{ ikon("tabell") }}</span>Vilken plan?</h2>
@@ -62,68 +70,122 @@
     <input type="text" id="u-egen_plan_ref" name="egen_plan_ref" value="{{ plan.egen_plan_ref }}" maxlength="200"></div>
 </section>
 
-<section class="kort">
+<section class="kort" id="ihp-huvudman">
 <h2><span class="del-ikon">{{ ikon("skola") }}</span>Uppgifter om huvudman</h2>
-{% for k, namn, fraga in uppgifter %}
+<p><small>Uppgifterna hämtas automatiskt från <a href="/installningar#grupp-skolan">Inställningar → Skola och kontakt</a>. Öppna rutan nedan om du behöver komplettera uppgifter för själva planen (till exempel arkivansvarig eller register).</small></p>
+<dl class="nyckeltal ihp-huvudman-kort">
+    <dt>Huvudman</dt><dd>{{ plan.uppgifter.get("huvudman") or "Saknas" }}</dd>
+    <dt>Organisationsnummer</dt><dd>{{ plan.uppgifter.get("organisationsnummer") or "Saknas" }}</dd>
+    <dt>Skolenheter</dt><dd>{{ plan.uppgifter.get("skolenheter") or "Saknas" }}</dd>
+    <dt>Upplysningar om allmänna handlingar</dt><dd>{{ plan.uppgifter.get("upplysningar") or "Saknas" }}</dd>
+</dl>
+<details class="ihp-detaljer" id="ihp-uppgifter-redigera"{% if fragor %} open{% endif %}>
+<summary>Komplettera eller ändra uppgifter i planen</summary>
+{% for k, namn, fraga in uppgifter if k != "kommun" %}
 <div class="form-row"><label for="u-{{ k }}">{{ namn }}</label>
     {% if k in ("skolenheter", "system", "utbyte") %}<textarea id="u-{{ k }}" name="{{ k }}" rows="2" maxlength="1000">{{ plan.uppgifter[k] }}</textarea>
     {% else %}<input type="text" id="u-{{ k }}" name="{{ k }}" value="{{ plan.uppgifter[k] }}" maxlength="200">{% endif %}
     <small>{{ fraga }}</small></div>
 {% endfor %}
+<details class="ihp-2029" id="ihp-kommun-2029">
+<summary>Förbered 2029: Kommun (arkivmyndighet från 2029)</summary>
+{% for k, namn, fraga in uppgifter if k == "kommun" %}
+<div class="form-row"><label for="u-{{ k }}">{{ namn }}</label>
+    <input type="text" id="u-{{ k }}" name="{{ k }}" value="{{ plan.uppgifter[k] }}" maxlength="200">
+    <small>{{ fraga }}</small></div>
+{% endfor %}
+</details>
+</details>
 </section>
 
-<section class="kort">
+<section class="kort" id="ihp-processer">
 <h2><span class="del-ikon">{{ ikon("timglas") }}</span>Processer och bevarandetider</h2>
-<p><small>Tom bevarandetid: handlingarna bevaras för alltid. Minst sju år gäller (29 kap. 16 f § skollagen), om inte en kortare tid gäller för motsvarande kommunal verksamhet. Då anger du kommunens gallringsbeslut. Bevarandetiden för processen är den som diariet använder. Raderna under den visar varje typ av handling.</small></p>
+<p><small>Tom bevarandetid betyder att handlingarna bevaras för alltid. Minst sju år gäller (29 kap. 16 f § skollagen), om inte en kortare tid gäller för motsvarande kommunal verksamhet. Öppna en process för att se sammanfattningen och redigera typer vid behov.</small></p>
 <details class="hjalp-ruta"><summary>Så fyller du i raderna</summary>
 <dl>{% for f, rub in [("namn", "Handling"), ("hantering", "Hantering"), ("forvaring", "Var"), ("sekretess", "Sekretess"), ("personuppgifter", "Personuppgifter"), ("bevarande", "Bevarande"), ("stod", "Stöd")] %}<dt>{{ rub }}</dt><dd>{{ hjalp[f] }}</dd>{% endfor %}</dl>
 <p>Tiderna i mallen är förslag efter SKR:s gallringsråd. Stäm av dem mot kommunens gallringsbeslut. Lägg till en typ på en tom rad. Ta bort en typ genom att tömma namnet.</p>
 </details>
 {% for p in plan.processer %}
-<details class="ihp-process"{% if loop.first %} open{% endif %}>
-<summary>{{ p.kod }} {{ p.namn }} <small>– {{ (p.bevarandetid_ar ~ " år") if p.bevarandetid_ar is not none else "bevaras" }}, {{ "registreras" if p.hantering == "REGISTRERAS" else "hålls ordnade" }}</small></summary>
-<p><small>{{ p.beskrivning }}</small></p>
-<div class="tvakol">
-    <div class="form-row"><label for="p-{{ p.kod }}-tid">Bevarandetid (år)</label>
-        <input type="number" id="p-{{ p.kod }}-tid" name="p_{{ p.kod }}_bevarandetid" min="0" max="200" value="{{ p.bevarandetid_ar if p.bevarandetid_ar is not none else '' }}"></div>
-    <div class="form-row"><label for="p-{{ p.kod }}-hant">Hantering</label>
-        <select id="p-{{ p.kod }}-hant" name="p_{{ p.kod }}_hantering"><option value="REGISTRERAS"{% if p.hantering == "REGISTRERAS" %} selected{% endif %}>Registreras i diariet</option><option value="ORDNAS"{% if p.hantering == "ORDNAS" %} selected{% endif %}>Hålls ordnade</option></select></div>
-</div>
-<div class="form-row"><label for="p-{{ p.kod }}-gb">Gallringsbeslut (om tiden är kortare än sju år, eller om kommunen har beslutat)</label>
-    <input type="text" id="p-{{ p.kod }}-gb" name="p_{{ p.kod }}_gallringsbeslut_ref" value="{{ p.gallringsbeslut_ref }}" maxlength="200"></div>
 {% set typer = p.typer or [] %}
-<h3>Typer av handlingar</h3>
-<input type="hidden" name="t_{{ p.kod }}_n" value="{{ typer | length + 2 }}">
-<div class="tabellram"><table class="ihp-typer">
-<thead><tr>{% for f, rub in [("namn", "Handling"), ("hantering", "Hantering"), ("forvaring", "Var"), ("sekretess", "Sekretess"), ("personuppgifter", "Personuppgifter"), ("bevarande", "Bevarande (år)"), ("stod", "Stöd"), ("anmarkning", "Anmärkning")] %}<th scope="col" title="{{ hjalp.get(f, '') }}">{{ rub }}</th>{% endfor %}</tr></thead>
-<tbody>
-{% for t in typer + [{}, {}] %}{% set i = loop.index0 %}{% set pre = "t_" ~ p.kod ~ "_" ~ i ~ "_" %}
-<tr>
-<td><input type="text" name="{{ pre }}namn" value="{{ t.namn or '' }}" maxlength="200" aria-label="Handling" placeholder="{{ 'Ny typ av handling' if not t else '' }}"></td>
-<td><select name="{{ pre }}hantering" aria-label="Hantering">{% for k, n in hantering.items() %}<option value="{{ k }}"{% if t.hantering == k %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></td>
-<td><input type="text" name="{{ pre }}forvaring" value="{{ t.forvaring or '' }}" maxlength="100" aria-label="Var"></td>
-<td><input type="text" name="{{ pre }}sekretess" value="{{ t.sekretess or '' }}" maxlength="200" aria-label="Sekretess"></td>
-<td><select name="{{ pre }}personuppgifter" aria-label="Personuppgifter">{% for k, n in pu.items() %}<option value="{{ k }}"{% if (t.personuppgifter or "JA") == k %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></td>
-<td><input type="text" name="{{ pre }}bevarande" value="{{ '' if not t or t.bevarande == 'Bevaras' else t.bevarande }}" maxlength="10" inputmode="numeric" size="5" aria-label="Bevarande i år, tomt betyder bevaras" placeholder="Bevaras"></td>
-<td><input type="text" name="{{ pre }}stod" value="{{ t.stod or '' }}" maxlength="200" aria-label="Stöd"></td>
-<td><input type="text" name="{{ pre }}anmarkning" value="{{ t.anmarkning or '' }}" maxlength="300" aria-label="Anmärkning"></td>
-</tr>{% endfor %}
-</tbody></table></div>
-{% if p.handlingstyper and not p.typer %}<p><small>Handlingar i den äldre planen: {{ p.handlingstyper }}</small></p>{% endif %}
+<details class="ihp-process"{% if loop.first %} open{% endif %}>
+<summary>{{ p.kod }} {{ p.namn }} <small>– {{ (p.bevarandetid_ar ~ " år") if p.bevarandetid_ar is not none else "bevaras" }} · {{ typer | length }} {{ "typ" if typer | length == 1 else "typer" }}</small></summary>
+<p><small>{{ p.beskrivning }}</small></p>
+<div class="tabellram">
+<table class="ihp-oversikt">
+    <caption class="visually-hidden">Översikt över typer av handlingar i {{ p.kod }} {{ p.namn }}</caption>
+    <thead><tr><th scope="col">Handling</th><th scope="col">Var</th><th scope="col">Bevarande</th><th scope="col">Sekretess</th></tr></thead>
+    <tbody>
+    {% for t in typer %}
+    <tr>
+        <td><strong>{{ t.namn }}</strong></td>
+        <td>{{ t.forvaring or "Diariet" }}</td>
+        <td class="nowrap">{{ (t.bevarande ~ " år") if t.bevarande is integer else (t.bevarande or "Bevaras") }}</td>
+        <td><small>{{ t.sekretess or "–" }}</small></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="4"><small>Inga typer angivna – processens bevarandetid gäller.</small></td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+<details class="ihp-redigera-typer" id="ihp-redigera-{{ p.kod | replace('.', '-') }}">
+<summary>Redigera processen och typer av handlingar ({{ typer | length }} st.)</summary>
+<div class="form-row"><label for="p-{{ p.kod }}-tid">Processens bevarandetid (år, tomt = bevaras)</label>
+    <input type="number" id="p-{{ p.kod }}-tid" name="p_{{ p.kod }}_bevarandetid" min="0" max="200" value="{{ p.bevarandetid_ar if p.bevarandetid_ar is not none else '' }}"></div>
 <div class="form-row"><label for="p-{{ p.kod }}-sek">Vanlig sekretess</label>
     <textarea id="p-{{ p.kod }}-sek" name="p_{{ p.kod }}_sekretess" rows="2" maxlength="1000">{{ p.sekretess }}</textarea></div>
 <div class="form-row"><label for="p-{{ p.kod }}-anm">Anmärkning</label>
     <textarea id="p-{{ p.kod }}-anm" name="p_{{ p.kod }}_anmarkning" rows="2" maxlength="1000">{{ p.anmarkning }}</textarea></div>
+<details class="ihp-2029">
+<summary>Förbered 2029 (hantering och kommunalt gallringsbeslut)</summary>
+<div class="tvakol">
+    <div class="form-row"><label for="p-{{ p.kod }}-hant">Hantering (från 2029)</label>
+        <select id="p-{{ p.kod }}-hant" name="p_{{ p.kod }}_hantering"><option value="REGISTRERAS"{% if p.hantering == "REGISTRERAS" %} selected{% endif %}>Registreras i diariet</option><option value="ORDNAS"{% if p.hantering == "ORDNAS" %} selected{% endif %}>Hålls ordnade</option></select></div>
+    <div class="form-row"><label for="p-{{ p.kod }}-gb">Gallringsbeslut (om tiden är kortare än sju år)</label>
+        <input type="text" id="p-{{ p.kod }}-gb" name="p_{{ p.kod }}_gallringsbeslut_ref" value="{{ p.gallringsbeslut_ref }}" maxlength="200"></div>
+</div>
+</details>
+<h4>Typer av handlingar</h4>
+<input type="hidden" name="t_{{ p.kod }}_n" value="{{ typer | length + 2 }}">
+<div class="ihp-typ-lista">
+{% for t in typer + [{}, {}] %}{% set i = loop.index0 %}{% set pre = "t_" ~ p.kod ~ "_" ~ i ~ "_" %}
+<fieldset class="ihp-typ-kort">
+<legend>{{ t.namn or ("Ny typ av handling " ~ (i - typer | length + 1)) }}</legend>
+<div class="tvakol">
+    <div class="form-row"><label>Handling <input type="text" name="{{ pre }}namn" value="{{ t.namn or '' }}" maxlength="200" placeholder="{{ 'Ny typ av handling' if not t else '' }}"></label></div>
+    <div class="form-row"><label>Bevarande (år, tomt = Bevaras) <input type="text" name="{{ pre }}bevarande" value="{{ '' if not t or t.bevarande == 'Bevaras' else t.bevarande }}" maxlength="10" inputmode="numeric" placeholder="Bevaras"></label></div>
+</div>
+<div class="tvakol">
+    <div class="form-row"><label>Var <input type="text" name="{{ pre }}forvaring" value="{{ t.forvaring or '' }}" maxlength="100"></label></div>
+    <div class="form-row"><label>Sekretess <input type="text" name="{{ pre }}sekretess" value="{{ t.sekretess or '' }}" maxlength="200"></label></div>
+</div>
+<div class="tvakol">
+    <div class="form-row"><label>Personuppgifter <select name="{{ pre }}personuppgifter">{% for k, n in pu.items() %}<option value="{{ k }}"{% if (t.personuppgifter or "JA") == k %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label></div>
+    <div class="form-row"><label>Stöd <input type="text" name="{{ pre }}stod" value="{{ t.stod or '' }}" maxlength="200"></label></div>
+</div>
+<div class="tvakol">
+    <div class="form-row"><label>Hantering (från 2029) <select name="{{ pre }}hantering">{% for k, n in hantering.items() %}<option value="{{ k }}"{% if t.hantering == k %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label></div>
+    <div class="form-row"><label>Anmärkning <input type="text" name="{{ pre }}anmarkning" value="{{ t.anmarkning or '' }}" maxlength="300"></label></div>
+</div>
+</fieldset>
+{% endfor %}
+</div>
+{% if p.handlingstyper and not p.typer %}<p><small>Handlingar i den äldre planen: {{ p.handlingstyper }}</small></p>{% endif %}
+</details>
 </details>
 {% endfor %}
 </section>
 
 <section class="kort">
-<h2><span class="del-ikon">{{ ikon("lista_bock") }}</span>Rutiner</h2>
+<details class="ihp-rutiner" id="ihp-rutiner">
+<summary><span class="del-ikon">{{ ikon("lista_bock") }}</span><strong>Standardrutiner ({{ rutiner | length }} avsnitt)</strong> <small>– visa eller anpassa vid behov</small></summary>
+<div class="ihp-rutiner-inre">
 {% for k, namn, _ in rutiner %}
 <div class="form-row"><label for="r-{{ k }}">{{ namn }}</label>
     <textarea id="r-{{ k }}" name="r_{{ k }}" rows="3" maxlength="3000">{{ plan.rutiner.get(k, "") }}</textarea></div>
 {% endfor %}
+</div>
+</details>
 <p class="knapprad"><button type="submit">Spara utkastet</button> <span class="sparlage" role="status" aria-live="polite"></span></p>
 <p><small>När du sparar granskar AI-stödet planen mot lagarna. Resultatet visas under Nästa steg, direkt nedanför.</small></p>
 </section>
@@ -165,38 +227,9 @@
 {% endif %}
 </section>
 
-
-<section class="kort" id="ai-andra">
-<h2><span class="del-ikon">{{ ikon("gnista") }}</span>Be AI-stödet ändra planen</h2>
-{% if jobb and jobb.status == "KOR" and jobb.typ == "ANDRA" %}
-{% with lage = {"kod": "arbetar", "text": "AI-stödet ändrar planen enligt din instruktion. Förslaget visas överst när det är klart."}, hid = "ihp-andra", liten = False, url = "/installningar/ihp/ai/" ~ jobb.id, form = "ihp-form" %}{% include "_ai_lage.html" %}{% endwith %}
-{% endif %}
-{% if jobb and jobb.status == "FEL" and jobb.typ == "ANDRA" %}<p class="notis varning" role="status">AI-stödet kunde inte ändra planen: {{ jobb.fel }} Försök igen.</p>{% endif %}
-<form hx-post="/api/ihp/andra" hx-disabled-elt="find button" data-kraver-inmatning>
-    <div class="form-row"><label for="ai-instruktion">Vad ska ändras?</label>
-        <textarea id="ai-instruktion" name="instruktion" rows="3" maxlength="2000" required placeholder="Till exempel: vi har ingen förskola, ta bort den ur handlingstyperna, och lägg till att lönesystemet heter Visma."></textarea></div>
-    <button type="submit"{% if jobb and jobb.status == "KOR" %} disabled{% endif %}>Be AI-stödet föreslå ändringar</button>
-</form>
-<p><small>AI-stödet föreslår. Du ser vad som ändras och godkänner eller avslår.</small></p>
-</section>
-
 <details class="kort" id="om-borjan">
 <summary>Börja om från mallen</summary>
 <p>Utkastet ersätts med mallen. Den gällande planen ändras inte.</p>
 <form hx-post="/api/ihp/mall" hx-disabled-elt="find button" hx-confirm="Ersätta utkastet med mallen?"><button type="submit" class="fara">Börja om från mallen</button></form>
 </details>
-
-{# Nästa steg följer med längst ned när kortet inte syns (samma som på Begäran). #}
-<div class="nasta-bar" id="nasta-bar" data-kort="fastsla" hidden>
-    <div class="nasta-bar-inre">
-        <p><strong>Nästa steg:</strong>
-        {% if forslag %}Godkänn eller avslå AI-stödets förslag på ändringar.
-        {% elif jobb and jobb.status == "KOR" %}AI-stödet {{ "granskar planen" if jobb.typ == "GRANSKA" else "ändrar planen" }}. Vänta tills det är klart.
-        {% elif sd %}Låt styrelsen skriva under planen, och ladda upp den.
-        {% elif u.status == "GALLER" %}Planen är fastställd. Ändra och spara utkastet om något behöver ändras.
-        {% elif granskning %}{{ "AI-stödet hittade inga brister." if granskning.res.foljer_lagen else "Läs AI-stödets synpunkter." }} Gör dokumentet för styrelsens underskrift.
-        {% else %}Spara utkastet. Sedan granskar AI-stödet planen.{% endif %}</p>
-        <a class="knapp{{ '' if not (jobb and jobb.status == 'KOR') else ' sekundar' }}" href="{{ '#ai-forslag' if forslag else '#fastsla' }}">{{ "Till förslaget" if forslag else ("Till underskriften" if sd else ("Till granskningen" if (jobb and jobb.status == "KOR") or not granskning else "Till nästa steg")) }}</a>
-    </div>
-</div>
 {% endblock %}

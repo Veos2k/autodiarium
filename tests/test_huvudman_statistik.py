@@ -209,8 +209,13 @@ def test_ladda_ner(env, format_, mime):
     client, _ = env
     logga_in(client, "HUVUDMAN")
     s = _sida(client, "?skala=manad&period=2026-03")
-    lank = next(a["href"] for a in s.select(".stat-ladda a") if f"format={format_}" in a["href"])
-    assert "period=2026-03" in lank
+    # Ändrat medvetet (Decision #5 / P4-SLIM-07): JSON-knappen är dold i gränssnittet, men export-API:t behålls.
+    if format_ == "json":
+        assert not any("format=json" in a["href"] for a in s.select(".stat-ladda a"))
+        lank = SIDA + "/export?format=json&skala=manad&period=2026-03"
+    else:
+        lank = next(a["href"] for a in s.select(".stat-ladda a") if f"format={format_}" in a["href"])
+        assert "period=2026-03" in lank
     r = client.get(lank)
     assert r.status_code == 200, r.text[:300]
     assert mime in r.headers["content-type"]

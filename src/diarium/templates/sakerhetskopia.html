@@ -102,6 +102,19 @@
 <small>Kopian läses tillbaka på en tillfällig plats och kontrolleras. Diariet ändras inte.</small>
 </form>
 <form hx-post="/api/sakerhetskopia/jobb" hx-disabled-elt="button"{% if jobbar_pa %} class="inaktiv"{% endif %}>
+<input type="hidden" name="typ" value="TESTA_MOLN">
+<button type="submit" class="sekundar"{% if jobbar_pa or utan_mapp %} disabled{% endif %}>Testa molntjänsten</button>
+</form>
+<form hx-post="/api/sakerhetskopia/jobb" hx-disabled-elt="button"{% if jobbar_pa %} class="inaktiv"{% endif %}>
+<input type="hidden" name="typ" value="RENSA">
+<button type="submit" class="fara"{% if jobbar_pa or utan_mapp %} disabled{% endif %}>Ta bort gamla kopior nu</button>
+<small>Kopior som är äldre än {{ o.installningar.backup_dagar.varde }} dagar tas bort, här och i molnet.</small>
+</form>
+{# P4-SLIM-05: 2029 arkivpaket (E-ARK), periodutdrag och full export hopfällda under "2029 / Export". #}
+<details class="installning backup-export-2029" id="del-export-2029">
+<summary><span class="del-ikon">{{ ikon("arkiv") }}</span><h3>2029 / Export</h3><span class="kort-om">Utdrag, full export och E-ARK-paket för arkivleverans eller systembyte</span></summary>
+<div class="backup-export-inre">
+<form hx-post="/api/sakerhetskopia/jobb" hx-disabled-elt="button"{% if jobbar_pa %} class="inaktiv"{% endif %}>
 <input type="hidden" name="typ" value="EXPORT">
 <input type="hidden" name="krypterad" value="0">
 {% if kan_kryptera %}<label for="krypterad"><input type="checkbox" id="krypterad" name="krypterad" value="1" checked> Krypterad export</label>
@@ -145,15 +158,8 @@
 <button type="submit" class="sekundar"{% if jobbar_pa or utan_mapp %} disabled{% endif %}>Gör ett arkivpaket</button>
 <small>Ett E-ARK-paket enligt Riksarkivets FGS för leverans till ett e-arkiv, för hela diariet eller en period. Arkivet tar emot handlingarna som de är; sekretessen står i paketet.</small>
 </form>
-<form hx-post="/api/sakerhetskopia/jobb" hx-disabled-elt="button"{% if jobbar_pa %} class="inaktiv"{% endif %}>
-<input type="hidden" name="typ" value="TESTA_MOLN">
-<button type="submit" class="sekundar"{% if jobbar_pa or utan_mapp %} disabled{% endif %}>Testa molntjänsten</button>
-</form>
-<form hx-post="/api/sakerhetskopia/jobb" hx-disabled-elt="button"{% if jobbar_pa %} class="inaktiv"{% endif %}>
-<input type="hidden" name="typ" value="RENSA">
-<button type="submit" class="fara"{% if jobbar_pa or utan_mapp %} disabled{% endif %}>Ta bort gamla kopior nu</button>
-<small>Kopior som är äldre än {{ o.installningar.backup_dagar.varde }} dagar tas bort, här och i molnet.</small>
-</form>
+</div>
+</details>
 </section>
 </details>
 
