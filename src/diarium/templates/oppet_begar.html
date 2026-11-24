@@ -31,8 +31,21 @@
     </div>
     <div class="form-row">
         <label for="begar-namn">Namn (frivilligt)</label>
-        <input type="text" id="begar-namn" name="namn" value="{{ v.namn }}" maxlength="200" autocomplete="name">
+        <input type="text" id="begar-namn" name="namn" value="{{ v.namn }}" maxlength="200" autocomplete="name"{% if fel_falt == "namn" %} aria-invalid="true"{% endif %}>
     </div>
+    <details class="form-row begar-myndighet" id="begar-myndighet"{% if v.myndighet or v.extern_ref or v.lagstod %} open{% endif %}>
+        <summary>Jag begär uppgifter i tjänsten för en myndighet eller kommun</summary>
+        <label class="val"><input type="checkbox" name="myndighet" value="1"{% if v.myndighet %} checked{% endif %}> Begäran görs av en myndighet eller kommun</label>
+        <div class="form-row">
+            <label for="begar-extern-ref">Diarienummer eller ärendenummer hos er (frivilligt)</label>
+            <input type="text" id="begar-extern-ref" name="extern_ref" value="{{ v.extern_ref or '' }}" maxlength="100" placeholder="Till exempel: SOC 2027/1234"{% if fel_falt == "extern_ref" %} aria-invalid="true"{% endif %}>
+        </div>
+        <div class="form-row">
+            <label for="begar-lagstod">Lagstöd vid sekretessbrytande uppgiftsskyldighet, t.ex. 14 kap. 1 § SoL (frivilligt)</label>
+            <input type="text" id="begar-lagstod" name="lagstod" value="{{ v.lagstod or '' }}" maxlength="200"{% if fel_falt == "lagstod" %} aria-invalid="true"{% endif %}>
+        </div>
+        <small>Ange gärna vilken myndighet du företräder i fältet Namn och hur vi når er i fältet E-postadress eller postadress.</small>
+    </details>
     <div class="visually-hidden" aria-hidden="true">
         <label for="begar-webbplats">Lämna tomt</label>
         <input type="text" id="begar-webbplats" name="webbplats" tabindex="-1" autocomplete="off">

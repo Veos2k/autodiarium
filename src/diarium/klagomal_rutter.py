@@ -2,9 +2,31 @@
 Flyttat ur api.py 2026-11-22 som ett steg i att dela upp de stora modulerna efter område (analysen 2026-11-02, 4.1)."""
 import json
 import sys
+import threading
+import time
 
 from fastapi import HTTPException, Request
 from fastapi.responses import Response
+
+_KLAGOMAL_SENASTE = {}  # ip -> tidpunkter i minnet (högst 5 klagomål per timme och IP, P1-EXT-01)
+_KLAGOMAL_LAS = threading.Lock()
+_KLAGOMAL_PER_TIMME = 5
+_UTAN_SPAR = {"X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store"}
+
+
+def _tillatna_enheter(conn):
+    """Lista tillåtna verksamheter/enheter ur huvudman_enheter + standardval (aldrig fritext i rubriken)."""
+    rad = conn.execute("SELECT varde FROM installning WHERE nyckel = 'huvudman_enheter'").fetchone()
+    lista = []
+    if rad and rad["varde"]:
+        for del_ in str(rad["varde"]).split(","):
+            ren = " ".join(del_.split()).strip()
+            if ren and ren not in lista:
+                lista.append(ren)
+    for standard in ("Förskola", "Grundskola", "Fritidshem", "Annat"):
+        if standard not in lista:
+            lista.append(standard)
+    return lista
 
 
 def klagomal_tvatta(arende_id, underlag_user=None):
@@ -443,5 +465,168 @@ def registrera_rutter(app):
             except (ValueError, LookupError) as e:
                 raise _klagomal_fel(e, "Händelsen finns inte.")
             return _klagomal_svar("Klart. Raden är borttagen ur kronologin.", arende_id)
+        finally:
+            conn.close()
+
+    def _klagomal_lamna_sida(request, conn, v=None, fel=None, falt=None, status=200):
+        from . import auth, bladdra
+        from .service import OMRADEN
+        from .ui import render_template
+        portal = bladdra.portal_pa(conn)
+        html = render_template("klagomal_lamna.html", {
+            "active": "hjalp", "user": auth.anvandare(conn, request), "oppet": portal, "portal": portal,
+            "enheter": _tillatna_enheter(conn), "omraden": OMRADEN,
+            "v": {"steg1": "", "mottagare": "SKOLA", "enhet": "", "omrade": "", "text": "", "namn": "", "kontakt": "",
+                  **(v or {})},
+            "fel": fel, "fel_falt": falt,
+        })
+        return Response(html, media_type="text/html", status_code=status,
+                        headers={**_UTAN_SPAR, **kvitto(None), **({"X-Fel-Falt": falt} if falt else {})})
+
+    @app.get("/klagomal/lamna")
+    async def klagomal_lamna_form(request: Request):
+        """Publikt webbformulär för att lämna klagomål eller synpunkter (P1-EXT-01). Ingen inloggning."""
+        conn = get_db()
+        try:
+            return _klagomal_lamna_sida(request, conn)
+        finally:
+            conn.close()
+
+    @app.post("/klagomal/lamna")
+    async def klagomal_lamna_skicka(request: Request):
+        """Ta emot klagomål från allmänheten (P1-EXT-01): obligatorisk steg 1-kontroll, honeypot, IP-gräns,
+        noll PII i rubrik och logg, ogranskad handling till registratorns triage, aldrig råtext i klagomal.vad."""
+        from . import auth, bladdra, klagomal
+        from .db import logg
+        from .eht import _notis
+        from .intake import ingest
+        from .service import OMRADEN, arende_skapa, fts_uppdatera, handling_koppla, pdf_fran_markdown, stockholm_now
+        from .ui import render_template
+
+        form = await request.form()
+        v = {
+            "steg1": str(form.get("steg1") or "").strip(),
+            "mottagare": str(form.get("mottagare") or "").strip(),
+            "enhet": " ".join(str(form.get("enhet") or "").split()),
+            "omrade": str(form.get("omrade") or "").strip(),
+            "text": str(form.get("text") or "").strip(),
+            "namn": " ".join(str(form.get("namn") or "").split()),
+            "kontakt": " ".join(str(form.get("kontakt") or "").split()),
+        }
+        if not v["mottagare"] and v["steg1"] in ("PRATAT", "BRADSKANDE"):
+            v["mottagare"] = "HUVUDMAN" if v["steg1"] == "BRADSKANDE" else "SKOLA"
+
+        conn = get_db()
+        try:
+            enheter = _tillatna_enheter(conn)
+            fel = falt = None
+            if str(form.get("webbplats") or "").strip():
+                fel, falt = "Klagomålet kunde inte skickas.", "text"
+            elif v["steg1"] not in ("PRATAT", "BRADSKANDE"):
+                fel, falt = (
+                    "Börja gärna med att prata med barnets förskollärare, mentor, lärare eller rektorn — många frågor "
+                    "löses snabbast nära verksamheten (4 kap. 8 § skollagen). Vill du ändå vända dig direkt till "
+                    "huvudmannen eller är frågan brådskande, välj det alternativet ovan.",
+                    "steg1",
+                )
+            elif v["mottagare"] not in ("SKOLA", "HUVUDMAN"):
+                fel, falt = "Välj vem du riktar klagomålet till.", "mottagare"
+            elif v["enhet"] and v["enhet"] not in enheter:
+                fel, falt = "Välj verksamhet eller enhet i listan.", "enhet"
+            elif v["omrade"] not in OMRADEN:
+                fel, falt = "Välj vad klagomålet gäller i listan.", "omrade"
+            elif len(v["text"]) < 10 or len(v["text"]) > 4000:
+                fel, falt = "Beskriv vad som har hänt (10–4000 tecken).", "text"
+            elif len(v["namn"]) > 200:
+                fel, falt = "Namnet får vara högst 200 tecken.", "namn"
+            elif len(v["kontakt"]) > 300:
+                fel, falt = "Kontaktuppgiften får vara högst 300 tecken.", "kontakt"
+
+            ip = request.client.host if request.client else "?"
+            nu_ts = time.time()
+            with _KLAGOMAL_LAS:
+                for k in [k for k, v_ in _KLAGOMAL_SENASTE.items() if not v_ or nu_ts - v_[-1] >= 3600]:
+                    _KLAGOMAL_SENASTE.pop(k, None)
+                senaste = [t for t in _KLAGOMAL_SENASTE.get(ip, []) if nu_ts - t < 3600]
+                if not fel and len(senaste) >= _KLAGOMAL_PER_TIMME:
+                    fel, falt = (
+                        "Du har skickat många klagomål på kort tid. Försök igen om en stund, eller kontakta oss via e-post eller telefon.",
+                        "text",
+                    )
+                elif not fel:
+                    _KLAGOMAL_SENASTE[ip] = senaste + [nu_ts]
+
+            if fel:
+                return _klagomal_lamna_sida(request, conn, v=v, fel=fel, falt=falt, status=400)
+
+            typ = "KLAGOMAL" if v["mottagare"] == "HUVUDMAN" else "KLAGOMAL_SKOLA"
+            enhet_ren = v["enhet"] if v["enhet"] and v["enhet"] != "Annat" else ""
+            # Deterministisk neutral rubrik: aldrig namn, kontakt eller fritext (P1-EXT-01).
+            rubrik = (f"Klagomål – {OMRADEN[v['omrade']].lower()}" + (f" – {enhet_ren}" if enhet_ren else ""))[:80]
+            aktor = ("SYSTEM", None)
+            aid = arende_skapa(conn, rubrik, typ=typ, aktor=aktor, omrade=v["omrade"])
+
+            nu = stockholm_now()
+            mottagare_etikett = "Huvudmannen (styrelsen)" if typ == "KLAGOMAL" else "Skolan / förskolan och rektorn"
+            steg1_etikett = ("Har pratat med personalen eller rektorn" if v["steg1"] == "PRATAT"
+                             else "Brådskande eller direkt till huvudmannen")
+            md_rader = [
+                f"# {rubrik}",
+                "",
+                f"Inkom via webbformulär {nu.strftime('%Y-%m-%d %H.%M')}.",
+                "",
+                f"- **Mottagare:** {mottagare_etikett}",
+                f"- **Steg 1:** {steg1_etikett}",
+                f"- **Område:** {OMRADEN[v['omrade']]}",
+            ]
+            if enhet_ren:
+                md_rader.append(f"- **Verksamhet/enhet:** {enhet_ren}")
+            if v["namn"]:
+                md_rader.append(f"- **Namn:** {v['namn']}")
+            if v["kontakt"]:
+                md_rader.append(f"- **Kontakt:** {v['kontakt']}")
+            if not v["namn"] and not v["kontakt"]:
+                md_rader.append("- **Avsändare:** Anonym")
+            md_rader += ["", "## Beskrivning", "", v["text"], ""]
+
+            hid = ingest(conn, get_store(), pdf_fran_markdown("\n".join(md_rader)),
+                         f"klagomal_{nu.strftime('%Y-%m-%d')}.pdf", "application/pdf",
+                         aktor=aktor, kanal="WEBB")
+            avsandare = (f"{v['namn']} <{v['kontakt']}>" if (v["namn"] and v["kontakt"])
+                         else (v["namn"] or v["kontakt"] or "Anonym"))[:200]
+            ar_forskola = bool(enhet_ren and "förskol" in enhet_ren.lower())
+            lagrum = ["OSL 23:1"] if ar_forskola else ["OSL 23:2 st.3"]
+            sek_falt = json.dumps(["avsandare"], ensure_ascii=False) if (v["namn"] or v["kontakt"]) else None
+            with conn:
+                conn.execute(
+                    "UPDATE handling SET allman_status = 'ALLMAN', process_kod = '1.4', riktning = 'INKOMMEN', "
+                    "kanal = 'WEBB', avsandare = ?, beskrivning = ?, sekretess_lagrum = ?, sekretess_falt = ?, "
+                    "granskad_av = NULL WHERE id = ?",
+                    (avsandare, rubrik, json.dumps(lagrum, ensure_ascii=False), sek_falt, hid),
+                )
+                fts_uppdatera(conn, hid, rubrik)
+            handling_koppla(conn, hid, aid, aktor=aktor)
+
+            if typ == "KLAGOMAL":
+                # Aldrig rå fritext i klagomal.vad eftersom HUVUDMAN läser fältet (H1–H4).
+                klagomal.uppdatera(conn, aid, aktor=aktor, enhet=enhet_ren, kanal="Webbformulär",
+                                   vad=OMRADEN[v["omrade"]], kontakt=v["kontakt"])
+
+            with conn:
+                for adm in conn.execute("SELECT id FROM anvandare WHERE roll = 'ADMIN' AND aktiv = 1").fetchall():
+                    _notis(conn, adm["id"], "ADMIN", "klagomal_webb", f"/handlingar/{hid}")
+                logg(conn, "SYSTEM", "CREATE", "klagomal_webb", aid,
+                     efter=json.dumps({"typ": typ, "omrade": v["omrade"], "kanal": "WEBB"}), kanal="WEBB")
+
+            arende_nr = conn.execute("SELECT arende_nr FROM arende WHERE id = ?", (aid,)).fetchone()["arende_nr"]
+            portal = bladdra.portal_pa(conn)
+            html = render_template("klagomal_lamna_klar.html", {
+                "active": "hjalp", "user": auth.anvandare(conn, request), "oppet": portal, "portal": portal,
+                "arende_nr": arende_nr,
+                "mottagare_text": "huvudmannen (styrelsen)" if typ == "KLAGOMAL" else "rektorn och verksamheten",
+                "har_kontakt": bool(v["kontakt"]),
+            })
+            bg = klagomal_tvatta(aid) if typ == "KLAGOMAL" else None
+            return Response(html, media_type="text/html", headers={**_UTAN_SPAR, **kvitto(None)}, background=bg)
         finally:
             conn.close()

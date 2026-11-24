@@ -195,8 +195,11 @@ def svar_utkast(conn, b, beslut, valda):
         text = text.replace("\n\n\n", "\n\n")
     # Rubriken i mallen blir ämnesraden. Brödtexten är resten.
     forsta, _, rest = text.partition("\n")
-    return {"titel": titel, "amne": f"{forsta.strip() or titel} ({b.get('arende_nr') or ''})".replace(" ()", ""),
-            "text": rest.strip()}
+    nr = b.get("arende_nr") or ""
+    ref = (b.get("extern_ref") or "").strip()
+    ref_del = ", ".join(x for x in (nr, f"er ref {ref}" if ref else "") if x)
+    amne = f"{forsta.strip() or titel} ({ref_del})" if ref_del else (forsta.strip() or titel)
+    return {"titel": titel, "amne": amne, "text": rest.strip()}
 
 
 def skapa_lank(conn, begaran_id, beslut_id, user_id, max_antal=3):

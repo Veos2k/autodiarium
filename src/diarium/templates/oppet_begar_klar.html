@@ -4,7 +4,7 @@
 {% block heading %}Tack, din begäran har kommit in{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/oppet" if portal else "/hjalp", "Till Öppet diarium" if portal else "Till Hjälp") }}{% endblock %}
 {% block content %}
-<p class="notis klar" role="status">Din begäran har ärendenummer <strong>{{ arende_nr }}</strong>. Spara numret om du vill fråga hur det går.</p>
+<p class="notis klar" role="status">Din begäran har ärendenummer <strong>{{ arende_nr }}</strong>{% if extern_ref %} (er referens: <strong>{{ extern_ref }}</strong>){% endif %}. Spara numret om du vill fråga hur det går.</p>
 <ul>
     <li>Skolan prövar begäran skyndsamt, oftast inom några dagar. Senast <strong>{{ tidsmal | dag }}</strong> ska du ha fått svar.</li>
     <li>Du får handlingarna som: {{ form }}{% if kontakt %} ({{ kontakt }}){% endif %}. Gäller det uppgifter om dig själv eller

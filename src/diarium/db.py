@@ -105,7 +105,11 @@ CREATE TABLE IF NOT EXISTS begaran (
     ai_forslag_at TEXT,
     ai_sokord TEXT,
     ai_fel TEXT,
-    ai_sokplatser TEXT
+    ai_sokplatser TEXT,
+    -- P1-EXT-07: myndighetsbegäran med extern referens och åberopat lagstöd
+    myndighet INTEGER NOT NULL DEFAULT 0,
+    extern_ref TEXT,
+    lagstod TEXT
 );
 
 -- Utlämning med länk: personen hämtar handlingarna på en egen sida, högst max_antal gånger.
@@ -1100,6 +1104,11 @@ def _nya_kolumner(conn):
                     "legitimation_kontrollerad_at TEXT", "postadress TEXT",
                     # GDPR: tiden förlängd med två månader (artikel 12.3), med skälet (användaren 2026-11-04)
                     "forlangd_at TEXT", "forlangd_av INTEGER", "forlangd_skal TEXT"):
+            if col.split()[0] not in beg_cols:
+                conn.execute(f"ALTER TABLE begaran ADD COLUMN {col}")
+    # P1-EXT-07: myndighet/kommun, extern referens och åberopat lagstöd på begäran
+    if beg_cols:
+        for col in ("myndighet INTEGER NOT NULL DEFAULT 0", "extern_ref TEXT", "lagstod TEXT"):
             if col.split()[0] not in beg_cols:
                 conn.execute(f"ALTER TABLE begaran ADD COLUMN {col}")
     # överklagande: andra undantaget i 45 § FL och omprövning (2026-10-06)

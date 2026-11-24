@@ -453,7 +453,16 @@ def svarsmall(conn, mall_id, arende_nr, b, extra=None):
     for k, v in varden.items():
         text = text.replace(k, v)
     text = re.sub(r"^Hej ,", "Hej,", text.strip(), flags=re.M)
-    return re.sub(r"^# ", "", text, count=1)
+    text = re.sub(r"^# ", "", text, count=1)
+    # P1-EXT-07: ange myndighetens/kommunens egen referens i svarshuvudet när den finns.
+    extern_ref = (b.get("extern_ref") or "").strip() if isinstance(b, dict) else ""
+    if extern_ref and f"Er referens: {extern_ref}" not in text:
+        rubrik, sep, rest = text.partition("\n")
+        if sep:
+            text = f"{rubrik}\n\nEr referens: {extern_ref}\n{rest.lstrip()}"
+        else:
+            text = f"{rubrik}\n\nEr referens: {extern_ref}"
+    return text
 
 
 def begaran_nu(conn, user, b):
@@ -1027,6 +1036,9 @@ def _aktiv_fran_referer(request, default="sok"):
     except Exception:
         pass
     return default
+
+_BEGAR_SENASTE = {}  # ip -> tidpunkter i minnet (högst 5 begäranden per timme via /oppet/begar)
+
 
 def register_ui_routes(app):
 
@@ -3301,7 +3313,6 @@ def register_ui_routes(app):
 
     # Begär ut handlingar från det öppna diariet (användaren 2026-10-10). Utan inloggning, och utan att personen
     # behöver säga vem den är (TF 2 kap. 18 §). Begäran registreras som vilken begäran som helst och prövas av skolan.
-    _BEGAR_SENASTE = {}
 
     def _begar_mall(request, conn, handling=None, arende=None, fel=None, falt=None, varden=None):
         from .service import ONSKAD_FORMER
@@ -3315,7 +3326,8 @@ def register_ui_routes(app):
             text = f"Jag vill ta del av handlingarna i ärende {a['arende_nr']} ({a['rubrik']})."
         else:
             text = ""
-        v = {"text": text, "onskad_form": "EPOST", "namn": "", "kontakt": "", **(varden or {})}
+        v = {"text": text, "onskad_form": "EPOST", "namn": "", "kontakt": "",
+             "myndighet": False, "extern_ref": "", "lagstod": "", **(varden or {})}
         return render_template("oppet_begar.html", {
             "active": "bladdra" if portal else "hjalp", "user": get_user(request), "oppet": portal,
             "portal": portal, "h": h, "a": a, "v": v, "former": ONSKAD_FORMER, "fel": fel, "fel_falt": falt})
@@ -3336,7 +3348,8 @@ def register_ui_routes(app):
         from .service import ONSKAD_FORMER, begaran_skapa, _epost_adress
         form = await request.form()
         v = {k: " ".join(str(form.get(k) or "").split()) if k != "text" else str(form.get(k) or "").strip()
-             for k in ("text", "onskad_form", "namn", "kontakt")}
+             for k in ("text", "onskad_form", "namn", "kontakt", "extern_ref", "lagstod")}
+        v["myndighet"] = str(form.get("myndighet") or "") == "1"
         handling, arende = str(form.get("handling") or ""), str(form.get("arende") or "")
         conn = get_db()
         try:
@@ -3348,12 +3361,19 @@ def register_ui_routes(app):
                 fel, falt = "Skriv vilka handlingar du vill ha (minst 10 tecken).", "text"
             elif v["onskad_form"] not in ONSKAD_FORMER:
                 fel, falt = "Välj hur du vill få handlingarna.", "onskad_form"
+            elif v["myndighet"] and (not v["namn"] or not v["kontakt"]):
+                fel = "Ange vilken myndighet du företräder och hur vi når er."
+                falt = "namn" if not v["namn"] else "kontakt"
             elif v["onskad_form"] == "EPOST" and not _epost_adress(v["kontakt"]):
                 fel, falt = "Skriv din e-postadress, så att skolan kan skicka handlingarna. Vill du vara anonym kan du välja att läsa på plats.", "kontakt"
             elif v["onskad_form"] in ("PAPPER", "REKOMMENDERAT") and len(v["kontakt"]) < 10:
                 fel, falt = "Skriv adressen som skolan ska skicka handlingarna till.", "kontakt"
             elif len(v["namn"]) > 200 or len(v["kontakt"]) > 300:
                 fel, falt = "Texten är för lång.", "namn" if len(v["namn"]) > 200 else "kontakt"
+            elif len(v["extern_ref"]) > 100:
+                fel, falt = "Diarienummer eller referens får vara högst 100 tecken.", "extern_ref"
+            elif len(v["lagstod"]) > 200:
+                fel, falt = "Lagstöd får vara högst 200 tecken.", "lagstod"
             ip = request.client.host if request.client else "?"
             nu = time.time()
             senaste = [t for t in _BEGAR_SENASTE.get(ip, []) if nu - t < 3600]
@@ -3361,12 +3381,15 @@ def register_ui_routes(app):
                 fel, falt = "Du har skickat många begäranden på kort tid. Försök igen om en stund, eller ring eller mejla skolan.", "text"
             if fel:
                 html = _begar_mall(request, conn, handling, arende, fel, falt, v)
-                return Response(html, media_type="text/html", status_code=400)
+                return Response(html, media_type="text/html", status_code=400,
+                                headers={"X-Fel-Falt": falt} if falt else None)
             _BEGAR_SENASTE[ip] = senaste + [nu]
             h = bladdra.publik_handling(conn, int(handling)) if portal and handling.isdecimal() else None
             bid, aid = begaran_skapa(conn, text=v["text"], kanal="WEBB", typ="TF", aktor=("SYSTEM", None),
                                      sokande=v["namn"] or None, kontakt=v["kontakt"] or None,
-                                     onskad_form=v["onskad_form"], handling_ids=[h["id"]] if h else None)
+                                     onskad_form=v["onskad_form"], handling_ids=[h["id"]] if h else None,
+                                     myndighet=1 if v["myndighet"] else 0,
+                                     extern_ref=v["extern_ref"] or None, lagstod=v["lagstod"] or None)
             b = conn.execute("SELECT b.tidsmal_at, a.arende_nr FROM begaran b JOIN arende a ON a.id = b.arende_id "
                              "WHERE b.id = ?", (bid,)).fetchone()
             s = {r["nyckel"]: (r["varde"] or "").strip() for r in conn.execute(
@@ -3377,7 +3400,7 @@ def register_ui_routes(app):
                 "active": "bladdra" if portal else "hjalp", "user": get_user(request), "oppet": portal,
                 "portal": portal, "arende_nr": b["arende_nr"], "tidsmal": b["tidsmal_at"],
                 "form": F[v["onskad_form"]], "onskad_form": v["onskad_form"], "kontakt": v["kontakt"],
-                "kontakt_skola": kontakt_skola})
+                "kontakt_skola": kontakt_skola, "extern_ref": v["extern_ref"]})
         finally:
             conn.close()
         return Response(html, media_type="text/html", headers={"X-Robots-Tag": "noindex"})

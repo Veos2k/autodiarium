@@ -1789,7 +1789,7 @@ def begaran_tillbaka_samla(conn, begaran_id, aktor=("SYSTEM", None), skal=None, 
 def begaran_skapa(conn, kalla_handling_id=None, text="", kanal="MEJL",
                    typ="TF", aktor=("SYSTEM", None), now=None,
                    sokande=None, kontakt=None, onskad_form=None,
-                   handling_ids=None):
+                   handling_ids=None, myndighet=0, extern_ref=None, lagstod=None):
     """Skapa begäran med tidsmål och ärende."""
     if kalla_handling_id:
         finns = conn.execute("SELECT id, arende_id FROM begaran WHERE kalla_handling_id = ? ORDER BY id LIMIT 1",
@@ -1851,13 +1851,17 @@ def begaran_skapa(conn, kalla_handling_id=None, text="", kanal="MEJL",
                 sokande = _namn_i_avsandare(fran[0]) or None
             if kontakt and not onskad_form:
                 onskad_form = "EPOST"
+        mynd_v = 1 if myndighet else 0
+        ref_v = (str(extern_ref).strip()[:100] or None) if extern_ref else None
+        lag_v = (str(lagstod).strip()[:200] or None) if lagstod else None
         conn.execute("""
             INSERT INTO begaran (arende_id, mottagen_at, kanal, begaran_text,
-                kalla_handling_id, sokande, sokande_kontakt, onskad_form, tidsmal_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                kalla_handling_id, sokande, sokande_kontakt, onskad_form, tidsmal_at,
+                myndighet, extern_ref, lagstod)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (aid, now.isoformat(), kanal, text, kalla_handling_id,
               sokande or None, kontakt or None, onskad_form or None,
-              tidsmal.isoformat()))
+              tidsmal.isoformat(), mynd_v, ref_v, lag_v))
 
         begaran_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
 

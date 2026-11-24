@@ -115,7 +115,14 @@ Läs texten igen innan du skickar den. Ta bort namnet om det inte måste stå d�
 {% set steg_nu = {"samla": 2, "prova": 3, "skicka": 4, "klar": 5, "makulerad": 5}.get(b.nu, b.steg) %}
 {# Fakta om begäran under rubriken: tidsgränsen och vem som är ansvarig är det första man behöver (plan
    docs/plan/2026-11-12_samla_handlingar_ux.md, regel U3). #}
-<p class="under-rubrik" id="typ-rad">{{ b.typ }} · <a href="/arenden/{{ b.arende_id }}">Öppna ärendet</a></p>
+<p class="under-rubrik" id="typ-rad">{{ b.typ }}{% if b.myndighet %} · <span class="badge" id="myndighet-badge">Myndighetsbegäran</span>{% endif %} · <a href="/arenden/{{ b.arende_id }}">Öppna ärendet</a></p>
+{% if b.myndighet or b.extern_ref or b.lagstod %}
+<div class="notis info begaran-myndighet-fakta" id="begaran-myndighet-info" role="note">
+    {% if b.myndighet %}<strong>Myndighetsbegäran</strong>{% endif %}
+    {% if b.extern_ref %}<span><strong>Er referens:</strong> {{ b.extern_ref }}</span>{% endif %}
+    {% if b.lagstod %}<span><strong>Åberopat lagstöd:</strong> {{ b.lagstod }}</span>{% endif %}
+</div>
+{% endif %}
 {# Bara det man behöver först: när den kom, när den ska vara klar och vem som har den. Läget visar stegraden (regel N2). #}
 {# Tre lika rutor: etiketten överst, värdet under och det man kan göra längst ned (regel L2). #}
 {% set mt = (b.mottagen_at | datum).split(" ") %}

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% from "_tillbaka.html" import tillbaka_lank %}
+{% block title %}Klagomål mottaget - Autodiarium{% endblock %}
+{% block heading %}Tack, ditt klagomål har kommit in{% endblock %}
+{% block tillbaka %}{{ tillbaka_lank("/hjalp", "Till Hjälp") }}{% endblock %}
+{% block content %}
+<p class="notis klar" id="klagomal-kvitto" role="status">Ditt klagomål har fått ärendenummer <strong id="klagomal-nr">{{ arende_nr }}</strong>. Spara numret om du vill fråga hur det går.</p>
+<ul>
+    <li>Registratorn tar emot och granskar klagomålet så att det hamnar hos {{ mottagare_text }}.</li>
+    <li>Uppgifter om barn, elever och familjer skyddas av sekretess och syns aldrig öppet i diariet.</li>
+    <li>{% if har_kontakt %}Vi hör av oss till den kontaktuppgift du lämnade.{% else %}Du valde att lämna klagomålet anonymt. Det utreds ändå, men vi kan inte återkoppla direkt till dig.{% endif %}</li>
+</ul>
+{% endblock %}

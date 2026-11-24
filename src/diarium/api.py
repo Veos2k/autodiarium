@@ -79,7 +79,8 @@ class CSRFMiddleware:
         # Inloggningen kräver ingen CSRF-kod: en gammal sessionscookie får inte hindra ny inloggning.
         path = scope.get("path")
         # /hamta/ är den öppna sidan där personen hämtar sina handlingar. Den ändrar inget i en inloggad session.
-        if (path == "/inlogg" or path == "/inlogg/demo" or path.startswith("/hamta/") or path == "/oppet/begar" or path == "/anmal"
+        if (path == "/inlogg" or path == "/inlogg/demo" or path.startswith("/hamta/") or path == "/oppet/begar"
+                or path == "/klagomal/lamna" or path == "/anmal"
                 or path.startswith("/anmal/") or path == "/lamna-in" or path.startswith("/lamna-in/") or path.startswith("/komplettera/")
                 or path.startswith("/samtal/")
                 or path == "/glomt" or path.startswith("/aktivering/") or path.startswith("/inlogg/") or not cookie_header
@@ -4758,6 +4759,8 @@ class RequestCtxMiddleware:
 
 app.add_middleware(RequestCtxMiddleware)
 
+from .klagomal_rutter import registrera_rutter as _klagomal_rutter  # noqa: E402  klagomålens API och /klagomal/lamna (före /klagomal/{arende_id})
+_klagomal_rutter(app)
 from . import eht as _eht  # noqa: E402  EHT version 2: formulär, Elevkort, skolregistret (användaren 2026-10-21)
 _eht.register(app)  # före ui-vägarna, som har en väg som fångar allt annat
 from .styrdokument_rutter import registrera_rutter as _styrdokument_rutter  # noqa: E402  den öppna sidan och kopiorna
@@ -4768,8 +4771,6 @@ from .tjanst_rutter import registrera_rutter as _tjanst_rutter  # noqa: E402  up
 _tjanst_rutter(app)
 from .sakerhetskopia_rutter import registrera_rutter as _sakerhetskopia_rutter  # noqa: E402  säkerhetskopians API
 _sakerhetskopia_rutter(app)
-from .klagomal_rutter import registrera_rutter as _klagomal_rutter  # noqa: E402  klagomålens API
-_klagomal_rutter(app)
 from .delegation_rutter import registrera_rutter as _delegation_rutter  # noqa: E402  delegation, styrdokument och kalendarium
 _delegation_rutter(app)
 from .gallring import registrera_rutter as _gallring_rutter  # noqa: E402  gallringen (användaren 2026-11-04)

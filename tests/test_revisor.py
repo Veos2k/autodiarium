@@ -110,7 +110,9 @@ def test_revisor_skriver_inte_alla_rutter(env):
                   # Ändrat medvetet (2026-11-19, P4 i docs/plan/2026-11-19_porten.md): Byt e-postadress avslutar bara
                   # webbläsarens egen session i porten, som /utlogg. Den ändrar inget annat; det prövas i
                   # test_porten.py::test_byt_andrar_bara_den_egna_sessionen.
-                  "/lamna-in/byt"}
+                  "/lamna-in/byt",
+                  # Ändrat medvetet (P1-EXT-01): publikt webbformulär för klagomål utan inloggning, som /oppet/begar.
+                  "/klagomal/lamna"}
     icount = 0
     not_blocked = []
     for route in app.routes:
