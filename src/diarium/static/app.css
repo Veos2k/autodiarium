@@ -1207,7 +1207,7 @@ details.hjalp[open] > summary, details.hjalp > summary:hover { color: var(--prim
 details.hjalp:not(.chatt):not(.installning) > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
 .hjalp-text { position: absolute; left: 0; top: calc(100% + .3rem); z-index: 30; width: max-content;
   max-width: min(24rem, calc(100vw - 1rem)); max-height: calc(100dvh - 1rem); overflow-y: auto; overscroll-behavior: contain;
-  background: var(--surface); color: var(--text); font-size: .88rem;
+  background: var(--surface); color: var(--text); font-size: .88rem; text-transform: none; letter-spacing: normal;
   font-weight: 400; line-height: 1.4; padding: .55rem .75rem; border: 1px solid var(--border-strong, var(--border));
   border-radius: calc(var(--radie) * .6); box-shadow: 0 4px 14px rgba(0,0,0,.15); white-space: normal; }
 .statusrad { margin: 0 0 .75rem; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
@@ -1256,6 +1256,7 @@ table.fakta.redigera tr {
   border-radius: calc(var(--radie, 12px) * .85); padding: .7rem .95rem;
 }
 table.fakta.redigera tr[hidden] { display: none; }
+table.fakta.redigera > tbody:has(> tr.bara-upprattad[hidden]) > tr.fakta-beskrivning { grid-column: 1 / -1; }
 .handling-fakta > table.fakta:not(.redigera) tr.fakta-span-2,
 table.fakta.epost-fakta tr.fakta-span-2,
 table.fakta.redigera tr.fakta-span-2 { grid-column: span 2; }
@@ -1270,6 +1271,8 @@ table.fakta.redigera th {
   font-size: .74rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted);
 }
 table.fakta.redigera th label { margin: 0; font-size: inherit; font-weight: inherit; letter-spacing: inherit; color: inherit; }
+table.fakta.redigera th details.hjalp:not(.chatt):not(.installning) > summary { width: 1.2rem; height: 1.2rem; }
+table.fakta.redigera th details.hjalp > summary .ikon-svg { width: 1rem; height: 1rem; }
 .handling-fakta > table.fakta:not(.redigera) td,
 table.fakta.epost-fakta td,
 table.fakta.redigera td {
@@ -1283,6 +1286,7 @@ table.fakta.redigera .hint { margin: .35rem 0 0; font-size: .82rem; color: var(-
   .handling-fakta > table.fakta:not(.redigera) > tbody,
   table.fakta.epost-fakta > tbody,
   table.fakta.redigera > tbody { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .handling-fakta > table.fakta:not(.redigera) tr.fakta-span-2,
   table.fakta.redigera tr.fakta-span-2,
   table.fakta.epost-fakta tr.fakta-span-2 { grid-column: 1 / -1; }
 }

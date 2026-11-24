@@ -251,10 +251,18 @@ def test_forhandsvisning_ligger_i_full_bredd_under_uppgifterna(env):
     assert ".granska-yta { display: flex; flex-direction: column;" in css
     assert ".begaran .sidor { grid-template-columns: 1fr; max-width: none;" in css
 
-    # Beskrivning tar hela bredden, Avsändare ligger intill Mottagare och Typ av handling spänner 2 kolumner (2026-11-24).
+    # Beskrivning tar 2 kolumner bredvid Upprättad av (eller hela bredden när Upprättad av är dold), ?-ikoner ligger i <th>,
+    # Avsändare ligger intill Mottagare och Typ av handling spänner 2 kolumner (beslut av användaren 2026-11-24).
     form_rows = s_h.select("table.fakta.redigera tr")
-    assert "fakta-bred" in form_rows[0].get("class", []) and form_rows[0].find(id="f-beskrivning") is not None
-    rader_namn = [r.find("th").get_text(strip=True) for r in form_rows]
+    assert set(["fakta-span-2", "fakta-beskrivning"]).issubset(form_rows[0].get("class", []))
+    assert form_rows[0].find(id="f-beskrivning") is not None
+    assert form_rows[0].find("th").select_one("details.hjalp") is not None
+    assert form_rows[0].find("td").select_one("details.hjalp") is None
+    assert "bara-upprattad" in form_rows[1].get("class", []) and form_rows[1].find(id="f-upprattad-av") is not None
+    assert form_rows[1].find("th").select_one("details.hjalp") is not None
+    assert form_rows[1].find("td").select_one("details.hjalp") is None
+    rader_namn = [r.find("th").find("label").get_text(strip=True) if r.find("th").find("label") else r.find("th").get_text(strip=True) for r in form_rows]
     assert rader_namn.index("Avsändare") + 1 == rader_namn.index("Mottagare")
     typ_rad = next(r for r in form_rows if r.find(id="f-typ") is not None)
     assert "fakta-span-2" in typ_rad.get("class", [])
+    assert ":has(> tr.bara-upprattad[hidden]) > tr.fakta-beskrivning" in css

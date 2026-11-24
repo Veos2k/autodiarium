@@ -75,14 +75,12 @@
 {% if arende_tillbaka %}<input type="hidden" name="arende_tillbaka" value="{{ arende_tillbaka }}">{% endif %}
 <input type="hidden" name="laddad" value="{{ laddad }}"><input type="hidden" name="andrade" value="">
 <table class="fakta redigera">
-    <tr class="fakta-bred"><th scope="row"><label for="f-beskrivning">Beskrivning</label></th>
+    <tr class="fakta-span-2 fakta-beskrivning"><th scope="row"><label for="f-beskrivning">Beskrivning</label> {% call hjalp("tips-beskrivning") %}Högst 80 tecken. Inga namn, personnummer eller känsliga uppgifter. Beskrivningen visas alltid i diariet.{% endcall %}</th>
         <td><input type="text" id="f-beskrivning" name="beskrivning" data-handling="{{ handling.id }}" value="{{ handling.beskrivning or '' }}" maxlength="80" required aria-describedby="tips-beskrivning">
-            {% call hjalp("tips-beskrivning") %}Högst 80 tecken. Inga namn, personnummer eller känsliga uppgifter. Beskrivningen visas alltid i diariet.{% endcall %}
             {% if "beskrivning" in handling.dolda %}<p class="notis varning" id="dold-beskrivning" role="note"><strong>Beskrivningen är dold i diariet sedan tidigare.</strong> Skriv om den så att den inte innehåller namn eller känsliga uppgifter. När du sparar en ny beskrivning visas den i diariet. Sparar du utan att ändra den förblir den dold.</p>{% endif %}</td></tr>
     {# En upprättad handling har ingen avsändare: här står vem på skolan som skrev den (användaren 2026-10-10). #}
-    <tr class="bara-upprattad"{% if handling.riktning_kod != "UPPRATTAD" %} hidden{% endif %}><th scope="row"><label for="f-upprattad-av">Upprättad av</label></th>
-        <td><input type="text" id="f-upprattad-av" name="upprattad_av" value="{{ handling.upprattad_av or '' }}" maxlength="120" aria-describedby="tips-upprattad-av">
-            {% call hjalp("tips-upprattad-av") %}Vem på skolan som skrev handlingen, till exempel den som skrev en tjänsteanteckning. Namn eller roll.{% endcall %}</td></tr>
+    <tr class="bara-upprattad"{% if handling.riktning_kod != "UPPRATTAD" %} hidden{% endif %}><th scope="row"><label for="f-upprattad-av">Upprättad av</label> {% call hjalp("tips-upprattad-av") %}Vem på skolan som skrev handlingen, till exempel den som skrev en tjänsteanteckning. Namn eller roll.{% endcall %}</th>
+        <td><input type="text" id="f-upprattad-av" name="upprattad_av" value="{{ handling.upprattad_av or '' }}" maxlength="120" aria-describedby="tips-upprattad-av"></td></tr>
     <tr><th scope="row"><label for="f-avsandare">Avsändare</label></th>
         <td><input type="text" id="f-avsandare" name="avsandare" value="{{ handling.avsandare or '' }}">
             <label class="dolj"><input type="checkbox" name="sekretess_falt" value="avsandare"{% if "avsandare" in handling.dolda %} checked{% endif %}> Dölj avsändaren i diariet</label></td></tr>
@@ -180,8 +178,8 @@ klicka <strong>Godkänn utan process</strong>. Det sparas i loggen.</p>
 <div class="handling-vy{% if forhand %} med-fil{% endif %}">
 <div class="handling-fakta">
 <table class="fakta">
-    <tr class="fakta-bred"><th scope="row">Beskrivning</th><td>{{ handling.beskrivning or "–" }}</td></tr>
-    {% if handling.riktning_kod == "UPPRATTAD" %}<tr{% if not handling.mottagare %} class="fakta-span-2"{% endif %}><th scope="row">Upprättad av</th><td>{{ handling.upprattad_av or "–" }}</td></tr>
+    <tr class="{{ 'fakta-span-2' if handling.riktning_kod == 'UPPRATTAD' else 'fakta-bred' }}"><th scope="row">Beskrivning</th><td>{{ handling.beskrivning or "–" }}</td></tr>
+    {% if handling.riktning_kod == "UPPRATTAD" %}<tr><th scope="row">Upprättad av</th><td>{{ handling.upprattad_av or "–" }}</td></tr>
     {% else %}<tr{% if not handling.mottagare %} class="fakta-span-2"{% endif %}><th scope="row">Avsändare</th><td>{{ handling.avsandare or "–" }}{% if "avsandare" in handling.dolda %} <span class="badge badge-info">dold i diariet</span>{% endif %}</td></tr>{% endif %}
     {% if handling.mottagare %}<tr><th scope="row">Mottagare</th><td>{{ handling.mottagare }}{% if "mottagare" in handling.dolda %} <span class="badge badge-info">dold i diariet</span>{% endif %}</td></tr>{% endif %}
     <tr><th scope="row">Datum</th><td>{{ (handling.inkom_at or handling.upprattad_at or "") | datum }}{% if handling.datum_osaker %} <span class="badge badge-varning">osäkert datum</span>{% endif %}</td></tr>
@@ -189,7 +187,8 @@ klicka <strong>Godkänn utan process</strong>. Det sparas i loggen.</p>
     <tr><th scope="row">Kom in via</th><td>{{ handling.kanal or "–" }}</td></tr>
     <tr><th scope="row">Allmän handling</th><td>{{ handling.allman_status or "–" }}</td></tr>
     <tr><th scope="row">Process</th><td>{% if handling.process_kod %}{{ handling.process_kod }} {{ handling.process_namn }}{% else %}–{% endif %}</td></tr>
-    <tr class="fakta-span-2"><th scope="row">Sekretess</th><td>{% for l in handling.sekretess_lagrum | fran_json %}{% set lank = l | lagrum_lank %}{% if lank %}<a href="{{ lank }}" title="Läs om {{ l }} i lagwikin">{{ l }}</a>{% else %}{{ l }}{% endif %}{% if not loop.last %}, {% endif %}{% else %}Ingen{% endfor %}{% if handling.sekretess_lagrum | fran_json %} <small>(markering, inte ett beslut)</small>{% endif %}{% if ns.foreslagna %} <a href="#rattelser" class="badge badge-varning">AI-stödet föreslår {{ ns.foreslagna | join(", ") }}</a>{% endif %}</td></tr>
+    {% set sekr_klass = "fakta-bred" if (handling.riktning_kod == "UPPRATTAD" and handling.mottagare) else ("" if handling.riktning_kod == "UPPRATTAD" else "fakta-span-2") %}
+    <tr{% if sekr_klass %} class="{{ sekr_klass }}"{% endif %}><th scope="row">Sekretess</th><td>{% for l in handling.sekretess_lagrum | fran_json %}{% set lank = l | lagrum_lank %}{% if lank %}<a href="{{ lank }}" title="Läs om {{ l }} i lagwikin">{{ l }}</a>{% else %}{{ l }}{% endif %}{% if not loop.last %}, {% endif %}{% else %}Ingen{% endfor %}{% if handling.sekretess_lagrum | fran_json %} <small>(markering, inte ett beslut)</small>{% endif %}{% if ns.foreslagna %} <a href="#rattelser" class="badge badge-varning">AI-stödet föreslår {{ ns.foreslagna | join(", ") }}</a>{% endif %}</td></tr>
     <tr class="fakta-bred"><th scope="row">Taggar</th><td><div class="taggar">{% for tag in tags %}<span class="tagg">{{ tag.namn }}{% if not tag.godkand %} (förslag){% endif %}</span> {% else %}–{% endfor %}</div></td></tr>
 </table>
 </div>
