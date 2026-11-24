@@ -250,3 +250,11 @@ def test_forhandsvisning_ligger_i_full_bredd_under_uppgifterna(env):
     assert ".handling-vy { display: flex; flex-direction: column;" in css
     assert ".granska-yta { display: flex; flex-direction: column;" in css
     assert ".begaran .sidor { grid-template-columns: 1fr; max-width: none;" in css
+
+    # Beskrivning tar hela bredden, Avsändare ligger intill Mottagare och Typ av handling spänner 2 kolumner (2026-11-24).
+    form_rows = s_h.select("table.fakta.redigera tr")
+    assert "fakta-bred" in form_rows[0].get("class", []) and form_rows[0].find(id="f-beskrivning") is not None
+    rader_namn = [r.find("th").get_text(strip=True) for r in form_rows]
+    assert rader_namn.index("Avsändare") + 1 == rader_namn.index("Mottagare")
+    typ_rad = next(r for r in form_rows if r.find(id="f-typ") is not None)
+    assert "fakta-span-2" in typ_rad.get("class", [])
