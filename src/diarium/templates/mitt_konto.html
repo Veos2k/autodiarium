@@ -9,6 +9,12 @@
 <p>En kort rundtur visar det viktigaste för dig som {{ tur_roll }}, en sak i taget. Den visades när du loggade in första
     gången. Du kan gå igenom den igen när du vill.</p>
 <button type="button" data-tur-start>Visa rundturen igen</button>
+{% if user.roll == "ADMIN" and dag1_dold %}
+<form hx-post="/api/konto/dag1" hx-disabled-elt="button" class="inline">
+    <input type="hidden" name="dold" value="0">
+    <button type="submit" class="sekundar">Visa checklistan Dag 1 på Idag igen</button>
+</form>
+{% endif %}
 </section>
 
 {% if notiser.visas %}
@@ -67,27 +73,6 @@
     </label>
     {% endfor %}
     </div>
-</form>
-</details>
-
-<details class="installning" id="rorelse">
-<summary><span class="del-ikon">{{ ikon("rorelse") }}</span><h2>Rörelse</h2></summary>
-<p>Temabilden rör sig alltid på inloggningssidan. På de andra sidorna står den still, utom i Enhörning. Rörelsen tar
-    datorkraft, så välj den bara om din dator är snabb. Har du valt minskad rörelse i datorn står bilden alltid still.</p>
-<form data-autospara hx-post="/api/konto/rorelse" data-kraver-inmatning hx-trigger="change" hx-target="#sparat-konto-rorelse">
-    <span id="sparat-konto-rorelse" class="sparat" role="status" aria-live="polite"></span>
-    <label class="temakort">
-        <input type="radio" name="rorelse" value="" {% if not vald_rorelse %}checked{% endif %}>
-        <strong>Som temat säger (standard)</strong>
-    </label>
-    <label class="temakort">
-        <input type="radio" name="rorelse" value="PA" {% if vald_rorelse == "PA" %}checked{% endif %}>
-        <strong>Rörlig bild på alla sidor, i alla teman</strong>
-    </label>
-    <label class="temakort">
-        <input type="radio" name="rorelse" value="AV" {% if vald_rorelse == "AV" %}checked{% endif %}>
-        <strong>Stilla bild på alla sidor, även i Enhörning</strong>
-    </label>
 </form>
 </details>
 

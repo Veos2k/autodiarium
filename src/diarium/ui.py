@@ -1161,10 +1161,12 @@ def register_ui_routes(app):
             from .tjanst import att_gora as tjanst_att_gora
             from .service import notiser_sedan_sist, auto_godkann_pa as _auto_godkann_pa, godkann_hinder as _godkann_hinder
             from .idag import pagaende_processer
+            dag1 = _dag1_checklista(conn, user) if user["roll"] == "ADMIN" else None
             html = render_template("idag.html", {
                 "active": "idag",
                 "user": user,
-                "tjanst": tjanst_att_gora(conn, user["roll"]) if not user.get("sysadmin") else [],
+                "dag1": dag1,
+                "tjanst": tjanst_att_gora(conn, user["roll"]),
                 "pagaende": pagaende_processer(conn, user=user),
                 # hinder: handlingen måste öppnas för att godkännas (larm utan prövad sekretess, eller ingen process).
                 "ogranskade": [dict(r, hinder=_godkann_hinder(r)) for r in ogranskade],
@@ -3196,6 +3198,50 @@ def register_ui_routes(app):
         finally:
             conn.close()
 
+    # 6 lugna WCAG AA-teman i temaväljaren (P2-SLIM-01 / P4-SLIM-04). Övriga teman i teman.json
+    # fungerar fortsatt i backend (/tema.css, /api/konto/tema, /api/installningar/tema) för den som redan valt ett.
+    VALDA_TEMAN = ("fjallvidd", "morgonskar", "skolan", "sommarang", "norrsken", "midnatt")
+
+    def _valda_teman(alla, extra=()):
+        ordning = list(VALDA_TEMAN) + [x for x in extra if x and x not in VALDA_TEMAN]
+        per_id = {t["id"]: t for t in alla}
+        return [per_id[tid] for tid in ordning if tid in per_id]
+
+    def _dag1_checklista(conn, user):
+        """5-stegs 'Dag 1 — Kom igång'-checklista för ADMIN/SYSADMIN härledd ur verkligt tillstånd (P4-EXT-01)."""
+        row = conn.execute("SELECT dag1_dold FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
+        dold = bool(row and row["dag1_dold"])
+        inst = {r["nyckel"]: (r["varde"] or "").strip() for r in conn.execute("SELECT nyckel, varde FROM installning")}
+        from . import delegation as _del, epost as _ep, ihp as _ihp, kallor as _kl, styrdokument as _sd
+        steg1_klar = bool(inst.get("huvudman_namn") and inst.get("huvudman_orgnr") and inst.get("huvudman_epost"))
+        steg2_klar = bool(inst.get("eht_anmal_doman") and (_ep.installd() or _kl.mappar(conn)))
+        aktiva_anv = conn.execute("SELECT COUNT(*) FROM anvandare WHERE aktiv = 1").fetchone()[0]
+        steg3_klar = aktiva_anv >= 2 and (_del.galler(conn) is not None)
+        _ihp.forbered(conn)
+        steg4_klar = _ihp.gallande(conn) is not None
+        sd_akt, _ = _sd.aktuella(conn)
+        oblig_saknas = sum(1 for d in sd_akt if d["kod"] == "SAKNAS" and not d.get("vid_behov"))
+        steg5_klar = oblig_saknas == 0
+        steg = [
+            {"nr": 1, "nyckel": "huvudman", "titel": "Skolan och kontaktuppgifter",
+             "text": "Fyll i huvudmans namn, organisationsnummer och e-postadress.",
+             "lank": "/installningar#grupp-skolan", "klar": steg1_klar},
+            {"nr": 2, "nyckel": "intag", "titel": "E-post och Personalingång",
+             "text": "Ange skolans e-postdomän för Personalingång och ställ in e-post eller inlämningsmappar.",
+             "lank": "/installningar#grupp-vagar-in", "klar": steg2_klar},
+            {"nr": 3, "nyckel": "anvandare", "titel": "Användare och beslutsrätt",
+             "text": "Lägg till kollegor och registrera styrelsens delegationsbeslut (Vem får besluta?).",
+             "lank": "/installningar#grupp-anvandare", "klar": steg3_klar},
+            {"nr": 4, "nyckel": "ihp", "titel": "Informationshanteringsplan (IHP)",
+             "text": "Gå igenom bevarandetiderna och låt styrelsen fastställa planen.",
+             "lank": "/installningar/ihp", "klar": steg4_klar},
+            {"nr": 5, "nyckel": "styrdokument", "titel": "Grundläggande styrdokument",
+             "text": "Ladda ner styrelsepaketet och registrera de fastställda 2027-dokumenten.",
+             "lank": "/installningar/styrdokument", "klar": steg5_klar},
+        ]
+        klara = sum(1 for s in steg if s["klar"])
+        return {"dold": dold, "steg": steg, "klara": klara, "totalt": len(steg), "alla_klara": klara == len(steg)}
+
     @app.get("/mitt-konto")
     async def mitt_konto(request: Request):
         """Användarens egna inställningar: tema, datumformat och logga ut överallt."""
@@ -3208,7 +3254,7 @@ def register_ui_routes(app):
             with open(os.path.join(CONTENT_DIR, "teman.json"), encoding="utf-8") as fh:
                 teman = json.load(fh)
             # Hämta användarens spara val
-            row = conn.execute("SELECT tema, rorelse, datumformat, epost, epost_ny, epost_paminn, epost_vecka, epost_valt, epost_sorter, "
+            row = conn.execute("SELECT tema, rorelse, datumformat, dag1_dold, epost, epost_ny, epost_paminn, epost_vecka, epost_valt, epost_sorter, "
                                "losen_hash IS NOT NULL AS har_losen FROM anvandare WHERE id = ?",
                                (user["id"],)).fetchone()
             from . import epost as _epost
@@ -3222,14 +3268,16 @@ def register_ui_routes(app):
             valt_tema = row["tema"] or ""
             vald_rorelse = row["rorelse"] or ""
             valt_datumformat = row["datumformat"] or df.STANDARD
+            dag1_dold = bool(row["dag1_dold"])
         finally:
             conn.close()
         html = render_template("mitt_konto.html", {
             "active": "konto",
             "user": user,
-            "teman": teman["teman"],
+            "teman": _valda_teman(teman["teman"], extra=(valt_tema,)),
             "valt_tema": valt_tema,
             "vald_rorelse": vald_rorelse,
+            "dag1_dold": dag1_dold,
             "tur_roll": tur.ROLL_NAMN[tur.roll_for(user)],
             "notiser": notiser, "ai_visning": _assistent.visning(),
             "valt_datumformat": valt_datumformat,
@@ -3453,13 +3501,18 @@ def register_ui_routes(app):
         ("externa", "personuppgifter"): (4, "skold", "Hur vi behandlar personuppgifter i diariet, vårt lokala AI-stöd och dina rättigheter enligt GDPR."),
         ("externa", "myndigheter"): (5, "skola", "Kontaktvägar för myndigheter och organisationer, tillsyn, delgivning och elevuppgifter."),
         ("externa", "beskrivning_16e_utkast"): (6, "arkiv", "Vilka allmänna handlingar vi har, hur de hålls ordnade och vilka sekretessregler som gäller."),
+        ("handbok", "snabbguide"): (0, "lista_bock", "1-sidig snabbguide för registratorn (Dag 1): morgonrutin, granskning, begäran och akuta fall."),
         ("handbok", "anstallda"): (1, "personer", "För all skolpersonal: allmänna handlingar, Personalingången, sekretess och meddelarfrihet."),
-        ("handbok", "admin"): (2, "inkorg", "För registrator och systemadmin: registrering, ärenden, begäranden, inställningar och drift."),
-        ("handbok", "beslutsfattare"): (3, "klubba", "För rektor och beslutsfattare: sekretessprövning, maskning, beslut och överklaganden."),
-        ("handbok", "eht"): (4, "skold", "För elevhälsoteamet: elevärenden, dokumentation, uppgifter och skyddad åtkomst."),
-        ("handbok", "huvudman"): (5, "stapel", "För huvudmannen (styrelsen): anmälningar, klagomål, uppföljning och statistik."),
-        ("handbok", "revisor"): (6, "oga", "För revisorn: läsåtkomst, granskning av loggkedjan och stickprov."),
-        ("handbok", "sakerhetskopia"): (7, "las", "Säkerhetskopiering, kryptering, provläsning och återställning av diariet."),
+        ("handbok", "admin"): (2, "inkorg", "Översikt för registrator och systemadmin med länkar till de fyra fördjupningskapitlen."),
+        ("handbok", "admin_rutin"): (3, "oga", "Kapitel 1: Daglig rutin, intag, granskning av AI-förslag, ärenden och sök."),
+        ("handbok", "admin_begaran"): (4, "begaran", "Kapitel 2: Begäran om allmän handling, maskning, ombud, överklagande och GDPR."),
+        ("handbok", "admin_styrdokument"): (5, "dokument", "Kapitel 3: Styrdokument, informationshanteringsplan (IHP), kalendarium och gallring."),
+        ("handbok", "admin_drift"): (6, "installningar", "Kapitel 4: Användare, inställningar, e-post, säkerhetskopia, övningsläge och felsökning."),
+        ("handbok", "beslutsfattare"): (7, "klubba", "För rektor och beslutsfattare: sekretessprövning, maskning, beslut och överklaganden."),
+        ("handbok", "eht"): (8, "skold", "För elevhälsoteamet: elevärenden, dokumentation, uppgifter och skyddad åtkomst."),
+        ("handbok", "huvudman"): (9, "stapel", "För huvudmannen (styrelsen): anmälningar, klagomål, uppföljning och statistik."),
+        ("handbok", "revisor"): (10, "oga", "För revisorn: läsåtkomst, granskning av loggkedjan och stickprov."),
+        ("handbok", "sakerhetskopia"): (11, "las", "Säkerhetskopiering, kryptering, provläsning och återställning av diariet."),
         ("onboarding", "onboarding"): (1, "lista_bock", "Checklista för dag 1, övningsuppgifter, AI-modulen och kunskapsfrågor."),
     }
 
@@ -4181,7 +4234,8 @@ def register_ui_routes(app):
             # Finns en gällande plan och inget utkast, visas den gällande. Ett utkast skapas först när man sparar
             # en ändring (annars stod det "Du arbetar i ett utkast" direkt efter Fastställ).
             u = ihp.utkast(conn, skapa=not g, user=user) or g
-            plan = json.loads(u["plan_json"])
+            plan = ihp.synka_huvudman(conn, json.loads(u["plan_json"]))
+            huvudman_synk = ihp._huvudman_fran_installningar(conn)
             jobb = conn.execute("SELECT * FROM ihp_ai ORDER BY id DESC LIMIT 1").fetchone()
             jobb = dict(jobb) if jobb else None
             if jobb and jobb["status"] == "FEL":
@@ -4209,6 +4263,7 @@ def register_ui_routes(app):
             "active": "installningar", "user": user, "g": g, "u": u, "plan": plan, "jobb": jobb, "forslag": forslag,
             "granskning": granskning, "fragor": ihp.saknas(plan), "uppgifter": ihp.UPPGIFTER, "rutiner": ihp.RUTINER,
             "sd": sd, "hjalp": ihp.HJALP, "hantering": ihp.HANTERING, "pu": ihp.PU,
+            "huvudman_synk": huvudman_synk,
         })
         return Response(html, media_type="text/html")
 
@@ -4253,16 +4308,23 @@ def register_ui_routes(app):
             stangda = [styrdokument.NAMN[n] for n in styrdokument.VALBAR_PUBLICERING if not styrdokument.publiceras(conn, n)]
         finally:
             conn.close()
-        # Samma namn som lägena i tabellen (genomgången 2026-11-03).
+        # Decision #3 / P4-SLIM-03: 2029 arkiv* skjuts upp före 2028-07-01 ("från 2029", räknas inte som saknade);
+        # villkorliga (beslut_gallring, personuppgiftsbitradesavtal) visas som "vid behov"; DPIA och registerförteckning
+        # förblir obligatoriska 2027-dokument.
         from .service import stockholm_now
-        grans = max(stockholm_now().year, 2027)
-        grupper = [("Saknas", [d for d in alla if d["kod"] == "SAKNAS"]),
+        nu = stockholm_now()
+        framtida_2029 = [d for d in alla if styrdokument.ar_framtida_2029(d, nu) and d["kod"] == "SAKNAS"]
+        framtida_nycklar = {d["nyckel"] for d in framtida_2029}
+        vid_behov_lista = [d for d in alla if d["kod"] == "SAKNAS" and d.get("vid_behov") and d["nyckel"] not in framtida_nycklar]
+        vid_behov_nycklar = {d["nyckel"] for d in vid_behov_lista}
+        grupper = [("Saknas", [d for d in alla if d["kod"] == "SAKNAS" and d["nyckel"] not in framtida_nycklar and d["nyckel"] not in vid_behov_nycklar]),
                    ("Väntar på underskrift", [d for d in alla if d["kod"] == "UNDERSKRIFT"]),
                    ("Dags att se över", [d for d in alla if d["kod"] == "SASES_OVER"]),
                    ("Gäller", [d for d in alla if d["kod"] == "GALLER"])]
-        sd_framtida_saknas = sum(1 for d in grupper[0][1] if d["kravs"] > grans)
+        sd_framtida_saknas = len(framtida_2029)
         html = render_template("styrdokument.html", {
             "active": "installningar", "user": user, "grupper": grupper, "sd_framtida_saknas": sd_framtida_saknas,
+            "vid_behov_lista": vid_behov_lista, "framtida_2029": framtida_2029,
             "alla": alla, "mapp": mapp, "mapp_fel": mapp_fel, "stangda": stangda
         })
         return Response(html, media_type="text/html")
@@ -4514,7 +4576,7 @@ def register_ui_routes(app):
             "ihp_gallande": ihp_gallande, "sd_lage": sd_lage, "sd_framtid_saknas": sd_framtid_saknas,
             "ovningslage_aktiv": ovningslage, "sd_mapp": sd_mapp, "sd_mapp_fel": sd_mapp_fel,
             "lagwiki_forslag": lagwiki_forslag, "lagwiki_senast": lagwiki_senast,
-            "teman": teman["teman"],
+            "teman": _valda_teman(teman["teman"], extra=(sparad_tema, tema_forhand)),
             "standard_id": teman["standard"],
             "sparad_tema": sparad_tema,
             "tema_forhand": tema_forhand,

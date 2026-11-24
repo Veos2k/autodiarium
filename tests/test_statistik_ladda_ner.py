@@ -66,7 +66,9 @@ def test_diariets_statistik_laddas_ner_hel(env):
     rubriker, s = _rubriker(client, "/statistik?skala=kvartal")
     assert len(rubriker) == 8 and rubriker[1] == "Per process"
     lankar = [a["href"] for a in s.select(".stat-ladda a")]
-    assert len(lankar) == 5 and all("skala=kvartal" in h and "fran=" in h for h in lankar)
+    # Ändrat medvetet (Decision #5 / P4-SLIM-07): sidorna visar 4 nedladdningsknappar (Excel, CSV, PDF, PowerPoint);
+    # JSON/SVG/PNG-knapparna är dolda men alla format fungerar fortsatt i /statistik/export.
+    assert len(lankar) == 4 and all("skala=kvartal" in h and "fran=" in h for h in lankar)
     filer = _filer(client, "/statistik/export?skala=kvartal")
     _alla_delar([h.replace("Handlingar per kvartal", "Handlingar per kvartal") for h in rubriker], filer, diagram=7)
     assert "Klara inom tidsmålet" in _text(filer)["csv"], "fakta under rubrikerna kommer med"
@@ -83,7 +85,8 @@ def test_elevhalsans_statistik_laddas_ner_hel(env):
     rubriker, s = _rubriker(client, "/eht/statistik?skala=vecka")
     rubriker = [h for h in rubriker if h != "Läget"]  # Läget är nyckeltalen överst i filen
     lankar = [a["href"] for a in s.select(".stat-ladda a")]
-    assert len(lankar) == 5 and all(h.startswith("/eht/statistik/export?format=") and "skala=vecka" in h for h in lankar)
+    # Ändrat medvetet (Decision #5 / P4-SLIM-07): 4 nedladdningsknappar (Excel, CSV, PDF, PowerPoint) i UI.
+    assert len(lankar) == 4 and all(h.startswith("/eht/statistik/export?format=") and "skala=vecka" in h for h in lankar)
     filer = _filer(client, "/eht/statistik/export?skala=vecka")
     _alla_delar(rubriker, filer, diagram=2)
     text = _text(filer)["csv"]

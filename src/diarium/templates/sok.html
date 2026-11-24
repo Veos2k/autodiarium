@@ -24,6 +24,7 @@
     <nav class="flikar" aria-label="Vad som visas">
         <a href="{{ flik_handlingar }}"{% if visa != "arenden" %} aria-current="page"{% endif %}>{{ ikon("dokument") }}Handlingar <span class="antal">{{ res.antal }}</span></a>
         <a href="{{ flik_arenden }}"{% if visa == "arenden" %} aria-current="page"{% endif %}>{{ ikon("mapp") }}Ärenden <span class="antal">{{ arenden_antal }}</span></a>
+        {% if user and user.roll == "REVISOR" %}<a href="/bladdra">{{ ikon("arkiv") }}Bläddra per process</a>{% endif %}
     </nav>
     {% if visa != "arenden" %}
     {# Samma ikon som samma sak på andra sidor (F6): Att granska = öga, tid = klocka, år = kalender, ärende = mapp. #}

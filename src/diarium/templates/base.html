@@ -43,14 +43,12 @@
             {# Begäran och Beslut nås från Idag (Att göra nu), inte från menyn (användaren 2026-10-11: mindre är mer). #}
             {% set active = 'idag' if active in ('begaran', 'beslut') else active %}
             <nav class="nav" aria-label="Huvudmeny">
-                {# Styrelsens meny (M8, docs/plan/2026-11-16_styrelsens_sidor.md): Idag har Att göra, anmälningarna och
-                   klagomålen. Klagomålen var ett eget menyval 2026-11-10–16. #}
+                {# Styrelsens meny (P3-SLIM-03 / P4-SLIM-09): högst 5 val för mobil 390 px utan avklippning.
+                   Personer nås som flik under Sök och Elevärenden. #}
                 {% if huvudman_anv %}<a href="/huvudman" class="{% if active in ('huvudman', 'klagomal') %}active{% endif %}"{% if active in ('huvudman', 'klagomal') %} aria-current="page"{% endif %}>Idag</a>
                 {# Huvudman registrerar klagomål som kommer direkt till styrelsen (beslut av användaren 2026-11-22). #}
                 <a href="/skapa" class="{% if active == 'skapa' %}active{% endif %}"{% if active == 'skapa' %} aria-current="page"{% endif %}>Skapa</a>
-                <a href="/huvudman/sok" class="{% if active == 'huvudman-sok' %}active{% endif %}"{% if active == 'huvudman-sok' %} aria-current="page"{% endif %}>Sök</a>
-                {# Personerna som alias: huvudmannen känner igen den som återkommer (användaren 2026-11-12). #}
-                <a href="/huvudman/personer" class="{% if active == 'personer' %}active{% endif %}"{% if active == 'personer' %} aria-current="page"{% endif %}>Personer</a>
+                <a href="/huvudman/sok" class="{% if active in ('huvudman-sok', 'personer') %}active{% endif %}"{% if active in ('huvudman-sok', 'personer') %} aria-current="page"{% endif %}>Sök</a>
                 <a href="/elevarenden" class="{% if active == 'anonyma' %}active{% endif %}"{% if active == 'anonyma' %} aria-current="page"{% endif %}>Elevärenden</a>
                 {# Statistik för styrelsen (docs/plan/2026-11-15_styrelsens_statistik.md). #}
                 <a href="/huvudman/statistik" class="{% if active == 'huvudman-statistik' %}active{% endif %}"{% if active == 'huvudman-statistik' %} aria-current="page"{% endif %}>Statistik</a>
@@ -60,19 +58,19 @@
                 <a href="/eht/statistik" class="{% if active == 'eht-statistik' %}active{% endif %}"{% if active == 'eht-statistik' %} aria-current="page"{% endif %}>Statistik</a>
                 {% elif user %}<a href="/" class="{% if active == 'idag' %}active{% endif %}"{% if active == 'idag' %} aria-current="page"{% endif %}>Idag</a>
                 {% elif portal_pa %}<a href="/oppet" class="{% if active == 'bladdra' %}active{% endif %}"{% if active == 'bladdra' %} aria-current="page"{% endif %}>Öppet diarium</a>{% endif %}
-                {# Revisorn ser Sök, Bläddra, Statistik och Granskning (läsåtkomst, användaren 2026-10-11). #}
+                {# Revisorn (P4-SLIM-09): högst 5 val (Idag, Sök, Granskning, Elevärenden, Statistik); Bläddra nås som flik under Sök. #}
                 {% if user and not eht_anv and not huvudman_anv %}
                 {% if user.roll == "BESLUTSFATTARE" %}<a href="/eht" class="{% if active in ('eht', 'eht-sok', 'eht-statistik') %}active{% endif %}"{% if active in ('eht', 'eht-sok', 'eht-statistik') %} aria-current="page"{% endif %}>EHT</a>{% endif %}
                 {% if user.roll in ("ADMIN", "BESLUTSFATTARE") %}<a href="/skapa" class="{% if active == 'skapa' %}active{% endif %}"{% if active == 'skapa' %} aria-current="page"{% endif %}>Skapa</a>{% endif %}
-                <a href="/sok" class="{% if active == 'sok' %}active{% endif %}"{% if active == 'sok' %} aria-current="page"{% endif %}>Sök</a>
-                <a href="/bladdra" class="{% if active == 'bladdra' %}active{% endif %}"{% if active == 'bladdra' %} aria-current="page"{% endif %}>Bläddra</a>
-                {% if user.roll in ("ADMIN", "REVISOR", "BESLUTSFATTARE") or user.sysadmin %}
-                <a href="/statistik" class="{% if active == 'statistik' %}active{% endif %}"{% if active == 'statistik' %} aria-current="page"{% endif %}>Statistik</a>
-                {% endif %}
+                <a href="/sok" class="{% if active == 'sok' or (user.roll == 'REVISOR' and active == 'bladdra') %}active{% endif %}"{% if active == 'sok' or (user.roll == 'REVISOR' and active == 'bladdra') %} aria-current="page"{% endif %}>Sök</a>
+                {% if user.roll != "REVISOR" %}<a href="/bladdra" class="{% if active == 'bladdra' %}active{% endif %}"{% if active == 'bladdra' %} aria-current="page"{% endif %}>Bläddra</a>{% endif %}
                 {% if user.roll == "REVISOR" %}
                 <a href="/granskning" class="{% if active == 'granskning' %}active{% endif %}"{% if active == 'granskning' %} aria-current="page"{% endif %}>Granskning</a>
                 {# Elevärendena anonymiserade, för revisorn och huvudmannen (användaren 2026-10-25). #}
                 <a href="/elevarenden" class="{% if active == 'anonyma' %}active{% endif %}"{% if active == 'anonyma' %} aria-current="page"{% endif %}>Elevärenden</a>
+                {% endif %}
+                {% if user.roll in ("ADMIN", "REVISOR", "BESLUTSFATTARE") or user.sysadmin %}
+                <a href="/statistik" class="{% if active == 'statistik' %}active{% endif %}"{% if active == 'statistik' %} aria-current="page"{% endif %}>Statistik</a>
                 {% endif %}
                 {% endif %}
             </nav>

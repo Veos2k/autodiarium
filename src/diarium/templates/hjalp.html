@@ -77,12 +77,23 @@
     {% if section.grupper %}
     <div class="kort hjalp-dokument-kort">
         {% for rubrik, lista in section.grupper %}
+        {% if loop.index > 1 %}
+        <details class="hjalp-mallar-fallbar" id="hjalp-mallar-extra">
+        <summary>{{ rubrik }} ({{ lista | length }} st.)</summary>
+        <ul class="hjalp-lista hjalp-lista-kolumner">
+        {% for item in lista %}
+            <li><a href="/hjalp/{{ section.mapp }}/{{ item.namn }}">{{ ikon("dokument") }}<span>{{ item.heading }}</span></a></li>
+        {% endfor %}
+        </ul>
+        </details>
+        {% else %}
         {% if rubrik %}<h3 class="hjalp-grupp-titel">{{ rubrik }}</h3>{% endif %}
         <ul class="hjalp-lista hjalp-lista-kolumner">
         {% for item in lista %}
             <li><a href="/hjalp/{{ section.mapp }}/{{ item.namn }}">{{ ikon("dokument") }}<span>{{ item.heading }}</span></a></li>
         {% endfor %}
         </ul>
+        {% endif %}
         {% endfor %}
     </div>
     {% else %}

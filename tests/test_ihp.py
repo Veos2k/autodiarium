@@ -24,14 +24,16 @@ def test_mall_fragor_och_eget_utkast(env):
     s = BeautifulSoup(client.get("/installningar/ihp").text, "html.parser")
     assert s.select("details.ihp-process"), "mallen har en ruta per process"
     assert s.select_one("#u-kommun")["value"] == "Exempelstad och Grannby kommun"
+    # Ändrat medvetet (P2-IMP-04 / P4-SLIM-02): IHP synkar nu även organisationsnummer från huvudman_orgnr automatiskt.
+    assert s.select_one("#u-organisationsnummer")["value"] == "556000-0000"
     fragor = s.select_one("#fragor").get_text()
-    assert "organisationsnummer" in fragor and "I vilken kommun" not in fragor
-    r = client.post("/api/ihp/utkast", data={"egen_plan": "0", "organisationsnummer": "556000-0000", "kommun": "Exempelstad",
+    assert "Vem ansvarar för arkivet" in fragor and "I vilken kommun" not in fragor
+    r = client.post("/api/ihp/utkast", data={"egen_plan": "0", "organisationsnummer": "556000-0001", "arkivansvarig": "Registratorn", "kommun": "Exempelstad",
                                             "p_3.5_bevarandetid": "10"}, headers=_h(client))
     assert r.status_code == 200, r.text
     s = BeautifulSoup(client.get("/installningar/ihp").text, "html.parser")
-    assert s.select_one("#u-organisationsnummer")["value"] == "556000-0000"
-    assert "organisationsnummer" not in s.select_one("#fragor").get_text()
+    assert s.select_one("#u-organisationsnummer")["value"] == "556000-0001"
+    assert "Vem ansvarar för arkivet" not in s.select_one("#fragor").get_text()
     r = client.post("/api/ihp/utkast", data={"p_3.5_bevarandetid": "tio"}, headers=_h(client))
     assert r.status_code == 400
     # När huvudman_kommuner saknas blir kommun en fråga i #fragor.

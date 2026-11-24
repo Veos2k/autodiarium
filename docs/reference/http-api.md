@@ -360,6 +360,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/konto/notiser` | logged in (not REVISOR) | The person's e-mail choices: `epost_ny` (mail when something new waits for them) and `epost_paminn` (a reminder each working day about what is overdue), `1` or `0`. Turning on `epost_ny` marks what already waits as seen (`epostnotis.py`) |
 | `POST` | `/api/konto/oppna-delar` | logged in | Remember if a collapsible part (`details[data-minns="key"]`) is open: `nyckel` (`[a-z0-9-]`, at most 60 characters) and `oppen` `1` or `0`. Saved per person in `ui_minne` (at most 200 keys), so the choice follows the person across logins and devices. Not audit-logged (a display choice). 204 |
 | `POST` | `/api/konto/rorelse` | logged in | Should the theme picture move on every page: `PA` (all themes), `AV` (never) or empty (as the theme says: only Enhörning) |
+| `POST` | `/api/konto/dag1` | ADMIN | `dold=1\|0`: dismiss or restore the 5-step "Dag 1 – Kom igång" checklist card on Idag for the logged-in user |
 | `POST` | `/api/konto/tema` | logged in | Save my theme |
 | `POST` | `/api/notiser/lasta` | logged in | Mark my notices as read |
 
@@ -399,6 +400,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/ihp/mall` | ADMIN | Replace the draft with the template |
 | `POST` | `/api/ihp/underskrift` | ADMIN | Turn the reviewed plan draft into a governing document for the board to sign (the plan applies once the signed copy is registered) |
 | `POST` | `/api/ihp/utkast` | ADMIN | Save the plan draft (starts an AI review) |
+| `GET` | `/styrdokument/styrelsepaket.zip` | ADMIN, BESLUTSFATTARE, HUVUDMAN | Download a bundled ZIP (`styrelsepaket-YYYY-MM-DD.zip`) of current 2027 governing documents, active drafts and pre-filled templates for board meetings |
 | `POST` | `/api/styrdokument/{nyckel}/utkast` | ADMIN, BESLUTSFATTARE (only `plan_krankande`) | Make a draft of a governing document for signing |
 | `GET` | `/api/styrdokument/{id}/pdf` | ADMIN, BESLUTSFATTARE (only `plan_krankande`) | The draft as a PDF with a control code |
 | `POST` | `/api/styrdokument/{id}/underskriven` | ADMIN, BESLUTSFATTARE (only `plan_krankande`) | Register the signed document (scanned, or a digitally signed PDF); it then applies |

@@ -153,6 +153,27 @@ Läs texten igen innan du skickar den. Ta bort namnet om det inte måste stå d�
 </form></details>{% endif %}
 {% endif %}
 {{ stegrad(["Ta emot", "Samla handlingar", "Pröva och besluta", "Skicka"], steg_nu, "Var begäran är i processen") }}
+{% set bar = none %}
+{% if b.nu == "samla" and valda and kan_samla %}{% set bar = "samla" %}
+{% elif b.nu == "samla" and kan_samla %}{% set bar = "tom" %}
+{% elif b.nu == "prova" and kan_besluta_jag and not b.ingar_av %}{% set bar = "prova" %}
+{% elif b.nu == "skicka" and svar_skicka and far_skicka and not (ombud and not ombud.kontrollerad) and not (lev.steg and lev.svar_sparat) %}{% set bar = "skicka" %}{% endif %}
+{% if bar %}
+{# Inline Nästa steg-rad (P4-IMP-04): ligger under stegraden i stället för fixerad över tabeller. #}
+<div class="nasta-bar" id="nasta-bar">
+    <div class="nasta-bar-inre">
+        <p><strong>Nästa steg:</strong>
+        {% if bar == "samla" %}{{ valda | length }} {{ "handling" if valda | length == 1 else "handlingar" }} i begäran. Är listan klar?
+        {% elif bar == "tom" %}Sök efter det som begärs och lägg till det, eller avsluta begäran om inget finns.
+        {% elif bar == "prova" %}Pröva handlingarna och fatta beslut.
+        {% else %}Beslutet är fattat. Skicka svaret till personen.{% endif %}</p>
+        {% if bar == "samla" %}<button type="button" hx-post="/api/begaran/{{ b.id }}/till-provning" hx-disabled-elt="this"{% if ai_fraga %} hx-confirm="{{ ai_fraga }}"{% endif %}>Listan är klar – pröva nu</button>
+        {% elif bar == "prova" %}<a class="knapp" href="/beslut/{{ b.id }}">Pröva nu</a>
+        {% elif bar == "skicka" %}<a class="knapp" href="#skicka-svar">Till svaret</a>
+        {% else %}<a class="knapp sekundar" href="#nu">Till nästa steg</a>{% endif %}
+    </div>
+</div>
+{% endif %}
 {# Skyddade personuppgifter (användaren 2026-10-23): säger att skydd finns, aldrig vem eller varför. #}
 {% if skydd %}{% from "_skydd.html" import skydd_notis %}{{ skydd_notis("begaran") }}{% endif %}
 {# AI-stödet har inte levererat: säg det högst upp på sidan, inte bara där listan skulle ha varit
@@ -642,30 +663,6 @@ Sidan uppdateras själv när AI-stödet är klart.</p>
 
 {# Nästa steg följer med längst ned när kortet Nästa steg inte syns (fel hittat av användaren 2026-09-27: efter att
    ha lagt till handlingar längre ned visste man inte hur man skulle gå vidare). Samma steg som i kortet, inget nytt. #}
-{% set bar = none %}
-{% if b.nu == "samla" and valda and kan_samla %}{% set bar = "samla" %}
-{% elif b.nu == "samla" and kan_samla %}{% set bar = "tom" %}
-{% elif b.nu == "prova" and kan_besluta_jag and not b.ingar_av %}{% set bar = "prova" %}
-{% elif b.nu == "skicka" and svar_skicka and far_skicka and not (ombud and not ombud.kontrollerad) and not (lev.steg and lev.svar_sparat) %}{% set bar = "skicka" %}{% endif %}
-{% if bar %}
-<div class="nasta-bar" id="nasta-bar" hidden>
-    <div class="nasta-bar-inre">
-        <p><strong>Nästa steg:</strong>
-        {% if bar == "samla" %}{{ valda | length }} {{ "handling" if valda | length == 1 else "handlingar" }} i begäran. Är listan klar?
-        {% elif bar == "tom" %}Sök efter det som begärs och lägg till det, eller avsluta begäran om inget finns.
-        {% elif bar == "prova" %}Pröva handlingarna och fatta beslut.
-        {% else %}Beslutet är fattat. Skicka svaret till personen.{% endif %}</p>
-        {% if bar == "samla" %}<button type="button" hx-post="/api/begaran/{{ b.id }}/till-provning" hx-disabled-elt="this"{% if ai_fraga %} hx-confirm="{{ ai_fraga }}"{% endif %}>Listan är klar – pröva nu</button>
-        {% elif bar == "prova" %}<a class="knapp" href="/beslut/{{ b.id }}">Pröva nu</a>
-        {% elif bar == "skicka" %}<a class="knapp" href="#skicka-svar">Till svaret</a>
-        {% else %}<a class="knapp sekundar" href="#nu">Till nästa steg</a>{% endif %}
-    </div>
-</div>
-{% endif %}
-
-
-
-
 <div id="sokande-kort">
 {# Behövs när svaret skickas. Annars stängd, med vem och hur i en rad under rubriken (regel U1 och L5). #}
 <details class="kort fallbar sokande-uppgifter" id="sokande"{% if b.nu == "skicka" or (ombud and not ombud.kontrollerad) %} open{% endif %}>

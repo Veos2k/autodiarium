@@ -246,7 +246,7 @@ HUVUDMAN_VAGAR = re.compile(
     r"|api/arenden/\d+/bilaga"
     r"|elevarenden(/\d+)?|wiki(/[\w-]+)?"
     r"|mitt-konto|api/konto/(tema|rorelse|loggut-overallt|notiser|oppna-delar|nytt-losenord)|api/tur(/klar)?"
-    r"|plan-mot-krankande-behandling|styrdokument(/[a-z_0-9]+(/fil)?)?"
+    r"|plan-mot-krankande-behandling|styrdokument(/styrelsepaket\.zip|/[a-z_0-9]+(/fil)?)?"
     r"|hjalp|hjalp/handbok/huvudman"
     r"|loggut|epost-verifiera(/skicka|/kod)?|tema\.css|varumarke/logga)$")
 

@@ -3,6 +3,12 @@
 {% block title %}{{ "Öppet diarium" if publik else "Bläddra" }} - Autodiarium{% endblock %}
 {% block heading %}{{ "Öppet diarium" if publik else "Bläddra i diariet" }}{% endblock %}
 {% block content %}
+{% if not publik and user and user.roll == "REVISOR" %}
+<nav class="flikar" aria-label="Sök och bläddra">
+    <a href="/sok">{{ ikon("sok") }} Sök</a>
+    <a href="/bladdra" aria-current="page">{{ ikon("arkiv") }} Bläddra per process</a>
+</nav>
+{% endif %}
 {% set start = not (process or q or taggar) %}
 {# Startsidan (2026-10-11): stor sökruta, processerna som kort och de senaste handlingarna. Inget tomt läge. #}
 <section class="bladdra-hero{% if publik %} publik{% endif %}{% if not start %} kompakt{% endif %}">

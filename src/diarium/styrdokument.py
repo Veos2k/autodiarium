@@ -63,6 +63,10 @@ NAMN = {d[0]: d[1] for d in DOKUMENT}
 # Dokument som rektorn fastställer. Rektorn skriver och registrerar dem själv, som registratorn (S1,
 # docs/plan/2026-11-13_sex_beslut.md). Andra styrdokument sköter bara registratorn.
 REKTORNS = {"plan_krankande"}
+# Villkorliga styrdokument (Decision #3 / P4-SLIM-03): krävs bara vid behov (kortare gallring än 7 år resp. externt biträde).
+# Konsekvensbedömning (GDPR art. 35) och registerförteckning (GDPR art. 30) förblir obligatoriska.
+VID_BEHOV = {"beslut_gallring", "personuppgiftsbitradesavtal"}
+ARKIV_2029_START = "2028-07-01"
 
 
 def far_arbeta(user, nyckel):
@@ -340,18 +344,114 @@ def oversikt(conn):
     """Alla styrdokument med läget. Att göra först: det som saknas eller väntar på underskrift."""
     ut = []
     for nyckel, titel, _, kravs, av, lag in DOKUMENT:
-        ut.append({"nyckel": nyckel, "titel": titel, "kravs": kravs, "beslutas_av": av, "lagstod": lag, **lage(conn, nyckel)})
+        ut.append({"nyckel": nyckel, "titel": titel, "kravs": kravs, "beslutas_av": av, "lagstod": lag,
+                   "vid_behov": nyckel in VID_BEHOV, **lage(conn, nyckel)})
     return ut
 
 
+def ar_framtida_2029(d, nu=None):
+    """Sant om dokumentet är ett 2029-arkivdokument och dagens datum är före 2028-07-01 (Decision #3 / P4-SLIM-03)."""
+    if d["kravs"] < 2029:
+        return False
+    dag = (nu or _nu()).date().isoformat()
+    return dag < ARKIV_2029_START
+
+
 def aktuella(conn, ar=None):
-    """Dela upp översikten i `(aktuella, framtida)` efter `kravs <= max(ar, 2027)` så att Idag, Inställningar och
-    Styrdokument räknar lika (P2-SLIM-03)."""
-    if ar is None:
-        ar = _nu().year
-    grans = max(int(ar), 2027)
+    """Dela upp översikten i `(aktuella, framtida)`. Före 2028-07-01 räknas 2029-arkivdokumenten som framtida
+    (visas som "från 2029" och räknas inte som saknade, P2-SLIM-03 / Decision #3)."""
     alla = oversikt(conn)
-    return [d for d in alla if d["kravs"] <= grans], [d for d in alla if d["kravs"] > grans]
+    if ar is not None:
+        grans = max(int(ar), 2027)
+        return [d for d in alla if d["kravs"] <= grans], [d for d in alla if d["kravs"] > grans]
+    nu = _nu()
+    return [d for d in alla if not ar_framtida_2029(d, nu)], [d for d in alla if ar_framtida_2029(d, nu)]
+
+
+def styrelsepaket_zip(conn, store):
+    """Bygg ett samlat styrelsepaket (ZIP) med aktuella utkast, mallar och gällande styrdokument (P4-EXT-03).
+    Returnerar (bytes, filnamn)."""
+    import io
+    import zipfile
+    from . import delegation as _del, ihp as _ihp
+
+    nu = _nu()
+    akt, _fram = aktuella(conn)
+    buf = io.BytesIO()
+    rader_index = [
+        f"Styrelsepaket – styrdokument ({nu.date().isoformat()})",
+        "=" * 56,
+        "",
+        "Paketet innehåller skolans aktuella 2027-styrdokument (gällande versioner, pågående utkast",
+        "eller ifyllda mallutkast att ta upp på styrelsemötet). Kontrollera eventuella markerade luckor",
+        "innan dokumenten fastställs och skrivs under.",
+        "",
+    ]
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        nr = 0
+        for d in akt:
+            nyckel = d["nyckel"]
+            # Villkorliga dokument tas med om de redan är påbörjade/gällande eller som mall (märkt vid behov).
+            nr += 1
+            prefix = f"{nr:02d}_{nyckel}"
+            status_rad = f"{nr:02d}. {d['titel']} — {d['text']}"
+            if d.get("vid_behov"):
+                status_rad += " (vid behov)"
+            status_rad += f" · Beslutas av: {d['beslutas_av']} · {d['lagstod']}"
+
+            fil_data = None
+            fil_ext = ".pdf"
+            luckor_lista = []
+
+            if nyckel == "ihp":
+                _ihp.forbered(conn)
+                g_ihp = _ihp.gallande(conn)
+                u_ihp = _ihp.utkast(conn, skapa=False)
+                plan = json.loads((u_ihp or g_ihp)["plan_json"]) if (u_ihp or g_ihp) else _ihp.mall(conn)
+                _ihp.synka_huvudman(conn, plan)
+                md = _ihp.som_markdown(plan, u_ihp or g_ihp or {})
+                fil_data = pdf_fran_markdown(md, sidfot=f"{d['titel']} · Styrelsepaket {nu.date().isoformat()}")
+            elif nyckel == "delegation":
+                dg = _del.utkast(conn) or _del.galler(conn)
+                if dg:
+                    md = _del.utkast_text(conn, dg)
+                else:
+                    md = (f"# {d['titel']}\n\nInget utkast till delegationsbeslut är skapat ännu.\n\n"
+                          "Skapa ett utkast under Inställningar → Vem får besluta? för att välja vilka personer som "
+                          "får besluta om maskning och avslag.\n")
+                fil_data = pdf_fran_markdown(md, sidfot=f"{d['titel']} · Styrelsepaket {nu.date().isoformat()}")
+            else:
+                u = utkast(conn, nyckel)
+                g = gallande(conn, nyckel)
+                if u:
+                    kod = kontrollkod(u)
+                    md = u["text_md"].rstrip() + f"\n\nKontrollkod: {kod}\n\n" + _underskrift(nyckel)
+                    fil_data = pdf_fran_markdown(md, sidfot=f"{d['titel']} · Kontrollkod {kod}")
+                elif g and g.get("handling_id"):
+                    f = conn.execute("SELECT sha256, mime, ursprungsnamn FROM fil WHERE handling_id = ? AND roll = 'ORIGINAL' ORDER BY id LIMIT 1",
+                                     (g["handling_id"],)).fetchone()
+                    if f:
+                        try:
+                            fil_data = store.read(f["sha256"])
+                            ext = os.path.splitext(f["ursprungsnamn"] or "")[1].lower()
+                            fil_ext = ext if ext in _MIME_EXT.values() else _MIME_EXT.get(f["mime"], ".pdf")
+                        except FileNotFoundError:
+                            fil_data = None
+                    if fil_data is None and g.get("text_md"):
+                        fil_data = pdf_fran_markdown(g["text_md"], sidfot=f"{d['titel']} · Gällande")
+                if fil_data is None and MALL.get(nyckel):
+                    md = mall_text(conn, nyckel)
+                    luckor_lista = luckor(md)
+                    md_ut = md.rstrip() + "\n\n" + _underskrift(nyckel)
+                    fil_data = pdf_fran_markdown(md_ut, sidfot=f"{d['titel']} · Mallutkast {nu.date().isoformat()}")
+
+            if fil_data is not None:
+                zf.writestr(f"{prefix}{fil_ext}", fil_data)
+            if luckor_lista:
+                status_rad += f" [Att fylla i: {', '.join(x.replace('_', ' ') for x in luckor_lista)}]"
+            rader_index.append(status_rad)
+        zf.writestr("00-INNEHALL.txt", ("\n".join(rader_index) + "\n").encode("utf-8"))
+    return buf.getvalue(), f"styrelsepaket-{nu.date().isoformat()}.zip"
 
 
 

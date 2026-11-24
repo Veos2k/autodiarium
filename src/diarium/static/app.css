@@ -586,8 +586,8 @@ body { background: var(--bild) no-repeat right top / auto 400px, var(--bg); back
 
 /* Rubrik och sida */
 main, .container { padding-top: 3.25rem; }
-main > h1 { font-size: clamp(1.8rem, 1.3rem + 1.6vw, 2.6rem); font-weight: 750; letter-spacing: -.025em; margin-bottom: 2.25rem;
-            max-width: 36ch; }
+main > h1 { font-size: clamp(1.45rem, 1.1rem + 1.2vw, 2.15rem); font-weight: 750; letter-spacing: -.025em; margin-bottom: 1.75rem;
+            max-width: none; overflow-wrap: break-word; }
 
 /* Kort: mjukare kant, mer luft */
 .kort, .container > section, .begaran { border-color: color-mix(in srgb, var(--border) 85%, transparent);
@@ -939,15 +939,13 @@ button.fara:hover, .knapp.fara:hover { background: color-mix(in srgb, var(--dang
 #skapa-fillista li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; max-width: 36rem;
   padding: .15rem .25rem .15rem .5rem; border-bottom: 1px solid var(--border); }
 
-/* Begäran: Nästa steg längst ned, när kortet högst upp inte syns. */
-.nasta-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: var(--surface);
-  border-top: 1px solid var(--border-strong); box-shadow: 0 -6px 24px rgb(0 0 0 / .12); }
+/* Begäran och IHP: inline Nästa steg-rad (P4-IMP-04: inte fixerad över tabeller eller kort). */
+.nasta-bar { position: static; margin: .75rem 0 1.25rem; background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--radie); }
 .nasta-bar[hidden] { display: none; }
-.nasta-bar-inre { max-width: var(--max); margin: 0 auto; padding: .7rem var(--mellan, 1rem); padding-right: 11rem;
+.nasta-bar-inre { padding: .7rem 1rem;
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
 .nasta-bar-inre p { margin: 0; }
-/* Med raden Nästa steg: plats för raden. På smal skärm ligger Fråga AI ovanför raden, så då behövs plats för båda. */
-body.med-nasta-bar main.container { padding-bottom: calc(var(--nasta-bar-h, 6rem) + 2rem); }
 /* Fråga AI: bredvid innehållet finns plats för knappen med text först när fönstret är bredare än cirka 1500 px. Under det blir den en rund
    ikonknapp (namnet finns kvar för skärmläsare), och sidans högermarginal växer så att innehållet aldrig hamnar under knappen. */
 @media (max-width: 1499px) {
@@ -955,11 +953,8 @@ body.med-nasta-bar main.container { padding-bottom: calc(var(--nasta-bar-h, 6rem
   #chatt:not([open]) > summary > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   #chatt:not([open]) > summary .ikon-svg { width: 1.4rem; height: 1.4rem; }
   main.container { padding-right: max(var(--mellan), calc(5.75rem - max(0px, (100vw - var(--max)) / 2))); }
-  .nasta-bar-inre { padding-right: 5rem; }
 }
-@media (max-width: 640px) { .nasta-bar-inre { padding-right: 1rem; } body.med-nasta-bar .chatt:not([open]) { bottom: calc(var(--nasta-bar-h, 6rem) + .5rem); }
-  body.med-nasta-bar main.container { padding-bottom: calc(var(--nasta-bar-h, 6rem) + 5.5rem); } }
-@media (max-width: 640px) { main.container { padding-right: var(--mellan); } }
+@media (max-width: 640px) { main.container { padding-right: var(--mellan); padding-bottom: 5.5rem; } }
 /* Fråga AI glider undan medan sidan rullas på mobil (app.js sätter .gomd) och kommer tillbaka när rullningen har slutat. Aldrig när chatten är öppen eller har fokus. */
 @media (max-width: 640px) {
   #chatt { transition: opacity .2s ease, transform .2s ease, visibility 0s; }
@@ -3973,3 +3968,42 @@ details.begar-myndighet { padding: .75rem 1rem; border: 1px solid var(--border);
 details.begar-myndighet > summary { cursor: pointer; font-weight: 600; }
 details.begar-myndighet[open] > summary { margin-bottom: .75rem; }
 .begaran-myndighet-fakta { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; align-items: center; }
+
+/* Batch 3B: Inställningar (Avancerat), IHP, Dag 1-checklista, Idag tomma faser, Hjälp & mobilrubriker. */
+.kort h2, .kort h3 { overflow-wrap: break-word; }
+.installning-avancerat { margin: 1.5rem 0; border: 1px solid var(--border); border-radius: var(--radie); background: var(--surface); padding: .85rem 1.1rem; }
+.installning-avancerat > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; list-style: none; }
+.installning-avancerat > summary h2 { margin: 0; font-size: 1.15rem; }
+.installning-avancerat > summary .kort-om { color: var(--muted); font-size: .9rem; }
+.avancerat-inre { margin-top: 1rem; }
+
+.dag1-lista { list-style: none; padding: 0; margin: .75rem 0; display: grid; gap: .55rem; }
+.dag1-steg { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem .75rem; padding: .5rem .7rem;
+  border: 1px solid var(--border); border-radius: var(--radie); background: var(--surface-2); }
+.dag1-steg.klar { background: var(--surface); }
+.dag1-steg-text { display: flex; flex-wrap: wrap; gap: .25rem .6rem; align-items: baseline; flex: 1 1 16rem; }
+.dag1-steg-text small { color: var(--muted); }
+.dag1-dolj { margin-top: .6rem; }
+
+.att-gora-fas.kompakt-tom { padding: .35rem .8rem; margin: .3rem 0; }
+.att-gora-fas.kompakt-tom .kompakt-tom-rubrik { margin: 0; font-size: .95rem; font-weight: 500; display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.idag-genvag-rad { display: flex; flex-wrap: wrap; gap: .5rem; margin: -.5rem 0 1.25rem; }
+
+.ihp-huvudman-kort { margin: .5rem 0 1rem; }
+.ihp-detaljer, .ihp-2029, .ihp-redigera-typer, .ihp-rutiner { border: 1px solid var(--border); border-radius: var(--radie); padding: .6rem .9rem; margin: .75rem 0; background: var(--surface); }
+.ihp-detaljer > summary, .ihp-2029 > summary, .ihp-redigera-typer > summary, .ihp-rutiner > summary { cursor: pointer; font-weight: 600; }
+.ihp-oversikt { width: 100%; margin: .5rem 0; }
+.ihp-typ-lista { display: grid; gap: .75rem; margin-top: .75rem; }
+.ihp-typ-kort { border: 1px solid var(--border); border-radius: var(--radie); padding: .75rem .9rem; background: var(--surface-2); margin: 0; }
+.ihp-typ-kort legend { font-weight: 600; padding: 0 .3rem; color: var(--text); }
+.ihp-rutiner-inre { margin-top: .75rem; }
+
+.hjalp-mallar-fallbar { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--border); }
+.hjalp-mallar-fallbar > summary { cursor: pointer; font-weight: 600; color: var(--text); }
+.backup-export-2029 { margin-top: 1rem; }
+.backup-export-inre { display: grid; gap: 1rem; padding-top: .75rem; }
+
+@media (max-width: 640px) {
+  .topp-inre .nav:not(.ikoner) { flex-wrap: wrap; overflow-x: visible; mask-image: none; -webkit-mask-image: none; gap: .2rem; }
+  .topp-inre .nav:not(.ikoner) a { padding: .3rem .5rem; font-size: .88rem; }
+}

@@ -218,9 +218,11 @@ klicka <strong>Godkänn utan process</strong>. Det sparas i loggen.</p>
 <ul class="lista">{% for b in begaranden %}<li>{% if user.roll == "REVISOR" %}Ärende {{ b.arende_nr or b.id }}{% else %}<a href="/begaran/{{ b.id }}">Ärende {{ b.arende_nr or b.id }}</a>{% endif %}: {% if b.ar_kalla %}den här handlingen är själva begäran{% else %}handlingen är med bland de begärda{% endif %}. <small>{{ begaran_status.get(b.status, b.status) }}</small></li>{% endfor %}</ul></div>{% endif %}
 {% if handling.begransad_at %}<p class="notis varning" id="begransad" role="note"><strong>Behandlingen är begränsad (artikel 18 dataskyddsförordningen) sedan {{ handling.begransad_at | dag }}.</strong> Skäl: {{ handling.begransad_skal | trim | trim('.') }}. Handlingen bevaras och kan begäras ut, och varje utlämnande prövas. Den gallras inte, och AI-stödet använder den inte, förrän begränsningen upphör.</p>{% endif %}
 {% set kan_arende = oppna_arenden and not begaranden and not handling.gallrad_at %}
-{% if kan_arende or kan_begaran or kan_begransa or (user.roll == "ADMIN" and not handling.gallrad_at) %}
+{% set kan_nytt_arende = user.roll in ("ADMIN", "BESLUTSFATTARE") and not arende and not begaranden and not handling.gallrad_at %}
+{% if kan_arende or kan_nytt_arende or kan_begaran or kan_begransa or (user.roll == "ADMIN" and not handling.gallrad_at) %}
 <div class="flikrad" data-flikar>
 {% if kan_arende %}<button type="button" class="flik" aria-expanded="false" aria-controls="lagg-i-arende">Lägg i ett ärende</button>{% endif %}
+{% if kan_nytt_arende %}<button type="button" class="flik" aria-expanded="false" aria-controls="starta-arende">Starta nytt ärende</button>{% endif %}
 {% if kan_begaran %}<button type="button" class="flik" aria-expanded="false" aria-controls="starta-begaran">Det är en begäran</button>{% endif %}
 {% if kan_begransa %}<button type="button" class="flik" aria-expanded="false" aria-controls="begransa">{{ "Begränsningen" if handling.begransad_at else "Begränsa behandlingen" }}</button>{% endif %}
 {% if user.roll == "ADMIN" and not handling.gallrad_at %}<button type="button" class="flik" aria-expanded="false" aria-controls="makulera">Makulera felregistrering</button>{% endif %}
@@ -234,6 +236,23 @@ klicka <strong>Godkänn utan process</strong>. Det sparas i loggen.</p>
             {% for a in oppna_arenden %}<option value="{{ a.arende_nr }}">{{ a.arende_nr }} – {{ a.rubrik }}</option>{% endfor %}
         </select></div>
     <button type="submit">Lägg i ärendet</button>
+</form>
+</div>{% endif %}
+{% if kan_nytt_arende %}<div class="flikpanel" id="starta-arende" hidden>
+{# P4-IMP-03: Starta ett nytt ärende direkt med den här handlingen utan att gå via Skapa. #}
+<form hx-post="/api/arenden" hx-disabled-elt="find button" data-kraver-inmatning>
+    <input type="hidden" name="handling_id" value="{{ handling.id }}">
+    <div class="form-row"><label for="nytt-arende-rubrik">Rubrik för det nya ärendet (inga namn)</label>
+        <input type="text" id="nytt-arende-rubrik" name="rubrik" value="{{ handling.beskrivning or '' }}" maxlength="120" required></div>
+    <div class="form-row"><label for="nytt-arende-typ">Typ av ärende</label>
+        <select id="nytt-arende-typ" name="typ">
+            <option value="ARENDE">Ärende</option>
+            <option value="TILLSYN">Tillsyn</option>
+            <option value="KLAGOMAL_SKOLA">Klagomål till skolan</option>
+            <option value="KLAGOMAL">Klagomål till huvudman</option>
+            <option value="PU_INCIDENT">Personuppgiftsincident</option>
+        </select></div>
+    <button type="submit">Starta nytt ärende</button>
 </form>
 </div>{% endif %}
 {% if kan_begaran %}<div class="flikpanel" id="starta-begaran" hidden>

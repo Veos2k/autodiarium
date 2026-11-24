@@ -14,6 +14,10 @@
     {"n": alla_ | selectattr("typ_kod", "equalto", "FRANVARO") | list | length, "text": "Frånvaro", "href": "/huvudman/sok?sort=ELEVARENDE&q=Fr%C3%A5nvaro#sok-resultat", "amne": "amne-franvaro"},
     {"n": ovriga | selectattr("oppet") | list | length, "text": "Pågår", "href": "#ovriga", "amne": "amne-ingen"},
     {"n": klara | length, "text": "Går att läsa", "href": "#anonyma", "amne": "amne-ingen"}]) }}
+<nav class="flikar" aria-label="Elevärenden och personer">
+    <a href="/elevarenden" aria-current="page">{{ ikon("mapp") }} Elevärenden</a>
+    <a href="/huvudman/personer">{{ ikon("personer") }} Personer (alias)</a>
+</nav>
 {% endif %}
 {# Huvudmannen och revisorn (användaren 2026-10-25): ett elevärende går att läsa när det är avslutat och anonymiserat
    (eht_anonym.py). De andra står i en egen lista med bara nummer, rubrik utan klass och namn, sort och datum. Ingen

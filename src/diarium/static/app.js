@@ -1177,17 +1177,31 @@ document.addEventListener("change", function (e) {
 });
 
 
-// Begäran: raden Nästa steg längst ned syns när kortet Nästa steg inte syns på skärmen.
+// P4-IMP-03: Filtrera Typ av handling (#f-typ) efter vald Process (#f-process) på handlingssidan.
 (() => {
-    const bar = document.getElementById('nasta-bar');
-    const kort = bar && document.getElementById(bar.dataset.kort || 'nu');
-    if (!bar || !kort || !('IntersectionObserver' in window)) return;
-    new IntersectionObserver(([e]) => {
-        bar.hidden = e.isIntersecting;
-        document.body.classList.toggle('med-nasta-bar', !e.isIntersecting);
-        // Fråga AI flyttas upp ovanför raden, så att de inte ligger på varandra.
-        if (!e.isIntersecting) document.body.style.setProperty('--nasta-bar-h', bar.offsetHeight + 'px');
-    }).observe(kort);
+    const proc = document.getElementById('f-process');
+    const typ = document.getElementById('f-typ');
+    if (!proc || !typ) return;
+    const grupper = Array.from(typ.querySelectorAll('optgroup')).map(g => ({
+        el: g,
+        kod: (g.getAttribute('label') || '').trim().split(/\s+/)[0] || '',
+    }));
+    if (!grupper.length) return;
+    const filtrera = (rensaOmAnnan) => {
+        const vald = (proc.value || '').trim();
+        const nuVal = typ.value;
+        grupper.forEach(({ el }) => { if (el.parentNode === typ) typ.removeChild(el); });
+        let hittad = !nuVal;
+        grupper.forEach(({ el, kod }) => {
+            if (!vald || kod === vald) {
+                typ.appendChild(el);
+                if (nuVal && Array.from(el.options).some(o => o.value === nuVal)) hittad = true;
+            }
+        });
+        if (rensaOmAnnan && !hittad) typ.value = '';
+    };
+    filtrera(false);
+    proc.addEventListener('change', () => filtrera(true));
 })();
 
 

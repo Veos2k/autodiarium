@@ -12,8 +12,8 @@
 {% set ROLLNAMN = {"SYSADMIN": "Systemadmin", "ADMIN": "Registrator", "BESLUTSFATTARE": "Beslutsfattare", "REVISOR": "Revisor (läser loggen)", "EHT": "Elevhälsoteamet (bara EHT)", "HUVUDMAN": "Huvudman (anmälningar, klagomål och statistik)"} %}
 
 <section class="installning-grupp" aria-labelledby="grupp-skolan">
-<h2 class="grupp-rubrik" id="grupp-skolan">Skolan och utseende</h2>
-<p class="grupp-text">Uppgifterna om skolan och hur diariet ser ut.</p>
+<h2 class="grupp-rubrik" id="grupp-skolan">1. Skola och kontakt</h2>
+<p class="grupp-text">Uppgifterna om skolan, huvudman och kammarrätt för överklaganden.</p>
 <details class="installning">
 <summary><span class="del-ikon">{{ ikon("skola") }}</span><h3>Huvudman</h3><span class="kort-om">Skolans och huvudmans uppgifter</span></summary>
 <p>Uppgifterna står i besluten och på de publika sidorna under Hjälp (till exempel beskrivningen enligt 29 kap. 16 e §
@@ -48,154 +48,6 @@
 </form>
 </details>
 
-{% if user.sysadmin %}
-{% set vm = varumarke() %}
-<details class="installning" id="utseende">
-<summary><span class="del-ikon">{{ ikon("palett") }}</span><h3>Utseende</h3><span class="kort-om">Namn, logotyp, tema och färger</span></summary>
-<section class="varumarke-ruta" aria-labelledby="varumarke-rubrik">
-    <h4 id="varumarke-rubrik">Skolans namn och logotyp</h4>
-    <p>Skolans namn och logotyp visas tillsammans med Autodiarium i sidhuvudet, på inloggningssidan och på kontosidorna.</p>
-    <div class="varumarke-forhand">
-        <span class="varumarke-forhand-ram"><img class="varumarke-forhand-logga{% if vm.har_logga %} egen-logga{% endif %}" src="{{ vm.logga_url }}" alt=""></span>
-        <div class="varumarke-forhand-text">
-            <strong>{{ vm.skol_namn or vm.namn }}</strong>
-            <small>{% if vm.har_logga %}Skolans logotyp aktiv{% else %}Ingen egen skollogotyp uppladdad ännu{% endif %}</small>
-        </div>
-    </div>
-    <form hx-post="/api/installningar/varumarke" hx-encoding="multipart/form-data" hx-disabled-elt="find button" class="varumarke-form">
-        <div class="form-row">
-            <label for="varumarke_namn">Visningsnamn för skolan</label>
-            <input type="text" id="varumarke_namn" name="varumarke_namn" value="{{ vm.eget_namn }}" maxlength="60" placeholder="{{ vm.skol_namn or 'Skolans namn' }}" autocomplete="organization">
-            <small>Visas bredvid Autodiarium i sidhuvudet och på inloggningssidan. Lämna tomt för att använda huvudmannens namn automatiskt.</small>
-        </div>
-        <div class="form-row">
-            <label for="varumarke_logga">Logotyp (PNG, JPEG eller WebP, högst 2 MB)</label>
-            <input type="file" id="varumarke_logga" name="logga" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp">
-            <small>En kvadratisk eller bred logotyp med genomskinlig eller ljus bakgrund blir bäst.</small>
-        </div>
-        <button type="submit">Använd namn och logotyp</button>
-    </form>
-    {% if vm.har_logga %}
-    <form hx-post="/api/installningar/varumarke" hx-disabled-elt="find button" class="varumarke-ta-bort"
-          hx-confirm="Ta bort den egna logotypen och återgå till standardikonen?">
-        <input type="hidden" name="ta_bort_logga" value="1">
-        <button type="submit" class="fara">Ta bort egen logotyp</button>
-    </form>
-    {% endif %}
-</section>
-<hr class="varumarke-delare">
-<form data-autospara hx-post="/api/installningar/tema" hx-trigger="change" hx-target="#sparat-tema"{% if eget_tema %} data-eget-tema="1"{% endif %}>
-    <span id="sparat-tema" class="sparat" role="status" aria-live="polite"></span>
-    <p>Välj hur systemet ska se ut för alla användare. Temat byts direkt när du klickar. Alla teman uppfyller WCAG 2.1 AA för kontrast.</p>
-    {% if eget_tema %}<p class="notis" role="note">Du har valt ett eget tema ({{ eget_tema_namn }}) under Mitt konto. Därför ser du inte
-    systemtemat själv. Alla som följer systemtemat ser ändringen direkt.</p>{% endif %}
-    <div class="temagrid">
-    {% for tema in teman %}
-    <label class="temakort">
-        <input type="radio" name="tema" value="{{ tema.id }}"
-        {% if tema_forhand and tema_forhand == tema.id %}checked{% elif not tema_forhand and tema.id == sparad_tema %}checked{% elif not tema_forhand and not sparad_tema and tema.id == standard_id %}checked{% endif %}>
-        <strong>{{ tema.namn }}</strong>
-        <p>{{ tema.beskrivning }}</p>
-        <div class="temaprov{% if tema.bild %} med-bild{% endif %}"{% if tema.bild %} style="background-color:{{ tema.farger.bg }};background-image:url({{ statisk('teman/' ~ tema.bild) }})"{% endif %}>
-            <span style="background:{{ tema.farger.bg }}"></span>
-            <span style="background:{{ tema.farger.surface }}"></span>
-            <span style="background:{{ tema.farger.surface_2 }}"></span>
-            <span style="background:{{ tema.farger.primary }}"></span>
-            <span style="background:{{ tema.farger.text }}"></span>
-        </div>
-    </label>
-    {% endfor %}
-    </div>
-</form>
-{% if eget_tema %}
-<form hx-post="/api/konto/tema" hx-disabled-elt="button" class="eget-tema-av">
-    <input type="hidden" name="tema" value="">
-    <button type="submit" class="sekundar">Följ systemtemat själv också</button>
-</form>
-{% endif %}
-</details>
-{% endif %}
-
-</section>
-
-<section class="installning-grupp" aria-labelledby="grupp-begaran">
-<h2 class="grupp-rubrik" id="grupp-begaran">Begäran och beslut</h2>
-<p class="grupp-text">Det som gäller när någon begär ut handlingar.</p>
-<details class="installning" id="tidsmal">
-<summary><span class="del-ikon">{{ ikon("timglas") }}</span><h3>Tidsmål för begäran</h3><span class="kort-om">Hur snabbt en begäran ska besvaras</span></summary>
-<form data-autospara hx-post="/api/installningar/uppgifter" hx-disabled-elt="button"
-      hx-trigger="input delay:800ms, change"
-      hx-target="#sparat-tidsmal">
-    <span id="sparat-tidsmal" class="sparat" role="status" aria-live="polite"></span>
-    <p>Senast när en begäran ska vara klar. Standard är 2 arbetsdagar. Vårt mål är ändå att lämna ut samma arbetsdag: gränsen är till för en stor mängd handlingar eller en svår sekretessprövning. Det räknas i arbetsdagar från den dag begäran kom in. Lördagar, söndagar och helgdagar räknas inte. 0 betyder samma arbetsdag.</p>
-    <p><small>Lagen säger att vi ska svara inom rimlig tid under 2027 och 2028 (29 kap. 16 a § skollagen) och genast eller skyndsamt från 2029 (2 kap. 15–16 §§ tryckfrihetsförordningen). Målen här är skolans egna mål.</small></p>
-    <div class="form-row">
-        <label for="mal_utan_sekretess_dagar">Mål utan sekretessprövning (arbetsdagar)</label>
-        <input type="number" min="0" max="30" id="mal_utan_sekretess_dagar" name="mal_utan_sekretess_dagar" value="{{ mal_utan }}">
-    </div>
-    <div class="form-row">
-        <label for="mal_med_sekretess_dagar">Mål med sekretessprövning (arbetsdagar)</label>
-        <input type="number" min="0" max="30" id="mal_med_sekretess_dagar" name="mal_med_sekretess_dagar" value="{{ mal_med }}">
-        <small>En begäran får det här målet så fort den behöver sekretessprövas: en handling i den har en sekretessmarkering eller maskning har påbörjats.</small>
-    </div>
-</form>
-</details>
-
-<details class="installning" id="avgifter">
-<summary><span class="del-ikon">{{ ikon("mynt") }}</span><h3>Avgifter för kopior</h3><span class="kort-om">Pris per sida, gratis sidor, Swish</span></summary>
-<p>Standard för en ny installation är statens och kommunernas avgifter (15–16 §§ avgiftsförordningen), och standardförslaget för beslutet om avgifter för kopior följer alltid den avgift som beslutas för kommuner och statliga myndigheter. Ändra fälten om den fastställda taxan ändras eller om styrelsen har beslutat något annat. Läsa på plats är alltid gratis (29 kap. 16 b § skollagen). Är fälten tomma tas ingen avgift ut, och beslutet och svaret säger det. Annars räknar systemet avgiften när beslutet fattas och skriver den i beslutet och svaret, med Swishnumret.</p>
-{# Genomgången 2026-11-04: beslutet om avgifter säger att beloppen kommer härifrån, och att ändrade belopp kräver ett
-   nytt beslut av styrelsen (styrdokument.avgifter_i_beslutet). #}
-{% if avgift_beslut.lage == "SAKNAS" %}<p class="notis varning" id="avgift-beslut" role="status">Styrelsen har inte fastställt avgifterna än. Gör <a href="/installningar/styrdokument/beslut_avgifter">beslutet om avgifter för kopior</a>: det fylls i med beloppen här.</p>
-{% elif avgift_beslut.lage == "ANDRAD" %}<p class="notis varning" id="avgift-beslut" role="status">Beloppen här är inte de som står i <a href="/installningar/styrdokument/beslut_avgifter">styrelsens beslut om avgifter</a> (gäller sedan {{ avgift_beslut.beslut.datum | dag }}). Gör ett nytt beslut, eller ändra tillbaka beloppen.</p>
-{% elif avgift_beslut.lage == "OK" %}<p class="notis klar" id="avgift-beslut" role="status">Beloppen är de som står i <a href="/installningar/styrdokument/beslut_avgifter">styrelsens beslut om avgifter</a> (gäller sedan {{ avgift_beslut.beslut.datum | dag }}).</p>
-{% endif %}
-<div class="avgift-nu" role="status">
-{% if avgift_sammanfattning %}
-<p><strong>Så räknas avgiften nu:</strong> {{ avgift_sammanfattning }}.{% if avgift_statens %} <span class="badge">Statens avgifter</span>{% endif %}</p>
-<p><strong>Gränsen för gratis kopior:</strong> {% if avgift_fri_sidor and avgift_fri_sidor != "0" %}{{ avgift_fri_sidor }} {{ "sida" if avgift_fri_sidor == "1" else "sidor" }}. Fler sidor än så kostar.{% else %}ingen. Varje sida kostar.{% endif %}</p>
-<p class="avgift-exempel-rubrik"><strong>Vad en beställning kostar:</strong></p>
-<table class="avgift-exempel"><caption class="visually-hidden">Vad en beställning kostar</caption>
-<thead><tr><th scope="col">Sidor</th><th scope="col">Avgift</th></tr></thead>
-<tbody>{% for sidor, text in avgift_exempel %}<tr><td>{{ sidor }}</td><td>{{ text }}</td></tr>{% endfor %}</tbody></table>
-{% else %}
-<p><strong>Ingen avgift tas ut.</strong> Fälten är tomma.</p>
-{% endif %}
-</div>
-{% if not avgift_statens %}
-<form hx-post="/api/installningar/statens-avgifter" hx-disabled-elt="button" class="inline"
-      hx-confirm="Följa statens avgifter? Upp till 9 sidor är gratis, 10 sidor kostar 50 kr och varje sida därutöver 2 kr. Det gäller beslut som fattas från nu.">
-    <button type="submit" class="sekundar">Följ statens avgifter</button>
-    {% call hjalp("statens-avgifter-tips", "Vad är statens avgifter?") %}Statens myndigheter tar ut avgift för kopior enligt 16 § avgiftsförordningen (1992:191): upp till 9 sidor är gratis, 10 sidor kostar 50 kr, och varje sida därutöver 2 kr. Många skolor följer samma avgifter. Styrelsen beslutar vad skolan tar ut.{% endcall %}
-</form>
-{% endif %}
-<form data-autospara hx-post="/api/installningar/uppgifter" hx-disabled-elt="button"
-      hx-trigger="input delay:800ms, change"
-      hx-target="#sparat-avgifter">
-    <span id="sparat-avgifter" class="sparat" role="status" aria-live="polite"></span>
-    <div class="form-row">
-        <label for="avgift_fri_sidor">Gräns: antal sidor utan avgift</label>
-        <input type="text" inputmode="numeric" id="avgift_fri_sidor" name="avgift_fri_sidor" value="{{ avgift_fri_sidor }}" aria-describedby="avgift-fri-tips">
-        <small id="avgift-fri-tips">Upp till och med så många sidor är kopiorna gratis. Statens gräns är 9.</small>
-    </div>
-    <div class="form-row">
-        <label for="avgift_grund_kr">Avgift när gränsen passeras (kronor)</label>
-        <input type="text" inputmode="decimal" id="avgift_grund_kr" name="avgift_grund_kr" value="{{ avgift_grund_kr }}" aria-describedby="avgift-grund-tips">
-        <small id="avgift-grund-tips">Det första beloppet över gränsen. Statens: 50 kr för 10 sidor. Tomt: samma som per sida.</small>
-    </div>
-    <div class="form-row">
-        <label for="avgift_kopia_kr_per_sida">Kronor per sida därutöver</label>
-        <input type="text" inputmode="decimal" id="avgift_kopia_kr_per_sida" name="avgift_kopia_kr_per_sida" value="{{ avgift_kopia_kr_per_sida }}">
-    </div>
-    <div class="form-row">
-        <label for="swish_nummer">Swishnummer för avgifter</label>
-        <input type="text" inputmode="numeric" id="swish_nummer" name="swish_nummer" value="{{ swish_nummer }}" placeholder="123 456 78 90">
-        <small>Står i beslutet och i svaret när en avgift ska betalas.</small>
-    </div>
-    <p><small>Ändrar du avgiften gäller den nya för beslut som fattas därefter. Har ett beslut redan fattats med en högre avgift tar svaret den lägre: personen betalar aldrig mer än det som gäller när svaret skickas.</small></p>
-</form>
-</details>
-
 <details class="installning" id="kammarratt">
 <summary><span class="del-ikon">{{ ikon("vag") }}</span><h3>Kammarrätt för överklaganden</h3><span class="kort-om">Domstolen i besvärshänvisningen</span></summary>
 <form data-autospara hx-post="/api/installningar/uppgifter" hx-disabled-elt="button"
@@ -215,448 +67,11 @@
     </div>
 </form>
 </details>
-
-<details class="installning" id="vem-far-besluta">
-<summary><span class="del-ikon">{{ ikon("person_bock") }}</span><h3>Vem får besluta?</h3><span class="kort-om">Delegationsbeslut om maskning och avslag</span></summary>
-<section id="beslutsratt">
-<p>Alla som arbetar med begäran kan samla handlingar, föreslå maskning och lämna ut handlingar utan sekretess. Ett beslut om maskning eller avslag kan överklagas. Därför får bara de besluta om det som finns med i styrelsens underskrivna delegationsbeslut.</p>
-{% if deleg %}
-<p><span class="badge badge-ok">Gäller</span> Delegationsbeslutet registrerades {{ deleg.registrerad_at | dag }}{% if deleg.galler_fran %} och gäller från {{ deleg.galler_fran }}{% endif %}. <a href="/handlingar/{{ deleg.handling_id }}">Det underskrivna beslutet</a>.</p>
-<p>Får besluta om maskning och avslag nu:{% if not med_ratt %} <strong>ingen</strong>.{% endif %}</p>
-{% if med_ratt %}<ul class="med-ratt">
-{% for p in med_ratt %}<li><span><strong>{{ p.namn }}</strong>, {{ ROLLNAMN.get(p.roll, p.roll) | lower }}</span>
-    {% if aterk and p.id in aterk.ids %}<span class="badge badge-varning">Återkallelse väntar på underskrift</span>
-    {% else %}<form hx-post="/api/delegation/aterkallelse" hx-disabled-elt="button" class="inline"
-          hx-confirm="Göra ett utkast till beslut om att återkalla rätten att besluta för {{ p.namn }}? Hen får besluta tills styrelsens underskrivna beslut är registrerat.">
-        <input type="hidden" name="person_id" value="{{ p.id }}"><button type="submit" class="fara" aria-label="Avregistrera {{ p.namn }}">Avregistrera</button>
-    </form>{% endif %}</li>{% endfor %}
-</ul>{% endif %}
-{% else %}
-<p class="notis" role="status">Inget delegationsbeslut är registrerat. Ingen får besluta om maskning och avslag.</p>
-{% endif %}
-{% for av in avbrutna %}
-<p class="notis" role="status">Utkastet till {{ av.typnamn }} för {{ av.personer | map(attribute="namn") | join(", ") }} (kontrollkod {{ av.kod }}) togs bort eftersom ett nytt beslut registrerades {{ av.ref_text }}. Gör ett nytt om det behövs.</p>
-{% endfor %}
-{% if aterk %}
-<div class="delegation-utkast">
-<h4><span class="badge badge-varning">Väntar på underskrift</span> Beslut om återkallelse</h4>
-<p>Ska förlora rätten att besluta: <strong>{{ aterk.personer | map(attribute="namn") | join(", ") }}</strong>. Kontrollkod: <strong>{{ aterk.kod }}</strong>. De får besluta tills det underskrivna beslutet är registrerat.</p>
-<ol>
-    <li><a href="/api/delegation/aterkallelse/{{ aterk.id }}/pdf">Ladda ner beslutet (PDF)</a>.</li>
-    <li>Styrelsen skriver under, på papper.</li>
-    <li>Skanna beslutet, ladda upp det och klicka <strong>Registrera det underskrivna beslutet</strong>.</li>
-</ol>
-<form hx-post="/api/delegation/aterkallelse/{{ aterk.id }}/underskriven" hx-encoding="multipart/form-data" hx-disabled-elt="button" data-kraver-inmatning>
-    <div class="form-row"><label for="aterk-fil">Det skannade beslutet (PDF, JPG eller PNG)</label>
-        <input type="file" id="aterk-fil" name="file" accept=".pdf,.jpg,.jpeg,.png" required></div>
-    <label><input type="checkbox" name="bekraftar" value="1" required> Styrelsen har skrivit under, och kontrollkoden {{ aterk.kod }} står på beslutet.</label>
-    {# Samma knapprad som för styrdokumenten (genomgången 2026-11-03). #}
-    <div class="knapprad underskrift-knappar"><button type="submit">Registrera det underskrivna beslutet</button>
-        <button type="submit" class="fara" form="aterk-bort" id="aterk-bort-knapp">Ta bort utkastet</button></div>
-</form>
-<form id="aterk-bort" hx-post="/api/delegation/aterkallelse/{{ aterk.id }}/ta-bort" hx-disabled-elt="#aterk-bort-knapp" hx-confirm="Ta bort utkastet?" hidden></form>
-<p><small>När beslutet är registrerat får personerna i det inte längre besluta. Alla andra behåller rätten. Det underskrivna beslutet sparas i diariet i ett eget ärende, och alla användare får en notis. Lägger du till fler personer med Avregistrera ändras kontrollkoden, och beslutet ska laddas ner på nytt.</small></p>
-</div>
-{% endif %}
-{% if utkast %}
-<div class="delegation-utkast">
-<h4><span class="badge badge-varning">Väntar på underskrift</span> Delegationsbeslut</h4>
-<p>Ska få besluta: <strong>{{ utkast.personer | map(attribute="namn") | join(", ") }}</strong>{% if utkast.galler_fran %}, från {{ utkast.galler_fran }}{% endif %}. Kontrollkod: <strong>{{ utkast.kod }}</strong>.</p>
-<ol>
-    <li><a href="/api/delegation/{{ utkast.id }}/pdf">Ladda ner beslutet (PDF)</a>.</li>
-    <li>Styrelsen och personerna i beslutet skriver under, på papper.</li>
-    <li>Skanna beslutet, ladda upp det och klicka <strong>Registrera det underskrivna beslutet</strong>.</li>
-</ol>
-<form hx-post="/api/delegation/{{ utkast.id }}/underskriven" hx-encoding="multipart/form-data" hx-disabled-elt="button" data-kraver-inmatning>
-    <div class="form-row"><label for="deleg-fil">Det skannade beslutet (PDF, JPG eller PNG)</label>
-        <input type="file" id="deleg-fil" name="file" accept=".pdf,.jpg,.jpeg,.png" required></div>
-    <label><input type="checkbox" name="bekraftar" value="1" required> Styrelsen och personerna har skrivit under, och kontrollkoden {{ utkast.kod }} står på beslutet.</label>
-    <div class="knapprad underskrift-knappar"><button type="submit">Registrera det underskrivna beslutet</button>
-        <button type="submit" class="fara" form="deleg-bort" id="deleg-bort-knapp">Ta bort utkastet</button></div>
-</form>
-<form id="deleg-bort" hx-post="/api/delegation/{{ utkast.id }}/ta-bort" hx-disabled-elt="#deleg-bort-knapp" hx-confirm="Ta bort utkastet?" hidden></form>
-<p><small>När beslutet är registrerat får personerna i det besluta. Alla andra förlorar rätten. Det underskrivna beslutet sparas i diariet, och alla användare får en notis.</small></p>
-</div>
-{% endif %}
-<details class="sokande"{% if not deleg and not utkast %} open{% endif %}>
-<summary>{% if utkast %}Gör ett nytt utkast{% else %}Nytt delegationsbeslut{% endif %}</summary>
-<form hx-post="/api/delegation" hx-disabled-elt="button" data-kraver-inmatning>
-    <fieldset>
-        <legend>Vem ska få besluta om maskning och avslag?</legend>
-        <p><small>De som får besluta nu är redan ikryssade. Det nya beslutet ersätter det gamla, så alla som ska få besluta måste vara ikryssade.</small></p>
-        {% for a in anvandare if a.aktiv and a.roll in ("SYSADMIN", "ADMIN", "BESLUTSFATTARE") %}
-        <label><input type="checkbox" name="person_ids" value="{{ a.id }}"{% if a.kan_besluta %} checked{% endif %}> {{ a.namn }}, {{ ROLLNAMN.get(a.roll, a.roll) | lower }}</label>
-        {% endfor %}
-    </fieldset>
-    <div class="form-row"><label for="deleg-datum">Gäller från (frivilligt)</label><input type="date" id="deleg-datum" name="galler_fran"></div>
-    <button type="submit">Gör utkast till beslut</button>
-</form>
-<p><small>Utkastet blir ett PDF-dokument att skriva under. Ingen får ny rätt förrän det underskrivna beslutet är registrerat.</small></p>
-</details>
-<form data-autospara hx-post="/api/installningar/fyra-ogon" hx-disabled-elt="button" hx-trigger="change" hx-target="#sparat-fyra">
-    <span id="sparat-fyra" class="sparat" role="status" aria-live="polite"></span>
-    <label><input type="checkbox" name="pa" value="1"{% if fyra_ogon %} checked{% endif %}> Fyra ögon: den som har lagt till en maskning får inte själv besluta om den</label>
-</form>
-{% if med_ratt | length < 2 %}
-<p class="notis varning" role="status"><strong>Observera:</strong> Just nu får bara {{ med_ratt | length }} person besluta om maskning och avslag. Slår du på fyra ögon måste någon annan med beslutsrätt fatta beslutet om du själv har lagt till en maskning.</p>
-{% endif %}
-</section>
-</details>
-
 </section>
 
-<section class="installning-grupp" aria-labelledby="grupp-diariet">
-<h2 class="grupp-rubrik" id="grupp-diariet">Diariet och handlingarna</h2>
-<p class="grupp-text">Var handlingarna kommer in, hur länge de sparas och vad allmänheten ser.</p>
-{# Vägar in i diariet (flyttad från Skapa 2026-11-14, docs/plan/2026-11-14_skapa.md). Bara vägar som finns visas. #}
-<details class="installning" id="kallor">
-<summary><span class="del-ikon">{{ ikon("inkorg") }}</span><h3>Vägar in i diariet</h3><span class="kort-om">Hur handlingar kommer in av sig själva</span><span class="del-status">{% if kallor | selectattr("status", "equalto", "EJ_INSTALLD") | list %}<span class="badge badge-varning">Något är inte inställt</span>{% else %}<span class="badge badge-ok">Alla aktiva</span>{% endif %}</span></summary>
-<p>Förutom på sidan Skapa kommer handlingar in på de här vägarna.</p>
-<table>
-    <thead><tr><th scope="col">Väg in</th><th scope="col">Vad</th><th scope="col">Läge</th></tr></thead>
-    <tbody>
-    {% for k in kallor %}
-    <tr><td>{{ k.namn }}</td><td>{{ k.beskrivning }}</td>
-        <td><span class="bricka {{ 'ok' if k.status == 'AKTIV' else 'varning' }}">{{ k.status_text }}</span></td></tr>
-    {% endfor %}
-    </tbody>
-</table>
-{# Sidan Lämna in (docs/plan/2026-11-19_lamna_in.md, L11). Samma krav på e-postdomän som anmälan. #}
-<form data-autospara hx-post="/api/installningar/skolregister" hx-trigger="change" hx-target="#sparat-lamna-in" data-kraver-inmatning>
-    <span id="sparat-lamna-in" class="sparat" role="status" aria-live="polite"></span>
-    <div class="form-row">
-        <label for="lamna_in">På <a href="/lamna-in">Personalingång</a> kan personalen lämna in filer till diariet</label>
-        <select id="lamna_in" name="lamna_in">
-            <option value="pa"{% if skolregister.lamna_in != "av" %} selected{% endif %}>Öppen</option>
-            <option value="av"{% if skolregister.lamna_in == "av" %} selected{% endif %}>Stängd</option>
-        </select>
-        <small>Personalen bekräftar sin e-postadress med en länk. Domänen under Anmälningar till huvudman, för anmälan till elevhälsan, gäller också här.</small>
-    </div>
-</form>
-</details>
-{% if user.sysadmin %}
-<details class="installning" id="inlamningsmappar">
-{% set m_fel = inlamningsmappar | selectattr("sokvag", "in", mapp_fel) | list %}
-{% set m_paus = inlamningsmappar | rejectattr("aktiv") | list %}
-{% set m_aktiva = inlamningsmappar | selectattr("aktiv") | rejectattr("sokvag", "in", mapp_fel) | list %}
-<summary><h3>Inlämningsmappar</h3><span class="kort-om">Mappar som diariet hämtar filer från</span><span class="del-status">{% if not inlamningsmappar %}<span class="badge badge-varning">Ingen mapp</span>{% else %}{% if m_fel %}<span class="badge badge-fel">{{ m_fel | length }} med fel</span> {% endif %}{% if m_paus %}<span class="badge badge-varning">{{ m_paus | length }} {{ "pausad" if m_paus | length == 1 else "pausade" }}</span> {% endif %}{% if m_aktiva %}<span class="badge badge-ok">{{ m_aktiva | length }} {{ "aktiv" if m_aktiva | length == 1 else "aktiva" }}</span> {% endif %}<span class="badge badge-info" title="Filer som har lästs in i diariet i dag">I dag: {{ mapp_idag_inlasta }} inlästa</span>{% if mapp_idag_fel %} <span class="badge badge-fel" title="Fel vid inläsningen i dag">I dag: {{ mapp_idag_fel }} fel</span>{% endif %}{% endif %}</span></summary>
-<p>Allt som läggs i en inlämningsmapp registreras i diariet. Skriv vad som läggs i varje mapp: AI-stödet använder beskrivningen när det ordnar handlingarna. Samma fil registreras aldrig två gånger.</p>
-<p><small>Utan tid hämtas mappen inom en minut. Med en tid hämtas den en gång om dagen. Behålls inte filerna flyttas de till undermappen <code>hamtat</code> och tas bort därifrån efter {{ mapp_spara_dagar }} dagar. Datorn som kör hämtningen (diarium-watch) måste kunna läsa och skriva i mappen.</small></p>
-<p><small>I varje mapp lägger diariet filen <code>{{ mapp_skylt_pa }}</code>, eller <code>{{ mapp_skylt_av }}</code> när mappen är pausad eller borttagen. I mappen ovanför ligger <code>{{ mapp_index }}</code> med alla mappar och andra sätt att lämna handlingar. Det hjälper den som inte har ett konto. Filerna hålls uppdaterade och skapas igen om någon tar bort dem.</small></p>
-<div class="mapplista">
-{% for m in inlamningsmappar %}{% set l = mapp_lage.get(m.sokvag) %}{% set fel = l and l.fel %}{% set d = mapp_idag[m.sokvag] %}
-<details class="mappkort{% if not m.aktiv %} pausad{% elif fel %} fel{% endif %}"{% if fel %} open{% endif %}>
-<summary class="mappkort-huvud">
-    <span class="mappkort-ikon">{{ ikon("mapp") }}</span>
-    <span class="mappkort-titel"><code class="mappkort-sokvag" title="{{ m.sokvag }}">{{ m.sokvag }}</code>
-        <span class="mappkort-kort">{{ m.beskrivning }} · {% if m.tid %}kl. {{ m.tid | replace(":", ".") }}{% else %}hela tiden{% endif %} · i dag {{ d.inlasta }} {{ "inläst" if d.inlasta == 1 else "inlästa" }}{% if d.fel %}, <strong class="text-fel">{{ d.fel | length }} fel</strong>{% endif %}</span></span>
-    {% if fel %}<span class="badge badge-fel">Fel</span>{% elif not m.aktiv %}<span class="badge badge-varning">Pausad</span>{% else %}<span class="badge badge-ok">Aktiv</span>{% endif %}
-</summary>
-<form class="mappkort-form" data-autospara hx-post="/api/installningar/inlamningsmappar/andra" hx-trigger="change" hx-target="find .sparat">
-    <input type="hidden" name="sokvag" value="{{ m.sokvag }}">
-    <p class="mappkort-lage">{% if fel %}{{ l.fel }}{% elif l and l.at %}<span class="prick prick-{{ 'ok' if m.aktiv else 'varning' }}" aria-hidden="true"></span>Senast kontrollerad {{ l.at | datum }} · <strong>{{ l.antal or 0 }} {{ "ny fil" if l.antal == 1 else "nya filer" }}</strong>{% if l.senast_nya_at and not l.antal %} · senast något hämtades {{ l.senast_nya_at | datum }} ({{ l.senast_nya_antal }}){% endif %}{% else %}<span class="prick" aria-hidden="true"></span>Inte kontrollerad än{% if m.aktiv %}, det sker {% if m.tid %}kl. {{ m.tid | replace(":", ".") }}{% else %}inom en minut{% endif %}{% endif %}.{% endif %}</p>
-    {% if d.fel or d.notiser %}<ul class="mappkort-hand">
-        {% for h in d.fel %}<li class="fel"><time>{{ h.at | datum }}</time> {{ h.text }}</li>{% endfor %}
-        {% for h in d.notiser %}<li><time>{{ h.at | datum }}</time> {{ h.text }}</li>{% endfor %}
-    </ul>{% endif %}
-    <label class="reglage-rad"><span class="reglage"><input type="checkbox" role="switch" name="aktiv" value="1"{% if m.aktiv %} checked{% endif %}><span class="reglage-spar" aria-hidden="true"></span></span> Hämta filer ur mappen</label>
-    <div class="mappkort-falt">
-        <div class="form-row mappkort-beskr"><label for="mb-{{ loop.index }}">Vad läggs i mappen?</label>
-            <input type="text" id="mb-{{ loop.index }}" name="beskrivning" value="{{ m.beskrivning }}" maxlength="300" required></div>
-        <div class="form-row mappkort-tid"><label for="mt-{{ loop.index }}">Hämta kl.</label>
-            <span class="tid-falt"><input type="text" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" placeholder="tt:mm" autocomplete="off" id="mt-{{ loop.index }}" name="tid" value="{{ m.tid }}"><button type="button" class="sekundar tid-knapp" data-tidvaljare="mt-{{ loop.index }}" aria-label="Välj klockslag">{{ ikon("klocka") }}</button></span><small>Tomt: hela tiden</small></div>
-    </div>
-    <div class="mappkort-fot">
-        <label class="kryss"><input type="checkbox" name="behall" value="1"{% if m.behall %} checked{% endif %}> Behåll filerna i mappen efter hämtningen</label>
-        <span class="sparat" role="status" aria-live="polite"></span>
-        <button type="button" class="fara liten" hx-post="/api/installningar/inlamningsmappar/ta-bort" hx-vals='{{ {"sokvag": m.sokvag} | tojson }}' hx-disabled-elt="this" hx-target="this" hx-swap="none"
-            hx-confirm="Ta bort {{ m.sokvag }} ur listan? Det som läggs där hämtas inte längre. Filerna i mappen finns kvar.">{{ ikon("papperskorg") }} Ta bort</button>
-    </div>
-</form>
-</details>
-{% else %}<p class="mapplista-tom"><em>Ingen inlämningsmapp än.</em></p>{% endfor %}
-</div>
-<form hx-post="/api/installningar/inlamningsmappar" hx-disabled-elt="find button[type=submit]" class="mappkort ny-mapp" data-kraver-inmatning>
-    <h4>Lägg till en mapp</h4>
-    <div class="form-row"><label for="mapp-sokvag">Mapp</label>
-        <span class="falt-med-knapp"><input type="text" id="mapp-sokvag" name="sokvag" required autocomplete="off" spellcheck="false" placeholder="/srv/diarium/inlamning">
-        <button type="button" class="sekundar" data-valj-mapp="mapp-sokvag">{{ ikon("mapp") }} Välj mapp …</button></span></div>
-    <div class="mappkort-falt">
-        <div class="form-row mappkort-beskr"><label for="mapp-beskrivning">Vad läggs i mappen?</label>
-            <input type="text" id="mapp-beskrivning" name="beskrivning" required maxlength="300" placeholder="Till exempel skannade brev, eller tjänsteanteckningar som personalen skriver"></div>
-        <div class="form-row mappkort-tid"><label for="mapp-tid">Hämta kl.</label>
-            <span class="tid-falt"><input type="text" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" placeholder="tt:mm" autocomplete="off" id="mapp-tid" name="tid"><button type="button" class="sekundar tid-knapp" data-tidvaljare="mapp-tid" aria-label="Välj klockslag">{{ ikon("klocka") }}</button></span><small>Tomt: hela tiden</small></div>
-    </div>
-    <div class="mappkort-fot">
-        <label class="kryss"><input type="checkbox" name="behall" value="1"> Behåll filerna i mappen efter hämtningen</label>
-        <button type="submit">Lägg till mappen</button>
-    </div>
-</form>
-<div id="tidvaljare" class="tidvaljare" popover aria-label="Välj klockslag">
-    <p class="tv-rubrik">Timme</p><div class="tv-rutnat tv-timmar"></div>
-    <p class="tv-rubrik">Minut</p><div class="tv-rutnat tv-minuter"></div>
-    <div class="tv-fot"><button type="button" class="sekundar liten tv-tom">Hela tiden</button><button type="button" class="liten tv-klar">Klar</button></div>
-</div>
-</details>
-{% endif %}
-
-<details class="installning" id="styrdokument">
-<summary><span class="del-ikon">{{ ikon("dokument") }}</span><h3>Styrdokument</h3><span class="kort-om">Planer, rutiner och beslut som styrelsen skriver under</span><span class="del-status">{% if sd_lage.SAKNAS %}<span class="badge badge-fel">{{ sd_lage.SAKNAS }} saknas</span> {% endif %}{% if sd_lage.UNDERSKRIFT %}<span class="badge badge-varning">{{ sd_lage.UNDERSKRIFT }} väntar på underskrift</span> {% endif %}{% if not sd_lage.SAKNAS and not sd_lage.UNDERSKRIFT %}<span class="badge badge-ok">Alla gäller</span> {% endif %}{% if sd_framtid_saknas %}<small>+ {{ sd_framtid_saknas }} från 2029</small>{% endif %}</span></summary>
-<section>
-<p>Översikten visar vad som är underskrivet och gäller, vad som väntar på styrelsens underskrift och vad som saknas. Varje dokument har en mall. Styrelsen skriver under på papper eller digitalt, och du laddar upp det underskrivna dokumentet.</p>
-<p>Alla dokument som gäller visas för alla, utan inloggning, på <a href="/styrdokument">den öppna sidan Styrdokument</a>.</p>
-<p class="knapprad"><a class="knapp" href="/installningar/styrdokument">Öppna styrdokumenten</a> <a href="/kalendarium">Kalendarium: när dokumenten och avtalen ska ses över</a></p>
-{% if user.sysadmin %}
-{# Mappen på filservern väljs när systemet installeras; det finns ingen standard (användaren 2026-11-03). #}
-<form data-autospara hx-post="/api/installningar/styrdokument-mapp" hx-trigger="change" hx-target="#sparat-sd-mapp" class="sd-mapp">
-<div class="form-row">
-<label for="sd-mapp">Kopior på filservern</label>
-<span class="falt-med-knapp"><input type="text" id="sd-mapp" name="sokvag" value="{{ sd_mapp }}" autocomplete="off" spellcheck="false" placeholder="Ingen mapp: inga kopior">
-<button type="button" class="sekundar" data-valj-mapp="sd-mapp">{{ ikon("mapp") }} Välj mapp …</button></span>
-<small>Diariet sparar en kopia av varje dokument som visas på den öppna sidan, med titeln och datumet i filnamnet. En äldre version flyttas till undermappen Tidigare. Lämna tomt om ni inte vill ha kopior.</small>
-<span id="sparat-sd-mapp" class="sparat" role="status" aria-live="polite"></span>
-{% if sd_mapp_fel %}<p class="notis varning" role="status">{{ sd_mapp_fel }}</p>{% endif %}
-</div>
-</form>
-{% endif %}
-</section>
-</details>
-
-<details class="installning">
-<summary><span class="del-ikon">{{ ikon("tabell") }}</span><h3>Informationshanteringsplan</h3><span class="kort-om">Vilka handlingar och hur länge de bevaras</span><span class="del-status">{% if ihp_gallande %}<span class="badge badge-ok">Fastställd av styrelsen {{ (ihp_gallande.fastslagen_at | datum).split(" ")[0] }}</span>{% else %}<span class="badge badge-varning">Inte fastställd</span>{% endif %}</span></summary>
-<section id="ihp">
-<p>Planen beskriver vilka handlingar skolan har, hur de hanteras och hur länge de bevaras. Styrelsen fastställer den, och den gällande planen styr bevarandetiderna i diariet. Det finns en mall för en ny skola. Har ni redan en plan, behåller ni den och anger bara bevarandetiderna. AI-stödet kan föreslå ändringar och granskar planen mot lagarna innan den går till styrelsen.</p>
-<p><a class="knapp" href="/installningar/ihp">Öppna informationshanteringsplanen</a> <a href="/gallring">Gallring: handlingar vars bevarandetid har gått ut</a></p>
-</section>
-</details>
-
-<details class="installning" id="oppet-diarium">
-<summary><span class="del-ikon">{{ ikon("glob") }}</span><h3>Öppet diarium</h3><span class="kort-om">Den öppna sidan för allmänheten</span></summary>
-<p>Det öppna diariet är en sida på webben där vem som helst kan söka och bläddra bland skolans allmänna handlingar, utan att logga in: {% if portal == "pa" %}<a href="/oppet">/oppet</a>{% else %}<code>/oppet</code> (när det är påslaget){% endif %}. Där visas bara det som är säkert:</p>
-<ul>
-    <li>Handlingar som en människa har granskat och godkänt, som är allmänna och vars sekretess är prövad.</li>
-    <li>En handling med sekretessmarkering visas bara i den maskerade versionen ur ett beslut om en begäran. Finns ingen sådan visas den inte.</li>
-    <li>Avsändare och mottagare visas aldrig.</li>
-</ul>
-<p class="notis varning"><strong>Tänk på personuppgifterna.</strong> Att en handling är allmän betyder inte att den måste läggas ut på webben. Handlingar med namn på elever, vårdnadshavare eller personal kan bli sökbara för alla. Stäm av med dataskyddsombudet innan du slår på det öppna diariet.</p>
-<form data-autospara hx-post="/api/installningar/uppgifter" hx-trigger="change" hx-target="#sparat-portal">
-    <span id="sparat-portal" class="sparat" role="status" aria-live="polite"></span>
-    <fieldset><legend>Det öppna diariet</legend>
-        <label><input type="radio" name="portal" value="av"{% if portal != "pa" %} checked{% endif %}> Av</label>
-        <label><input type="radio" name="portal" value="pa"{% if portal == "pa" %} checked{% endif %}> På</label>
-    </fieldset>
-</form>
-</details>
-
-<details class="installning">
-<summary><span class="del-ikon">{{ ikon("lagbok") }}</span><h3>Lagwikin</h3><span class="kort-om">Uppdateringar av lagtexterna</span><span class="del-status">{% if lagwiki_forslag %}<span class="badge badge-varning">{{ lagwiki_forslag }} {{ "sida" if lagwiki_forslag == 1 else "sidor" }} att uppdatera</span>{% elif lagwiki_senast %}<span class="badge badge-ok">Kontrollerad {{ (lagwiki_senast | datum).split(" ")[0] }}</span>{% else %}<span class="badge">Inte kontrollerad än</span>{% endif %}</span></summary>
-<section id="lagwiki">
-<p>Diariet jämför lagwikin med lagtexten hos riksdagen.se och EU:s publikationsbyrå, en eller två gånger per år. Ändras en paragraf som en sida bygger på, skriver AI-stödet ett utkast, och du godkänner det.</p>
-<p><a class="knapp" href="/installningar/lagwiki">Öppna lagwikins uppdateringar</a></p>
-</section>
-</details>
-
-</section>
-
-<section class="installning-grupp" aria-labelledby="grupp-ai">
-<h2 class="grupp-rubrik" id="grupp-ai">AI-stödet</h2>
-<p class="grupp-text">När AI-stödet arbetar och hur ofta det har rätt.</p>
-<details class="installning" id="auto-godkann">
-<summary><span class="del-ikon">{{ ikon("bock") }}</span><h3>Godkänna automatiskt</h3><span class="kort-om">Om AI-stödets förslag behöver godkännas av en människa</span><span class="del-status">{% if auto_godkann == "pa" %}<span class="badge badge-varning">På</span>{% else %}<span class="badge">Av</span>{% endif %}</span></summary>
-<p>Som standard granskar och godkänner registratorn varje ny handling under Att granska på Idag. Slår du på det här godkänns AI-stödets förslag direkt, för allt som kommer in eller skapas.</p>
-<p>En människa kontrollerar ändå allt innan det lämnas ut. Vid en begäran prövar en beslutsfattare varje handling och sekretessen. En automatiskt godkänd handling syns inte i det öppna diariet förrän registratorn har granskat och godkänt den. Hittar AI-stödet sekretess i en godkänd handling sparas markeringen direkt, och den prövas vid en begäran.</p>
-<form data-autospara hx-post="/api/installningar/uppgifter" hx-trigger="change" hx-target="#sparat-auto-godkann">
-    <span id="sparat-auto-godkann" class="sparat" role="status" aria-live="polite"></span>
-    <fieldset><legend>Godkänn AI-stödets förslag automatiskt</legend>
-        <label><input type="radio" name="auto_godkann" value="av"{% if auto_godkann != "pa" %} checked{% endif %}> Av: en människa godkänner varje handling</label>
-        <label><input type="radio" name="auto_godkann" value="pa"{% if auto_godkann == "pa" %} checked{% endif %}> På: förslagen godkänns direkt</label>
-    </fieldset>
-</form>
-</details>
-
-<details class="installning" id="ai-arbetstid">
-<summary><span class="del-ikon">{{ ikon("maane") }}</span><h3>AI-stödets arbetstid</h3><span class="kort-om">När AI-stödet får arbeta</span></summary>
-<form data-autospara hx-post="/api/installningar/uppgifter" hx-disabled-elt="button"
-      hx-trigger="input delay:800ms, change"
-      hx-target="#sparat-ai-arbetstid">
-    <span id="sparat-ai-arbetstid" class="sparat" role="status" aria-live="polite"></span>
-    <fieldset class="form-row">
-        <legend>När prövar AI-stödet sekretessen i nya handlingar?</legend>
-        <label><input type="radio" name="sekretess_tid" value="direkt"{% if sekretess_tid != "arbetstid" %} checked{% endif %}> Direkt, samtidigt som AI-stödet fyller i beskrivning och avsändare</label>
-        <label><input type="radio" name="sekretess_tid" value="arbetstid"{% if sekretess_tid == "arbetstid" %} checked{% endif %}> Bara under arbetstiden nedan, till exempel natten</label>
-    </fieldset>
-    <p>Arbetstiden gäller när du har valt det andra alternativet. Välj då en tid då få använder systemet. Registrering, begäranden och chatten fungerar alltid. Samma tid i båda fälten betyder dygnet runt.</p>
-    <div class="form-row">
-        <label for="ai_arbetstid_fran">Från</label>
-        <input type="time" id="ai_arbetstid_fran" name="ai_arbetstid_fran" value="{{ ai_arbetstid_fran }}" required>
-    </div>
-    <div class="form-row">
-        <label for="ai_arbetstid_till">Till</label>
-        <input type="time" id="ai_arbetstid_till" name="ai_arbetstid_till" value="{{ ai_arbetstid_till }}" required>
-    </div>
-</form>
-</details>
-
-<details class="installning" id="ai-traffsakerhet">
-<summary><span class="del-ikon">{{ ikon("stapel") }}</span><h3>AI-stödets träffsäkerhet</h3><span class="kort-om">Hur ofta AI-förslagen stämde</span></summary>
-<section>
-<p>Varje förslag från AI-stödet får en färg: grön, gul eller röd. Här ser du hur ofta förslagen godkändes utan att någon
-ändrade något, för varje färg. Godkänns nästan alla gröna förslag utan ändring under en längre tid, kan ni granska de
-gröna snabbare. Gula och röda ska alltid granskas noga.</p>
-<table>
-<thead><tr><th scope="col">Färg</th><th scope="col">Granskade</th><th scope="col">Godkända utan ändring</th><th scope="col">Oftast ändrat</th></tr></thead>
-<tbody>
-{% for niva in ("GRON", "GUL", "ROD") %}{% set s = traffsakerhet[niva] %}
-<tr><td><span class="sakerhet sakerhet-{{ niva }}">{{ sakerhet_text[niva] }}</span></td>
-    <td>{{ s.granskade }}</td>
-    <td>{% if s.andel is not none %}{{ s.utan_andring }} ({{ s.andel }} %){% else %}–{% endif %}</td>
-    <td>{% for f, n in s.falt | dictsort(by="value", reverse=true) %}{% if loop.index <= 3 %}{{ falt_namn.get(f, f) }} ({{ n }}){% if not loop.last and loop.index < 3 %}, {% endif %}{% endif %}{% else %}–{% endfor %}</td></tr>
-{% endfor %}
-</tbody>
-</table>
-<p><small>Siffrorna gäller handlingar som har granskats och godkänts. En handling räknas som ändrad om någon ändrade en uppgift efter AI-stödets förslag och innan den godkändes.</small></p>
-</section>
-</details>
-
-{% if user.sysadmin %}
-{# AI-assistentens namn (E6, docs/plan/2026-11-19_en_sida_samtal_notiser.md). #}
-<details class="installning" id="ai-namn">
-<summary><span class="del-ikon">{{ ikon("penna") }}</span><h3>AI-assistentens namn</h3><span class="kort-om">{{ ai_visning }}</span></summary>
-<p>Namnet står i mejlen som AI-assistenten skickar, i samtalen med personalen och på knappen Fråga AI. Att det är en AI
-    står alltid efter namnet, till exempel "Alba (AI)". Utan namn heter den AI-assistenten.</p>
-<form data-autospara hx-post="/api/installningar/ai-namn" hx-trigger="change" hx-target="#sparat-ai-namn">
-    <span id="sparat-ai-namn" class="sparat" role="status" aria-live="polite"></span>
-    <div class="form-row">
-        <label for="ai_namn">Namn</label>
-        <input type="text" id="ai_namn" name="ai_namn" maxlength="30" autocomplete="off" value="{{ ai_namn }}" placeholder="Till exempel Alba"
-            aria-describedby="ai-namn-hjalp">
-        <small class="hjalp" id="ai-namn-hjalp">Namnet sparas när du lämnar rutan.</small>
-    </div>
-</form>
-</details>
-{% endif %}
-
-</section>
-
-{% if user.roll in ("ADMIN", "SYSADMIN") %}
-<section class="installning-grupp" aria-labelledby="grupp-elevhalsa">
-<h2 class="grupp-rubrik" id="grupp-elevhalsa">Elevhälsan</h2>
-<p class="grupp-text">Anmälningar till huvudman, och skolregistret: elever, personal och mentorer från Google Workspace.</p>
-{# Användaren 2026-10-24 kväll: huvudmannens adress ska gå att lägga in under inställningarna för systemadmin. Förut
-   stod den i skolregistrets formulär. #}
-<details class="installning" id="huvudman-anmalan">
-<summary><span class="del-ikon">{{ ikon("skicka") }}</span><h3>Anmälningar till huvudman</h3><span class="kort-om">Vart rektorns anmälningar och larmen går</span></summary>
-<p>Rektorn anmäler kränkningar och frånvaroutredningar till huvudman, och elevhälsan eller rektorn kan larma om ett
-allvarligt elevärende. Huvudman får ett mejl med bara en länk, inga namn. För att läsa behöver huvudman ett konto
-med rollen <strong>Huvudman</strong> (under Konton och system). Med det kontot ser hen bara anmälningarna och larmen:
-vad det gäller, när, och hur långt skolan har kommit.</p>
-<form data-autospara hx-post="/api/installningar/skolregister" hx-trigger="change" hx-target="#sparat-huvudman-anmalan" data-kraver-inmatning>
-    <span id="sparat-huvudman-anmalan" class="sparat" role="status" aria-live="polite"></span>
-    <div class="form-row">
-        <label for="eht_huvudman_epost">Huvudmans e-postadress</label>
-        <input type="email" id="eht_huvudman_epost" name="eht_huvudman_epost" value="{{ skolregister.eht_huvudman_epost }}" placeholder="huvudman@kommunen.se">
-        <small>Mejlen om anmälningar och larm går hit, och till huvudmans konton som har en e-postadress.</small>
-    </div>
-</form>
-{# Anmälan på webben bara från skolans e-postdomän (användaren 2026-11-01). Anmälaren verifierar adressen med en länk. #}
-<form data-autospara hx-post="/api/installningar/skolregister" hx-trigger="change" hx-target="#sparat-anmal-doman" data-kraver-inmatning>
-    <span id="sparat-anmal-doman" class="sparat" role="status" aria-live="polite"></span>
-    <div class="form-row">
-        <label for="eht_anmal_doman">Anmälan till elevhälsan: bara e-postadresser på domänen</label>
-        <input type="text" id="eht_anmal_doman" name="eht_anmal_doman" value="{{ skolregister.eht_anmal_doman }}" placeholder="skolan.se" autocomplete="off">
-        <small>Gäller Personalingång. Personalen skriver sin e-postadress på jobbet och öppnar sidan med en länk i ett mejl. Elevernas adresser (med elev@) får aldrig en länk. Tomt: alla andra adresser godtas.</small>
-    </div>
-</form>
-<p id="huvudman-konton">{% set hk = anvandare | selectattr("roll", "equalto", "HUVUDMAN") | selectattr("aktiv") | list %}{% if hk %}Huvudmans konton: {{ hk | map(attribute="namn") | join(", ") }}.{% else %}Huvudman har inget konto än.{% endif %}</p>
-</details>
-<details class="installning" id="skolregister">
-<summary><span class="del-ikon">{{ ikon("personer") }}</span><h3>Skolregister</h3><span class="kort-om">Elever, personal och mentorer från Google</span></summary>
-<p>Skolregistret är en kopia av skolans Google Workspace: eleverna med sin klass, personalen och vem som är
-mentor till vem. Det hämtas med ett tjänstekonto och skrivs aldrig tillbaka till Google.</p>
-{% if skolregister_senast %}
-<p role="status"><strong>Senaste hämtning:</strong> {{ skolregister_senast.elever }} elever,
-{{ skolregister_senast.personal }} i personalen och {{ skolregister_senast.mentorspar }} mentorskopplingar
-{% if skolregister_senast.at %}({{ skolregister_senast.at | datum }}){% endif %}.</p>
-{% else %}
-<p role="status">Skolregistret har inte hämtats ännu.</p>
-{% endif %}
-<p><small><strong>Så gör du:</strong> I Google Admin skapar du ett tjänstekonto och ger det domänomfattande delegering
-med de skrivskyddade behörigheterna <code>admin.directory.user.readonly</code>,
-<code>admin.directory.group.readonly</code> och <code>admin.directory.group.member.readonly</code>.
-Ange en administratörs e-postadress som kontot agerar som, och klistra in den JSON-nyckel som Google gav dig.
-Tjänstekontot läser bara: det kan inte ändra något i Google.</small></p>
-<form data-autospara hx-post="/api/installningar/skolregister" hx-trigger="change" hx-target="#sparat-skolregister" data-kraver-inmatning>
-    <span id="sparat-skolregister" class="sparat" role="status" aria-live="polite"></span>
-    <div class="form-row">
-        <label for="google_admin">Administratörens e-postadress i Google</label>
-        <input type="email" id="google_admin" name="google_admin" value="{{ skolregister.google_admin }}" placeholder="namn@skolan.se">
-        <small>Tjänstekontot agerar som den här administratören när det läser.</small>
-    </div>
-    <div class="form-row">
-        <label for="google_elev_ou">Organisationenheten för elever</label>
-        <input type="text" id="google_elev_ou" name="google_elev_ou" value="{{ skolregister.google_elev_ou }}" placeholder="/Elever">
-        <small>Elevernas enhet i Google. Klassen är den innersta enheten under den: /Elever/7A blir 7A.</small>
-    </div>
-    <div class="form-row">
-        <label for="google_personal_ou">Organisationenheten för personal</label>
-        <input type="text" id="google_personal_ou" name="google_personal_ou" value="{{ skolregister.google_personal_ou }}" placeholder="/Personal">
-        <small>Var personalen ligger i Google.</small>
-    </div>
-    <div class="form-row">
-        <label for="google_mentor_prefix">Grupper som betyder mentor</label>
-        <input type="text" id="google_mentor_prefix" name="google_mentor_prefix" value="{{ skolregister.google_mentor_prefix }}" placeholder="mentor">
-        <small>Mentorerna är personalen i de Google-grupper vars adress eller namn börjar med det här (standard: mentor).</small>
-    </div>
-    <div class="form-row">
-        <label for="google_nyckel">Tjänstekontots nyckel (JSON)</label>
-        <textarea id="google_nyckel" name="google_nyckel" rows="4" spellcheck="false"
-                  placeholder="{{ 'En nyckel är sparad – klistra in en ny för att byta ut den' if skolregister_nyckel_sparat else 'Klistra in JSON-nyckeln från Google' }}"></textarea>
-        <small>{% if skolregister_nyckel_sparat %}En nyckel är sparad. Den visas aldrig igen. Klistra in en ny nyckel för att byta ut den, eller kryssa i rutan nedan för att ta bort den.{% else %}Lämna rutan tom om du inte vill byta nyckel.{% endif %}</small>
-    </div>
-    {% if skolregister_nyckel_sparat %}
-    <div class="form-row">
-        <label><input type="checkbox" name="google_nyckel_ta_bort" value="1"> Ta bort den sparade nyckeln</label>
-    </div>
-    {% endif %}
-    <p><small>Allt sparas direkt när du ändrar ett fält. Nyckeln sparas i diariet och visas aldrig igen. Den skrivs inte i loggen, bara att den ändrades.</small></p>
-</form>
-<h4>Hämta nu</h4>
-<p><small>Hämtningen tar oftast några sekunder. Uppgifterna skrivs aldrig tillbaka till Google.</small></p>
-<form hx-post="/api/installningar/skolregister/hamta" hx-target="#skolregister-hamta" hx-disabled-elt="button">
-    <button type="submit">Hämta skolregistret nu</button>
-    <p class="notis ai-arbetar skickar" role="status"><span class="snurra" aria-hidden="true"></span>
-    <span>Hämtar …</span></p>
-    <div id="skolregister-hamta" aria-live="polite"></div>
-</form>
-<h4>Vårdnadshavare från InfoMentor</h4>
-<p>Vårdnadshavarna finns inte i Google. Exportera klasslistan med vårdnadshavare i InfoMentor som Excel
-eller CSV och ladda upp den här. Vårdnadshavare kan också läggas till för hand på Elevkortet; de
-ligger kvar när en fil importeras.</p>
-{% if infomentor_senast %}
-<p role="status"><strong>Senaste import:</strong> {{ infomentor_senast.vardnadshavare }} vårdnadshavare,
-{{ infomentor_senast.kopplingar }} kopplingar till {{ infomentor_senast.elever }} elever
-{% if infomentor_senast.at %}({{ infomentor_senast.at | datum }}){% endif %}.</p>
-{% else %}
-<p role="status">Ingen fil med vårdnadshavare har importerats ännu.</p>
-{% endif %}
-<form hx-post="/api/installningar/infomentor" hx-encoding="multipart/form-data" hx-target="#infomentor-status" hx-disabled-elt="button" data-kraver-inmatning>
-    <div class="form-row">
-        <label for="infomentor-fil">Filen med vårdnadshavare (CSV eller Excel)</label>
-        <input type="file" id="infomentor-fil" name="fil" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
-        <small>Eleverna matchas mot skolregistret: först e-posten, annars namnet och klassen. Rader som
-        inte passar någon elev hoppas över och skrivs ut i kvittot.</small>
-    </div>
-    <button type="submit">Importera</button>
-    <span id="infomentor-status" class="sparat" role="status" aria-live="polite"></span>
-</form>
-</details>
-</section>
-{% endif %}
-
-{% if user.roll in ("ADMIN", "SYSADMIN") or user.sysadmin %}
-<section class="installning-grupp" aria-labelledby="grupp-system">
-<h2 class="grupp-rubrik" id="grupp-system">Konton och system</h2>
-<p class="grupp-text">Vem som kan logga in, e-post och säkerhetskopior.</p>
+<section class="installning-grupp" aria-labelledby="grupp-anvandare">
+<h2 class="grupp-rubrik" id="grupp-anvandare">2. Användare och beslutsrätt</h2>
+<p class="grupp-text">Vilka som kan logga in och vilka som får besluta om maskning och avslag.</p>
 {% if user.sysadmin %}
 <details class="installning" id="anvandare-sektion">
 <summary><span class="del-ikon">{{ ikon("person") }}</span><h3>Användare</h3><span class="kort-om">Konton, roller, ta bort och återställa</span></summary>
@@ -745,6 +160,133 @@ ett underskrivet delegationsbeslut (Vem får besluta, nedan).</p>
 </section>
 </details>
 {% endif %}
+
+<details class="installning" id="vem-far-besluta">
+<summary><span class="del-ikon">{{ ikon("person_bock") }}</span><h3>Vem får besluta?</h3><span class="kort-om">Delegationsbeslut om maskning och avslag</span></summary>
+<section id="beslutsratt">
+<p>Alla som arbetar med begäran kan samla handlingar, föreslå maskning och lämna ut handlingar utan sekretess. Ett beslut om maskning eller avslag kan överklagas. Därför får bara de besluta om det som finns med i styrelsens underskrivna delegationsbeslut.</p>
+{% if deleg %}
+<p><span class="badge badge-ok">Gäller</span> Delegationsbeslutet registrerades {{ deleg.registrerad_at | dag }}{% if deleg.galler_fran %} och gäller från {{ deleg.galler_fran }}{% endif %}. <a href="/handlingar/{{ deleg.handling_id }}">Det underskrivna beslutet</a>.</p>
+<p>Får besluta om maskning och avslag nu:{% if not med_ratt %} <strong>ingen</strong>.{% endif %}</p>
+{% if med_ratt %}<ul class="med-ratt">
+{% for p in med_ratt %}<li><span><strong>{{ p.namn }}</strong>, {{ ROLLNAMN.get(p.roll, p.roll) | lower }}</span>
+    {% if aterk and p.id in aterk.ids %}<span class="badge badge-varning">Återkallelse väntar på underskrift</span>
+    {% else %}<form hx-post="/api/delegation/aterkallelse" hx-disabled-elt="button" class="inline"
+          hx-confirm="Göra ett utkast till beslut om att återkalla rätten att besluta för {{ p.namn }}? Hen får besluta tills styrelsens underskrivna beslut är registrerat.">
+        <input type="hidden" name="person_id" value="{{ p.id }}"><button type="submit" class="fara" aria-label="Avregistrera {{ p.namn }}">Avregistrera</button>
+    </form>{% endif %}</li>{% endfor %}
+</ul>{% endif %}
+{% else %}
+<p class="notis" role="status">Inget delegationsbeslut är registrerat. Ingen får besluta om maskning och avslag.</p>
+{% endif %}
+{% for av in avbrutna %}
+<p class="notis" role="status">Utkastet till {{ av.typnamn }} för {{ av.personer | map(attribute="namn") | join(", ") }} (kontrollkod {{ av.kod }}) togs bort eftersom ett nytt beslut registrerades {{ av.ref_text }}. Gör ett nytt om det behövs.</p>
+{% endfor %}
+{% if aterk %}
+<div class="delegation-utkast">
+<h4><span class="badge badge-varning">Väntar på underskrift</span> Beslut om återkallelse</h4>
+<p>Ska förlora rätten att besluta: <strong>{{ aterk.personer | map(attribute="namn") | join(", ") }}</strong>. Kontrollkod: <strong>{{ aterk.kod }}</strong>. De får besluta tills det underskrivna beslutet är registrerat.</p>
+<ol>
+    <li><a href="/api/delegation/aterkallelse/{{ aterk.id }}/pdf">Ladda ner beslutet (PDF)</a>.</li>
+    <li>Styrelsen skriver under, på papper.</li>
+    <li>Skanna beslutet, ladda upp det och klicka <strong>Registrera det underskrivna beslutet</strong>.</li>
+</ol>
+<form hx-post="/api/delegation/aterkallelse/{{ aterk.id }}/underskriven" hx-encoding="multipart/form-data" hx-disabled-elt="button" data-kraver-inmatning>
+    <div class="form-row"><label for="aterk-fil">Det skannade beslutet (PDF, JPG eller PNG)</label>
+        <input type="file" id="aterk-fil" name="file" accept=".pdf,.jpg,.jpeg,.png" required></div>
+    <label><input type="checkbox" name="bekraftar" value="1" required> Styrelsen har skrivit under, och kontrollkoden {{ aterk.kod }} står på beslutet.</label>
+    {# Samma knapprad som för styrdokumenten (genomgången 2026-11-03). #}
+    <div class="knapprad underskrift-knappar"><button type="submit">Registrera det underskrivna beslutet</button>
+        <button type="submit" class="fara" form="aterk-bort" id="aterk-bort-knapp">Ta bort utkastet</button></div>
+</form>
+<form id="aterk-bort" hx-post="/api/delegation/aterkallelse/{{ aterk.id }}/ta-bort" hx-disabled-elt="#aterk-bort-knapp" hx-confirm="Ta bort utkastet?" hidden></form>
+<p><small>När beslutet är registrerat får personerna i det inte längre besluta. Alla andra behåller rätten. Det underskrivna beslutet sparas i diariet i ett eget ärende, och alla användare får en notis. Lägger du till fler personer med Avregistrera ändras kontrollkoden, och beslutet ska laddas ner på nytt.</small></p>
+</div>
+{% endif %}
+{% if utkast %}
+<div class="delegation-utkast">
+<h4><span class="badge badge-varning">Väntar på underskrift</span> Delegationsbeslut</h4>
+<p>Ska få besluta: <strong>{{ utkast.personer | map(attribute="namn") | join(", ") }}</strong>{% if utkast.galler_fran %}, från {{ utkast.galler_fran }}{% endif %}. Kontrollkod: <strong>{{ utkast.kod }}</strong>.</p>
+<ol>
+    <li><a href="/api/delegation/{{ utkast.id }}/pdf">Ladda ner beslutet (PDF)</a>.</li>
+    <li>Styrelsen och personerna i beslutet skriver under, på papper.</li>
+    <li>Skanna beslutet, ladda upp det och klicka <strong>Registrera det underskrivna beslutet</strong>.</li>
+</ol>
+<form hx-post="/api/delegation/{{ utkast.id }}/underskriven" hx-encoding="multipart/form-data" hx-disabled-elt="button" data-kraver-inmatning>
+    <div class="form-row"><label for="deleg-fil">Det skannade beslutet (PDF, JPG eller PNG)</label>
+        <input type="file" id="deleg-fil" name="file" accept=".pdf,.jpg,.jpeg,.png" required></div>
+    <label><input type="checkbox" name="bekraftar" value="1" required> Styrelsen och personerna har skrivit under, och kontrollkoden {{ utkast.kod }} står på beslutet.</label>
+    <div class="knapprad underskrift-knappar"><button type="submit">Registrera det underskrivna beslutet</button>
+        <button type="submit" class="fara" form="deleg-bort" id="deleg-bort-knapp">Ta bort utkastet</button></div>
+</form>
+<form id="deleg-bort" hx-post="/api/delegation/{{ utkast.id }}/ta-bort" hx-disabled-elt="#deleg-bort-knapp" hx-confirm="Ta bort utkastet?" hidden></form>
+<p><small>När beslutet är registrerat får personerna i det besluta. Alla andra förlorar rätten. Det underskrivna beslutet sparas i diariet, och alla användare får en notis.</small></p>
+</div>
+{% endif %}
+<details class="sokande"{% if not deleg and not utkast %} open{% endif %}>
+<summary>{% if utkast %}Gör ett nytt utkast{% else %}Nytt delegationsbeslut{% endif %}</summary>
+<form hx-post="/api/delegation" hx-disabled-elt="button" data-kraver-inmatning>
+    <fieldset>
+        <legend>Vem ska få besluta om maskning och avslag?</legend>
+        <p><small>De som får besluta nu är redan ikryssade. Det nya beslutet ersätter det gamla, så alla som ska få besluta måste vara ikryssade.</small></p>
+        {% for a in anvandare if a.aktiv and a.roll in ("SYSADMIN", "ADMIN", "BESLUTSFATTARE") %}
+        <label><input type="checkbox" name="person_ids" value="{{ a.id }}"{% if a.kan_besluta %} checked{% endif %}> {{ a.namn }}, {{ ROLLNAMN.get(a.roll, a.roll) | lower }}</label>
+        {% endfor %}
+    </fieldset>
+    <div class="form-row"><label for="deleg-datum">Gäller från (frivilligt)</label><input type="date" id="deleg-datum" name="galler_fran"></div>
+    <button type="submit">Gör utkast till beslut</button>
+</form>
+<p><small>Utkastet blir ett PDF-dokument att skriva under. Ingen får ny rätt förrän det underskrivna beslutet är registrerat.</small></p>
+</details>
+<form data-autospara hx-post="/api/installningar/fyra-ogon" hx-disabled-elt="button" hx-trigger="change" hx-target="#sparat-fyra">
+    <span id="sparat-fyra" class="sparat" role="status" aria-live="polite"></span>
+    <label><input type="checkbox" name="pa" value="1"{% if fyra_ogon %} checked{% endif %}> Fyra ögon: den som har lagt till en maskning får inte själv besluta om den</label>
+</form>
+{% if med_ratt | length < 2 %}
+<p class="notis varning" role="status"><strong>Observera:</strong> Just nu får bara {{ med_ratt | length }} person besluta om maskning och avslag. Slår du på fyra ögon måste någon annan med beslutsrätt fatta beslutet om du själv har lagt till en maskning.</p>
+{% endif %}
+</section>
+</details>
+</section>
+
+<section class="installning-grupp" aria-labelledby="grupp-vagar-in">
+<h2 class="grupp-rubrik" id="grupp-vagar-in">3. E-post och vägar in</h2>
+<p class="grupp-text">Personalingångens domän, e-postserver (SMTP/IMAP) och inlämningsmappar.</p>
+{# Vägar in i diariet (flyttad från Skapa 2026-11-14, docs/plan/2026-11-14_skapa.md). Bara vägar som finns visas. #}
+<details class="installning" id="kallor">
+<summary><span class="del-ikon">{{ ikon("inkorg") }}</span><h3>Vägar in i diariet</h3><span class="kort-om">Hur handlingar kommer in av sig själva</span><span class="del-status">{% if kallor | selectattr("status", "equalto", "EJ_INSTALLD") | list %}<span class="badge badge-varning">Något är inte inställt</span>{% else %}<span class="badge badge-ok">Alla aktiva</span>{% endif %}</span></summary>
+<p>Förutom på sidan Skapa kommer handlingar in på de här vägarna.</p>
+<table>
+    <thead><tr><th scope="col">Väg in</th><th scope="col">Vad</th><th scope="col">Läge</th></tr></thead>
+    <tbody>
+    {% for k in kallor %}
+    <tr><td>{{ k.namn }}</td><td>{{ k.beskrivning }}</td>
+        <td><span class="bricka {{ 'ok' if k.status == 'AKTIV' else 'varning' }}">{{ k.status_text }}</span></td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+{# Sidan Lämna in (docs/plan/2026-11-19_lamna_in.md, L11). Samma krav på e-postdomän som anmälan. #}
+<form data-autospara hx-post="/api/installningar/skolregister" hx-trigger="change" hx-target="#sparat-lamna-in" data-kraver-inmatning>
+    <span id="sparat-lamna-in" class="sparat" role="status" aria-live="polite"></span>
+    <div class="form-row">
+        <label for="lamna_in">På <a href="/lamna-in">Personalingång</a> kan personalen lämna in filer till diariet</label>
+        <select id="lamna_in" name="lamna_in">
+            <option value="pa"{% if skolregister.lamna_in != "av" %} selected{% endif %}>Öppen</option>
+            <option value="av"{% if skolregister.lamna_in == "av" %} selected{% endif %}>Stängd</option>
+        </select>
+        <small>Personalen bekräftar sin e-postadress med en länk. Domänen nedan styr vilka e-postadresser som får använda Personalingång och anmälan till elevhälsan.</small>
+    </div>
+</form>
+{# Anmälan på webben bara från skolans e-postdomän (användaren 2026-11-01). Anmälaren verifierar adressen med en länk. #}
+<form data-autospara hx-post="/api/installningar/skolregister" hx-trigger="change" hx-target="#sparat-anmal-doman" data-kraver-inmatning>
+    <span id="sparat-anmal-doman" class="sparat" role="status" aria-live="polite"></span>
+    <div class="form-row">
+        <label for="eht_anmal_doman">Personalingång och anmälan till elevhälsan: bara e-postadresser på domänen</label>
+        <input type="text" id="eht_anmal_doman" name="eht_anmal_doman" value="{{ skolregister.eht_anmal_doman }}" placeholder="skolan.se" autocomplete="off">
+        <small>Gäller Personalingång. Personalen skriver sin e-postadress på jobbet och öppnar sidan med en länk i ett mejl. Elevernas adresser (med elev@) får aldrig en länk. Tomt: alla andra adresser godtas.</small>
+    </div>
+</form>
+</details>
 
 {% if user.roll in ("ADMIN", "SYSADMIN") %}
 <details class="installning" id="epost">
@@ -855,6 +397,334 @@ för appar på <code>myaccount.google.com/apppasswords</code>. Skriv <code>smtp.
 {% endif %}
 
 {% if user.sysadmin %}
+<details class="installning" id="inlamningsmappar">
+{% set m_fel = inlamningsmappar | selectattr("sokvag", "in", mapp_fel) | list %}
+{% set m_paus = inlamningsmappar | rejectattr("aktiv") | list %}
+{% set m_aktiva = inlamningsmappar | selectattr("aktiv") | rejectattr("sokvag", "in", mapp_fel) | list %}
+<summary><h3>Inlämningsmappar</h3><span class="kort-om">Mappar som diariet hämtar filer från</span><span class="del-status">{% if not inlamningsmappar %}<span class="badge badge-varning">Ingen mapp</span>{% else %}{% if m_fel %}<span class="badge badge-fel">{{ m_fel | length }} med fel</span> {% endif %}{% if m_paus %}<span class="badge badge-varning">{{ m_paus | length }} {{ "pausad" if m_paus | length == 1 else "pausade" }}</span> {% endif %}{% if m_aktiva %}<span class="badge badge-ok">{{ m_aktiva | length }} {{ "aktiv" if m_aktiva | length == 1 else "aktiva" }}</span> {% endif %}<span class="badge badge-info" title="Filer som har lästs in i diariet i dag">I dag: {{ mapp_idag_inlasta }} inlästa</span>{% if mapp_idag_fel %} <span class="badge badge-fel" title="Fel vid inläsningen i dag">I dag: {{ mapp_idag_fel }} fel</span>{% endif %}{% endif %}</span></summary>
+<p>Allt som läggs i en inlämningsmapp registreras i diariet. Skriv vad som läggs i varje mapp: AI-stödet använder beskrivningen när det ordnar handlingarna. Samma fil registreras aldrig två gånger.</p>
+<p><small>Utan tid hämtas mappen inom en minut. Med en tid hämtas den en gång om dagen. Behålls inte filerna flyttas de till undermappen <code>hamtat</code> och tas bort därifrån efter {{ mapp_spara_dagar }} dagar. Datorn som kör hämtningen (diarium-watch) måste kunna läsa och skriva i mappen.</small></p>
+<p><small>I varje mapp lägger diariet filen <code>{{ mapp_skylt_pa }}</code>, eller <code>{{ mapp_skylt_av }}</code> när mappen är pausad eller borttagen. I mappen ovanför ligger <code>{{ mapp_index }}</code> med alla mappar och andra sätt att lämna handlingar. Det hjälper den som inte har ett konto. Filerna hålls uppdaterade och skapas igen om någon tar bort dem.</small></p>
+<div class="mapplista">
+{% for m in inlamningsmappar %}{% set l = mapp_lage.get(m.sokvag) %}{% set fel = l and l.fel %}{% set d = mapp_idag[m.sokvag] %}
+<details class="mappkort{% if not m.aktiv %} pausad{% elif fel %} fel{% endif %}"{% if fel %} open{% endif %}>
+<summary class="mappkort-huvud">
+    <span class="mappkort-ikon">{{ ikon("mapp") }}</span>
+    <span class="mappkort-titel"><code class="mappkort-sokvag" title="{{ m.sokvag }}">{{ m.sokvag }}</code>
+        <span class="mappkort-kort">{{ m.beskrivning }} · {% if m.tid %}kl. {{ m.tid | replace(":", ".") }}{% else %}hela tiden{% endif %} · i dag {{ d.inlasta }} {{ "inläst" if d.inlasta == 1 else "inlästa" }}{% if d.fel %}, <strong class="text-fel">{{ d.fel | length }} fel</strong>{% endif %}</span></span>
+    {% if fel %}<span class="badge badge-fel">Fel</span>{% elif not m.aktiv %}<span class="badge badge-varning">Pausad</span>{% else %}<span class="badge badge-ok">Aktiv</span>{% endif %}
+</summary>
+<form class="mappkort-form" data-autospara hx-post="/api/installningar/inlamningsmappar/andra" hx-trigger="change" hx-target="find .sparat">
+    <input type="hidden" name="sokvag" value="{{ m.sokvag }}">
+    <p class="mappkort-lage">{% if fel %}{{ l.fel }}{% elif l and l.at %}<span class="prick prick-{{ 'ok' if m.aktiv else 'varning' }}" aria-hidden="true"></span>Senast kontrollerad {{ l.at | datum }} · <strong>{{ l.antal or 0 }} {{ "ny fil" if l.antal == 1 else "nya filer" }}</strong>{% if l.senast_nya_at and not l.antal %} · senast något hämtades {{ l.senast_nya_at | datum }} ({{ l.senast_nya_antal }}){% endif %}{% else %}<span class="prick" aria-hidden="true"></span>Inte kontrollerad än{% if m.aktiv %}, det sker {% if m.tid %}kl. {{ m.tid | replace(":", ".") }}{% else %}inom en minut{% endif %}{% endif %}.{% endif %}</p>
+    {% if d.fel or d.notiser %}<ul class="mappkort-hand">
+        {% for h in d.fel %}<li class="fel"><time>{{ h.at | datum }}</time> {{ h.text }}</li>{% endfor %}
+        {% for h in d.notiser %}<li><time>{{ h.at | datum }}</time> {{ h.text }}</li>{% endfor %}
+    </ul>{% endif %}
+    <label class="reglage-rad"><span class="reglage"><input type="checkbox" role="switch" name="aktiv" value="1"{% if m.aktiv %} checked{% endif %}><span class="reglage-spar" aria-hidden="true"></span></span> Hämta filer ur mappen</label>
+    <div class="mappkort-falt">
+        <div class="form-row mappkort-beskr"><label for="mb-{{ loop.index }}">Vad läggs i mappen?</label>
+            <input type="text" id="mb-{{ loop.index }}" name="beskrivning" value="{{ m.beskrivning }}" maxlength="300" required></div>
+        <div class="form-row mappkort-tid"><label for="mt-{{ loop.index }}">Hämta kl.</label>
+            <span class="tid-falt"><input type="text" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" placeholder="tt:mm" autocomplete="off" id="mt-{{ loop.index }}" name="tid" value="{{ m.tid }}"><button type="button" class="sekundar tid-knapp" data-tidvaljare="mt-{{ loop.index }}" aria-label="Välj klockslag">{{ ikon("klocka") }}</button></span><small>Tomt: hela tiden</small></div>
+    </div>
+    <div class="mappkort-fot">
+        <label class="kryss"><input type="checkbox" name="behall" value="1"{% if m.behall %} checked{% endif %}> Behåll filerna i mappen efter hämtningen</label>
+        <span class="sparat" role="status" aria-live="polite"></span>
+        <button type="button" class="fara liten" hx-post="/api/installningar/inlamningsmappar/ta-bort" hx-vals='{{ {"sokvag": m.sokvag} | tojson }}' hx-disabled-elt="this" hx-target="this" hx-swap="none"
+            hx-confirm="Ta bort {{ m.sokvag }} ur listan? Det som läggs där hämtas inte längre. Filerna i mappen finns kvar.">{{ ikon("papperskorg") }} Ta bort</button>
+    </div>
+</form>
+</details>
+{% else %}<p class="mapplista-tom"><em>Ingen inlämningsmapp än.</em></p>{% endfor %}
+</div>
+<form hx-post="/api/installningar/inlamningsmappar" hx-disabled-elt="find button[type=submit]" class="mappkort ny-mapp" data-kraver-inmatning>
+    <h4>Lägg till en mapp</h4>
+    <div class="form-row"><label for="mapp-sokvag">Mapp</label>
+        <span class="falt-med-knapp"><input type="text" id="mapp-sokvag" name="sokvag" required autocomplete="off" spellcheck="false" placeholder="/srv/diarium/inlamning">
+        <button type="button" class="sekundar" data-valj-mapp="mapp-sokvag">{{ ikon("mapp") }} Välj mapp …</button></span></div>
+    <div class="mappkort-falt">
+        <div class="form-row mappkort-beskr"><label for="mapp-beskrivning">Vad läggs i mappen?</label>
+            <input type="text" id="mapp-beskrivning" name="beskrivning" required maxlength="300" placeholder="Till exempel skannade brev, eller tjänsteanteckningar som personalen skriver"></div>
+        <div class="form-row mappkort-tid"><label for="mapp-tid">Hämta kl.</label>
+            <span class="tid-falt"><input type="text" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" placeholder="tt:mm" autocomplete="off" id="mapp-tid" name="tid"><button type="button" class="sekundar tid-knapp" data-tidvaljare="mapp-tid" aria-label="Välj klockslag">{{ ikon("klocka") }}</button></span><small>Tomt: hela tiden</small></div>
+    </div>
+    <div class="mappkort-fot">
+        <label class="kryss"><input type="checkbox" name="behall" value="1"> Behåll filerna i mappen efter hämtningen</label>
+        <button type="submit">Lägg till mappen</button>
+    </div>
+</form>
+<div id="tidvaljare" class="tidvaljare" popover aria-label="Välj klockslag">
+    <p class="tv-rubrik">Timme</p><div class="tv-rutnat tv-timmar"></div>
+    <p class="tv-rubrik">Minut</p><div class="tv-rutnat tv-minuter"></div>
+    <div class="tv-fot"><button type="button" class="sekundar liten tv-tom">Hela tiden</button><button type="button" class="liten tv-klar">Klar</button></div>
+</div>
+</details>
+{% elif user.roll == "ADMIN" %}
+<details class="installning" id="inlamningsmappar-status">
+{% set m_fel = inlamningsmappar | selectattr("sokvag", "in", mapp_fel) | list %}
+{% set m_paus = inlamningsmappar | rejectattr("aktiv") | list %}
+{% set m_aktiva = inlamningsmappar | selectattr("aktiv") | rejectattr("sokvag", "in", mapp_fel) | list %}
+<summary><span class="del-ikon">{{ ikon("mapp") }}</span><h3>Inlämningsmappar (status)</h3><span class="kort-om">Läsning av mappar som diariet hämtar filer från</span><span class="del-status">{% if not inlamningsmappar %}<span class="badge badge-varning">Ingen mapp</span>{% else %}{% if m_fel %}<span class="badge badge-fel">{{ m_fel | length }} med fel</span> {% endif %}{% if m_paus %}<span class="badge badge-varning">{{ m_paus | length }} {{ "pausad" if m_paus | length == 1 else "pausade" }}</span> {% endif %}{% if m_aktiva %}<span class="badge badge-ok">{{ m_aktiva | length }} {{ "aktiv" if m_aktiva | length == 1 else "aktiva" }}</span> {% endif %}<span class="badge badge-info">I dag: {{ mapp_idag_inlasta }} inlästa</span>{% if mapp_idag_fel %} <span class="badge badge-fel">I dag: {{ mapp_idag_fel }} fel</span>{% endif %}{% endif %}</span></summary>
+<p>Här ser du om skolans inlämningsmappar fungerar och hur många filer som har lästs in i dag. Systemadministratören lägger till eller ändrar mapparna.</p>
+{% if inlamningsmappar %}
+<div class="tabellram">
+<table>
+    <thead><tr><th scope="col">Mapp</th><th scope="col">Beskrivning</th><th scope="col">Läge</th><th scope="col">I dag</th></tr></thead>
+    <tbody>
+    {% for m in inlamningsmappar %}{% set l = mapp_lage.get(m.sokvag) %}{% set fel = l and l.fel %}{% set d = mapp_idag[m.sokvag] %}
+    <tr>
+        <td><code>{{ m.sokvag }}</code></td>
+        <td>{{ m.beskrivning }} <small>({% if m.tid %}kl. {{ m.tid | replace(":", ".") }}{% else %}hela tiden{% endif %})</small></td>
+        <td>{% if fel %}<span class="badge badge-fel">Fel</span> <small>{{ l.fel }}</small>{% elif not m.aktiv %}<span class="badge badge-varning">Pausad</span>{% else %}<span class="badge badge-ok">Aktiv</span>{% if l and l.at %} <small>kontrollerad {{ l.at | datum }}</small>{% endif %}{% endif %}</td>
+        <td>{{ d.inlasta }} inlästa{% if d.fel %}, <strong class="text-fel">{{ d.fel | length }} fel</strong>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% else %}
+<p class="mapplista-tom"><em>Ingen inlämningsmapp är inställd ännu.</em></p>
+{% endif %}
+</details>
+{% endif %}
+</section>
+
+<section class="installning-grupp" aria-labelledby="grupp-begaran">
+<h2 class="grupp-rubrik" id="grupp-begaran">4. Begäran, styrdokument och elevhälsa</h2>
+<p class="grupp-text">Tidsmål, avgifter, styrdokument, informationshanteringsplan, öppet diarium och elevhälsan.</p>
+<details class="installning" id="tidsmal">
+<summary><span class="del-ikon">{{ ikon("timglas") }}</span><h3>Tidsmål för begäran</h3><span class="kort-om">Hur snabbt en begäran ska besvaras</span></summary>
+<form data-autospara hx-post="/api/installningar/uppgifter" hx-disabled-elt="button"
+      hx-trigger="input delay:800ms, change"
+      hx-target="#sparat-tidsmal">
+    <span id="sparat-tidsmal" class="sparat" role="status" aria-live="polite"></span>
+    <p>Senast när en begäran ska vara klar. Standard är 2 arbetsdagar. Vårt mål är ändå att lämna ut samma arbetsdag: gränsen är till för en stor mängd handlingar eller en svår sekretessprövning. Det räknas i arbetsdagar från den dag begäran kom in. Lördagar, söndagar och helgdagar räknas inte. 0 betyder samma arbetsdag.</p>
+    <p><small>Lagen säger att vi ska svara inom rimlig tid under 2027 och 2028 (29 kap. 16 a § skollagen) och genast eller skyndsamt från 2029 (2 kap. 15–16 §§ tryckfrihetsförordningen). Målen här är skolans egna mål.</small></p>
+    <div class="form-row">
+        <label for="mal_utan_sekretess_dagar">Mål utan sekretessprövning (arbetsdagar)</label>
+        <input type="number" min="0" max="30" id="mal_utan_sekretess_dagar" name="mal_utan_sekretess_dagar" value="{{ mal_utan }}">
+    </div>
+    <div class="form-row">
+        <label for="mal_med_sekretess_dagar">Mål med sekretessprövning (arbetsdagar)</label>
+        <input type="number" min="0" max="30" id="mal_med_sekretess_dagar" name="mal_med_sekretess_dagar" value="{{ mal_med }}">
+        <small>En begäran får det här målet så fort den behöver sekretessprövas: en handling i den har en sekretessmarkering eller maskning har påbörjats.</small>
+    </div>
+</form>
+</details>
+
+<details class="installning" id="avgifter">
+<summary><span class="del-ikon">{{ ikon("mynt") }}</span><h3>Avgifter för kopior</h3><span class="kort-om">Pris per sida, gratis sidor, Swish</span></summary>
+<p>Standard för en ny installation är statens och kommunernas avgifter (15–16 §§ avgiftsförordningen), och standardförslaget för beslutet om avgifter för kopior följer alltid den avgift som beslutas för kommuner och statliga myndigheter. Ändra fälten om den fastställda taxan ändras eller om styrelsen har beslutat något annat. Läsa på plats är alltid gratis (29 kap. 16 b § skollagen). Är fälten tomma tas ingen avgift ut, och beslutet och svaret säger det. Annars räknar systemet avgiften när beslutet fattas och skriver den i beslutet och svaret, med Swishnumret.</p>
+{# Genomgången 2026-11-04: beslutet om avgifter säger att beloppen kommer härifrån, och att ändrade belopp kräver ett
+   nytt beslut av styrelsen (styrdokument.avgifter_i_beslutet). #}
+{% if avgift_beslut.lage == "SAKNAS" %}<p class="notis varning" id="avgift-beslut" role="status">Styrelsen har inte fastställt avgifterna än. Gör <a href="/installningar/styrdokument/beslut_avgifter">beslutet om avgifter för kopior</a>: det fylls i med beloppen här.</p>
+{% elif avgift_beslut.lage == "ANDRAD" %}<p class="notis varning" id="avgift-beslut" role="status">Beloppen här är inte de som står i <a href="/installningar/styrdokument/beslut_avgifter">styrelsens beslut om avgifter</a> (gäller sedan {{ avgift_beslut.beslut.datum | dag }}). Gör ett nytt beslut, eller ändra tillbaka beloppen.</p>
+{% elif avgift_beslut.lage == "OK" %}<p class="notis klar" id="avgift-beslut" role="status">Beloppen är de som står i <a href="/installningar/styrdokument/beslut_avgifter">styrelsens beslut om avgifter</a> (gäller sedan {{ avgift_beslut.beslut.datum | dag }}).</p>
+{% endif %}
+<div class="avgift-nu" role="status">
+{% if avgift_sammanfattning %}
+<p><strong>Så räknas avgiften nu:</strong> {{ avgift_sammanfattning }}.{% if avgift_statens %} <span class="badge">Statens avgifter</span>{% endif %}</p>
+<p><strong>Gränsen för gratis kopior:</strong> {% if avgift_fri_sidor and avgift_fri_sidor != "0" %}{{ avgift_fri_sidor }} {{ "sida" if avgift_fri_sidor == "1" else "sidor" }}. Fler sidor än så kostar.{% else %}ingen. Varje sida kostar.{% endif %}</p>
+<p class="avgift-exempel-rubrik"><strong>Vad en beställning kostar:</strong></p>
+<table class="avgift-exempel"><caption class="visually-hidden">Vad en beställning kostar</caption>
+<thead><tr><th scope="col">Sidor</th><th scope="col">Avgift</th></tr></thead>
+<tbody>{% for sidor, text in avgift_exempel %}<tr><td>{{ sidor }}</td><td>{{ text }}</td></tr>{% endfor %}</tbody></table>
+{% else %}
+<p><strong>Ingen avgift tas ut.</strong> Fälten är tomma.</p>
+{% endif %}
+</div>
+{% if not avgift_statens %}
+<form hx-post="/api/installningar/statens-avgifter" hx-disabled-elt="button" class="inline"
+      hx-confirm="Följa statens avgifter? Upp till 9 sidor är gratis, 10 sidor kostar 50 kr och varje sida därutöver 2 kr. Det gäller beslut som fattas från nu.">
+    <button type="submit" class="sekundar">Följ statens avgifter</button>
+    {% call hjalp("statens-avgifter-tips", "Vad är statens avgifter?") %}Statens myndigheter tar ut avgift för kopior enligt 16 § avgiftsförordningen (1992:191): upp till 9 sidor är gratis, 10 sidor kostar 50 kr, och varje sida därutöver 2 kr. Många skolor följer samma avgifter. Styrelsen beslutar vad skolan tar ut.{% endcall %}
+</form>
+{% endif %}
+<form data-autospara hx-post="/api/installningar/uppgifter" hx-disabled-elt="button"
+      hx-trigger="input delay:800ms, change"
+      hx-target="#sparat-avgifter">
+    <span id="sparat-avgifter" class="sparat" role="status" aria-live="polite"></span>
+    <div class="form-row">
+        <label for="avgift_fri_sidor">Gräns: antal sidor utan avgift</label>
+        <input type="text" inputmode="numeric" id="avgift_fri_sidor" name="avgift_fri_sidor" value="{{ avgift_fri_sidor }}" aria-describedby="avgift-fri-tips">
+        <small id="avgift-fri-tips">Upp till och med så många sidor är kopiorna gratis. Statens gräns är 9.</small>
+    </div>
+    <div class="form-row">
+        <label for="avgift_grund_kr">Avgift när gränsen passeras (kronor)</label>
+        <input type="text" inputmode="decimal" id="avgift_grund_kr" name="avgift_grund_kr" value="{{ avgift_grund_kr }}" aria-describedby="avgift-grund-tips">
+        <small id="avgift-grund-tips">Det första beloppet över gränsen. Statens: 50 kr för 10 sidor. Tomt: samma som per sida.</small>
+    </div>
+    <div class="form-row">
+        <label for="avgift_kopia_kr_per_sida">Kronor per sida därutöver</label>
+        <input type="text" inputmode="decimal" id="avgift_kopia_kr_per_sida" name="avgift_kopia_kr_per_sida" value="{{ avgift_kopia_kr_per_sida }}">
+    </div>
+    <div class="form-row">
+        <label for="swish_nummer">Swishnummer för avgifter</label>
+        <input type="text" inputmode="numeric" id="swish_nummer" name="swish_nummer" value="{{ swish_nummer }}" placeholder="123 456 78 90">
+        <small>Står i beslutet och i svaret när en avgift ska betalas.</small>
+    </div>
+    <p><small>Ändrar du avgiften gäller den nya för beslut som fattas därefter. Har ett beslut redan fattats med en högre avgift tar svaret den lägre: personen betalar aldrig mer än det som gäller när svaret skickas.</small></p>
+</form>
+</details>
+
+<details class="installning" id="styrdokument">
+<summary><span class="del-ikon">{{ ikon("dokument") }}</span><h3>Styrdokument</h3><span class="kort-om">Planer, rutiner och beslut som styrelsen skriver under</span><span class="del-status">{% if sd_lage.SAKNAS %}<span class="badge badge-fel">{{ sd_lage.SAKNAS }} saknas</span> {% endif %}{% if sd_lage.UNDERSKRIFT %}<span class="badge badge-varning">{{ sd_lage.UNDERSKRIFT }} väntar på underskrift</span> {% endif %}{% if not sd_lage.SAKNAS and not sd_lage.UNDERSKRIFT %}<span class="badge badge-ok">Alla gäller</span> {% endif %}{% if sd_framtid_saknas %}<small>+ {{ sd_framtid_saknas }} från 2029</small>{% endif %}</span></summary>
+<section>
+<p>Översikten visar vad som är underskrivet och gäller, vad som väntar på styrelsens underskrift och vad som saknas. Varje dokument har en mall. Styrelsen skriver under på papper eller digitalt, och du laddar upp det underskrivna dokumentet.</p>
+<p>Alla dokument som gäller visas för alla, utan inloggning, på <a href="/styrdokument">den öppna sidan Styrdokument</a>.</p>
+<p class="knapprad"><a class="knapp" href="/installningar/styrdokument">Öppna styrdokumenten</a> <a href="/kalendarium">Kalendarium: när dokumenten och avtalen ska ses över</a></p>
+{% if user.sysadmin %}
+{# Mappen på filservern väljs när systemet installeras; det finns ingen standard (användaren 2026-11-03). #}
+<form data-autospara hx-post="/api/installningar/styrdokument-mapp" hx-trigger="change" hx-target="#sparat-sd-mapp" class="sd-mapp">
+<div class="form-row">
+<label for="sd-mapp">Kopior på filservern</label>
+<span class="falt-med-knapp"><input type="text" id="sd-mapp" name="sokvag" value="{{ sd_mapp }}" autocomplete="off" spellcheck="false" placeholder="Ingen mapp: inga kopior">
+<button type="button" class="sekundar" data-valj-mapp="sd-mapp">{{ ikon("mapp") }} Välj mapp …</button></span>
+<small>Diariet sparar en kopia av varje dokument som visas på den öppna sidan, med titeln och datumet i filnamnet. En äldre version flyttas till undermappen Tidigare. Lämna tomt om ni inte vill ha kopior.</small>
+<span id="sparat-sd-mapp" class="sparat" role="status" aria-live="polite"></span>
+{% if sd_mapp_fel %}<p class="notis varning" role="status">{{ sd_mapp_fel }}</p>{% endif %}
+</div>
+</form>
+{% endif %}
+</section>
+</details>
+
+<details class="installning">
+<summary><span class="del-ikon">{{ ikon("tabell") }}</span><h3>Informationshanteringsplan</h3><span class="kort-om">Vilka handlingar och hur länge de bevaras</span><span class="del-status">{% if ihp_gallande %}<span class="badge badge-ok">Fastställd av styrelsen {{ (ihp_gallande.fastslagen_at | datum).split(" ")[0] }}</span>{% else %}<span class="badge badge-varning">Inte fastställd</span>{% endif %}</span></summary>
+<section id="ihp">
+<p>Planen beskriver vilka handlingar skolan har, hur de hanteras och hur länge de bevaras. Styrelsen fastställer den, och den gällande planen styr bevarandetiderna i diariet. Det finns en mall för en ny skola. Har ni redan en plan, behåller ni den och anger bara bevarandetiderna. AI-stödet kan föreslå ändringar och granskar planen mot lagarna innan den går till styrelsen.</p>
+<p><a class="knapp" href="/installningar/ihp">Öppna informationshanteringsplanen</a> <a href="/gallring">Gallring: handlingar vars bevarandetid har gått ut</a></p>
+</section>
+</details>
+
+<details class="installning" id="oppet-diarium">
+<summary><span class="del-ikon">{{ ikon("glob") }}</span><h3>Öppet diarium</h3><span class="kort-om">Den öppna sidan för allmänheten</span></summary>
+<p>Det öppna diariet är en sida på webben där vem som helst kan söka och bläddra bland skolans allmänna handlingar, utan att logga in: {% if portal == "pa" %}<a href="/oppet">/oppet</a>{% else %}<code>/oppet</code> (när det är påslaget){% endif %}. Där visas bara det som är säkert:</p>
+<ul>
+    <li>Handlingar som en människa har granskat och godkänt, som är allmänna och vars sekretess är prövad.</li>
+    <li>En handling med sekretessmarkering visas bara i den maskerade versionen ur ett beslut om en begäran. Finns ingen sådan visas den inte.</li>
+    <li>Avsändare och mottagare visas aldrig.</li>
+</ul>
+<p class="notis varning"><strong>Tänk på personuppgifterna.</strong> Att en handling är allmän betyder inte att den måste läggas ut på webben. Handlingar med namn på elever, vårdnadshavare eller personal kan bli sökbara för alla. Stäm av med dataskyddsombudet innan du slår på det öppna diariet.</p>
+<form data-autospara hx-post="/api/installningar/uppgifter" hx-trigger="change" hx-target="#sparat-portal">
+    <span id="sparat-portal" class="sparat" role="status" aria-live="polite"></span>
+    <fieldset><legend>Det öppna diariet</legend>
+        <label><input type="radio" name="portal" value="av"{% if portal != "pa" %} checked{% endif %}> Av</label>
+        <label><input type="radio" name="portal" value="pa"{% if portal == "pa" %} checked{% endif %}> På</label>
+    </fieldset>
+</form>
+</details>
+
+{% if user.roll in ("ADMIN", "SYSADMIN") %}
+{# Användaren 2026-10-24 kväll: huvudmannens adress ska gå att lägga in under inställningarna för systemadmin. Förut
+   stod den i skolregistrets formulär. #}
+<details class="installning" id="huvudman-anmalan">
+<summary><span class="del-ikon">{{ ikon("skicka") }}</span><h3>Anmälningar till huvudman</h3><span class="kort-om">Vart rektorns anmälningar och larmen går</span></summary>
+<p>Rektorn anmäler kränkningar och frånvaroutredningar till huvudman, och elevhälsan eller rektorn kan larma om ett
+allvarligt elevärende. Huvudman får ett mejl med bara en länk, inga namn. För att läsa behöver huvudman ett konto
+med rollen <strong>Huvudman</strong> (under Konton och system). Med det kontot ser hen bara anmälningarna och larmen:
+vad det gäller, när, och hur långt skolan har kommit.</p>
+<form data-autospara hx-post="/api/installningar/skolregister" hx-trigger="change" hx-target="#sparat-huvudman-anmalan" data-kraver-inmatning>
+    <span id="sparat-huvudman-anmalan" class="sparat" role="status" aria-live="polite"></span>
+    <div class="form-row">
+        <label for="eht_huvudman_epost">Huvudmans e-postadress</label>
+        <input type="email" id="eht_huvudman_epost" name="eht_huvudman_epost" value="{{ skolregister.eht_huvudman_epost }}" placeholder="huvudman@kommunen.se">
+        <small>Mejlen om anmälningar och larm går hit, och till huvudmans konton som har en e-postadress.</small>
+    </div>
+</form>
+<p><small>Domänkravet för Personalingång och elevhälsoanmälan ställs in under <a href="#kallor">E-post och vägar in → Vägar in i diariet</a>.</small></p>
+<p id="huvudman-konton">{% set hk = anvandare | selectattr("roll", "equalto", "HUVUDMAN") | selectattr("aktiv") | list %}{% if hk %}Huvudmans konton: {{ hk | map(attribute="namn") | join(", ") }}.{% else %}Huvudman har inget konto än.{% endif %}</p>
+</details>
+
+<details class="installning" id="skolregister">
+<summary><span class="del-ikon">{{ ikon("personer") }}</span><h3>Skolregister</h3><span class="kort-om">Elever, personal och mentorer från Google</span></summary>
+<p>Skolregistret är en kopia av skolans Google Workspace: eleverna med sin klass, personalen och vem som är
+mentor till vem. Det hämtas med ett tjänstekonto och skrivs aldrig tillbaka till Google.</p>
+{% if skolregister_senast %}
+<p role="status"><strong>Senaste hämtning:</strong> {{ skolregister_senast.elever }} elever,
+{{ skolregister_senast.personal }} i personalen och {{ skolregister_senast.mentorspar }} mentorskopplingar
+{% if skolregister_senast.at %}({{ skolregister_senast.at | datum }}){% endif %}.</p>
+{% else %}
+<p role="status">Skolregistret har inte hämtats ännu.</p>
+{% endif %}
+<p><small><strong>Så gör du:</strong> I Google Admin skapar du ett tjänstekonto och ger det domänomfattande delegering
+med de skrivskyddade behörigheterna <code>admin.directory.user.readonly</code>,
+<code>admin.directory.group.readonly</code> och <code>admin.directory.group.member.readonly</code>.
+Ange en administratörs e-postadress som kontot agerar som, och klistra in den JSON-nyckel som Google gav dig.
+Tjänstekontot läser bara: det kan inte ändra något i Google.</small></p>
+<form data-autospara hx-post="/api/installningar/skolregister" hx-trigger="change" hx-target="#sparat-skolregister" data-kraver-inmatning>
+    <span id="sparat-skolregister" class="sparat" role="status" aria-live="polite"></span>
+    <div class="form-row">
+        <label for="google_admin">Administratörens e-postadress i Google</label>
+        <input type="email" id="google_admin" name="google_admin" value="{{ skolregister.google_admin }}" placeholder="namn@skolan.se">
+        <small>Tjänstekontot agerar som den här administratören när det läser.</small>
+    </div>
+    <div class="form-row">
+        <label for="google_elev_ou">Organisationenheten för elever</label>
+        <input type="text" id="google_elev_ou" name="google_elev_ou" value="{{ skolregister.google_elev_ou }}" placeholder="/Elever">
+        <small>Elevernas enhet i Google. Klassen är den innersta enheten under den: /Elever/7A blir 7A.</small>
+    </div>
+    <div class="form-row">
+        <label for="google_personal_ou">Organisationenheten för personal</label>
+        <input type="text" id="google_personal_ou" name="google_personal_ou" value="{{ skolregister.google_personal_ou }}" placeholder="/Personal">
+        <small>Var personalen ligger i Google.</small>
+    </div>
+    <div class="form-row">
+        <label for="google_mentor_prefix">Grupper som betyder mentor</label>
+        <input type="text" id="google_mentor_prefix" name="google_mentor_prefix" value="{{ skolregister.google_mentor_prefix }}" placeholder="mentor">
+        <small>Mentorerna är personalen i de Google-grupper vars adress eller namn börjar med det här (standard: mentor).</small>
+    </div>
+    <div class="form-row">
+        <label for="google_nyckel">Tjänstekontots nyckel (JSON)</label>
+        <textarea id="google_nyckel" name="google_nyckel" rows="4" spellcheck="false"
+                  placeholder="{{ 'En nyckel är sparad – klistra in en ny för att byta ut den' if skolregister_nyckel_sparat else 'Klistra in JSON-nyckeln från Google' }}"></textarea>
+        <small>{% if skolregister_nyckel_sparat %}En nyckel är sparad. Den visas aldrig igen. Klistra in en ny nyckel för att byta ut den, eller kryssa i rutan nedan för att ta bort den.{% else %}Lämna rutan tom om du inte vill byta nyckel.{% endif %}</small>
+    </div>
+    {% if skolregister_nyckel_sparat %}
+    <div class="form-row">
+        <label><input type="checkbox" name="google_nyckel_ta_bort" value="1"> Ta bort den sparade nyckeln</label>
+    </div>
+    {% endif %}
+    <p><small>Allt sparas direkt när du ändrar ett fält. Nyckeln sparas i diariet och visas aldrig igen. Den skrivs inte i loggen, bara att den ändrades.</small></p>
+</form>
+<h4>Hämta nu</h4>
+<p><small>Hämtningen tar oftast några sekunder. Uppgifterna skrivs aldrig tillbaka till Google.</small></p>
+<form hx-post="/api/installningar/skolregister/hamta" hx-target="#skolregister-hamta" hx-disabled-elt="button">
+    <button type="submit">Hämta skolregistret nu</button>
+    <p class="notis ai-arbetar skickar" role="status"><span class="snurra" aria-hidden="true"></span>
+    <span>Hämtar …</span></p>
+    <div id="skolregister-hamta" aria-live="polite"></div>
+</form>
+<h4>Vårdnadshavare från InfoMentor</h4>
+<p>Vårdnadshavarna finns inte i Google. Exportera klasslistan med vårdnadshavare i InfoMentor som Excel
+eller CSV och ladda upp den här. Vårdnadshavare kan också läggas till för hand på Elevkortet; de
+ligger kvar när en fil importeras.</p>
+{% if infomentor_senast %}
+<p role="status"><strong>Senaste import:</strong> {{ infomentor_senast.vardnadshavare }} vårdnadshavare,
+{{ infomentor_senast.kopplingar }} kopplingar till {{ infomentor_senast.elever }} elever
+{% if infomentor_senast.at %}({{ infomentor_senast.at | datum }}){% endif %}.</p>
+{% else %}
+<p role="status">Ingen fil med vårdnadshavare har importerats ännu.</p>
+{% endif %}
+<form hx-post="/api/installningar/infomentor" hx-encoding="multipart/form-data" hx-target="#infomentor-status" hx-disabled-elt="button" data-kraver-inmatning>
+    <div class="form-row">
+        <label for="infomentor-fil">Filen med vårdnadshavare (CSV eller Excel)</label>
+        <input type="file" id="infomentor-fil" name="fil" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
+        <small>Eleverna matchas mot skolregistret: först e-posten, annars namnet och klassen. Rader som
+        inte passar någon elev hoppas över och skrivs ut i kvittot.</small>
+    </div>
+    <button type="submit">Importera</button>
+    <span id="infomentor-status" class="sparat" role="status" aria-live="polite"></span>
+</form>
+</details>
+{% endif %}
+</section>
+
+{% if user.sysadmin %}
+<section class="installning-grupp" aria-labelledby="grupp-system">
+<h2 class="grupp-rubrik" id="grupp-system">5. Säkerhetskopia och övningsläge</h2>
+<p class="grupp-text">Säkerhetskopior av diariet och övningsläge inför skarpt bruk 2027.</p>
 <details class="installning">
 <summary><span class="del-ikon">{{ ikon("arkiv") }}</span><h3>Säkerhetskopia</h3><span class="kort-om">Kopior av diariet och provläsning</span><span class="del-status">{% if not backup.installningar.backup_mapp.varde %}<span class="badge badge-varning">Inte igång</span>{% elif not backup.varningar %}<span class="badge badge-ok">Allt är i ordning</span>{% else %}<span class="badge badge-varning">{{ backup.varningar | length }} {{ "sak" if backup.varningar | length == 1 else "saker" }} att åtgärda</span>{% endif %}</span></summary>
 <section id="sakerhetskopia">
@@ -903,10 +773,166 @@ för appar på <code>myaccount.google.com/apppasswords</code>. Skriv <code>smtp.
 {% endif %}
 </section>
 </details>
-{% endif %}
-
 </section>
 {% endif %}
+
+<details class="installning-avancerat" id="grupp-avancerat">
+<summary><span class="del-ikon">{{ ikon("installningar") }}</span><h2>Avancerat</h2><span class="kort-om">Utseende, AI-stödets inställningar och lagwikin</span></summary>
+<div class="avancerat-inre">
+{% if user.sysadmin %}
+{% set vm = varumarke() %}
+<details class="installning" id="utseende">
+<summary><span class="del-ikon">{{ ikon("palett") }}</span><h3>Utseende</h3><span class="kort-om">Namn, logotyp, tema och färger</span></summary>
+<section class="varumarke-ruta" aria-labelledby="varumarke-rubrik">
+    <h4 id="varumarke-rubrik">Skolans namn och logotyp</h4>
+    <p>Skolans namn och logotyp visas tillsammans med Autodiarium i sidhuvudet, på inloggningssidan och på kontosidorna.</p>
+    <div class="varumarke-forhand">
+        <span class="varumarke-forhand-ram"><img class="varumarke-forhand-logga{% if vm.har_logga %} egen-logga{% endif %}" src="{{ vm.logga_url }}" alt=""></span>
+        <div class="varumarke-forhand-text">
+            <strong>{{ vm.skol_namn or vm.namn }}</strong>
+            <small>{% if vm.har_logga %}Skolans logotyp aktiv{% else %}Ingen egen skollogotyp uppladdad ännu{% endif %}</small>
+        </div>
+    </div>
+    <form hx-post="/api/installningar/varumarke" hx-encoding="multipart/form-data" hx-disabled-elt="find button" class="varumarke-form">
+        <div class="form-row">
+            <label for="varumarke_namn">Visningsnamn för skolan</label>
+            <input type="text" id="varumarke_namn" name="varumarke_namn" value="{{ vm.eget_namn }}" maxlength="60" placeholder="{{ vm.skol_namn or 'Skolans namn' }}" autocomplete="organization">
+            <small>Visas bredvid Autodiarium i sidhuvudet och på inloggningssidan. Lämna tomt för att använda huvudmannens namn automatiskt.</small>
+        </div>
+        <div class="form-row">
+            <label for="varumarke_logga">Logotyp (PNG, JPEG eller WebP, högst 2 MB)</label>
+            <input type="file" id="varumarke_logga" name="logga" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp">
+            <small>En kvadratisk eller bred logotyp med genomskinlig eller ljus bakgrund blir bäst.</small>
+        </div>
+        <button type="submit">Använd namn och logotyp</button>
+    </form>
+    {% if vm.har_logga %}
+    <form hx-post="/api/installningar/varumarke" hx-disabled-elt="find button" class="varumarke-ta-bort"
+          hx-confirm="Ta bort den egna logotypen och återgå till standardikonen?">
+        <input type="hidden" name="ta_bort_logga" value="1">
+        <button type="submit" class="fara">Ta bort egen logotyp</button>
+    </form>
+    {% endif %}
+</section>
+<hr class="varumarke-delare">
+<form data-autospara hx-post="/api/installningar/tema" hx-trigger="change" hx-target="#sparat-tema"{% if eget_tema %} data-eget-tema="1"{% endif %}>
+    <span id="sparat-tema" class="sparat" role="status" aria-live="polite"></span>
+    <p>Välj hur systemet ska se ut för alla användare. Temat byts direkt när du klickar. Alla teman uppfyller WCAG 2.1 AA för kontrast.</p>
+    {% if eget_tema %}<p class="notis" role="note">Du har valt ett eget tema ({{ eget_tema_namn }}) under Mitt konto. Därför ser du inte
+    systemtemat själv. Alla som följer systemtemat ser ändringen direkt.</p>{% endif %}
+    <div class="temagrid">
+    {% for tema in teman %}
+    <label class="temakort">
+        <input type="radio" name="tema" value="{{ tema.id }}"
+        {% if tema_forhand and tema_forhand == tema.id %}checked{% elif not tema_forhand and tema.id == sparad_tema %}checked{% elif not tema_forhand and not sparad_tema and tema.id == standard_id %}checked{% endif %}>
+        <strong>{{ tema.namn }}</strong>
+        <p>{{ tema.beskrivning }}</p>
+        <div class="temaprov{% if tema.bild %} med-bild{% endif %}"{% if tema.bild %} style="background-color:{{ tema.farger.bg }};background-image:url({{ statisk('teman/' ~ tema.bild) }})"{% endif %}>
+            <span style="background:{{ tema.farger.bg }}"></span>
+            <span style="background:{{ tema.farger.surface }}"></span>
+            <span style="background:{{ tema.farger.surface_2 }}"></span>
+            <span style="background:{{ tema.farger.primary }}"></span>
+            <span style="background:{{ tema.farger.text }}"></span>
+        </div>
+    </label>
+    {% endfor %}
+    </div>
+</form>
+{% if eget_tema %}
+<form hx-post="/api/konto/tema" hx-disabled-elt="button" class="eget-tema-av">
+    <input type="hidden" name="tema" value="">
+    <button type="submit" class="sekundar">Följ systemtemat själv också</button>
+</form>
+{% endif %}
+</details>
+{% endif %}
+
+<div id="grupp-ai">
+<details class="installning" id="auto-godkann">
+<summary><span class="del-ikon">{{ ikon("bock") }}</span><h3>Godkänna automatiskt</h3><span class="kort-om">Om AI-stödets förslag behöver godkännas av en människa</span><span class="del-status">{% if auto_godkann == "pa" %}<span class="badge badge-varning">På</span>{% else %}<span class="badge">Av</span>{% endif %}</span></summary>
+<p>Som standard granskar och godkänner registratorn varje ny handling under Att granska på Idag. Slår du på det här godkänns AI-stödets förslag direkt, för allt som kommer in eller skapas.</p>
+<p>En människa kontrollerar ändå allt innan det lämnas ut. Vid en begäran prövar en beslutsfattare varje handling och sekretessen. En automatiskt godkänd handling syns inte i det öppna diariet förrän registratorn har granskat och godkänt den. Hittar AI-stödet sekretess i en godkänd handling sparas markeringen direkt, och den prövas vid en begäran.</p>
+<form data-autospara hx-post="/api/installningar/uppgifter" hx-trigger="change" hx-target="#sparat-auto-godkann">
+    <span id="sparat-auto-godkann" class="sparat" role="status" aria-live="polite"></span>
+    <fieldset><legend>Godkänn AI-stödets förslag automatiskt</legend>
+        <label><input type="radio" name="auto_godkann" value="av"{% if auto_godkann != "pa" %} checked{% endif %}> Av: en människa godkänner varje handling</label>
+        <label><input type="radio" name="auto_godkann" value="pa"{% if auto_godkann == "pa" %} checked{% endif %}> På: förslagen godkänns direkt</label>
+    </fieldset>
+</form>
+</details>
+
+<details class="installning" id="ai-arbetstid">
+<summary><span class="del-ikon">{{ ikon("maane") }}</span><h3>AI-stödets arbetstid</h3><span class="kort-om">När AI-stödet får arbeta</span></summary>
+<form data-autospara hx-post="/api/installningar/uppgifter" hx-disabled-elt="button"
+      hx-trigger="input delay:800ms, change"
+      hx-target="#sparat-ai-arbetstid">
+    <span id="sparat-ai-arbetstid" class="sparat" role="status" aria-live="polite"></span>
+    <fieldset class="form-row">
+        <legend>När prövar AI-stödet sekretessen i nya handlingar?</legend>
+        <label><input type="radio" name="sekretess_tid" value="direkt"{% if sekretess_tid != "arbetstid" %} checked{% endif %}> Direkt, samtidigt som AI-stödet fyller i beskrivning och avsändare</label>
+        <label><input type="radio" name="sekretess_tid" value="arbetstid"{% if sekretess_tid == "arbetstid" %} checked{% endif %}> Bara under arbetstiden nedan, till exempel natten</label>
+    </fieldset>
+    <p>Arbetstiden gäller när du har valt det andra alternativet. Välj då en tid då få använder systemet. Registrering, begäranden och chatten fungerar alltid. Samma tid i båda fälten betyder dygnet runt.</p>
+    <div class="form-row">
+        <label for="ai_arbetstid_fran">Från</label>
+        <input type="time" id="ai_arbetstid_fran" name="ai_arbetstid_fran" value="{{ ai_arbetstid_fran }}" required>
+    </div>
+    <div class="form-row">
+        <label for="ai_arbetstid_till">Till</label>
+        <input type="time" id="ai_arbetstid_till" name="ai_arbetstid_till" value="{{ ai_arbetstid_till }}" required>
+    </div>
+</form>
+</details>
+
+<details class="installning" id="ai-traffsakerhet">
+<summary><span class="del-ikon">{{ ikon("stapel") }}</span><h3>AI-stödets träffsäkerhet</h3><span class="kort-om">Hur ofta AI-förslagen stämde</span></summary>
+<section>
+<p>Varje förslag från AI-stödet får en färg: grön, gul eller röd. Här ser du hur ofta förslagen godkändes utan att någon
+ändrade något, för varje färg. Godkänns nästan alla gröna förslag utan ändring under en längre tid, kan ni granska de
+gröna snabbare. Gula och röda ska alltid granskas noga.</p>
+<table>
+<thead><tr><th scope="col">Färg</th><th scope="col">Granskade</th><th scope="col">Godkända utan ändring</th><th scope="col">Oftast ändrat</th></tr></thead>
+<tbody>
+{% for niva in ("GRON", "GUL", "ROD") %}{% set s = traffsakerhet[niva] %}
+<tr><td><span class="sakerhet sakerhet-{{ niva }}">{{ sakerhet_text[niva] }}</span></td>
+    <td>{{ s.granskade }}</td>
+    <td>{% if s.andel is not none %}{{ s.utan_andring }} ({{ s.andel }} %){% else %}–{% endif %}</td>
+    <td>{% for f, n in s.falt | dictsort(by="value", reverse=true) %}{% if loop.index <= 3 %}{{ falt_namn.get(f, f) }} ({{ n }}){% if not loop.last and loop.index < 3 %}, {% endif %}{% endif %}{% else %}–{% endfor %}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+<p><small>Siffrorna gäller handlingar som har granskats och godkänts. En handling räknas som ändrad om någon ändrade en uppgift efter AI-stödets förslag och innan den godkändes.</small></p>
+</section>
+</details>
+
+{% if user.sysadmin %}
+{# AI-assistentens namn (E6, docs/plan/2026-11-19_en_sida_samtal_notiser.md). #}
+<details class="installning" id="ai-namn">
+<summary><span class="del-ikon">{{ ikon("penna") }}</span><h3>AI-assistentens namn</h3><span class="kort-om">{{ ai_visning }}</span></summary>
+<p>Namnet står i mejlen som AI-assistenten skickar, i samtalen med personalen och på knappen Fråga AI. Att det är en AI
+    står alltid efter namnet, till exempel "Alba (AI)". Utan namn heter den AI-assistenten.</p>
+<form data-autospara hx-post="/api/installningar/ai-namn" hx-trigger="change" hx-target="#sparat-ai-namn">
+    <span id="sparat-ai-namn" class="sparat" role="status" aria-live="polite"></span>
+    <div class="form-row">
+        <label for="ai_namn">Namn</label>
+        <input type="text" id="ai_namn" name="ai_namn" maxlength="30" autocomplete="off" value="{{ ai_namn }}" placeholder="Till exempel Alba"
+            aria-describedby="ai-namn-hjalp">
+        <small class="hjalp" id="ai-namn-hjalp">Namnet sparas när du lämnar rutan.</small>
+    </div>
+</form>
+</details>
+{% endif %}
+</div>
+
+<details class="installning">
+<summary><span class="del-ikon">{{ ikon("lagbok") }}</span><h3>Lagwikin</h3><span class="kort-om">Uppdateringar av lagtexterna</span><span class="del-status">{% if lagwiki_forslag %}<span class="badge badge-varning">{{ lagwiki_forslag }} {{ "sida" if lagwiki_forslag == 1 else "sidor" }} att uppdatera</span>{% elif lagwiki_senast %}<span class="badge badge-ok">Kontrollerad {{ (lagwiki_senast | datum).split(" ")[0] }}</span>{% else %}<span class="badge">Inte kontrollerad än</span>{% endif %}</span></summary>
+<section id="lagwiki">
+<p>Diariet jämför lagwikin med lagtexten hos riksdagen.se och EU:s publikationsbyrå, en eller två gånger per år. Ändras en paragraf som en sida bygger på, skriver AI-stödet ett utkast, och du godkänner det.</p>
+<p><a class="knapp" href="/installningar/lagwiki">Öppna lagwikins uppdateringar</a></p>
+</section>
+</details>
+</div>
+</details>
 
 {% if user.sysadmin %}{# dialogen ligger utanför <details>, annars får den ingen yta när den öppnas (2026-11-09) #}
 {% include "_mappvaljare.html" %}

@@ -191,10 +191,33 @@ def forbered(conn):
     """)
 
 
+def _huvudman_fran_installningar(conn):
+    """Uppgifter om huvudman hämtade från Inställningar (single source of truth, P2-IMP-04 / P4-SLIM-02)."""
+    inst = {r[0]: (r[1] or "").strip() for r in conn.execute("SELECT nyckel, varde FROM installning")}
+    uppl_delar = [x for x in (inst.get("huvudman_namn"), inst.get("huvudman_epost"), inst.get("huvudman_telefon")) if x]
+    return {
+        "huvudman": inst.get("huvudman_namn", ""),
+        "organisationsnummer": inst.get("huvudman_orgnr", ""),
+        "skolenheter": inst.get("huvudman_enheter", ""),
+        "kommun": inst.get("huvudman_kommuner", ""),
+        "utbyte": inst.get("huvudman_utbyten", ""),
+        "upplysningar": ", ".join(uppl_delar),
+    }
+
+
+def synka_huvudman(conn, plan):
+    """Fyll i tomma huvudmansuppgifter i en plan från Inställningar utan att skriva över egna ändringar."""
+    hm = _huvudman_fran_installningar(conn)
+    uppg = plan.setdefault("uppgifter", {})
+    for k, v in hm.items():
+        if v and not str(uppg.get(k) or "").strip():
+            uppg[k] = v
+    return plan
+
+
 def mall(conn):
     """En ny plan, byggd av processerna i systemet och huvudmannens uppgifter."""
     from .katalog import IHP
-    inst = {r[0]: r[1] for r in conn.execute("SELECT nyckel, varde FROM installning")}
     processer = []
     typer = _typer_mall()
     for r in conn.execute("SELECT kod, namn, hantering, bevarandetid_ar, gallringsbeslut_ref FROM process ORDER BY kod"):
@@ -205,8 +228,7 @@ def mall(conn):
             "bevarandetid_ar": r["bevarandetid_ar"], "gallringsbeslut_ref": r["gallringsbeslut_ref"] or "",
             "sekretess": SEKRETESS.get(r["kod"], ""), "anmarkning": "", "typer": typer.get(r["kod"], [])})
     uppgifter = {k: "" for k, _, _ in UPPGIFTER}
-    uppgifter["huvudman"] = inst.get("huvudman_namn", "")
-    uppgifter["kommun"] = inst.get("huvudman_kommuner", "")
+    uppgifter.update(_huvudman_fran_installningar(conn))
     uppgifter["system"] = "Diariet (det här systemet), e-post"
     return {"egen_plan": False, "egen_plan_ref": "", "uppgifter": uppgifter, "processer": processer,
             "rutiner": {k: text for k, _, text in RUTINER}}
