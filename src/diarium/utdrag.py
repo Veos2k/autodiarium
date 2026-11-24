@@ -1,5 +1,5 @@
 """Utdrag ur diariet för en period, med eller utan maskning (användaren 2026-11-02: "export and import that is
-system-wide ... in a commonly used format that Ekerö kommun can import ... choose a time period and export with or
+system-wide ... in a commonly used format that kommunen kan import ... choose a time period and export with or
 without maskings").
 
 Två format, båda öppna och vanliga att läsa in i andra system:

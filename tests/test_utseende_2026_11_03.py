@@ -59,8 +59,11 @@ def test_powerpoint_har_titelbild_sidnummer_och_snygga_tabeller(env):
             for j, c in enumerate(rad.cells):
                 if j and re.fullmatch(r"\d+", c.text):
                     assert c.text_frame.paragraphs[0].alignment == PP_ALIGN.RIGHT, "tal står till höger"
+    # P2-IMP-03 (T2): ADMIN får nu öppna diariets statistik; EHT/HUVUDMAN får 403.
     logga_in(client, "ADMIN")
-    assert client.get("/statistik/export?format=pptx").status_code == 403
+    assert client.get("/statistik/export?format=pptx").status_code == 200
+    logga_in(client, "HUVUDMAN")
+    assert client.get("/statistik/export?format=pptx", follow_redirects=False).status_code in (303, 403)
 
 
 def test_elevhalsans_perioder_skrivs_som_i_diariet(env):

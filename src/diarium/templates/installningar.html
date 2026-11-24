@@ -199,14 +199,19 @@
 <details class="installning" id="kammarratt">
 <summary><span class="del-ikon">{{ ikon("vag") }}</span><h3>Kammarrätt för överklaganden</h3><span class="kort-om">Domstolen i besvärshänvisningen</span></summary>
 <form data-autospara hx-post="/api/installningar/uppgifter" hx-disabled-elt="button"
-      hx-trigger="input delay:800ms, change"
+      hx-trigger="change"
       hx-target="#sparat-kammarratt">
     <span id="sparat-kammarratt" class="sparat" role="status" aria-live="polite"></span>
-    <p>Sökanden kan överklaga ett beslut om avslag eller maskning till kammarrätten (6 kap. 8 § OSL). Skolan ligger i Ekerö kommun, Stockholms län. Den hör till Förvaltningsrätten i Stockholms domkrets, och den hör till Kammarrätten i Stockholm (förordningen (1977:937) om allmänna förvaltningsdomstolars behörighet m.m.).</p>
+    <p>Sökanden kan överklaga ett beslut om avslag eller maskning till kammarrätten (6 kap. 8 § OSL). Välj den av Sveriges fyra kammarrätter som skolans förvaltningsrätt hör till enligt förordningen (1977:937) om allmänna förvaltningsdomstolars behörighet m.m.</p>
     <div class="form-row">
         <label for="kammarratt_namn">Kammarrätt för överklaganden</label>
-        <input type="text" id="kammarratt_namn" name="kammarratt" value="{{ kammarratt }}" maxlength="100" placeholder="{{ standard_kammarratt }}">
-        <small>Namnet står i besvärshänvisningen i varje beslut, i avvisningsbeslutet och i följebrevet till domstolen. Är rutan tom används {{ standard_kammarratt }}. Ändra bara om skolans domkrets ändras.</small>
+        {% set vald_kr = kammarratt or standard_kammarratt %}
+        <select id="kammarratt_namn" name="kammarratt">
+            {% for kr in kammarratter %}
+            <option value="{{ kr }}"{% if vald_kr == kr %} selected{% endif %}>{{ kr }}</option>
+            {% endfor %}
+        </select>
+        <small>Namnet står i besvärshänvisningen i varje beslut, i avvisningsbeslutet och i följebrevet till domstolen. Standard är {{ standard_kammarratt }}.</small>
     </div>
 </form>
 </details>
@@ -292,6 +297,9 @@
     <span id="sparat-fyra" class="sparat" role="status" aria-live="polite"></span>
     <label><input type="checkbox" name="pa" value="1"{% if fyra_ogon %} checked{% endif %}> Fyra ögon: den som har lagt till en maskning får inte själv besluta om den</label>
 </form>
+{% if med_ratt | length < 2 %}
+<p class="notis varning" role="status"><strong>Observera:</strong> Just nu får bara {{ med_ratt | length }} person besluta om maskning och avslag. Slår du på fyra ögon måste någon annan med beslutsrätt fatta beslutet om du själv har lagt till en maskning.</p>
+{% endif %}
 </section>
 </details>
 
@@ -528,31 +536,6 @@ gröna snabbare. Gula och röda ska alltid granskas noga.</p>
 </details>
 {% endif %}
 
-{% if user.sysadmin %}
-<details class="installning" id="brave">
-<summary><span class="del-ikon">{{ ikon("sok") }}</span><h3>Webbsökning</h3><span class="kort-om">Brave Search: {{ "på" if brave.pa else "av" }}</span></summary>
-<p>AI-stödet kan söka på webben med Brave Search, till exempel efter skolans öppettider när huvudmans uppgifter
-    hämtas. Sökningen skickar bara skolans namn till Brave, aldrig något ur diariet.</p>
-<p class="ledtext">Nyckeln får du på <code>brave.com/search/api</code>. Det finns en gratisnivå. Nyckeln provas innan den sparas.</p>
-{% if brave.sparad %}<p class="notis klar" role="status">En nyckel är sparad (slutar på <code>{{ brave.slut }}</code>).</p>
-{% elif brave.server %}<p class="notis" role="status">En nyckel är satt på servern (slutar på <code>{{ brave.slut }}</code>). En nyckel som sparas här gäller före den.</p>
-{% else %}<p class="notis" role="status">Ingen nyckel: webbsökningen är av. Skolverkets register och skolans egen webbsida används ändå.</p>{% endif %}
-<form hx-post="/api/installningar/brave" hx-disabled-elt="button" data-kraver-inmatning>
-    <div class="form-row">
-        <label for="brave_api_key">{{ "Ny nyckel" if brave.sparad else "Nyckel" }}</label>
-        <input type="password" id="brave_api_key" name="brave_api_key" autocomplete="off" spellcheck="false"
-               placeholder="Klistra in nyckeln från Brave" required>
-    </div>
-    <div class="knapprad"><button type="submit" data-skickar="Provar nyckeln …">Prova och spara</button></div>
-</form>
-{% if brave.sparad %}
-<form hx-post="/api/installningar/brave" hx-vals='{"ta_bort": "1"}' hx-confirm="Ta bort nyckeln? Då är webbsökningen av.">
-    <div class="knapprad"><button type="submit" class="sekundar">Ta bort nyckeln</button></div>
-</form>
-{% endif %}
-</details>
-{% endif %}
-
 </section>
 
 {% if user.roll in ("ADMIN", "SYSADMIN") %}
@@ -580,7 +563,7 @@ vad det gäller, när, och hur långt skolan har kommit.</p>
     <span id="sparat-anmal-doman" class="sparat" role="status" aria-live="polite"></span>
     <div class="form-row">
         <label for="eht_anmal_doman">Anmälan till elevhälsan: bara e-postadresser på domänen</label>
-        <input type="text" id="eht_anmal_doman" name="eht_anmal_doman" value="{{ skolregister.eht_anmal_doman }}" placeholder="birkaskolan.se" autocomplete="off">
+        <input type="text" id="eht_anmal_doman" name="eht_anmal_doman" value="{{ skolregister.eht_anmal_doman }}" placeholder="skolan.se" autocomplete="off">
         <small>Gäller Personalingång. Personalen skriver sin e-postadress på jobbet och öppnar sidan med en länk i ett mejl. Elevernas adresser (med elev@) får aldrig en länk. Tomt: alla andra adresser godtas.</small>
     </div>
 </form>

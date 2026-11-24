@@ -179,6 +179,8 @@
         <input type="date" id="ant-datum" name="datum" value="{{ idag }}" max="{{ idag }}"></div>
     <div class="form-row"><label for="ant-med">Med vem? (frivilligt)</label>
         <input type="text" id="ant-med" name="med_vem" autocomplete="off" placeholder="Till exempel vårdnadshavare till elev i 4B"></div>
+    <div class="form-row"><label for="ant-process">Process (frivilligt)</label>
+        <select id="ant-process" name="process_kod"><option value="">Välj process – eller låt AI-stödet föreslå</option>{% for p in processer %}<option value="{{ p.kod }}">{{ p.kod }} {{ p.namn }}</option>{% endfor %}</select></div>
     <div class="form-row"><label for="ant-text">Anteckning</label>
         <textarea id="ant-text" name="text" data-formulera="anteckning" rows="6" required></textarea></div>
     <button type="submit">Spara anteckningen</button>

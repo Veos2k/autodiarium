@@ -71,7 +71,9 @@ def test_diariets_statistik_laddas_ner_hel(env):
     _alla_delar([h.replace("Handlingar per kvartal", "Handlingar per kvartal") for h in rubriker], filer, diagram=7)
     assert "Klara inom tidsmålet" in _text(filer)["csv"], "fakta under rubrikerna kommer med"
     logga_in(client, "ADMIN")
-    assert client.get("/statistik/export?format=pdf").status_code == 403
+    assert client.get("/statistik/export?format=pdf").status_code == 200
+    logga_in(client, "EHT")
+    assert client.get("/statistik/export?format=pdf", follow_redirects=False).status_code in (303, 403)
 
 
 def test_elevhalsans_statistik_laddas_ner_hel(env):

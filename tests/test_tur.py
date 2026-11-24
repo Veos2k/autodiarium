@@ -15,7 +15,9 @@ def test_startar_forsta_gangen_och_inte_sedan(env):
     client, db = env
     logga_in(client, "ADMIN")
     s = BeautifulSoup(client.get("/").text, "html.parser")
-    assert s.body.get("data-tur-auto") == "1", "första gången startar rundturen av sig själv"
+    assert s.body.get("data-tur-auto") == "1", "första gången startar rundturen av sig själv på startsidan"
+    # P2-IMP-01: djuplänkar startar inte rundturen automatiskt.
+    assert not BeautifulSoup(client.get("/sok").text, "html.parser").body.get("data-tur-auto")
     r = client.post("/api/tur/klar", headers=cid(client))
     assert r.status_code == 204
     assert not BeautifulSoup(client.get("/").text, "html.parser").body.get("data-tur-auto")

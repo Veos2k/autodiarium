@@ -487,38 +487,6 @@ async def installningar_ai_namn(request: Request):
     return Response(f"Sparat. AI-assistenten heter nu {visas}.", media_type="text/plain")
 
 
-@app.post("/api/installningar/brave")
-async def installningar_brave(request: Request):
-    """Nyckeln till Brave Search, för webbsökningen när huvudmannens uppgifter hämtas (användaren 2026-10-24).
-    Bara systemadministratören. Nyckeln provas först: en nyckel som Brave inte godtar sparas inte. Den visas aldrig
-    igen och skrivs aldrig i loggen, bara att den ändrades."""
-    from .huvudman_hamta import prova_brave
-    user = require_sysadmin(request)
-    form = await request.form()
-    ta_bort = form.get("ta_bort") == "1"
-    nyckel = re.sub(r"\s", "", str(form.get("brave_api_key", "")))
-    if not ta_bort:
-        if not re.fullmatch(r"[A-Za-z0-9_\-]{10,100}", nyckel):
-            raise HTTPException(400, "Klistra in hela nyckeln från Brave (bokstäver, siffror, - och _).",
-                                headers={"X-Fel-Falt": "brave_api_key"})
-        fel = await prova_brave(nyckel)
-        if fel and "godtog inte" in fel:
-            raise HTTPException(400, fel, headers={"X-Fel-Falt": "brave_api_key"})
-    conn = get_db()
-    try:
-        with conn:
-            fore = conn.execute("SELECT varde FROM installning WHERE nyckel = 'brave_api_key'").fetchone()
-            if ta_bort:
-                conn.execute("DELETE FROM installning WHERE nyckel = 'brave_api_key'")
-            else:
-                conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('brave_api_key', ?)", (nyckel,))
-            logg(conn, "ANVANDARE", "DELETE" if ta_bort else "UPDATE", "installning", "brave_api_key",
-                 aktor_id=str(user["id"]), fore="satt" if fore else None, efter=None if ta_bort else "satt")
-    finally:
-        conn.close()
-    return Response(status_code=204, headers={"HX-Redirect": "/installningar#brave"})
-
-
 @app.post("/api/installningar/uppgifter")
 async def installningar_uppgifter_post(request: Request):
     """Spara huvudmannens uppgifter (endast ADMIN)."""
@@ -575,9 +543,10 @@ async def installningar_uppgifter_post(request: Request):
                     continue
                 if key == "kammarratt":
                     # Kammarrätten för överklaganden: tomt = standardvärdet (Kammarrätten i Stockholm).
+                    from .service import KAMMARRATTER
                     val = " ".join(str(body[key]).split())
-                    if len(val) > 100 or (val and not re.fullmatch(r"[\w .,\-–()åäöÅÄÖéÉ]+", val)):
-                        raise HTTPException(400, "Skriv namnet på en kammarrätt, till exempel Kammarrätten i Stockholm.",
+                    if val and val not in KAMMARRATTER:
+                        raise HTTPException(400, "Välj en av Sveriges fyra kammarrätter.",
                                             headers={"X-Fel-Falt": "kammarratt"})
                     fore = conn.execute("SELECT varde FROM installning WHERE nyckel = 'kammarratt'").fetchone()
                     if (fore["varde"] if fore else "") == val:
@@ -778,9 +747,9 @@ def _skolregister_fel(nyckel, val):
     if nyckel in ("google_admin", "eht_huvudman_epost") and val:
         if val.count("@") != 1 or "." not in val.split("@")[1] or " " in val:
             return "E-postadressen ser inte rätt ut.", nyckel
-    # Anmälan bara från adresser på skolans domän (användaren 2026-11-01), till exempel birkaskolan.se.
+    # Anmälan bara från adresser på skolans domän (användaren 2026-11-01), till exempel skolan.se.
     if nyckel == "eht_anmal_doman" and val and not re.fullmatch(r"@?[a-z0-9-]+(\.[a-z0-9-]+)+", val.lower()):
-        return "Skriv bara domänen, till exempel birkaskolan.se.", nyckel
+        return "Skriv bara domänen, till exempel skolan.se.", nyckel
     if nyckel == "lamna_in" and val not in ("pa", "av"):
         return "Välj öppen eller stängd.", nyckel
     if nyckel in ("google_elev_ou", "google_personal_ou") and val and not val.startswith("/"):
@@ -1226,10 +1195,14 @@ async def skapa_anteckning(request: Request):
             if not a or a["status"] == "AVSLUTAD":
                 raise HTTPException(400, "Välj ett öppet ärende.")
         try:
+            process_kod = str(form.get("process_kod", "")).strip() or None
             hid = skapa.anteckning(conn, get_store(), user, form.get("rubrik", ""), form.get("text", ""), datum,
-                                   str(form.get("typ", "")), str(form.get("med_vem", "")), arende_id or None)
+                                   str(form.get("typ", "")), str(form.get("med_vem", "")), arende_id or None,
+                                   process_kod=process_kod)
         except ValueError as e:
-            raise HTTPException(400, _rubrik_fel(e) if "rubrik ogiltig" in str(e) else str(e))
+            msg = _rubrik_fel(e) if "rubrik ogiltig" in str(e) else str(e)
+            hdrs = {"X-Fel-Falt": "process_kod"} if "process" in str(e).lower() else None
+            raise HTTPException(400, msg, headers=hdrs)
         if arende_id:
             # Från ärendesidan: tillbaka dit, där anteckningen står i listan.
             return JSONResponse({"handling_id": hid}, headers=kvitto(
@@ -2951,32 +2924,6 @@ async def konto_oppna_delar(request: Request):
     finally:
         conn.close()
     return Response(status_code=204)
-
-
-@app.post("/api/konto/datumformat")
-async def konto_datumformat(request: Request):
-    """Spara användarens datumformat."""
-    user = get_user(request)
-    form = await request.form()
-    format = str(form.get("datumformat", "")).strip()
-    
-    from .datumformat import FORMAT
-    if format not in FORMAT:
-        raise HTTPException(400, "Okänt datumformat.")
-    
-    conn = get_db()
-    try:
-        with conn:
-            conn.execute("UPDATE anvandare SET datumformat = ? WHERE id = ?", (format, user["id"]))
-            logg(conn, "ANVANDARE", "UPDATE", "anvandare", user["id"],
-                 kanal="konto/datumformat", aktor_id=str(user["id"]),
-                 efter=json.dumps({"datumformat": format}))
-    finally:
-        conn.close()
-    
-    resp = Response(status_code=200)
-    resp.headers["HX-Refresh"] = "true"
-    return resp
 
 
 @app.post("/api/konto/nytt-losenord")

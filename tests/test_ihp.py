@@ -18,12 +18,14 @@ def _h(client):
 
 
 def test_mall_fragor_och_eget_utkast(env):
+    """P4-IMP-06 (T2): IHP-mallen hämtar kommun automatiskt från huvudman_kommuner när den är inställd."""
     client, db = env
     logga_in(client, "ADMIN")
     s = BeautifulSoup(client.get("/installningar/ihp").text, "html.parser")
     assert s.select("details.ihp-process"), "mallen har en ruta per process"
+    assert s.select_one("#u-kommun")["value"] == "Exempelstad och Grannby kommun"
     fragor = s.select_one("#fragor").get_text()
-    assert "organisationsnummer" in fragor and "kommun" in fragor, "saknade uppgifter blir frågor"
+    assert "organisationsnummer" in fragor and "I vilken kommun" not in fragor
     r = client.post("/api/ihp/utkast", data={"egen_plan": "0", "organisationsnummer": "556000-0000", "kommun": "Exempelstad",
                                             "p_3.5_bevarandetid": "10"}, headers=_h(client))
     assert r.status_code == 200, r.text
@@ -32,6 +34,13 @@ def test_mall_fragor_och_eget_utkast(env):
     assert "organisationsnummer" not in s.select_one("#fragor").get_text()
     r = client.post("/api/ihp/utkast", data={"p_3.5_bevarandetid": "tio"}, headers=_h(client))
     assert r.status_code == 400
+    # När huvudman_kommuner saknas blir kommun en fråga i #fragor.
+    import sqlite3 as _sq
+    with _sq.connect(db) as _c:
+        _c.execute("DELETE FROM installning WHERE nyckel = 'huvudman_kommuner'")
+        _c.execute("DELETE FROM ihp_version")
+    s_tom = BeautifulSoup(client.get("/installningar/ihp").text, "html.parser")
+    assert "I vilken kommun" in s_tom.select_one("#fragor").get_text()
     # Egen plan: bara var den finns, och bevarandetiderna.
     client.post("/api/ihp/utkast", data={"egen_plan": "1", "egen_plan_ref": ""}, headers=_h(client))
     s = BeautifulSoup(client.get("/installningar/ihp").text, "html.parser")

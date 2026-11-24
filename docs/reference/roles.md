@@ -40,6 +40,7 @@ login code). – = no.
 | Cull documents whose retention has passed (`/gallring`), under the board's signed decision | D | D | – |
 | Approve or reject correction proposals and new tags | ✓ | – | – |
 | Export the search result as CSV | ✓ | ✓ | ✓ (logged; hidden fields show as `[sekretess]`) |
+| See statistics (`/statistik` and `/statistik/export`, counts only) | ✓ | ✓ | ✓ |
 | Make a registry extract for the public (`diarieutdrag.csv`) | ✓ | – | – |
 
 ### Information for staff's work (tjänstebegäran)
@@ -173,7 +174,7 @@ The auditor's start page is the log. Everyone's actions are in the log, includin
 | Users: add, deactivate, new login code, **change role** (logged with before and after) | ✓ | – | – | – |
 | The default theme for everyone | ✓ | – | – | – |
 | **Säkerhetskopia**: copies, restore, exports, archive packages, settings, approve AI requests | ✓ | – | – | – |
-| Own account: theme, date format, log out everywhere | ✓ | ✓ | ✓ | ✓ (and EHT) |
+| Own account: theme, log out everywhere | ✓ | ✓ | ✓ | ✓ (and EHT) |
 
 There must always be at least one active system administrator: the last one cannot be deactivated or given another
 role, and nobody can change their own role. A database from before the role existed is upgraded on start: the first

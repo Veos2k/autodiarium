@@ -21,8 +21,8 @@ def registrera_rutter(app, require_user):
     def _statistik_urval(request):
         """Rollen och urvalet för diariets statistik: (user, skala, fran, till)."""
         user = require_user(request)
-        if user["roll"] not in ("REVISOR", "BESLUTSFATTARE") and not user.get("sysadmin"):
-            raise HTTPException(403, "Statistiken är för rektorn (beslutsfattaren), revisorn och systemadministratören.")
+        if user["roll"] not in ("ADMIN", "REVISOR", "BESLUTSFATTARE") and not user.get("sysadmin"):
+            raise HTTPException(403, "Statistiken är för registratorn, rektorn (beslutsfattaren), revisorn och systemadministratören.")
         qp = request.query_params
         skala = qp.get("skala", "manad")
         if skala not in ("vecka", "manad", "kvartal", "lasar", "ar"):

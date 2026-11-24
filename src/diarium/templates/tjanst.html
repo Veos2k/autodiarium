@@ -61,7 +61,7 @@ för sitt arbete, och inte mer. Uppgifter från elevhälsan lämnas bara ut om d
 <form method="get" action="/tjanst/{{ t.id }}" class="tjanst-sok" role="search" aria-labelledby="tjanst-sok-rubrik">
     {% if utan_arende %}<input type="hidden" name="utan_arende" value="1">{% endif %}
     <label for="tjanst-q">Sökord, ärendenummer eller diarienummer</label>
-    <input id="tjanst-q" name="q" type="search" value="{{ q }}" placeholder="kränkning OCH 4B, 2026-0004 eller 2026-0000-00012">
+    <input id="tjanst-q" name="q" type="search" value="{{ q }}" placeholder="Sök på ord, ärendenummer eller diarienummer">
     <button type="submit" class="sekundar">{{ ikon("sok") }}Sök</button>
 </form>
 <div class="tjanst-sok-val">

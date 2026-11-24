@@ -84,11 +84,12 @@ def registrera_fil(conn, store, data, namn, mime, user, riktning="INKOMMEN", dat
     return hid, None
 
 
-def anteckning(conn, store, user, rubrik, text, datum, typ="TELEFON", med_vem="", arende_id=None):
+def anteckning(conn, store, user, rubrik, text, datum, typ="TELEFON", med_vem="", arende_id=None, process_kod=None):
     """En tjänsteanteckning: det som sades i telefon, på ett möte eller vid ett besök. Blir en upprättad handling (PDF)."""
-    from .service import pdf_fran_markdown, validate_beskrivning, fts_uppdatera, handling_koppla
+    from .service import pdf_fran_markdown, validate_beskrivning, fts_uppdatera, handling_koppla, berakna_bevaras_till
     rubrik = " ".join((rubrik or "").split())
     text = (text or "").strip()
+    process_kod = (process_kod or "").strip() or None
     if typ not in ANTECKNINGAR:
         raise ValueError("Välj vad anteckningen gäller.")
     if not rubrik:
@@ -97,7 +98,10 @@ def anteckning(conn, store, user, rubrik, text, datum, typ="TELEFON", med_vem=""
         raise ValueError("rubrik ogiltig: " + "; ".join(validate_beskrivning(rubrik)))
     if not text:
         raise ValueError("Skriv vad som sades eller hände.")
+    if process_kod and not conn.execute("SELECT 1 FROM process WHERE kod = ?", (process_kod,)).fetchone():
+        raise ValueError("Välj en giltig process.")
     datum = datum or _nu().strftime("%Y-%m-%d")
+    bevaras_till = berakna_bevaras_till(conn, process_kod, datum + "T12:00:00") if process_kod else None
     md = (f"# {rubrik}\n\nTjänsteanteckning: {ANTECKNINGAR[typ].lower()}\n\nDatum: {datum}\n\n"
           f"Antecknad av: {user['namn']}\n\n" + (f"Med: {' '.join(med_vem.split())}\n\n" if med_vem.strip() else "")
           + "## Anteckning\n\n" + text)
@@ -108,13 +112,16 @@ def anteckning(conn, store, user, rubrik, text, datum, typ="TELEFON", med_vem=""
     # anteckningen. Tomt är ett val som AI-stödet inte ändrar.
     with conn:
         conn.execute("UPDATE handling SET riktning = 'UPPRATTAD', upprattad_at = ?, inkom_at = NULL, kanal = ?, "
-                     "beskrivning = ?, avsandare = NULL, mottagare = NULL, upprattad_av = ?, datum_osaker = 0 WHERE id = ?",
+                     "beskrivning = ?, avsandare = NULL, mottagare = NULL, upprattad_av = ?, datum_osaker = 0, "
+                     "process_kod = COALESCE(?, process_kod), bevaras_till = COALESCE(?, bevaras_till) WHERE id = ?",
                      (datum + "T12:00:00", "TELEFON" if typ == "TELEFON" else ("BESOK" if typ == "BESOK" else "EGEN"),
-                      rubrik, user["namn"], hid))
+                      rubrik, user["namn"], process_kod, bevaras_till, hid))
         fts_uppdatera(conn, hid, rubrik)
         # Den som skrev anteckningen i diariet har upprättat den (användaren 2026-10-10).
         fakta = {"riktning": "UPPRATTAD", "beskrivning": rubrik, "datum": datum, "avsandare": "", "mottagare": "",
                  "upprattad_av": user["namn"]}
+        if process_kod:
+            fakta["process_kod"] = process_kod
         logg(conn, "ANVANDARE", "UPDATE", "handling", hid,
              efter=json.dumps(fakta, ensure_ascii=False),
              orsak="Tjänsteanteckning", aktor_id=str(user["id"]))

@@ -102,36 +102,18 @@ def test_bara_publika_adresser():
 
 
 def test_brave_nyckel_bara_systemadmin_och_aldrig_i_klartext(env, monkeypatch):
+    """P2-SLIM-05 (T2): Webbsökning (Brave Search UI) är borttaget från Inställningar och HTTP-API:t; env-reserv finns kvar."""
     client, db = env
     from diarium import huvudman_hamta as H
     import sqlite3
-    provat = []
-
-    async def prova(n):
-        provat.append(n)
-        return "Brave godtog inte nyckeln. Kontrollera att hela nyckeln är kopierad." if n.startswith("FEL") else None
-    monkeypatch.setattr(H, "prova_brave", prova)
-    for roll in ("ADMIN", "REVISOR", "BESLUTSFATTARE", "EHT"):
+    for roll in ("ADMIN", "SYSADMIN"):
         logga_in(client, roll)
-        assert client.post("/api/installningar/brave", data={"brave_api_key": "BSA_abcdefghijk"}, headers=cid(client)).status_code == 403
-        assert 'id="brave"' not in client.get("/installningar").text if roll == "ADMIN" else True
-    logga_in(client, "SYSADMIN")
-    r = client.post("/api/installningar/brave", data={"brave_api_key": "FEL_abcdefghijk"}, headers=cid(client))
-    assert r.status_code == 400 and "godtog inte" in r.text and r.headers.get("X-Fel-Falt") == "brave_api_key"
-    r = client.post("/api/installningar/brave", data={"brave_api_key": "BSA_abcdefghijkWXYZ"}, headers=cid(client))
-    assert r.status_code == 204
-    c = sqlite3.connect(db)
-    assert c.execute("SELECT varde FROM installning WHERE nyckel = 'brave_api_key'").fetchone() == ("BSA_abcdefghijkWXYZ",)
-    logg = " ".join(str(x) for x in c.execute("SELECT fore, efter FROM audit_logg WHERE rad_id = 'brave_api_key'").fetchall())
-    assert "BSA_" not in logg and "satt" in logg, "nyckeln skrivs aldrig i loggen"
-    sida = client.get("/installningar").text
-    s = BeautifulSoup(sida, "html.parser").select_one("#brave")
-    assert "WXYZ" in s.get_text() and "BSA_abcdefghijkWXYZ" not in sida, "bara de sista tecknen visas"
+        assert 'id="brave"' not in client.get("/installningar").text
+        r = client.post("/api/installningar/brave", data={"brave_api_key": "BSA_abcdefghijk"}, headers=cid(client))
+        assert r.status_code in (404, 405)
+    monkeypatch.setenv("BRAVE_API_KEY", "BSA_envfallback1234")
     with sqlite3.connect(db) as c2:
-        assert H.brave_nyckel(c2) == "BSA_abcdefghijkWXYZ"
-    r = client.post("/api/installningar/brave", data={"ta_bort": "1"}, headers=cid(client))
-    assert r.status_code == 204
-    assert not sqlite3.connect(db).execute("SELECT 1 FROM installning WHERE nyckel = 'brave_api_key'").fetchone()
+        assert H.brave_nyckel(c2) == "BSA_envfallback1234"
 
 
 def test_fyll_i_fyller_bara_de_ibockade_och_sparar_en_gang():

@@ -206,6 +206,7 @@ def mall(conn):
             "sekretess": SEKRETESS.get(r["kod"], ""), "anmarkning": "", "typer": typer.get(r["kod"], [])})
     uppgifter = {k: "" for k, _, _ in UPPGIFTER}
     uppgifter["huvudman"] = inst.get("huvudman_namn", "")
+    uppgifter["kommun"] = inst.get("huvudman_kommuner", "")
     uppgifter["system"] = "Diariet (det här systemet), e-post"
     return {"egen_plan": False, "egen_plan_ref": "", "uppgifter": uppgifter, "processer": processer,
             "rutiner": {k: text for k, _, text in RUTINER}}

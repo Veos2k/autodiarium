@@ -76,11 +76,13 @@ def test_statistik_pptx_export(env):
 
 
 def test_statistik_rollkontroll(env):
-    """ADMIN kan inte ta fram statistik (rolle: REVISOR/BESLUTSFATTARE/SYSADMIN)."""
+    """P2-IMP-03 (T2): ADMIN får nu öppna statistik; EHT och HUVUDMAN får 403."""
     client, db = env
     logga_in(client, "ADMIN")
-    r = client.get("/statistik/export?format=csv")
-    assert r.status_code == 403
+    assert client.get("/statistik/export?format=csv").status_code == 200
+    for roll in ("EHT", "HUVUDMAN"):
+        logga_in(client, roll)
+        assert client.get("/statistik/export?format=csv", follow_redirects=False).status_code in (303, 403)
 
 
 

@@ -619,8 +619,12 @@ jinja_env.globals["visa_som_lista"] = _visa_som_lista
 
 
 def _tur_auto(user):
-    """Ska rundturen starta av sig själv på sidan (första inloggningen, tur.py)? Fel här får aldrig stoppa sidan."""
+    """Ska rundturen starta av sig själv på sidan (första inloggningen, tur.py)? Endast startsidor, inte djuplänkar."""
     if not user:
+        return False
+    scope = _request_var.get()
+    vag = (scope.get("path", "/") if scope else "/")
+    if vag not in ("/", "/eht", "/huvudman"):
         return False
     try:
         from . import tur
@@ -2212,9 +2216,11 @@ def register_ui_routes(app):
         typer = {}
         for ext, namn in FILTYPER.items():
             typer.setdefault(namn, []).append(ext)
+        from .katalog import IHP
         html = render_template("skapa.html", {
             "active": "skapa", "user": user, "nya": nya, "fanns": fanns,
             "riktningar": skapa.RIKTNINGAR, "kanaler_in": skapa.KANALER_IN, "anteckningar": skapa.ANTECKNINGAR,
+            "processer": [{"kod": k, "namn": v["namn"]} for k, v in IHP.items()],
             "filtyper": typer, "idag": stockholm_now().strftime("%Y-%m-%d"),
             "max_filer": skapa.MAX_FILER, "vad": request.query_params.get("vad", ""),
         })
@@ -4381,13 +4387,10 @@ def register_ui_routes(app):
                          for k, n in epost.NYCKEL.items() if k != "pass"}
         epost_env = sorted(n for k, n in epost.NYCKEL.items() if os.environ.get(epost.MILJO[k]))
         epost_pass_sparat = bool(settings.get("smtp_pass"))
-        # Brave Search (2026-10-24): bara om en nyckel finns, och dess sista tecken. Nyckeln skickas aldrig till mallen.
-        _bn = settings.get("brave_api_key") or os.environ.get("BRAVE_API_KEY") or ""
-        brave = {"sparad": bool(settings.get("brave_api_key")), "server": bool(os.environ.get("BRAVE_API_KEY")),
-                 "pa": bool(_bn), "slut": _bn[-4:] if len(_bn) >= 12 else ""}
+        from .service import KAMMARRATTER
 
         html = render_template("installningar.html", {
-            "brave": brave, "ai_namn": settings.get("ai_namn") or "",
+            "ai_namn": settings.get("ai_namn") or "",
             "ai_visning": f"{settings['ai_namn']} (AI)" if settings.get("ai_namn") else "AI-assistenten",
             "active": "installningar",
             "epost": epost_visning,
@@ -4427,6 +4430,7 @@ def register_ui_routes(app):
             "auto_godkann": settings.get("auto_godkann", "av"),
             "portal": settings.get("portal", "av"),
             "kammarratt": settings.get("kammarratt", ""), "standard_kammarratt": STANDARD_KAMMARRATT,
+            "kammarratter": KAMMARRATTER,
             "huvudman_storlek": settings.get("huvudman_storlek", ""),
             "huvudman_orgnr": settings.get("huvudman_orgnr", ""),
             "fyra_ogon": settings.get("fyra_ogon") == "1",

@@ -82,8 +82,10 @@ def test_statistiksidan_veckor_och_siffror(env):
     assert etiketter == ["Nya handlingar", "Begäranden", "Handlingar med sekretess", "Öppna ärenden"]
 
 
-def test_statistiksidan_ar_stangd_for_handlaggaren(env):
-    """Negativ roll (AGENTS.md T3)."""
+def test_statistiksidan_ar_stangd_for_eht_och_oppen_for_admin(env):
+    """P2-IMP-03 (T2): ADMIN får nu se /statistik (T3: EHT och HUVUDMAN får 403)."""
     client, _ = env
     logga_in(client, "ADMIN")
-    assert client.get("/statistik", follow_redirects=False).status_code == 403
+    assert client.get("/statistik", follow_redirects=False).status_code == 200
+    logga_in(client, "EHT")
+    assert client.get("/statistik", follow_redirects=False).status_code in (303, 403)

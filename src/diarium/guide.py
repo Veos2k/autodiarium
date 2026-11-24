@@ -484,7 +484,7 @@ _STEG = [
                            "Skriv en anteckning efter varje samtal eller möte.",
                            "När allt är gjort: skriv vad som utreddes och gjordes, och klicka Avsluta ärendet."]),
     (r"/mitt-konto", ["Klicka på en rubrik för att öppna den.",
-                      "Tema och datumformat sparas direkt när du väljer.",
+                      "Tema sparas direkt när du väljer.",
                       "Kan någon annan känna till ditt lösenord? Öppna Lösenord och klicka Ge mig ett nytt lösenord. Då avslutas dina andra inloggningar."]),
 ]
 
@@ -626,10 +626,8 @@ KLART_API = [
     ("POST", r"/api/installningar/provlasning", "Klart. Provläsningen är registrerad."),
     ("POST", r"/api/installningar/fyra-ogon", "Klart. Inställningen för fyra ögon är sparad."),
     ("POST", r"/api/konto/nytt-losenord", "Klart. Du har ett nytt lösenord. Skriv upp det."),
-    ("POST", r"/api/konto/datumformat", "Klart. Datumformatet är sparat."),
     ("POST", r"/api/konto/rorelse", "Klart. Valet om rörelse är sparat."),
     ("POST", r"/api/konto/oppna-delar", "Klart. Sidan kommer ihåg om delen är öppen."),
-    ("POST", r"/api/installningar/brave", "Klart. Inställningen för webbsökningen är sparad."),
     ("POST", r"/api/installningar/ai-namn", "Klart. AI-assistentens namn är sparat."),
     ("POST", r"/api/installningar/varumarke", "Klart. Namn och logotyp är sparade."),
     ("POST", r"/api/konto/notiser", "Klart. Ditt val om e-post är sparat."),

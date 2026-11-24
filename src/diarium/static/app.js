@@ -1006,124 +1006,10 @@ document.addEventListener('input', e => {
     window.addEventListener("hashchange", oppna);
 })();
 
-// Datumfält i användarens format. Webbläsarens egna datumfält visar formatet efter webbläsarens språk (ofta USA:s),
-// så vi visar ett textfält i valt format och behåller det dolda riktiga fältet med ISO-värdet som skickas till servern.
-// Automatiskt = efter webbläsarens språk och land, och tidszonen när språket inte säger landet.
+// Klockslag på samma sätt: ett textfält tt:mm (alltid 24 timmar) med en klockknapp i fältet. Webbläsarens eget
+// fält visade 02:00 AM med engelska inställningar och såg inte ut som de andra fälten (användaren 2026-11-03).
 (() => {
-    const FORMAT = {
-        ISO: {ex: 'ÅÅÅÅ-MM-DD', delar: ['y', 'm', 'd'], sep: '-'},
-        EU_PUNKT: {ex: 'DD.MM.ÅÅÅÅ', delar: ['d', 'm', 'y'], sep: '.'},
-        EU_SNED: {ex: 'DD/MM/ÅÅÅÅ', delar: ['d', 'm', 'y'], sep: '/'},
-        US: {ex: 'MM/DD/ÅÅÅÅ', delar: ['m', 'd', 'y'], sep: '/'},
-    };
-    const automatiskt = () => {
-        const sprak = (navigator.languages && navigator.languages[0]) || navigator.language || 'sv-SE';
-        const [l, land] = sprak.toLowerCase().split('-');
-        const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone || '');
-        if (['sv', 'lt', 'hu', 'ja', 'zh', 'ko'].includes(l)) return 'ISO';
-        if (l === 'en' && !land) {
-            if (tz === 'Europe/Stockholm') return 'ISO';
-            if (tz.startsWith('Europe/')) return 'EU_SNED';
-            return 'US';
-        }
-        if (l === 'en') return land === 'us' ? 'US' : (land === 'ca' ? 'ISO' : 'EU_SNED');
-        if (['fr', 'es', 'it', 'pt', 'nl', 'el'].includes(l)) return land === 'ca' ? 'ISO' : 'EU_SNED';
-        if (['de', 'fi', 'nb', 'no', 'nn', 'da', 'pl', 'cs', 'sk', 'ru', 'tr', 'et', 'lv', 'uk'].includes(l)) return 'EU_PUNKT';
-        return 'ISO';
-    };
-    const sparat = document.documentElement.dataset.datumformat || 'AUTO';
-    const val = FORMAT[sparat] ? sparat : automatiskt();
-    // Servern använder samma val när formatet är Automatiskt.
-    if (sparat === 'AUTO') document.cookie = 'datumformat_auto=' + val + '; path=/; max-age=31536000; samesite=strict';
-    const f = FORMAT[val];
     const tva = n => String(n).padStart(2, '0');
-    const visa = (iso, tid) => {
-        const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(iso || '');
-        if (!m) return '';
-        const v = {y: m[1], m: m[2], d: m[3]};
-        return f.delar.map(k => v[k]).join(f.sep) + (tid && m[4] ? ' ' + m[4] + ':' + m[5] : '');
-    };
-    const tolka = (text, tid) => {
-        const t = text.trim();
-        if (!t) return '';
-        const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2})[:.](\d{2}))?$/.exec(t);
-        let y, mo, d, h, mi;
-        if (iso) [, y, mo, d, h, mi] = iso;
-        else {
-            const m = /^(\d{1,4})\D(\d{1,2})\D(\d{1,4})(?:[ ,T]+(\d{1,2})[:.](\d{2}))?$/.exec(t);
-            if (!m) return null;
-            const v = {};
-            f.delar.forEach((k, i) => { v[k] = m[i + 1]; });
-            [y, mo, d, h, mi] = [v.y, v.m, v.d, m[4], m[5]];
-        }
-        if (String(y).length === 2) y = '20' + y;
-        if (String(y).length !== 4) return null;
-        const dt = new Date(+y, +mo - 1, +d);
-        if (dt.getFullYear() !== +y || dt.getMonth() !== +mo - 1 || dt.getDate() !== +d) return null;
-        let ut = y + '-' + tva(mo) + '-' + tva(d);
-        if (tid) {
-            if (h === undefined) { h = '12'; mi = '00'; }
-            if (+h > 23 || +mi > 59) return null;
-            ut += 'T' + tva(h) + ':' + tva(mi);
-        }
-        return ut;
-    };
-    const bygg = (nat) => {
-        if (nat.dataset.datumKlar) return;
-        nat.dataset.datumKlar = '1';
-        const tid = nat.type === 'datetime-local';
-        const text = document.createElement('input');
-        text.type = 'text';
-        text.inputMode = 'numeric';
-        text.autocomplete = 'off';
-        text.className = 'datum-text';
-        text.placeholder = f.ex + (tid ? ' tt:mm' : '');
-        text.title = 'Skriv datumet som ' + f.ex + (tid ? ' och tiden som tt:mm' : '') + ', eller välj i kalendern.';
-        if (nat.id) { text.id = nat.id; nat.id = nat.id + '-iso'; }
-        if (nat.required) { text.required = true; nat.required = false; }
-        for (const a of ['aria-describedby', 'aria-invalid', 'aria-label']) {
-            if (nat.hasAttribute(a)) { text.setAttribute(a, nat.getAttribute(a)); nat.removeAttribute(a); }
-        }
-        text.value = visa(nat.value, tid);
-        const knapp = document.createElement('button');
-        knapp.type = 'button';
-        knapp.className = 'sekundar datum-kalender';
-        knapp.innerHTML = '<svg class="ikon-svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/></svg>';
-        knapp.setAttribute('aria-label', 'Välj datum i kalendern');
-        const ram = document.createElement('span');
-        ram.className = 'datum-ram';
-        nat.replaceWith(ram);
-        nat.classList.add('datum-dold');
-        nat.tabIndex = -1;
-        nat.setAttribute('aria-hidden', 'true');
-        ram.append(text, knapp, nat);
-        let senast = nat.value;
-        const kontrollera = () => {
-            const iso = tolka(text.value, tid);
-            if (iso === null) { text.setCustomValidity('Skriv datumet som ' + f.ex + (tid ? ' tt:mm' : '') + '.'); return; }
-            if (iso && nat.min && iso < nat.min) { text.setCustomValidity('Datumet är för tidigt.'); return; }
-            if (iso && nat.max && iso.slice(0, nat.max.length) > nat.max) { text.setCustomValidity('Datumet får inte vara i framtiden.'); return; }
-            text.setCustomValidity('');
-            nat.value = iso;
-        };
-        const skickaOmAndrat = () => {
-            kontrollera();
-            if (!text.validationMessage) {
-                if (nat.value) text.value = visa(nat.value, tid);
-                if (nat.value !== senast) {
-                    senast = nat.value;
-                    nat.dispatchEvent(new Event('change', {bubbles: true}));
-                }
-            }
-        };
-        text.addEventListener('input', kontrollera);
-        text.addEventListener('blur', skickaOmAndrat);
-        text.addEventListener('keydown', (e) => { if (e.key === 'Enter') skickaOmAndrat(); });
-        nat.addEventListener('change', () => { senast = nat.value; text.value = visa(nat.value, tid); text.setCustomValidity(''); nat.dispatchEvent(new Event('input', {bubbles: true})); });
-        knapp.addEventListener('click', () => { try { nat.showPicker(); } catch (_) { text.focus(); } });
-    };
-    // Klockslag på samma sätt: ett textfält tt:mm (alltid 24 timmar) med en klockknapp i fältet. Webbläsarens eget
-    // fält visade 02:00 AM med engelska inställningar och såg inte ut som de andra fälten (användaren 2026-11-03).
     const tolkaTid = (s) => {
         s = (s || '').trim();
         if (!s) return '';
@@ -1173,7 +1059,6 @@ document.addEventListener('input', e => {
         knapp.addEventListener('click', () => { try { nat.showPicker(); } catch (_) { text.focus(); } });
     };
     const alla = (rot) => {
-        rot.querySelectorAll('input[type=date], input[type=datetime-local]').forEach(bygg);
         rot.querySelectorAll('input[type=time]').forEach(byggTid);
     };
     alla(document);
@@ -1419,13 +1304,20 @@ document.addEventListener('submit', e => {
 (() => {
     const topp = document.querySelector('.topp-inre');
     if (!topp) return;
+    const nav = topp.querySelector('.nav:not(.ikoner)');
+    const uppdateraRull = () => {
+        if (!nav) return;
+        nav.classList.toggle('rullar-hoger', nav.scrollWidth - nav.clientWidth - nav.scrollLeft > 2);
+    };
     const anpassa = () => {
         topp.classList.remove('tva-rader');
         topp.classList.toggle('tva-rader', topp.scrollWidth > topp.clientWidth);
+        uppdateraRull();
     };
     anpassa();
     addEventListener('resize', anpassa);
     document.fonts?.ready.then(anpassa);
+    nav?.addEventListener('scroll', uppdateraRull, {passive: true});
 })();
 
 // Fråga AI på mobil: knappen glider undan medan sidan rullas och kommer tillbaka ~0,7 s efter att rullningen har stannat, eller direkt
@@ -2167,10 +2059,11 @@ document.addEventListener('change', e => {
         const m = sida.getBoundingClientRect();
         if (!m.height) return z0;                       // sidbilden är inte inläst ännu: oförändrad zoom
         const hojd100 = m.height / z0;                  // bildens höjd på 100 procent
-        // Överkanten på det område där bilden kan ligga: dokumentrutan (under sidhuvud + zoomrad), aldrig över noll
-        // om sidan har scrollats.
+        const cs = getComputedStyle(yta);
+        const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+        const ytaH = yta.clientHeight - padY;
         const topp = Math.max(m.top, yta.getBoundingClientRect().top, 0);
-        const synlig = window.innerHeight - topp;
+        const synlig = ytaH > 40 ? ytaH - 4 : (window.innerHeight - topp);
         if (synlig <= 0) return z0;
         return Math.min(1, Math.max(MIN, synlig / hojd100));
     }
@@ -2658,9 +2551,12 @@ document.addEventListener('click', e => {
         }
         const val = aktivtVal();
         let valRuta = null;
-        if (val && synlig(val) && !(mal && (mal.contains(val) || val.contains(mal)))) {
+        if (mal && val && synlig(val) && !(mal.contains(val) || val.contains(mal))) {
             const R = val.getBoundingClientRect();
-            if (R.left >= 0 && R.right <= innerWidth) {
+            const nav = val.closest('.nav');
+            const navR = nav ? nav.getBoundingClientRect() : {left: 0, right: innerWidth};
+            const vanster = Math.max(0, navR.left - 1), hoger = Math.min(innerWidth, navR.right + 1);
+            if (R.left >= vanster && R.right <= hoger) {
                 valRuta = {top: R.top - 4, left: R.left - 4, right: R.right + 4, bottom: R.bottom + 4, r: 10};
             }
         }
@@ -2683,6 +2579,13 @@ document.addEventListener('click', e => {
                                      width: (h.right - h.left) + 'px', height: (h.bottom - h.top) + 'px'});
         };
         satt(d.ljus, malRuta); satt(d.har, valRuta);
+        const harText = d.har.querySelector('span');
+        if (harText && valRuta) {
+            harText.style.transform = '';
+            const hr = harText.getBoundingClientRect();
+            const dx = hr.right > vw - 8 ? (vw - 8 - hr.right) : (hr.left < 8 ? 8 - hr.left : 0);
+            if (dx) harText.style.transform = `translateX(${Math.round(dx)}px)`;
+        }
     }
     function placera(mjukt) {
         if (!d) return;

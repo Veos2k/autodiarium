@@ -227,7 +227,7 @@ EHT_VAGAR = re.compile(
     r"|api/arenden"
     r"|tjanst(/\d+(/fil/\d+)?)?|api/tjanst/\d+/(beslut|urval(/\d+)?)"
     r"|api/arenden/\d+/(deltagare|uppgift|uppgift/\d+/klar|tilldela|avsluta)"
-    r"|mitt-konto|api/konto/(tema|rorelse|datumformat|loggut-overallt|notiser|oppna-delar|nytt-losenord)|api/visa-som|api/tur(/klar)?"
+    r"|mitt-konto|api/konto/(tema|rorelse|loggut-overallt|notiser|oppna-delar|nytt-losenord)|api/visa-som|api/tur(/klar)?"
     r"|plan-mot-krankande-behandling|styrdokument(/[a-z_0-9]+(/fil)?)?"
     r"|hjalp|hjalp/handbok/eht"
     r"|loggut|epost-verifiera(/skicka|/kod)?|tema\.css|varumarke/logga)$")
@@ -245,7 +245,7 @@ HUVUDMAN_VAGAR = re.compile(
     # handling som redan finns i diariet gör registratorn eller rektorn (beslut B6 2026-11-11).
     r"|api/arenden/\d+/bilaga"
     r"|elevarenden(/\d+)?"
-    r"|mitt-konto|api/konto/(tema|rorelse|datumformat|loggut-overallt|notiser|oppna-delar|nytt-losenord)|api/tur(/klar)?"
+    r"|mitt-konto|api/konto/(tema|rorelse|loggut-overallt|notiser|oppna-delar|nytt-losenord)|api/tur(/klar)?"
     r"|plan-mot-krankande-behandling|styrdokument(/[a-z_0-9]+(/fil)?)?"
     r"|hjalp|hjalp/handbok/huvudman"
     r"|loggut|epost-verifiera(/skicka|/kod)?|tema\.css|varumarke/logga)$")

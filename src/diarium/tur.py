@@ -140,8 +140,8 @@ TURER = {
 TURER["HUVUDMAN"] = [
     _valkommen("HUVUDMAN", 2),
     _s("/huvudman", ".nav[aria-label=Huvudmeny]", "Menyn",
-       "Idag: anmälningar, larm och klagomål. Sök: leta bland det styrelsen ser. Personer: återkommande personer med "
-       "alias. Elevärenden: avslutade ärenden utan namn. Statistik: siffror för styrelsemötet."),
+       "Idag: anmälningar, larm och klagomål. Skapa: nytt klagomål till huvudman. Sök: leta bland det styrelsen ser. "
+       "Personer: återkommande personer med alias. Elevärenden: avslutade ärenden utan namn. Statistik: siffror för styrelsemötet."),
     _s("/huvudman", "#huvudman-rubrik", "Idag: anmälningar, larm och klagomål",
        "Här kommer rektorns anmälningar, larm och klagomål till huvudman.\n"
        "Du ser vad det gäller, när, och hur långt skolan har kommit. Namn står inte här. Klicka på en rad för att "
@@ -151,8 +151,13 @@ TURER["HUVUDMAN"] = [
        "ärendet och känna igen om samma person återkommer, utan att se vem det gällde."),
     _klart("a.anvandare"),
 ]
-# Systemadministratören: registratorns rundtur, med inställningarna och Visa som.
-TURER["SYSADMIN"] = [_valkommen("SYSADMIN", 4)] + TURER["ADMIN"][1:-3] + [
+# Systemadministratören: systemhälsan på Idag, registratorns diarium, inställningarna och Visa som.
+_SYSADMIN_SYSTEM = _s(
+    "/", "#att-gora", "Systemet",
+    "Här ser du det som rör driften: e-post, säkerhetskopia, konton som inte har aktiverats än och AI-stödet.\n"
+    "Klicka på en punkt för att gå direkt till rätt inställning.",
+)
+TURER["SYSADMIN"] = [_valkommen("SYSADMIN", 4), TURER["ADMIN"][1], _SYSADMIN_SYSTEM] + TURER["ADMIN"][3:-3] + [
     _s("/installningar", "#grupp-skolan", "Inställningar",
        "Här ställer du in skolans uppgifter, tidsmål, avgifter, e-post och säkerhetskopior. Allt sparas direkt och "
        "loggas.\nUnder Huvudman kan AI-stödet hämta skolans uppgifter från organisationsnumret."),

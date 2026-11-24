@@ -61,7 +61,7 @@
                 {% if user.roll in ("ADMIN", "BESLUTSFATTARE") %}<a href="/skapa" class="{% if active == 'skapa' %}active{% endif %}"{% if active == 'skapa' %} aria-current="page"{% endif %}>Skapa</a>{% endif %}
                 <a href="/sok" class="{% if active == 'sok' %}active{% endif %}"{% if active == 'sok' %} aria-current="page"{% endif %}>Sök</a>
                 <a href="/bladdra" class="{% if active == 'bladdra' %}active{% endif %}"{% if active == 'bladdra' %} aria-current="page"{% endif %}>Bläddra</a>
-                {% if user.roll in ("REVISOR", "BESLUTSFATTARE") or user.sysadmin %}
+                {% if user.roll in ("ADMIN", "REVISOR", "BESLUTSFATTARE") or user.sysadmin %}
                 <a href="/statistik" class="{% if active == 'statistik' %}active{% endif %}"{% if active == 'statistik' %} aria-current="page"{% endif %}>Statistik</a>
                 {% endif %}
                 {% if user.roll == "REVISOR" %}
@@ -98,7 +98,7 @@
                     <p class="kontomeny-info">Du ser Autodiarium som <strong>{{ user.namn }}</strong>. Du kan läsa allt hen ser, men inget kan ändras.</p>
                     <button type="button" class="kontomeny-tillbaka" hx-post="/api/visa-som" hx-vals='{"anvandare_id": ""}'>Tillbaka till {{ user.visa_som_av.namn }}</button>
                     {% else %}
-                    <a class="kontomeny-lank" href="/mitt-konto">Mitt konto <small>tema, datumformat, inloggningar</small></a>
+                    <a class="kontomeny-lank" href="/mitt-konto">Mitt konto <small>tema, inloggningar</small></a>
                     <button type="button" class="kontomeny-lank kontomeny-tur" data-tur-start>Visa rundturen igen <small>det viktigaste för din roll, steg för steg</small></button>
                     {% endif %}
                     <p class="kontomeny-rubrik" id="visa-som-rubrik">Visa som</p>
@@ -110,7 +110,7 @@
                     </ul>
                 </div>
             </details>
-            {% elif user %}<a class="anvandare" href="/mitt-konto" data-initialer="{{ initialer }}" title="Mitt konto: tema, datumformat och inloggningar">{{ user.namn }}</a>{% endif %}
+            {% elif user %}<a class="anvandare" href="/mitt-konto" data-initialer="{{ initialer }}" title="Mitt konto: tema och inloggningar">{{ user.namn }}</a>{% endif %}
         </div>
     </header>
 

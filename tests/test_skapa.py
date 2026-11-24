@@ -135,6 +135,19 @@ def test_tjansteanteckning_blir_upprattad_och_sokbar(env):
     r = client.post("/api/skapa/anteckning", data={"typ": "TELEFON", "rubrik": "Samtal 20150101-1234", "text": "x"},
                     headers=_h(client), follow_redirects=False)
     assert r.status_code == 400 and "personnummer" in r.json()["detail"]
+    # P2-IMP-06: process kan väljas frivilligt vid registrering av tjänsteanteckning.
+    r_p = client.post("/api/skapa/anteckning", data={
+        "typ": "MOTE", "rubrik": "Möte med vårdnadshavare", "datum": "2026-03-03",
+        "text": "Kort anteckning.", "process_kod": "3.1"}, headers=_h(client), follow_redirects=False)
+    assert r_p.status_code == 200, r_p.text
+    hid_p = r_p.json()["handling_id"]
+    row_p = c.execute("SELECT process_kod, bevaras_till FROM handling WHERE id = ?", (hid_p,)).fetchone()
+    from diarium.service import berakna_bevaras_till
+    assert row_p["process_kod"] == "3.1" and row_p["bevaras_till"] == berakna_bevaras_till(c, "3.1", "2026-03-03T12:00:00")
+    r_fel = client.post("/api/skapa/anteckning", data={
+        "typ": "MOTE", "rubrik": "Ogiltig process", "datum": "2026-03-03",
+        "text": "Test.", "process_kod": "99.9"}, headers=_h(client), follow_redirects=False)
+    assert r_fel.status_code == 400 and r_fel.headers.get("X-Fel-Falt") == "process_kod"
 
 
 def test_skapa_lagger_inte_i_arende_och_begaran_bara_pa_handlingen(env):

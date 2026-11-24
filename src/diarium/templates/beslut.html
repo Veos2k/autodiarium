@@ -182,7 +182,7 @@
         <div class="sidor">
             {% for s in h.sidor %}
             <figure class="sidram" data-sida="{{ s.nr - 1 }}" data-w="{{ s.w }}" data-h="{{ s.h }}" style="aspect-ratio:{{ s.w }}/{{ s.h }}">
-                <img class="sida" src="/filer/{{ h.fil_id }}/sida/{{ s.nr }}.png" alt="Sida {{ s.nr }} av {{ h.beskrivning }}" loading="lazy">
+                <img class="sida" src="/filer/{{ h.fil_id }}/sida/{{ s.nr }}.png" alt="Sida {{ s.nr }} av {{ h.beskrivning }}"{% if loop.first %} fetchpriority="high"{% else %} loading="lazy"{% endif %}>
                 {% for r in s.rutor %}
                 <div class="maskruta{% if r.kalla != 'AI' %} egen{% endif %}" data-nr="{{ r.nr }}" data-lagrum="{{ r.lagrum }}" title="Ruta {{ r.nr }}: {{ r.lagrum }}"
                      style="left:{{ r.left }}%;top:{{ r.top }}%;width:{{ r.width }}%;height:{{ r.height }}%">{{ r.lagrum }}</div>

@@ -91,34 +91,6 @@
 </form>
 </details>
 
-<details class="installning" id="datum">
-<summary><span class="del-ikon">{{ ikon("kalender") }}</span><h2>Datum</h2></summary>
-<p>Välj hur datum visas. Standard är svenskt datum, till exempel 2026-09-25. Valet gäller både visade datum och datumfält som du fyller i.</p>
-<form data-autospara hx-post="/api/konto/datumformat" data-kraver-inmatning hx-trigger="change" hx-target="#sparat-konto-datum">
-    <span id="sparat-konto-datum" class="sparat" role="status" aria-live="polite"></span>
-    <label class="temakort">
-        <input type="radio" name="datumformat" value="ISO" {% if valt_datumformat == "ISO" %}checked{% endif %}>
-        <strong>2026-09-25 (svenskt, standard)</strong>
-    </label>
-    <label class="temakort">
-        <input type="radio" name="datumformat" value="EU_PUNKT" {% if valt_datumformat == "EU_PUNKT" %}checked{% endif %}>
-        <strong>25.09.2026</strong>
-    </label>
-    <label class="temakort">
-        <input type="radio" name="datumformat" value="EU_SNED" {% if valt_datumformat == "EU_SNED" %}checked{% endif %}>
-        <strong>25/09/2026</strong>
-    </label>
-    <label class="temakort">
-        <input type="radio" name="datumformat" value="US" {% if valt_datumformat == "US" %}checked{% endif %}>
-        <strong>09/25/2026 (USA)</strong>
-    </label>
-    <label class="temakort">
-        <input type="radio" name="datumformat" value="AUTO" {% if valt_datumformat == "AUTO" %}checked{% endif %}>
-        <strong>Efter språket i din webbläsare</strong>
-    </label>
-</form>
-</details>
-
 <details class="installning" id="losenord">
 <summary><span class="del-ikon">{{ ikon("las") }}</span><h2>Lösenord</h2></summary>
 {# S5b (docs/plan/2026-11-13_sex_beslut.md): lösenordet är sex slumpade ord och visas en gång (regeln 2026-10-12). #}

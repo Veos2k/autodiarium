@@ -278,10 +278,16 @@ def arbetsdagar_fram(datum, n=0):
 
 
 # --- Kammarrätten för överklaganden --------------------------------------------------------------------------------
-# Skolan (Ekerö kommun, Stockholms län) hör till Förvaltningsrätten i Stockholms domkrets, och den hör till Kammarrätten i
-# Stockholm (förordningen (1977:937) om allmänna förvaltningsdomstolars behörighet m.m., 6 kap. 8 § OSL). Registratorn kan ändra
-# domstolen under Inställningar (nyckeln kammarratt). Besvärshänvisningar, beslut och följebrev hämtar namnet därifrån.
-STANDARD_KAMMARRATT = "Kammarrätten i Stockholm"
+# Beslut enligt 6 kap. 7 § OSL överklagas till kammarrätten (6 kap. 8 § OSL, förordningen (1977:937) om allmänna
+# förvaltningsdomstolars behörighet m.m.). Systemet stöder Sveriges fyra kammarrätter; standard är Kammarrätten i
+# Stockholm och ändras under Inställningar (nyckeln kammarratt). Besvärshänvisningar, beslut och följebrev hämtar den.
+KAMMARRATTER = (
+    "Kammarrätten i Stockholm",
+    "Kammarrätten i Göteborg",
+    "Kammarrätten i Sundsvall",
+    "Kammarrätten i Jönköping",
+)
+STANDARD_KAMMARRATT = KAMMARRATTER[0]
 
 
 def kammarratt(conn):

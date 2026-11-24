@@ -226,7 +226,8 @@ def test_403_sidan_ber_inte_registratorn_fraga_sig_sjalv(env):
     """X24 (junioren): "Fråga registratorn" till registratorn, och samma råd två gånger."""
     client, db = env
     logga_in(client, "ADMIN")
-    r = client.get("/statistik", headers={"accept": "text/html"})
+    # P2-IMP-03 (T2): ADMIN får nu se /statistik, så vi provar 403-sidan mot /sakerhetskopia.
+    r = client.get("/sakerhetskopia", headers={"accept": "text/html"})
     assert r.status_code == 403
     t = BeautifulSoup(r.text, "html.parser").get_text(" ", strip=True)
     assert "Fråga registratorn" not in t and "Fråga systemadministratören." in t, t[-400:]

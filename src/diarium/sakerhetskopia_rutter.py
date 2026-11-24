@@ -9,7 +9,7 @@ from fastapi.responses import Response
 
 def registrera_rutter(app):
     from . import backup
-    from .api import _via_chatten, get_db, kvitto, require_sysadmin
+    from .api import _via_chatten, get_db, kvitto, require_sysadmin, steg_bekrafta
     from .db import db_sokvag, logg
 
     @app.post("/api/sakerhetskopia/installning")
@@ -88,6 +88,7 @@ def registrera_rutter(app):
                 raise HTTPException(400, "Återställningen görs på sidan Säkerhetskopia, inte i chatten.")
             if bekraftelse != "ÅTERSTÄLL":
                 raise HTTPException(400, "Skriv ÅTERSTÄLL med stora bokstäver för att bekräfta.")
+            steg_bekrafta(request, user, form.get("step_up"))
     
         # Build args
         args = {}

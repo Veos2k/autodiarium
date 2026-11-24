@@ -80,7 +80,7 @@ Har registratorn slagit på **fyra ögon**, får du inte besluta om maskningar s
 
 ## Beslut med besvärshänvisning
 Ett beslut om avslag eller delvis avslag ska innehålla skälen och en besvärshänvisning. Systemet lägger in mallen `besvarshanvisning` automatiskt:
-- Sökanden kan överklaga till kammarrätten (6 kap. 7–8 §§ OSL). Besvärshänvisningen nämner kammarrätten från inställningen **Kammarrätt för överklaganden**. Som standard är det Kammarrätten i Stockholm, för skolan hör till Förvaltningsrätten i Stockholms domkrets (förordningen (1977:937)).
+- Sökanden kan överklaga till kammarrätten (6 kap. 7–8 §§ OSL). Besvärshänvisningen nämner kammarrätten från inställningen **Kammarrätt för överklaganden** (standard är Kammarrätten i Stockholm; väljs efter skolans domkrets enligt förordningen (1977:937)).
 - Överklagandet lämnas till oss inom tre veckor från att sökanden fick del av beslutet (6 kap. 11 § OSL och 44 § förvaltningslagen).
 - Vi kontrollerar att det kom in i tid och skickar det vidare till kammarrätten.
 

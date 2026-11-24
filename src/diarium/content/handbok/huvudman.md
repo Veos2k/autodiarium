@@ -99,4 +99,4 @@ Skolans styrdokument, som styrelsen fastställer, står på sidan [Styrdokument]
 
 ## Mitt konto
 
-Klicka på ditt namn uppe till höger och välj **Mitt konto**. Där väljer du tema och datumformat, får ett nytt lösenord och kan logga ut på alla enheter.
+Klicka på ditt namn uppe till höger och välj **Mitt konto**. Där väljer du tema, får ett nytt lösenord och kan logga ut på alla enheter.

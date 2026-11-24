@@ -727,15 +727,22 @@ def _satt_kammarratt(client, namn):
 
 
 def test_installning_kammarratt_standard_andring_och_logg(env):
+    """P4-IMP-06 (T2): Kammarrätt väljs nu ur en rullista med Sveriges fyra kammarrätter."""
     client, db = env
     rita, bo = _klient(client, "ADMIN"), _klient(client, "BESLUTSFATTARE")
     s = _sida(rita, "/installningar")
-    falt = s.find("input", id="kammarratt_namn")
-    assert falt["name"] == "kammarratt" and falt.get("value", "") == "" and falt["placeholder"] == "Kammarrätten i Stockholm"
+    falt = s.find("select", id="kammarratt_namn")
+    assert falt and falt["name"] == "kammarratt"
+    valt = falt.find("option", selected=True)
+    assert valt and valt["value"] == "Kammarrätten i Stockholm"
+    assert [o["value"] for o in falt.find_all("option")] == [
+        "Kammarrätten i Stockholm", "Kammarrätten i Göteborg", "Kammarrätten i Sundsvall", "Kammarrätten i Jönköping"
+    ]
     assert "Kammarrätt för överklaganden" in s.find(id="kammarratt").get_text() and "1977:937" in s.find(id="kammarratt").get_text()
     assert _satt_kammarratt(client, "Kammarrätten i Göteborg").status_code == 200
     assert rader(db, "SELECT varde FROM installning WHERE nyckel = 'kammarratt'") == "Kammarrätten i Göteborg"
-    assert _sida(rita, "/installningar").find("input", id="kammarratt_namn")["value"] == "Kammarrätten i Göteborg"
+    valt2 = _sida(rita, "/installningar").find("select", id="kammarratt_namn").find("option", selected=True)
+    assert valt2 and valt2["value"] == "Kammarrätten i Göteborg"
     ls = _rader(db, "SELECT fore, efter FROM audit_logg WHERE tabell = 'installning' AND rad_id = 'kammarratt'")
     assert len(ls) == 1 and ls[0]["fore"] is None and ls[0]["efter"] == "Kammarrätten i Göteborg"
     assert _satt_kammarratt(client, "Kammarrätten i Göteborg").status_code == 200  # oförändrat: ingen ny loggrad

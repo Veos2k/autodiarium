@@ -318,9 +318,9 @@ table.traffar td.statuscell small { display: block; margin-top: .2rem; line-heig
   .topp-inre { flex-wrap: wrap; row-gap: .25rem; }
   .nav { order: 3; flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .nav a { white-space: nowrap; padding: .4rem .5rem; }  /* alla menyval ryms på en telefon (390 px) */
-  .nav:not(.ikoner) { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+  .nav:not(.ikoner).rullar-hoger { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
                               mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent); }
-  .nav:not(.ikoner) a:last-child { margin-right: 2rem; }  /* C13, se .tva-rader nedan */
+  .nav:not(.ikoner).rullar-hoger a:last-child { margin-right: 2rem; }  /* C13, se .tva-rader nedan */
   .nav { gap: 0; }
   .nav a.loggut { margin-left: 0; }
   .anvandare { margin-left: auto; }
@@ -587,7 +587,7 @@ body { background: var(--bild) no-repeat right top / auto 400px, var(--bg); back
 /* Rubrik och sida */
 main, .container { padding-top: 3.25rem; }
 main > h1 { font-size: clamp(1.8rem, 1.3rem + 1.6vw, 2.6rem); font-weight: 750; letter-spacing: -.025em; margin-bottom: 2.25rem;
-            max-width: 22ch; }
+            max-width: 36ch; }
 
 /* Kort: mjukare kant, mer luft */
 .kort, .container > section, .begaran { border-color: color-mix(in srgb, var(--border) 85%, transparent);
@@ -748,12 +748,12 @@ details.annan-provar { margin-top: 1rem; }
    märket, ikonerna och namnet står överst och alla menyval på en egen rad under. */
 .topp-inre > .nav:not(.ikoner) { flex-wrap: nowrap; }
 .topp-inre.tva-rader { flex-wrap: wrap; row-gap: .25rem; }
-.topp-inre.tva-rader > .nav:not(.ikoner) { order: 3; flex: 1 0 100%; overflow-x: auto; scrollbar-width: none;
-  /* Kanten tonar ut, så att man ser att raden fortsätter: styrelsens sista menyval syntes som "E…" på 390 px
-     (genomgången 2026-11-15, C13). Sista valet har luft, så att det inte står i det tonade när man har rullat. */
+.topp-inre.tva-rader > .nav:not(.ikoner) { order: 3; flex: 1 0 100%; overflow-x: auto; scrollbar-width: none; }
+.topp-inre.tva-rader > .nav:not(.ikoner).rullar-hoger {
+  /* Kanten tonar ut bara när det faktiskt finns mer att rulla till höger (genomgången 2026-11-15, C13). */
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
           mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent); }
-.topp-inre.tva-rader > .nav:not(.ikoner) a:last-child { margin-right: 2rem; }
+.topp-inre.tva-rader > .nav:not(.ikoner).rullar-hoger a:last-child { margin-right: 2rem; }
 .topp-inre.tva-rader > .nav.ikoner { order: 2; margin-left: auto; }
 .topp-inre.tva-rader > .anvandare { order: 2; margin-left: 0; }
 
@@ -989,7 +989,8 @@ details.ihp-process > summary { cursor: pointer; font-weight: 600; }
 }
 
 /* Långa ord i rubriker (Informationshanteringsplan) bryts på en mobil i stället för att göra sidan bredare. */
-h1, h2, h3, .sum-rubrik { overflow-wrap: break-word; hyphens: auto; }
+h1, h2, h3, .sum-rubrik { overflow-wrap: break-word; }
+@media (max-width: 640px) { h1, h2, h3, .sum-rubrik { hyphens: auto; } }
 
 /* Ärendesidan: Lägg till i ärendet har tre delar, var och en med en tydlig rubrik. Ändra rubrik är hopfälld. */
 details.lagg-till-del { border-top: 1px solid var(--border); padding: .6rem 0; }
@@ -2445,7 +2446,7 @@ form .tvakol { margin-top: 0; align-items: end; }
    fältet (placeholder) och rundade hörn, som under Bläddra. Etiketten finns kvar för skärmläsare och tydlighet. */
 input[type=search] { background: var(--surface) url("/static/sok.svg") no-repeat .8rem 50% / 1.15rem;
   padding-left: 2.5rem !important; border-radius: 999px !important; min-height: 2.75rem; }
-input[type=search]::placeholder { color: var(--muted); opacity: 1; }
+input[type=search]::placeholder { color: var(--muted); opacity: .72; }
 input[type=search]:focus { border-color: var(--primary); box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 15%, transparent); outline: none; }
 .taggval-sok { min-height: 2.25rem; }
 
