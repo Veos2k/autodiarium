@@ -1641,8 +1641,9 @@ async def arende_ny(request: Request):
             omrade = str(form.get("omrade") or "").strip() if typ in KLAGOMAL_TYPER else ""
             if omrade and omrade not in OMRADEN:
                 raise HTTPException(400, "Välj vad klagomålet gäller i listan.", headers={"X-Fel-Falt": "omrade"})
+            stod_steg = str(form.get("stod_steg") or "").strip() == "1"
             aid = arende_skapa(conn, rubrik, typ=typ, process_kod=None, aktor=("ANVANDARE", str(user["id"])),
-                               allvar=allvar, kannedom=kannedom, omrade=omrade)
+                               allvar=allvar, kannedom=kannedom, omrade=omrade, stod_steg=stod_steg)
         except ValueError as e:
             raise HTTPException(400, _rubrik_fel(e))
         if hid:

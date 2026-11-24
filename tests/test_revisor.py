@@ -218,6 +218,19 @@ def test_revisor_sparar_granskning_via_formularet(env):
     n = sqlite3.connect(db).execute("SELECT COUNT(*) FROM audit_logg WHERE atgard = 'BEDOMNING' AND rad_id = ?",
                                     (str(hid),)).fetchone()[0]
     assert n == 1
+    # P3-IMP-08 & P3-SLIM-05: återbesök visar sparade radio-val och kommentar, länk skickar ?seed=, CSV har kolumner.
+    sida2 = BeautifulSoup(client.get(f"/granskning?antal=3&seed=7&nr=1").text, "html.parser")
+    if sida2.select_one("form.granskning-checklista input[name=handling_id]")["value"] == hid:
+        assert sida2.select_one('form.granskning-checklista input[name="check_1"][value="OK"][checked]')
+        assert sida2.select_one("form.granskning-checklista textarea[name=kommentar]").text == "Bra"
+        h_lank = sida2.select_one(f'a[href="/handlingar/{hid}?seed=7"]')
+        assert h_lank is not None
+        h_sida = BeautifulSoup(client.get(f"/handlingar/{hid}?seed=7").text, "html.parser")
+        fil_a = h_sida.select_one("#filer a[href*='/filer/']")
+        if fil_a:
+            assert "skal=Stickprov" in fil_a["href"]
+    csv_r = client.get("/granskning/export?seed=7")
+    assert csv_r.status_code == 200 and "Registrerad utan dröjsmål" in csv_r.text and "Kommentar" in csv_r.text
     # Negativt (T3): registratorn får inte spara en granskning.
     logga_in(client, "ADMIN")
     r = client.post("/granskning/spara", data={"handling_id": hid}, headers={"X-CSRF": client.cookies.get("csrf", "")})

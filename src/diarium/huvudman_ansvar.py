@@ -219,6 +219,8 @@ def bedoma(conn, user, rid, form):
         raise HTTPException(409, "Din uppföljning av ärendet är redan klar.")
     if _oppen_begaran(conn, rid):
         raise HTTPException(409, "Rektorn har inte svarat på din begäran än. Bedöm när svaret har kommit.")
+    if _vantar_svar(conn, rid):
+        raise HTTPException(409, "Rektorns svar kontrolleras fortfarande av AI-stödet. Försök igen om en stund.")
     beg_prefix = "Åtgärda och återrapportera: "
     if senast:
         from .service import rektor_id
@@ -294,6 +296,26 @@ def tvattat(conn, s):
     return utan_klassnamn(conn, ut), any(v is None for v in ut.values())
 
 
+def _vantar_svar(conn, rid):
+    return [s["id"] for s in conn.execute(
+        "SELECT * FROM huvudman_steg WHERE anmalan_id = ? AND sort = 'BEGARAN' AND svar_at IS NOT NULL ORDER BY id",
+        (rid,)).fetchall() if tvattat(conn, s)[1]]
+
+
+def _tvatta_svar_task(sids):
+    from starlette.background import BackgroundTask
+    from .api import get_db
+
+    async def kor():
+        conn2 = get_db()
+        try:
+            for sid in sids:
+                await anonymisera(conn2, sid)
+        finally:
+            conn2.close()
+    return BackgroundTask(kor)
+
+
 async def anonymisera(conn, sid, llm=None):
     """Tvätta rektorns svar för styrelsen. Sant när allt är tvättat; falskt när AI-stödet inte svarade (görs senare)."""
     from . import eht_anonym
@@ -354,7 +376,7 @@ def uppfoljning(conn, rid):
     oppet = bool(arende) and arende["status"] == "OPPEN"
     return {"steg": steg, "vantar": vantar, "klar": bool(a.get("avslutad_at")), "avslutad_at": a.get("avslutad_at"),
             "oppen_begaran": bool(oppen), "kan_begara": oppet and not oppen and not a.get("avslutad_at"),
-            "kan_bedoma": not oppen and not a.get("avslutad_at"), "oppet": oppet,
+            "kan_bedoma": not oppen and not a.get("avslutad_at") and not vantar, "oppet": oppet,
             "forslag_senast": _forslag_senast()}
 
 
@@ -552,6 +574,12 @@ def register(app):
         form = await request.form()
         conn = get_db()
         try:
+            a = anmalan(conn, rid)
+            vantar_ids = _vantar_svar(conn, rid)
+            if not a.get("avslutad_at") and not _oppen_begaran(conn, rid) and vantar_ids:
+                return JSONResponse(
+                    {"detail": "Rektorns svar kontrolleras fortfarande av AI-stödet. Försök igen om en stund."},
+                    status_code=409, background=_tvatta_svar_task(vantar_ids))
             text = bedoma(conn, user, rid, form)
             # Kvittot säger vad som händer nu (rektorn ska återrapportera, eller uppföljningen är klar).
             from .api import kvitto

@@ -1281,6 +1281,13 @@ UPPGIFTSMALLAR = {
         ("Anmäl till huvudman att en utredning har börjat (7 kap. 19 a §)", 3, "ANMAL_HUVUDMAN_FRANVARO", "rektor"),
         ("Följ upp att eleven är i skolan igen", 25, "FOLJ_UPP_FRANVARO", None),
     ),
+    # Skollagen 3 kap. 7–9 §§ (P3-EXT-02): läggs till när ärendet markeras med stödbehov (stod_steg=1 eller STOD-anmälan),
+    # så att lätta elevärenden utan fasta uppgifter fortsätter att fungera som förut.
+    "ELEVHALSA": (
+        ("Utred behovet av särskilt stöd (skollagen 3 kap. 7 §)", 5, "KARTLAGG_STOD", None),
+        ("Besluta om åtgärdsprogram (skollagen 3 kap. 9 §, rektorn gör det)", 10, "ATGARDSPROGRAM", "rektor"),
+        ("Följ upp och utvärdera åtgärdsprogrammet", 25, "FOLJ_UPP_STOD", None),
+    ),
     # Skadegörelse (5 kap. 9–10 §§) var ett elevärende 2026-10-23–24. Användaren 2026-10-24 kväll: "skadegörelse är inget
     # för elevhälsan"; det är ett vanligt ärende i diariet så länge, utan elevhälsans uppgifter.
     # Klagomål (4 kap. 8 §) var ett elevärende till 2026-11-03 (användaren: "den typen av ärenden borde inte finnas
@@ -1303,7 +1310,7 @@ def _elevarende_ansvarig(conn, typ, aktor):
     return int(aktor[1]) if u and u["roll"] in ELEVARENDE_ROLLER else None
 
 
-def _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor, ansvarig=None):
+def _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor, ansvarig=None, stod_steg=False):
     """Den som skapar eller tar ett elevärende blir ansvarig för det och får ärendetypens fasta uppgifter
     (UPPGIFTSMALLAR). Körs inne i en transaktion. Bara en människa i elevhälsoteamet eller rektorn (E6, E7): skapar
     registratorn ett elevärende i diariet står det utan ansvarig, tills någon i EHT tar det (arende_ta)."""
@@ -1315,7 +1322,11 @@ def _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor, ansvarig=None):
         return
     from .eht import lagen_kraver, UPPHORT
     anm = json.loads(conn.execute("SELECT anmalan_data FROM arende WHERE id = ?", (arende_id,)).fetchone()[0] or "{}")
-    for text, dagar, mall, vem in UPPGIFTSMALLAR.get(typ, ()):
+    if typ == "ELEVHALSA" and not stod_steg and anm.get("oro_typ") != "STOD" and anm.get("sort_nyckel") != "STOD":
+        mallar = ()
+    else:
+        mallar = UPPGIFTSMALLAR.get(typ, ())
+    for text, dagar, mall, vem in mallar:
         # Anmälan på webben (användaren 2026-10-26): har kränkningen upphört enligt anmälaren behövs ingen uppföljning;
         # annars är Följ upp klar senast den dag anmälaren valde.
         if mall.startswith("FOLJ_UPP") and anm.get("lost") == UPPHORT:
@@ -1433,7 +1444,7 @@ def arende_bevaras_till(conn, process_kod, oppnad_at):
 
 
 def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None,
-                aktor=("SYSTEM", None), allvar=None, kannedom=None, omrade=None):
+                aktor=("SYSTEM", None), allvar=None, kannedom=None, omrade=None, stod_steg=False):
     """Skapa nytt ärende med sekventiellt nummer per år. allvar: vad en kränkning gäller (eht_mallar.ALLVAR), satt
     innan de fasta uppgifterna läggs, eftersom den avgör om steget Anmäl till huvudmannen behövs (2026-10-25)."""
     fel = validate_beskrivning(rubrik)
@@ -1474,7 +1485,7 @@ def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None,
              efter=json.dumps({"nr": arende_nr, "typ": typ, **({"tilldelad_id": ansvarig} if ansvarig else {}),
                                **({"omrade": omrade} if omrade and typ in KLAGOMAL_TYPER else {})}),
              aktor_id=aktor[1])
-        _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor)
+        _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor, stod_steg=stod_steg)
         if typ == "PU_INCIDENT":
             _incident_klocka(conn, arende_id, kannedom or nu, aktor)
         if typ == "KLAGOMAL_SKOLA":

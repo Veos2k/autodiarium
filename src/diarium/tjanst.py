@@ -397,11 +397,27 @@ def oppnad(conn, tid, handling_id):
              efter=json.dumps({"handling_id": handling_id}))
 
 
-def lista(conn):
+def _dold_for_eht(conn, arende_nr):
+    """Sant bara när begäran uttryckligen pekar på ett befintligt icke-elevärende med noll handlingar som EHT får se."""
+    if not arende_nr:
+        return False
+    from .service import ELEVARENDE_TYPER
+    a = conn.execute("SELECT id, typ FROM arende WHERE arende_nr = ?", (arende_nr,)).fetchone()
+    if not a or a["typ"] in ELEVARENDE_TYPER:
+        return False
+    rader_h = conn.execute(
+        "SELECT sekretess_lagrum, process_kod FROM handling WHERE arende_id = ? "
+        "AND gallrad_at IS NULL AND makulerad_at IS NULL", (a["id"],)).fetchall()
+    return not any(eht_far_se(a["typ"], h["sekretess_lagrum"], h["process_kod"]) for h in rader_h)
+
+
+def lista(conn, roll=None):
     """/tjanst (TJ8): alla begäranden, det som har lämnats ut och när det visades."""
     ut = []
     for t in conn.execute("SELECT * FROM tjanstebegaran ORDER BY id DESC LIMIT 200"):
         t = dict(t)
+        if roll == "EHT" and _dold_for_eht(conn, t["arende_nr"]):
+            continue
         hs = rader(conn, t["id"])
         ut.append({**t, "status_text": STATUS_TEXT[t["status"]], "handlingar": hs,
                    "oppnade": [h for h in hs if h["oppnad_at"]]})
@@ -420,6 +436,8 @@ def att_gora(conn, roll=None):
             "FROM tjanstebegaran t LEFT JOIN tjanstebegaran_ai a ON a.tjanstebegaran_id = t.id "
             "WHERE t.status IN ('NY', 'ELEVHALSAN') ORDER BY t.id"):
         d = dict(r)
+        if roll == "EHT" and _dold_for_eht(conn, d["arende_nr"]):
+            continue
         d["uppdrag_text"] = UPPDRAG.get(d["uppdrag"], "")
         ut.append(d)
     return ut

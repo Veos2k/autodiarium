@@ -2870,7 +2870,10 @@ details.eht-fall[open] > summary { margin-bottom: .8rem; }
 .klagomal-steg .steg-datum { color: var(--muted); margin-left: .4rem; white-space: nowrap; }
 /* Stegens knappar har samma storlek som andra knappar: form.inline gör annars knappen mindre (skärmbilden 2026-11-13).
    Avstånd till korten ovanför, så att knappen inte ser fastklistrad ut. */
-.klagomal-knappar { flex-wrap: wrap; gap: .5rem; align-items: center; margin: 1rem 0 .5rem; }
+.klagomal-fas { margin: 1.15rem 0 .35rem; font-size: .82rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.klagomal-knappar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .75rem 0 .5rem; }
+.klagomal-begar { display: inline-flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.klagomal-yttrande-form { flex: 1 0 100%; }
 .klagomal-knappar form.inline button:not(.liten) { padding: .6rem 1.2rem; font-size: 1rem; }
 /* Rektorns svar: etiketten, textrutan och knappen under varandra, i linje till vänster (skärmbilden 2026-11-13). */
 form.klagomal-svar { display: grid; gap: .35rem; justify-items: start; max-width: 42rem; }

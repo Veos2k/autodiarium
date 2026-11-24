@@ -295,17 +295,21 @@ def test_isolering_roller_och_ingen_stold_av_diariehandling(env):
     assert client.get(f"/arenden/{annat_aid}", follow_redirects=False).status_code in (303, 403)
     assert client.get(f"/handlingar/{befintlig_hid}", follow_redirects=False).status_code in (303, 403)
 
-    # Om HUVUDMAN skickar in en .eml med samma Message-ID som en handling i ett annat ärende får den INTE flyttas
+    # Ändrat medvetet (2026-11-24, T2, P3-IMP-04): om HUVUDMAN enbart skickar en dubblett-.eml vägras det med 409 så
+    # att inget tomt klagomål skapas och den befintliga handlingen får INTE flyttas.
+    antal_fore = _db(db).execute("SELECT COUNT(*) FROM arende WHERE typ = 'KLAGOMAL'").fetchone()[0]
     r_dup = client.post(
         "/api/klagomal",
         data={"rubrik": "Klagomål med dubblettmejl", "kanal": "E-post"},
         files=[("filer", ("kopia.eml", dup_eml, "message/rfc822"))],
         headers=_h(client),
     )
-    assert r_dup.status_code == 200, r_dup.text
+    assert r_dup.status_code == 409 and r_dup.headers.get("X-Fel-Falt") == "filer", r_dup.text
     c = _db(db)
+    antal_efter = c.execute("SELECT COUNT(*) FROM arende WHERE typ = 'KLAGOMAL'").fetchone()[0]
     kvar = c.execute("SELECT arende_id FROM handling WHERE id = ?", (befintlig_hid,)).fetchone()["arende_id"]
     c.close()
+    assert antal_efter == antal_fore, "dubblett ska inte skapa något tomt klagomålsärende"
     assert kvar == annat_aid, "HUVUDMAN får aldrig flytta en handling ur ett annat ärende i diariet"
 
     # EHT kommer inte åt /skapa eller POST /api/klagomal

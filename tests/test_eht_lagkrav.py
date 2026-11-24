@@ -152,10 +152,14 @@ def test_steget_star_kvar_om_rektorn_har_borjat_pa_anmalan(env, mejl):
     logga_in(client, "EHT")
     aid = _ny(client, allvar="Allvarlig kränkning")
     steg = rader(db, "SELECT id FROM arende_uppgift WHERE arende_id = ? AND mall = 'ANMAL_HUVUDMAN'", (aid,))
+    byt_utkast = '{"utkast": {"sammanfattning": "Påbörjad"}, "utkast_av": "ANVANDARE"}'
     logga_in(client, "BESLUTSFATTARE")
-    r = client.post(f"/api/eht/arenden/{aid}/uppgifter/{steg}", data={"utkast": "1", "sammanfattning": "Påbörjad"},
-                    headers=cid(client))
-    assert r.status_code == 204, r.text[:200]
+    # Ändrat medvetet (2026-11-24, T2, P3-SLIM-04): det äldre 5-fältsformuläret för ANMAL_HUVUDMAN är avvecklat (POST ger 409),
+    # men skyddet mot att radera ett påbörjat mänskligt utkast i ta_bort_onodig_anmalan ska fortfarande hålla för äldre utkast.
+    assert client.post(f"/api/eht/arenden/{aid}/uppgifter/{steg}", data={"utkast": "1", "sammanfattning": "Påbörjad"},
+                       headers=cid(client)).status_code == 409
+    with sqlite3.connect(db) as c:
+        c.execute("UPDATE arende_uppgift SET data = ? WHERE id = ?", (byt_utkast, steg))
     logga_in(client, "EHT")
     assert skicka(client, aid, uppgift(db, aid, "INFORMERA_REKTOR"),
                   {**INFORMERA, "allvar": "Eleven upplever sig kränkt"}).status_code == 200

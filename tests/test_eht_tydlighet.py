@@ -206,8 +206,9 @@ def test_deltagare_bladdras_per_klass_pa_arendesidan(env):
     logga_in(client, "EHT")
     aid = skapa_elevarende(client)
     s = _sida(client, f"/eht/arenden/{aid}")
-    assert s.select_one(f'#deltagare .klassval button[hx-get="/eht/personer/val?arende={aid}&q=9Z"]')
-    tr = BeautifulSoup(client.get(f"/eht/personer/val?arende={aid}&q=9Z").text, "html.parser")
+    # Ändrat medvetet (2026-11-24, T2, P3-IMP-09): klassknapparna skickar &klass=9Z (som eht.html) i stället för &q=9Z.
+    assert s.select_one(f'#deltagare .klassval button[hx-get="/eht/personer/val?arende={aid}&klass=9Z"]')
+    tr = BeautifulSoup(client.get(f"/eht/personer/val?arende={aid}&klass=9Z").text, "html.parser")
     assert "Klass 9Z" in tr.select_one(".eht-personval-rubrik").get_text() and len(tr.select("li")) == 2
 
 

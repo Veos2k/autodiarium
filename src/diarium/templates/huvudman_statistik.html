@@ -106,7 +106,7 @@
 </details>
 
 {% set kr = s_.kr %}
-<details class="kort fallbar stat-del styr-del amne-krankning" id="st-krankning" open>
+<details class="kort fallbar stat-del styr-del amne-krankning" id="st-krankning">
 <summary><span class="del-ikon">{{ ikon("skold") }}</span><span class="sum-rubrik">Kränkande behandling</span><span class="kort-om"><strong class="stat-del-tal">{{ a.kr_anm }}</strong> anmälda till huvudman · {{ jmf(a.kr_anm, b.kr_anm, x.kr_anm) }}</span></summary>
 <p class="tom-text">Rektorn anmäler till huvudman när en elev kan ha blivit kränkt (skollagen 6 kap. 10 §). Huvudman ska se till att det utreds och att det som behövs görs (6 kap. 10 a §).</p>
 <div class="diagram">{{ d_kr | safe }}</div>
@@ -123,7 +123,7 @@
 </details>
 
 {% set kl = s_.kl %}
-<details class="kort fallbar stat-del styr-del amne-klagomal" id="st-klagomal" open>
+<details class="kort fallbar stat-del styr-del amne-klagomal" id="st-klagomal">
 <summary><span class="del-ikon">{{ ikon("brev") }}</span><span class="sum-rubrik">Klagomål</span><span class="kort-om"><strong class="stat-del-tal">{{ a.kl_h }}</strong> till huvudman · {{ a.kl_s }} till skolan · {{ jmf(a.kl_h, b.kl_h, x.kl_h) }}</span></summary>
 <p class="tom-text">Klagomål till huvudman hanterar styrelsen. Klagomål till skolan hanterar rektorn enligt huvudmans rutin. Styrelsen ser bara antalet och vad de gäller (skollagen 4 kap. 7–8 §§).</p>
 <div class="diagram">{{ d_kl | safe }}</div>

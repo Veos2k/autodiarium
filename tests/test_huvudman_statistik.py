@@ -65,7 +65,8 @@ def test_delarna_i_ordning_och_att_falla_ihop(env):
     delar = s.select("details.stat-del")
     assert [d["id"] for d in delar] == ["st-oversikt", "st-krankning", "st-klagomal", "st-franvaro", "st-uppfoljning",
                                         "st-incident", "st-handlingar"], [d["id"] for d in delar]
-    assert delar[0].has_attr("open") and delar[1].has_attr("open") and not delar[-1].has_attr("open")
+    # Ändrat medvetet (2026-11-24, T2, P3-SLIM-02): bara #st-oversikt är öppen som standard; detaljdelarna är ihopfällda.
+    assert delar[0].has_attr("open") and all(not d.has_attr("open") for d in delar[1:])
     for d in delar[1:]:
         assert d.summary.select_one(".stat-del-tal"), d["id"]  # siffran syns också när delen är ihopfälld
         assert d.select_one(".diagram svg"), d["id"]

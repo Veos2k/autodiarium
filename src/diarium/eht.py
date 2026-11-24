@@ -108,10 +108,6 @@ def _forifyll(conn, arende, uppgift):
             if tidigare.get(n) and not varden.get(n) and f["typ"] != "rader" and isinstance(tidigare[n], list) == lista:
                 varden[n] = tidigare[n]
                 kalla = "ARENDET"
-        # Anmälan till huvudmannen: det som hände, ur informationen till rektorn.
-        if mall == "ANMAL_HUVUDMAN" and tidigare.get("vad") and not varden.get("sammanfattning"):
-            varden["sammanfattning"] = tidigare["vad"]
-            kalla = "ARENDET"
     return varden, kalla
 
 
@@ -505,7 +501,8 @@ def verkan(conn, user, arende, uppgift, data):
              if gjorda else [])
         return " ".join(delar) or "Inga åtgärder."
     if sort == "folj_upp" and data.get("nasta") == "Nya åtgärder behövs":
-        ny = {"FOLJ_UPP": "ATGARDER", "FOLJ_UPP_SKADA": "ATGARDER_SKADA"}.get(uppgift["mall"], "UTRED_FRANVARO")
+        ny = {"FOLJ_UPP": "ATGARDER", "FOLJ_UPP_SKADA": "ATGARDER_SKADA",
+              "FOLJ_UPP_STOD": "ATGARDSPROGRAM"}.get(uppgift["mall"], "UTRED_FRANVARO")
         uppf = uppgift["mall"]
         for mall, dagar in ((ny, 5), (uppf, 20)):
             uid = uppgift_lagg_till(conn, aid, M.MALLAR[mall]["titel"] + " (ny runda)", arende["tilldelad_id"] or user["id"],
@@ -1683,8 +1680,8 @@ def register(app):
         try:
             arende = _arende(conn, id, oppet=False)
             u = _uppgift(conn, id, uid)
-            # Rektorn anmäler kränkningen med ett klick i ärendet (2026-10-24 kväll), inte med ett formulär.
-            if u["mall"] == "ANMAL_HUVUDMAN" and not u["klar_at"] and user["roll"] == "BESLUTSFATTARE":
+            # Rektorn anmäler kränkningen med ett klick i ärendet (2026-10-24 kväll), inte med ett 5-fältsformulär.
+            if u["mall"] == "ANMAL_HUVUDMAN" and not u["klar_at"]:
                 from fastapi.responses import RedirectResponse
                 return RedirectResponse(f"/eht/arenden/{id}#huvudman-ruta", status_code=303)
             varden, kalla = forifyll(conn, arende, u)
@@ -1731,6 +1728,8 @@ def register(app):
                 raise HTTPException(409, "Uppgiften är redan gjord.")
             if M.bara_rektorn(u["mall"], user):
                 raise HTTPException(403, REKTORNS_TEXT)
+            if u["mall"] == "ANMAL_HUVUDMAN":
+                raise HTTPException(409, "Anmälan till huvudman görs med knappen på ärendets sida (/api/eht/arenden/.../huvudman).")
         finally:
             conn.close()
         form = await request.form()
@@ -1768,9 +1767,31 @@ def register(app):
                 eht_komplettera.stang(conn, id, "UPPFOLJNING")
             if u["mall"] == "INFORMERA_REKTOR":  # nu står det vad kränkningen gäller (användaren 2026-10-25)
                 folj_lagen(conn, id, user["id"])
-            # Nästa steg fylls i igen med det som det här steget lade till (användaren 2026-10-24).
+            # Nästa steg fylls i igen med det som det här steget lade till (användaren 2026-10-24). När rektorn svarar
+            # styrelsen tvättas svaret direkt i bakgrunden så att /api/huvudman/{rid}/bedomning släpps igenom (P3-SLIM-06).
+            sids = ([r[0] for r in conn.execute(
+                "SELECT id FROM huvudman_steg WHERE uppgift_id = ? ORDER BY id", (uid,)).fetchall()]
+                if u["mall"] == "SVAR_HUVUDMAN" else [])
+            if sids:
+                from starlette.background import BackgroundTasks
+
+                async def _tvatta_svar(steg_ids):
+                    from . import huvudman_ansvar
+                    conn2 = get_db()
+                    try:
+                        for sid in steg_ids:
+                            await huvudman_ansvar.anonymisera(conn2, sid)
+                    finally:
+                        conn2.close()
+
+                ft = _fyll_direkt(id, bara_tomma=oandrat)
+                bg = BackgroundTasks()
+                bg.add_task(ft.func, *ft.args, **ft.kwargs)
+                bg.add_task(_tvatta_svar, sids)
+            else:
+                bg = _fyll_direkt(id, bara_tomma=oandrat)
             return JSONResponse({"ok": True, "text": resultat}, headers={"HX-Redirect": f"/eht/arenden/{id}#uppgifter"},
-                                background=_fyll_direkt(id, bara_tomma=oandrat))
+                                background=bg)
         finally:
             conn.close()
 
@@ -2409,15 +2430,23 @@ def register(app):
                         (esc, q.lower()))]
                 return Response(render_template("_eht_elevval.html", {"traffar": traffar, "q": q}), media_type="text/html")
             _arende(conn, int(aid))
+            klass = str(request.query_params.get("klass", "")).strip()[:20]
             traffar = []
-            if len(q) >= 2:
+            if klass:
+                traffar = [dict(r) for r in conn.execute(
+                    "SELECT p.id, p.typ, p.namn, p.klass, p.titel, EXISTS(SELECT 1 FROM arende_deltagare d WHERE d.arende_id = ? "
+                    "AND d.person_id = p.id) AS med FROM person p WHERE p.aktiv = 1 AND ulower(p.klass) = ? "
+                    "ORDER BY p.typ, p.klass, p.namn LIMIT 60", (int(aid), klass.lower()))]
+            elif len(q) >= 2:
                 esc = "%" + q.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
                 traffar = [dict(r) for r in conn.execute(
                     "SELECT p.id, p.typ, p.namn, p.klass, p.titel, EXISTS(SELECT 1 FROM arende_deltagare d WHERE d.arende_id = ? "
                     "AND d.person_id = p.id) AS med FROM person p WHERE p.aktiv = 1 AND (ulower(p.namn) LIKE ? ESCAPE '\\' "
                     "OR ulower(p.klass) = ?) ORDER BY p.typ, p.klass, p.namn LIMIT 60", (int(aid), esc, q.lower()))]
-            klass_vald = bool(traffar) and all((t["klass"] or "").lower() == q.lower() for t in traffar)
-            html = render_template("_eht_personval.html", {"traffar": traffar, "q": q, "aid": int(aid), "klass_vald": klass_vald})
+            klass_vald = bool(klass) or (bool(traffar) and all((t["klass"] or "").lower() == q.lower() for t in traffar))
+            html = render_template("_eht_personval.html", {
+                "traffar": traffar, "q": "" if klass else q, "klass": klass, "aid": int(aid), "klass_vald": klass_vald
+            })
             return Response(html, media_type="text/html")
         finally:
             conn.close()

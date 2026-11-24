@@ -56,7 +56,7 @@ Du får ett mejl med en länk när ett nytt klagomål kommer in, när rektorns y
 
 Texten i klagomålet är kontrollerad av AI-stödet innan du ser den, så att inga namn står där. Står det att texten kontrolleras: ladda om sidan om någon minut.
 
-Rektorn gör aldrig styrelsens steg: klagomålet gäller rektorns skola. Registratorn eller rektorn avslutar klagomålet när styrelsen har beslutat och klaganden har fått beskedet.
+Rektorn gör aldrig styrelsens steg: klagomålet gäller rektorns skola, och bara styrelsen (eller registratorn åt styrelsen) avslutar det när allt är klart.
 
 ## Kom ett klagomål direkt till dig?
 

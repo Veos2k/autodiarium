@@ -200,7 +200,9 @@ def test_huvudmannens_sida_visar_alla_steg_aven_beredare_och_underlag(env):
     hdr = _h(client)
     client.post(f"/api/klagomal/{aid}/falt", data={"vad": "Undervisning", "beredare_id": ""}, headers=hdr)
     c = sqlite3.connect(db)
-    beredare = c.execute("SELECT id FROM anvandare WHERE roll = 'BESLUTSFATTARE' AND aktiv = 1 LIMIT 1").fetchone()[0]
+    # Ändrat medvetet (2026-11-24, T2, P3-IMP-02): rektorn (BESLUTSFATTARE) bereder inte klagomål mot den egna skolan,
+    # så testet väljer en registrator/huvudman (tidigare BESLUTSFATTARE).
+    beredare = c.execute("SELECT id FROM anvandare WHERE roll = 'ADMIN' AND aktiv = 1 LIMIT 1").fetchone()[0]
     c.close()
     assert client.post(f"/api/klagomal/{aid}/falt", data={"vad": "Undervisning", "beredare_id": str(beredare)},
                        headers=hdr).status_code == 200

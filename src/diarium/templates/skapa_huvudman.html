@@ -24,7 +24,8 @@
 
     <div class="form-row">
         <label for="kl-rubrik">Rubrik (högst 80 tecken, inga namn)</label>
-        <input type="text" id="kl-rubrik" name="rubrik" maxlength="80" required autocomplete="off" placeholder="Till exempel Klagomål på särskilt stöd i undervisningen">
+        <input type="text" id="kl-rubrik" name="rubrik" maxlength="80" required autocomplete="off" aria-describedby="kl-rubrik-tips" placeholder="Till exempel Klagomål på särskilt stöd i undervisningen">
+        <small id="kl-rubrik-tips">Rubriken syns i diariet och för revisorn. Skriv inga personnamn, personnummer eller identifierande uppgifter.</small>
     </div>
     <div class="form-row">
         <label for="kl-omrade">Vad gäller klagomålet?</label>

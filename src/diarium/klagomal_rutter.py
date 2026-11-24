@@ -7,17 +7,25 @@ from fastapi import HTTPException, Request
 from fastapi.responses import Response
 
 
-def klagomal_tvatta(arende_id):
+def klagomal_tvatta(arende_id, underlag_user=None):
     """Tvätta klagomålets text för huvudmannen, efter svaret (klagomal.anonymisera, användaren 2026-11-12). Utan AI-svar
     görs det senare: nästa ändring, nästa gång huvudmannen öppnar sidan, eller agentens slinga."""
     from starlette.background import BackgroundTask
-    from .api import get_db
+    from .api import get_db, get_store
 
     async def kor():
         from . import klagomal
         conn = get_db()
         try:
-            await klagomal.anonymisera(conn, arende_id)
+            ok = await klagomal.anonymisera(conn, arende_id)
+            if ok and underlag_user:
+                k = klagomal.hamta(conn, arende_id)
+                if k and not k.get("underlag_handling_id"):
+                    try:
+                        klagomal.skapa_underlag(conn, get_store(), arende_id, underlag_user)
+                        await klagomal.anonymisera(conn, arende_id)
+                    except klagomal.Last:
+                        pass
         except Exception as e:  # noqa: BLE001 – kontrollen görs om senare; svaret till användaren är redan skickat
             print(f"klagomal: tvätten för ärende {arende_id} gick inte: {type(e).__name__}: {e}", file=sys.stderr)
         finally:
@@ -49,10 +57,10 @@ def registrera_rutter(app):
             return HTTPException(404, saknas)
         return HTTPException(400, str(e), headers={"X-Fel-Falt": e.falt} if isinstance(e, klagomal.Fel) else None)
 
-    def _klagomal_svar(text, arende_id=None, **data):
+    def _klagomal_svar(text, arende_id=None, underlag_user=None, **data):
         return Response(content=json.dumps({"ok": True, **data}), media_type="application/json",
                         headers=kvitto(text, **{"HX-Refresh": "true"}),
-                        background=klagomal_tvatta(arende_id) if arende_id else None)
+                        background=klagomal_tvatta(arende_id, underlag_user=underlag_user) if arende_id else None)
 
     @app.post("/api/klagomal/analysera")
     async def klagomal_analysera(request: Request):
@@ -137,11 +145,34 @@ def registrera_rutter(app):
         aktor = ("ANVANDARE", str(user["id"]))
         conn = get_db()
         try:
+            # Kontrollera dubbletter innan ärendet skapas: om alla uppladdade filer redan finns i diariet ska inget tomt
+            # klagomålsärende lämnas kvar (P3-IMP-04).
+            if bilagor:
+                import email
+                import email.policy
+                fanns_redan = 0
+                for filnamn, mime, data in bilagor:
+                    if skapa.dublett(conn, data):
+                        fanns_redan += 1
+                        continue
+                    if mime == "application/eml" or filnamn.lower().endswith(".eml"):
+                        try:
+                            msg = email.message_from_bytes(data, policy=email.policy.default)
+                            mid = (msg.get("Message-ID") or "").strip()
+                        except Exception:
+                            mid = ""
+                        if mid and conn.execute("SELECT 1 FROM handling WHERE kalla_ref IN (?, ?) LIMIT 1",
+                                                (mid, mid.strip("<>"))).fetchone():
+                            fanns_redan += 1
+                if fanns_redan == len(bilagor):
+                    fel_msg = ("Filen finns redan i diariet. Inget nytt klagomål skapades."
+                               if len(bilagor) == 1 else
+                               "Alla uppladdade filer finns redan i diariet. Inget nytt klagomål skapades.")
+                    raise HTTPException(409, fel_msg, headers={"X-Fel-Falt": "filer"})
             try:
                 aid = arende_skapa(conn, rubrik, typ=klagomal.TYP, aktor=aktor, omrade=omrade or None)
             except ValueError as e:
-                msg = str(e).removeprefix("rubrik ogiltig: ").strip()
-                raise HTTPException(400, msg or "Rubriken är ogiltig.", headers={"X-Fel-Falt": "rubrik"})
+                raise HTTPException(400, api_mod._rubrik_fel(e), headers={"X-Fel-Falt": "rubrik"})
             falt = {k: v for k, v in (("vad", vad), ("kanal", kanal), ("kontakt", kontakt), ("inkom_at", inkom_at)) if v}
             if falt:
                 try:
@@ -257,9 +288,14 @@ def registrera_rutter(app):
                 elif steg == "yttrande":
                     klagomal.yttrande_inkommet(conn, arende_id, aktor=aktor, text=str(form.get("yttrande_text", "")))
                     svar = "Klart. Rektors yttrande är registrerat som inkommet."
+                    return _klagomal_svar(svar, arende_id, underlag_user=user)
                 elif steg == "underlag":
-                    # Underlaget byggs av den tvättade texten: kontrollera först det som väntar (användaren 2026-11-12).
-                    await klagomal.anonymisera(conn, arende_id)
+                    # Underlaget byggs av den tvättade texten utan att blockera HTTP-tråden: väntar något startas tvätten i
+                    # bakgrunden och anropet får 409 (P3-IMP-05).
+                    if klagomal.tvattad(conn, arende_id)[1]:
+                        from fastapi.responses import JSONResponse
+                        return JSONResponse({"detail": "AI-stödet har inte kontrollerat texten i klagomålet än. Försök igen om en stund."},
+                                            status_code=409, background=klagomal_tvatta(arende_id))
                     klagomal.skapa_underlag(conn, get_store(), arende_id, user)
                     svar = "Klart. Underlaget till styrelsen är sparat som handling i ärendet."
                 elif steg == "beslut":

@@ -60,7 +60,7 @@ Skolsköterskans och skolläkarens journaler finns inte i diariet.
 ## Sök och statistik
 
 - **Sök:** sök på ärendenummer, elev, personal eller ett ord i handlingarna, eller klicka på en klass. Klicka på ett namn för att öppna Elevkortet.
-- **Statistik:** hur många ärenden det finns, per sort och per månad. Små tal visas inte, så att ingen kan pekas ut.
+- **Statistik:** hur många ärenden det finns, per sort, månad, klass och kön. Endast huvudmannens statistik utelämnar fördelning per klass och kön så att ingen ska kunna pekas ut utifrån.
 
 ## Planen mot kränkande behandling
 

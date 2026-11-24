@@ -57,8 +57,8 @@ ATERRAPPORTERAR = ("ADMIN", "BESLUTSFATTARE")
 # Yttrandets text är rektorns svar: styrelsen skriver den inte (K1, R8; api.klagomal_steg). Att yttrandet har kommit in,
 # och återrapporten, får alla tre föra in (B4 2026-11-11).
 STYRELSENS_FALT = ("beredare_id", "yttrande_senast")
-# Den som bereder ärendet åt styrelsen väljs bland dem.
-BEREDARE_ROLLER = ("SYSADMIN", "ADMIN", "BESLUTSFATTARE", "HUVUDMAN")
+# Den som bereder ärendet åt styrelsen väljs bland dem (inte rektorn, vars verksamhet granskas).
+BEREDARE_ROLLER = ("SYSADMIN", "ADMIN", "HUVUDMAN")
 
 
 class Last(ValueError):
@@ -796,6 +796,14 @@ def vy(conn, arende_id, roll):
         from . import eht_anonym
         k, kron, vantar = _for_huvudmannen(conn, arende_id, k, kron)
         personer = eht_anonym.arende_alias(conn, [arende_id])[arende_id]
+    elif roll == "REVISOR":
+        # P3-IMP-14: revisorn ser stegen och beslutet, aldrig fria fält med namn/personuppgifter.
+        for f in ("vad", "arskurs", "enhet", "kontakt", "yttrande_text",
+                  "beslut_motivering", "atgard_text", "atgard_kommentar"):
+            k[f] = ""
+        k["jav_lista"] = []
+        k["fragor"] = []
+        kron = []
     laget = lage(conn, arende_id)
     # Steget som är nu: det första som inte är klart efter det senaste klara. Styrelsen kan hoppa över ett steg (till
     # exempel beredaren); då står det kvar som inte klart, men det är inte det som är nu.

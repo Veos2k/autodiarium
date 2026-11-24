@@ -310,8 +310,8 @@ def test_hela_krankningsarendet_med_formular_och_inga_namn_i_loggen(env):
     for mall, data in svar.items():
         assert skicka(client, aid, uppgift(db, aid, mall), data).status_code == 200, mall
     byt(client, "BESLUTSFATTARE")
-    assert skicka(client, aid, uppgift(db, aid, "ANMAL_HUVUDMAN"),
-                  {"datum": "2026-10-20", "allvar": "Upprepad kränkning", "sammanfattning": "Fula ord på rasten."}).status_code == 200
+    # Ändrat medvetet (2026-11-24, T2, P3-SLIM-04): ANMAL_HUVUDMAN görs via 1-klicksvägen /api/eht/arenden/{id}/huvudman.
+    assert client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client)).status_code == 200
     byt(client, "EHT")
     atgard = rader(db, "SELECT id FROM arende_uppgift WHERE arende_id = ? AND text LIKE 'Åtgärd:%'", (aid,))
     assert client.post(f"/api/arenden/{aid}/uppgift/{atgard}/klar", headers=cid(client)).status_code == 200

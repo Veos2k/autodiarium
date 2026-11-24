@@ -124,7 +124,7 @@ def registrera_rutter(app):
         user = require_role(request, *tj.ROLLER)
         conn = get_db()
         try:
-            html = render_template("tjanst_lista.html", {"active": None, "user": user, "lista": tj.lista(conn),
+            html = render_template("tjanst_lista.html", {"active": None, "user": user, "lista": tj.lista(conn, roll=user["roll"]),
                                                          "uppdrag": tj.UPPDRAG})
         finally:
             conn.close()

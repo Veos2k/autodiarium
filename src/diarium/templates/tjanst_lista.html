@@ -9,6 +9,7 @@
 <h2 id="tjanst-l-rubrik"><span class="del-ikon">{{ ikon("begaran") }}</span>Begäranden från personalen</h2>
 <p class="hjalp">Personalen ber om uppgifter för sitt arbete på Personalingång. Det är inga begäranden om allmänna
 handlingar. Raderna tas bort ett år efter svaret; loggen finns kvar.</p>
+{% if user.roll == "EHT" %}<p class="notis info" role="status">Du ser bara handlingar i elevärenden, process 3.3 (Elevhälsa) och handlingar markerade med elevhälsans sekretess (23 kap. 2 § OSL). Gäller begäran något annat i diariet hanterar rektorn eller registratorn den.</p>{% endif %}
 {% if lista %}
 <div class="tabellram"><table class="traffar">
 <thead><tr><th scope="col">Kom in</th><th scope="col">Vad det gäller</th><th scope="col">Uppdrag</th><th scope="col">Läge</th><th scope="col">Utlämnat</th></tr></thead>

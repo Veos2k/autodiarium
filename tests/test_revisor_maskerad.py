@@ -64,5 +64,8 @@ def test_revisorn_far_den_maskerade_versionen_inte_originalet(client):
 def test_revisorn_far_inte_en_version_maskerad_for_en_part(client):
     """En maskerad version till en vårdnadshavare kan ha kvar elevens uppgifter: sekretessen lämnades ut till hen.
     Den är inte maskerad för andra, och revisorn får den inte. Samma regel som portalen (bladdra.publika_maskade)."""
+    from bs4 import BeautifulSoup
     hid, fid = _maskerat_beslut(client, sekretess_utlamnas=True)
     assert client.get(f"/filer/{fid}?skal=stickprov", headers=REVISOR).status_code == 403
+    filer_del = BeautifulSoup(client.get(f"/handlingar/{hid}", headers=REVISOR).text, "html.parser").find(id="filer")
+    assert not filer_del.select("a"), "partsmaskerad version ska inte visas som klickbar länk för revisorn"

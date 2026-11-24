@@ -1,10 +1,10 @@
 {# Sökträffar ur skolregistret för att lägga till en deltagare (eht.py eht_personval).
    Användaren 2026-10-22 (B3): tipset står kvar synligt, förklaringen bakom ?-ikonen. #}
 {% from "_hjalp.html" import hjalp %}
-{% if q | length < 2 %}
+{% if not klass and q | length < 2 %}
 {% elif not traffar %}<p class="tom-text">Ingen i registret heter så. Bläddra per klass, eller lägg till personen för hand nedanför.</p>
 {% else %}
-{% if klass_vald %}<p class="eht-personval-rubrik">Klass {{ q | upper }}, {{ traffar | length }} {{ "person" if traffar | length == 1 else "personer" }}</p>{% endif %}
+{% if klass_vald %}<p class="eht-personval-rubrik">Klass {{ (klass or q) | upper }}, {{ traffar | length }} {{ "person" if traffar | length == 1 else "personer" }}</p>{% endif %}
 <ul class="eht-personval" id="personval-lista">
 {% for p in traffar %}
 <li><span><strong>{{ p.namn }}</strong> {{ p.klass or p.titel or "" }}{% if p.typ == "PERSONAL" %} · personal{% elif p.typ == "VARDNADSHAVARE" %} · vårdnadshavare{% endif %}</span>

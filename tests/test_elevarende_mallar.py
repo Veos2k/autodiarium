@@ -93,5 +93,12 @@ def test_franvaro_far_sina_steg_men_inte_elevhalsa_klagomal_eller_olycka(env):
         assert {a for _, _, a, _ in u} == {id_for_roll(db, "BESLUTSFATTARE")}
     for typ in ("ELEVHALSA", "OLYCKA", "KLAGOMAL"):
         assert _uppgifter(db, skapa_elevarende(client, typ)) == [], typ
+    # P3-EXT-02: ELEVHALSA med stod_steg=1 får 3 kap. skollagen-uppgifterna.
+    r_stod = client.post("/api/arenden", data={"rubrik": "Behov av särskilt stöd", "typ": "ELEVHALSA", "stod_steg": "1"},
+                         headers=cid(client))
+    assert r_stod.status_code == 200, r_stod.text
+    stod_u = _uppgifter(db, r_stod.json()["id"])
+    assert len(stod_u) == len(UPPGIFTSMALLAR["ELEVHALSA"])
+    assert any("3 kap. 7 §" in t for _, t, _, _ in stod_u) and any("3 kap. 9 §" in t for _, t, _, _ in stod_u)
     r = client.post("/api/arenden", data={"rubrik": "Avtal med leverantör", "typ": "AVTAL"}, headers=cid(client))
     assert _uppgifter(db, r.json()["id"]) == []

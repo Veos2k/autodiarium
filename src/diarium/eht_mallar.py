@@ -81,6 +81,8 @@ SORT = {
     "ATGARDER": ("besluta", "Besluta åtgärder"), "ATGARDER_SKADA": ("besluta", "Besluta åtgärder"),
     "FOLJ_UPP": ("folja", "Följa upp"), "FOLJ_UPP_FRANVARO": ("folja", "Följa upp"), "FOLJ_UPP_SKADA": ("folja", "Följa upp"),
     "BEKRAFTA": ("svara", "Bekräfta"), "SVARA": ("svara", "Svara"), "SVAR_HUVUDMAN": ("anmala", "Svara huvudman"),
+    "KARTLAGG_STOD": ("utreda", "Utreda"), "ATGARDSPROGRAM": ("besluta", "Åtgärdsprogram"),
+    "FOLJ_UPP_STOD": ("folja", "Följa upp"),
 }
 ANNAN_SORT = ("annan", "Uppgift")
 
@@ -283,6 +285,44 @@ MALLAR = {
             {"namn": "text", "typ": "text", "etikett": "Hur ser det ut nu?", "renskriv": True, "krav": True},
             {"namn": "nasta", "typ": "val", "etikett": "Hur går vi vidare?", "val": NASTA, "krav": True},
         ]},
+    "KARTLAGG_STOD": {
+        "titel": "Utred behovet av särskilt stöd", "knapp": "Spara utredningen",
+        "dokument": "Utredning om särskilt stöd (skollagen 3 kap. 7 §)",
+        "hjalp": "Skollagen 3 kap. 7 §: kartlägg elevens skolsituation och gör en pedagogisk bedömning av om eleven har "
+                 "behov av särskilt stöd.",
+        "falt": [
+            {"namn": "utredning_datum", "typ": "datum", "etikett": "När började utredningen?", "krav": True},
+            _SAMTAL,
+            {"namn": "kartlaggning", "typ": "text", "etikett": "Kartläggning av elevens skolsituation",
+             "renskriv": True, "krav": True},
+            {"namn": "pedagogisk_bedomning", "typ": "val", "etikett": "Pedagogisk bedömning", "krav": True,
+             "val": ("Behov av särskilt stöd finns", "Behov av särskilt stöd finns inte (extra anpassningar räcker)")},
+            {"namn": "motivering", "typ": "text", "etikett": "Skäl för bedömningen", "renskriv": True, "krav": True},
+        ]},
+    "ATGARDSPROGRAM": {
+        "titel": "Besluta om åtgärdsprogram", "knapp": "Spara åtgärdsprogrammet",
+        "dokument": "Åtgärdsprogram (skollagen 3 kap. 9 §)",
+        "hjalp": "Skollagen 3 kap. 9 §: ange vilka behov som ska tillgodoses, vilka åtgärder som vidtas, vem som ansvarar "
+                 "och när programmet ska följas upp.",
+        "falt": [
+            {"namn": "mal", "typ": "text", "etikett": "Mål och vilka behov som ska tillgodoses",
+             "renskriv": True, "krav": True},
+            {"namn": "atgarder", "typ": "text", "etikett": "Åtgärder, ansvarig och när de ska följas upp",
+             "renskriv": True, "krav": True},
+            {"namn": "samrad", "typ": "val", "etikett": "Har elev och vårdnadshavare getts möjlighet att delta?",
+             "val": JA_NEJ, "krav": True},
+            {"namn": "ansvarig_uppfoljning", "typ": "rad", "etikett": "Ansvarig för uppföljning", "lista": "personal"},
+        ]},
+    "FOLJ_UPP_STOD": {
+        "titel": "Följ upp åtgärdsprogrammet", "knapp": "Spara uppföljningen",
+        "dokument": "Uppföljning av åtgärdsprogram (skollagen 3 kap. 9 §)",
+        "hjalp": "Har åtgärderna hjälpt eleven? Behövs nya åtgärder görs en ny runda; annars är ärendet klart att avsluta.",
+        "falt": [
+            {"namn": "fungerar", "typ": "val", "etikett": "Har åtgärderna hjälpt eleven?", "val": FUNGERAR, "krav": True},
+            {"namn": "text", "typ": "text", "etikett": "Resultat och elevens/vårdnadshavarnas syn",
+             "renskriv": True, "krav": True},
+            {"namn": "nasta", "typ": "val", "etikett": "Hur går vi vidare?", "val": NASTA, "krav": True},
+        ]},
 }
 # Fälten som AI-stödet får fylla i: bara det som går att hämta ur ärendet (anmälan, mejl, anteckningar, tidigare
 # formulär). Det som är ny information (vad som sades i ett samtal, hur det är nu, skolans bedömning) skriver
@@ -290,7 +330,6 @@ MALLAR = {
 # En mall som inte står här, eller har en tom lista, har ingen knapp "Fyll i med AI-stödet".
 AI_FALT = {
     "INFORMERA_REKTOR": ("datum", "allvar", "plats", "former", "inblandade", "vad", "direkt"),
-    "ANMAL_HUVUDMAN": ("datum", "allvar", "sammanfattning", "atgarder", "utredning_startad"),
     # Samtal och "inga": det som personalen redan gjorde direkt vid händelsen, när det står i ärendet (användaren
     # 2026-10-25: "om det kan tolkas ifrån beskrivning osv att ett samtal ägt rum ... så ska det plockas upp av AI").
     "UTRED": ("fragor", "samtal", "plats", "former", "grund"),
@@ -301,6 +340,7 @@ AI_FALT = {
     "DOKUMENTERA_SKADA": ("datum", "plats", "skadat", "inblandade", "vad", "kostnad", "direkt"),
     "UTRED_SKADA": ("fragor",),
     "ATGARDER_SKADA": ("atgarder",),
+    "KARTLAGG_STOD": ("kartlaggning",),
 }
 
 # Rubriker i ett tomt textfält där människan skriver själv (knappen "Använd mallen"). Sedan formulerar AI-stödet om
@@ -412,6 +452,7 @@ def fragor_falt(mall):
 # EHT:s uppgift utan det måste göras av rektorn. Den kan stå kvar i Uppgifter, men kan enbart godkännas från rektorns
 # login.")
 REKTORNS = {"ANMAL_HUVUDMAN", "ANMAL_HUVUDMAN_FRANVARO", "SVAR_HUVUDMAN",  # svaret till styrelsen: rektorn (2026-11-15)
+            "ATGARDSPROGRAM",  # skollagen 3 kap. 9 §: rektorns beslut om åtgärdsprogram
             "SKOLA_BEKRAFTA", "SKOLA_SVARA"}  # klagomål till skolan: bara rektorn (KR1, användaren 2026-11-21)
 
 
@@ -433,10 +474,9 @@ def ai_falt(mall):
 
 
 # Mallar vars knapp gör mer än att spara (eht.py utför det).
-VERKAN = {"ANMAL_HUVUDMAN": "anmal_huvudman",
-          "ANMAL_HUVUDMAN_FRANVARO": "anmal_huvudman", "ATGARDER": "atgarder", "FOLJ_UPP": "folj_upp",
+VERKAN = {"ANMAL_HUVUDMAN_FRANVARO": "anmal_huvudman", "ATGARDER": "atgarder", "FOLJ_UPP": "folj_upp",
           "DOKUMENTERA_SKADA": "informera_rektor", "ATGARDER_SKADA": "atgarder", "FOLJ_UPP_SKADA": "folj_upp",
-          "FOLJ_UPP_FRANVARO": "folj_upp", "SVAR_HUVUDMAN": "svar_huvudman"}
+          "FOLJ_UPP_FRANVARO": "folj_upp", "FOLJ_UPP_STOD": "folj_upp", "SVAR_HUVUDMAN": "svar_huvudman"}
 
 
 def _datum(v):
@@ -553,8 +593,12 @@ def sammanfattning(uppgifter):
         elif u["mall"] == "UTRED_SKADA":  # bedömningen är fritext (kan ha namn): bara valen
             delar.append("Skadegörelsen utreddes." + (f" Ersättning begärs: {d['ersattning'].lower()}." if d.get("ersattning") else "")
                          + (f" Polisanmälan: {d['polis'].lower()}." if d.get("polis") else ""))
-        elif u["mall"] in ("FOLJ_UPP", "FOLJ_UPP_FRANVARO", "FOLJ_UPP_SKADA"):
+        elif u["mall"] in ("FOLJ_UPP", "FOLJ_UPP_FRANVARO", "FOLJ_UPP_SKADA", "FOLJ_UPP_STOD"):
             delar.append(f"Uppföljningen: {d.get('fungerar', '').lower()}.")
+        elif u["mall"] == "KARTLAGG_STOD":
+            delar.append(f"Utredning om särskilt stöd: {d.get('pedagogisk_bedomning', '').lower()}.")
+        elif u["mall"] == "ATGARDSPROGRAM":
+            delar.append("Åtgärdsprogram beslutat.")
         elif u["mall"] == "UTRED_FRANVARO":
             delar.append(f"Frånvaron utreddes ({d.get('omfattning', '').lower()}).")
         elif u["mall"] == "SVARA":

@@ -133,7 +133,12 @@ def test_beslutet_gar_att_andra_tills_klaganden_har_fatt_beskedet(env):
     fore = [r[0] for r in sqlite3.connect(db).execute(
         "SELECT fore FROM audit_logg WHERE tabell = 'klagomal' AND rad_id = ? AND orsak LIKE 'Beslutet%'", (str(aid),))]
     assert fore and "INGA_BRISTER" in fore[0], fore
-    assert _sida(client, f"/klagomal/{aid}").select("input[name=beslut_typ]"), "formuläret finns kvar tills beskedet är givet"
+    # P3-IMP-03: det tidigare sparade beslutet är förvalt när man öppnar Ändra beslutet.
+    sida_efter = _sida(client, f"/klagomal/{aid}")
+    assert sida_efter.select("input[name=beslut_typ]")
+    assert sida_efter.select_one('input[name=beslut_typ][value="BRIST"][checked]')
+    # P3-IMP-13: HUVUDMAN får läsa lagwikin.
+    assert client.get("/wiki").status_code == 200
     # När klaganden har fått beskedet är beslutet låst.
     assert _steg(client, aid, "aterkoppling").status_code == 200
     r = _steg(client, aid, "beslut", beslut_typ="INGA_BRISTER")
@@ -201,10 +206,11 @@ def test_fel_id_ger_404_inte_ett_fel_pa_servern(env):
         for vag in ("jav/0/ta-bort", "fraga/1/svar", "fraga/1/ta-bort"):
             assert _p(client, inte_klagomal, vag, svar="x").status_code == 404, (inte_klagomal, vag)
         assert _steg(client, inte_klagomal, "kvittera").status_code == 404
-    # Beredaren ska vara en av dem som går att välja, inte vem som helst.
-    revisor = sqlite3.connect(db).execute("SELECT id FROM anvandare WHERE roll = 'REVISOR'").fetchone()[0]
-    r = _p(client, aid, "falt", beredare_id=str(revisor))
-    assert r.status_code == 400 and r.headers.get("X-Fel-Falt") == "beredare_id", r.text
+    # Beredaren ska vara en av dem som går att välja, inte vem som helst (REVISOR eller rektor/BESLUTSFATTARE).
+    for otil_roll in ("REVISOR", "BESLUTSFATTARE"):
+        otil = sqlite3.connect(db).execute("SELECT id FROM anvandare WHERE roll = ?", (otil_roll,)).fetchone()[0]
+        r = _p(client, aid, "falt", beredare_id=str(otil))
+        assert r.status_code == 400 and r.headers.get("X-Fel-Falt") == "beredare_id", (otil_roll, r.text)
 
 
 def test_fragorna_far_aldrig_samma_bokstav(env):
@@ -277,7 +283,7 @@ def test_revisorn_laser_klagomalet_men_andrar_inget(env):
     text = ruta.get_text(" ", strip=True)
     assert "Fatta beslut" in text and "Brist konstaterad" in text
     assert not ruta.select("form[hx-post]") and not ruta.select("button[hx-post]")
-    for dolt in ("anna.andersson", "Kalle Karlsson", "Olle Olsson"):
+    for dolt in ("anna.andersson", "Kalle Karlsson", "Olle Olsson", "Bedömning i slöjd"):
         assert dolt not in text, dolt
     # Att titta skriver ingenting utom läsningen själv, och revisorn kan inte ändra.
     nya = sqlite3.connect(db).execute("SELECT atgard, tabell FROM audit_logg WHERE id > (SELECT MIN(id) FROM "

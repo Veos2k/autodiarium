@@ -28,21 +28,20 @@ def test_bara_rektorn_skickar_anmalan_till_huvudmannen(env):
     # Ändrat medvetet (användaren 2026-11-18): "It should be 'Anmäl till huvudman' not ...mannen".
     rad = next(r for r in tabell.select("tbody tr") if "Anmäl till huvudman (" in r.get_text())
     assert rad.select_one(".badge").get_text(strip=True) == "Rektorn gör den" and not rad.select_one("a.knapp")
-    s = sida(client, aid, uid)
-    assert "Det här steget gör rektorn" in s.select_one("#rektorns-steg").get_text()
-    assert not s.select_one("#eht-formular button[type=submit]") and not s.select_one("#eht-ai")
-    assert s.find("select", attrs={"name": "allvar"}).has_attr("disabled")
+    # Ändrat medvetet (2026-11-24, T2, P3-SLIM-04): det äldre 5-fältsformuläret för ANMAL_HUVUDMAN är avvecklat;
+    # GET-sidan leder till ärendets #huvudman-ruta för alla roller, men EHT får fortfarande 403 på POST (rektorns steg).
+    r_get = client.get(f"/eht/arenden/{aid}/uppgifter/{uid}", follow_redirects=False)
+    assert r_get.status_code == 303 and r_get.headers["location"].endswith("#huvudman-ruta")
     for data in (HUVUDMAN, {**HUVUDMAN, "utkast": "1"}):
         r = client.post(vag, data=data, headers=cid(client))
         assert r.status_code == 403 and "rektorn" in r.json()["detail"]
     assert client.post(vag + "/ai", headers=cid(client)).status_code == 403
     assert rader(db, "SELECT klar_at FROM arende_uppgift WHERE id = ?", (uid,)) is None
-    # Rektorn skickar.
-    # Rektorn skickar: sidan leder till ärendet, där rektorn skickar med ett klick (2026-10-24 kväll); formulärets
-    # väg tar fortfarande emot det.
+    # Rektorn anmäler via 1-klicksvägen på ärendets sida; gamla formulär-POST ger 409.
     byt(client, "BESLUTSFATTARE")
     assert client.get(f"/eht/arenden/{aid}/uppgifter/{uid}", follow_redirects=False).status_code == 303
-    assert client.post(vag, data=HUVUDMAN, headers=cid(client)).status_code == 200
+    assert client.post(vag, data=HUVUDMAN, headers=cid(client)).status_code == 409
+    assert client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client)).status_code == 200
     assert rader(db, "SELECT klar_at FROM arende_uppgift WHERE id = ?", (uid,)) is not None
 
 

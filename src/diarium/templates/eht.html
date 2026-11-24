@@ -45,6 +45,9 @@
         <ul class="valda-elever" id="ny-elever" aria-label="Valda elever"></ul>
     </div>
     {{ allvar_och_larm(allvar_val, larm_skal) }}
+    <div class="form-row" data-bara-typ="ELEVHALSA" hidden>
+        <label class="kryss"><input type="checkbox" name="stod_steg" value="1" checked disabled> Lägg till uppgifter för särskilt stöd och åtgärdsprogram (skollagen 3 kap.)</label>
+    </div>
     <button type="submit">Skapa elevärendet</button>
 </form>
 </details>

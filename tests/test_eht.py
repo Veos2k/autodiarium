@@ -78,10 +78,11 @@ def test_e1_eht_hamnar_i_portalen(env):
     assert soup.find(id="instruktion") is None and soup.select_one(".rubrik-med-hjalp details.hjalp")
     hjalp = client.get("/api/sidhjalp", params={"sida": "/eht"})
     assert hjalp.status_code == 200 and "elevhälsoteamet" in hjalp.json()["sida"]["text"]
-    # Ändrat medvetet (S5c, docs/plan/2026-11-13_sex_beslut.md): /hjalp finns i menyn och leder till elevhälsans egen
-    # handbok (test_sex_beslut.test_s5c_...); den visar inget ur diariet.
-    for lank in ("/sok", "/bladdra", "/skapa", "/statistik", "/wiki", "/installningar"):
+    # Ändrat medvetet (S5c, docs/plan/2026-11-13_sex_beslut.md; utvidgat med /wiki 2026-11-24 T2 P3-IMP-13):
+    # /wiki och /hjalp finns i menyn och visar inget ur diariet.
+    for lank in ("/sok", "/bladdra", "/skapa", "/statistik", "/installningar"):
         assert not soup.find("a", href=lank), f"EHT ser en länk till {lank}"
+    assert soup.find("a", href="/wiki")
 
 
 def test_e1_ingen_diarievag_ar_oppen_for_eht(env):

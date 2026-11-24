@@ -69,7 +69,7 @@ ett namn, ser styrelsen aliaset i stället. Handlingen visar att du förde in de
 {% endif %}</li>
 {% endfor %}
 </ol>
-{% if upp.vantar %}<p><small>Texten kontrolleras innan den visas. Ladda om sidan om någon minut.</small></p>{% endif %}
+{% if upp.vantar %}<p class="notis info" role="status" id="huvudman-svar-vantar">AI-stödet kontrollerar rektorns svar innan det visas. När kontrollen är klar kan du skriva din bedömning. Ladda om sidan om någon minut.</p>{% endif %}
 {% endif %}
 {% if upp.klar %}<p class="notis klar" role="status" id="uppfoljning-klar">Styrelsens uppföljning är klar {{ upp.avslutad_at | dag }}.</p>
 {% else %}

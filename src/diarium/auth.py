@@ -244,7 +244,7 @@ HUVUDMAN_VAGAR = re.compile(
     # Ladda upp en ny fil i ett klagomål, och läsa filerna i klagomålets handlingar (klagomal/N/fil/N). Att koppla en
     # handling som redan finns i diariet gör registratorn eller rektorn (beslut B6 2026-11-11).
     r"|api/arenden/\d+/bilaga"
-    r"|elevarenden(/\d+)?"
+    r"|elevarenden(/\d+)?|wiki(/[\w-]+)?"
     r"|mitt-konto|api/konto/(tema|rorelse|loggut-overallt|notiser|oppna-delar|nytt-losenord)|api/tur(/klar)?"
     r"|plan-mot-krankande-behandling|styrdokument(/[a-z_0-9]+(/fil)?)?"
     r"|hjalp|hjalp/handbok/huvudman"

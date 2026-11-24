@@ -72,14 +72,8 @@
                 {% endif %}
             </nav>
             <nav class="nav ikoner" aria-label="Hjälp och konto">
-                {% if eht_anv or huvudman_anv %}
-                {# En egen handbok för elevhälsan och huvudmannen (S5c, docs/plan/2026-11-13_sex_beslut.md). #}
-                <a href="/hjalp" class="ikonlank forsta-ikon{% if active == 'hjalp' %} active{% endif %}"{% if active == 'hjalp' %} aria-current="page"{% endif %} title="Hjälp">{{ ikon("hjalp") }}<span class="dold">Hjälp</span></a>
-                {% endif %}
-                {% if not eht_anv and not huvudman_anv %}
                 <a href="/wiki" class="ikonlank forsta-ikon{% if active == 'wiki' %} active{% endif %}"{% if active == 'wiki' %} aria-current="page"{% endif %} title="Lagwiki">{{ ikon("lagbok") }}<span class="dold">Lagwiki</span></a>
                 <a href="/hjalp" class="ikonlank{% if active == 'hjalp' %} active{% endif %}"{% if active == 'hjalp' %} aria-current="page"{% endif %} title="Hjälp">{{ ikon("hjalp") }}<span class="dold">Hjälp</span></a>
-                {% endif %}
                 {% if user and user.roll == "ADMIN" %}
                 <a href="/installningar" class="ikonlank{% if active == 'installningar' %} active{% endif %}"{% if active == 'installningar' %} aria-current="page"{% endif %} title="Inställningar">{{ ikon("installningar") }}<span class="dold">Inställningar</span></a>
                 {% endif %}

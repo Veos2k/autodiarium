@@ -234,8 +234,10 @@ def test_revisorn_ser_inte_rattelseforslag_pa_arendets_sida(env):
     if fid:
         namn = rader(db, f"SELECT ursprungsnamn FROM fil WHERE id = {fid}")
         assert client.get(f"/filer/{fid}?skal=stickprov").status_code == 403
-        sida = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser").find(id="filer").get_text(" ")
-        assert namn not in sida and "Maskerad version" in sida
+        # P3-IMP-07: när ingen offentlig maskerad version finns visas ingen klickbar länk i #filer.
+        filer_del = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser").find(id="filer")
+        sida = filer_del.get_text(" ")
+        assert namn not in sida and "Maskerad version" in sida and not filer_del.select("a")
 
 
 def test_elevhalsan_far_inte_en_handlings_text_genom_formulera(env, monkeypatch):

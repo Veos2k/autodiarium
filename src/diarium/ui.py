@@ -335,7 +335,7 @@ BEGARAN_STEG = {"NY": 2, "BESLUTAD": 4, "EXPEDIERAD": 5, "MAKULERAD": 5}
 
 
 
-DEMO_KODER = ("admin-token", "beslutsfattare-token", "revisor-token", "sysadmin-token", "eht-token")
+DEMO_KODER = ("admin-token", "beslutsfattare-token", "revisor-token", "sysadmin-token", "eht-token", "huvudman-token")
 
 
 def demo_kod(conn, user):
@@ -1344,6 +1344,37 @@ def register_ui_routes(app):
     from .statistik_sidor import registrera_rutter as _statistik_sidor
     _statistik_sidor(app, require_user)
 
+    GRANSKNING_CHECKS = (
+        "Registrerad utan dröjsmål",
+        "Rätt process enligt informationshanteringsplanen",
+        "Rimlig sekretessmarkering",
+        "Beskrivningen röjer inget sekretessbelagt",
+        "Visningen i Öppet diarium stämmer",
+        "Maskningen täcker det som ska döljas",
+        "Gallrad enligt informationshanteringsplanen (om gallrad)",
+    )
+
+    def _las_bedomning(efter, orsak):
+        """Läs sparad granskningsbedömning ur audit_logg (efter JSON, med reservtolkning av äldre orsak-text)."""
+        if efter:
+            try:
+                d = json.loads(efter)
+                if isinstance(d, dict):
+                    return {"checks": d.get("checks") or {}, "kommentar": d.get("kommentar") or ""}
+            except (TypeError, ValueError):
+                pass
+        import ast, re
+        m = re.search(r"checks=(\{.*?\})\s+kommentar=(.*)$", orsak or "", re.DOTALL)
+        if not m:
+            return {"checks": {}, "kommentar": ""}
+        try:
+            checks = ast.literal_eval(m.group(1))
+            if not isinstance(checks, dict):
+                checks = {}
+        except (SyntaxError, ValueError):
+            checks = {}
+        return {"checks": checks, "kommentar": m.group(2).strip()}
+
     @app.get("/granskning")
     async def granskning_page(request: Request):
         """Stickprov-granskning för revisor. Dra ett slumpmässigt stickprov av handlingar."""
@@ -1378,7 +1409,8 @@ def register_ui_routes(app):
                 html = render_template("granskning.html", {
                     "active": "granskning", "user": user,
                     "fran": fran, "till": till, "antal": antal, "process": process,
-                    "stickprov": [], "antal_totalt": 0, "meddelande": "Inga handlingar i den perioden."
+                    "stickprov": [], "antal_totalt": 0, "meddelande": "Inga handlingar i den perioden.",
+                    "checks_labels": GRANSKNING_CHECKS,
                 })
                 return Response(html, media_type="text/html")
             
@@ -1429,11 +1461,16 @@ def register_ui_routes(app):
             processer = [{"kod": k, "namn": v["namn"]} for k, v in IHP.items()]
             # En handling i taget, med Föregående och Nästa (S5f, docs/plan/2026-11-13_sex_beslut.md). Utan nr: den
             # första som inte är bedömd i det här stickprovet.
-            bedomda = {r[0] for r in conn.execute(
-                "SELECT rad_id FROM audit_logg WHERE atgard = 'BEDOMNING' AND tabell = 'handling' AND orsak LIKE ?",
-                (f"seed={seed} %",))}
+            bedomningar = {}
+            for r in conn.execute(
+                "SELECT rad_id, efter, orsak FROM audit_logg WHERE atgard = 'BEDOMNING' AND tabell = 'handling' "
+                "AND orsak LIKE ? ORDER BY id", (f"seed={seed} %",)):
+                bedomningar[r["rad_id"]] = _las_bedomning(r["efter"], r["orsak"])
             for h in stickprov:
-                h["bedomd"] = str(h["id"]) in bedomda
+                sid = str(h["id"])
+                h["bedomd"] = sid in bedomningar
+                if sid in bedomningar:
+                    h["bedomning"] = bedomningar[sid]
             nr = heltal(qp.get("nr"), 0, 0, len(stickprov))
             if not nr:
                 nr = next((k for k, h in enumerate(stickprov, 1) if not h["bedomd"]), 1)
@@ -1446,7 +1483,7 @@ def register_ui_routes(app):
                 "fran": fran, "till": till, "antal": antal, "process": process,
                 "stickprov": stickprov, "antal_totalt": len(alla_ids),
                 "seed": seed, "processer": processer, "portal": portal,
-                "nr": nr, "lank": lank,
+                "nr": nr, "lank": lank, "checks_labels": GRANSKNING_CHECKS,
             })
             return Response(html, media_type="text/html")
         finally:
@@ -1478,9 +1515,11 @@ def register_ui_routes(app):
                 if key.startswith("check_"):
                     checks[key] = value
             
-            # Spara som audit_logg
+            # Spara som audit_logg (efter JSON för strukturerad rapport + återbesök; orsak behålls för befintliga slagningar)
             logg(conn, "GRANSKNING", "BEDOMNING", "handling", handling_id, kanal="WEBB",
-                 aktor_id=str(user["id"]), orsak=f"seed={seed} checks={checks} kommentar={kommentar}")
+                 aktor_id=str(user["id"]),
+                 efter=json.dumps({"seed": str(seed), "checks": checks, "kommentar": kommentar}, ensure_ascii=False),
+                 orsak=f"seed={seed} checks={checks} kommentar={kommentar}")
             conn.commit()
             
             # Redirect tillbaka till granskningssidan
@@ -1509,15 +1548,18 @@ def register_ui_routes(app):
         try:
             # Hämta bedömningar från audit_logg
             rows = conn.execute(
-                "SELECT h.lopnr, l.orsak, l.ts FROM audit_logg l LEFT JOIN handling h ON CAST(h.id AS TEXT) = l.rad_id "
+                "SELECT h.lopnr, l.efter, l.orsak, l.ts FROM audit_logg l LEFT JOIN handling h ON CAST(h.id AS TEXT) = l.rad_id "
                 "WHERE l.atgard = 'BEDOMNING' AND l.tabell = 'handling' AND (? = '' OR l.orsak LIKE ?) "
                 "ORDER BY l.id", (seed, f"seed={seed} %")).fetchall()
             from .soklista import csv_cell
             buf = io.StringIO()
             writer = csv.writer(buf, delimiter=";")
-            writer.writerow(["Handling", "Bedömning", "Tid"])
+            writer.writerow(["Handling", *GRANSKNING_CHECKS, "Kommentar", "Tid"])
             for row in rows:
-                writer.writerow([csv_cell(row[0] or ""), csv_cell(row[1] or ""), csv_cell(row[2])])
+                b = _las_bedomning(row["efter"], row["orsak"])
+                check_cols = [csv_cell(str(b["checks"].get(f"check_{i}", "")))
+                              for i in range(1, len(GRANSKNING_CHECKS) + 1)]
+                writer.writerow([csv_cell(row["lopnr"] or ""), *check_cols, csv_cell(b["kommentar"]), csv_cell(row["ts"])])
             content = ("\ufeff" + buf.getvalue()).encode("utf-8")
             return Response(content, media_type="text/csv", headers={
                 "Content-Disposition": 'attachment; filename="granskning.csv"'
@@ -3584,12 +3626,24 @@ def register_ui_routes(app):
                 WHERE f.handling_id = ?
                 ORDER BY f.id
             """, (id,)).fetchall()
+            revisor_skyddad_ingen_maskad = False
+            revisor_skal = ""
             if user["roll"] == "REVISOR":
                 from .service import revisor_skyddad
+                if request.query_params.get("seed", "").isdecimal():
+                    revisor_skal = f"Stickprov seed={request.query_params['seed']}"
                 if revisor_skyddad(conn, id):
                     # Filnamnet kan ha ett namn, som i portalen (granskningen 2026-11-18). Revisorn får bara den
-                    # maskerade versionen, så länken visar inte originalets namn.
-                    files = [dict(f, filename="Maskerad version") for f in files if f["roll"] in ("ORIGINAL", "BILAGA")]
+                    # maskerade versionen som får visas för allmänheten, aldrig en broken 403-länk (P3-IMP-07).
+                    from .bladdra import publika_maskade
+                    tillatna = set(publika_maskade(conn).get(id, []))
+                    maskad_rader = [{"id": mid, "filename": "Maskerad version", "roll": "MASKERAD"}
+                                    for mid in sorted(tillatna)] if tillatna else []
+                    if maskad_rader:
+                        files = maskad_rader
+                    else:
+                        revisor_skyddad_ingen_maskad = any(f["roll"] in ("ORIGINAL", "BILAGA", "PDF") for f in files)
+                        files = []
             
             # Förhandsvisning av filen på en godkänd handling: PDF som bilder av sidorna, en bild som den är,
             # annars texten. Ingen inbäddning (X-Frame-Options DENY), så filen kan aldrig köra något i sidan.
@@ -3722,6 +3776,8 @@ def register_ui_routes(app):
                 "arende": arende,
                 "tags": [dict(r) for r in tags],
                 "files": [dict(r) for r in files],
+                "revisor_skyddad_ingen_maskad": revisor_skyddad_ingen_maskad,
+                "revisor_skal": revisor_skal,
                 "rattelser": [dict(r) for r in rattelser],
                 "tagg_grupper": tagg_grupper(conn, [{"id": t["id"], "namn": t["namn"]} for t in tags if not t["godkand"]]),
                 "valda_taggar": {t["id"] for t in tags},

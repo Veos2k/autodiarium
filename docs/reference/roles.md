@@ -108,8 +108,8 @@ klagomål (HB2, user 2026-11-15; names they write become aliases for the board).
 and the auditor get 403. The assessment is asked for only in a report about kränkning (skollagen 6 kap. 10 a §, HB1). In a
 kränkning case with a staff member, the board may see the staff member's name with a logged reason (*Visa namnet*,
 HB3); never the names of pupils or guardians, since board members can be parents at the school. It can mark a report as read; the
-principal sees that in the case. The klagomål pages `/klagomal` and `/klagomal/{id}`, and their API routes, are open to the
-role as well. In a klagomål the role may upload new files (`/api/arenden/{id}/bilaga`, klagomål cases only) and read the
+principal sees that in the case. The klagomål pages `/klagomal` and `/klagomal/{id}`, and their API routes, plus the
+law wiki (`/wiki` and `/wiki/{slug}`), are open to the role as well. In a klagomål the role may upload new files (`/api/arenden/{id}/bilaga`, klagomål cases only) and read the
 board memo (`/klagomal/{id}/fil/{fil_id}`, logged). It sees the klagomål anonymized: washed text, aliases for the
 persons, never the complainant's contact details, and no other documents (they are in clear text). It may not fetch a document
 that is already in the diary into the klagomål: the registrar or the principal does that. In the klagomål process the role
@@ -187,7 +187,7 @@ active registrar becomes system administrator, and the change is written to the 
 | Handbooks, templates, *Så arbetar vi* | ✓ | ✓ | ✓ | – |
 | Public help pages (*För allmänheten*) | ✓ | ✓ | ✓ | ✓ |
 | Governing documents in force (`/styrdokument`: the text and the signed original; also for EHT and the governing body) | ✓ | ✓ | ✓ | ✓ |
-| Law wiki | ✓ | ✓ | ✓ | – |
+| Law wiki | ✓ | ✓ | ✓ | – (open to EHT and HUVUDMAN too) |
 | **Fråga AI** (the chat) | ✓ | ✓ | ✓ | – |
 
 The chat acts with the rights of the person who asks. It proposes changes as a Ja/Nej question and never makes a

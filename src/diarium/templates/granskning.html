@@ -25,9 +25,7 @@
     <span class="knapprad"><span>Seed <strong>{{ seed }}</strong></span>
         <a href="/granskning/export?fran={{ fran }}&till={{ till }}&seed={{ seed }}">Ladda ner granskningsrapporten (CSV)</a></span>
 </div>
-{% set CHECKS = ["Registrerad utan dröjsmål", "Rätt process enligt informationshanteringsplanen", "Rimlig sekretessmarkering",
-                 "Beskrivningen röjer inget sekretessbelagt", "Visningen i Öppet diarium stämmer", "Maskningen täcker det som ska döljas",
-                 "Gallrad enligt informationshanteringsplanen (om gallrad)"] %}
+{% set CHECKS = checks_labels %}
 {# Listan visar raderna; granskningen görs på en handling åt gången (S5f, docs/plan/2026-11-13_sex_beslut.md). #}
 <div class="tabellram">
 <table id="stickprov-lista" class="kortlista staplad">
@@ -45,9 +43,11 @@
 </div>
 {% set h = stickprov[nr - 1] %}
 {% set lagrum = (h.sekretess_lagrum or "[]") | fran_json %}
+{% set sparad = h.get("bedomning") or {} %}
+{% set sparade_checks = sparad.get("checks") or {} %}
 <section class="kort granskning-item" aria-labelledby="g-{{ h.id }}">
     <p class="ledtext">Handling {{ nr }} av {{ stickprov | length }}{% if h.bedomd %} <span class="badge badge-ok">Bedömd</span>{% endif %}</p>
-    <h3 id="g-{{ h.id }}"><span class="steg-nr" aria-hidden="true">{{ nr }}</span> <a href="/handlingar/{{ h.id }}">{{ h.lopnr or ("Handling " ~ h.id) }}</a></h3>
+    <h3 id="g-{{ h.id }}"><span class="steg-nr" aria-hidden="true">{{ nr }}</span> <a href="/handlingar/{{ h.id }}?seed={{ seed }}">{{ h.lopnr or ("Handling " ~ h.id) }}</a></h3>
     <div class="granskning-jamforelse">
         <div>
             <h4>I diariet</h4>
@@ -88,15 +88,16 @@
             <thead><tr><th scope="col">Kontroll</th><th scope="col" class="val">OK</th><th scope="col" class="val">Avvikelse</th><th scope="col" class="val">Ej relevant</th></tr></thead>
             <tbody>
             {% for c in CHECKS %}
+            {% set valt = sparade_checks.get("check_" ~ loop.index, "") %}
             <tr><th scope="row">{{ c }}</th>
-                <td><input type="radio" name="check_{{ loop.index }}" value="OK" aria-label="{{ c }}: OK"></td>
-                <td><input type="radio" name="check_{{ loop.index }}" value="Avvikelse" aria-label="{{ c }}: Avvikelse"></td>
-                <td><input type="radio" name="check_{{ loop.index }}" value="Ej relevant" aria-label="{{ c }}: Ej relevant"></td></tr>
+                <td><input type="radio" name="check_{{ loop.index }}" value="OK" aria-label="{{ c }}: OK"{% if valt == "OK" %} checked{% endif %}></td>
+                <td><input type="radio" name="check_{{ loop.index }}" value="Avvikelse" aria-label="{{ c }}: Avvikelse"{% if valt == "Avvikelse" %} checked{% endif %}></td>
+                <td><input type="radio" name="check_{{ loop.index }}" value="Ej relevant" aria-label="{{ c }}: Ej relevant"{% if valt == "Ej relevant" %} checked{% endif %}></td></tr>
             {% endfor %}
             </tbody>
         </table>
         <div class="form-row"><label for="kommentar_{{ h.id }}">Kommentar</label>
-            <textarea id="kommentar_{{ h.id }}" name="kommentar" rows="2" aria-describedby="kommentar-tips-{{ h.id }}"></textarea>
+            <textarea id="kommentar_{{ h.id }}" name="kommentar" rows="2" aria-describedby="kommentar-tips-{{ h.id }}">{{ sparad.get("kommentar", "") }}</textarea>
             <small id="kommentar-tips-{{ h.id }}">Beskriv avvikelsen. Skriv inga personuppgifter.</small></div>
         <p class="knapprad"><button type="submit">Spara bedömningen{% if nr < stickprov | length %} och gå till nästa{% endif %}</button></p>
     </form>
