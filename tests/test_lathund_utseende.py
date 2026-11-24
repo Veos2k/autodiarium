@@ -30,7 +30,8 @@ def test_rubrikraden_har_ikon_och_vad_lathunden_svarar_pa(env):
     sm = _lathund(client).select_one(":scope > summary")
     assert sm.select_one(":scope > .del-ikon svg.ikon-svg")
     assert sm.select_one(":scope > h3").get_text(strip=True) == "Lathund för lärare"
-    assert sm.select_one(":scope > .kort-om").get_text(" ", strip=True) == "Vad ska lämnas in till diariet?"
+    # Ändrat medvetet (P1-IMP-04): underrubriken anger nu att lathunden gäller förskola, fritidshem och skola.
+    assert sm.select_one(":scope > .kort-om").get_text(" ", strip=True) == "Förskola, fritidshem och skola – vad ska lämnas in till diariet?"
 
 
 def test_trafikljuset_ar_tre_rutor_i_ordning_med_brickor(env):

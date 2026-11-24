@@ -12,7 +12,7 @@
 {# Samma text som PDF:en och AI-stödets instruktion: content/lathund_lamna_in.md, delad vid rubrikerna (LH1–LH7 i
    docs/plan/2026-11-19_lathund.md). Trafikljuset har brickornas färger från Idag → Att granska; övriga rutor är grå (F2). #}
 <details class="kort lathund" id="lathund"{% if oppen %} open{% endif %}>
-<summary><span class="del-ikon">{{ ikon("lista_bock") }}</span><h3>Lathund för lärare</h3><span class="kort-om">Vad ska lämnas in till diariet?</span></summary>
+<summary><span class="del-ikon">{{ ikon("lista_bock") }}</span><h3>Lathund för lärare</h3><span class="kort-om">Förskola, fritidshem och skola – vad ska lämnas in till diariet?</span></summary>
 <div class="lathund-text">
 <div class="lathund-intro">{{ lathund.intro | markdown | safe }}</div>
 {% for d in lathund.delar %}{% set hid = "lathund-del-" ~ loop.index %}
@@ -56,7 +56,7 @@
 <nav class="li-val" aria-labelledby="li-rubrik">
     <a class="li-val-ruta" id="li-val-elev" href="/lamna-in?val=elev"><span class="del-ikon">{{ ikon("person_fraga") }}</span>
         <strong>Kränkning</strong>
-        <span>Allvarlig eller upprepad kränkning, trakasserier, eller personal mot elev.</span></a>
+        <span>Allvarlig eller upprepad kränkning, trakasserier, eller personal mot barn eller elev.</span></a>
     <a class="li-val-ruta" id="li-val-oro" href="/lamna-in?val=oro"><span class="del-ikon">{{ ikon("hjalp") }}</span>
         <strong>Oro för barn eller elev</strong>
         <span>Frånvaro, psykisk ohälsa, hemsituation, behov av stöd eller annan oro till elevhälsan.</span></a>
@@ -65,7 +65,7 @@
         <span>Olycka eller tillbud som har hänt ett barn, en elev eller i verksamheten.</span></a>
     <a class="li-val-ruta" id="li-val-fil" href="/lamna-in?val=fil"><span class="del-ikon">{{ ikon("ladda_upp") }}</span>
         <strong>Handling</strong>
-        <span>Mejl, brev, beslut, avtal eller protokoll som ska sparas i diariet.</span></a>
+        <span>Mejl, brev, beslut, avtal eller protokoll från förskola, fritidshem eller skola som ska sparas i diariet.</span></a>
 </nav>
 </section>
 <section id="li-hamta" aria-labelledby="li-hamta-rubrik">
@@ -73,10 +73,10 @@
 <nav class="li-val" aria-labelledby="li-hamta-rubrik">
     <a class="li-val-ruta" id="li-val-tjanst" href="/lamna-in?val=tjanst"><span class="del-ikon">{{ ikon("sok") }}</span>
         <strong>Uppgifter ur diariet för ditt arbete</strong>
-        <span>Du behöver en handling i ditt arbete, till exempel som mentor. Registratorn, rektorn eller elevhälsan prövar.</span></a>
+        <span>Du behöver en handling i ditt arbete, till exempel som mentor, förskollärare eller i fritidshemmet. Registratorn, rektorn eller elevhälsan prövar.</span></a>
     <a class="li-val-ruta" id="li-val-mina" href="/lamna-in?val=mina"><span class="del-ikon">{{ ikon("dokument") }}</span>
-        <strong>Dina begäranden</strong>
-        <span>Se svaren, och visa det som har lämnats ut till dig.</span></a>
+        <strong>Dina begäranden och inlämningar</strong>
+        <span>{% if mina_sammanfattning %}{{ mina_sammanfattning }}{% else %}Se svaren, inlämnade filer och öppna frågor.{% endif %}</span></a>
 </nav>
 </section>
 {% elif lage == "port" %}
@@ -185,7 +185,7 @@ mejl med en länk. Sparas {{ "filen" if antal == 1 else "en fil" }} inte får du
         </div>
     </div>
     <div class="form-row"><label for="li-vad">Vad är det? *</label>
-        <textarea id="li-vad" name="vad" rows="3" maxlength="{{ max_text }}" required placeholder="Till exempel: Mejl från en vårdnadshavare som klagar på betygssättningen i svenska."
+        <textarea id="li-vad" name="vad" rows="3" maxlength="{{ max_text }}" required placeholder="Till exempel: Mejl från en vårdnadshavare som klagar på undervisningen i 8B eller verksamheten på Ekorren."
             {% if falt == 'vad' %}aria-invalid="true" aria-describedby="fel-vad"{% endif %}>{{ v.vad or "" }}</textarea>{{ fel_vid("vad") }}</div>
     <div class="knapprad stegvis-skicka"><a class="knapp sekundar anmal-avbryt" href="/lamna-in">Avbryt</a><button type="submit" id="li-skicka">Lämna in filerna</button></div>
     </div>

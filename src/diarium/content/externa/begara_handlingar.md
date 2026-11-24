@@ -1,5 +1,11 @@
 # Så begär du att få ta del av handlingar
 
+> **Kort på lätt svenska**
+> - Alla får be att läsa våra allmänna handlingar från den 1 januari 2027.
+> - Du behöver inte säga vem du är eller varför du vill se pappren.
+> - Att läsa handlingar på plats hos oss är alltid gratis.
+> - Hemliga uppgifter om enskilda barn och elever stryks över innan vi lämnar ut handlingen.
+
 Från den 1 januari 2027 har alla rätt att ta del av allmänna handlingar hos {{huvudman}}, på samma sätt som hos en kommunal skola (29 kap. 16 a § skollagen och 2 kap. 3 a § offentlighets- och sekretesslagen). Det gäller handlingar som har kommit in till oss eller upprättats hos oss från och med det datumet.
 
 ## Hur du gör

@@ -1,5 +1,11 @@
 # Så behandlar vi personuppgifter i diariet
 
+> **Kort på lätt svenska**
+> - Vi sparar bara de personuppgifter som lagen kräver att vi har i diariet och i ärenden.
+> - Vårt lokala AI-stöd körs bara på våra egna servrar och fattar aldrig egna beslut.
+> - Bara behörig personal får läsa känsliga uppgifter, och varje utlämnande prövas av en människa.
+> - Du har rätt att få veta vilka uppgifter vi har om dig och be oss rätta fel.
+
 Den här informationen lämnar vi enligt dataskyddsförordningen (GDPR). Den gäller personuppgifter som behandlas i vårt diarium, i ärenden och i allmänna handlingar.
 
 ## Personuppgiftsansvarig

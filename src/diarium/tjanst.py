@@ -30,7 +30,10 @@ NIVA_OM = {
 ROLLER = ("ADMIN", "BESLUTSFATTARE", "EHT")   # de som prövar (beslut av användaren 2026-11-20)
 # Väntar på svar. ELEVHALSAN finns bara i rader från före 2026-11-20 (elevhälsans andra steg); de prövas som nya.
 VANTAR = ("NY", "ELEVHALSAN")
-UPPDRAG = {"MENTOR": "Mentor till eleven", "UNDERVISAR": "Undervisar eleven", "UTREDER": "Utreder en kränkning",
+UPPDRAG = {"MENTOR": "Mentor till eleven", "FORSKOLA": "Förskollärare eller barnskötare",
+           "FRITIDS": "Fritidspedagog eller personal i fritidshem",
+           "SPECIALPEDAGOG": "Specialpedagog eller resurspersonal",
+           "UNDERVISAR": "Undervisar eleven", "UTREDER": "Utreder en kränkning",
            "ELEVHALSAN": "Arbetar i elevhälsan", "LEDNING": "Rektor eller ledningen", "ANNAT": "Något annat"}
 STATUS_TEXT = {"NY": "Väntar på svar", "ELEVHALSAN": "Väntar på svar", "KLAR": "Klar", "AVSLAGEN": "Nej"}
 OPPEN_DAGAR = 7         # beslut av användaren 2026-11-20 (TJ7)

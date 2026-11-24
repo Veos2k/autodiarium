@@ -14,11 +14,11 @@ Formatet spelar ingen roll. Ett sms kan vara en allmän handling, lika väl som 
 
 ## Det här gör du
 1. **Mejl som kommer in och rör verksamheten (utan känsliga personuppgifter):** vidarebefordra till arkiv@ samma dag, eller lämna in mejlfilen (`.eml`) under **Handling** på [Personalingång](/lamna-in). Du behöver inte göra något mer.
-2. **Mejl som du skickar i tjänsten:** lägg arkiv@ som dold kopia (BCC) när ärendet ska sparas i diariet och inte innehåller känsliga uppgifter om en elevs hälsa eller kränkning.
+2. **Mejl som du skickar i tjänsten:** lägg arkiv@ som dold kopia (BCC) när ärendet ska sparas i diariet och inte innehåller känsliga uppgifter om ett barns eller en elevs hälsa eller kränkning.
 3. **Papper:** skriv dagens datum på handlingen och lägg den i skannerfacket samma dag.
 4. **Viktiga uppgifter som du får muntligt:** skriv en kort tjänsteanteckning och lämna in på [Personalingång](/lamna-in) eller skicka till arkiv@.
 5. **Privata meddelanden:** håll dem utanför tjänstens kanaler. Använd inte tjänstemejlen för privata ärenden.
-6. **Filer, och mejl med känsliga uppgifter:** lämna in dem på [Personalingång](/lamna-in), under **Handling**. Skicka aldrig känsliga uppgifter vidare till arkiv@ med e-post. Du kan dra in mejl sparade som `.eml` direkt, eller spara som PDF / ta en skärmbild. Du behöver inte logga in. Första gången skriver du din e-postadress på skolan och öppnar sidan med länken i mejlet. Sedan är sidan öppen i 12 timmar i den webbläsaren. På sidan finns lathunden, en snabb koll ("Ska detta lämnas in?") och AI-assistenten. Du kan lämna in många filer på en gång och får ett kvitto med e-post. Behöver skolan veta mer får du ett mejl med en länk till ett samtal. Sparas en fil inte får du ett mejl med skälet.
+6. **Filer, och mejl med känsliga uppgifter:** lämna in dem på [Personalingång](/lamna-in), under **Handling**. Skicka aldrig känsliga uppgifter vidare till arkiv@ med e-post. Du kan dra in mejl sparade som `.eml` direkt, eller spara som PDF / ta en skärmbild. Du behöver inte logga in. Första gången skriver du din e-postadress på jobbet och öppnar sidan med länken i mejlet. Sedan är sidan öppen i 12 timmar i den webbläsaren. På sidan finns den fullständiga lathunden (Grönt/Gult/Rött för förskola, fritidshem och skola), snabbkollen ("Ska detta lämnas in?") och AI-assistenten. Under **Dina begäranden och inlämningar** ser du status på inlämnade filer, öppna frågor och dina tjänstebegäranden.
 7. **Kränkning, oro eller olycksfall:** välj **Kränkning**, **Oro för barn eller elev** eller **Olycksfall** på [Personalingång](/lamna-in). Du kan bifoga skärmbilder och mejl (`.eml` eller PDF).
 
 Diariet gör resten: AI-stödet föreslår en beskrivning och klassning, och en registrator granskar förslaget.
@@ -44,8 +44,8 @@ Uppgifter om barns och elevers personliga förhållanden omfattas ofta av sekret
 Du har rätt att lämna uppgifter till journalister för publicering, med vissa undantag för sekretess. Huvudman får inte försöka ta reda på vem som har lämnat uppgifter, och får inte straffa någon för det (13 kap. 2 § OSL). Det gäller inte verkställande direktör, vice verkställande direktör eller styrelseledamöter.
 
 ## Kränkningar och oro för barn
-- **Kränkande behandling:** du ska alltid se till att kränkningar och trakasserier hanteras. Du ska informera rektorn om ett barn eller en elev upplever sig ha blivit utsatt för allvarlig eller upprepad kränkning, eller för kränkning av någon i personalen. Rektorn anmäler till huvudman (6 kap. 10 § skollagen). Följ vår rutin för kränkningsanmälan.
-- **Oro för att ett barn far illa:** du ska själv genast anmäla till socialnämnden (19 kap. 1 § socialtjänstlagen (2025:400), se 29 kap. 13 § skollagen). Vänta aldrig på diariet eller på AI-stödet.
+- **Kränkande behandling:** du ska alltid se till att kränkningar och trakasserier hanteras i förskola, fritidshem och skola (6 kap. 10 § skollagen). Exakta kriterier och exempel för när du måste anmäla till rektorn och huvudmannen finns samlade direkt på första steget under **Kränkning** på [Personalingång](/lamna-in) och i vår plan mot kränkande behandling.
+- **Oro för att ett barn far illa:** du ska själv genast anmäla till socialnämnden (19 kap. 1 § socialtjänstlagen (2025:400), se 29 kap. 13 § skollagen). Vänta aldrig på diariet eller på AI-stödet. Använd **Oro för barn eller elev** på [Personalingång](/lamna-in) för att informera elevhälsan och rektorn.
 
 Diariet ger larm till beslutsfattaren när en inkommen handling kan gälla kränkning, hot, våld eller oro. Larmet ersätter inte din egen skyldighet att agera.
 

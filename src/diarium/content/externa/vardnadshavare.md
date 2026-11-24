@@ -1,5 +1,11 @@
 # Information till vårdnadshavare
 
+> **Kort på lätt svenska**
+> - Känsliga uppgifter om ditt barn, elevhälsan och förskolan är skyddade av sekretess.
+> - En utsedd beslutsfattare granskar alltid handlingar innan något lämnas ut, och stryker över hemliga uppgifter.
+> - Skriv gärna en enkel ämnesrad utan barnets namn när du mejlar skolan eller förskolan.
+> - Du kan när som helst begära ut uppgifter om ditt eget barn eller lämna klagomål.
+
 Här förklarar vi vad offentlighetsprincipen betyder för dig och ditt barn från den 1 januari 2027, hur dina barns uppgifter skyddas och hur du kan begära ut handlingar eller lämna klagomål.
 
 ## Vad blir offentligt?

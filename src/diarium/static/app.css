@@ -3936,3 +3936,40 @@ dl.kompakt-fakta dd small { font-weight: 400; color: var(--muted); }
 /* Hjälpen på Lämna in (P6, docs/plan/2026-11-19_porten.md): "skriver …" syns bara medan frågan skickas. */
 .li-fraga-vantar { display: none; color: var(--muted); }
 .li-fraga-form.htmx-request .li-fraga-vantar { display: inline; }
+
+/* P1-IMP-07: mobilplacering för #chatt så den aldrig täcker innehåll vid 390px. */
+@media (max-width: 640px) {
+  body:has(> .chatt) main.container { padding-bottom: 6.5rem; }
+  body > .chatt:not([open]) { right: .75rem; bottom: .75rem; }
+  body > .chatt[open] { left: .5rem; right: .5rem; bottom: .5rem; width: auto; max-height: 82dvh; }
+  main .chatt:not([open]) { position: static; margin: 1.25rem 0 0 auto; width: fit-content; box-shadow: none; border: 0; background: transparent; }
+  main #chatt:not([open]) > summary { width: auto; height: auto; padding: .45rem .9rem .45rem .55rem; border-radius: 999px;
+    display: inline-flex; align-items: center; gap: .5rem; background: var(--surface); color: var(--text);
+    border: 1px solid var(--border-strong); }
+  main #chatt:not([open]) > summary > span:not(.chatt-minimera) { position: static; width: auto; height: auto; overflow: visible;
+    clip: auto; white-space: nowrap; font-size: .92rem; }
+  main #chatt:not([open]) .chatt-ansikte { width: 2.2rem; height: 2.2rem; filter: none; }
+  main .chatt[open] { position: fixed; left: .5rem; right: .5rem; bottom: .5rem; width: auto; max-height: 82dvh; }
+}
+
+/* P1-IMP-04: snabbvalschips för plats på olycksfall och lugn förskolenotis. */
+.olycka-chips { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: .25rem 0 .6rem; }
+.olycka-chips-etikett { font-size: .85rem; color: var(--muted); margin-right: .2rem; }
+.olycka-chips .chip { cursor: pointer; background: var(--surface-2); color: var(--text); border: 1px solid var(--border-strong);
+  border-radius: 999px; padding: .25rem .7rem; font-size: .88rem; font-weight: 500; }
+.olycka-chips .chip:hover, .olycka-chips .chip:focus-visible { background: var(--surface); border-color: var(--text); }
+.anmal-forskola-not { margin: .65rem 0 0; padding-top: .55rem; border-top: 1px solid var(--border); }
+.anmal-allvar-oro { margin-top: .75rem; }
+
+/* P1-EXT-02: nav på /lamna-in/mina för öppna frågor och inlämnade filer. */
+.mina-lista { list-style: none; padding: 0; margin: .75rem 0 0; display: grid; gap: .75rem; }
+.mina-rad { padding: .85rem 1rem; border: 1px solid var(--border); border-radius: var(--radie); background: var(--surface); }
+.mina-rad-topp { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .8rem; margin: 0 0 .3rem; }
+.mina-rad p { margin: .25rem 0 0; }
+.mina-sektion { margin-bottom: 1.25rem; }
+
+/* P1-EXT-07: myndighetssektion på /oppet/begar. */
+details.begar-myndighet { padding: .75rem 1rem; border: 1px solid var(--border); border-radius: var(--radie); background: var(--surface-2); }
+details.begar-myndighet > summary { cursor: pointer; font-weight: 600; }
+details.begar-myndighet[open] > summary { margin-bottom: .75rem; }
+.begaran-myndighet-fakta { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; align-items: center; }

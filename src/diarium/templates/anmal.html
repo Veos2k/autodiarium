@@ -53,7 +53,7 @@ gäller, se över anmälan och skicka den.</p>
     <h2 class="stegvis-rubrik" tabindex="-1">Vilka gäller det?</h2>
     <div class="form-row eht-elevval anmal-personval" data-elevval>
         <label for="anmal-person-q">Sök i skolans register (frivilligt)</label>
-        <small class="hjalp" id="anmal-person-hjalp">Sök på namn, eller bläddra per klass. Klicka Välj på alla som var med. Hittar du inte personen räcker det att namnet står i texten.</small>
+        <small class="hjalp" id="anmal-person-hjalp">Sök på namn, eller bläddra per klass eller avdelning. Klicka Välj på alla som var med. Hittar du inte personen räcker det att namnet står i texten.</small>
         <input type="search" id="anmal-person-q" name="q" maxlength="80" placeholder="Sök på namn" autocomplete="off" aria-describedby="anmal-person-hjalp"
                hx-get="/anmal/bekrafta/{{ token_url }}/personer" hx-trigger="input changed delay:300ms, search" hx-target="#ny-elevval" hx-sync="this:replace">
         {{ klass_knappar(klasser, "/anmal/bekrafta/" ~ token_url ~ "/personer?klass=", "#ny-elevval") }}
@@ -122,30 +122,41 @@ gäller, se över anmälan och skicka den.</p>
             <div class="anmal-regler-del">
                 <p class="anmal-regler-del-rubrik inte">Detta ska inte anmälas här</p>
                 <ul>
-                    <li>Enklare, enstaka händelser mellan elever som du löser på plats <small class="anmal-regler-lagrum">(6 kap. 10 § 1 st.)</small>.</li>
+                    <li>Enklare, enstaka händelser mellan barn eller elever som du löser på plats <small class="anmal-regler-lagrum">(6 kap. 10 § 1 st.)</small>.</li>
                     <li>Olycksfall eller tillbud — använd <a href="/lamna-in?val=olycka">Olycksfall</a>.</li>
                 </ul>
             </div>
         </div>
+        <p class="hjalp anmal-forskola-not" id="anmal-forskola-not"><strong>Förskola och fritidshem:</strong> Reglerna om kränkande behandling gäller även här, men vanliga utvecklingskonflikter mellan små barn (till exempel att bita, rivas eller ta en leksak i stunden) hanteras pedagogiskt på avdelningen — eller vid behov som <a href="/lamna-in?val=oro">Oro för barn eller elev</a> eller <a href="/lamna-in?val=olycka">Olycksfall</a>.</p>
     </div>
     {% endif %}
     <h2 class="stegvis-rubrik" tabindex="-1">Vad har hänt?</h2>
+    {% if olycka and not utkast %}
+    <div class="olycka-chips" id="olycka-chips" data-fyll-mal="anmal-vad" aria-label="Snabbval för plats">
+        <span class="olycka-chips-etikett">Snabbval plats:</span>
+        <button type="button" class="chip" data-fyll-text="Plats: Rast / skolgård. ">Rast / skolgård</button>
+        <button type="button" class="chip" data-fyll-text="Plats: Idrott. ">Idrott</button>
+        <button type="button" class="chip" data-fyll-text="Plats: Slöjd. ">Slöjd</button>
+        <button type="button" class="chip" data-fyll-text="Plats: Förskolegård / avdelning. ">Förskolegård / avdelning</button>
+        <button type="button" class="chip" data-fyll-text="Plats: Fritidshem. ">Fritidshem</button>
+    </div>
+    {% endif %}
     <div class="form-row"><label for="anmal-vad">Berätta med egna ord *</label>
         <textarea id="anmal-vad" name="vad" rows="7" minlength="10" maxlength="8000" required aria-describedby="anmal-vad-hjalp{% if falt == 'vad' %} fel-vad{% endif %}"
-            {% if falt == 'vad' %}aria-invalid="true"{% endif %} placeholder="{{ 'Till exempel: På lunchrasten snubblade en elev i 4B i trappan och stukade foten. Vårdnadshavare kontaktades.' if olycka else ('Till exempel: Barnet eller eleven har varit borta mycket den senaste månaden och verkar nedstämd.' if oro else 'Till exempel: I dag på lunchrasten knuffade två elever i 8B en elev i 7A mot ett skåp och kallade hen fula ord.') }}">{{ v.vad or "" }}</textarea>{{ fel_vid("vad") }}
+            {% if falt == 'vad' %}aria-invalid="true"{% endif %} placeholder="{{ 'Till exempel: På förmiddagen föll ett barn på Ekorren från klätterställningen (eller en elev i 8B stukade foten i trappan). Vårdnadshavare kontaktades.' if olycka else ('Till exempel: Barnet på Ekorren eller eleven i 8B har varit borta mycket den senaste månaden och verkar nedstämd.' if oro else 'Till exempel: I dag på lunchrasten knuffade två elever i 8B (eller på Ekorren/fritidshemmet) en annan elev mot ett skåp och kallade hen fula ord.') }}">{{ v.vad or "" }}</textarea>{{ fel_vid("vad") }}
         <details class="anmal-tips-ruta"><summary>Vad är bra att skriva?</summary>
-        <div class="hjalp anmal-tips" id="anmal-vad-hjalp"><ul><li>vem eller vilka det gäller, gärna med klass eller avdelning</li><li>när och var det hände</li>
+        <div class="hjalp anmal-tips" id="anmal-vad-hjalp"><ul><li>vem eller vilka det gäller, gärna med klass eller avdelning (t.ex. 8B eller Ekorren)</li><li>när och var det hände (t.ex. Blåbäret, matsalen eller rastgården)</li>
         <li>vad som hände och om någon skadades</li><li>vad du eller någon annan vuxen gjorde då</li></ul>
         <p>Det gör inget om du inte vet allt.</p></div></details></div>
     {% if not olycka and not oro %}
     <details class="anmal-mer"{% if v.hur or v.samtal %} open{% endif %}>
-        <summary>Var du där, eller pratade du med eleverna? (frivilligt)</summary>
+        <summary>Var du där, eller pratade du med barnen/eleverna? (frivilligt)</summary>
         <fieldset class="anmal-val"><legend>Hur fick du veta det?</legend>
             <div class="urval-chips">
             {% for x in anmal_hur %}<label class="urval-chip"><input type="radio" name="hur" value="{{ x }}"{% if v.hur == x %} checked{% endif %}> <span>{{ x }}</span></label>{% endfor %}
             </div></fieldset>
-        <div class="form-row"><label for="anmal-samtal">Pratade du eller någon annan vuxen med eleverna? Vad sa de?</label>
-            <textarea id="anmal-samtal" name="samtal" rows="3" maxlength="4000" placeholder="Till exempel: Jag frågade vad som hände. Eleven berättade att det hänt flera gånger under veckan.">{{ v.samtal or "" }}</textarea></div>
+        <div class="form-row"><label for="anmal-samtal">Pratade du eller någon annan vuxen med barnen eller eleverna? Vad sa de?</label>
+            <textarea id="anmal-samtal" name="samtal" rows="3" maxlength="4000" placeholder="Till exempel: Jag frågade vad som hände. Barnet eller eleven berättade att det hänt flera gånger under veckan.">{{ v.samtal or "" }}</textarea></div>
     </details>
     {% endif %}
     {% if utkast %}{% if filer %}
@@ -173,7 +184,7 @@ gäller, se över anmälan och skicka den.</p>
         <div class="urval-radlista">
         {% for k, text, lagrum, besk in anmal_allvar %}<label class="urval-rad urval-rad-kort"><input type="radio" name="allvar" value="{{ k }}" required{% if v.allvar == k %} checked{% endif %}> <span class="urval-rad-text"><strong>{{ text }}</strong> <small class="urval-lagrum">({{ lagrum }})</small><span class="urval-besk">{{ besk }}</span></span></label>{% endfor %}
         </div>{{ fel_vid("allvar") }}
-        {% include "_allvar_hjalp.html" %}</fieldset>
+        <p class="hjalp anmal-allvar-oro" id="anmal-allvar-oro">Osäker, eller gäller det snarare oro än en kränkning? Rådgör med rektorn eller elevhälsan, eller använd <a href="/lamna-in?val=oro">Oro för barn eller elev</a>.</p></fieldset>
     {{ knappar(klar=utkast, avbryt_id="anmal-avbryt") }}
     </div>
     {# Användaren 2026-10-26: anmälan säger alltid om det har upphört. Har det inte det väljer anmälaren en dag för

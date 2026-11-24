@@ -1,9 +1,14 @@
 # Information till myndigheter och andra organisationer
 
+> **Kort på lätt svenska**
+> - Skicka handlingar till vår registrator via e-post eller post, inte till enskilda anställda.
+> - Ni kan [begära ut handlingar i vårt webbformulär](/oppet/begar) och ange ert diarienummer samt eventuellt lagstöd.
+> - Ange alltid sista svarsdag och ert ärendenummer vid tillsyn, delgivning eller föreläggande.
+
 Här finns kontaktvägar och rutiner för myndigheter, kommuner, domstolar och andra organisationer som skickar handlingar till eller begär uppgifter från {{huvudman}}.
 
 ## Kontaktvägar
-Skicka handlingar till {{kontakt_epost}} eller med post till {{postadress}}. Då diarieförs de direkt och hamnar hos rätt funktion. Skicka inte handlingar som gäller oss som huvudman till enskilda anställdas e-postadresser.
+Skicka handlingar till {{kontakt_epost}} eller med post till {{postadress}}, eller [skicka en begäran direkt på webben](/oppet/begar) och kryssa i att begäran görs för en myndighet eller kommun. Då diarieförs den direkt med er referens och hamnar hos rätt funktion. Skicka inte handlingar som gäller oss som huvudman till enskilda anställdas e-postadresser.
 
 ## Delgivning, tillsyn och förelägganden
 Delgivningar, förelägganden och begäran om yttrande (till exempel från Skolinspektionen, Barn- och elevombudet, Integritetsskyddsmyndigheten eller kommunen) bevakas särskilt med spårade svarsfrister. Ange gärna diarienummer och sista svarsdag tydligt.

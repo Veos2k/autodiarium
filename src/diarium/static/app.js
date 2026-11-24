@@ -2406,10 +2406,10 @@ document.addEventListener('click', e => {
         p.className = 'hjalp';
         p.textContent = 'Vad handlar mejlet, dokumentet eller bilden om?';
         valYta.append(p);
-        valYta.append(ritaKnapp('Vardag: läxor, kort frånvaro, eget utkast, nyhetsbrev', () =>
-            visaSvar('sakerhet-GRON', 'Grönt', 'Behöver inte lämnas in.', 'Vardagsmeddelanden och eget arbetsmaterial hanteras på plats och raderas när frågan är klar.')
+        valYta.append(ritaKnapp('Vardag: läxor, kort frånvaro, borttappade kläder på förskola/fritids, eget utkast, nyhetsbrev', () =>
+            visaSvar('sakerhet-GRON', 'Grönt', 'Behöver inte lämnas in.', 'Vardagsmeddelanden (även hämtning/lämning och borttappade vantar) och eget arbetsmaterial hanteras på plats och raderas när frågan är klar.')
         ));
-        valYta.append(ritaKnapp('Klagomål, beslut, protokoll, avtal, myndighet eller särskilt stöd', () =>
+        valYta.append(ritaKnapp('Klagomål, beslut, protokoll, avtal, myndighet eller särskilt stöd (förskola/skola)', () =>
             visaSvar('sakerhet-ROD', 'Rött', 'Ska sparas i diariet.', 'Lämna in som .eml, PDF eller bild under Handling. Känsliga mejl ska aldrig skickas vidare med e-post.', harLi ? '/lamna-in?val=fil' : '', 'Gå till Handling')
         ));
         valYta.append(ritaKnapp('Osäker eller oklart om det behöver sparas', () =>
@@ -2422,13 +2422,13 @@ document.addEventListener('click', e => {
         svarYta.replaceChildren();
         const p = document.createElement('p');
         p.className = 'hjalp';
-        p.textContent = 'Är händelsen allvarlig, upprepad (fler än en gång), eller handlar det om personal mot elev?';
+        p.textContent = 'Är händelsen allvarlig, upprepad (fler än en gång), eller handlar det om personal mot barn eller elev?';
         valYta.append(p);
-        valYta.append(ritaKnapp('Ja — allvarlig, upprepad eller personal mot elev', () =>
-            visaSvar('sakerhet-ROD', 'Rött', 'Måste anmälas (6 kap. 10 § skollagen).', 'Anmäl under Kränkning så att elevhälsan och rektorn får veta direkt.', harAnmal ? '/lamna-in?val=elev' : '', 'Gå till Kränkning')
+        valYta.append(ritaKnapp('Ja — allvarlig, upprepad eller personal mot barn eller elev', () =>
+            visaSvar('sakerhet-ROD', 'Rött', 'Måste anmälas (6 kap. 10 § skollagen).', 'Anmäl under Kränkning så att elevhälsan och rektorn får veta direkt. Gäller förskola, fritidshem och skola.', harAnmal ? '/lamna-in?val=elev' : '', 'Gå till Kränkning')
         ));
-        valYta.append(ritaKnapp('Nej — enklare enstaka händelse mellan elever som är löst på plats', () =>
-            visaSvar('sakerhet-GRON', 'Grönt', 'Hanteras på plats (6 kap. 10 § 1 st.).', 'Enklare enstaka händelser som du reder ut direkt och som är lösta behöver inte registreras här.')
+        valYta.append(ritaKnapp('Nej — enklare enstaka händelse eller vanlig småbarnskonflikt som löses på plats', () =>
+            visaSvar('sakerhet-GRON', 'Grönt', 'Hanteras på plats (6 kap. 10 § 1 st.).', 'Enklare enstaka händelser och vanliga konflikter mellan små barn som du reder ut direkt behöver inte registreras här. Vid återkommande oro, använd Oro för barn eller elev.')
         ));
         valYta.append(ritaKnapp('Tillbaka', ritaStart));
     };
@@ -2436,11 +2436,11 @@ document.addEventListener('click', e => {
         valYta.replaceChildren();
         svarYta.replaceChildren();
         if (harAnmal) {
-            valYta.append(ritaKnapp('Kränkning eller trakasserier mot elev', fragaKrankning));
+            valYta.append(ritaKnapp('Kränkning eller trakasserier mot barn eller elev', fragaKrankning));
             valYta.append(ritaKnapp('Oro för barn eller elev (frånvaro, hälsa, hemmet, stöd)', () =>
                 visaSvar('sakerhet-ROD', 'Rött', 'Anmäl till elevhälsan.', 'Misstänker du att ett barn far illa måste du också genast anmäla till socialtjänsten (29 kap. 13 § skollagen).', '/lamna-in?val=oro', 'Gå till Oro för barn eller elev')
             ));
-            valYta.append(ritaKnapp('Olycksfall eller tillbud (även skada på förskolegård)', () =>
+            valYta.append(ritaKnapp('Olycksfall eller tillbud (skolgård, förskolegård, fritidshem, idrott)', () =>
                 visaSvar('sakerhet-ROD', 'Rött', 'Registrera som Olycksfall.', 'Anmäl olyckan eller tillbudet i diariet.', '/lamna-in?val=olycka', 'Gå till Olycksfall')
             ));
         }
@@ -2453,6 +2453,26 @@ document.addEventListener('click', e => {
     }
     ritaStart();
 })();
+
+// Snabbvalschips som fyller i en kort platsfras i ett textfält (P1-IMP-04, olycksfall; ingen inline-JS).
+document.addEventListener('click', e => {
+    const knapp = e.target.closest && e.target.closest('[data-fyll-text]');
+    if (!knapp) return;
+    const grupp = knapp.closest('[data-fyll-mal]');
+    if (!grupp) return;
+    const falt = document.getElementById(grupp.dataset.fyllMal);
+    if (!falt) return;
+    const text = knapp.dataset.fyllText || '';
+    if (!text) return;
+    const nu = falt.value || '';
+    if (!nu.trim()) {
+        falt.value = text;
+    } else if (!nu.includes(text.trim())) {
+        falt.value = text + nu;
+    }
+    falt.focus();
+    falt.setSelectionRange(falt.value.length, falt.value.length);
+});
 
 // Bläddra per klass: den valda klassen är markerad (aria-pressed).
 document.addEventListener('click', e => {
