@@ -3376,3 +3376,38 @@ document.addEventListener('change', e => {
         }, lugn ? 250 : 520);
     }, lugn ? 1400 : 1100);
 })();
+
+// P2-EXT-03: massmarkering i /sok (markera alla + räkna valda). Fungerar även utan skript.
+(() => {
+    const uppdatera = () => {
+        const form = document.getElementById('massa-form');
+        if (!form) return;
+        const rutor = Array.from(form.querySelectorAll('input.massa-check'));
+        const valda = rutor.filter(el => el.checked).length;
+        const alla = document.getElementById('massa-alla');
+        if (alla) {
+            alla.checked = rutor.length > 0 && valda === rutor.length;
+            alla.indeterminate = valda > 0 && valda < rutor.length;
+        }
+        const etikett = document.getElementById('massa-vald-antal');
+        if (etikett) {
+            etikett.textContent = valda
+                ? `${valda} ${valda === 1 ? 'handling markerad' : 'handlingar markerade'}`
+                : 'Markera handlingar nedan för massåtgärd';
+        }
+    };
+    document.addEventListener('change', ev => {
+        const t = ev.target;
+        if (!t) return;
+        if (t.id === 'massa-alla') {
+            const form = document.getElementById('massa-form');
+            if (!form) return;
+            form.querySelectorAll('input.massa-check').forEach(el => { el.checked = t.checked; });
+            uppdatera();
+        } else if (t.classList && t.classList.contains('massa-check')) {
+            uppdatera();
+        }
+    });
+    document.addEventListener('htmx:afterSettle', uppdatera);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', uppdatera); else uppdatera();
+})();

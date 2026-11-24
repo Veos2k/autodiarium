@@ -72,6 +72,34 @@
     </div>
     {% if res.antal > max_visa and (q or filter_aktiva) %}<p class="notis manga-traffar" role="status">{{ res.antal }} träffar är för många att gå igenom. De första {{ max_visa }} går att visa här. Lägg till ett ord, använd <kbd>+ord</kbd>, eller välj ett filter (datum, process eller tagg) så hittar du rätt snabbare.</p>{% endif %}
     {% if res.rader %}
+    {% if kan_massa %}
+    <form id="massa-form" hx-post="/api/handlingar/massa" hx-disabled-elt="find button" data-kraver-inmatning>
+    <div class="massa-rad" id="massa-rad" role="region" aria-label="Massåtgärder för markerade handlingar">
+        <label class="massa-alla-val"><input type="checkbox" id="massa-alla" aria-label="Markera alla handlingar i listan"> Alla</label>
+        <span class="massa-antal" id="massa-vald-antal" aria-live="polite">Markera handlingar nedan för massåtgärd</span>
+        <div class="massa-grupp">
+            <label for="massa-process" class="visually-hidden">Process</label>
+            <select id="massa-process" name="process_kod">
+                <option value="">Välj process …</option>
+                {% for pr in processer %}<option value="{{ pr.kod }}">{{ pr.kod }} {{ pr.namn }}</option>{% endfor %}
+            </select>
+            <button type="submit" name="atgard" value="process" class="sekundar liten">Sätt process</button>
+        </div>
+        {% if massa_arenden %}
+        <div class="massa-grupp">
+            <label for="massa-arende" class="visually-hidden">Ärende</label>
+            <select id="massa-arende" name="arende_id">
+                <option value="">Välj öppet ärende …</option>
+                {% for a in massa_arenden %}<option value="{{ a.id }}">{{ a.arende_nr }} – {{ a.rubrik | truncate(45) }}</option>{% endfor %}
+            </select>
+            <button type="submit" name="atgard" value="arende" class="sekundar liten">Koppla till ärende</button>
+        </div>
+        {% endif %}
+        <div class="massa-grupp">
+            <button type="submit" name="atgard" value="sekretess" class="sekundar liten">Begär sekretessförslag</button>
+        </div>
+    </div>
+    {% endif %}
     <div class="tabellrull">
     <div class="tabellram"><table class="traffar">
         <caption class="visually-hidden">Sökresultat. Klicka på en kolumnrubrik för att sortera.</caption>
@@ -83,6 +111,7 @@
         </tbody>
     </table></div>
     </div>
+    {% if kan_massa %}</form>{% endif %}
 
     {% else %}
     <p class="tom-ruta">Inga handlingar matchar. Pröva färre ord, ta bort ett filter eller <a href="/sok">rensa allt</a>.</p>

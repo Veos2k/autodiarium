@@ -158,6 +158,16 @@ def avgift_nu(conn, b, beslut):
     return min(avg, nu or 0.0)
 
 
+def amne_med_ref(titel, arende_nr):
+    """Ämnesrad för utgående mejl om en begäran: inkluderar [Begäran YYYY-NNNN] för trådning (P2-EXT-04)."""
+    nr = (arende_nr or "").strip()
+    bas = (titel or "Svar på din begäran").strip()
+    if not nr:
+        return bas
+    tag = f"[Begäran {nr}]"
+    return bas if tag in bas else f"{bas} {tag}"
+
+
 def svar_utkast(conn, b, beslut, valda):
     """Titel och text till svaret. Länken står som LANK_HAR tills svaret skickas."""
     from .ui import svarsmall
@@ -193,9 +203,9 @@ def svar_utkast(conn, b, beslut, valda):
     text = re.sub(r"\n{3,}", "\n\n", text)  # tom rad där en uppgift inte behövs
     while "\n\n\n" in text:
         text = text.replace("\n\n\n", "\n\n")
-    # Rubriken i mallen blir ämnesraden. Brödtexten är resten.
+    # Rubriken i mallen blir ämnesraden med [Begäran YYYY-NNNN] för svarstrådning (P2-EXT-04). Brödtexten är resten.
     forsta, _, rest = text.partition("\n")
-    return {"titel": titel, "amne": f"{forsta.strip() or titel} ({b.get('arende_nr') or ''})".replace(" ()", ""),
+    return {"titel": titel, "amne": amne_med_ref(forsta.strip() or titel, b.get("arende_nr")),
             "text": rest.strip()}
 
 
@@ -396,7 +406,7 @@ def skicka(conn, store, begaran_id, user, text, bas, max_antal=3, hall_oppet=Fal
     diariet = text.replace(url, DOLD_LANK) if url else text
     rubrik, _, _ = diariet.partition("\n")
     till = _epost_adress(b.get("sokande_kontakt") or "")
-    amne = f"Svar på din begäran ({b['arende_nr']})" if b["arende_nr"] else "Svar på din begäran"
+    amne = amne_med_ref("Svar på din begäran", b.get("arende_nr"))
     ska_mejla = (b.get("onskad_form") == "EPOST") and till and epost_mod.installd()
     try:
         # Svaret som handling i ärendet.

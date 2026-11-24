@@ -5,6 +5,16 @@
 {% block title %}Idag - Autodiarium{% endblock %}
 {% block heading %}Idag{% endblock %}
 {% block content %}
+{% if semester and (semester.franvarande or semester.ersatter) %}
+<div class="notis info" id="semesterlage-banner" role="status">
+    {% if semester.franvarande %}
+    <p><strong>Semesterläge är aktivt</strong> till och med {{ semester.till | dag }}.{% if semester.ersattare %} Dina uppgifter och e-postnotiser styrs till <strong>{{ semester.ersattare.namn }}</strong>.{% endif %} <a href="/mitt-konto#franvaro">Ändra under Mitt konto</a>.</p>
+    {% endif %}
+    {% if semester.ersatter %}
+    <p><strong>Du är ställföreträdare</strong> för {% for e in semester.ersatter %}<strong>{{ e.namn }}</strong> (t.o.m. {{ e.franvarande_till | dag }}){% if not loop.last %}, {% endif %}{% endfor %}. Hens uppgifter visas nedan inom din egen behörighet.</p>
+    {% endif %}
+</div>
+{% endif %}
 <section class="kort" id="att-gora" aria-labelledby="att-gora-rubrik">
 <h2 id="att-gora-rubrik"><span class="del-ikon">{{ ikon("inkorg") }}</span>Väntar på dig</h2>
 <p class="ledtext">Det som du ska göra, efter din roll och det som är tilldelat dig. Det som är mest bråttom står först. Allt annat som pågår på skolan står längre ned.</p>

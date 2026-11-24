@@ -79,6 +79,7 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `infomentor.py` | The guardians from InfoMentor: reading the exported class list (CSV or `.xlsx`, standard library only) and importing it into the school register (the links are rebuilt, the ones added by hand are never touched) |
 | `skapa.py` | The **Skapa** page's actions: registering files and file notes, filing new documents in cases |
 | `ovningslage.py` | Pre-2027 practice mode (`ovningslage_pa`) and FK/trigger-safe reset of practice data (`nollstall_ovningslage`) before launch |
+| `semesterlage.py` | Vacation mode and acting deputy (`franvarande_till`, `ersattare_id`): status banner, deputy task/notification/principal routing without elevating role or delegation permissions |
 | `kallor.py` | The list of intake sources and their state, and the drop-off folders set in Inställningar |
 | `bladdra.py` | Browsing the diarium as a tree (process, year, case), and the rules for the open diarium: what is safe to show without login, and the public PDF copy with personal data blacked out (`publik_pdf`) |
 | `watch.py` | The scanner folder and IMAP polling |

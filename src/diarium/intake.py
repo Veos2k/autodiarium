@@ -737,6 +737,45 @@ def _kand_avsandare(conn, msg):
     return bool(conn.execute("SELECT 1 FROM anvandare WHERE lower(epost) = ?", (fran,)).fetchone())
 
 
+# Svarstrådning (P2-EXT-04): känner igen [Begäran YYYY-NNNN] och [Ärende YYYY-NNNN] i inkommande ämnesrad
+# och föreslår ärendekoppling i arende_forslag för registratorn att bekräfta (kopplar aldrig blint utifrån).
+_AMNE_ARENDE_REF = re.compile(r"\[(Begäran|Begaran|Ärende|Arende)\s+(\d{4}-\d{4,6})\]", re.IGNORECASE)
+
+
+def _foresla_arende_fran_amne(conn, handling_id, amne, aktor=("SYSTEM", None)):
+    """Lägg in ett ärendeförslag i arende_forslag om ämnesraden innehåller [Begäran YYYY-NNNN] eller [Ärende YYYY-NNNN].
+    Returnerar föreslaget arende_id eller None."""
+    if not amne:
+        return None
+    m = _AMNE_ARENDE_REF.search(str(amne))
+    if not m:
+        return None
+    etikett, nr = m.group(1), m.group(2)
+    a = conn.execute("SELECT id, arende_nr, typ, status FROM arende WHERE arende_nr = ?", (nr,)).fetchone()
+    if not a:
+        return None
+    from .service import ELEVARENDE_TYPER
+    if a["typ"] in ELEVARENDE_TYPER:
+        # Föreslå aldrig automatiskt koppling till ett elevärende utifrån en extern ämnesrad.
+        return None
+    motivering = f"Ämnesraden innehåller [{etikett} {nr}]"
+    conn.execute(
+        "INSERT OR IGNORE INTO arende_forslag (handling_id, arende_id, ny_rubrik, motivering, skapad_at) "
+        "VALUES (?, ?, NULL, ?, ?)",
+        (handling_id, a["id"], motivering, datetime.now(timezone.utc).isoformat()),
+    )
+    logg(
+        conn,
+        aktor[0],
+        "CREATE",
+        "arende_forslag",
+        handling_id,
+        efter=json.dumps({"arende_id": a["id"], "arende_nr": a["arende_nr"], "kalla": "amnesrad"}, ensure_ascii=False),
+        aktor_id=aktor[1],
+    )
+    return a["id"]
+
+
 def ingest(conn, store, data, ursprungsnamn="handling.eml", mime="application/eml",
            aktor=("SYSTEM", None), kanal=None, inkom=None):
     """Motta rådata, skapa filer och en oklassificerad handling.
@@ -884,6 +923,9 @@ def ingest(conn, store, data, ursprungsnamn="handling.eml", mime="application/em
         logg(conn, aktor[0], "CREATE", "handling", handling_id,
              efter=json.dumps({"riktning": "INKOMMEN"}),
              aktor_id=aktor[1])
+
+        if msg is not None:
+            _foresla_arende_fran_amne(conn, handling_id, _rubrik(msg, "Subject"), aktor=aktor)
 
         # Uppdatera FTS-index
         conn.execute(

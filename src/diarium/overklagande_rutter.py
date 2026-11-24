@@ -216,6 +216,23 @@ def registrera_rutter(app):
         finally:
             conn.close()
 
+    @app.post("/api/overklaganden/{id}/malnummer")
+    async def overklagande_malnummer(request: Request, id: int):
+        """Spara domstolens målnummer på överklagandet (P2-EXT-06)."""
+        user = get_user(request)
+        form = await request.form()
+        conn = get_db()
+        try:
+            try:
+                ov.spara_malnummer(conn, id, user, form.get("malnummer"))
+            except (ValueError, LookupError, PermissionError) as e:
+                if isinstance(e, ValueError):
+                    raise HTTPException(400, str(e), headers={"X-Fel-Falt": "malnummer"})
+                raise fel(e)
+            return till_arendet(id, conn, "Klart. Domstolens målnummer är sparat.", "overklagande")
+        finally:
+            conn.close()
+
     # ---- Domen ----
 
     @app.post("/api/overklaganden/{id}/dom")
@@ -227,7 +244,7 @@ def registrera_rutter(app):
         try:
             try:
                 ov.registrera_dom(conn, get_store(), id, user, data, namn, mime, form.get("utfall"), form.get("datum"),
-                                  str(form.get("kanal") or "BREV"))
+                                  str(form.get("kanal") or "BREV"), malnummer=form.get("malnummer"))
             except (ValueError, LookupError, PermissionError) as e:
                 raise fel(e)
             return till_arendet(id, conn, "Klart. Domen är registrerad.", "overklagande")

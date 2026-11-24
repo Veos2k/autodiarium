@@ -544,6 +544,17 @@ Sidan uppdateras själv när AI-stödet är klart.</p>
 </form>
 </details>
 {% endif %}
+{% if avgift_visa and user.roll in ("ADMIN", "BESLUTSFATTARE") %}
+<div class="avgift-betald-ruta" id="avgift-betald">
+    <form hx-post="/api/begaran/{{ b.id }}/avgift-betald" hx-disabled-elt="find button">
+        <input type="hidden" name="betald" value="0">
+        <label><input type="checkbox" name="betald" value="1"{% if b.avgift_betald_at %} checked{% endif %}>
+            <strong>Avgift betald</strong>{% if b.avgift_betald_at %} <small>(noterat {{ b.avgift_betald_at | datum }})</small>{% endif %}</label>
+        <p><small>Bokföringsnotering för avgiftsbelagd begäran. Hindrar aldrig att handlingarna lämnas ut eller skickas.</small></p>
+        <button type="submit" class="sekundar liten">Spara betalningsnotering</button>
+    </form>
+</div>
+{% endif %}
 {% if rattelse is not none %}
 {# Rättelse till ett skickat svar (användaren 2026-10-09). Svaret i diariet ändras aldrig. #}
 <details class="registrering rattelse" id="rattelse"{% if rattelse.ny_avgift is not none %} open{% endif %}>

@@ -1362,15 +1362,31 @@ def register(app):
         conn = get_db()
         try:
             from . import klagomal as _kl
-            rader = [huvudman_rad(conn, r) for r in conn.execute("SELECT * FROM huvudman_anmalan ORDER BY id DESC LIMIT 500")]
+            jav = (huvudman_ansvar.sjalv_jav_set(conn, user["id"]) if user["roll"] == "HUVUDMAN"
+                   else {"KLAGOMAL": set(), "ANMALAN": set()})
+            rader = []
+            for raw in conn.execute("SELECT * FROM huvudman_anmalan ORDER BY id DESC LIMIT 500"):
+                rad = huvudman_rad(conn, raw)
+                if rad["id"] in jav["ANMALAN"]:
+                    rad["eget_jav"] = True
+                    rad["skal"] = ""
+                    rad["personer"] = []
+                    rad["falt"] = []
+                    rad["sort_text"] = "Dolt (eget jäv anmält)"
+                rader.append(rad)
             # M9: klagomålen till huvudmannen står också här (förut ett eget menyval).
-            kl = _kl.for_huvudman(conn, user["roll"])
+            kl = []
+            for krad in _kl.for_huvudman(conn, user["roll"]):
+                if krad["arende_id"] in jav["KLAGOMAL"]:
+                    krad = {**krad, "eget_jav": True, "rubrik": "Dolt (eget jäv anmält)", "vad": "", "personer": []}
+                kl.append(krad)
             html = render_template("huvudman.html", {"active": "huvudman", "user": user, "rader": rader,
-                                                     "att_gora": huvudman_ansvar.att_gora(conn),
+                                                     "att_gora": huvudman_ansvar.att_gora(
+                                                         conn, anvandare_id=user["id"] if user["roll"] == "HUVUDMAN" else None),
                                                      "incidenter": huvudman_ansvar.incidenter(conn),
                                                      "klagomal_rader": kl, "beslut_typer": _kl.BESLUT})
             return Response(html, media_type="text/html",
-                            background=_klagomal_tvatta_bakgrund([r["arende_id"] for r in kl if r.get("vantar")]))
+                            background=_klagomal_tvatta_bakgrund([r["arende_id"] for r in kl if r.get("vantar") and not r.get("eget_jav")]))
         finally:
             conn.close()
 
@@ -1428,7 +1444,8 @@ def register(app):
         lage = lage if lage in huvudman_ansvar.SOK_LAGE else ""
         conn = get_db()
         try:
-            alla = huvudman_ansvar.sok(conn, user["roll"], q=q, ar=ar, lage=lage)
+            alla = huvudman_ansvar.sok(conn, user["roll"], q=q, ar=ar, lage=lage,
+                                       anvandare_id=user["id"] if user["roll"] == "HUVUDMAN" else None)
         finally:
             conn.close()
         traffar = [r for r in alla if not sort or r["sort"] == sort]
@@ -1521,11 +1538,17 @@ def register(app):
         user = require_role(request, "HUVUDMAN", "ADMIN", "SYSADMIN")
         conn = get_db()
         try:
-            rader = _kl.for_huvudman(conn, user["roll"])
+            jav = (huvudman_ansvar.sjalv_jav_set(conn, user["id"])["KLAGOMAL"]
+                   if user["roll"] == "HUVUDMAN" else set())
+            rader = [
+                ({**r, "eget_jav": True, "rubrik": "Dolt (eget jäv anmält)", "vad": "", "personer": []}
+                 if r["arende_id"] in jav else r)
+                for r in _kl.for_huvudman(conn, user["roll"])
+            ]
             html = render_template("klagomal_lista.html", {"active": "klagomal", "user": user, "rader": rader,
                                                            "beslut_typer": _kl.BESLUT})
             return Response(html, media_type="text/html",
-                            background=_klagomal_tvatta_bakgrund([r["arende_id"] for r in rader if r.get("vantar")]))
+                            background=_klagomal_tvatta_bakgrund([r["arende_id"] for r in rader if r.get("vantar") and not r.get("eget_jav")]))
         finally:
             conn.close()
 
@@ -1539,9 +1562,13 @@ def register(app):
             if not _kl.finns(conn, arende_id):
                 raise HTTPException(404, "Klagomålet finns inte.")
             a = conn.execute("SELECT arende_nr, status FROM arende WHERE id = ?", (arende_id,)).fetchone()
+            if user["roll"] == "HUVUDMAN" and huvudman_ansvar.har_sjalv_jav(conn, user["id"], "KLAGOMAL", arende_id):
+                html = render_template("klagomal_sida.html", {"active": "klagomal", "user": user, "arende": dict(a),
+                                                              "klagomal": None, "eget_jav": True})
+                return Response(html, media_type="text/html")
             vy = _kl.vy(conn, arende_id, user["roll"])
             html = render_template("klagomal_sida.html", {"active": "klagomal", "user": user, "arende": dict(a),
-                                                          "klagomal": vy})
+                                                          "klagomal": vy, "eget_jav": False})
             return Response(html, media_type="text/html",
                             background=_klagomal_tvatta_bakgrund([arende_id] if vy["vantar"] else []))
         finally:
@@ -1559,6 +1586,8 @@ def register(app):
         user = require_role(request, "HUVUDMAN")
         conn = get_db()
         try:
+            if huvudman_ansvar.har_sjalv_jav(conn, user["id"], "KLAGOMAL", arende_id):
+                raise HTTPException(403, "Du har anmält eget jäv i det här klagomålet.")
             fil = _kl.fil_i_klagomalet(conn, arende_id, fil_id)
             if fil is None:
                 raise HTTPException(404, "Filen finns inte i klagomålet.")
@@ -1581,12 +1610,22 @@ def register(app):
             r = conn.execute("SELECT * FROM huvudman_anmalan WHERE id = ?", (rid,)).fetchone()
             if not r:
                 raise HTTPException(404, "Anmälan finns inte.")
+            if user["roll"] == "HUVUDMAN" and huvudman_ansvar.har_sjalv_jav(conn, user["id"], "ANMALAN", rid):
+                a = conn.execute("SELECT arende_nr FROM arende WHERE id = ?", (r["arende_id"],)).fetchone()
+                html = render_template("huvudman_anmalan.html", {
+                    "active": "huvudman", "user": user,
+                    "r": {"id": r["id"], "arende_nr": a["arende_nr"] if a else "", "sort": r["sort"],
+                          "sort_text": "Dolt (eget jäv anmält)"},
+                    "upp": None, "bedomningar": {}, "har_personal": False, "beslutsformer": {}, "eget_jav": True,
+                })
+                return Response(html, media_type="text/html")
             upp = huvudman_ansvar.uppfoljning(conn, rid)
             html = render_template("huvudman_anmalan.html", {"active": "huvudman", "user": user, "r": huvudman_rad(conn, r),
                                                              "upp": upp, "bedomningar": huvudman_ansvar.BEDOMNING,
                                                              "har_personal": user["roll"] == "HUVUDMAN" and bool(
                                                                  huvudman_ansvar.personal(conn, rid)),
-                                                             "beslutsformer": huvudman_ansvar.BESLUTSFORM})
+                                                             "beslutsformer": huvudman_ansvar.BESLUTSFORM,
+                                                             "eget_jav": False})
             return Response(html, media_type="text/html", background=_svar_tvatta_bakgrund(upp["vantar"]))
         finally:
             conn.close()
@@ -1643,6 +1682,8 @@ def register(app):
         user = require_role(request, "HUVUDMAN")
         conn = get_db()
         try:
+            if huvudman_ansvar.har_sjalv_jav(conn, user["id"], "ANMALAN", rid):
+                raise HTTPException(403, "Du har anmält eget jäv i den här anmälan.")
             with conn:
                 n = conn.execute("UPDATE huvudman_anmalan SET sedd_at = ?, sedd_av = ? WHERE id = ? AND sedd_at IS NULL",
                                  (_nu().isoformat(timespec="seconds"), user["id"], rid)).rowcount

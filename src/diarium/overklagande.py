@@ -990,7 +990,25 @@ def kr_underrattelse_text(conn, ov):
 # Domen
 # ---------------------------------------------------------------------------------------------------------------------
 
-def registrera_dom(conn, store, ov_id, user, data, filnamn, mime, utfall, datum, kanal="BREV"):
+def spara_malnummer(conn, ov_id, user, malnummer):
+    """Spara eller rensa domstolens målnummer på överklagandet (P2-EXT-06). Bara registratorn eller beslutsfattare."""
+    if user["roll"] != "ADMIN" and not user.get("kan_besluta"):
+        raise PermissionError("Bara registratorn eller den som får besluta kan spara domstolens målnummer.")
+    ov = hamta(conn, ov_id)
+    varde = " ".join(str(malnummer or "").split())
+    if len(varde) > 80:
+        raise ValueError("Målnumret är för långt (högst 80 tecken).")
+    ny = varde or None
+    fore = ov.get("malnummer")
+    if ny != fore:
+        with conn:
+            conn.execute("UPDATE overklagande SET malnummer = ? WHERE id = ?", (ny, ov_id))
+            _logg_status(conn, ov, user, {"malnummer": ny}, orsak="Domstolens målnummer uppdaterat",
+                         fore={"malnummer": fore})
+    return ny
+
+
+def registrera_dom(conn, store, ov_id, user, data, filnamn, mime, utfall, datum, kanal="BREV", malnummer=None):
     """Registrera kammarrättens dom: filen som inkommen handling i överklagandets ärende, utfallet och datumet.
     Ändrade domstolen beslutet får registratorerna en notis, och den ursprungliga begäran visar nästa steg."""
     from . import skapa
@@ -1029,8 +1047,9 @@ def registrera_dom(conn, store, ov_id, user, data, filnamn, mime, utfall, datum,
                      (beskrivning, ov["kammarratt"] or "Kammarrätten", berakna_bevaras_till(conn, "9.9", nu.isoformat()), user["namn"],
                       nu.isoformat(), hid))
         fts_uppdatera(conn, hid, beskrivning)
-        conn.execute("UPDATE overklagande SET status = 'AVGJORD', dom_handling_id = ?, dom_utfall = ?, dom_at = ? WHERE id = ?",
-                     (hid, utfall, dag.isoformat(), ov_id))
+        conn.execute("UPDATE overklagande SET status = 'AVGJORD', dom_handling_id = ?, dom_utfall = ?, dom_at = ?, "
+                     "malnummer = COALESCE(?, malnummer) WHERE id = ?",
+                     (hid, utfall, dag.isoformat(), (" ".join(str(malnummer).split())[:80] or None) if malnummer else None, ov_id))
         _logg_status(conn, ov, user, {"status": "AVGJORD", "dom_handling_id": hid, "utfall": utfall, "dom_at": dag.isoformat()},
                      fore={"status": "OVERLAMNAD"})
         if ov["omprovning_pagar"]:
@@ -1119,6 +1138,7 @@ def arende_vy(conn, user, arende_id):
                         and not d["omprovning_pagar"] and not d["utan_handlingar"])
     d["kan_underratta"] = bool(d["kr_underrattelse"]) and (user["roll"] == "ADMIN" or d["kan_besluta"])
     d["kan_dom"] = d["status"] == "OVERLAMNAD" and (user["roll"] == "ADMIN" or bool(user.get("kan_besluta")))
+    d["kan_malnummer"] = user["roll"] == "ADMIN" or bool(user.get("kan_besluta"))
     from .delegation import personer_med_ratt
     d["personer_med_ratt"] = [p["namn"] for p in personer_med_ratt(conn)]
     return d

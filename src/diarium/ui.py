@@ -1097,6 +1097,104 @@ def register_ui_routes(app):
                 raise HTTPException(303, None, headers={"Location": "/epost-verifiera"})
         return user
 
+    def _revisor_tillsyn(conn):
+        """Skrivskyddad översikt för revisorns startsida (P3-EXT-04): enbart antal och status, aldrig personuppgifter."""
+        from . import styrdokument as _sd
+        from .service import stockholm_now as _sthlm_nu
+        nu = _sthlm_nu()
+        nu_iso = nu.isoformat()
+        idag_iso = nu.date().isoformat()
+        grans_90 = (nu - timedelta(days=90)).isoformat()
+        grans_ogranskad = (nu - timedelta(days=3)).isoformat()
+        ar_prefix = f"{nu.year}-"
+
+        logg_antal = conn.execute("SELECT COUNT(*) FROM audit_logg").fetchone()[0]
+        sen_ver = conn.execute(
+            "SELECT ts, efter FROM audit_logg WHERE tabell = 'audit_logg' AND atgard = 'READ' "
+            "AND efter LIKE '%verifierad%' ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        ver_ok = None
+        if sen_ver and sen_ver["efter"]:
+            try:
+                ver_ok = bool(json.loads(sen_ver["efter"]).get("verifierad"))
+            except (TypeError, ValueError):
+                ver_ok = None
+        ai_anrop = conn.execute("SELECT COUNT(*) FROM audit_logg WHERE aktor_typ = 'AI'").fetchone()[0]
+        ai_beslut = conn.execute(
+            "SELECT COUNT(*) FROM audit_logg WHERE aktor_typ = 'AI' AND atgard = 'DECIDE'"
+        ).fetchone()[0]
+
+        forsenade_tf = conn.execute(
+            "SELECT COUNT(*) FROM begaran b JOIN arende a ON a.id = b.arende_id "
+            "WHERE b.status IN ('NY', 'BESLUTAD') AND a.typ = 'BEGARAN_TF' AND b.tidsmal_at < ?",
+            (nu_iso,),
+        ).fetchone()[0]
+        forsenade_gdpr = conn.execute(
+            "SELECT COUNT(*) FROM begaran b JOIN arende a ON a.id = b.arende_id "
+            "WHERE b.status IN ('NY', 'BESLUTAD') AND a.typ = 'BEGARAN_GDPR' AND b.tidsmal_at < ?",
+            (nu_iso,),
+        ).fetchone()[0]
+        inc_rader = conn.execute(
+            "SELECT a.id, a.tidsmal_at FROM arende a WHERE a.typ = 'PU_INCIDENT' AND a.status = 'OPPEN' "
+            "AND NOT EXISTS (SELECT 1 FROM arende_uppgift u WHERE u.arende_id = a.id AND u.mall = 'IMY_72H' "
+            "AND u.klar_at IS NOT NULL)"
+        ).fetchall()
+        inc_oppna = len(inc_rader)
+        inc_sena = sum(1 for r in inc_rader if r["tidsmal_at"] and r["tidsmal_at"] < nu_iso)
+
+        ogranskade_sena = conn.execute(
+            "SELECT COUNT(*) FROM handling WHERE granskad_av IS NULL AND allman_status != 'EJ_ALLMAN' "
+            "AND gallrad_at IS NULL AND makulerad_at IS NULL AND COALESCE(inkom_at, upprattad_at) < ?",
+            (grans_ogranskad,),
+        ).fetchone()[0]
+
+        gallring_redo = conn.execute(
+            "SELECT COUNT(*) FROM handling WHERE bevaras_till IS NOT NULL AND bevaras_till <= ? "
+            "AND gallrad_at IS NULL AND makulerad_at IS NULL AND begransad_at IS NULL",
+            (idag_iso,),
+        ).fetchone()[0]
+        gallring_klara = conn.execute(
+            "SELECT COUNT(*) FROM handling WHERE gallrad_at IS NOT NULL AND makulerad_at IS NULL"
+        ).fetchone()[0]
+
+        sd_akt, _sd_framtid = _sd.aktuella(conn)
+        sd_rakn = Counter(d["kod"] for d in sd_akt)
+
+        inaktiva_konton = conn.execute(
+            "SELECT COUNT(*) FROM anvandare a WHERE a.aktiv = 1 AND ("
+            "SELECT MAX(l.ts) FROM audit_logg l WHERE l.tabell = 'anvandare' "
+            "AND l.rad_id = CAST(a.id AS TEXT) AND l.atgard = 'INLOGG'"
+            ") < ?",
+            (grans_90,),
+        ).fetchone()[0]
+        granskade_ar = conn.execute(
+            "SELECT COUNT(*) FROM audit_logg WHERE atgard = 'BEDOMNING' AND ts LIKE ?",
+            (ar_prefix + "%",),
+        ).fetchone()[0]
+
+        return {
+            "logg_antal": logg_antal,
+            "senast_verifierad_ts": sen_ver["ts"] if sen_ver else None,
+            "senast_verifierad_ok": ver_ok,
+            "ai_anrop": ai_anrop,
+            "ai_beslut": ai_beslut,
+            "forsenade_tf": forsenade_tf,
+            "forsenade_gdpr": forsenade_gdpr,
+            "forsenade_totalt": forsenade_tf + forsenade_gdpr,
+            "incidenter_oppna": inc_oppna,
+            "incidenter_sena": inc_sena,
+            "ogranskade_sena": ogranskade_sena,
+            "gallring_redo": gallring_redo,
+            "gallring_klara": gallring_klara,
+            "styrdok_galler": sd_rakn.get("GALLER", 0),
+            "styrdok_saknas": sd_rakn.get("SAKNAS", 0),
+            "styrdok_underskrift": sd_rakn.get("UNDERSKRIFT", 0),
+            "styrdok_oversyn": sd_rakn.get("SASES_OVER", 0),
+            "styrdok_totalt": len(sd_akt),
+            "inaktiva_konton": inaktiva_konton,
+            "granskade_ar": granskade_ar,
+        }
+
     @app.get("/")
     async def idag(request: Request):
         user = require_user(request)
@@ -1109,7 +1207,8 @@ def register_ui_routes(app):
                 # REVISOR sees a different page
                 html = render_template("revisor.html", {
                     "active": "idag",
-                    "user": user
+                    "user": user,
+                    "tillsyn": _revisor_tillsyn(conn),
                 })
                 return Response(html, media_type="text/html")
             ogranskade = conn.execute("""
@@ -1149,9 +1248,11 @@ def register_ui_routes(app):
             from .tjanst import att_gora as tjanst_att_gora
             from .service import notiser_sedan_sist, auto_godkann_pa as _auto_godkann_pa, godkann_hinder as _godkann_hinder
             from .idag import pagaende_processer
+            from . import semesterlage as _semesterlage
             html = render_template("idag.html", {
                 "active": "idag",
                 "user": user,
+                "semester": _semesterlage.status_for(conn, user["id"]),
                 "tjanst": tjanst_att_gora(conn, user["roll"]) if not user.get("sysadmin") else [],
                 "pagaende": pagaende_processer(conn, user=user),
                 # hinder: handlingen måste öppnas för att godkännas (larm utan prövad sekretess, eller ingen process).
@@ -1279,6 +1380,17 @@ def register_ui_routes(app):
             arenden_lista = (arende_lista(conn, p["q"], a_status, a_process, a_typ, a_sort, a_ordning,
                                           per_sida=visade or PER_SIDA, sida=1 if visade else sida, beslut=a_beslut) if visa == "arenden" else [])
             grupper = tagg_grupper(conn) if not bara_rader else []
+            kan_massa = user["roll"] == "ADMIN" and visa != "arenden"
+            if kan_massa and not bara_rader:
+                from .service import ELEVARENDE_TYPER as _ELEV_T
+                massa_arenden = [
+                    dict(r) for r in conn.execute(
+                        "SELECT id, arende_nr, rubrik, typ FROM arende WHERE status <> 'AVSLUTAD' "
+                        "AND arende_nr IS NOT NULL ORDER BY id DESC LIMIT 200"
+                    ) if r["typ"] not in _ELEV_T
+                ]
+            else:
+                massa_arenden = []
         finally:
             conn.close()
         sida_nu = (visade // PER_SIDA) if visade else sida
@@ -1327,14 +1439,16 @@ def register_ui_routes(app):
             # Bara nästa sidas rader (och raden Visa fler). Adressen i webbläsaren säger hur många som visas.
             mall = "_arende_rader.html" if visa == "arenden" else "_sok_rader.html"
             html = render_template(mall, {"res": res, "arenden_lista": arenden_lista, "lank": lank, "user": user,
+                                          "kan_massa": kan_massa,
                                           "koder": KODER, "processnamn": {k: v["namn"] for k, v in IHP.items()},
                                           "sida_nu": sida_nu, "sidor": sidor, "visar": visar, "fler_url": fler_url,
-                                          "kolumner": 6 if visa == "arenden" else 7, "antal_alla": antal_aktiv,
+                                          "kolumner": 7, "antal_alla": antal_aktiv,
                                           "max_visa": MAX_VISA, "auto_visa": AUTO_VISA, "per_sida": PER_SIDA,
                                           "csv_url": None if visa == "arenden" else "/sok.csv?" + urlencode([(k, v) for k, v in bas])})
             return Response(html, media_type="text/html", headers={"HX-Replace-Url": arende_url(visade=min(MAX_VISA, sida_nu * PER_SIDA)) if visa == "arenden" else lank(visade=min(MAX_VISA, sida_nu * PER_SIDA), sida="")})
         html = render_template("sok.html", {
             "active": "sok", "user": user, "q": p["q"], "p": p, "res": res, "resultat": res["rader"],
+            "kan_massa": kan_massa, "massa_arenden": massa_arenden,
             "arenden": arenden, "tagg_grupper": grupper, "valda_taggar": {int(t) for t in p["tagg"]},
             "processer": [{"kod": k, "namn": v["namn"]} for k, v in IHP.items()], "lagrum": LAGRUM,
             "koder": KODER, "sortlank": sortlank, "lank": lank, "snabb": snabb, "snabb_aktiv": snabb_aktiv, "filter_aktiva": filter_aktiva,
@@ -1494,15 +1608,115 @@ def register_ui_routes(app):
             from urllib.parse import urlencode
             lank = lambda n: "/granskning?" + urlencode({"fran": fran, "till": till, "antal": antal,  # noqa: E731
                                                           "process": process, "seed": seed, "nr": n})
-            
+            # P3-EXT-07: inbäddad förhandsgranskning av maskerad/publik PDF-version för aktuell stickprovshandling.
+            forhandsvisning = _granskning_forhandsvisning(conn, stickprov[nr - 1]) if stickprov else None
+
             html = render_template("granskning.html", {
                 "active": "granskning", "user": user,
                 "fran": fran, "till": till, "antal": antal, "process": process,
                 "stickprov": stickprov, "antal_totalt": len(alla_ids),
                 "seed": seed, "processer": processer, "portal": portal,
                 "nr": nr, "lank": lank, "checks_labels": GRANSKNING_CHECKS,
+                "forhandsvisning": forhandsvisning,
             })
             return Response(html, media_type="text/html")
+        finally:
+            conn.close()
+
+    def _granskning_maskad_pdf(conn, fil_id):
+        """Returnerar (pdf_bytes, ar_maskerad) om filen är en tillåten publik eller maskerad version för REVISOR,
+        annars (None, False). Råa omaskade sekretessfiler lämnas aldrig ut här (P3-EXT-07)."""
+        from . import bladdra
+        from .soklista import inte_elev_sql
+        f = conn.execute(
+            f"SELECT f.id, f.handling_id, f.roll FROM fil f JOIN handling h ON h.id = f.handling_id "
+            f"WHERE f.id = ? AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL AND {inte_elev_sql('h')}",
+            (fil_id,),
+        ).fetchone()
+        if not f:
+            return None, False
+        hid = f["handling_id"]
+        maskade = bladdra.publika_maskade(conn).get(hid, [])
+        pub_filer = [x["id"] for x in bladdra.publika_filer(conn, hid)]
+        if fil_id not in maskade and fil_id not in pub_filer:
+            return None, False
+        pdf_bytes = bladdra.publik_pdf(conn, fil_id)
+        if not pdf_bytes:
+            return None, False
+        return pdf_bytes, (f["roll"] == "MASKERAD" or fil_id in maskade)
+
+    def _granskning_forhandsvisning(conn, h):
+        """Bygg metadata för inbäddad förhandsgranskning av maskerad/publik PDF på /granskning (P3-EXT-07)."""
+        from . import bladdra
+        hid = h["id"]
+        maskade = bladdra.publika_maskade(conn).get(hid, [])
+        kandidater = list(maskade)
+        if h.get("publik") and h["publik"].get("filer"):
+            for f in h["publik"]["filer"]:
+                if f["id"] not in kandidater:
+                    kandidater.append(f["id"])
+        for fid in kandidater:
+            pdf_bytes, ar_maskerad = _granskning_maskad_pdf(conn, fid)
+            if not pdf_bytes:
+                continue
+            try:
+                import pymupdf as fitz
+                doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+                sidor_totalt = doc.page_count
+                doc.close()
+            except Exception:
+                continue
+            if sidor_totalt > 0:
+                return {
+                    "fil_id": fid,
+                    "sidor": min(sidor_totalt, 5),
+                    "sidor_totalt": sidor_totalt,
+                    "maskerad": ar_maskerad,
+                }
+        return None
+
+    @app.get("/granskning/sida/{fil_id}/{sida}.png")
+    async def granskning_sida_png(request: Request, fil_id: int, sida: int):
+        """Renderad PNG-sida av den maskerade/publika PDF-versionen för REVISOR i /granskning (P3-EXT-07).
+        Revisorn får fortfarande 403 på råa /filer/{id}/sida/{n}.png."""
+        user = require_user(request)
+        if user["roll"] != "REVISOR":
+            raise HTTPException(403, "Bara revisorn kan öppna förhandsgranskningen i stickprovet.")
+        from .db import logg
+        conn = get_db()
+        try:
+            if not conn.execute("SELECT 1 FROM fil WHERE id = ?", (fil_id,)).fetchone():
+                raise HTTPException(404, "Filen finns inte.")
+            pdf_bytes, ar_maskerad = _granskning_maskad_pdf(conn, fil_id)
+            if not pdf_bytes:
+                raise HTTPException(403, "Ingen maskerad eller offentlig version finns att visa för den här filen.")
+            import pymupdf as fitz
+            try:
+                doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+            except Exception:
+                raise HTTPException(404, "Filen går inte att visa som PDF.")
+            try:
+                if not 1 <= sida <= doc.page_count:
+                    raise HTTPException(404, "Sidan finns inte.")
+                page = doc[sida - 1]
+                faktor = min(150 / 72, 5000 / max(page.rect.width, page.rect.height, 1))
+                png_data = page.get_pixmap(matrix=fitz.Matrix(faktor, faktor)).tobytes("png")
+            finally:
+                doc.close()
+            seed_str = request.query_params.get("seed") or ""
+            seed_txt = f"seed={seed_str} " if seed_str.isdecimal() else ""
+            logg(
+                conn,
+                "GRANSKNING",
+                "READ",
+                "fil",
+                fil_id,
+                kanal="WEBB",
+                aktor_id=str(user["id"]),
+                orsak=f"{seed_txt}{'maskerad' if ar_maskerad else 'publik'} sida {sida}",
+            )
+            conn.commit()
+            return Response(png_data, media_type="image/png", headers={"Cache-Control": "no-store"})
         finally:
             conn.close()
 
@@ -2019,8 +2233,10 @@ def register_ui_routes(app):
             namn = {r[0]: r[1] for r in conn.execute("SELECT id, namn FROM anvandare")}
             # Personal som ber om uppgifter för sitt arbete (docs/plan/2026-11-19_tjanstebehov.md, TJ4).
             from .tjanst import att_gora as tjanst_att_gora
+            from . import semesterlage as _semesterlage
             html = render_template("eht.html", {
                 "tjanst": tjanst_att_gora(conn, "EHT"),
+                "semester": _semesterlage.status_for(conn, user["id"]),
                 "active": "eht", "user": user, "vantar": vantar, "vantar_grupper": vantar_grupper, "utan": utan,
                 "arenden": arenden, "vanliga": vanliga, "plan": _plan_lage(conn), "tal": tal,
                 "namn": namn, "typer": {k: ARENDE_TYPER[k] for k in ELEVARENDE_TYPER},
@@ -2494,7 +2710,7 @@ def register_ui_routes(app):
                 skicka_sjalv = utlamning.svar_att_skicka_sjalv(conn, id)
                 if skicka_sjalv:
                     skicka_sjalv.pop("token", None)
-                    skicka_sjalv["amne"] = f"Svar på din begäran ({b.get('arende_nr')})"
+                    skicka_sjalv["amne"] = utlamning.amne_med_ref("Svar på din begäran", b.get("arende_nr"))
             if beslut:
                 senaste = utlamning.senaste_beslut(conn, id)
                 far_skicka = (user["roll"] == "ADMIN" or senaste["beslutsfattare"] == str(user["id"])
@@ -2525,7 +2741,7 @@ def register_ui_routes(app):
                             skicka_sjalv["text"] = skicka_sjalv["text"].replace(
                                 utlamning.DOLD_LANK, utlamning.lank_url(bas, skicka_sjalv["token"]))
                         skicka_sjalv.pop("token", None)
-                        skicka_sjalv["amne"] = f"Svar på din begäran ({b.get('arende_nr')})"
+                        skicka_sjalv["amne"] = utlamning.amne_med_ref("Svar på din begäran", b.get("arende_nr"))
             from . import overklagande as _overk  # överklagande och korshänvisningar (overklagande.py)
             overk_b = _overk.begaran_vy(conn, user, id)
 
@@ -2577,6 +2793,7 @@ def register_ui_routes(app):
             "kan_skicka_inga": kan_skicka_inga, "skydd": skydd,
             "namn_varning": namn_varning,
             "svar_finns_ej": svar_finns_ej, "demo_kod": demo_kod_, "svar_skicka": svar_skicka,
+            "avgift_visa": bool((b.get("avgift_kr") or 0) > 0 or (svar_skicka and (svar_skicka.get("avgift") or 0) > 0)),
             "sokta_prefill": sokta_prefill,
             "skicka_sjalv": skicka_sjalv, "lankar": lankar_, "ny_lank_hinder": ny_lank_hinder, "far_skicka": far_skicka, "ombud": ombud, "lev": lev,
             "overk": overk_b, "rattelse": rattelse, "forlang_brev": forlang_brev,
@@ -2674,9 +2891,10 @@ def register_ui_routes(app):
             logg(conn, "ANVANDARE", "READ", "audit_logg", None, kanal="WEBB", aktor_id=str(user["id"]),
                  efter=json.dumps({"verifierad": ok}))
             conn.commit()
+            tillsyn = _revisor_tillsyn(conn)
         finally:
             conn.close()
-        html = render_template("revisor.html", {"active": "idag", "user": user, "verifiering": {
+        html = render_template("revisor.html", {"active": "idag", "user": user, "tillsyn": tillsyn, "verifiering": {
             "ok": ok, "brott": brott, "antal": antal, "forsta": forsta, "sista": sista}})
         return Response(html, media_type="text/html")
 
@@ -3210,6 +3428,11 @@ def register_ui_routes(app):
             valt_tema = row["tema"] or ""
             vald_rorelse = row["rorelse"] or ""
             valt_datumformat = row["datumformat"] or df.STANDARD
+            from . import semesterlage as _semesterlage
+            semester = _semesterlage.status_for(conn, user["id"])
+            semester_visas = user.get("rollkod", user["roll"]) in _semesterlage.FRANVARO_ROLLER
+            semester_kandidater = _semesterlage.kandidater(conn, user["id"]) if semester_visas else []
+            idag_iso = datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d")
         finally:
             conn.close()
         html = render_template("mitt_konto.html", {
@@ -3223,6 +3446,10 @@ def register_ui_routes(app):
             "valt_datumformat": valt_datumformat,
             "datumformater": df.FORMAT,
             "har_losen": bool(row["har_losen"]),
+            "semester": semester,
+            "semester_visas": semester_visas,
+            "semester_kandidater": semester_kandidater,
+            "idag": idag_iso,
         })
         return Response(html, media_type="text/html")
 
@@ -3763,10 +3990,22 @@ def register_ui_routes(app):
             # AI-stödets arbetstid för statusraden
             ai_fran = conn.execute("SELECT varde FROM installning WHERE nyckel = 'ai_arbetstid_fran'").fetchone()
             ai_till = conn.execute("SELECT varde FROM installning WHERE nyckel = 'ai_arbetstid_till'").fetchone()
+            # Ärendeförslag (t.ex. från ämnesrad [Begäran YYYY-NNNN] / [Ärende YYYY-NNNN], P2-EXT-04).
+            arende_forslag = None
+            if not arende and user["roll"] in ("ADMIN", "BESLUTSFATTARE"):
+                af = conn.execute(
+                    "SELECT af.arende_id, af.motivering, a.arende_nr, a.rubrik, a.status "
+                    "FROM arende_forslag af JOIN arende a ON a.id = af.arende_id "
+                    "WHERE af.handling_id = ?",
+                    (id,),
+                ).fetchone()
+                if af and af["status"] != "AVSLUTAD":
+                    arende_forslag = dict(af)
             html = render_template("handling.html", {
                 "active": aktiv,
                 "user": user,
                 "handling": handling,
+                "arende_forslag": arende_forslag,
                 # Vem som lämnade in filen på /lamna-in och vad hen skrev (L5), bara för registratorn och rektorn.
                 "inlamning": _inlamning.for_handling(conn, handling["id"]) if user["roll"] in ("ADMIN", "BESLUTSFATTARE") else None,
                 # "Lägg i ett ärende" (UX-svepet 2026-11-13): de öppna ärendena att välja bland, nyast först.
@@ -4305,12 +4544,17 @@ def register_ui_routes(app):
             sd = styrdokument.vantar(conn, nyckel)
             text = (sd or g or {}).get("text_md") or styrdokument.mall_text(conn, nyckel)
             publik = styrdokument.publiceras(conn, nyckel)
+            eht_plan_stat = None
+            if nyckel == "plan_krankande":
+                from . import eht_statistik as _eht_stat
+                eht_plan_stat = _eht_stat.plan_sammanfattning(conn)
         finally:
             conn.close()
         html = render_template("styrdokument_sida.html", {
             "active": "installningar" if user["roll"] == "ADMIN" else "eht", "user": user, "d": d, "g": g, "sd": sd, "text": text, "luckor": styrdokument.luckor(text),
             "publik": publik, "valbar": nyckel in styrdokument.VALBAR_PUBLICERING and user["roll"] == "ADMIN",
             "accept": styrdokument.ACCEPT,
+            "eht_plan_stat": eht_plan_stat,
             # Rektorn har ingen översikt över styrdokumenten: tillbaka till planen.
             "tillbaka_till": ("/installningar/styrdokument", "Till Styrdokument") if user["roll"] == "ADMIN"
             else ("/plan-mot-krankande-behandling", "Till planen")})
@@ -4390,13 +4634,18 @@ def register_ui_routes(app):
             huvudman_epost = settings.get("huvudman_epost", "")
             anvandare = [dict(r) for r in conn.execute(
                 "SELECT a.id, a.namn, a.roll, a.delegation_ref, a.aktiv, a.far_besluta, a.aktiverad_at, "
+                "a.franvarande_till, a.ersattare_id, "
                 "(SELECT MAX(ts) FROM audit_logg l WHERE l.tabell = 'anvandare' AND l.rad_id = CAST(a.id AS TEXT) AND l.atgard = 'INLOGG') AS senast, "
                 "(SELECT COUNT(*) FROM aktivering k WHERE k.anvandare_id = a.id AND k.forbrukad_at IS NULL"
                 " AND k.gjord_for = 'LOSEN') AS pagaende, (a.losen_hash IS NOT NULL) AS har_losen, a.epost "
                 "FROM anvandare a ORDER BY a.aktiv DESC, a.roll, a.namn")]
-            from . import delegation
+            from . import delegation, semesterlage as _semesterlage
+            anv_namn = {a["id"]: a["namn"] for a in anvandare}
             for a in anvandare:
                 a["kan_besluta"] = bool(a["aktiv"]) and delegation.kan_besluta(a["roll"], a["far_besluta"])
+                a["franvarande_aktiv"] = _semesterlage.ar_franvarande(a)
+                a["ersattare_namn"] = anv_namn.get(a["ersattare_id"]) if a["ersattare_id"] else None
+                a["kan_franvaro"] = bool(a["aktiv"]) and a["roll"] in _semesterlage.FRANVARO_ROLLER
             deleg, utkast = delegation.galler(conn), delegation.utkast(conn)
             if utkast:
                 utkast["kod"] = delegation.kontrollkod(utkast)

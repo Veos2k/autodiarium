@@ -15,6 +15,7 @@ from .db import logg, skapa_skyddstriggers
 _SHA_FIL = re.compile(r"^[0-9a-f]{64}$")
 
 _RADERA_ORDNING = (
+    "huvudman_jav",
     "huvudman_steg",
     "huvudman_anmalan",
     "klagomal_fraga",

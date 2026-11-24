@@ -27,6 +27,39 @@
 <p><small>Beslutas av: {{ d.beslutas_av }}. Lagstöd: {{ d.lagstod }}.</small></p>
 </section>
 
+{% if eht_plan_stat %}
+<section class="kort" id="eht-plan-underlag" aria-labelledby="eht-plan-rubrik">
+<h2 id="eht-plan-rubrik"><span class="del-ikon">{{ ikon("puls") }}</span>Underlag från elevhälsans statistik</h2>
+<p class="ledtext">Anonymiserad årssammanfattning för perioden {{ eht_plan_stat.fran }} – {{ eht_plan_stat.till }} (läsår {{ eht_plan_stat.lasar }}). Enbart antal visas; uppdelningar med färre än {{ eht_plan_stat.min_antal }} ärenden visas inte för att skydda enskilda elever.</p>
+<div class="kpi-rad">
+    <div class="kort kpi-kort"><span class="kpi-tal">{{ eht_plan_stat.antal_krankning }}</span><span class="kpi-etikett">Kränkningsärenden</span><small class="kpi-text">föregående period: {{ eht_plan_stat.antal_krankning_fjol }}</small></div>
+    <div class="kort kpi-kort"><span class="kpi-tal">{{ eht_plan_stat.antal_totalt }}</span><span class="kpi-etikett">Totalt antal elevärenden</span><small class="kpi-text">föregående period: {{ eht_plan_stat.antal_totalt_fjol }}</small></div>
+    <div class="kort kpi-kort"><span class="kpi-tal">{{ eht_plan_stat.i_tid_andel ~ " %" if eht_plan_stat.i_tid_andel is not none else "–" }}</span><span class="kpi-etikett">Lagkrav gjorda i tid</span><small class="kpi-text">under perioden</small></div>
+</div>
+{% if eht_plan_stat.platser %}
+<h3>Vanligaste platserna (minst {{ eht_plan_stat.min_antal }} ärenden)</h3>
+<ul class="lista">{% for plats, n in eht_plan_stat.platser %}<li>{{ plats }}: <strong>{{ n }}</strong></li>{% endfor %}</ul>
+{% elif eht_plan_stat.platser_dolda %}
+<p><small>Platsfördelning visas inte eftersom enskilda platser har färre än {{ eht_plan_stat.min_antal }} ärenden ({{ eht_plan_stat.platser_dolda }} uppgifter totalt).</small></p>
+{% endif %}
+{% if eht_plan_stat.former %}
+<h3>Vanligaste formerna (minst {{ eht_plan_stat.min_antal }} ärenden)</h3>
+<ul class="lista">{% for form_namn, n in eht_plan_stat.former %}<li>{{ form_namn }}: <strong>{{ n }}</strong></li>{% endfor %}</ul>
+{% elif eht_plan_stat.former_dolda %}
+<p><small>Formfördelning visas inte eftersom enskilda former har färre än {{ eht_plan_stat.min_antal }} ärenden ({{ eht_plan_stat.former_dolda }} uppgifter totalt).</small></p>
+{% endif %}
+{% if eht_plan_stat.klasser %}
+<h3>Klasser med minst {{ eht_plan_stat.min_antal }} ärenden</h3>
+<ul class="lista">{% for kl, n in eht_plan_stat.klasser %}<li>{{ kl }}: <strong>{{ n }}</strong></li>{% endfor %}</ul>
+{% elif eht_plan_stat.klasser_dolda %}
+<p><small>Klassuppdelning visas inte vid låga tal (färre än {{ eht_plan_stat.min_antal }} ärenden per klass).</small></p>
+{% endif %}
+{% if user.roll in ("BESLUTSFATTARE", "EHT") %}
+<p class="knapprad"><a class="knapp sekundar" href="/eht/statistik">Öppna hela elevhälsans statistik</a></p>
+{% endif %}
+</section>
+{% endif %}
+
 {% if sd %}
 <section class="kort" id="vantar">
 <h2><span class="del-ikon">{{ ikon("penna") }}</span>Nästa steg: underskrift</h2>

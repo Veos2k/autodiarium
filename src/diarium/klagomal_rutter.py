@@ -39,11 +39,14 @@ def registrera_rutter(app):
     def _klagomal_roll(request, *roller):
         return require_role(request, *roller)
 
-    def _klagomal_jour(conn, arende_id):
-        """Klagomålet, eller 404. 409 när ärendet är avslutat: då ändras ingenting i klagomålet (granskningen 2026-11-11)."""
-        from . import klagomal
+    def _klagomal_jour(conn, arende_id, user=None):
+        """Klagomålet, eller 404. 409 när ärendet är avslutat: då ändras ingenting i klagomålet (granskningen 2026-11-11).
+        403 om styrelseledamoten (HUVUDMAN) själv har anmält jäv i klagomålet (P3-EXT-03)."""
+        from . import huvudman_ansvar, klagomal
         if not klagomal.finns(conn, arende_id):
             raise HTTPException(404, "Klagomålet finns inte.")
+        if user and user.get("roll") == "HUVUDMAN" and huvudman_ansvar.har_sjalv_jav(conn, user["id"], "KLAGOMAL", arende_id):
+            raise HTTPException(403, "Du har anmält eget jäv i det här klagomålet och deltar inte i handläggningen.")
         if conn.execute("SELECT status FROM arende WHERE id = ?", (arende_id,)).fetchone()["status"] == "AVSLUTAD":
             raise HTTPException(409, "Ärendet är avslutat. Öppna det igen för att ändra något i klagomålet.")
         return klagomal.hamta(conn, arende_id)
@@ -235,7 +238,7 @@ def registrera_rutter(app):
             raise HTTPException(403, "Uppgifterna om klagomålet för rektorn eller registratorn in.")
         conn = get_db()
         try:
-            _klagomal_jour(conn, arende_id)
+            _klagomal_jour(conn, arende_id, user=user)
             falt = {k: str(form.get(k, "")).strip()[:200] for k in ("vad", "enhet", "arskurs", "kanal", "kontakt")
                     if k in form}
             if "yttrande_senast" in form:
@@ -274,7 +277,7 @@ def registrera_rutter(app):
         aktor = ("ANVANDARE", str(user["id"]))
         conn = get_db()
         try:
-            _klagomal_jour(conn, arende_id)
+            _klagomal_jour(conn, arende_id, user=user)
             try:
                 if steg == "kvittera":
                     klagomal.kvittera(conn, arende_id, aktor=aktor)
@@ -336,7 +339,7 @@ def registrera_rutter(app):
         form = await request.form()
         conn = get_db()
         try:
-            _klagomal_jour(conn, arende_id)
+            _klagomal_jour(conn, arende_id, user=user)
             try:
                 nr = klagomal.fraga_lagg_till(conn, arende_id, str(form.get("text", "")), aktor=("ANVANDARE", str(user["id"])))
             except (ValueError, LookupError) as e:
@@ -353,7 +356,7 @@ def registrera_rutter(app):
         form = await request.form()
         conn = get_db()
         try:
-            _klagomal_jour(conn, arende_id)
+            _klagomal_jour(conn, arende_id, user=user)
             try:
                 klagomal.fraga_svara(conn, arende_id, fraga_id, str(form.get("svar", ""))[:2000],
                                      aktor=("ANVANDARE", str(user["id"])))
@@ -370,7 +373,7 @@ def registrera_rutter(app):
         user = _klagomal_roll(request, *klagomal.STYRELSE)
         conn = get_db()
         try:
-            _klagomal_jour(conn, arende_id)
+            _klagomal_jour(conn, arende_id, user=user)
             try:
                 klagomal.fraga_ta_bort(conn, arende_id, fraga_id, aktor=("ANVANDARE", str(user["id"])))
             except (ValueError, LookupError) as e:
@@ -387,7 +390,7 @@ def registrera_rutter(app):
         form = await request.form()
         conn = get_db()
         try:
-            _klagomal_jour(conn, arende_id)
+            _klagomal_jour(conn, arende_id, user=user)
             try:
                 klagomal.jav_lagg_till(conn, arende_id, str(form.get("namn", "")), str(form.get("skal", "")),
                                        aktor=("ANVANDARE", str(user["id"])))
@@ -403,12 +406,29 @@ def registrera_rutter(app):
         user = _klagomal_roll(request, *klagomal.STYRELSE)
         conn = get_db()
         try:
-            _klagomal_jour(conn, arende_id)
+            _klagomal_jour(conn, arende_id, user=user)
             try:
                 klagomal.jav_ta_bort(conn, arende_id, index, aktor=("ANVANDARE", str(user["id"])))
             except (ValueError, LookupError) as e:
                 raise _klagomal_fel(e, "Posten finns inte.")
             return _klagomal_svar("Klart. Posten är borttagen.", arende_id)
+        finally:
+            conn.close()
+
+    @app.post("/api/klagomal/{arende_id}/sjalv-jav")
+    async def klagomal_sjalv_jav(request: Request, arende_id: int):
+        """Styrelseledamot (HUVUDMAN) anmäler eget jäv i klagomålet och döljer det för sig själv (P3-EXT-03)."""
+        from fastapi.responses import JSONResponse
+        from . import huvudman_ansvar
+        user = _klagomal_roll(request, "HUVUDMAN")
+        conn = get_db()
+        try:
+            huvudman_ansvar.anmal_sjalv_jav(conn, user, "KLAGOMAL", arende_id)
+            return JSONResponse(
+                {"ok": True},
+                headers=kvitto("Klart. Eget jäv är anmält och ärendet är dolt för dig.",
+                               **{"HX-Redirect": f"/klagomal/{arende_id}"}),
+            )
         finally:
             conn.close()
 
@@ -420,7 +440,7 @@ def registrera_rutter(app):
         form = await request.form()
         conn = get_db()
         try:
-            _klagomal_jour(conn, arende_id)
+            _klagomal_jour(conn, arende_id, user=user)
             try:
                 klagomal.handelse(conn, arende_id, str(form.get("datum", "")), str(form.get("text", "")),
                                   aktor=("ANVANDARE", str(user["id"])))
@@ -437,7 +457,7 @@ def registrera_rutter(app):
         user = _klagomal_roll(request, *klagomal.ALLA)
         conn = get_db()
         try:
-            _klagomal_jour(conn, arende_id)
+            _klagomal_jour(conn, arende_id, user=user)
             try:
                 klagomal.handelse_ta_bort(conn, arende_id, handelse_id, aktor=("ANVANDARE", str(user["id"])))
             except (ValueError, LookupError) as e:

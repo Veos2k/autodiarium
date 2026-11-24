@@ -75,6 +75,22 @@
             {% else %}<p class="tom-text">Visas inte. Den är inte granskad, inte allmän, eller har sekretess som inte är prövad.</p>{% endif %}
         </div>
     </div>
+    <section class="granskning-forhand" id="granskning-forhand" aria-labelledby="forhand-rubrik-{{ h.id }}">
+        <h4 id="forhand-rubrik-{{ h.id }}">{% if forhandsvisning and forhandsvisning.maskerad %}Förhandsgranskning av maskerad PDF{% else %}Förhandsgranskning (offentlig version){% endif %}</h4>
+        {% if forhandsvisning %}
+        <p class="ledtext"><small>Visar {{ forhandsvisning.sidor }} av {{ forhandsvisning.sidor_totalt }} {{ "sida" if forhandsvisning.sidor_totalt == 1 else "sidor" }} ur den {{ "maskerade" if forhandsvisning.maskerad else "offentliga" }} versionen för kontroll av punkt 6 (maskningen). Varje visning loggas.</small></p>
+        <div class="granskning-sidor">
+        {% for s in range(1, forhandsvisning.sidor + 1) %}
+            <figure class="granskning-sida">
+                <img src="/granskning/sida/{{ forhandsvisning.fil_id }}/{{ s }}.png?seed={{ seed }}" alt="Sida {{ s }} av {{ forhandsvisning.sidor_totalt }} ({{ 'maskerad' if forhandsvisning.maskerad else 'offentlig' }} version)" loading="lazy">
+                <figcaption>Sida {{ s }} av {{ forhandsvisning.sidor_totalt }}</figcaption>
+            </figure>
+        {% endfor %}
+        </div>
+        {% else %}
+        <p class="tom-text">Ingen maskerad eller offentlig PDF-version finns att förhandsgranska för den här handlingen.</p>
+        {% endif %}
+    </section>
     <form method="post" action="/granskning/spara" hx-post="/granskning/spara" hx-disabled-elt="find button" class="granskning-checklista">
         <input type="hidden" name="handling_id" value="{{ h.id }}">
         <input type="hidden" name="seed" value="{{ seed }}">

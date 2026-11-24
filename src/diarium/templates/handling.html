@@ -214,6 +214,15 @@ klicka <strong>Godkänn utan process</strong>. Det sparas i loggen.</p>
 <section class="kort handling-mer" aria-labelledby="koppling-rubrik">
 <h2 id="koppling-rubrik"><span class="del-ikon">{{ ikon("mapp") }}</span>Ärende och åtgärder</h2>
 <p id="arende"><strong>Ärende:</strong> {% if arende %}<a href="/arenden/{{ arende.id }}">{{ arende.arende_nr }} – {{ arende.rubrik }}</a>{% elif begaranden %}Se nedan (begäran){% else %}Handlingen hör inte till något ärende.{% endif %}</p>
+{% if arende_forslag and not arende %}
+<div class="notis info" id="arende-forslag" role="status">
+    <p><strong>Föreslaget ärende:</strong> <a href="/arenden/{{ arende_forslag.arende_id }}">{{ arende_forslag.arende_nr }} – {{ arende_forslag.rubrik }}</a>{% if arende_forslag.motivering %} ({{ arende_forslag.motivering }}){% endif %}.</p>
+    <form hx-post="/api/handlingar/{{ handling.id }}/arende" hx-disabled-elt="find button" class="inline">
+        <input type="hidden" name="arende_nr" value="{{ arende_forslag.arende_nr }}">
+        <button type="submit" class="sekundar liten">Koppla till ärende {{ arende_forslag.arende_nr }}</button>
+    </form>
+</div>
+{% endif %}
 {% if begaranden %}<div id="begaran"><strong>Ärende av typen Begäran:</strong>
 <ul class="lista">{% for b in begaranden %}<li>{% if user.roll == "REVISOR" %}Ärende {{ b.arende_nr or b.id }}{% else %}<a href="/begaran/{{ b.id }}">Ärende {{ b.arende_nr or b.id }}</a>{% endif %}: {% if b.ar_kalla %}den här handlingen är själva begäran{% else %}handlingen är med bland de begärda{% endif %}. <small>{{ begaran_status.get(b.status, b.status) }}</small></li>{% endfor %}</ul></div>{% endif %}
 {% if handling.begransad_at %}<p class="notis varning" id="begransad" role="note"><strong>Behandlingen är begränsad (artikel 18 dataskyddsförordningen) sedan {{ handling.begransad_at | dag }}.</strong> Skäl: {{ handling.begransad_skal | trim | trim('.') }}. Handlingen bevaras och kan begäras ut, och varje utlämnande prövas. Den gallras inte, och AI-stödet använder den inte, förrän begränsningen upphör.</p>{% endif %}
