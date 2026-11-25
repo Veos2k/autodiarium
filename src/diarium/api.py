@@ -3298,6 +3298,9 @@ async def konto_loggut_overallt(request: Request):
     finally:
         conn.close()
     
+    from . import chatt as _chatt
+    _chatt.pagaende_rensa_inlogg(anvandare_id=user["id"])
+
     resp = Response(status_code=200)
     resp.headers["HX-Redirect"] = "/inlogg"
     resp.delete_cookie("token")
@@ -5217,10 +5220,14 @@ async def halsa():
 
 @app.get("/api/chat/steg")
 async def chat_steg(request: Request):
-    """Vad AI-stödet gör just nu med personens fråga (sidan frågar medan den väntar). Tom text när inget pågår."""
+    """Vad AI-stödet gör just nu med personens fråga (sidan frågar medan den väntar). Tom text när inget pågår.
+    Med ?svar=1 returneras även pågående eller färdigt svar så att chatten kan återupptas efter sidbyte."""
     user = require_role(request, "ADMIN", "BESLUTSFATTARE", "REVISOR", "EHT")
-    from .chatt import steg_las
-    return JSONResponse({"text": steg_las(str(request.query_params.get("id", "")), user["id"])},
+    from . import chatt as _chatt
+    sid = str(request.query_params.get("id", ""))
+    if request.query_params.get("svar") == "1":
+        return JSONResponse(_chatt.pagaende_las(sid, user), headers={"Cache-Control": "no-store"})
+    return JSONResponse({"text": _chatt.steg_las(sid, user["id"])},
                         headers={"Cache-Control": "no-store"})
 
 
@@ -5243,20 +5250,27 @@ async def chat_post(request: Request):
         except Exception:
             historik = []
 
-    from . import chatt as _chatt
-    if "text/event-stream" in request.headers.get("accept", "") and _chatt.strom_pa():
-        return _chatt_strom(user, fraga, historik, form.get("sida"))
-    conn = get_db()
-    # Sidan frågar /api/chat/steg?id=<steg> medan den väntar (analysen 2026-11-02, 3.1).
+    # Sidan frågar /api/chat/steg?id=<steg> medan den väntar (och ?svar=1 efter sidbyte).
     steg = str(form.get("steg", ""))
     steg = steg if re.fullmatch(r"[A-Za-z0-9-]{8,64}", steg) else None
+
+    from . import chatt as _chatt
+    if "text/event-stream" in request.headers.get("accept", "") and _chatt.strom_pa():
+        return _chatt_strom(user, fraga, historik, form.get("sida"), steg=steg)
+    conn = get_db()
+    if steg:
+        _chatt.pagaende_starta(steg, user)
     steg_token = _chatt.STEG_ID.set((steg, user["id"]) if steg else None)
     try:
         try:
             svar_text, verktygsanrop, effekt = await _chatt.svara(conn, user, fraga, historik, sida=form.get("sida"))
         except httpx.TimeoutException:
+            if steg:
+                _chatt.pagaende_fel(steg, TIMEOUT_TEXT)
             raise HTTPException(504, TIMEOUT_TEXT)
         except httpx.HTTPError:
+            if steg:
+                _chatt.pagaende_fel(steg, NERE_TEXT)
             raise HTTPException(503, NERE_TEXT)
         finally:
             _chatt.STEG_ID.reset(steg_token)
@@ -5264,7 +5278,10 @@ async def chat_post(request: Request):
                 _chatt.steg_klar(steg)
 
         _chatt_logg(conn, user, verktygsanrop, effekt)
-        return Response(_chatt_html(svar_text, effekt), media_type="text/html")
+        html = _chatt_html(svar_text, effekt)
+        if steg:
+            _chatt.pagaende_klar(steg, html)
+        return Response(html, media_type="text/html")
     finally:
         conn.close()
 
@@ -5308,16 +5325,30 @@ TIMEOUT_TEXT = "AI-handläggaren tog för lång tid på sig. Försök med en kor
 NERE_TEXT = "AI-handläggaren svarar inte just nu. Försök igen senare eller läs i hjälpen."
 
 
-def _chatt_strom(user, fraga, historik, sida):
+def _chatt_strom(user, fraga, historik, sida, steg=None):
     """Svaret i bitar medan modellen skriver (text/event-stream). Bara svarstexten strömmas, aldrig tankarna
     (chatt._anropa_llm_strom). Händelser: steg (vad AI-stödet gör), text (en bit av svaret), nollstall (börja om),
     klar (svaret som säker HTML, som byter ut texten) och fel (status och text). En kommentar var 15:e sekund håller
-    förbindelsen öppen. Stänger personen sidan, avbryts frågan, och modellen slutar (plan 2026-11-14_chatt_strom)."""
+    förbindelsen öppen. När ett steg-id finns får frågan gå klart i minnet även om användaren klickar vidare till en
+    annan sida, så svaret dyker upp i chatten där (beslut 2026-11-25)."""
     import asyncio
     from . import chatt as _chatt
     ko = asyncio.Queue()
+    if steg:
+        _chatt.pagaende_starta(steg, user)
 
     def skicka(typ, data):
+        if steg:
+            if typ == "steg":
+                _chatt.pagaende_steg(steg, data)
+            elif typ == "text":
+                _chatt.pagaende_text(steg, data)
+            elif typ == "nollstall":
+                _chatt.pagaende_nollstall(steg)
+            elif typ == "klar" and isinstance(data, dict):
+                _chatt.pagaende_klar(steg, data.get("html"))
+            elif typ == "fel" and isinstance(data, dict):
+                _chatt.pagaende_fel(steg, data.get("detail"))
         ko.put_nowait((typ, data))
 
     async def kor():
@@ -5351,7 +5382,7 @@ def _chatt_strom(user, fraga, historik, sida):
                     return
                 yield f"event: {typ}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
         finally:
-            if not uppgift.done():
+            if not steg and not uppgift.done():
                 uppgift.cancel()
 
     return StreamingResponse(handelser(), media_type="text/event-stream",

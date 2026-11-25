@@ -3238,7 +3238,9 @@ def register_ui_routes(app):
         try:
             avsluta(conn, request.cookies.get("token"))
             if user:
+                from . import chatt as _chatt
                 from .db import logg
+                _chatt.pagaende_rensa_inlogg(user.get("inlogg"), anvandare_id=user["id"])
                 with conn:
                     logg(conn, "ANVANDARE", "UTLOGG", tabell="anvandare", rad_id=user["id"], kanal="webb",
                          aktor_id=str(user["id"]))

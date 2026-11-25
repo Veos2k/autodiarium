@@ -342,6 +342,105 @@ def steg_klar(sid):
     _STEG.pop(sid, None)
 
 
+# Pågående och nyligen avslutade chattsvar i arbetsminnet (sparas aldrig i databasen eller på disk).
+# Gör att användaren kan klicka vidare till en annan sida medan AI:n tänker eller skriver, och ändå få sitt svar i
+# chatten på nästa sida. Rensas direkt vid utloggning samt automatiskt efter 5 minuter (beslut 2026-11-25).
+_PAGAENDE = {}  # sid -> dict(anvandare_id, inlogg, status, steg, text, html, detail, tid)
+
+
+def _rensa_gamla_pagaende(nu):
+    for k in [k for k, v in _PAGAENDE.items()
+              if (v["status"] == "pagar" and nu - v["tid"] > 1800)
+              or (v["status"] != "pagar" and nu - v["tid"] > 300)]:
+        _PAGAENDE.pop(k, None)
+
+
+def pagaende_starta(sid, user):
+    """Registrera en pågående chattfråga i minnet för den här inloggningen."""
+    if not sid or not user:
+        return
+    nu = time.monotonic()
+    _rensa_gamla_pagaende(nu)
+    _PAGAENDE[sid] = {
+        "anvandare_id": user["id"],
+        "inlogg": user.get("inlogg") or "",
+        "status": "pagar",
+        "steg": "",
+        "text": "",
+        "html": None,
+        "detail": None,
+        "tid": nu,
+    }
+
+
+def pagaende_steg(sid, text):
+    v = _PAGAENDE.get(sid)
+    if v and v["status"] == "pagar":
+        v["steg"] = text or ""
+        v["tid"] = time.monotonic()
+
+
+def pagaende_text(sid, bit):
+    v = _PAGAENDE.get(sid)
+    if v and v["status"] == "pagar" and bit:
+        v["text"] += bit
+        v["tid"] = time.monotonic()
+
+
+def pagaende_nollstall(sid):
+    v = _PAGAENDE.get(sid)
+    if v and v["status"] == "pagar":
+        v["text"] = ""
+        v["tid"] = time.monotonic()
+
+
+def pagaende_klar(sid, html):
+    v = _PAGAENDE.get(sid)
+    if v:
+        v["status"] = "klar"
+        v["html"] = html
+        v["tid"] = time.monotonic()
+
+
+def pagaende_fel(sid, detail):
+    v = _PAGAENDE.get(sid)
+    if v:
+        v["status"] = "fel"
+        v["detail"] = detail or "Något gick fel. Försök igen."
+        v["tid"] = time.monotonic()
+
+
+def pagaende_las(sid, user):
+    """Hämta status/svar för en pågående fråga, enbart för samma användare och inloggning."""
+    nu = time.monotonic()
+    _rensa_gamla_pagaende(nu)
+    v = _PAGAENDE.get(sid)
+    if not v or not user or v["anvandare_id"] != user["id"]:
+        return {"status": "saknas"}
+    if v["inlogg"] and v["inlogg"] != (user.get("inlogg") or ""):
+        return {"status": "saknas"}
+    return {
+        "status": v["status"],
+        "steg": v["steg"],
+        "text": v["text"],
+        "html": v["html"],
+        "detail": v["detail"],
+    }
+
+
+def pagaende_rensa_inlogg(inlogg=None, anvandare_id=None):
+    """Rensa pågående/sparade svar i minnet vid utloggning."""
+    for k in list(_PAGAENDE):
+        v = _PAGAENDE.get(k)
+        if not v:
+            continue
+        if (inlogg and v["inlogg"] == inlogg) or (anvandare_id is not None and v["anvandare_id"] == anvandare_id and not inlogg):
+            _PAGAENDE.pop(k, None)
+    if anvandare_id is not None:
+        for k in [k for k, v in _STEG.items() if v[0] == anvandare_id]:
+            _STEG.pop(k, None)
+
+
 def _steg_text(messages, tools):
     """Vad AI-stödet gör nu, ur samtalet så här långt: vilka verktyg det redan har använt."""
     if not tools:
