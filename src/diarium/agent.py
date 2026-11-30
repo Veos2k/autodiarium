@@ -882,13 +882,16 @@ namn: en begäran får vara anonym. Gissa aldrig ett namn ur e-postadressen."""
                 for extra in ((adr.group(0) if adr else ""), sokande):
                     if extra and extra.lower() not in {s.lower() for s in sokord}:
                         sokord.append(extra)
-            klar = {"begaran_id": bid, "sokord": sokord, "ai_sokplatser": "diariets uppgifter och i dokumentens text",
+            sokplatser = ("diariets uppgifter, dokumentens text och ärendenas deltagare"
+                          if typ == "BEGARAN_GDPR" else "diariets uppgifter och i dokumentens text")
+            klar = {"begaran_id": bid, "sokord": sokord, "ai_sokplatser": sokplatser,
                     **({"onskad_form": form} if form else {}), **({"sokande": sokande} if sokande else {})}
             
             # b. Sök med varje sökord
             for term in sokord:
                 try:
-                    traffar = await call_tool("sok", {"fraga": term})
+                    sok_args = {"fraga": term, **({"filter": {"med_deltagare": True}} if typ == "BEGARAN_GDPR" else {})}
+                    traffar = await call_tool("sok", sok_args)
                     if isinstance(traffar, dict):
                         traffar = [traffar]  # En enda träff kommer som ett block.
                     if isinstance(traffar, list):
@@ -1591,6 +1594,32 @@ async def process_inkorg_once(token, llm_func=None):
                 await tjanst_forslag_once(mcp_call_tool(session), ask_llm)
                 await begaran_granska_once(mcp_call_tool(session), ask_llm, sekretess_text)
             # Annars (test) görs begäran- och ärendesteget utanpå.
+
+
+async def elevarende_rubrik_forslag(text, typ="KRANKNING", deltagare=None, llm=None):
+    """P1.5 (docs/plan/2026-10-21_elevarende.md): AI föreslår en neutral ärenderubrik utan personnamn utifrån
+    content/uppdrag/elevarende.md. Läcker modellen ändå ett deltagarnamn rensas det bort deterministiskt."""
+    from .katalog import ladda_uppdrag
+    from .service import ARENDE_TYPER
+    uppdrag = ladda_uppdrag().get("elevarende", "")
+    system = f"{uppdrag}\n\n{DATA_REGEL}\nSkriv en kort, neutral rubrik (högst 80 tecken) helt utan personnamn."
+    schema = {
+        "type": "object",
+        "properties": {"rubrik": {"type": "string", "maxLength": 80}},
+        "required": ["rubrik"],
+    }
+    prompt = f"Ärendetyp: {ARENDE_TYPER.get(typ, typ)}\nUnderlag:\n{str(text or '')[:3000]}"
+    llm = llm or ask_llm
+    svar = await llm(prompt, system, schema)
+    rubrik = " ".join(str((svar or {}).get("rubrik") or "").split())[:80]
+    for namn in deltagare or ():
+        for bit in [str(namn).strip()] + [x for x in re.split(r"[\s,-]+", str(namn).strip()) if len(x) >= 3]:
+            if bit:
+                rubrik = re.sub(rf"(?<![\wåäöÅÄÖ]){re.escape(bit)}(?![\wåäöÅÄÖ])", "", rubrik, flags=re.I)
+    rubrik = re.sub(r"\s*[-–—:,]\s*$", "", " ".join(rubrik.split())).strip()
+    if len(rubrik) < 5:
+        rubrik = ARENDE_TYPER.get(typ, "Elevärende")
+    return rubrik[:80]
 
 
 async def eht_natt_steg(nu=None, llm=None, synk=None):

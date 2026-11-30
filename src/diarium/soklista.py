@@ -265,6 +265,8 @@ def _fts(t):
 # Sök i sammansatta ord (S5d, docs/plan/2026-11-13_sex_beslut.md). sok_lista räknar ut ett utökat FTS-uttryck per
 # term ur orden i sökindexet (fts_handling_ord) och lägger dem här, så att _term_sql kan använda dem.
 _UTOKAD = contextvars.ContextVar("fts_utokad", default={})
+# P1.1 (GDPR art. 15): sökning i arende_deltagare slås bara på vid registerutdrag och aldrig när innehåll/elevärenden skyddas.
+_MED_DELTAGARE = contextvars.ContextVar("sok_med_deltagare", default=False)
 MIN_INFIX = 4  # kortare ord utökas inte: "tor" skulle hitta "kontor", "motor" …
 MAX_ORD = 60
 BOJNING = ("", "n", "en", "et", "t", "r", "ar", "er", "or", "na", "s", "ns", "ens", "arna", "erna", "orna")
@@ -341,6 +343,12 @@ def _term_sql(t):
         "WHERE ht.handling_id = h.id AND ulower(tg.namn) LIKE ? ESCAPE '\\')",
         _skyddat("EXISTS (SELECT 1 FROM fil f WHERE f.handling_id = h.id AND ulower(COALESCE(f.ursprungsnamn, '')) LIKE ? ESCAPE '\\')"),
     ]
+    if _MED_DELTAGARE.get() and not UTAN_ELEVARENDEN.get() and not SKYDDA_INNEHALL.get():
+        delar.append(
+            "EXISTS (SELECT 1 FROM arende_deltagare ad WHERE (ad.arende_id = h.arende_id "
+            "OR ad.arende_id IN (SELECT hl.arende_id FROM handling_lank hl WHERE hl.handling_id = h.id)) "
+            "AND ad.namn IS NOT NULL AND ulower(ad.namn) LIKE ? ESCAPE '\\')"
+        )
     param = [p] * len(delar)
     # Billiga villkor först: SQLite slutar pröva när ett villkor i OR-listan är sant.
     fts = _UTOKAD.get().get(t) or _fts(t)
@@ -380,10 +388,12 @@ def sok_lista(conn, params, sida=1, per_sida=PER_SIDA, inom=None):
         # Sammansatta ord (S5d): utöka varje term ur sökindexets ord. Gäller bara den här sökningen.
         utokat = {t: u for t, _ in tolka(q) if (u := utoka(conn, t))}
         token = _UTOKAD.set(utokat)
+        del_token = _MED_DELTAGARE.set(bool(params.get("med_deltagare")))
         try:
             sql, p = _trad_sql(trad)
         finally:
             _UTOKAD.reset(token)
+            _MED_DELTAGARE.reset(del_token)
         if sql:
             villkor.append(sql)
             param += p

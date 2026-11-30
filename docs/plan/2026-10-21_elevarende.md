@@ -85,13 +85,13 @@ och en människa har gjort detta på demon utan SQL:
 
 | Del | Innehåll | Storlek |
 |---|---|---|
-| P1.1 | GDPR-registerutdrag (art. 15) hittar personen i `arende_deltagare`, och ärendena tas med i svaret. | M |
-| P1.2 | Gallring raderar deltagarnas namn när ärendet gallras. En felregistrerad deltagare kan rättas eller tas bort (loggas). | M |
+| P1.1 | **Klar 2026-11-30.** GDPR-registerutdrag (art. 15) hittar personen i `arende_deltagare` (`service.gdpr_deltagare_traffar`, `soklista._MED_DELTAGARE`, `agent.begaran_forslag_once`, `#gdpr-deltagare` på `/begaran/{id}`). Test: `tests/test_elevarende_p1.py`. | M |
+| P1.2 | **Klar 2026-11-30.** Gallring raderar deltagarnas namn när ärendets alla handlingar gallrats (`service.gallra`); felregistrerad deltagare kan rättas eller tas bort utan namn i revisionsloggen (`POST /api/arenden/{id}/deltagare/{did}/andra`, `/ta-bort`). Test: `tests/test_elevarende_p1.py`. | M |
 | P1.3 | **Klar 2026-10-21.** Fasta uppgifter (UPPGIFTSMALLAR i service.py) för KRANKNING, KLAGOMAL och FRANVARO läggs på den som skapar ärendet. Inget fält för personal: "Informera rektorn" gäller också då. Se docs/plan/2026-10-21_granskning.md, Beslut. | M |
-| P1.4 | Tidsvakt (fast regel): ett KRANKNING-ärende utan ansvarig efter 1 arbetsdag syns som försenat för alla som får besluta. | S |
-| P1.5 | AI-uppdrag `content/uppdrag/elevarende.md` med en riktig krok i `agent.py`. AI föreslår rubrik utan namn. | M |
-| P1.6 | Namnvakt: när rubrik eller beskrivning sparas varnar sidan om texten innehåller en deltagares namn. | S |
-| P1.7 | E-arkivpaket och CSV-export: test att inga deltagarnamn följer med utom där arkivet ska ha dem (beslut F3). | S |
+| P1.4 | **Klar 2026-11-30.** Tidsvakt (fast regel): ett KRANKNING-ärende utan ansvarig efter 1 arbetsdag syns som försenat för alla som får besluta (`guide.att_gora`). Test: `tests/test_elevarende_p1.py`. | S |
+| P1.5 | **Klar 2026-11-30.** AI-uppdrag `content/uppdrag/elevarende.md` med krok i `agent.py` (`elevarende_rubrik_forslag`) och `eht_ai.py` (`system_prompt`). AI föreslår neutral rubrik utan namn. Test: `tests/test_elevarende_p1.py`. | M |
+| P1.6 | **Klar 2026-11-30.** Namnvakt (`service.namnvakt`): när rubrik eller beskrivning sparas varnar kvittot och sidan (`#namnvakt-varning`, aldrig synlig för revisor) om texten innehåller en deltagares namn. Test: `tests/test_elevarende_p1.py`. | S |
+| P1.7 | **Klar 2026-11-30.** E-arkivpaket (E-ARK SIP) och CSV-export testas så att inga deltagarnamn läcker (beslut F3: deltagare i E-ARK är P2). Test: `tests/test_elevarende_p1.py`. | S |
 
 ### P2 – senare
 Flera ärenden per handling, statistik per typ, deltagare i E-ARK-paketet, portal för vårdnadshavare.

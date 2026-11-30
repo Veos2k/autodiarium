@@ -62,7 +62,7 @@ docs/plan/2026-11-12_huvudmannen_anonymt.md (H1–H9) gäller oförändrade.
 | HA5 | Texten "kontakta rektorn" bort; handboken | huvudman.html, huvudman_anmalan.html, huvudman_person.html, handbok/huvudman.md | tests/test_huvudman_ansvar.py | Byggt 2026-11-15 |
 | HA6 | Klagomål: styrelsens beslut och beskedet blir handlingar; styrelsen bekräftar att en brist är åtgärdad; notiser till styrelsen | klagomal.py, `steg=atgard_bedomd` | tests/test_huvudman_ansvar.py | Byggt 2026-11-15: beslutet blir en handling vid beskedet; nytt steg Bedöma att bristen är åtgärdad (styrelsen) före avslutet; notis och mejl med länk vid nytt klagomål, inkommet yttrande och återrapporterad åtgärd. Ett separat dokument Besked till klaganden görs inte: beskedet är beslutet som skickas; skickas ett eget brev läggs det in som fil |
 | HA7 | Personuppgiftsincident: styrelsen får notis och mejl med länk, ser 72-timmarsgränsen och IMY-steget (inte rubriken) | `/huvudman#incidenter`, Att göra | tests/test_huvudman_ansvar.py | Byggt 2026-11-15 (bara läsa: styrelsen begär inget i en incident än) |
-| HA8 | Frånvaro: underrätta hemkommunen (7 kap. 22 §) | | | Inte byggt |
+| HA8 | Frånvaro: underrätta hemkommunen (7 kap. 22 §) | `UNDERRATTA_HEMKOMMUN` i `UPPGIFTSMALLAR["FRANVARO"]` och `eht_mallar.MALLAR`, statusrad `#hemkommun-status` på `/huvudman/{rid}` (utan namn/kommun) | tests/test_ha8_hemkommun.py | Byggt 2026-11-30 (skolpliktiga elever; hoppas över för förskola; rektorns steg, ej blockerande) |
 | HA9 | Statistik utan klasser, och årlig uppföljning och analys (4 kap. 3–6 §§) | | | Inte byggt |
 | HA10 | Styrelsen fastställer styrdokument i appen | | | Inte byggt (kräver beslut: ersätter ett loggat klick underskriften?) |
 

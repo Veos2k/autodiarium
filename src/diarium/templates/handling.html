@@ -80,6 +80,7 @@
 <table class="fakta redigera">
     <tr class="fakta-span-2 fakta-beskrivning"><th scope="row"><label for="f-beskrivning">Beskrivning</label> {% call hjalp("tips-beskrivning") %}Högst 80 tecken. Inga namn, personnummer eller känsliga uppgifter. Beskrivningen visas alltid i diariet.{% endcall %}</th>
         <td><input type="text" id="f-beskrivning" name="beskrivning" data-handling="{{ handling.id }}" value="{{ handling.beskrivning or '' }}" maxlength="80" required aria-describedby="tips-beskrivning">
+            {% if namnvakt_varning %}<p class="notis varning" id="namnvakt-varning" role="alert"><strong>Varning:</strong> Beskrivningen verkar innehålla ett deltagarnamn ur ärendet. Byt ut namnet så att det inte syns i diariet.</p>{% endif %}
             {% if "beskrivning" in handling.dolda %}<p class="notis varning" id="dold-beskrivning" role="note"><strong>Beskrivningen är dold i diariet sedan tidigare.</strong> Skriv om den så att den inte innehåller namn eller känsliga uppgifter. När du sparar en ny beskrivning visas den i diariet. Sparar du utan att ändra den förblir den dold.</p>{% endif %}</td></tr>
     {# En upprättad handling har ingen avsändare: här står vem på skolan som skrev den (användaren 2026-10-10). #}
     <tr class="bara-upprattad"{% if handling.riktning_kod != "UPPRATTAD" %} hidden{% endif %}><th scope="row"><label for="f-upprattad-av">Upprättad av</label> {% call hjalp("tips-upprattad-av") %}Vem på skolan som skrev handlingen, till exempel den som skrev en tjänsteanteckning. Namn eller roll.{% endcall %}</th>

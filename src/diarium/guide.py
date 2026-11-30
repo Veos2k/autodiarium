@@ -200,10 +200,10 @@ def att_gora(conn, user, now=None):
     # Elevärendemodulen (R6 i plan: docs/plan/2026-10-21_elevarende.md): det tilldelade ärendet och uppgifterna hör hit.
     # Ett ärende utan tilldelning syns för alla som får besluta, ett tilldelat bara för den tilldelade (eller ersättaren).
     # Begärandens ärenden har egna punkter ovan och tas inte med här (de blev dubbletter, granskning 2026-10-21).
-    from .service import ELEVARENDE_TYPER, BEGARAN_TYPER
+    from .service import ELEVARENDE_TYPER, BEGARAN_TYPER, arbetsdagar_fram
     # En enstaka kränkning som anmälaren hanterar själv (eht_vanlig, användaren 2026-11-01) väntar inte på någon.
     ph_mina = ",".join("?" * len(mina_ids))
-    for a in conn.execute("SELECT id, arende_nr, rubrik, typ, tilldelad_id, tidsmal_at FROM arende "
+    for a in conn.execute("SELECT id, arende_nr, rubrik, typ, tilldelad_id, tidsmal_at, oppnad_at FROM arende "
                           "WHERE status = 'OPPEN' AND typ NOT IN (%s) AND NOT (tilldelad_id IS NULL AND "
                           "COALESCE(json_extract(anmalan_data, '$.spar'), '') = 'ANMALAREN') ORDER BY tidsmal_at"
                           % ",".join("?" * len(BEGARAN_TYPER)), tuple(BEGARAN_TYPER)):
@@ -222,7 +222,16 @@ def att_gora(conn, user, now=None):
                 f"SELECT 1 FROM arende_uppgift WHERE arende_id = ? AND ansvarig IN ({ph_mina}) AND klar_at IS NULL",
                 (a["id"], *mina_ids)).fetchone():
             continue  # uppgiften nedan är raden för klagomålet: en rad, inte tre (granskningen 2026-11-18, F3)
-        tid, prio, niva = _tid(a, now)
+        tid_mal = a
+        # P1.4 (docs/plan/2026-10-21_elevarende.md): ett KRANKNING-ärende utan ansvarig efter 1 arbetsdag syns som försenat.
+        if a["typ"] == "KRANKNING" and a["tilldelad_id"] is None and a["oppnad_at"]:
+            try:
+                vakt = arbetsdagar_fram(datetime.fromisoformat(a["oppnad_at"]), 1).strftime("%Y-%m-%d")
+                if not a["tidsmal_at"] or vakt < str(a["tidsmal_at"])[:10]:
+                    tid_mal = {"tidsmal_at": vakt}
+            except (TypeError, ValueError):
+                pass
+        tid, prio, niva = _tid(tid_mal, now)
         fas_nr = arende_fas(conn, a["id"])
         via = _via(a["tilldelad_id"])
         vad = f"Ärende {a['arende_nr']}: {a['rubrik']}"
@@ -635,6 +644,8 @@ KLART_API = [
     ("POST", r"/api/rattelser/\d+/avsla", "Klart. Rättelseförslaget är avslaget."),
     ("POST", r"/api/handlingar/\d+", "Ändringarna är sparade."),
     ("POST", r"/api/arenden", "Klart. Ärendet är skapat."),
+    ("POST", r"/api/arenden/\d+/deltagare/\d+/andra", "Klart. Deltagaren är ändrad."),
+    ("POST", r"/api/arenden/\d+/deltagare/\d+/ta-bort", "Klart. Deltagaren är borttagen ur ärendet."),
     ("POST", r"/api/arenden/\d+/deltagare", "Klart. Deltagaren är tillagd i ärendet."),
     ("POST", r"/api/arenden/\d+/uppgift/\d+/klar", "Klart. Uppgiften är markerad som gjord."),
     ("POST", r"/api/arenden/\d+/uppgift", "Klart. Uppgiften är tillagd i ärendet."),

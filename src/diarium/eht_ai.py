@@ -27,6 +27,13 @@ SYSTEM = ("Du hjälper elevhälsoteamet på en svensk skola att dokumentera ett 
           "Svara bara med JSON enligt schemat.")
 
 
+def system_prompt():
+    """Systemprompt med uppdragsreglerna i content/uppdrag/elevarende.md (P1.5)."""
+    from .katalog import ladda_uppdrag
+    handbok = ladda_uppdrag().get("elevarende", "").strip()
+    return f"{SYSTEM}\n\n{handbok}" if handbok else SYSTEM
+
+
 def _schema(mall, falt=None):
     """JSON-schemat för de fält som AI-stödet får fylla i (eht_mallar.AI_FALT, eller `falt`)."""
     props = {}
@@ -308,7 +315,7 @@ async def fyll_uppgift(uppgift_id, llm=None, conn=None, ifyllt=None, steg=None):
             from .agent import ask_llm
             llm = lambda p, s, sc: ask_llm(p, s, sc, tank=False)  # noqa: E731
         try:
-            svar = await asyncio.wait_for(llm(prompt, SYSTEM, _schema(mall, ai)), VANTA)
+            svar = await asyncio.wait_for(llm(prompt, system_prompt(), _schema(mall, ai)), VANTA)
         except Exception as e:  # noqa: BLE001 – AI-stödet är ett stöd: utan svar fyller människan i
             print(f"eht_ai: inget förslag för uppgift {uppgift_id}: {type(e).__name__}: {e}", file=sys.stderr)
             return False

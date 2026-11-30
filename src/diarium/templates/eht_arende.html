@@ -18,6 +18,7 @@
 {% if skydd_har(user, arende_id=arende.id) %}{% from "_skydd.html" import skydd_notis %}{{ skydd_notis("eht") }}{% endif %}
 
 <h2>{{ arende.rubrik }}</h2>
+{% if namnvakt_varning %}<p class="notis varning" id="namnvakt-varning" role="alert"><strong>Varning:</strong> Ärendets rubrik verkar innehålla ett deltagarnamn. Byt ut namnet så att det inte syns i diariet.</p>{% endif %}
 {% if oppet %}{{ lage_ruta(false, text=(oppna ~ " av " ~ (uppgifter | length) ~ (" uppgift är kvar." if oppna == 1 else " uppgifter är kvar.")) if oppna else ("Alla uppgifter är gjorda. Skriv resultatet och avsluta ärendet längst ned." if uppgifter else ("Inga uppgifter än." if arende.tilldelad_id else "Ingen har tagit ärendet än."))) }}
 {% else %}{{ lage_ruta(true, (arende.avslutad_at | datum).split(" ")[0]) }}{% endif %}
 <dl class="uppgifter fakta-rad" id="a-fakta">
@@ -240,10 +241,10 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
 <h2 id="deltagare-rubrik"><span class="del-ikon">{{ ikon("personer") }}</span>Deltagare{% call hjalp(etikett="Om deltagarna") %}De som hör till ärendet. Namnen står bara här, aldrig i rubriken eller i anteckningarnas rubriker.{% endcall %}</h2>
 {% if deltagare %}
 <div class="tabellram"><table class="traffar" id="eht-deltagare">
-    <thead><tr><th scope="col">Namn</th><th scope="col">Roll</th><th scope="col">Enhet eller klass</th><th scope="col">Tillagd</th></tr></thead>
+    <thead><tr><th scope="col">Namn</th><th scope="col">Roll</th><th scope="col">Enhet eller klass</th><th scope="col">Tillagd</th>{% if oppet %}<th scope="col">Åtgärd</th>{% endif %}</tr></thead>
     <tbody>
     {% for d in deltagare %}
-    <tr><td class="beskrcell">{% if d.person_id %}<a href="/eht/personer/{{ d.person_id }}">{{ d.namn }}</a>{% else %}{{ d.namn }}{% endif %}{% if d.skydd %} <span class="skydd-markor" title="Skyddade personuppgifter">{{ ikon("skold") }}<span class="dold">Skyddade personuppgifter</span></span>{% endif %}</td>
+    <tr><td class="beskrcell">{% if d.person_id and d.namn %}<a href="/eht/personer/{{ d.person_id }}">{{ d.namn }}</a>{% else %}{{ d.namn or "[gallrad]" }}{% endif %}{% if d.skydd %} <span class="skydd-markor" title="Skyddade personuppgifter">{{ ikon("skold") }}<span class="dold">Skyddade personuppgifter</span></span>{% endif %}</td>
         <td class="partcell nowrap" data-etikett="Roll">{{ deltagar_roller.get(d.roll, d.roll) }}
         {# Delen i det som hände (användaren 2026-11-02), och den går att ändra här. #}
         {% if d.roll in ("ELEV", "PERSONAL") %}{% if oppet %}<form hx-post="/api/eht/arenden/{{ arende.id }}/deltagare/{{ d.id }}/del" hx-trigger="change" class="del-andra">
@@ -253,7 +254,20 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
             {% for k, t in (del_val_personal if d.roll == "PERSONAL" else del_val_elev) %}<option value="{{ k }}"{% if (d.del_roll or ("UTSATT" if d.roll == "ELEV" else "")) == k %} selected{% endif %}>{{ t }}</option>{% endfor %}
             </select></form>{% elif d.del_roll != "MED" and (d.del_roll or d.roll == "ELEV") %}<br><span class="del-bricka del-{{ (d.del_roll or "UTSATT") | lower }}">{{ (del_val_elev if d.roll == "ELEV" else del_val_personal) | selectattr(0, "equalto", d.del_roll or "UTSATT") | map(attribute=1) | first }}</span>{% endif %}{% endif %}</td>
         <td class="partcell" data-etikett="Enhet">{{ d.enhet or "–" }}</td>
-        <td class="datumcell nowrap">{{ (d.tillagd_at | datum).split(" ")[0] }}</td></tr>
+        <td class="datumcell nowrap">{{ (d.tillagd_at | datum).split(" ")[0] }}</td>
+        {% if oppet %}<td class="nowrap">{% if d.namn %}
+            <details class="inline-andra"><summary>Ändra</summary>
+            <form hx-post="/api/arenden/{{ arende.id }}/deltagare/{{ d.id }}/andra" hx-disabled-elt="find button[type=submit]">
+                <select name="roll" aria-label="Roll">{% for k, t in deltagar_roller.items() %}<option value="{{ k }}"{% if d.roll == k %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+                <input type="text" name="namn" value="{{ d.namn or '' }}" maxlength="100" aria-label="Namn" required>
+                <input type="text" name="enhet" value="{{ d.enhet or '' }}" maxlength="100" aria-label="Enhet eller klass" placeholder="Enhet eller klass">
+                <button type="submit" class="sekundar">Spara</button>
+            </form></details>
+            <form hx-post="/api/arenden/{{ arende.id }}/deltagare/{{ d.id }}/ta-bort" hx-disabled-elt="find button" class="inline"
+                  hx-confirm="Ta bort deltagaren ur ärendet? Ändringen loggas utan namn.">
+                <button type="submit" class="sekundar">Ta bort</button>
+            </form>{% else %}–{% endif %}
+        </td>{% endif %}</tr>
     {% endfor %}
     </tbody>
 </table></div>

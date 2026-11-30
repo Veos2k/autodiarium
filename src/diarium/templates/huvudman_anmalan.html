@@ -39,6 +39,9 @@
 {% for s in r.steg %}<li>{% if s.klar %}<span class="badge badge-ok">Gjort {{ s.klar }}</span>{% else %}<span class="badge">Inte gjort än</span>{% endif %} {{ s.titel }}</li>{% endfor %}
 </ul>
 {% endif %}
+{% if r.sort == "FRANVARO" %}
+<p class="notis {{ 'klar' if r.hemkommun_klar else 'info' }}" id="hemkommun-status" role="status"><strong>Hemkommunen (skollagen 7 kap. 22 §):</strong> {% if r.hemkommun_klar %}Underrättad {{ r.hemkommun_klar | dag }}.{% else %}Inte underrättad än. Skolan ska snarast lämna uppgift till elevens hemkommun när en frånvaroutredning har inletts.{% endif %}</p>
+{% endif %}
 {% if r.anonymiserat %}<p id="huvudman-anonymt"><a href="/elevarenden/{{ r.arende_id }}">Läs hela ärendet, anonymiserat</a></p>
 {% else %}<p><small>Namn och vad som har hänt står bara i elevärendet, av hänsyn till sekretessen. När ärendet är avslutat och
 anonymiserat kan du läsa hela det under Elevärenden. Behöver du veta mer nu: begär en redovisning av rektorn här nedanför.</small></p>{% endif %}

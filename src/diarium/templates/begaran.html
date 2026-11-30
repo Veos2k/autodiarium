@@ -285,6 +285,31 @@ AI-stödet granskar {{ "handlingen" if b.ogranskade | length == 1 else "handling
 {% else %}
 <p class="tom-lista">Inga handlingar i listan ännu.{% if kan_samla %} Sök fram dem nedan och klicka Lägg till på varje handling som begärs.{% endif %}</p>
 {% endif %}
+{% if kan_samla and gdpr_deltagare %}
+<div class="notis info" id="gdpr-deltagare" role="region" aria-label="Ärenden där personen finns som deltagare">
+    <p><strong>Ärenden där personen finns som deltagare (artikel 15 GDPR):</strong></p>
+    <ul class="lista">
+    {% for g in gdpr_deltagare %}
+        <li><strong>{{ g.arende_nr }}</strong> ({{ g.typ }}, {{ "avslutat" if g.status == "AVSLUTAD" else "öppet" }}) — {% for d in g.deltagare %}{{ d.namn }} ({{ d.roll }}{% if d.enhet %}, {{ d.enhet }}{% endif %}){% if not loop.last %}, {% endif %}{% endfor %}
+        {% if g.handlingar %}
+            <ul>
+            {% for h in g.handlingar %}
+                <li><a href="/handlingar/{{ h.id }}">{{ h.beskrivning or ("Handling " ~ h.id) }}</a>{% if h.id not in valda_id %}
+                    <form hx-post="/api/begaran/{{ b.id }}/handlingar" hx-disabled-elt="find button" class="inline">
+                        <input type="hidden" name="handling_id" value="{{ h.id }}">
+                        <button type="submit" class="sekundar">Lägg till</button>
+                    </form>{% else %} <span class="badge badge-ok">I listan</span>{% endif %}
+                </li>
+            {% endfor %}
+            </ul>
+        {% else %}
+            <br><small>Inga handlingar i ärendet än — ta ändå med uppgiften om ärendet i registerutdraget.</small>
+        {% endif %}
+        </li>
+    {% endfor %}
+    </ul>
+</div>
+{% endif %}
 {% if kan_samla %}
 <details class="sokande sok-fler" id="sok"{% if sok.q or sok_filter_aktiva or not valda %} open{% endif %}>
 <summary>Sök fler handlingar</summary>

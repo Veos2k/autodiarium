@@ -1991,8 +1991,14 @@ def register_ui_routes(app):
             ansvariga = [dict(r) for r in conn.execute(  # R4: aldrig revisorn; E6: elevhälsoteamet bara i elevärenden
                 "SELECT id, namn, roll FROM anvandare WHERE aktiv = 1 AND roll IN ('SYSADMIN', 'ADMIN', 'BESLUTSFATTARE') "
                 "ORDER BY namn")]
+            from .service import namnvakt as _namnvakt
+            namnvakt_varning = bool(
+                user["roll"] in ("ADMIN", "BESLUTSFATTARE")
+                and _namnvakt(conn, id, arende_dict.get("rubrik"))
+            )
             html = render_template("arende.html", {
                 "active": aktiv, "mal": svc_mal_dagar(conn), "oprovade": oprovade,
+                "namnvakt_varning": namnvakt_varning,
                 "deltagare": deltagar_lista(conn, id), "uppgifter": uppgift_lista(conn, id),
                 "bara_rektorn": bara_rektorn,  # rektorns uppgifter har ingen knapp för andra (KR1)
                 "deltagar_roller": DELTAGAR_ROLLER, "elevarende_typer": ELEVARENDE_TYPER, "a_nu": arende_fas(conn, id, arende_dict["status_kod"]),
@@ -2419,9 +2425,11 @@ def register_ui_routes(app):
             from .skolregister import ar_forskola_arende
             e = request.query_params.get("eget", "")
             eget = next((h for h in handelse if e.isdigit() and h["id"] == int(e)), None)
+            from .service import namnvakt as _namnvakt
             html = render_template("eht_arende.html", {
                 "active": "eht", "user": user, "arende": a, "typ_text": ARENDE_TYPER.get(a["typ"], a["typ"]),
                 "ar_forskola": ar_forskola_arende(conn, id),
+                "namnvakt_varning": bool(_namnvakt(conn, id, a.get("rubrik"))),
                 "oppet": a["status"] == "OPPEN", "deltagare": deltagar_lista(conn, id), "uppgifter": uppgifter,
                 "oppna": sum(1 for u in uppgifter if not u["klar_at"]), "handlingar": handlingar,
                 "deltagar_roller": DELTAGAR_ROLLER, "ansvariga": _eht_ansvariga(conn), "namn": namn,
@@ -2689,9 +2697,11 @@ def register_ui_routes(app):
             sok = _sok_params(request)
             sok_filter_aktiva = sum(1 for k in _SOKFILTER if sok.get(k))
             traffar, antal = [], 0
+            ar_gdpr = b.get("arende_typ") == "BEGARAN_GDPR"
             if kan_samla and (sok["q"] or sok_filter_aktiva):
                 from .soklista import sok_lista
-                res = sok_lista(conn, sok, per_sida=30)
+                sok_arg = {**sok, "med_deltagare": True} if ar_gdpr else sok
+                res = sok_lista(conn, sok_arg, per_sida=30)
                 antal = res["antal"]
                 traffar = [r for r in res["rader"] if r["id"] not in valda_id]
                 for r in traffar:
@@ -2700,6 +2710,11 @@ def register_ui_routes(app):
                     begaran_sokord(conn, id, sok["q"])
                     b["sokord"] = json.loads(conn.execute("SELECT sokord FROM begaran WHERE id = ?",
                                                           (id,)).fetchone()[0] or "[]")
+            from .service import gdpr_deltagare_traffar
+            gdpr_deltagare = (
+                gdpr_deltagare_traffar(conn, sok["q"], b.get("sokande"))
+                if (kan_samla and ar_gdpr) else []
+            )
             sok_tagg_grupper = tagg_grupper(conn) if kan_samla else []
             beslut = [dict(x) for x in conn.execute(
                 "SELECT id, typ, beslutat_at, beslutsfattare FROM beslut WHERE arende_id = ? ORDER BY id", (b["arende_id"],))]
@@ -2814,6 +2829,7 @@ def register_ui_routes(app):
         html = render_template("begaran.html", {
             "active": "begaran", "mal": mal, "user": user, "b": b, "kalla": kalla, "adress": adress, "fran": request.query_params.get("fran_sida"),
             "valda": valda, "bakgrund": bakgrund, "arenden": arenden, "kan_samla": kan_samla,
+            "gdpr_deltagare": gdpr_deltagare,
             "sok": sok, "traffar": traffar, "antal": antal, "beslut": beslut,
             "kommentarer": kommentarer, "kan_kommentera": kan_kommentera, "kollegor": kollegor,
             "valda_id": valda_id, "provning": {"OFFENTLIG": "Offentlig", "DELVIS": "Pröva sekretess", "SEKRETESS": "Sekretess"},
@@ -4107,10 +4123,17 @@ def register_ui_routes(app):
                 sekretess_verksamhet_tips = "Fritidshem: använd OSL 23:3 (inte 23:1 eller 23:2)."
             else:
                 sekretess_verksamhet_tips = None
+            from .service import namnvakt as _namnvakt
+            namnvakt_varning = bool(
+                user["roll"] in ("ADMIN", "BESLUTSFATTARE")
+                and handling.get("arende_id")
+                and _namnvakt(conn, handling["arende_id"], handling.get("beskrivning"))
+            )
             html = render_template("handling.html", {
                 "active": aktiv,
                 "user": user,
                 "handling": handling,
+                "namnvakt_varning": namnvakt_varning,
                 "arende_forslag": arende_forslag,
                 "sekretess_verksamhet_tips": sekretess_verksamhet_tips,
                 # Vem som lämnade in filen på /lamna-in och vad hen skrev (L5), bara för registratorn och rektorn.

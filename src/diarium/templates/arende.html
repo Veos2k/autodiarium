@@ -24,6 +24,7 @@
 </p>
 {% endif %}
 <h2>{{ arende.rubrik }}</h2>
+{% if namnvakt_varning %}<p class="notis varning" id="namnvakt-varning" role="alert"><strong>Varning:</strong> Ärendets rubrik verkar innehålla ett deltagarnamn. Byt ut namnet så att det inte syns i diariet.</p>{% endif %}
 {% if arende.avslutad_at %}{{ lage_ruta(true, (arende.avslutad_at | datum).split(" ")[0]) }}{% else %}{{ lage_ruta(false, text="Ärendet är inte avslutat än.") }}{% endif %}
 {# Rutor som på begäransidan (U11, användaren 2026-11-14): etiketten överst och värdet stort under. #}
 {% set oppnat = (arende.oppnad_at | datum).split(" ") %}
@@ -252,13 +253,26 @@
 {% endif %}
 {% if deltagare %}
 <div class="tabellram"><table class="traffar">
-    <thead><tr><th scope="col">Roll</th><th scope="col">Namn</th><th scope="col">Enhet</th><th scope="col">Tillagd</th></tr></thead>
+    <thead><tr><th scope="col">Roll</th><th scope="col">Namn</th><th scope="col">Enhet</th><th scope="col">Tillagd</th>{% if kan_lagga_till %}<th scope="col">Åtgärd</th>{% endif %}</tr></thead>
     <tbody>
     {% for d in deltagare %}
     <tr><td class="nowrap">{{ deltagar_roller.get(d.roll, d.roll) }}</td>
-        <td>{{ d.namn }}</td>
+        <td>{{ d.namn or "[gallrad]" }}</td>
         <td>{{ d.enhet or "–" }}</td>
-        <td class="datumcell">{{ d.tillagd_at | datum }}</td></tr>
+        <td class="datumcell">{{ d.tillagd_at | datum }}</td>
+        {% if kan_lagga_till %}<td>{% if d.namn %}
+            <details class="inline-andra"><summary>Ändra</summary>
+            <form hx-post="/api/arenden/{{ arende.id }}/deltagare/{{ d.id }}/andra" hx-disabled-elt="find button[type=submit]">
+                <select name="roll" aria-label="Roll">{% for k, t in deltagar_roller.items() %}<option value="{{ k }}"{% if d.roll == k %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+                <input type="text" name="namn" value="{{ d.namn or '' }}" maxlength="100" aria-label="Namn" required>
+                <input type="text" name="enhet" value="{{ d.enhet or '' }}" maxlength="100" aria-label="Enhet" placeholder="Enhet eller klass">
+                <button type="submit" class="sekundar">Spara</button>
+            </form></details>
+            <form hx-post="/api/arenden/{{ arende.id }}/deltagare/{{ d.id }}/ta-bort" hx-disabled-elt="find button" class="inline"
+                  hx-confirm="Ta bort deltagaren ur ärendet? Ändringen loggas utan namn.">
+                <button type="submit" class="sekundar">Ta bort</button>
+            </form>{% else %}–{% endif %}
+        </td>{% endif %}</tr>
     {% endfor %}
     </tbody>
 </table></div>

@@ -118,6 +118,9 @@ De här hänvisningarna finns i lagen men är inte med i listan över kända lag
 - `overgang_2029.md: 2 kap. 15 §`
 - `overgang_2029.md: 2 kap. 6 §`
 - `sammanstallning_16d.md: 2 kap. 6 §`
+- `elevarende.md: 7 kap. 19 a §` (skollagen: utredning av upprepad eller längre frånvaro och anmälan till huvudman; kontrollerad mot docs/lagkallor/skollag.txt 2026-11-30)
+- `elevarende.md: 7 kap. 22 §` (skollagen: huvudmannens skyldighet att snarast lämna uppgift till hemkommunen när frånvaroutredning inletts; kontrollerad mot docs/lagkallor/skollag.txt 2026-11-30)
+- `elevarende.md: 3 kap. 7 §` (skollagen: utredning om särskilt stöd; kontrollerad mot docs/lagkallor/skollag.txt 2026-11-30)
 
 ## Lagwikin
 

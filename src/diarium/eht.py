@@ -57,6 +57,11 @@ def forifyll(conn, arende, uppgift):
         if falt:
             ids = [str(d["id"]) for d in inblandade_lista(conn, arende["id"], arende.get("typ"))]
             varden = {**varden, **{f: ids for f in falt}}
+        if uppgift["mall"] == "UNDERRATTA_HEMKOMMUN" and not varden.get("hemkommun"):
+            from .skolregister import installning
+            kommun = installning(conn, "huvudman_kommun")
+            if kommun:
+                varden = {**varden, "hemkommun": kommun}
     return varden, kalla
 
 
@@ -441,14 +446,16 @@ def huvudman_rad(conn, r):
     av = conn.execute("SELECT roll FROM anvandare WHERE id = ?", (r["skickad_av"],)).fetchone()
     from .service import ARENDE_TYPER
     d = json.loads(r["data"]) if r["data"] else {}
-    steg = [{"titel": M.MALLAR[u["mall"]]["titel"], "klar": (u["klar_at"] or "")[:10] or None}
-            for u in conn.execute("SELECT mall, klar_at FROM arende_uppgift WHERE arende_id = ? AND mall IS NOT NULL "
-                                  "ORDER BY id", (r["arende_id"],)) if u["mall"] in M.MALLAR]
+    steg_rader = [u for u in conn.execute("SELECT mall, klar_at FROM arende_uppgift WHERE arende_id = ? AND mall IS NOT NULL "
+                                          "ORDER BY id", (r["arende_id"],)) if u["mall"] in M.MALLAR]
+    steg = [{"titel": M.MALLAR[u["mall"]]["titel"], "klar": (u["klar_at"] or "")[:10] or None} for u in steg_rader]
+    hemkommun_klar = next(((u["klar_at"] or "")[:10] for u in steg_rader if u["mall"] == "UNDERRATTA_HEMKOMMUN" and u["klar_at"]), None)
     return {**r, "sort_text": HUVUDMAN_SORT[r["sort"]], "arende_nr": a["arende_nr"] if a else "",
             "typ_text": ARENDE_TYPER.get(a["typ"], a["typ"]) if a else "", "oppet": bool(a) and a["status"] == "OPPEN",
             "avslutat": (a["avslutad_at"] or "")[:10] if a else "", "anonymiserat": bool(a and a["anonymiserad_at"]),
             "av": "Rektorn" if av and av["roll"] == "BESLUTSFATTARE" else "Elevhälsan",
             "falt": [(etikett, d[k]) for k, etikett in HUVUDMAN_FALT if d.get(k)], "steg": steg,
+            "hemkommun_klar": hemkommun_klar,
             # Personerna i ärendet som alias: huvudmannen känner igen den som återkommer (användaren 2026-11-12).
             "personer": eht_anonym_alias(conn, r["arende_id"])}
 

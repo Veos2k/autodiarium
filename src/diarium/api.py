@@ -1642,6 +1642,11 @@ async def handling_spara(request: Request, id: int):
                                             "AI-stödet fyllde i förslag medan du arbetade.") +
                                            " Det du själv ändrade är sparat. Kontrollera uppgifterna och godkänn igen.",
                                            **{"HX-Redirect": tillbaka}))
+        rad_h = conn.execute("SELECT granskad_av, arende_id, beskrivning FROM handling WHERE id = ?", (id,)).fetchone()
+        from .service import namnvakt as _namnvakt
+        namn_varn = bool("beskrivning" in nya and rad_h["arende_id"] and _namnvakt(conn, rad_h["arende_id"], rad_h["beskrivning"]))
+        varning_text = (" Varning: beskrivningen verkar innehålla ett deltagarnamn. Byt ut namnet så att det inte syns i diariet."
+                        if namn_varn else "")
         if request.query_params.get("godkann") == "1" and request.headers.get("HX-Request"):
             from .guide import nasta_ogranskad
             skapa = str(form.get("skapa", ""))
@@ -1658,15 +1663,14 @@ async def handling_spara(request: Request, id: int):
                 redirect = f"/?klart=granskad&nyss={id}#granska-kort"
             else:
                 redirect = f"/?klart=granskad-alla&nyss={id}#granska-kort"
-            return Response(content=json.dumps({"andrade_falt": sorted(andrat)}),
-                            headers=kvitto("Klart. Handlingen är granskad och godkänd.", **{"HX-Redirect": redirect}),
+            return Response(content=json.dumps({"andrade_falt": sorted(andrat), "namnvakt": namn_varn}),
+                            headers=kvitto("Klart. Handlingen är granskad och godkänd." + varning_text, **{"HX-Redirect": redirect}),
                             media_type="application/json")
-        return Response(content=json.dumps({"andrade_falt": sorted(andrat)}), media_type="application/json",
-                        headers=kvitto(("Ändringarna är sparade. " + (
-                                           "Handlingen var redan godkänd och är det fortfarande." if conn.execute(
-                                               "SELECT granskad_av FROM handling WHERE id = ?", (id,)).fetchone()["granskad_av"]
+        return Response(content=json.dumps({"andrade_falt": sorted(andrat), "namnvakt": namn_varn}), media_type="application/json",
+                        headers=kvitto((("Ändringarna är sparade. " + (
+                                           "Handlingen var redan godkänd och är det fortfarande." if rad_h["granskad_av"]
                                            else "Handlingen är inte godkänd än: klicka Spara och godkänn när uppgifterna stämmer."))
-                                       if andrat else "Inget ändrades. Uppgifterna var redan sparade."))
+                                       if andrat else "Inget ändrades. Uppgifterna var redan sparade.") + varning_text))
     finally:
         conn.close()
 
@@ -2174,7 +2178,7 @@ async def lagwiki_avsla(request: Request, fid: int):
 async def arende_uppgifter(request: Request, id: int):
     """Ändra ärendets rubrik, typ och, för ett klagomål, vad det gäller (K11). Varje ändring loggas med gammalt och nytt
     värde."""
-    from .service import arende_andra
+    from .service import arende_andra, namnvakt as _namnvakt
     user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     form = await request.form()
     conn = get_db()
@@ -2190,9 +2194,12 @@ async def arende_uppgifter(request: Request, id: int):
                 raise HTTPException(400, str(e).removeprefix("omrade: "), headers={"X-Fel-Falt": "omrade"})
             raise HTTPException(400, _rubrik_fel(e) if "rubrik ogiltig" in str(e) else str(e),
                                 headers={"X-Fel-Falt": "rubrik" if "rubrik" in str(e) else "typ"})
-        return Response(content=json.dumps({"andrade_falt": sorted(andrat)}), media_type="application/json",
-                        headers=kvitto("Klart. Ärendets uppgifter är sparade." if andrat else "Inget ändrades.",
-                                       **{"HX-Refresh": "true"}),
+        namn_varn = bool(form.get("rubrik") is not None and _namnvakt(conn, id, form.get("rubrik")))
+        meddelande = "Klart. Ärendets uppgifter är sparade." if andrat else "Inget ändrades."
+        if namn_varn:
+            meddelande += " Varning: rubriken verkar innehålla ett deltagarnamn. Byt ut namnet så att det inte syns i diariet."
+        return Response(content=json.dumps({"andrade_falt": sorted(andrat), "namnvakt": namn_varn}), media_type="application/json",
+                        headers=kvitto(meddelande, **{"HX-Refresh": "true"}),
                         background=_klagomal_tvatta(id) if andrat else None)  # rubriken för huvudmannen (2026-11-12)
     finally:
         conn.close()
@@ -2265,6 +2272,56 @@ async def arende_deltagare(request: Request, id: int):
                                 headers={"HX-Redirect": f"/eht/arenden/{id}?eget={hamnade}#handelse"})
         return Response(content=json.dumps({"ok": True}), media_type="application/json",
                         headers={"HX-Refresh": "true"}, background=_klagomal_tvatta(id))  # namnet byts mot alias
+    finally:
+        conn.close()
+
+
+@app.post("/api/arenden/{id}/deltagare/{did}/andra")
+async def arende_deltagare_andra(request: Request, id: int, did: int):
+    """P1.2: rätta en felregistrerad deltagare i ett öppet ärende. Loggas utan personnamn."""
+    from .service import deltagare_andra, ArendeStangt
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE", "EHT")
+    _far_arbeta_forst(user, id)
+    form = await request.form()
+    conn = get_db()
+    try:
+        try:
+            deltagare_andra(conn, id, did, roll=form.get("roll"), namn=form.get("namn"),
+                            enhet=form.get("enhet"), aktor=("ANVANDARE", str(user["id"])))
+        except LookupError:
+            raise HTTPException(404, "Deltagaren finns inte i ärendet.")
+        except ArendeStangt as e:
+            raise HTTPException(409, str(e))
+        except ValueError as e:
+            msg = str(e)
+            falt = "roll" if msg.startswith("roll: ") else ("namn" if msg.startswith("namn: ") else None)
+            raise HTTPException(400, msg.split(": ", 1)[1] if falt else msg,
+                                headers={"X-Fel-Falt": falt} if falt else None)
+        return Response(content=json.dumps({"ok": True}), media_type="application/json",
+                        headers=kvitto("Klart. Deltagaren är ändrad.", **{"HX-Refresh": "true"}),
+                        background=_klagomal_tvatta(id))
+    finally:
+        conn.close()
+
+
+@app.post("/api/arenden/{id}/deltagare/{did}/ta-bort")
+async def arende_deltagare_ta_bort(request: Request, id: int, did: int):
+    """P1.2: ta bort en felregistrerad deltagare ur ett öppet ärende. Loggas utan personnamn."""
+    from .service import deltagare_ta_bort, ArendeStangt
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE", "EHT")
+    _far_arbeta_forst(user, id)
+    form = await request.form()
+    conn = get_db()
+    try:
+        try:
+            deltagare_ta_bort(conn, id, did, orsak=form.get("orsak"), aktor=("ANVANDARE", str(user["id"])))
+        except LookupError:
+            raise HTTPException(404, "Deltagaren finns inte i ärendet.")
+        except ArendeStangt as e:
+            raise HTTPException(409, str(e))
+        return Response(content=json.dumps({"ok": True}), media_type="application/json",
+                        headers=kvitto("Klart. Deltagaren är borttagen ur ärendet.", **{"HX-Refresh": "true"}),
+                        background=_klagomal_tvatta(id))
     finally:
         conn.close()
 

@@ -38,6 +38,7 @@ NASTA = ("Avsluta ärendet", "Nya åtgärder behövs")
 FRANVARO_OMFATTNING = ("Under 10 procent", "10–20 procent", "Över 20 procent", "Lång sammanhängande frånvaro")
 FRANVARO_ORSAKER = ("Hälsa", "Skolsituationen (studier, stöd)", "Relationer med andra elever", "Hemförhållanden",
                     "Ingen känd orsak", "Annat")
+HEMKOMMUN_SATT = ("E-tjänst", "Rekommenderat brev", "Säker e-post", "Telefon eller möte", "Annat")
 # Skadegörelse (användaren 2026-10-23). Skollagen 5 kap. 9 § (lag 2025:729): vid en allvarligare förseelse ska rektorn
 # se till att saken utreds, i samråd med vårdnadshavarna; 10 §: åtgärder så att eleven ändrar sitt beteende.
 SKADA_PLATSER = ("Klassrummet", "Korridoren", "Skolgården", "Fritidshemmet", "Matsalen", "Toaletten", "Omklädningsrummet",
@@ -77,6 +78,7 @@ _FRAGOR = {"namn": "fragor", "typ": "rader", "etikett": "Frågor att ställa", "
 SORT = {
     "INFORMERA_REKTOR": ("informera", "Dokumentera"), "DOKUMENTERA_SKADA": ("informera", "Dokumentera"),
     "ANMAL_HUVUDMAN": ("anmala", "Anmäla"), "ANMAL_HUVUDMAN_FRANVARO": ("anmala", "Anmäla"),
+    "UNDERRATTA_HEMKOMMUN": ("anmala", "Hemkommun"),
     "UTRED": ("utreda", "Utreda"), "UTRED_KLAGOMAL": ("utreda", "Utreda"), "UTRED_FRANVARO": ("utreda", "Utreda"),
     "UTRED_SKADA": ("utreda", "Utreda"),
     "ATGARDER": ("besluta", "Besluta åtgärder"), "ATGARDER_SKADA": ("besluta", "Besluta åtgärder"),
@@ -220,6 +222,19 @@ MALLAR = {
         "falt": [
             {"namn": "omfattning", "typ": "val", "etikett": "Hur stor är frånvaron?", "val": FRANVARO_OMFATTNING, "krav": True},
             {"namn": "sammanfattning", "typ": "text", "etikett": "Kort om läget", "renskriv": True, "krav": True},
+        ]},
+    "UNDERRATTA_HEMKOMMUN": {
+        "titel": "Underrätta hemkommunen", "knapp": "Spara underrättelsen",
+        "dokument": "Underrättelse till hemkommunen om frånvaroutredning",
+        "hjalp": "Skollagen 7 kap. 22 §: när en utredning om en skolpliktig elevs frånvaro har inletts ska huvudman "
+                 "snarast lämna uppgift om det till elevens hemkommun. Lämna uppgiften via kommunens säkra väg "
+                 "(aldrig vanlig e-post med elevens namn) och dokumentera här när och hur det gjordes.",
+        "falt": [
+            {"namn": "hemkommun", "typ": "rad", "etikett": "Elevens hemkommun", "krav": True},
+            {"namn": "datum", "typ": "datum", "etikett": "När underrättades hemkommunen?", "krav": True},
+            {"namn": "satt", "typ": "val", "etikett": "Hur lämnades uppgiften?", "val": HEMKOMMUN_SATT, "krav": True},
+            {"namn": "referens", "typ": "rad", "etikett": "Mottagare eller diarienummer hos hemkommunen (frivilligt)"},
+            {"namn": "anteckning", "typ": "text", "etikett": "Anteckning (frivilligt)", "renskriv": True},
         ]},
     "FOLJ_UPP_FRANVARO": {
         "titel": "Följ upp frånvaron", "knapp": "Spara uppföljningen", "dokument": "Uppföljning av frånvaro",
@@ -452,7 +467,7 @@ def fragor_falt(mall):
 # Steg som bara rektorn gör (användaren 2026-10-24: "Steget där det står att det ska anmälas till huvudmannen är inte
 # EHT:s uppgift utan det måste göras av rektorn. Den kan stå kvar i Uppgifter, men kan enbart godkännas från rektorns
 # login.")
-REKTORNS = {"ANMAL_HUVUDMAN", "ANMAL_HUVUDMAN_FRANVARO", "SVAR_HUVUDMAN",  # svaret till styrelsen: rektorn (2026-11-15)
+REKTORNS = {"ANMAL_HUVUDMAN", "ANMAL_HUVUDMAN_FRANVARO", "UNDERRATTA_HEMKOMMUN", "SVAR_HUVUDMAN",  # svaret till styrelsen: rektorn (2026-11-15)
             "ATGARDSPROGRAM",  # skollagen 3 kap. 9 §: rektorns beslut om åtgärdsprogram
             "SKOLA_BEKRAFTA", "SKOLA_SVARA"}  # klagomål till skolan: bara rektorn (KR1, användaren 2026-11-21)
 

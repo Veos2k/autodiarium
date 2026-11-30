@@ -1286,6 +1286,7 @@ UPPGIFTSMALLAR = {
     "FRANVARO": (
         ("Börja utreda frånvaron med eleven, vårdnadshavarna och elevhälsan (skollagen 7 kap. 19 a §)", 2, "UTRED_FRANVARO", None),
         ("Anmäl till huvudman att en utredning har börjat (7 kap. 19 a §)", 3, "ANMAL_HUVUDMAN_FRANVARO", "rektor"),
+        ("Underrätta elevens hemkommun om att en frånvaroutredning har inletts (skollagen 7 kap. 22 §)", 3, "UNDERRATTA_HEMKOMMUN", "rektor"),
         ("Följ upp att eleven är i skolan igen", 25, "FOLJ_UPP_FRANVARO", None),
     ),
     # Skollagen 3 kap. 7–9 §§ (P3-EXT-02): läggs till när ärendet markeras med stödbehov (stod_steg=1 eller STOD-anmälan),
@@ -1357,6 +1358,9 @@ def _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor, ansvarig=None, stod_steg
         # anmälan redan är gjord. Står det klart senare läggs steget till då (eht.folj_lagen).
         if mall == "ANMAL_HUVUDMAN" and not lagen_kraver(conn, arende_id) and not conn.execute(
                 "SELECT 1 FROM huvudman_anmalan WHERE arende_id = ? AND sort = 'KRANKNING'", (arende_id,)).fetchone():
+            continue
+        # HA8 (skollagen 7 kap. 22 §): underrättelse till hemkommunen gäller bara skolpliktiga elever, inte förskolan.
+        if mall == "UNDERRATTA_HEMKOMMUN" and (forskola or ar_forskola_arende(conn, arende_id)):
             continue
         dag = arbetsdagar_fram(nu, dagar).strftime("%Y-%m-%d")
         if mall.startswith("FOLJ_UPP") and anm.get("uppfoljning"):
@@ -2053,6 +2057,26 @@ def gallra(conn, handling_ids, beslut_id, store=None, aktor=("SYSTEM", None)):
     with conn:
         for aid in berorda:
             arende_bevaras_till_uppdatera(conn, aid)
+            # P1.2 (docs/plan/2026-10-21_elevarende.md): när ärendets alla handlingar har gallrats raderas deltagarnas namn.
+            kvar_direkt = conn.execute(
+                "SELECT 1 FROM handling WHERE arende_id = ? AND gallrad_at IS NULL AND makulerad_at IS NULL LIMIT 1",
+                (aid,),
+            ).fetchone()
+            kvar_lank = conn.execute(
+                "SELECT 1 FROM handling_lank hl JOIN handling h ON h.id = hl.handling_id "
+                "WHERE hl.arende_id = ? AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL LIMIT 1",
+                (aid,),
+            ).fetchone()
+            if not kvar_direkt and not kvar_lank:
+                cur = conn.execute(
+                    "UPDATE arende_deltagare SET namn = NULL, person_id = NULL "
+                    "WHERE arende_id = ? AND (namn IS NOT NULL OR person_id IS NOT NULL)",
+                    (aid,),
+                )
+                if cur.rowcount:
+                    logg(conn, aktor[0], "DELETE", "arende_deltagare", str(aid),
+                         efter=json.dumps({"gallrade": cur.rowcount, "arende_id": aid}, ensure_ascii=False),
+                         orsak=f"beslut {beslut_id}", kanal="arende_deltagare", aktor_id=aktor[1])
 
     # Skriv post till gallringsjournalen utanför databasen
     journal = gallringsjournal_sokvag()
@@ -4850,6 +4874,119 @@ def deltagare_del_satt(conn, arende_id, deltagare_id, del_roll, aktor=("SYSTEM",
              efter=json.dumps({"del_roll": del_roll}), kanal="arende_deltagare", aktor_id=aktor[1])
 
 
+def deltagare_andra(conn, arende_id, deltagare_id, roll=None, namn=None, enhet=None, aktor=("SYSTEM", None)):
+    """Rätta en felregistrerad deltagare i ett öppet ärende (P1.2). Loggas utan personnamn (R2/R10)."""
+    _oppet_arende(conn, arende_id)
+    d = conn.execute(
+        "SELECT id, roll, namn, enhet, person_id FROM arende_deltagare WHERE id = ? AND arende_id = ?",
+        (deltagare_id, arende_id),
+    ).fetchone()
+    if not d:
+        raise LookupError("Deltagaren finns inte i ärendet.")
+    ny_roll = str(roll).strip() if roll is not None else d["roll"]
+    if ny_roll not in DELTAGAR_ROLLER:
+        raise ValueError("roll: Välj en roll i listan.")
+    nytt_namn = " ".join(str(namn).split()) if namn is not None else d["namn"]
+    if not nytt_namn:
+        raise ValueError("namn: Skriv deltagarens namn.")
+    ny_enhet = (" ".join(str(enhet or "").split()) or None) if enhet is not None else d["enhet"]
+    namn_andrat = nytt_namn != d["namn"]
+    ny_person_id = None if namn_andrat else d["person_id"]
+    with conn:
+        conn.execute(
+            "UPDATE arende_deltagare SET roll = ?, namn = ?, enhet = ?, person_id = ? WHERE id = ?",
+            (ny_roll, nytt_namn, ny_enhet, ny_person_id, deltagare_id),
+        )
+        logg(conn, aktor[0], "UPDATE", "arende_deltagare", deltagare_id,
+             fore=json.dumps({"roll": d["roll"], "enhet": d["enhet"]}, ensure_ascii=False),
+             efter=json.dumps({"roll": ny_roll, "enhet": ny_enhet, **({"namn_andrat": True} if namn_andrat else {})},
+                              ensure_ascii=False),
+             kanal="arende_deltagare", aktor_id=aktor[1])
+
+
+def deltagare_ta_bort(conn, arende_id, deltagare_id, orsak=None, aktor=("SYSTEM", None)):
+    """Ta bort en felregistrerad deltagare ur ett öppet ärende (P1.2). Loggas utan personnamn (R2/R10)."""
+    _oppet_arende(conn, arende_id)
+    d = conn.execute(
+        "SELECT id, roll, enhet FROM arende_deltagare WHERE id = ? AND arende_id = ?",
+        (deltagare_id, arende_id),
+    ).fetchone()
+    if not d:
+        raise LookupError("Deltagaren finns inte i ärendet.")
+    orsak = " ".join(str(orsak or "").split())[:200] or None
+    with conn:
+        conn.execute("DELETE FROM arende_deltagare WHERE id = ? AND arende_id = ?", (deltagare_id, arende_id))
+        logg(conn, aktor[0], "DELETE", "arende_deltagare", deltagare_id,
+             fore=json.dumps({"roll": d["roll"], "enhet": d["enhet"]}, ensure_ascii=False),
+             orsak=orsak, kanal="arende_deltagare", aktor_id=aktor[1])
+
+
+def namnvakt(conn, arende_id, text):
+    """P1.6: deltagarnamn ur arende_deltagare som förekommer i texten (rubrik eller beskrivning).
+    Prövar hela namnet och delar med minst 3 bokstäver, skiftlägesokänsligt med svenska ordgränser."""
+    text = str(text or "")
+    if not arende_id or not text.strip():
+        return []
+    hittade = []
+    for (namn,) in conn.execute(
+        "SELECT DISTINCT namn FROM arende_deltagare WHERE arende_id = ? AND namn IS NOT NULL AND TRIM(namn) != ''",
+        (arende_id,),
+    ).fetchall():
+        delar = [namn.strip()] + [x for x in re.split(r"[\s,-]+", namn.strip()) if len(x) >= 3]
+        if any(re.search(rf"(?<![\wåäöÅÄÖ]){re.escape(x)}(?![\wåäöÅÄÖ])", text, re.I) for x in delar):
+            hittade.append(namn)
+    return hittade
+
+
+def gdpr_deltagare_traffar(conn, *sokord):
+    """P1.1: ärenden där någon deltagare i arende_deltagare matchar sökorden (för GDPR registerutdrag art. 15).
+    Returnerar en lista av ärenden med matchade deltagare och icke-gallrade handlingar i ärendet."""
+    termer = [t.strip() for s in sokord for t in ([s] if isinstance(s, str) else []) if t and t.strip()]
+    if not termer:
+        return []
+    rader_ = conn.execute(
+        "SELECT d.arende_id, d.roll, d.namn, d.enhet, a.arende_nr, a.rubrik, a.typ, a.status "
+        "FROM arende_deltagare d JOIN arende a ON a.id = d.arende_id "
+        "WHERE d.namn IS NOT NULL AND TRIM(d.namn) != '' ORDER BY a.id DESC, d.id"
+    ).fetchall()
+    traff_per_arende = {}
+    for r in rader_:
+        namn_low = r["namn"].casefold()
+        match = False
+        for term in termer:
+            ord_ = [w for w in re.findall(r"[\wåäöÅÄÖ-]+", term.casefold()) if len(w) >= 2]
+            if ord_ and all(w in namn_low for w in ord_):
+                match = True
+                break
+        if not match:
+            continue
+        aid = r["arende_id"]
+        if aid not in traff_per_arende:
+            handlingar = [dict(h) for h in conn.execute(
+                "SELECT DISTINCT h.id, h.lopnr, h.beskrivning, COALESCE(h.inkom_at, h.upprattad_at) AS datum "
+                "FROM handling h WHERE h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+                "AND (h.arende_id = ? OR h.id IN (SELECT handling_id FROM handling_lank WHERE arende_id = ?)) "
+                "ORDER BY h.id",
+                (aid, aid),
+            ).fetchall()]
+            traff_per_arende[aid] = {
+                "arende_id": aid,
+                "arende_nr": r["arende_nr"],
+                "rubrik": r["rubrik"],
+                "typ": ARENDE_TYPER.get(r["typ"], r["typ"]),
+                "typ_kod": r["typ"],
+                "status": r["status"],
+                "deltagare": [],
+                "handlingar": handlingar,
+            }
+        traff_per_arende[aid]["deltagare"].append({
+            "roll": DELTAGAR_ROLLER.get(r["roll"], r["roll"]),
+            "namn": r["namn"],
+            "enhet": r["enhet"],
+        })
+    return list(traff_per_arende.values())
+
+
 def uppgift_lagg_till(conn, arende_id, text, ansvarig=None, tidsmal_at=None, aktor=("SYSTEM", None)):
     """Lägg till en uppgift i ärendet. Grind 2 (R4 i plan: docs/plan/2026-10-21_elevarende.md): en uppgift utan den som
     ska göra den eller utan dag den ska vara klar är bara en notering, därför vägrar vi.
@@ -4993,11 +5130,12 @@ def uppgift_vantar_pa(conn, arende_id, uppgift_id):
     mallar = [m[2] for m in UPPGIFTSMALLAR.get(typ, ())]
     alla = uppgifter_i_ordning(conn, arende_id)
     u = next((x for x in alla if x["id"] == uppgift_id), None)
-    if not u or u["mall"] not in mallar or u["mall"].startswith("ANMAL_HUVUDMAN"):
+    ob = ("ANMAL_HUVUDMAN", "UNDERRATTA_HEMKOMMUN")
+    if not u or u["mall"] not in mallar or u["mall"].startswith(ob):
         return []
     plats = alla.index(u)
     return [{"steg": n, "id": x["id"], "text": x["text"]} for n, x in enumerate(alla, 1)
-            if n - 1 < plats and x["mall"] in mallar and not x["klar_at"] and not x["mall"].startswith("ANMAL_HUVUDMAN")]
+            if n - 1 < plats and x["mall"] in mallar and not x["klar_at"] and not x["mall"].startswith(ob)]
 
 
 def steg_text(vantar):
