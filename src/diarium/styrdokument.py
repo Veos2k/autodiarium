@@ -238,9 +238,80 @@ def pdf(conn, sid):
     return data
 
 
+_BYTERANGE_RE = re.compile(rb"/ByteRange\s*\[\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*\]")
+
+
+def _der_langd(raw):
+    """Längden i byte för ett ASN.1 DER SEQUENCE-objekt i början av raw, eller None om ogiltigt."""
+    if len(raw) < 2 or raw[0] != 0x30:
+        return None
+    b1 = raw[1]
+    if b1 < 0x80:
+        total = 2 + b1
+    else:
+        n = b1 & 0x7F
+        if n == 0 or n > 4 or len(raw) < 2 + n:
+            return None
+        total = 2 + n + int.from_bytes(raw[2:2 + n], "big")
+    return total if 2 < total <= len(raw) else None
+
+
 def digitalt_signerad(data):
-    """En PDF med en digital underskrift har en signatur med /ByteRange (PAdES, till exempel BankID-tjänster)."""
-    return data[:5] == b"%PDF-" and b"/ByteRange" in data and b"/Sig" in data
+    """Kryptografisk kontroll av en PAdES-signerad PDF (/ByteRange + DER CMS/PKCS#7 i /Contents).
+    Kontrollerar att sista signaturen täcker hela dokumentet till filslut och att signaturens hash
+    och kryptografiska underskrift stämmer mot exakt de signerade bytena via openssl cms -verify.
+    shortcut: -noverify verifierar kryptografisk integritet mot inbäddat certifikat utan CA-rotlista, lägg till svensk e-leg-CA-bunt vid behov."""
+    import shutil
+    import subprocess
+    import tempfile
+
+    if not data or data[:5] != b"%PDF-":
+        return False
+    openssl = shutil.which("openssl")
+    if not openssl:
+        return False
+    # Hitta alla /ByteRange som inte ligger i en PDF-kommentar (% ...).
+    traffar = []
+    for m in _BYTERANGE_RE.finditer(data):
+        radstart = max(data.rfind(b"\n", 0, m.start()), data.rfind(b"\r", 0, m.start())) + 1
+        if b"%" in data[radstart:m.start()]:
+            continue
+        a, b, c, d = (int(x) for x in m.groups())
+        if a == 0 and b > 0 and c > b and d > 0 and c + d <= len(data):
+            traffar.append((a, b, c, d))
+    if not traffar:
+        return False
+    # Sista signaturen måste täcka hela dokumentet (bara ev. avslutande blanktecken efter %%EOF tillåts).
+    a, b, c, d = traffar[-1]
+    if data[c + d:].strip():
+        return False
+    gap = data[b:c].strip()
+    if not (gap.startswith(b"<") and gap.endswith(b">")):
+        return False
+    try:
+        raw_sig = bytes.fromhex(re.sub(rb"\s+", b"", gap[1:-1]).decode("ascii"))
+    except (ValueError, UnicodeDecodeError):
+        return False
+    langd = _der_langd(raw_sig)
+    if not langd:
+        return False
+    der_sig = raw_sig[:langd]
+    signerat = data[a:a + b] + data[c:c + d]
+    try:
+        with tempfile.NamedTemporaryFile(prefix="diarium-sig-", suffix=".der") as sf, \
+             tempfile.NamedTemporaryFile(prefix="diarium-pdf-", suffix=".bin") as cf:
+            sf.write(der_sig)
+            sf.flush()
+            cf.write(signerat)
+            cf.flush()
+            res = subprocess.run(
+                [openssl, "cms", "-verify", "-inform", "DER", "-in", sf.name,
+                 "-content", cf.name, "-binary", "-noverify", "-out", os.devnull],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, check=False,
+            )
+            return res.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
 
 
 def _pdf_text(data):

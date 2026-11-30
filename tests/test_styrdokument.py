@@ -17,11 +17,12 @@ def _h(client):
 
 
 def _signerad_pdf(text):
-    """En PDF med texten och en signatur (/Sig med /ByteRange), som en PDF från en tjänst för e-underskrift."""
+    """En PDF med texten och en kryptografiskt giltig PAdES-signatur (/Sig med /ByteRange och DER PKCS#7 /Contents).
+    Uppdaterad 2026-11-30 (skärpt kontroll): tidigare användes en falsk PDF-kommentar som nu korrekt avvisas."""
+    from test_styrdokument_signatur import signera_pdf_pades
     d = pymupdf.open()
     d.new_page().insert_text((72, 72), text)
-    data = d.tobytes()
-    return data + b"\n% 1 0 obj << /Type /Sig /ByteRange [0 10 20 30] >>\n"
+    return signera_pdf_pades(d.tobytes())
 
 
 def _lage(client):

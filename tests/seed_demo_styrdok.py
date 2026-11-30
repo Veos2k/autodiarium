@@ -91,8 +91,11 @@ def fyll(katalog):
             conn.execute("UPDATE styrdokument SET skapad_at = ? WHERE id = ?", ((nu - timedelta(days=dagar)).isoformat(), sid))
             conn.commit()
             continue
-        if hur == "DIGITAL":  # en PAdES-signatur har /ByteRange och /Sig (kontrolleras inte kryptografiskt)
-            data, namn, mime = utkast + b"\n% /Type /Sig /ByteRange [0 0 0 0]\n", f"{nyckel}_signerad.pdf", "application/pdf"
+        if hur == "DIGITAL":  # riktig kryptografisk PAdES-signatur (test_styrdokument_signatur.signera_pdf_pades)
+            if os.path.dirname(__file__) not in sys.path:
+                sys.path.insert(0, os.path.dirname(__file__))
+            from test_styrdokument_signatur import signera_pdf_pades
+            data, namn, mime = signera_pdf_pades(utkast), f"{nyckel}_signerad.pdf", "application/pdf"
         else:
             data, namn, mime = _skannad(), f"{nyckel}_skannad.png", "image/png"
         hid = sd.registrera(conn, store, sid, data, namn, mime, rita, bekraftar=True)
