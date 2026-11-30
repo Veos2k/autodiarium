@@ -255,7 +255,7 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
             </select></form>{% elif d.del_roll != "MED" and (d.del_roll or d.roll == "ELEV") %}<br><span class="del-bricka del-{{ (d.del_roll or "UTSATT") | lower }}">{{ (del_val_elev if d.roll == "ELEV" else del_val_personal) | selectattr(0, "equalto", d.del_roll or "UTSATT") | map(attribute=1) | first }}</span>{% endif %}{% endif %}</td>
         <td class="partcell" data-etikett="Enhet">{{ d.enhet or "–" }}</td>
         <td class="datumcell nowrap">{{ (d.tillagd_at | datum).split(" ")[0] }}</td>
-        {% if oppet %}<td class="nowrap">{% if d.namn %}
+        {% if oppet %}<td class="partcell" data-etikett="Åtgärd">{% if d.namn %}
             <details class="inline-andra"><summary>Ändra</summary>
             <form hx-post="/api/arenden/{{ arende.id }}/deltagare/{{ d.id }}/andra" hx-disabled-elt="find button[type=submit]">
                 <select name="roll" aria-label="Roll">{% for k, t in deltagar_roller.items() %}<option value="{{ k }}"{% if d.roll == k %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>

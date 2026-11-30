@@ -4024,3 +4024,10 @@ details.begar-myndighet[open] > summary { margin-bottom: .75rem; }
 .granskning-sida img { display: block; width: 100%; height: auto; border: 1px solid var(--border); }
 .granskning-sida figcaption { margin-top: .35rem; font-size: .85rem; color: var(--muted); text-align: center; }
 .stat-plan-lank { margin: .5rem 0 0; }
+/* P1.2: inline-formulär för att ändra en felregistrerad deltagare utan att tabellcellen breddar ut sig. */
+details.inline-andra { display: inline-block; margin-right: .4rem; vertical-align: top; }
+details.inline-andra > summary { cursor: pointer; font-weight: 600; }
+details.inline-andra > form { display: flex; flex-direction: column; gap: .4rem; margin: .45rem 0 .25rem;
+  padding: .6rem; border: 1px solid var(--border); border-radius: calc(var(--radie) * .7);
+  background: var(--surface-2); min-width: 13rem; max-width: 18rem; }
+details.inline-andra > form :is(input, select) { width: 100%; box-sizing: border-box; }
