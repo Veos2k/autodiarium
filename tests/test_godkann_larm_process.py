@@ -150,11 +150,12 @@ def test_halsa_sager_om_ai_stodet_har_hort_av_sig(env):
 
 
 def test_ai_rutan_gar_att_stanga_nar_ai_stodet_ar_nere(env):
-    """AI-stödet har varit tyst länge: rutan får en knapp som stänger den."""
+    """AI-stödet har varit tyst länge: sidan visar ingen blockerande banner utan meddelar via Fråga AI (beslut 2026-12-02)."""
     client, db = env
     logga_in(client, "ADMIN")
     from diarium.db import connect
     from datetime import datetime, timezone, timedelta
+    import json
     c = connect(db)
     c.execute("INSERT INTO handling (riktning, allman_status, kanal, inkom_at, beskrivning) "
               "VALUES ('INKOMMEN', 'ALLMAN', 'MEJL', '2027-03-01T10:00:00+01:00', 'Tyst')")
@@ -162,9 +163,14 @@ def test_ai_rutan_gar_att_stanga_nar_ai_stodet_ar_nere(env):
     c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('ai_puls', ?)",
               ((datetime.now(timezone.utc) - timedelta(minutes=120)).isoformat(),))
     c.commit(); c.close()
+    # Ändrat medvetet (T2, docs/plan/2026-12-02_ai_status_i_fraga_ai.md): ingen synlig .ai-lage-ruta överst på sidan;
+    # av-läget skickas till Fråga AI via data-ai-jobb så att personen kan fylla i själv utan en fastnad banner.
     s = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser")
-    knapp = s.select_one("[data-dolj-narmaste]")
-    assert knapp and "Fyll i själv" in knapp.get_text(), "knappen Fyll i själv"
+    assert s.select_one(".ai-lage") is None
+    krok = s.select_one(f"#ai-lage-{hid}[data-ai-jobb]")
+    assert krok is not None
+    jobb = json.loads(krok["data-ai-jobb"])[0]
+    assert jobb["status"] == "av" and "Fyll i uppgifterna själv" in jobb["text"]
 
 
 # --- Genom sidorna (granskningen 2026-11-11, F14, F17) ---------------------------------------------------------------

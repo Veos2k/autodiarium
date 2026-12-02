@@ -1,16 +1,19 @@
-{# AI-stödets läge för en handling. Frågar var 3:e sekund medan AI-stödet arbetar (se /handlingar/{id}/ai-lage). #}
-{% if lage %}
-<div class="ai-lage ai-lage-{{ lage.kod }}{% if liten %} liten{% endif %}" id="ai-lage-{{ hid }}" role="status" aria-live="polite" data-form="{{ form or 'uppgifter' }}"
-     {% if lage.kod == "arbetar" %}hx-get="{{ url or ('/handlingar/' ~ hid ~ '/ai-lage' ~ ('?liten=1' if liten else ('?steg=2' if lage.steg == 2 else ''))) }}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
-{% if lage.kod == "arbetar" %}<span class="snurra" aria-hidden="true"></span>{% endif %}
-{% if liten %}<span>{{ {"arbetar": "AI-stödet läser …", "klar": "Förslag klara", "av": "Inga AI-förslag"}[lage.kod] }}</span>{% else %}<span>{% if lage.kod == "arbetar" %}<strong>AI-stödet arbetar med handlingen.</strong> {% endif %}{{ lage.text }}</span>
-{% if lage.kod == "arbetar" and lage.steg %}{# Tydlig markering medan AI-stödet arbetar (användaren 2026-10-09). #}
-<ol class="ai-steg" aria-label="AI-stödets steg">
-    <li class="{{ 'klart' if lage.steg > 1 else 'pagar' }}">{{ "✓ " if lage.steg > 1 }}Läser och fyller i uppgifterna</li>
-    <li class="{{ 'pagar' if lage.steg == 2 else 'kommer' }}">Prövar sekretessen</li>
-</ol>
-<div class="ai-stapel" aria-hidden="true"><span></span></div>{% endif %}
-{% if lage.stang %}{# AI-stödet har varit tyst länge: rutan går att stänga, så att sidan inte ser trasig ut (2026-11-09). #}
-<button type="button" class="lankknapp" data-dolj-narmaste=".ai-lage">Fyll i själv</button>{% endif %}{% endif %}
-</div>
+{# AI-stödets läge för en handling, IHP eller lagwiki (beslut 2026-12-02).
+   Alla meddelanden om pågående AI-arbete visas i Fråga AI (#chatt) via data-ai-jobb och /api/ai/aktivitet;
+   utan skript visas en lugn reservtext i <noscript>. #}
+{% if lage and lage.kod != "klar" %}
+{% set jid = jobb_id or ("handling:" ~ hid) %}
+{% set jurl = jobb_url or ("/handlingar/" ~ hid) %}
+{% set jlank = lank_text or "Handlingen" %}
+{% set jstatus = "pagar" if lage.kod == "arbetar" else "av" %}
+{% set jtext = lage.text %}
+{% if lage.kod == "arbetar" and not jobb_id %}
+  {% if lage.steg == 2 %}
+    {% set jtext = "Jag har fyllt i förslagen för handlingen och prövar nu sekretessen. Det tar ungefär en minut — du kan arbeta vidare under tiden, så säger jag till här när det är klart." %}
+  {% else %}
+    {% set jtext = "Jag läser handlingen och tar fram förslag på uppgifter. Det tar oftast 1–2 minuter, så fortsätt gärna med annat under tiden — jag säger till här när det är klart." %}
+  {% endif %}
+{% endif %}
+<div class="ai-jobb-krok" id="ai-lage-{{ hid }}" hidden data-ai-jobb='{{ ai_jobb_json({"id": jid, "status": jstatus, "steg": lage.steg or 0, "tid": "lang", "text": jtext, "url": jurl, "lank_text": jlank, "form": form or "uppgifter"}) }}'></div>
+<noscript><p class="notis info" role="status">{{ lage.text }}</p></noscript>
 {% endif %}

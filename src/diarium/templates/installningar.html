@@ -27,7 +27,7 @@
     <small class="hjalp" id="hamta-orgnr-hjalp">Skriv organisationsnumret eller skolenhetskoden. Uppgifterna hämtas från Skolverkets register och skolans webbplats. Du ser dem och väljer innan något fylls i.</small>
     <div class="hamta-rad"><input type="text" id="hamta-orgnr" name="orgnr" inputmode="text" autocomplete="off" value="{{ huvudman_orgnr }}" placeholder="Till exempel 212000-0142" aria-describedby="hamta-orgnr-hjalp">
     <button type="submit" class="sekundar">Hämta</button></div></div>
-    <p class="notis ai-arbetar skickar" role="status"><span class="snurra" aria-hidden="true"></span><span>Hämtar från Skolverkets register …</span></p>
+    <p class="notis laddar skickar" role="status"><span class="snurra" aria-hidden="true"></span><span>Hämtar från Skolverkets register …</span></p>
 </form>
 <div id="huvudman-forslag" aria-live="polite"></div>
 </div>
@@ -419,7 +419,7 @@ för appar på <code>myaccount.google.com/apppasswords</code>. Skriv <code>smtp.
         <small>Spara inställningarna först. Svarar inte servern inom 20 sekunder får du veta det här.</small>
     </div>
     <p><button type="submit">Skicka provmejl</button></p>
-    <p class="notis ai-arbetar skickar" role="status"><span class="snurra" aria-hidden="true"></span>
+    <p class="notis laddar skickar" role="status"><span class="snurra" aria-hidden="true"></span>
     <span>Skickar provmejlet … Det tar oftast några sekunder.</span></p>
     <div id="prov-svar" aria-live="polite"></div>
 </form>
@@ -722,7 +722,7 @@ Tjänstekontot läser bara: det kan inte ändra något i Google.</small></p>
 <p><small>Hämtningen tar oftast några sekunder. Uppgifterna skrivs aldrig tillbaka till Google.</small></p>
 <form hx-post="/api/installningar/skolregister/hamta" hx-target="#skolregister-hamta" hx-disabled-elt="button">
     <button type="submit">Hämta skolregistret nu</button>
-    <p class="notis ai-arbetar skickar" role="status"><span class="snurra" aria-hidden="true"></span>
+    <p class="notis laddar skickar" role="status"><span class="snurra" aria-hidden="true"></span>
     <span>Hämtar …</span></p>
     <div id="skolregister-hamta" aria-live="polite"></div>
 </form>

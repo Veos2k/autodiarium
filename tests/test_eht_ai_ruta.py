@@ -113,16 +113,21 @@ def test_en_ruta_for_ai_stodet(env):
     assert ruta.select_one(".eht-ai-form button").get_text(strip=True) == "Fyll i igen med AI-stödet"
     mer = ruta.select_one("details.eht-ai-mer")
     assert mer and not mer.has_attr("open") and "bara i igen när något nytt" in mer.get_text(), "förklaringen är ihopfälld"
-    # Medan AI-stödet fyller i: läget med snurran, ingen knapp, och sidan frågar själv.
+    # Medan AI-stödet fyller i: ingen knapp, Fråga AI får kroken data-ai-jobb och /api/ai/aktivitet (beslut 2026-12-02).
+    # Ändrat medvetet (T2, docs/plan/2026-12-02_ai_status_i_fraga_ai.md): ersätter per-sida hx-get-polling i .eht-ai-ruta.
     eht_ai.PAGAR.add(uid)
     try:
         ruta = sida(client, aid, uid).select_one(".eht-ai-ruta")
         assert "pagar" in ruta["class"] and ruta.select_one("#ai-pagar") and not ruta.select_one(".eht-ai-form")
-        assert ruta["hx-get"] == f"/api/eht/arenden/{aid}/uppgifter/{uid}/ai-lage" and ruta["hx-trigger"] == "every 5s"
-        r = client.get(ruta["hx-get"])
+        krok = ruta.select_one("[data-ai-jobb]")
+        assert krok and f"eht-u:{aid}:{uid}" in krok["data-ai-jobb"]
+        akt = client.get(f"/api/ai/aktivitet?bevaka=eht-u:{aid}:{uid}").json()
+        assert akt["jobb"][0]["status"] == "pagar"
+        r = client.get(f"/api/eht/arenden/{aid}/uppgifter/{uid}/ai-lage")
         assert r.status_code == 204 and "HX-Refresh" not in r.headers
     finally:
         eht_ai.PAGAR.discard(uid)
+    assert client.get(f"/api/ai/aktivitet?bevaka=eht-u:{aid}:{uid}").json()["jobb"][0]["status"] == "klar"
     r = client.get(f"/api/eht/arenden/{aid}/uppgifter/{uid}/ai-lage")
     assert r.status_code == 200 and r.headers["HX-Refresh"] == "true"
     for roll in ("ADMIN", "REVISOR", "HUVUDMAN"):

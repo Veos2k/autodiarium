@@ -36,8 +36,8 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
 {% if huvudman %}
 <p id="klagomal-personer"><strong>Personer:</strong> {{ alias_lankar(personer, lankar=(user and user.roll == "HUVUDMAN")) }}
 <small>Namnen står inte här, av hänsyn till sekretessen. Samma person har samma alias i alla ärenden.</small></p>
-{% if vantar %}<p class="notis info" role="status" id="klagomal-vantar">AI-stödet kontrollerar en del av texten innan den
-visas, så att inga namn står här. Det tar oftast någon minut. Ladda om sidan.</p>{% endif %}
+{% if vantar %}<div class="ai-jobb-krok" id="klagomal-vantar" hidden data-ai-jobb='{{ ai_jobb_json({"id": "klagomal:" ~ arende_id, "status": "pagar", "tid": "lang", "text": "Jag kontrollerar texten i klagomålet så att inga personnamn visas. Det tar oftast någon minut — du kan göra annat under tiden, så säger jag till här när allt är klart.", "url": "/klagomal/" ~ arende_id, "lank_text": "Klagomålet"}) }}'></div>
+<noscript><p class="notis info" role="status">AI-stödet kontrollerar en del av texten innan den visas, så att inga namn står här. Det tar oftast någon minut. Ladda om sidan.</p></noscript>{% endif %}
 {% endif %}
 {% if not laget | rejectattr(3) | list %}
 <p class="notis klar" role="status">Alla steg är klara.</p>

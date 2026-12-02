@@ -16,7 +16,8 @@
     <span id="sparat-lagwiki" class="sparat" role="status" aria-live="polite"></span>
 </form>
 {% if pagar %}
-{% with lage = {"kod": "arbetar", "text": "Diariet hämtar lagtexten och jämför den med wikin. Det tar någon minut."}, hid = "lagwiki", liten = False, url = "/installningar/lagwiki/lage", form = "lagwiki-form" %}{% include "_ai_lage.html" %}{% endwith %}
+{% with lage = {"kod": "arbetar", "text": "Jag hämtar lagtexten och jämför den med lagwikin. Det tar någon minut — du kan arbeta vidare under tiden, så säger jag till här när kontrollen är klar."}, hid = "lagwiki", liten = False, jobb_id = "lagwiki:1", jobb_url = "/installningar/lagwiki", lank_text = "Lagwikin", form = "lagwiki-form" %}{% include "_ai_lage.html" %}{% endwith %}
+<p class="ledtext">Kontrollen av lagtexten pågår i bakgrunden. Du får besked i Fråga AI när den är klar.</p>
 {% else %}
 <p>{% if senast %}Senast kontrollerad {{ senast.klar_at | datum }}.{% else %}Lagtexten har inte kontrollerats än.{% endif %}</p>
 {% endif %}

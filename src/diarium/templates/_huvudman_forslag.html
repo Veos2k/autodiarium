@@ -5,7 +5,8 @@
 <div class="hamta-svar">
 {% if svar.skolor and not svar.skolenhet and not rader %}
 <p><strong>{{ svar.namn }}</strong> har {{ svar.skolor | length }} {{ "skola" if svar.skolor | length == 1 else "skolor" }}. Välj skolan som diariet är för.</p>
-<form class="hamta-skola" hx-get="/api/installningar/huvudman/hamta" hx-target="#huvudman-forslag" hx-disabled-elt="find button">
+<form class="hamta-skola" hx-get="/api/installningar/huvudman/hamta" hx-target="#huvudman-forslag" hx-disabled-elt="find button"
+      data-ai-knapp='{{ {"id": "huvudman-hamta", "tid": "kort", "text": "Jag hämtar uppgifter från Skolverket och läser skolans webbplats för att hitta öppettider och kontaktuppgifter — vänta några sekunder…", "klar_text": "Klart! Jag har hämtat förslagen. Bocka för det du vill fylla i."} | tojson }}'>
     <input type="hidden" name="orgnr" value="{{ orgnr }}">
     <input type="hidden" name="hela" value="1">
     <div class="form-row"><label for="hamta-skolenhet">Skola</label>
@@ -15,7 +16,6 @@
         <option value="">Ingen skola: bara huvudmans uppgifter</option>
     </select></div>
     <button type="submit">Visa uppgifterna</button>
-    <p class="notis ai-arbetar skickar" role="status"><span class="snurra" aria-hidden="true"></span><span>Hämtar från Skolverket och skolans webbplats …</span></p>
 </form>
 {% endif %}
 {% if rader %}

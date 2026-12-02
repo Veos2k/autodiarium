@@ -26,7 +26,7 @@
 {% if t.ai_passar == "NEJ" %}<p class="ai-invandning" role="note"><strong>AI-stödet: hör troligen inte till begäran.</strong> {{ t.ai_kommentar or "" }}{% if kan_samla %} Ta bort den om den inte ska med.{% endif %}</p>
 {% elif t.ai_passar == "OSAKER" %}<p class="ai-invandning" role="note"><strong>AI-stödet är osäkert på om den hör till begäran.</strong> {{ t.ai_kommentar or "" }}</p>
 {% elif t.ai_passar == "JA" %}<br><small>AI-stödet: hör till begäran. {{ t.ai_kommentar or "" }}</small>
-{% elif b.kod == "NY" and ai_aktiv %}<br><small class="ai-granskar"><span class="snurra" aria-hidden="true"></span> AI-stödet granskar handlingen.</small>
+{% elif b.kod == "NY" and ai_aktiv %}<br><small class="ai-vantar">Väntar på AI-granskning.</small>
 {% elif b.kod == "NY" %}<br><small>AI-stödet har inte granskat handlingen. Det är inte igång just nu.</small>{% endif %}
 {%- endmacro %}
 {% macro markering(t) -%}
@@ -238,9 +238,8 @@ Läs texten igen innan du skickar den. Ta bort namnet om det inte måste stå d�
 {% elif b.kod == "NY" and not b.ai_forslag_at and not ai_aktiv %}
 <p class="notis" role="status"><strong>AI-stödet har inte sökt efter några handlingar.</strong> Använd knappen högst upp på sidan, eller sök själv nedan.</p>
 {% elif b.kod == "NY" and not b.ai_forslag_at and ai_aktiv and valda %}
-<p class="notis ai-arbetar" role="status" hx-get="/begaran/{{ b.id }}/ai-lage" hx-trigger="every 5s" hx-swap="none">
-<span class="snurra" aria-hidden="true"></span>
-AI-stödet söker efter fler handlingar. Du kan lämna sidan och komma tillbaka senare. Sidan uppdateras själv när AI-stödet är klart.</p>
+<div class="ai-jobb-krok" hidden data-ai-jobb='{{ ai_jobb_json({"id": "begaran:" ~ b.id, "status": "pagar", "tid": "lang", "text": "Jag söker igenom diariet efter fler handlingar till begäran " ~ (b.arende_nr or ("#" ~ b.id)) ~ ". Det kan ta några minuter, så lämna gärna sidan och jobba med annat under tiden — jag säger till här när jag är klar.", "url": "/begaran/" ~ b.id, "lank_text": "Begäran " ~ (b.arende_nr or ("#" ~ b.id))}) }}'></div>
+<noscript><p class="notis" role="status">AI-stödet söker efter fler handlingar. Du kan lämna sidan och komma tillbaka senare.</p></noscript>
 {% elif b.ai_forslag_at %}
 {# Det AI-stödet har gjort står här, en gång, i en egen ruta med etikett (regel U2). #}
 {% set ai_valda = valda | selectattr("kalla", "equalto", "AI") | list %}
@@ -259,9 +258,8 @@ Sökningarna kommer med i svaret till personen.</p>
 </div>
 {% endif %}
 {% if b.kod == "NY" and ai_aktiv and b.ogranskade %}
-<p class="notis ai-arbetar" role="status" hx-get="/begaran/{{ b.id }}/ai-lage?granskning=1" hx-trigger="every 5s" hx-swap="none">
-<span class="snurra" aria-hidden="true"></span>
-AI-stödet granskar {{ "handlingen" if b.ogranskade | length == 1 else "handlingarna" }} som du lade till: hör {{ "den" if b.ogranskade | length == 1 else "de" }} till begäran, och finns det något att maska? Sidan uppdateras själv.</p>
+<div class="ai-jobb-krok" hidden data-ai-jobb='{{ ai_jobb_json({"id": "begaran-gransk:" ~ b.id, "status": "pagar", "tid": "lang", "text": "Jag granskar " ~ ("handlingen" if b.ogranskade | length == 1 else "handlingarna") ~ " som du lade till i begäran " ~ (b.arende_nr or ("#" ~ b.id)) ~ ". Det tar någon minut — du kan arbeta vidare under tiden, så säger jag till här när det är klart.", "url": "/begaran/" ~ b.id, "lank_text": "Begäran " ~ (b.arende_nr or ("#" ~ b.id))}) }}'></div>
+<noscript><p class="notis" role="status">AI-stödet granskar {{ "handlingen" if b.ogranskade | length == 1 else "handlingarna" }} som du lade till.</p></noscript>
 {% endif %}
 {% if valda %}
 {# Kolumnen Ärende bara när någon handling ligger i ett annat ärende (regel N3). #}
@@ -487,11 +485,8 @@ begäran blir klar och ärendet avslutas.{% if not svar_skicka.epost %} Sedan sk
 {# Två vägar härifrån, båda synliga (hittat av användaren 2026-09-27: att avsluta en begäran utan handlingar
    låg gömt, och begäran blev stående under Samla handlingar). #}
 {% if ai_aktiv and not b.ai_forslag_at and not b.ai_fel %}
-<p class="notis ai-arbetar" role="status" hx-get="/begaran/{{ b.id }}/ai-lage" hx-trigger="every 5s" hx-swap="none">
-<span class="snurra" aria-hidden="true"></span>
-AI-stödet söker efter handlingar som hör till begäran. Det kan ta några minuter.
-Du kan lämna sidan och komma tillbaka senare.
-Sidan uppdateras själv när AI-stödet är klart.</p>
+<div class="ai-jobb-krok" hidden data-ai-jobb='{{ ai_jobb_json({"id": "begaran:" ~ b.id, "status": "pagar", "tid": "lang", "text": "Jag söker igenom diariet efter handlingar till begäran " ~ (b.arende_nr or ("#" ~ b.id)) ~ ". Det kan ta några minuter, så lämna gärna sidan och jobba med annat under tiden — jag säger till här när jag är klar.", "url": "/begaran/" ~ b.id, "lank_text": "Begäran " ~ (b.arende_nr or ("#" ~ b.id))}) }}'></div>
+<noscript><p class="notis" role="status">AI-stödet söker efter handlingar som hör till begäran. Du kan lämna sidan och komma tillbaka senare.</p></noscript>
 {% endif %}
 {# Listan och sökningen står ovanför (regel U1): här bara hur man går vidare. #}
 {% if kan_samla and b.svar_utkast %}<p>Svaret är sparat. Läs det och skicka det under {{ "Inga personuppgifter finns" if b.arende_typ == "BEGARAN_GDPR" else "Inga handlingar finns" }}.</p>
@@ -794,8 +789,8 @@ Sidan uppdateras själv när AI-stödet är klart.</p>
 Avsändare och mottagare i elevärenden döljs också. Döljs något, prövas utdraget som delvis sekretess: beslutet anger
 lagrummen och hur man överklagar. Välj datum om personen bara vill ha en viss period.</p>
 {% elif du.vantar %}
-<p class="notis" role="status">AI-stödet kontrollerar om fler uppgifter ska döljas i {{ du.vantar }} {{ "handling" if du.vantar == 1 else "handlingar" }}.
-Vänta med att lämna ut diarieutdraget. När AI-stödet är klart står det här, och du klickar <strong>Uppdatera diarieutdraget</strong>.</p>
+<p class="ledtext">Diarieutdraget väntar på sekretesskontroll av {{ du.vantar }} {{ "handling" if du.vantar == 1 else "handlingar" }} (du får besked i Fråga AI när det är klart). Klicka sedan <strong>Uppdatera diarieutdraget</strong>.</p>
+<div class="ai-jobb-krok" hidden data-ai-jobb='{{ ai_jobb_json({"id": "begaran-utdrag:" ~ b.id, "status": "pagar", "tid": "lang", "text": "Jag kontrollerar om fler uppgifter ska döljas i " ~ du.vantar ~ (" handling" if du.vantar == 1 else " handlingar") ~ " inför diarieutdraget i begäran " ~ (b.arende_nr or ("#" ~ b.id)) ~ ". Vänta med att lämna ut det — jag säger till här när det är klart.", "url": "/begaran/" ~ b.id ~ "#diarieutdrag", "lank_text": "Begäran " ~ (b.arende_nr or ("#" ~ b.id))}) }}'></div>
 {% elif du.rattelser %}
 <p class="notis" role="status">AI-stödet föreslår att fler uppgifter döljs i {{ du.rattelser }} {{ "handling" if du.rattelser == 1 else "handlingar" }}.
 {% if user.roll == "ADMIN" %}Godkänn eller avslå förslagen under <a href="/#att-gora">Rättelser att godkänna</a>.{% else %}Registratorn godkänner eller avslår förslagen.{% endif %} Klicka sedan <strong>Uppdatera diarieutdraget</strong>.</p>

@@ -16,14 +16,18 @@ def test_ai_lage_svarar_204_tills_ai_stodet_ar_klart(env):
         c.execute("UPDATE begaran SET ai_forslag_at = NULL, ai_fel = NULL WHERE id = ?", (bid,))
         c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('ai_puls', ?)",
                   (datetime.now(timezone.utc).isoformat(),))
+    # Ändrat medvetet (beslut av användaren 2026-12-02, docs/plan/2026-12-02_ai_status_i_fraga_ai.md):
+    # Begäran skickar sin AI-status till Fråga AI via data-ai-jobb och /api/ai/aktivitet i stället för en snurrande toppnotis.
     html = client.get(f"/begaran/{bid}").text
-    assert f'hx-get="/begaran/{bid}/ai-lage"' in html and "Du kan lämna sidan" in html
+    assert "data-ai-jobb=" in html and f"begaran:{bid}" in html and "Du kan lämna sidan" in html
+    assert client.get(f"/api/ai/aktivitet?bevaka=begaran:{bid}").json()["jobb"][0]["status"] == "pagar"
     r = client.get(f"/begaran/{bid}/ai-lage", headers={"HX-Request": "true"})
     assert r.status_code == 204
     with c:
         c.execute("UPDATE begaran SET ai_forslag_at = ?, ai_sokord = '[\"protokoll\"]' WHERE id = ?",
                   (datetime.now(timezone.utc).isoformat(), bid))
     c.close()
+    assert client.get(f"/api/ai/aktivitet?bevaka=begaran:{bid}").json()["jobb"][0]["status"] == "klar"
     r = client.get(f"/begaran/{bid}/ai-lage", headers={"HX-Request": "true"})
     assert r.headers.get("HX-Refresh") == "true"
     html = client.get(f"/begaran/{bid}").text

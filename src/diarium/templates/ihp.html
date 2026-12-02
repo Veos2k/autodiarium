@@ -25,7 +25,8 @@
     <div class="nasta-bar-inre">
         <p><strong>Nästa steg:</strong>
         {% if forslag %}Godkänn eller avslå AI-stödets förslag på ändringar.
-        {% elif jobb and jobb.status == "KOR" %}AI-stödet {{ "granskar planen" if jobb.typ == "GRANSKA" else "ändrar planen" }}. Vänta tills det är klart.
+        {% elif jobb and jobb.status == "KOR" %}Arbetet med planen pågår i bakgrunden (du får besked i Fråga AI när det är klart).
+        {% if jobb.typ != "GRANSKA" %}<span class="ai-jobb-krok" hidden data-ai-jobb='{{ ai_jobb_json({"id": "ihp:" ~ jobb.id, "status": "pagar", "tid": "lang", "text": "Jag arbetar med dina ändringar i informationshanteringsplanen. Det kan ta några minuter, så fortsätt gärna med annat under tiden — jag säger till här när förslaget är klart.", "url": "/installningar/ihp", "lank_text": "Informationshanteringsplanen", "form": "ihp-form"}) }}'></span>{% endif %}
         {% elif sd %}Låt styrelsen skriva under planen, och ladda upp den.
         {% elif u.status == "GALLER" %}Planen är fastställd. Ändra och spara utkastet om något behöver ändras.
         {% elif granskning %}{{ "AI-stödet hittade inga brister." if granskning.res.foljer_lagen else "Läs AI-stödets synpunkter." }} Gör dokumentet för styrelsens underskrift.
@@ -201,7 +202,8 @@
 {% else %}
 {# Stegen i ordning, direkt efter Spara utkastet: AI-stödet granskar, registratorn gör PDF:en, styrelsen skriver under. #}
 {% if jobb and jobb.status == "KOR" and jobb.typ == "GRANSKA" %}
-{% with lage = {"kod": "arbetar", "text": "AI-stödet granskar planen mot lagarna. Det kan ta några minuter. Resultatet visas här."}, hid = "ihp", liten = False, url = "/installningar/ihp/ai/" ~ jobb.id, form = "ihp-form" %}{% include "_ai_lage.html" %}{% endwith %}
+{% with lage = {"kod": "arbetar", "text": "Jag granskar informationshanteringsplanen mot lagarna. Det kan ta några minuter, så fortsätt gärna med annat under tiden — jag säger till här när resultatet finns."}, hid = "ihp", liten = False, jobb_id = "ihp:" ~ jobb.id, jobb_url = "/installningar/ihp", lank_text = "Informationshanteringsplanen", form = "ihp-form" %}{% include "_ai_lage.html" %}{% endwith %}
+<p class="ledtext">En granskning av planen pågår i bakgrunden. Du får besked i Fråga AI när resultatet är klart.</p>
 {% elif granskning %}
 <div id="granskning">
 {% if granskning.res.foljer_lagen %}

@@ -971,6 +971,9 @@ def svc_mal_dagar(conn):
 jinja_env.filters["dag"] = lambda v: (datum_filter(v) or "").split(" ")[0]
 jinja_env.filters["markdown"] = render_markdown
 jinja_env.globals["ai_knapp"] = lambda: _assistent.knapp()  # "AI" eller "Alba (AI)" (E6)
+jinja_env.globals["ai_assistent_namn"] = lambda: _assistent.visning()  # "AI-assistenten" eller "Alba (AI)"
+from .ai_narvaro import jobb_json as _ai_jobb_json
+jinja_env.globals["ai_jobb_json"] = _ai_jobb_json
 def lagrum_lank_filter(s):
     """Jinja filter: lagrum -> wiki länk eller tom sträng."""
     lank = lagrum_lank(s)

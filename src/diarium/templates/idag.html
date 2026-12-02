@@ -167,11 +167,16 @@
 {% if ogranskade %}<div class="sektion-om"><span class="sektion-om-text">Hur granskar jag?</span> {% call hjalp("granska-tips", "Hur granskar jag?") %}{% if not ogranskade|selectattr("ai_sakerhet")|list %}Öppna handlingarna en och en, kontrollera uppgifterna och godkänn. AI-stödet har inte föreslagit något för dem.{% else %}AI-stödet har föreslagit uppgifter för de här handlingarna. Färgen visar hur noga du behöver granska: <span class="sakerhet sakerhet-GRON">Grön</span> AI-stödet var säkert, <span class="sakerhet sakerhet-GUL">Gul</span> kontrollera det som står på handlingen, <span class="sakerhet sakerhet-ROD">Röd</span> granska noga. De gröna är redan markerade. Titta igenom dem och klicka <strong>Godkänn markerade</strong>. Gula och röda öppnar du och kontrollerar en och en.{% endif %}{% endcall %}</div>{% endif %}
 {% if auto_godkann_antal is not none %}<p class="ledtext" id="auto-godkann-rad">Automatiskt godkännande är på: AI-stödets förslag godkänns direkt. {% if auto_godkann_antal %}<a href="/sok?granskning=auto">{{ auto_godkann_antal }} {{ "handling" if auto_godkann_antal == 1 else "handlingar" }}</a> har ingen människa granskat än. De syns inte i det öppna diariet förrän du har granskat dem.{% endif %} <a href="/installningar#auto-godkann">Ändra</a></p>{% endif %}
 {% if ai_ko %}
-{# Kön som väntar på AI-stödets förslag. Då syns ett stopp i AI-stödet direkt (användaren 2026-11-09). #}
-<p class="notis {% if ai_puls_min is none or ai_puls_min > 10 %}varning{% else %}info{% endif %}" role="status" id="ai-ko">
-{% if ai_puls_min is none %}AI-stödet har inte hört av sig än.{% elif ai_puls_min > 10 %}AI-stödet hördes senast för {{ ai_puls_min }} minuter sedan.{% endif %}
+{% if ai_puls_min is none or ai_puls_min > 10 %}
+{# Stopp i AI-stödet ska synas direkt på Idag som varning (användaren 2026-11-09). #}
+<p class="notis varning" role="status" id="ai-ko">
+{% if ai_puls_min is none %}AI-stödet har inte hört av sig än.{% else %}AI-stödet hördes senast för {{ ai_puls_min }} minuter sedan.{% endif %}
 {{ ai_ko.antal }} {{ "handling väntar" if ai_ko.antal == 1 else "handlingar väntar" }} på AI-stödets förslag{% if ai_ko.aldsta_min is not none %} (den äldsta i {{ ai_ko.aldsta_min }} minuter){% endif %}.{% if ai_aktivitet %} Just nu arbetar AI-stödet med en sak i taget ({{ ai_aktivitet.steg }}).{% endif %}
 Du kan fylla i uppgifterna själv genom att öppna handlingen.</p>
+{% else %}
+{# När AI-stödet arbetar aktivt genom kön rapporteras det lugnt i Fråga AI i stället för en extra ruta (beslut 2026-12-02). #}
+<div class="ai-jobb-krok" hidden data-ai-jobb='{{ ai_jobb_json({"id": "ai-ko:1", "status": "pagar", "tid": "lang", "passiv": true, "text": "Jag jobbar igenom kön: " ~ ai_ko.antal ~ (" handling väntar" if ai_ko.antal == 1 else " handlingar väntar") ~ " på förslag." ~ ((" Just nu arbetar jag med: " ~ ai_aktivitet.steg ~ ".") if ai_aktivitet else "") ~ " Du kan arbeta med annat under tiden — jag säger till här när kön är klar.", "url": "/#granska-kort", "lank_text": "Att granska"}) }}'></div>
+{% endif %}
 {% endif %}
 {% if granska_rader %}
 

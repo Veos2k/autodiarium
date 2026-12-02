@@ -58,7 +58,7 @@
 {% if visa_sekretess %}
 <p class="ai-sekretess" id="ai-sekretess"><strong>Sekretess:</strong>
 {% if sekr_forslag %}AI-stödet föreslår {% for r in sekr_forslag %}{% if r.falt == "sekretess_lagrum" %}{{ (r.nytt_varde | fran_json | join(", ")) or "ingen sekretess" }}{% else %}att dölja {{ (r.nytt_varde | fran_json | join(", ")) or "inget" }}{% endif %}{{ " och " if not loop.last }}{% endfor %}. <a href="#rattelser">Godkänn eller avslå förslaget</a>.
-{% elif handling.sekretess_ai_begard_at %}<span id="sekr-status" hx-get="/api/handlingar/{{ handling.id }}/sekretess-status" hx-trigger="load delay:3s" hx-swap="innerHTML">AI-stödet prövar handlingen så snart det kan...</span>
+{% elif handling.sekretess_ai_begard_at %}<span id="sekr-status">Väntar på sekretessprövning (du får besked i Fråga AI när den är klar).</span><span class="ai-jobb-krok" hidden data-ai-jobb='{{ ai_jobb_json({"id": "handling:" ~ handling.id, "status": "pagar", "steg": 2, "tid": "lang", "text": "Jag prövar sekretessen för handlingen nu. Det tar ungefär en minut — fortsätt gärna med annat under tiden, så säger jag till här när det är klart.", "url": "/handlingar/" ~ handling.id, "lank_text": "Handlingen", "form": "uppgifter"}) }}'></span>
 {% elif handling.sekretess_ai_at %}{% if handling.lagrum_lista %}AI-stödet prövade sekretessen {{ handling.sekretess_ai_at | datum }}. Markeringen står under Sekretess.{% else %}AI-stödet hittade ingen sekretess ({{ handling.sekretess_ai_at | datum }}).{% endif %}
 {# Markeringen kom redan vid intaget: säg det, inte att AI-stödet ska läsa handlingen (användaren 2026-10-11). #}
 {% elif handling.lagrum_lista %}AI-stödet satte markeringen ({{ handling.lagrum_lista | join(", ") }}) vid intaget. Den står under Sekretess.
@@ -122,8 +122,8 @@
     <p>Först: låt AI-stödet kontrollera anledningen. Därefter kan du spara. Du bestämmer.</p>
     <div class="form-row">
         <label for="f-sekretess-skal">Anledning</label>
-        {# Samma låsta, andande yta som när AI-stödet formulerar en text (användaren 2026-10-10). #}
-        <span class="formulera-falt flera-rader ai-yta" data-arbetar-text="AI-stödet kontrollerar ändringen …">
+        {# Fältet låses lugnt medan AI:n kontrollerar; Fråga AI berättar vad som pågår (beslut 2026-12-02). #}
+        <span class="formulera-falt flera-rader ai-yta">
             <textarea id="f-sekretess-skal" name="skal" rows="3" maxlength="500"></textarea></span>
     </div>
     <div class="knapprad"><button type="button" id="btn-sekretess-kontroll" class="sekundar forst">Låt AI-stödet kontrollera</button></div>

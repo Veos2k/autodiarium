@@ -158,9 +158,11 @@ def test_css_for_kontrastlage_mindre_rorelse_och_mobil():
                 ".stegvis-rad li.klar", ".reglage input:checked + .reglage-spar"):
         assert sel in fc, sel
     rm = re.search(r"@media \(prefers-reduced-motion: reduce\) \{\n  \.snurra,[^}]*\}", css).group(0)
-    for sel in ("#chatt-form button.upptagen::before", "button[data-skickar].htmx-request::before",
-                "button.renskriv.arbetar::before"):
+    # Ändrat medvetet (beslut av användaren 2026-12-02, docs/plan/2026-12-02_ai_status_i_fraga_ai.md):
+    # button.renskriv.arbetar::before-snurran ersattes av Fråga AI:s lugna statusindikator (.chatt-aktiv-prick).
+    for sel in ("#chatt-form button.upptagen::before", "button[data-skickar].htmx-request::before"):
         assert sel in rm and "animation-duration: 3s" in rm, sel
+    assert ".chatt-aktiv-prick { animation-duration: 5s; }" in css
     assert "upptagen::before { animation: none; }" not in css, "chattens snurra stannar inte helt"
     tid = re.search(r"input\[type=time\] \{[^}]*\}", css).group(0)
     assert "color-scheme" not in tid, "klockfältet följer temat, inte datorns inställning"

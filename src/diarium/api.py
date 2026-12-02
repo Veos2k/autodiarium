@@ -1188,8 +1188,11 @@ async def upload(request: Request):
                      aktor=("ANVANDARE", str(user["id"])))
         # Från webbsidan: gå direkt till den nya handlingen, så att registratorn kan fylla i uppgifterna.
         from fastapi.responses import JSONResponse
-        return JSONResponse({"handling_id": hid},
-                            headers={"HX-Redirect": f"/handlingar/{hid}"} if request.headers.get("hx-request") else None)
+        from .ai_narvaro import jobb_handling, jobb_header
+        hdrs = jobb_header(jobb_handling(conn, hid, user["roll"]))
+        if request.headers.get("hx-request"):
+            hdrs["HX-Redirect"] = f"/handlingar/{hid}"
+        return JSONResponse({"handling_id": hid}, headers=hdrs or None)
     finally:
         conn.close()
 
@@ -1254,6 +1257,8 @@ async def skapa_filer(request: Request):
                 nya.append(hid)
             elif dubl not in fanns:
                 fanns.append(dubl)
+        from .ai_narvaro import jobb_handling, jobb_header
+        ai_hdr = jobb_header([jobb_handling(conn, hid, user["roll"]) for hid in nya[:5]])
         if arende_id:
             from .service import handling_koppla as _koppla
             for hid in nya:
@@ -1264,7 +1269,7 @@ async def skapa_filer(request: Request):
                 svar = (svar + " " if svar else "") + f"{len(fanns)} {'fil fanns' if len(fanns) == 1 else 'filer fanns'} redan i diariet och registrerades inte igen."
             return JSONResponse({"nya": nya, "fanns": fanns},
                                 headers=kvitto(svar or "Inget registrerades: filen fanns redan i diariet.",
-                                               **{"HX-Redirect": f"/arenden/{arende_id}#handlingar"}))
+                                               **{"HX-Redirect": f"/arenden/{arende_id}#handlingar", **ai_hdr}))
         q = "nya=" + ",".join(map(str, nya)) + ("&fanns=" + ",".join(map(str, fanns)) if fanns else "")
         # Kvittot säger vad som hände (fel hittat 2026-09-28: "Klart" fast filen redan fanns och inget registrerades).
         if nya and not fanns:
@@ -1273,7 +1278,7 @@ async def skapa_filer(request: Request):
             svar = f"{len(nya)} {'fil är registrerad' if len(nya) == 1 else 'filer är registrerade'}. {len(fanns)} fanns redan och registrerades inte igen."
         else:
             svar = None  # sidan säger själv att filen redan fanns
-        return JSONResponse({"nya": nya, "fanns": fanns}, headers=kvitto(svar, **{"HX-Redirect": f"/skapa?{q}#steg2"}))
+        return JSONResponse({"nya": nya, "fanns": fanns}, headers=kvitto(svar, **{"HX-Redirect": f"/skapa?{q}#steg2", **ai_hdr}))
     finally:
         conn.close()
 
@@ -1983,7 +1988,9 @@ async def handling_sekretess_forslag(request: Request, id: int):
         conn.execute("UPDATE handling SET process_kod = NULL WHERE id = ?", (id,))
         conn.commit()
         antal = sekretess_begar(conn, [id], ("ANVANDARE", str(user["id"])))
-        return Response(status_code=204, headers={"HX-Refresh": "true"})
+        from .ai_narvaro import jobb_handling, jobb_header
+        hdrs = {"HX-Refresh": "true", **jobb_header(jobb_handling(conn, id, user["roll"]), tyst_kvitto=True)}
+        return Response(status_code=204, headers=hdrs)
     finally:
         conn.close()
 
@@ -2006,19 +2013,27 @@ async def ihp_utkast(request: Request):
         conn.close()
     # Nästa steg börjar av sig självt: AI-stödet granskar det sparade utkastet (fel hittat av användaren 2026-09-28:
     # efter Spara hände inget, och Granska låg högst upp på sidan utan att något pekade dit).
+    from .ai_narvaro import jobb_ihp, jobb_header
+    ai_hdr = {}
     try:
-        ihp.starta_ai(db_sokvag(), vid, "GRANSKA")
-        svar = "Klart. Utkastet är sparat. AI-stödet granskar det nu mot lagarna. Det tar några minuter."
+        jid = ihp.starta_ai(db_sokvag(), vid, "GRANSKA")
+        c2 = get_db()
+        try:
+            ai_hdr = jobb_header(jobb_ihp(c2, jid, user["roll"]), tyst_kvitto=True)
+        finally:
+            c2.close()
+        svar = "Klart. Utkastet är sparat. AI-stödet granskar det nu mot lagarna."
     except ValueError:
         svar = "Klart. Utkastet är sparat. AI-stödet arbetar redan med planen. Granska igen när det är klart."
     return Response(content=json.dumps({"ok": True}), media_type="application/json",
-                    headers=kvitto(svar, **{"HX-Refresh": "true"}))
+                    headers=kvitto(svar, **{"HX-Refresh": "true", **ai_hdr}))
 
 
 @app.post("/api/ihp/granska")
 async def ihp_granska(request: Request):
     """Låt AI-stödet granska utkastet mot lagarna (i bakgrunden)."""
     from . import ihp
+    from .ai_narvaro import jobb_ihp, jobb_header
     user = require_role(request, "ADMIN")
     conn = get_db()
     try:
@@ -2026,16 +2041,22 @@ async def ihp_granska(request: Request):
     finally:
         conn.close()
     try:
-        ihp.starta_ai(db_sokvag(), u["id"], "GRANSKA")
+        jid = ihp.starta_ai(db_sokvag(), u["id"], "GRANSKA")
     except ValueError as e:
         raise HTTPException(409, str(e))
-    return Response(content=json.dumps({"ok": True}), media_type="application/json", headers={"HX-Refresh": "true"})
+    c2 = get_db()
+    try:
+        ai_hdr = jobb_header(jobb_ihp(c2, jid, user["roll"]), tyst_kvitto=True)
+    finally:
+        c2.close()
+    return Response(content=json.dumps({"ok": True}), media_type="application/json", headers={"HX-Refresh": "true", **ai_hdr})
 
 
 @app.post("/api/ihp/andra")
 async def ihp_andra(request: Request):
     """Be AI-stödet föreslå ändringar enligt en instruktion. Registratorn godkänner eller avslår sedan."""
     from . import ihp
+    from .ai_narvaro import jobb_ihp, jobb_header
     user = require_role(request, "ADMIN")
     form = await request.form()
     instruktion = " ".join(str(form.get("instruktion", "")).split())
@@ -2047,15 +2068,21 @@ async def ihp_andra(request: Request):
     finally:
         conn.close()
     try:
-        ihp.starta_ai(db_sokvag(), u["id"], "ANDRA", instruktion[:2000])
+        jid = ihp.starta_ai(db_sokvag(), u["id"], "ANDRA", instruktion[:2000])
     except ValueError as e:
         raise HTTPException(409, str(e))
-    return Response(content=json.dumps({"ok": True}), media_type="application/json", headers={"HX-Refresh": "true"})
+    c2 = get_db()
+    try:
+        ai_hdr = jobb_header(jobb_ihp(c2, jid, user["roll"]), tyst_kvitto=True)
+    finally:
+        c2.close()
+    return Response(content=json.dumps({"ok": True}), media_type="application/json", headers={"HX-Refresh": "true", **ai_hdr})
 
 
 @app.post("/api/ihp/ai/{jid}/godkann")
 async def ihp_ai_godkann(request: Request, jid: int):
     from . import ihp
+    from .ai_narvaro import jobb_ihp, jobb_header
     user = require_role(request, "ADMIN")
     conn = get_db()
     try:
@@ -2066,11 +2093,17 @@ async def ihp_ai_godkann(request: Request, jid: int):
         vid = conn.execute("SELECT version_id FROM ihp_ai WHERE id = ?", (jid,)).fetchone()[0]
     finally:
         conn.close()
+    ai_hdr = {}
     try:
-        ihp.starta_ai(db_sokvag(), vid, "GRANSKA")  # det ändrade utkastet granskas direkt
+        ny_jid = ihp.starta_ai(db_sokvag(), vid, "GRANSKA")  # det ändrade utkastet granskas direkt
+        c2 = get_db()
+        try:
+            ai_hdr = jobb_header(jobb_ihp(c2, ny_jid, user["roll"]))
+        finally:
+            c2.close()
     except ValueError:
         pass
-    return Response(content=json.dumps({"ok": True}), media_type="application/json", headers={"HX-Refresh": "true"})
+    return Response(content=json.dumps({"ok": True}), media_type="application/json", headers={"HX-Refresh": "true", **ai_hdr})
 
 
 @app.post("/api/ihp/ai/{jid}/avsla")
@@ -2120,10 +2153,12 @@ async def ihp_mall(request: Request):
 async def lagwiki_kontrollera(request: Request):
     """Hämta lagtexten nu och jämför med wikin (i bakgrunden)."""
     from . import lagkallor
-    require_role(request, "ADMIN")
+    from .ai_narvaro import jobb_lagwiki, jobb_header
+    user = require_role(request, "ADMIN")
     if not lagkallor.starta(db_sokvag()):
         raise HTTPException(409, "En kontroll pågår redan. Vänta tills den är klar.")
-    return Response(content=json.dumps({"ok": True}), media_type="application/json", headers={"HX-Refresh": "true"})
+    ai_hdr = jobb_header(jobb_lagwiki(user["roll"]), tyst_kvitto=True)
+    return Response(content=json.dumps({"ok": True}), media_type="application/json", headers={"HX-Refresh": "true", **ai_hdr})
 
 
 @app.post("/api/lagwiki/intervall")
@@ -2674,12 +2709,14 @@ async def begaran_endpoint(request: Request):
                                      aktor=("ANVANDARE", str(user["id"])))
         except ValueError as e:
             raise HTTPException(409 if hasattr(e, "begaran_id") else 400, str(e))
+        from .ai_narvaro import jobb_begaran, jobb_header
+        ai_hdr = jobb_header(jobb_begaran(conn, bid, user["roll"]))
         if request.headers.get("HX-Request"):
             resp = {"id": bid, "arende_id": aid}
-            return Response(content=json.dumps(resp), 
-                           headers={"HX-Redirect": f"/begaran/{bid}"},
+            return Response(content=json.dumps(resp),
+                           headers={"HX-Redirect": f"/begaran/{bid}", **ai_hdr},
                            media_type="application/json")
-        return {"id": bid, "arende_id": aid}
+        return JSONResponse({"id": bid, "arende_id": aid}, headers=ai_hdr or None)
     finally:
         conn.close()
 
@@ -3772,11 +3809,13 @@ async def begaran_lagg_till_endpoint(request: Request, id: int):
             raise HTTPException(400, str(e))
         except BegaranLast:
             raise HTTPException(409, "Begäran är lämnad till beslutsfattaren. Ta tillbaka den först.")
+        from .ai_narvaro import jobb_begaran_gransk, jobb_header
+        ai_hdr = jobb_header(jobb_begaran_gransk(conn, id, user["roll"]))
         if request.headers.get("HX-Request"):
             resp = {"lagt_till": len(ids)}
-            return Response(content=json.dumps(resp), headers={"HX-Refresh": "true"},
+            return Response(content=json.dumps(resp), headers={"HX-Refresh": "true", **ai_hdr},
                             media_type="application/json")
-        return {"lagt_till": len(ids)}
+        return JSONResponse({"lagt_till": len(ids)}, headers=ai_hdr or None)
     finally:
         conn.close()
 
@@ -3883,9 +3922,11 @@ async def begaran_registrering_endpoint(request: Request, id: int):
             raise HTTPException(409, str(e))
         except ValueError as e:
             raise HTTPException(400, str(e))
+        from .ai_narvaro import jobb_begaran, jobb_header
+        ai_hdr = jobb_header(jobb_begaran(conn, id, user["roll"])) if soker_igen else {}
         text = ("Klart. Registreringen är ändrad. AI-stödet söker efter handlingar igen." if soker_igen
                 else "Klart. Registreringen är ändrad.")
-        return Response(content=json.dumps({"ok": True}), headers=kvitto(text, **{"HX-Refresh": "true"}),
+        return Response(content=json.dumps({"ok": True}), headers=kvitto(text, **{"HX-Refresh": "true", **ai_hdr}),
                         media_type="application/json")
     finally:
         conn.close()
@@ -3905,9 +3946,11 @@ async def begaran_ai_sok(request: Request, id: int):
             raise HTTPException(404, str(e))
         except ValueError as e:
             raise HTTPException(400, str(e))
+        from .ai_narvaro import jobb_begaran, jobb_header
+        ai_hdr = jobb_header(jobb_begaran(conn, id, user["roll"]), tyst_kvitto=True)
         return Response(content=json.dumps({"ok": True}),
                         headers=kvitto("Klart. AI-stödet har fått begäran igen och söker nu.",
-                                       **{"HX-Refresh": "true"}),
+                                       **{"HX-Refresh": "true", **ai_hdr}),
                         media_type="application/json")
     finally:
         conn.close()
@@ -4583,7 +4626,9 @@ async def arende_sekretess_forslag(request: Request, id: int):
         if not handlingar:
             raise HTTPException(400, "Ärendet har inga handlingar.")
         sekretess_begar(conn, handlingar, ("ANVANDARE", str(user["id"])))
-        return Response(status_code=204, headers={"HX-Refresh": "true"})
+        from .ai_narvaro import jobb_handling, jobb_header
+        ai_hdr = jobb_header([jobb_handling(conn, hid, user["roll"]) for hid in handlingar[:5]], tyst_kvitto=True)
+        return Response(status_code=204, headers={"HX-Refresh": "true", **ai_hdr})
     finally:
         conn.close()
 
@@ -4883,10 +4928,18 @@ async def begaran_diarieutdrag_endpoint(request: Request, id: int):
         conn.close()
 
     resp = {"ok": True, "handling_id": handling_id, "oklar": oklar}
+    ai_hdr = {}
+    if oklar:
+        c2 = get_db()
+        try:
+            from .ai_narvaro import jobb_begaran_utdrag, jobb_header
+            ai_hdr = jobb_header(jobb_begaran_utdrag(c2, id, user["roll"]))
+        finally:
+            c2.close()
     if request.headers.get("HX-Request"):
-        return Response(content=json.dumps(resp), headers={"HX-Refresh": "true"},
+        return Response(content=json.dumps(resp), headers={"HX-Refresh": "true", **ai_hdr},
                         media_type="application/json")
-    return resp
+    return JSONResponse(resp, headers=ai_hdr or None)
 
 
 @app.post("/api/notiser/lasta")
@@ -5210,6 +5263,8 @@ from .gallring import registrera_rutter as _gallring_rutter  # noqa: E402  gallr
 _gallring_rutter(app)
 from .ui import register_ui_routes
 register_ui_routes(app)
+from .ai_narvaro import registrera_rutter as _ai_narvaro_rutter  # samlad AI-närvaro i Fråga AI (2026-12-02)
+_ai_narvaro_rutter(app)
 from .overklagande_rutter import registrera_rutter as _overklagande_rutter  # överklagande och korshänvisningar
 _overklagande_rutter(app)
 

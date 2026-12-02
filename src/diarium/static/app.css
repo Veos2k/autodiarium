@@ -1170,15 +1170,43 @@ dl.uppgifter dd, dl.nyckeltal dd { min-width: 0; overflow-wrap: anywhere; }
 #chatt .chatt-ansikte { border: 0; border-radius: 0; box-shadow: none; margin: 0; max-width: none; }
 #chatt[open] .chatt-ansikte { width: 3.25rem; height: 3.25rem; margin: -.45rem 0; }
 @media (max-width: 640px) { #chatt[open] .chatt-ansikte { width: 2.75rem; height: 2.75rem; margin: -.35rem 0; } }
-#chatt:not([open]) > summary { width: 4.25rem; height: 4.25rem; padding: 0; justify-content: center; background: transparent;
+#chatt:not([open]) > summary { position: relative; width: 4.25rem; height: 4.25rem; padding: 0; justify-content: center; background: transparent;
   box-shadow: none; border-radius: 50%; }
 #chatt:not([open]) > summary > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 #chatt:not([open]) .chatt-ansikte { width: 4.25rem; height: 4.25rem; filter: drop-shadow(0 6px 14px rgba(20, 30, 50, .28));
   transition: transform .15s ease; }
 #chatt:not([open]) > summary:hover .chatt-ansikte { transform: translateY(-2px) scale(1.04); }
 #chatt:not([open]) > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { #chatt:not([open]) .chatt-ansikte { transition: none; } }
+/* Aktiv prick på minimerad chattknapp när AI:n arbetar i bakgrunden (beslut 2026-12-02). */
+.chatt-aktiv-prick { position: absolute; top: .2rem; right: .2rem; width: .85rem; height: .85rem; border-radius: 50%;
+  background: var(--ok); border: 2px solid var(--surface); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 30%, transparent);
+  animation: chatt-prick 2.2s ease-in-out infinite; pointer-events: none; }
+.chatt-aktiv-prick[hidden], #chatt[open] .chatt-aktiv-prick { display: none; }
+@keyframes chatt-prick { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.18); opacity: .78; } }
+@media (prefers-reduced-motion: reduce) {
+  #chatt:not([open]) .chatt-ansikte { transition: none; }
+  .chatt-aktiv-prick { animation-duration: 5s; }
+}
 .chatt-svar { position: relative; border-left: 0; padding: .25rem .25rem .25rem 2.4rem; min-height: 2rem; }
+.chatt-svar.chatt-status { background: color-mix(in srgb, var(--primary) 5%, var(--surface)); border-radius: calc(var(--radie) * .7);
+  padding: .5rem .65rem .5rem 2.55rem; }
+.chatt-svar.chatt-status::before { left: .35rem; top: .45rem; }
+.chatt-svar.chatt-status p { margin: 0 0 .3rem; font-size: .92rem; line-height: 1.4; }
+.chatt-svar.chatt-status p:last-child { margin-bottom: 0; }
+.chatt-status-meta { color: var(--muted); font-size: .82rem; }
+.chatt-status-atgard { margin-top: .35rem; font-size: .88rem; }
+.chatt-status-atgard a { font-weight: 600; }
+.chatt-status-visir { position: relative; height: .35rem; border-radius: 1rem; overflow: hidden; margin-top: .35rem;
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface)); }
+.chatt-status-visir span { position: absolute; top: 0; left: 0; width: 32%; height: 100%; border-radius: 1rem;
+  background: var(--primary); animation: chatt-status-svep 1.8s ease-in-out infinite alternate; }
+@keyframes chatt-status-svep { from { left: 0; } to { left: 68%; } }
+.chatt-svar.chatt-status-klar { background: color-mix(in srgb, var(--ok) 7%, var(--surface)); }
+.chatt-svar.chatt-status-fel, .chatt-svar.chatt-status-av { background: color-mix(in srgb, var(--warn, #b45309) 8%, var(--surface)); }
+.chatt-status-lage #chatt-logg:empty + .chatt-knappar { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .chatt-status-visir span { animation: none; left: 34%; }
+}
 /* EHT: sidans instruktion bakom ?-ikonen bredvid rubriken (användaren 2026-10-22), inte som en rad. */
 .rubrik-med-hjalp { display: flex; align-items: center; gap: .35rem; margin-bottom: .75rem; }
 .rubrik-med-hjalp h1 { margin-bottom: 0; }
@@ -1410,31 +1438,14 @@ details.rattelse[open] { background: var(--surface); border: 1px solid var(--bor
 #btn-sekretess-kontroll[hidden] { display: none; }
 #btn-sekretess-kontroll.forst { background: var(--primary); color: var(--surface); border-color: var(--primary); }  /* nästa steg: AI-stödet kontrollerar (användaren 2026-10-20) */
 .formulera-falt.ai-yta > textarea { padding-right: .6rem; padding-bottom: .5rem; }
-.formulera-falt.arbetar > input, .formulera-falt.arbetar > textarea { color: transparent; cursor: progress; }
+/* Medan AI-stödet skriver: lugnt låst fält utan blinkning eller pulserande yta (beslut 2026-12-02).
+   Texten förblir läsbar, fältet är readOnly och Fråga AI berättar vad som pågår. */
+.formulera-falt.arbetar > input, .formulera-falt.arbetar > textarea {
+    background: color-mix(in srgb, var(--primary) 5%, var(--surface-2));
+    border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+    color: var(--muted); cursor: progress;
+}
 .formulera-falt.arbetar .formulera-vaxla { visibility: hidden; }
-/* Medan AI-stödet skriver: ljus som andas långsamt under ytan (användaren 2026-10-09: långsamt, mjukt, mystiskt). */
-.formulera-falt.arbetar::after { content: attr(data-arbetar-text); position: absolute; inset: 0; z-index: 3; display: flex;
-    align-items: center; justify-content: center; padding: 0 .8rem; text-align: center; overflow: hidden;
-    border-radius: calc(var(--radie) * .6); border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--surface));
-    color: var(--primary); font-weight: 600; font-size: .92rem; letter-spacing: .04em; cursor: progress;
-    background-color: color-mix(in srgb, var(--primary) 5%, var(--surface));
-    background-image:
-        radial-gradient(ellipse 60% 120% at 20% 40%, color-mix(in srgb, var(--primary) 22%, transparent), transparent 70%),
-        radial-gradient(ellipse 55% 110% at 80% 60%, color-mix(in srgb, #7a5cc4 18%, transparent), transparent 70%),
-        radial-gradient(ellipse 40% 90% at 50% 50%, color-mix(in srgb, #3fa7b5 16%, transparent), transparent 70%);
-    background-size: 220% 220%, 200% 200%, 240% 240%; background-repeat: no-repeat;
-    animation: ai-drift 14s ease-in-out infinite alternate, ai-andas 5.5s ease-in-out infinite; }
-@keyframes ai-drift {
-    0%   { background-position: 0% 30%, 100% 70%, 50% 0%; }
-    33%  { background-position: 60% 80%, 30% 20%, 10% 60%; }
-    66%  { background-position: 100% 40%, 0% 90%, 90% 30%; }
-    100% { background-position: 40% 0%, 70% 50%, 40% 100%; } }
-@keyframes ai-andas {
-    0%, 100% { color: color-mix(in srgb, var(--primary) 55%, var(--surface));
-               box-shadow: inset 0 0 .4rem color-mix(in srgb, var(--primary) 8%, transparent); }
-    50%      { color: var(--primary);
-               box-shadow: inset 0 0 1.6rem color-mix(in srgb, var(--primary) 22%, transparent); } }
-@media (prefers-reduced-motion: reduce) { .formulera-falt.arbetar::after { animation: none; } }
 .formulera-notis { display: block; color: var(--muted); margin-top: .2rem; }
 .formulera-notis:empty { display: none; }
 
@@ -1804,9 +1815,12 @@ details.hamtrad.inaktiv > summary { border-left-color: var(--border-strong); }
 .hjalp-bred .hjalp-lista { columns: 3 18rem; column-gap: 2rem; }
 .hjalp-bred .hjalp-lista li { break-inside: avoid; border-top: none; border-bottom: 1px solid var(--border); }
 
-/* Provmejlet: snurran syns medan mejlet är på väg, sedan svaret (2026-10-15). */
-.notis.ai-arbetar.skickar { display: none; }
-form.htmx-request .notis.ai-arbetar.skickar { display: flex; }
+/* Icke-AI-laddare (Skolverket, provmejl, Google skolregister): snurran syns medan hämtningen pågår. */
+.notis.laddar { display: flex; align-items: center; gap: .5rem; }
+.notis.laddar .snurra { flex: none; }
+.notis.laddar span:not(.snurra) { flex: 1; }
+.notis.ai-arbetar.skickar, .notis.laddar.skickar { display: none; }
+form.htmx-request .notis.ai-arbetar.skickar, form.htmx-request .notis.laddar.skickar { display: flex; }
 form.htmx-request #prov-svar { display: none; }
 
 /* Inställningar: några ord om varje del. Försvinner när delen är öppen – då står den längre texten där (2026-10-15). */
@@ -2293,23 +2307,16 @@ p.fel[data-vid-falt]::before { content: "!"; display: inline-grid; place-items: 
   margin-top: .1rem; border-radius: 50%; background: var(--danger); color: var(--surface); font-size: .75rem; font-weight: 800; }
 .form-row > p.fel[data-vid-falt] { margin-bottom: 0; }
 
-/* Renskriv: knappen står kvar, och AI-stödets besked står bredvid den (användaren 2026-10-23). */
+/* Renskriv: knappen står kvar (avaktiverad medan AI:n arbetar); Fråga AI visar förloppet (beslut 2026-12-02). */
 .renskriv-rad { display: flex; align-items: center; gap: .3rem .75rem; flex-wrap: wrap; margin-top: .35rem; }
 .renskriv-rad button.renskriv { margin: 0; flex: none; }
 .renskriv-rad .formulera-notis { margin: 0; flex: 1 1 16rem; }
 .formulera-falt:has(.formulera-vaxla.ai[data-lage="ai"]) + .renskriv-rad .formulera-notis { font-weight: 600; color: var(--text); }
-button.renskriv.arbetar { display: inline-flex; align-items: center; gap: .45rem; cursor: progress; }
-button.renskriv.arbetar::before { content: ""; width: .8rem; height: .8rem; border-radius: 50%; flex: none; animation: snurra .9s linear infinite;
-  border: 2px solid color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor; }
 
-/* Fyll i med AI-stödet (elevärendenas formulär): raden med snurran tar hela bredden, och formuläret är låst tills
-   sidan laddas om med förslaget (användaren 2026-10-23). */
+/* Fyll i med AI-stödet (elevärendenas formulär): formuläret är låst medan AI-stödet fyller i (beslut 2026-10-23, 2026-12-02). */
 .eht-ai-form { margin: 0; }
-.eht-ai-form .notis.ai-arbetar.skickar { margin: 0; font-weight: 400; }
-.eht-ai-form.htmx-request > button { display: none; }
-.eht-ai-panel:has(form.htmx-request) > p { display: none; }
-.eht-ai-panel:has(form.htmx-request) > .eht-ai-form { flex: 1 1 100%; }
-body:has(.eht-ai-form.htmx-request) #eht-formular { opacity: .55; pointer-events: none; }
+body:has(.eht-ai-form.htmx-request) #eht-formular,
+body:has(.eht-svar-steg .htmx-request) #eht-formular { opacity: .55; pointer-events: none; }
 .eht-ny .tvakol { margin-top: .5rem; }
 .eht-ny form > button[type=submit] { margin-top: .75rem; }
 
@@ -2979,7 +2986,7 @@ details.kort.fallbar.ingen-begaran > summary { color: inherit; }
    Står sist i filen: reglerna för snurrorna står längre upp och har samma specificitet. */
 @media (prefers-reduced-motion: reduce) {
   .snurra, #chatt-form button.upptagen::before, button[data-skickar].htmx-request::before,
-  form.htmx-request button[data-skickar]::before, button.renskriv.arbetar::before { animation-duration: 3s; }
+  form.htmx-request button[data-skickar]::before { animation-duration: 3s; }
 }
 
 /* ?-ikonen för en hel del står först i delens innehåll, inte i rubrikraden: en knapp i en <summary> är ogiltig HTML

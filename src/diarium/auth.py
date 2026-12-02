@@ -223,7 +223,7 @@ def revisor_grind(conn, user, request):
 # dessutom att ärendet är ett elevärende.
 EHT_VAGAR = re.compile(
     r"^/(eht(/.*)?"
-    r"|api/eht/.*|api/formulera|api/chat(/steg)?|api/sidhjalp|wiki(/[\w-]+)?"
+    r"|api/eht/.*|api/formulera|api/chat(/steg)?|api/ai/aktivitet|api/sidhjalp|wiki(/[\w-]+)?"
     r"|api/arenden"
     r"|tjanst(/\d+(/fil/\d+)?)?|api/tjanst/\d+/(beslut|urval(/\d+)?)"
     r"|api/arenden/\d+/(deltagare(/\d+/(andra|ta-bort))?|uppgift|uppgift/\d+/klar|tilldela|avsluta)"
@@ -237,7 +237,7 @@ EHT_VAGAR = re.compile(
 # Klagomålen till huvudmannen (användaren 2026-11-10): sidan, ärendet och stegen i processen.
 # Avgränsad Skapa för att registrera ett nytt klagomål till huvudman (beslut av användaren 2026-11-22).
 HUVUDMAN_VAGAR = re.compile(
-    r"^/(huvudman(/\d+|/personer(/[a-z]+-\d+)?|/statistik(/export)?|/sok)?|klagomal(/\d+(/fil/\d+)?)?|skapa|api/klagomal(/analysera)?"
+    r"^/(huvudman(/\d+|/personer(/[a-z]+-\d+)?|/statistik(/export)?|/sok)?|klagomal(/\d+(/fil/\d+)?)?|skapa|api/klagomal(/analysera)?|api/ai/aktivitet"
     r"|api/huvudman/\d+/(last|begaran|bedomning|visa-personal|sjalv-jav)"
     r"|api/klagomal/\d+/(falt|steg|fraga|jav|handelse|sjalv-jav)"
     r"|api/klagomal/\d+/(fraga|jav|handelse)/\d+/(svar|ta-bort)"

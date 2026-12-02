@@ -115,14 +115,14 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
 {# Vad kontrollen rättade sägs inte (användaren 2026-10-24 kväll); bara att den inte kunde göras. #}
 {% if k and not k.gjord %}<p class="eht-kontroll varning"><strong>AI-stödet kunde inte kontrollera sorteringen.</strong> Läs den extra noga mot anmälan.</p>{% endif %}
 {% if anm_oro %}<p class="notis varning" id="anmal-oro" role="note">Det här kan vara något som skolan måste anmäla till socialtjänsten (orosanmälan). Gör det redan vid misstanke.</p>{% endif %}
-{% if oppet %}<form hx-post="/api/eht/arenden/{{ arende.id }}/sortera" hx-disabled-elt="find button" class="inline eht-ai-form">
-    <button type="submit" class="sekundar">Sortera igen med AI-stödet</button>
-    <p class="notis ai-arbetar skickar" role="status"><span class="snurra" aria-hidden="true"></span><span>AI-stödet läser anmälan. Det tar en till två minuter.</span></p></form>{% endif %}
+{% set sortera_cfg = {"id": "eht-sortera:" ~ arende.id, "tid": "lang", "url": "/eht/arenden/" ~ arende.id, "lank_text": "Ärende " ~ (arende.arende_nr or ("#" ~ arende.id)), "text": "Jag läser och sorterar anmälan i ärende " ~ (arende.arende_nr or ("#" ~ arende.id)) ~ ". Det tar 1–2 minuter — fortsätt gärna med annat under tiden, så säger jag till här när det är klart.", "klar_text": "Klart! Jag har sorterat anmälan. Kontrollera den mot anmälarens egna ord."} %}
+{% if oppet %}<form hx-post="/api/eht/arenden/{{ arende.id }}/sortera" hx-disabled-elt="find button" class="inline eht-ai-form" data-ai-knapp='{{ sortera_cfg | tojson }}'>
+    <button type="submit" class="sekundar">Sortera igen med AI-stödet</button></form>{% endif %}
 {% else %}
 <p class="notis" id="anmal-osorterad">AI-stödet har inte sorterat anmälan än. Det brukar ske inom några minuter efter att den kom in.</p>
-{% if oppet %}<form hx-post="/api/eht/arenden/{{ arende.id }}/sortera" hx-disabled-elt="find button" class="inline eht-ai-form">
-    <button type="submit">Sortera nu med AI-stödet</button>
-    <p class="notis ai-arbetar skickar" role="status"><span class="snurra" aria-hidden="true"></span><span>AI-stödet läser anmälan. Det tar en till två minuter.</span></p></form>{% endif %}
+{% set sortera_cfg = {"id": "eht-sortera:" ~ arende.id, "tid": "lang", "url": "/eht/arenden/" ~ arende.id, "lank_text": "Ärende " ~ (arende.arende_nr or ("#" ~ arende.id)), "text": "Jag läser och sorterar anmälan i ärende " ~ (arende.arende_nr or ("#" ~ arende.id)) ~ ". Det tar 1–2 minuter — fortsätt gärna med annat under tiden, så säger jag till här när det är klart.", "klar_text": "Klart! Jag har sorterat anmälan. Kontrollera den mot anmälarens egna ord."} %}
+{% if oppet %}<form hx-post="/api/eht/arenden/{{ arende.id }}/sortera" hx-disabled-elt="find button" class="inline eht-ai-form" data-ai-knapp='{{ sortera_cfg | tojson }}'>
+    <button type="submit">Sortera nu med AI-stödet</button></form>{% endif %}
 {% endif %}
 {% if kompl or not kompl_hinder %}
 {# Komplettering från anmälaren (eht_komplettera.py, användaren 2026-10-26): personalen har inget konto, så frågorna går

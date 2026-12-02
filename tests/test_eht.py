@@ -100,8 +100,10 @@ def test_e1_ingen_diarievag_ar_oppen_for_eht(env):
     # Ändrat medvetet (S5c): /hjalp skickar EHT till sin egen handbok, som inte har något ur diariet.
     # Ändrat medvetet (2026-11-20, TJ9 i docs/plan/2026-11-19_tjanstebehov.md): /tjanst listar bara de begäranden om
     # uppgifter för arbetet som väntar på elevhälsan eller som den har prövat, inget annat ur diariet (tests/test_tjanst.py).
-    tillatna = {"/mitt-konto", "/loggut", "/tema.css", "/epost-verifiera", "/wiki", "/api/tur", "/api/chat/steg", "/hjalp",
-                "/tjanst"}
+    # Ändrat medvetet (beslut av användaren 2026-12-02, A6 i docs/plan/2026-12-02_ai_status_i_fraga_ai.md): /api/ai/aktivitet
+    # visar bara pågående EHT-jobb för elevhälsan och aldrig något ur diariet (tests/test_ai_narvaro.py).
+    tillatna = {"/mitt-konto", "/loggut", "/tema.css", "/epost-verifiera", "/wiki", "/api/tur", "/api/chat/steg",
+                "/api/ai/aktivitet", "/hjalp", "/tjanst"}
     oppna = []
     for vag in _get_vagar():
         if vag in tillatna or vag.startswith("/wiki/"):

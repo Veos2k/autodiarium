@@ -81,16 +81,26 @@ def test_sidan_visar_att_ai_stodet_arbetar_och_sager_till_nar_det_ar_klart(env):
     with c:
         c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('ai_puls', ?)",
                   (datetime.now(timezone.utc).isoformat(),))
+    # Ändrat medvetet (beslut av användaren 2026-12-02, docs/plan/2026-12-02_ai_status_i_fraga_ai.md):
+    # AI-läget visas nu i Fråga AI via data-ai-jobb och /api/ai/aktivitet i stället för en toppbanner med hx-get.
     html = client.get(f"/handlingar/{hid}").text
-    assert "AI-stödet läser handlingen" in html and f'hx-get="/handlingar/{hid}/ai-lage"' in html
-    assert "AI-stödet läser" in client.get(f"/skapa?nya={hid}").text
+    assert "AI-stödet läser handlingen" in html and f"handling:{hid}" in html and "data-ai-jobb=" in html
+    assert f"handling:{hid}" in client.get(f"/skapa?nya={hid}").text
+    r_akt = client.get(f"/api/ai/aktivitet?bevaka=handling:{hid}")
+    assert r_akt.status_code == 200 and r_akt.json()["jobb"][0]["status"] == "pagar"
     r = client.get(f"/handlingar/{hid}/ai-lage", headers={"HX-Request": "true"})
     assert r.status_code == 200 and "HX-Trigger" not in r.headers
-    # Klart: svaret säger det, och sidan visar förslagen utan en extra ruta.
+    # Klart steg 1 -> steg 2 (sekretessprövning) när sekretess_direkt är på; helt klar när sekretess_ai_at är satt.
     with c:
         c.execute("UPDATE handling SET process_kod = '9.9' WHERE id = ?", (hid,))
     r = client.get(f"/handlingar/{hid}/ai-lage", headers={"HX-Request": "true"})
     assert r.headers.get("HX-Trigger") == "ai-klar" and "klart=" in r.headers.get("set-cookie", "")
+    st2 = client.get(f"/api/ai/aktivitet?bevaka=handling:{hid}").json()["jobb"][0]
+    assert st2["status"] == "pagar" and st2["steg"] == 2
+    with c:
+        c.execute("UPDATE handling SET sekretess_ai_at = ? WHERE id = ?",
+                  (datetime.now(timezone.utc).isoformat(), hid))
+    assert client.get(f"/api/ai/aktivitet?bevaka=handling:{hid}").json()["jobb"][0]["status"] == "klar"
     assert "ai-lage-klar" not in client.get(f"/handlingar/{hid}").text, "märket AI:ns förslag räcker sedan"
     # En gammal puls betyder att AI-stödet har stannat.
     with c:

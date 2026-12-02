@@ -32,10 +32,13 @@ def test_fyll_i_med_ai_stodet_visar_att_det_arbetar(env):
     s = _sida(client, f"/eht/arenden/{aid}/uppgifter/{uid}")
     form = s.select_one(f'form.eht-ai-form[hx-post="/api/eht/arenden/{aid}/uppgifter/{uid}/ai"]')
     assert form.select_one("button").get_text(strip=True) == "Fyll i med AI-stödet"
-    rad = form.select_one(".notis.ai-arbetar.skickar[role=status]")
-    assert rad.select_one(".snurra") and "Sidan uppdateras själv" in rad.get_text(" ", strip=True)
+    # Ändrat medvetet (beslut av användaren 2026-12-02, docs/plan/2026-12-02_ai_status_i_fraga_ai.md):
+    # i stället för en lokal snurrande notis skickar formuläret data-ai-knapp till Fråga AI, och formuläret är låst.
+    import json
+    cfg = json.loads(form["data-ai-knapp"])
+    assert cfg["id"] == f"eht-u:{aid}:{uid}" and "låser formuläret" in cfg["text"]
+    assert form.select_one(".notis.ai-arbetar.skickar") is None
     css = (STATIC / "app.css").read_text(encoding="utf-8")
-    assert "form.htmx-request .notis.ai-arbetar.skickar { display: flex; }" in css
     assert "body:has(.eht-ai-form.htmx-request) #eht-formular" in css, "formuläret är låst medan AI-stödet fyller i"
 
 
@@ -80,15 +83,15 @@ def test_nytt_elevarende_star_bland_de_oppna(env):
 
 def test_renskriv_och_fel_vid_faltet_i_app_js():
     js = (STATIC / "app.js").read_text(encoding="utf-8")
-    # Formulera om med AI-stödet (hette Renskriv till 2026-10-23): en egen rad med knappen och beskedet; knappen visar
-    # att den arbetar och går att klicka igen.
+    # Ändrat medvetet (beslut av användaren 2026-12-02, docs/plan/2026-12-02_ai_status_i_fraga_ai.md):
+    # knappen hålls avaktiverad utan snurra/textbyte; Fråga AI berättar att fältet är låst medan texten formuleras om.
     assert "rad.className = 'renskriv-rad'" in js and "rad.append(k, notis)" in js
-    assert "const NAMN = 'Formulera om med AI-stödet'" in js and "k.textContent = 'AI-stödet formulerar om …'" in js
-    assert "k.textContent = NAMN" in js and "'Renskriv'" not in js
+    assert "const NAMN = 'Formulera om med AI-stödet'" in js and "'Renskriv'" not in js
+    assert "Jag låser fältet" in js and "k.disabled = true;" in js
     # Användaren 2026-10-23: mallen skrivs av AI-stödet utifrån ärendet (data-mall-url); den vanliga mallen är reserv.
     assert "const MNAMN = f.dataset.mallUrl ? 'Föreslå rubriker med AI-stödet' : 'Använd mallen';" in js
     assert "f.dataset.formuleraUrl || '/api/formulera'" in js and "body.set('_falt', f.name)" in js
-    # Beskedet hittas också i raden (förut skrevs det i knappen).
+    # Beskedet hittas också i raden (reserv när Fråga AI inte finns).
     assert "function notisFor(ram)" in js and "notis: notisFor(ram)" in js
     # Ett fel i ett rutnät står i fältets egen ruta.
     assert "/grid/.test(getComputedStyle(foralder).display) && plats.matches('.form-row')" in js
