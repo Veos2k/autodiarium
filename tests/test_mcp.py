@@ -259,9 +259,15 @@ def test_mcp_tool_names():
         "inkorg_lista", "handling_hamta", "handling_klassa", "sok",
         "arende_sok",
         "begaran_skapa", "begaran_foresla", "begaran_vantande", "begaran_ai_klar",
+        # Ändrat medvetet (2026-12-02, användaren: AI-stödet söker i varv): sökningen efter handlingarna i en begäran,
+        # med sidor och antal (BV3). Bara läsning.
+        "begaran_sok",
         # AI-stödet granskar handlingar som en person lade till i en begäran (2026-10-09).
         "begaran_att_granska", "begaran_handling_granskad",
         "maskning_foresla",
+        # Ändrat medvetet (2026-12-02, användaren: noggrann maskning, MN4): AI-stödet ser maskningen som bild och text
+        # innan den sparas. Sparar inget.
+        "maskning_visa",
         "utkast_skapa", "rattelse_foresla", "gallring_foresla", "notifiera",
         "sekretess_att_prova", "sekretess_forslag_spara",
         "mall_sok", "mall_hamta", "prejudikat_sok", "klassa_kontrollera",

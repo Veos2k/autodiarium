@@ -250,6 +250,10 @@ AI-stödet söker efter fler handlingar. Du kan lämna sidan och komma tillbaka 
 {# Rutan säger alltid vad AI-stödet sökte på, eller varför det inte hade något att söka på (regel L3). #}
 {% if b.ai_sokord %}AI-stödet sökte på {% for s in b.ai_sokord %}{% if kan_samla %}<a class="sokord" href="/begaran/{{ b.id }}?q={{ s | urlencode }}#sok">{{ s }}</a>{% else %}<span class="sokord">{{ s }}</span>{% endif %}{% if not loop.last %} {% endif %}{% endfor %}
 i {{ b.ai_sokplatser or "diariets uppgifter och i dokumentens text" }}.{% else %}<span id="ai-inga-sokord">AI-stödet hade inget att söka på: {{ ("begäran hade inget namn och ingen e-postadress när det sökte. Sök själv nedan" if b.sokande or b.sokande_kontakt else "begäran har inget namn och ingen e-postadress") if b.arende_typ == "BEGARAN_GDPR" else "begäran säger inte vilka handlingar det gäller" }}.</span>{% endif %}</p>
+{% if b.ai_begransade %}{% set n = b.ai_begransade | length %}
+<p id="ai-begransade">{{ n }} {{ "handling" if n == 1 else "handlingar" }} med begränsad behandling (GDPR artikel 18) träffar sökorden. AI-stödet läser inte sådana handlingar. Pröva själv om {{ "den" if n == 1 else "de" }} hör till begäran:
+{% for h in b.ai_begransade %}<a href="/handlingar/{{ h.id }}">{{ h.beskrivning or ("Handling " ~ h.id) }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.</p>
+{% endif %}
 <p class="hjalptext">{% if ai_valda %}Kontrollera förslagen i listan. Ta bort det som inte hör hit.{% elif kan_samla %}Sök själv också.{% if b.ai_sokord %} Klicka på ett sökord för att se träffarna, eller skriv egna sökord nedan.{% else %} Skriv sökord nedan.{% endif %}{% endif %}
 Sökningarna kommer med i svaret till personen.</p>
 </div>

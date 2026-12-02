@@ -211,3 +211,38 @@ def test_en_arskurs_ensam_pekar_inte_ut_nagon():
     """Socialtjänstens begäran om "en elev i åk 3" fick en markering och blev röd (användaren 2026-10-23)."""
     assert "En årskurs eller en klass ensam" in agent.GRANSKNING_SYSTEM
     assert "redan vet vem det gäller" in agent.GRANSKNING_SYSTEM
+
+
+def test_tom_svar_efter_tanken_fragar_agenten_utan_tanke(monkeypatch):
+    """llamAmpere kan avsluta tanken utan att svara: tomt svar och finish_reason stop (provbänken 2026-12-02,
+    begäran i varv). Också då frågar agenten en gång till utan tanke."""
+    import httpx
+    anrop = []
+
+    class Svar:
+        status_code = 200
+
+        def __init__(self, body):
+            self.body = body
+        def raise_for_status(self):
+            pass
+        def json(self):
+            if self.body.get("chat_template_kwargs", {}).get("enable_thinking"):
+                return {"choices": [{"message": {"content": "", "reasoning_content": "jag tänker"},
+                                     "finish_reason": "stop"}]}
+            return {"choices": [{"message": {"content": '{"ok": 4}'}, "finish_reason": "stop"}]}
+
+    class Klient:
+        def __init__(self, *a, **k):
+            pass
+        async def __aenter__(self):
+            return self
+        async def __aexit__(self, *a):
+            pass
+        async def post(self, url, headers=None, json=None):
+            anrop.append(dict(json))
+            return Svar(json)
+
+    monkeypatch.setattr(httpx, "AsyncClient", Klient)
+    assert asyncio.run(agent.ask_llm("fråga", "system", {"type": "object"}, tank=True)) == {"ok": 4}
+    assert [a["chat_template_kwargs"]["enable_thinking"] for a in anrop] == [True, False]

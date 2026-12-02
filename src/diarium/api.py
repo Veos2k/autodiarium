@@ -4987,9 +4987,10 @@ async def taggar_list(request: Request):
 
 @app.post("/api/maskning")
 async def maskning_lagg_till(request: Request):
-    """Beslutsfattaren lägger till egna maskningsrutor: en text (alla träffar i filen) eller en ritad ruta i PDF-punkter."""
+    """Beslutsfattaren lägger till egna maskningsrutor: en text (alla träffar som hela ord, MN1) eller en ritad ruta i PDF-punkter."""
     import pymupdf as fitz
     from .katalog import LAGRUM
+    from .redact import hitta
     # Alla som arbetar med begäran får förbereda maskningen. Bara den med delegation beslutar om den.
     user = require_role(request, "ADMIN", "BESLUTSFATTARE")
     form = await request.form()
@@ -5020,9 +5021,10 @@ async def maskning_lagg_till(request: Request):
             rutor = []
             if text:
                 for s in range(len(doc)):
-                    rutor += [(s, r.x0, r.y0, r.x1, r.y1) for r in doc[s].search_for(text)]
+                    rutor += [(s, r.x0, r.y0, r.x1, r.y1) for rcs, _ in hitta(doc[s], text) for r in rcs]
                 if not rutor:
-                    raise HTTPException(400, f"Texten ”{text}” finns inte i handlingen. En skannad sida kan du i stället rita på.")
+                    raise HTTPException(400, f"Texten ”{text}” finns inte som hela ord i handlingen. Rita en ruta för en "
+                                             "del av ett ord eller en skannad sida.", headers={"X-Fel-Falt": "text"})
             else:
                 try:
                     s = int(form.get("sida", ""))

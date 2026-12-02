@@ -6,6 +6,7 @@ import json
 import re
 import time
 import asyncio
+import functools
 import argparse
 
 from contextlib import asynccontextmanager
@@ -171,8 +172,8 @@ TANKE_TAK = 4096  # token som modellen får tänka innan den måste svara
 UTAN_TANKE = False  # sätts när ett svar fick tas fram utan tanke (agenten läser och nollställer den per handling)
 
 
-async def ask_llm(prompt, system_prompt=None, schema=None, tank=None):
-    """Ask the local LLM via OpenAI-compatible API."""
+async def ask_llm(prompt, system_prompt=None, schema=None, tank=None, bilder=None):
+    """Ask the local LLM via OpenAI-compatible API. bilder: PNG-bilder (base64) som följer med frågan."""
     import httpx
     url = get_llm_url()
     headers = llm_huvud()
@@ -180,7 +181,8 @@ async def ask_llm(prompt, system_prompt=None, schema=None, tank=None):
     messages = []
     if system_prompt:
         messages.append({"role": "system", "content": system_prompt})
-    messages.append({"role": "user", "content": prompt})
+    messages.append({"role": "user", "content": [{"type": "text", "text": prompt}] + [
+        {"type": "image_url", "image_url": {"url": "data:image/png;base64," + b}} for b in bilder] if bilder else prompt})
 
     body = {
         "model": llm_modell(),
@@ -233,8 +235,9 @@ async def ask_llm(prompt, system_prompt=None, schema=None, tank=None):
             resp.raise_for_status()
             data = resp.json()
         content = data["choices"][0]["message"]["content"]
-        if tank and not (content or "").strip() and data["choices"][0].get("finish_reason") == "length":
-            # Modellen tänkte till taket utan att svara. Fråga en gång till utan tanke: då kommer ett svar direkt.
+        if tank and not (content or "").strip():
+            # Modellen tänkte utan att svara: till taket, eller den avslutade tanken utan svar (llamAmpere,
+            # provbänken 2026-12-02). Fråga en gång till utan tanke: då kommer ett svar direkt.
             global UTAN_TANKE
             UTAN_TANKE = True
             body["chat_template_kwargs"] = {"enable_thinking": False}
@@ -243,6 +246,12 @@ async def ask_llm(prompt, system_prompt=None, schema=None, tank=None):
             resp.raise_for_status()
             content = resp.json()["choices"][0]["message"]["content"]
         return json.loads(content)
+
+
+# AI-stödet i en begäran tänker aldrig: sökningen, valet och granskningen av handlingarna (känslighet, lagrum,
+# maskning). Tanken gav inte fler rätt men tog dubbelt så lång tid (provbänkarna tools/begaran_prov och
+# tools/granskning_prov, beslut av användaren 2026-12-02, BV10).
+ASK_LLM_UTAN_TANKE = functools.partial(ask_llm, tank=False)
 
 
 async def ask_vision(bild_b64, prompt):
@@ -586,10 +595,123 @@ def _norm(s):
     return " ".join((s or "").split())
 
 
-async def foresla_maskning(call_tool, llm, text, hid, lagrum, sokande="", skal_ut=None):
-    """Be språkmodellen hitta exakta texter att maska i handlingens PDF:er och föreslå dem en ruta i taget.
+MASK_VARV = 4  # högst så många kontroller av maskningen per fil (MN5)
+
+MASK_VAD = """Bestäm själv, med sunt förnuft, vad som ska maskas när dokumentet lämnas ut till den som begär: det som kan
+peka ut eleven, familjen eller någon annan privatperson och som lagrummet skyddar. Inget annat: att maska för mycket är
+också fel. Är lagrummet OSL 23:2 st.3 (tredje stycket) är ett namn offentligt: maska det bara om det finns en särskild
+anledning, till exempel skyddad identitet eller hot.
+Servern maskar en text överallt där den står, men bara som hela ord. Ett helt namn maskas också i delar: förnamnet och
+efternamnet var för sig. Ska bara en del av ett ord maskas, till exempel de fyra sista siffrorna i ett personnummer:
+hela_ord = false."""
+
+_KONTROLL_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "ok": {"type": "boolean"},
+        "ta_bort": {"type": "array", "items": {"type": "integer"}},
+        "lagg_till": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"text": {"type": "string", "maxLength": 150}, "hela_ord": {"type": "boolean"}},
+            "required": ["text", "hela_ord"]}},
+        "skal": {"type": "string", "maxLength": 300}},
+    "required": ["ok", "ta_bort", "lagg_till", "skal"]
+}
+
+
+def _med_namndelar(rutor):
+    """MN3: ett helt namn (två eller tre ord med stor bokstav) maskas också i delar, som hela ord."""
+    ut = list(rutor)
+    for r in rutor:
+        delar = r["text"].split()
+        if r.get("hela_ord", True) and 2 <= len(delar) <= 3 and all(
+                d[0].isupper() and d.replace("-", "").isalpha() for d in delar):
+            # En initial ("V E") blir ingen egen ruta: då maskas varje fristående "e" i texten (provet 2026-12-02, handling 61).
+            ut += [{"text": d, "hela_ord": True} for d in delar
+                   if len(d) >= 2 and not any(_norm(x["text"]).lower() == d.lower() and x.get("hela_ord", True) for x in ut)]
+    return ut
+
+
+def _nyckel(t):
+    return t["sida"], round(t["x0"], 1), round(t["y0"], 1), round(t["x1"], 1), round(t["y1"], 1)
+
+
+async def _utan_personal(kontroll_llm, fraga, doc_text, citat):
+    """Personalens namn maskas inte (beslut av användaren 2026-12-02). En egen fråga, bara text: vilka av citaten är
+    personal? Provet 2026-12-02 visade att kontrollen med bilder blandade ihop personal och elev när den fick avgöra
+    det själv (eleven blev läsbar i 3 av 10 handlingar). Ett citat som är en del av ett personalnamn tas också bort."""
+    texter = list(dict.fromkeys(c["text"] for c in citat))
+    sv = await kontroll_llm(f"""{fraga}
+
+Dokumentet:
+{doc_text}
+
+Texterna nedan ska maskas i dokumentet. Vilka av dem är namn på personal på skolan (lärare, mentor, rektor, kurator,
+skolsköterska, elevhälsan och andra som nämns i sitt arbete på skolan), eller deras e-postadress? Bara personal: eleven,
+en annan elev, en förälder eller någon annan privatperson är inte personal. Är du osäker: inte personal.
+
+Texterna:
+{chr(10).join(f'- {t}' for t in texter)}
+
+personal: de texter som är personal (kan vara tom). skal: en kort mening.""", BEGARAN_SYSTEM, {
+        "type": "object",
+        "properties": {"personal": {"type": "array", "items": {"type": "string", "enum": texter}},
+                       "skal": {"type": "string", "maxLength": 300}},
+        "required": ["personal", "skal"]})
+    personal = {t.lower() for t in sv.get("personal") or [] if t in texter}
+    delar = {d for t in personal for d in t.split() if len(d) >= 2}
+    return [c for c in citat if c["text"].lower() not in personal and c["text"].lower() not in delar]
+
+
+async def _kontrollera_maskning(call_tool, kontroll_llm, fil_id, rutor, fraga, doc_text):
+    """MN5: AI:n tittar på resultatet (bild och text) och rättar tills det blir som den tänkt, högst MASK_VARV gånger.
+    Kontrollen prövar inte om bedömningen: provet 2026-12-02 visade att den då tog bort föräldern i en förälders eget
+    mejl. Den letar efter rutor som täcker något annat än det som skulle maskas, och efter det som skulle maskas men
+    går att läsa. Personalens namn tas bort före kontrollen, i en egen fråga (_utan_personal). Svarar med rutorna som koordinater."""
+    avsikt = list(dict.fromkeys(_norm(r["text"]) for r in rutor))
+    vy = await call_tool("maskning_visa", {"fil_id": fil_id, "rutor": rutor})
+    for _ in range(MASK_VARV):
+        lista = "\n".join(f'[{t["nr"]}] sida {t["sida"] + 1}: "{t["text"]}" – {t["sammanhang"]}' for t in vy["traffar"])
+        prompt = f"""{fraga}
+
+Du har bestämt att det här ska maskas: {", ".join(f'"{a}"' for a in avsikt)}.
+Bilderna visar sidorna med maskningen: varje svart ruta har sitt nummer i vitt. Kontrollera att maskningen blev som du
+tänkt, inte mer och inte mindre. Pröva inte om det du har bestämt.
+
+Rutorna (nummer, sida, texten under rutan – orden runt omkring):
+{lista or "(inga)"}
+
+Texten som går att läsa efter maskningen:
+{vy["kvar"][:8000]}
+
+ta_bort: numren på rutor som täcker något annat än det du ville maska, till exempel ett vanligt ord, en del av ett annat
+ord eller någon annan person med samma namn.
+lagg_till: exakta citat ur texten ovan som du ville maska men som går att läsa, till exempel ett namn i en annan form
+("Elsas") eller ett förnamn ensamt. Hela_ord = false bara för en del av ett ord.
+ok = true när maskningen är som du tänkt. skal: en kort mening."""
+        sv = await kontroll_llm(prompt, BEGARAN_SYSTEM, _KONTROLL_SCHEMA, bilder=[b["png"] for b in vy["bilder"]])
+        ta_bort = {n for n in sv.get("ta_bort") or [] if isinstance(n, int)}
+        nya = [{"text": _norm(r.get("text")), "hela_ord": r.get("hela_ord", True) is not False}
+               for r in sv.get("lagg_till") or []
+               if _norm(r.get("text")) and _norm(r.get("text")).lower() in _norm(doc_text).lower()]
+        avsikt += [n["text"] for n in nya if n["text"] not in avsikt]
+        rutor = [{k: t[k] for k in ("sida", "x0", "y0", "x1", "y1")} for t in vy["traffar"] if t["nr"] not in ta_bort]
+        rutor += _med_namndelar(nya)
+        if not rutor:
+            return []
+        fore = {_nyckel(t) for t in vy["traffar"]}
+        vy = await call_tool("maskning_visa", {"fil_id": fil_id, "rutor": rutor})
+        if {_nyckel(t) for t in vy["traffar"]} == fore:
+            break
+    return [{k: t[k] for k in ("sida", "x0", "y0", "x1", "y1")} for t in vy["traffar"]]
+
+
+async def foresla_maskning(call_tool, llm, text, hid, lagrum, sokande="", skal_ut=None, kontroll_llm=None):
+    """Be språkmodellen hitta exakta texter att maska i handlingens PDF:er och föreslå dem.
     text: det som begärs. sokande: den som begär (tomt = okänd). Citat som inte finns i dokumentet hoppas över.
-    skal_ut: en lista som får modellens skäl när den inte hittar något att maska. Svarar med antalet rutor.
+    skal_ut: en lista som får modellens skäl när den inte hittar något att maska. kontroll_llm: en modell som ser bilder
+    och kontrollerar maskningen i varv innan den sparas (MN5 i docs/plan/2026-12-02_maskning_noggrann.md); utan den
+    sparas förslaget direkt, en text i taget. Svarar med antalet rutor (texter utan kontroll).
 
     Fel hittat av användaren 2026-10-09: dokumentet var en förälders eget mejl om sin dotter. Modellen trodde att det
     var föräldern som begärde handlingen nu, maskade inget och skrev sitt skäl som en ruta. Därför skiljer prompten
@@ -608,45 +730,59 @@ async def foresla_maskning(call_tool, llm, text, hid, lagrum, sokande="", skal_u
                     "rutor": {"type": "array", "items": {
                         "type": "object",
                         "properties": {"text": {"type": "string", "maxLength": 150},
+                                       "hela_ord": {"type": "boolean"},
                                        "lagrum": {"type": "string", "enum": [lagrum]}},
                         "required": ["text", "lagrum"]}},
                     "skal": {"type": "string", "maxLength": 400}},
                 "required": ["rutor", "skal"]
             }
-            rutor_prompt = f"""Den som begär handlingen nu: {sokande or "okänd (personen får vara anonym)"}
+            fraga = f"""Den som begär handlingen nu: {sokande or "okänd (personen får vara anonym)"}
 Begäran: {text}
+Lagrum: {lagrum}
 
-Dokumentet nedan är en handling i skolans diarium. Den som skrev dokumentet är INTE den som begär nu, om inte
-uppgifterna ovan säger det. Ett mejl där en förälder skriver om sitt barn betyder inte att föräldern begär nu.
+Den som skrev dokumentet är INTE den som begär nu, om inte uppgifterna ovan säger det. Ett mejl där en förälder skriver
+om sitt barn betyder inte att föräldern begär nu.
+
+{VARDNADSHAVARE} Det gäller bara när begäran ovan säger att den som begär är vårdnadshavare till barnet, eller att
+uppgifterna gäller personen själv."""
+            rutor_prompt = f"""{fraga}
+
+Dokumentet nedan är en handling i skolans diarium.
 
 Dokumentet:
 {doc_text}
 
-Lagrum: {lagrum}
+{MASK_VAD}
 
-Hitta texterna som ska maskeras när dokumentet lämnas ut till den som begär: namn på elever, vårdnadshavare och andra
-privatpersoner, deras e-postadresser och telefonnummer, klass eller årskurs tillsammans med en händelse, och andra
-uppgifter som pekar ut en enskild person. Varje ruta är ett exakt citat ur dokumentet, ett namn eller en kort fras,
-aldrig en förklaring. Samma namn behöver bara stå en gång. Ska inget maskeras: rutor = []. skal: en kort mening om
-varför (eller varför inte). Är lagrummet OSL 23:2 st.3 (tredje stycket) är ett namn offentligt: maska det bara om det
-finns en särskild anledning, till exempel skyddad identitet eller hot.
-
-{VARDNADSHAVARE} Det gäller bara när begäran ovan säger att den som begär är vårdnadshavare till barnet, eller att
-uppgifterna gäller personen själv."""
+Varje ruta är ett exakt citat ur dokumentet, ett namn eller en kort fras, aldrig en förklaring. Samma text behöver
+bara stå en gång. Ska inget maskas: rutor = []. skal: en kort mening om varför (eller varför inte)."""
             rutor_sv = await llm(rutor_prompt, BEGARAN_SYSTEM, rutor_schema)
             if skal_ut is not None and (rutor_sv.get("skal") or "").strip():
                 skal_ut.append(rutor_sv["skal"].strip())
-            sedda = set()
+            sedda, citat = set(), []
             for ruta in rutor_sv.get("rutor", []):
                 t = (ruta.get("text") or "").strip()
                 if not t or _norm(t).lower() in sedda or _norm(t) not in _norm(doc_text):
                     continue  # tomt, redan föreslaget, eller inget exakt citat
                 sedda.add(_norm(t).lower())
+                citat.append({"text": t, "hela_ord": ruta.get("hela_ord", True) is not False})
+            if kontroll_llm and citat:
+                citat = await _utan_personal(kontroll_llm, fraga, doc_text, citat)
+            if kontroll_llm and citat:
+                rutor = await _kontrollera_maskning(call_tool, kontroll_llm, f["id"], _med_namndelar(citat), fraga,
+                                                    doc_text)
+                if rutor:
+                    await call_tool("maskning_foresla", {"fil_id": f["id"],
+                                                         "rutor": [dict(r, lagrum=lagrum) for r in rutor]})
+                    antal += len(rutor)
+                continue
+            for c in citat:
                 try:
-                    await call_tool("maskning_foresla", {"fil_id": f["id"], "rutor": [{"text": t, "lagrum": lagrum}]})
+                    await call_tool("maskning_foresla", {"fil_id": f["id"], "rutor": [
+                        dict(r, lagrum=lagrum) for r in _med_namndelar([c])]})
                     antal += 1
                 except Exception as e:
-                    logging.getLogger(__name__).info("maskning_foresla: %s hittades inte i fil %s: %s", t, f["id"], e)
+                    logging.getLogger(__name__).info("maskning_foresla: %s hittades inte i fil %s: %s", c["text"], f["id"], e)
     except Exception as e:
         logging.getLogger(__name__).warning("foresla_maskning för handling %s misslyckades: %s", hid, e)
     return antal
@@ -754,7 +890,7 @@ async def tjanst_forslag_once(call_tool, llm):
                 pass
 
 
-async def begaran_granska_once(call_tool, llm, sekretess_text=""):
+async def begaran_granska_once(call_tool, llm, sekretess_text="", kontroll_llm=None):
     """Granska handlingar som en person lade till i en öppen begäran (användaren 2026-10-09):
     1. Hör handlingen till det som begärs? (JA, NEJ eller OSAKER med ett kort skäl.)
     2. Finns känsliga uppgifter? Har handlingen ett lagrum (markering eller AI-granskning) och inga föreslagna
@@ -796,7 +932,8 @@ inte går att avgöra. skal: en kort mening till personen om varför.""", BEGARA
             if lagrum and not g.get("har_maskning"):
                 skal_m = []
                 antal = await foresla_maskning(call_tool, llm, g.get("text") or "", hid, lagrum,
-                                               sokande=g.get("sokande") or "", skal_ut=skal_m)
+                                               sokande=g.get("sokande") or "", skal_ut=skal_m,
+                                               kontroll_llm=kontroll_llm)
                 if antal:
                     kommentar += f" AI-stödet föreslår {antal} {'ruta' if antal == 1 else 'rutor'} att maska ({lagrum})."
                 else:
@@ -817,7 +954,161 @@ inte går att avgöra. skal: en kort mening till personen om varför.""", BEGARA
                     pass
 
 
-async def begaran_forslag_once(call_tool, llm, sekretess_text=""):
+# --- AI-stödet söker i varv efter handlingarna i en begäran (BV1–BV9, docs/plan/2026-12-02_begaran_ai_soker_i_varv.md)
+
+# Taken efter provbänken 2026-12-02 (användaren: för långsamt): rätt handlingar fanns efter varv 2 i alla fall.
+BV_VARV, BV_SOKNINGAR, BV_LASTA, BV_NYA_SOKORD, BV_LAS_PER_VARV, BV_LAS_TECKEN, BV_VAL = 4, 30, 12, 6, 4, 3000, 60
+BV_FORSTA_SOKORD, BV_ANTECKNING = 15, 150
+
+BV_INSTRUKTION = """Leta upp de handlingar som begäran gäller. Arbeta i få varv: sök brett, titta på träffarna, och sök
+igen bara om något saknas. I första varvet: ge alla bra sökord på en gång, högst 15: ordet i begäran, synonymer och
+ord som brukar stå i sådana handlingar. Sökningen hittar redan andra böjningar och sammansatta ord (alkohol hittar
+alkoholen och alkoholförgiftad, anmälan hittar skadeanmälan): sök inte samma ord i andra former. Ärendets rubrik och
+utdraget ur texten säger ofta mer än handlingens beskrivning. Många träffar: be om nästa sida eller sök smalare (OCH).
+Läs mer av en handling när du är osäker. Sökspråket: flera ord betyder något av orden, OCH kräver båda, "fras" söker
+hela frasen, -ord utesluter. Sökningen slutar när dina troliga inte ändras från ett varv till nästa.
+Svara med:
+sokord: nya sökningar (högst 15 i första varvet, sedan högst 6; ett ord som redan är sökt söks inte igen).
+nasta_sida: sökord vars nästa sida med träffar du vill se.
+las: id för handlingar du vill läsa mer av.
+troliga: alla id som troligen hör till begäran, hela listan varje gång.
+anteckning: en kort mening om vad du ska göra härnäst. Du ser den i nästa varv.
+klar: true när du har hittat det som finns, eller när mer sökning inte hjälper."""
+
+
+def _traff_rad(t):
+    """En rad om en handling för modellen (BV3)."""
+    delar = [f"[{t['id']}] {str(t.get('datum') or '')[:10]}", t.get("beskrivning") or "(ingen beskrivning)"]
+    if t.get("arende_nr"):
+        delar.append(f"ärende {t['arende_nr']} \"{t.get('arende_rubrik') or ''}\"")
+    delar.append("Sekretessmarkering: " + (", ".join(t.get("sekretess_lagrum") or []) or "ingen"))
+    if t.get("traff_i"):
+        delar.append("träff i: " + ", ".join(t["traff_i"]))
+    if t.get("utdrag"):
+        delar.append(f"utdrag: \"{t['utdrag']}\"")
+    return " | ".join(delar)
+
+
+def _bv_schema(forsta, mer, ids):
+    """Schemat för ett varv. Id och sökord för nästa sida är låsta till det modellen har sett."""
+    props = {"sokord": {"type": "array", "items": {"type": "string", "maxLength": 100},
+                        "maxItems": BV_FORSTA_SOKORD if forsta else BV_NYA_SOKORD}}
+    if forsta:
+        props["onskad_form"] = {"enum": ["", "EPOST", "PAPPER", "PA_STALLET"]}
+        props["sokande"] = {"type": "string", "maxLength": 120}
+    else:
+        props["nasta_sida"] = {"type": "array", "items": {"enum": mer} if mer else {"type": "string"},
+                               "maxItems": 4 if mer else 0}
+        props["las"] = {"type": "array", "items": {"type": "integer", **({"enum": ids} if ids else {})},
+                        "maxItems": BV_LAS_PER_VARV if ids else 0}
+        props["troliga"] = {"type": "array", "items": {"type": "integer", **({"enum": ids} if ids else {})},
+                            "maxItems": len(ids)}
+    props["anteckning"] = {"type": "string", "maxLength": BV_ANTECKNING}
+    props["klar"] = {"type": "boolean"}
+    return {"type": "object", "properties": props, "required": list(props)}
+
+
+async def _begaran_sok_i_varv(call_tool, llm, b, typ, typ_text, bakgrund_text):
+    """Modellen söker, tittar på träffarna, läser och söker igen tills den är klar eller taket är nått (BV1, BV2).
+    Returnerar (sökord i ordning, önskad form, sökande, alla handlingar den har sett, troliga id, anteckning)."""
+    bid, text, fran = b["id"], b["text"] or b["begaran_text"] or "", b.get("fran", "")
+    sett = {k["id"]: k for k in b.get("kandidater", [])}
+    sokta, sokord, lasta, troliga = {}, [], {}, []
+    anteckning, form, sokande, sokningar = "", None, "", 0
+    nytt = ("Handlingar i samma ärende som tidigare kontakt:\n" + "\n".join(_traff_rad(k) for k in sett.values())
+            if sett else "")
+    for varv in range(1, BV_VARV + 1):
+        forsta = varv == 1
+        mer = [s["fraga"] for s in sokta.values() if s["sida"] < s["sidor"]]
+        redan = "; ".join(f"\"{s['fraga']}\" {s['antal']} träffar, sett sida {s['sida']} av {s['sidor']}"
+                          for s in sokta.values()) or "inget ännu"
+        prompt = f"""Typ: {typ_text}
+Begäran: {text}
+Från: {fran}
+Tidigare kontakt:
+{bakgrund_text}
+Varv {varv} av högst {BV_VARV}. Sökningar kvar: {BV_SOKNINGAR - sokningar}.
+
+{BV_INSTRUKTION}
+""" + ("""onskad_form: hur personen skriver att hen vill få handlingarna. EPOST om hen ber om e-post, PAPPER om hen ber
+om papperskopior per post, PA_STALLET om hen vill läsa dem hos skolan. Skriver hen inget om det: tomt.
+sokande: namnet som personen skriver under med eller presenterar sig med i texten. Tomt om hen inte skriver sitt
+namn: en begäran får vara anonym. Gissa aldrig ett namn ur e-postadressen.
+""" if forsta else "") + f"""
+Dina anteckningar: {anteckning or "inga ännu"}
+Redan sökt: {redan}
+Troliga hittills: {", ".join(f"[{i}]" for i in troliga) or "inga"}
+
+Nytt sedan förra varvet:
+{nytt or "inget"}"""
+        sv = await llm(prompt, BEGARAN_SYSTEM, _bv_schema(forsta, mer, list(sett)))
+        anteckning = str(sv.get("anteckning") or anteckning)[:BV_ANTECKNING]
+        forra = set(troliga)
+        if "troliga" in sv:
+            troliga = [i for i in sv["troliga"] or [] if i in sett]
+        if varv >= 3 and set(troliga) == forra:
+            break  # Förra varvets sökningar ändrade inget (BV2).
+        nya = []
+        for s in sv.get("sokord") or []:
+            s = str(s).strip()[:100]
+            if s and s.lower() not in sokta and s.lower() not in {x.lower() for x in nya}:
+                nya.append(s)
+        nya = nya[:BV_FORSTA_SOKORD if forsta else BV_NYA_SOKORD]
+        if forsta:
+            form = sv.get("onskad_form") or None
+            sokande = str(sv.get("sokande") or "").strip()
+            if typ == "BEGARAN_GDPR":
+                # Registerutdrag: sök alltid på avsändarens adress och på namnet när det står i brevet, också när
+                # modellen inte gav några sökord (regel L3, BV9).
+                adr = re.search(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", fran or "")
+                for extra in ((adr.group(0) if adr else ""), sokande):
+                    if extra and extra.lower() not in {s.lower() for s in nya}:
+                        nya.append(extra)
+        elif sv.get("klar"):
+            break
+        sidor = [sokta[k] for k in dict.fromkeys(str(s).lower() for s in sv.get("nasta_sida") or [])
+                 if k in sokta and sokta[k]["sida"] < sokta[k]["sidor"]][:4]
+        las = [i for i in dict.fromkeys(sv.get("las") or []) if i in sett and i not in lasta][:BV_LAS_PER_VARV]
+        if not (nya or sidor or las):
+            break
+        rapport = []
+        for fraga, sida in [(s, 1) for s in nya] + [(s["fraga"], s["sida"] + 1) for s in sidor]:
+            if sokningar >= BV_SOKNINGAR:
+                rapport.append(f"Taket på {BV_SOKNINGAR} sökningar är nått: \"{fraga}\" söktes inte.")
+                continue
+            sokningar += 1
+            if sida == 1:
+                sokord.append(fraga)
+            try:
+                res = await call_tool("begaran_sok", {"begaran_id": bid, "fraga": fraga,
+                                                      **({"sida": sida} if sida > 1 else {})})
+            except Exception as e:
+                rapport.append(f"Sökning \"{fraga}\" gick inte: {type(e).__name__}.")
+                continue
+            sokta[fraga.lower()] = {"fraga": fraga, "antal": res["antal"], "sida": res["sida"], "sidor": res["sidor"]}
+            traffar = [t for t in res["traffar"] if t["id"] != b.get("kalla_handling_id")]
+            nya_traffar = [t for t in traffar if t["id"] not in sett]
+            sett.update((t["id"], t) for t in nya_traffar)
+            rubrik = (f"Sökning \"{fraga}\": visar {res['fran']}–{res['fran'] + len(res['traffar']) - 1} av {res['antal']}."
+                      if res["traffar"] else f"Sökning \"{fraga}\": inga träffar{' på den sidan' if sida > 1 else ''}.")
+            if len(traffar) > len(nya_traffar):
+                rubrik += f" {len(traffar) - len(nya_traffar)} av dem har du redan sett."
+            rapport += [rubrik] + [_traff_rad(t) for t in nya_traffar]
+        for hid in las:
+            if len(lasta) >= BV_LASTA:
+                rapport.append(f"Taket på {BV_LASTA} lästa handlingar är nått.")
+                break
+            try:
+                h = await call_tool("handling_hamta", {"id": hid})
+                lasta[hid] = " ".join(" ".join(f.get("extraherad_text") or "" for f in h.get("filer") or []).split())
+            except Exception as e:
+                lasta[hid] = f"(gick inte att läsa: {type(e).__name__})"
+            rapport.append(f"Läst [{hid}]: {lasta[hid][:BV_LAS_TECKEN] or '(ingen text)'}")
+        nytt = "\n".join(rapport)
+    return sokord, form, sokande, list(sett.values()), troliga, anteckning
+
+
+async def begaran_forslag_once(call_tool, llm, sekretess_text="", kontroll_llm=None):
     """Gå igenom begäran som väntar och ge AI-förslag."""
     from .katalog import LAGRUM
     
@@ -835,76 +1126,18 @@ async def begaran_forslag_once(call_tool, llm, sekretess_text=""):
         kandidater = list(b.get("kandidater", []))
         
         try:
-            # a. Sökord från LLM
-            sok_schema = {
-                "type": "object",
-                "properties": {
-                    "sokord": {
-                        "type": "array",
-                        "items": {"type": "string"},
-                        "maxItems": 5
-                    },
-                    "onskad_form": {"enum": ["", "EPOST", "PAPPER", "PA_STALLET"]},
-                    "sokande": {"type": "string", "maxLength": 120}
-                },
-                "required": ["sokord", "onskad_form", "sokande"]
-            }
-            
-            bakgrund_text = ""
-            if bakgrund:
-                for i, bg in enumerate(bakgrund):
-                    bakgrund_text += f"{i+1}. {bg.get('beskrivning', '')} ({bg.get('datum', '')})\n"
-            
+            # a–b. Sök i varv (BV1–BV9, docs/plan/2026-12-02_begaran_ai_soker_i_varv.md).
             typ = b.get("typ") or ""
             typ_text = ("Registerutdrag enligt GDPR: sök på personens namn och e-postadress, inget annat."
                         if typ == "BEGARAN_GDPR" else "Begäran om allmän handling enligt TF.")
-            sok_prompt = f"""Typ: {typ_text}
-Begäran: {text}
-Från: {fran}
-Tidigare kontakt:
-{bakgrund_text}
-
-Ge korta sökord som hittar de handlingar som begärs. Ett sökord får använda sökspråket: flera ord betyder
-något av orden, OCH kräver båda, "fras" söker hela frasen, -ord utesluter. Till exempel: protokoll OCH styrelse.
-onskad_form: hur personen skriver att hen vill få handlingarna. EPOST om hen ber om e-post, PAPPER om hen ber om
-papperskopior per post, PA_STALLET om hen vill läsa dem hos skolan. Skriver hen inget om det: tomt.
-sokande: namnet som personen skriver under med eller presenterar sig med i texten. Tomt om hen inte skriver sitt
-namn: en begäran får vara anonym. Gissa aldrig ett namn ur e-postadressen."""
-            
-            sok_sv = await llm(sok_prompt, BEGARAN_SYSTEM, sok_schema)
-            sokord = [str(x).strip() for x in sok_sv.get("sokord", []) if str(x).strip()]
-            form = sok_sv.get("onskad_form") or None
-            sokande = str(sok_sv.get("sokande") or "").strip()
-            if typ == "BEGARAN_GDPR":
-                # Registerutdrag: sök alltid på avsändarens adress och på namnet när det står i brevet, också när
-                # modellen inte gav några sökord (regel L3, docs/plan/2026-11-12_lankar_och_begaran_vy.md).
-                adr = re.search(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", fran or "")
-                for extra in ((adr.group(0) if adr else ""), sokande):
-                    if extra and extra.lower() not in {s.lower() for s in sokord}:
-                        sokord.append(extra)
+            bakgrund_text = "".join(f"{i+1}. {bg.get('beskrivning', '')} ({bg.get('datum', '')})\n"
+                                    for i, bg in enumerate(bakgrund))
+            sokord, form, sokande, kandidater, troliga, anteckning = await _begaran_sok_i_varv(
+                call_tool, llm, b, typ, typ_text, bakgrund_text)
             sokplatser = ("diariets uppgifter, dokumentens text och ärendenas deltagare"
                           if typ == "BEGARAN_GDPR" else "diariets uppgifter och i dokumentens text")
             klar = {"begaran_id": bid, "sokord": sokord, "ai_sokplatser": sokplatser,
                     **({"onskad_form": form} if form else {}), **({"sokande": sokande} if sokande else {})}
-            
-            # b. Sök med varje sökord
-            for term in sokord:
-                try:
-                    sok_args = {"fraga": term, **({"filter": {"med_deltagare": True}} if typ == "BEGARAN_GDPR" else {})}
-                    traffar = await call_tool("sok", sok_args)
-                    if isinstance(traffar, dict):
-                        traffar = [traffar]  # En enda träff kommer som ett block.
-                    if isinstance(traffar, list):
-                        for t in traffar:
-                            if t.get("id") not in {k["id"] for k in kandidater} and t.get("id") != b.get("kalla_handling_id"):
-                                kandidater.append({
-                                    "id": t["id"],
-                                    "beskrivning": t.get("beskrivning", ""),
-                                    "datum": t.get("inkom_at", ""),
-                                    "sekretess_lagrum": t.get("sekretess_lagrum", []),
-                                })
-                except Exception:
-                    pass  # Ignorera sökfel
             
             if not kandidater:
                 # Inga kandidater – markera klar med sökord
@@ -939,11 +1172,12 @@ namn: en begäran får vara anonym. Gissa aldrig ett namn ur e-postadressen."""
                 "required": ["val"]
             }
             
-            # Numrerad lista av kandidater
-            kand_text = ""
-            for i, k in enumerate(kandidater):
-                mark = ", ".join(k.get("sekretess_lagrum") or []) or "ingen"
-                kand_text += f"{i+1}. [{k['id']}] {k.get('beskrivning', '')} ({k.get('datum', '')}). Sekretessmarkering: {mark}\n"
+            # Det modellen tror hör till begäran först, högst BV_VAL (BV5).
+            kandidater = sorted(kandidater, key=lambda k: k["id"] not in troliga)[:BV_VAL]
+            kand_text = "".join(f"{i+1}. {_traff_rad(k)}{' (du markerade den som trolig)' if k['id'] in troliga else ''}\n"
+                                for i, k in enumerate(kandidater))
+            if anteckning:
+                kand_text += f"\nDina anteckningar från sökningen: {anteckning}\n"
             lagrum_text = "\n".join(f"- {n}: {v.get('skyddar', '')} (skaderekvisit: {v.get('skaderekvit', '')})"
                                     for n, v in sorted(LAGRUM.items()))
             
@@ -1068,7 +1302,8 @@ Utgå från handlingens sekretessmarkering när den finns. Välj det lagrum som 
             for hid, lagrum in delvis_entries:
                 if not lagrum:
                     continue  # Utan lagrum kan ingen maskning föreslås.
-                await foresla_maskning(call_tool, llm, text, hid, lagrum)
+                # Den som begär följer med, så att regeln om vårdnadshavare kan gälla (saknades före 2026-12-02).
+                await foresla_maskning(call_tool, llm, text, hid, lagrum, sokande=sokande or "", kontroll_llm=kontroll_llm)
             
             # Spara förslagen
             if provning:
@@ -1354,9 +1589,11 @@ async def process_inkorg_once(token, llm_func=None):
             # Inget nytt, eller bara sådant som nyss misslyckades: bara begäran-steget.
             if not [x for x in inkorg if time.time() - _MISSLYCKADE.get(x.get("id"), 0) >= OMFORSOK_EFTER]:
                 if riktig_modell:
-                    await begaran_forslag_once(mcp_call_tool(session), ask_llm, sekretess_text)
+                    await begaran_forslag_once(mcp_call_tool(session), ASK_LLM_UTAN_TANKE, sekretess_text,
+                                           kontroll_llm=ASK_LLM_UTAN_TANKE)
                     await tjanst_forslag_once(mcp_call_tool(session), ask_llm)
-                    await begaran_granska_once(mcp_call_tool(session), ask_llm, sekretess_text)
+                    await begaran_granska_once(mcp_call_tool(session), ASK_LLM_UTAN_TANKE, sekretess_text,
+                                           kontroll_llm=ASK_LLM_UTAN_TANKE)
                 return
 
 
@@ -1590,9 +1827,11 @@ async def process_inkorg_once(token, llm_func=None):
 
             # Begäran: AI-förslag på handlingar (bara med den riktiga modellen; testerna anropar steget själva).
             if riktig_modell:
-                await begaran_forslag_once(mcp_call_tool(session), ask_llm, sekretess_text)
+                await begaran_forslag_once(mcp_call_tool(session), ASK_LLM_UTAN_TANKE, sekretess_text,
+                                           kontroll_llm=ASK_LLM_UTAN_TANKE)
                 await tjanst_forslag_once(mcp_call_tool(session), ask_llm)
-                await begaran_granska_once(mcp_call_tool(session), ask_llm, sekretess_text)
+                await begaran_granska_once(mcp_call_tool(session), ASK_LLM_UTAN_TANKE, sekretess_text,
+                                           kontroll_llm=ASK_LLM_UTAN_TANKE)
             # Annars (test) görs begäran- och ärendesteget utanpå.
 
 

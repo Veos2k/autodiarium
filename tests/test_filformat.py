@@ -61,7 +61,7 @@ def _pdf(text):
     ("gammal.txt", "R\xe5d fr\xe5n skolsk\xf6terskan".encode("cp1252"), ["Råd från skolsköterskan"], ["\ufffd"]),
     ("ny.txt", "Rättelse av närvaro".encode("utf-8-sig"), ["Rättelse av närvaro"], ["\ufeff"]),
     ("skannad.pdf", _pdf("Utredning 4B"), ["Utredning 4B"], []),
-])
+], ids=lambda v: v if isinstance(v, str) and "." in v and len(v) < 30 else "")  # PDF:ens id är slumpat: xdist såg olika tester
 def test_text_ur_alla_format(namn, data, maste, far_inte):
     # Browsers often send application/octet-stream. The file name and the content decide.
     for mime in (gissa_mime(namn, data), "application/octet-stream"):

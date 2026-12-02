@@ -59,7 +59,8 @@ The AI cannot create, change or close a case, or file a document in one.
 
 | Tool | Effect | Does |
 |---|---|---|
-| `sok` | Read | Full-text search in documents |
+| `sok` | Read | Full-text search in documents (at most 20 hits; the confidentiality marking is a list) |
+| `begaran_sok` | Read | Searches for the documents in a request, one page of 20 hits at a time: the total, the case number and title, and a short excerpt where the word is. Used in rounds by the request AI (BV1–BV9, `docs/plan/2026-12-02_begaran_ai_soker_i_varv.md`). Documents with restricted processing are left out |
 | `wiki_sok` | Read | Searches the law wiki |
 | `mall_sok`, `mall_hamta` | Read | Finds and fills in a document template |
 | `uppdrag_hamta` | Read | One of the AI's instruction pages |
@@ -74,7 +75,8 @@ The AI cannot create, change or close a case, or file a document in one.
 | `begaran_att_granska` | Read | Documents that a person added to an open request and that the AI has not checked yet |
 | `begaran_handling_granskad` | Registers | The AI's check of an added document: does it belong to the request (`JA`, `NEJ`, `OSAKER`), a short comment, and a `lagrum` if it found sensitive data (an `OFFENTLIG` assessment then becomes `DELVIS`) |
 | `begaran_foresla` | Proposal | Proposes which documents answer a request, and an assessment for each (public, partly secret with a legal provision, secret) |
-| `maskning_foresla` | Proposal | Proposes masking boxes in a file: a text (found on every page) or an area on a page, with the legal provision. A decision-maker decides. |
+| `maskning_foresla` | Proposal | Proposes masking boxes in a file: a text (found as whole words on every page, or as part of a word with `hela_ord: false`) or an area on a page, with the legal provision. A decision-maker decides. |
+| `maskning_visa` | Read | Shows how a masking would look without saving it: numbered hits, texts not found, the text left readable, and an image of each page with the black boxes. Refuses files of restricted documents (GDPR art. 18). |
 | `begaran_ai_klar` | Registers | Marks that the AI has gone through a request, with the search words it used, and how the person wants the documents if the letter says so |
 | `tjanst_vantande` | Read | Staff requests for information for their work that wait for the AI's proposal (TJ13): what, why, the assignment, and the case number. Never the e-mail address |
 | `tjanst_kandidater` | Read | The candidates for a staff request (TJ20–TJ24): the server links the names in the request to pupils in the school register (full name, first name, class, the requester's own mentees) and returns the documents in their cases and the documents that name them, each with a strength (`STARK`, `AMNE`, `ANNAN`, `OSAKER`), the link and an excerpt. A first name alone, without class and not one of the requester's own mentees, covers everyone with that name at the school (TJ27). Search words only when no pupil or case is named |

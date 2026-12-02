@@ -51,10 +51,10 @@ Du får fråga efter sökandens identitet eller syfte bara om det behövs för a
 
 ![Beslut-vyn med en begäran, AI:ns bedömning och en föreslagen maskningsruta på sidan](/static/hjalp/bf_beslut.png)
 1. En begäran står i **Väntar på dig** när listan är klar och behöver ditt beslut (sekretess, maskning eller avslag), eller när någon har bett dig ta hand om den. Medan registratorn samlar handlingarna, och när allt är offentligt, står den bara hos registratorn. Klicka på en begäran under **Pröva och besluta** i **Väntar på dig** på Idag. Då kommer du till sidan **Beslut** för just den begäran. Där finns bara det ärendet: fatta beslut, eller gå tillbaka till Idag med **Till Idag** överst. Överst ser du hela begäran, sökorden och de senaste kommentarerna. Klicka på ärendenumret för att se begäransidan med bakgrunden.
-2. Under varje handling ser du AI-stödets bedömning och maskningsförslag. Ett förslag är inte ett beslut.
+2. Under varje handling ser du AI-stödets bedömning och maskningsförslag. AI-stödet har tittat på sidorna med sina rutor och rättat dem innan du ser dem. Ett förslag är ändå inte ett beslut.
 3. Ta bort en ruta som inte behövs i listan **Maskningsrutor**: klicka på papperskorgen på raden.
 4. Lägg till en maskning i rutan **Maska mer**. Den har två sätt:
-   - Skriv en text i **Vad ska maskas?**, till exempel ett namn. Systemet lägger en ruta överallt där texten finns i handlingen.
+   - Skriv en text i **Vad ska maskas?**, till exempel ett namn. Systemet lägger en ruta överallt där texten står som hela ord i handlingen. "Liv" maskar alltså inte "livet". Ska bara en del av ett ord maskas: rita en ruta.
    - Eller rita en ruta: håll ned musknappen på sidan och dra. Då står det **Ritad ruta på sida …** i stället för textfältet. Använd det för skannade sidor, där texten inte går att söka. Papperskorgen tar bort den ritade rutan, så att du kan skriva en text i stället.
 
    Välj lagrum och klicka **Spara**. Raden under lagrummet säger vad det valda lagrummet skyddar. **Jämför alla lagrum** visar alla lagrum bredvid varandra.

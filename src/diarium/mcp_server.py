@@ -363,6 +363,24 @@ def tool_sok(fraga: str, filter: dict | None = None) -> list:
         conn.close()
 
 
+@mcp.tool(name="begaran_sok")
+def tool_begaran_sok(begaran_id: int, fraga: str, sida: int = 1) -> dict:
+    """Sök efter handlingarna i en begäran: en sida med 20 träffar, antalet, ärendets rubrik och ett utdrag ur texten.
+    En registerbegäran (GDPR) söker också i ärendenas deltagare. Handlingar med begränsad behandling är inte med."""
+    _check_rate()
+    conn = connect(_get_db_path())  # auth done in AuthMiddleware
+    try:
+        _audit(conn, "begaran_sok", {"begaran_id": begaran_id, "fraga": fraga, "sida": sida}, _vem())
+        from .service import begaran_sok
+        typ = conn.execute("SELECT a.typ FROM begaran b JOIN arende a ON a.id = b.arende_id WHERE b.id = ?",
+                           (begaran_id,)).fetchone()
+        if not typ:
+            raise ValueError(f"begäran {begaran_id} finns inte")
+        return begaran_sok(conn, fraga, {"med_deltagare": True} if typ[0] == "BEGARAN_GDPR" else None, max(1, sida))
+    finally:
+        conn.close()
+
+
 @mcp.tool(name="arende_sok")
 def tool_arende_sok(fraga: str) -> list:
     """Sök ärenden."""
@@ -549,7 +567,7 @@ def tool_tjanst_ai_klar(tjanstebegaran_id: int, sokord: list | None = None, val:
 
 @mcp.tool(name="maskning_foresla")
 def tool_maskning_foresla(fil_id: int, rutor: list) -> dict:
-    """Föreslå maskning. Varje ruta: {text, lagrum} (servern hittar texten på alla sidor) eller {text, lagrum, sida} (sida räknas från 0). Koordinater {sida,x0,y0,x1,y1,lagrum} går också."""
+    """Föreslå maskning. Varje ruta: {text, lagrum} (servern hittar texten som hela ord på alla sidor), {text, lagrum, sida} (sida räknas från 0) eller {text, lagrum, hela_ord: false} (också en del av ett ord). Koordinater {sida,x0,y0,x1,y1,lagrum} går också."""
     _check_rate()
     from .store import get_store
     store = get_store()
@@ -559,6 +577,28 @@ def tool_maskning_foresla(fil_id: int, rutor: list) -> dict:
         _audit(conn, "maskning_foresla", args, _vem())
         maskning_foresla(conn, fil_id, rutor, aktor=("AI", _vem()), store=store)
         return {"fil_id": fil_id}
+    finally:
+        conn.close()
+
+
+@mcp.tool(name="maskning_visa")
+def tool_maskning_visa(fil_id: int, rutor: list) -> dict:
+    """Visa hur en maskning blir, utan att spara något. Varje ruta: {text, hela_ord} (hela_ord false = också en del av
+    ett ord, ned till enskilda tecken), {text, hela_ord, sida} eller {sida, x0, y0, x1, y1}. Svarar med numrerade
+    träffar, texter som inte hittades, texten som går att läsa efter maskningen och en bild per sida (PNG, base64)."""
+    _check_rate()
+    from .redact import visa
+    from .service import begransade
+    from .store import get_store
+    conn = connect(_get_db_path())  # auth done in AuthMiddleware
+    try:
+        _audit(conn, "maskning_visa", {"fil_id": fil_id, "rutor": rutor}, _vem())
+        fil = conn.execute("SELECT sha256, handling_id, mime FROM fil WHERE id = ?", (fil_id,)).fetchone()
+        if not fil or fil["mime"] != "application/pdf":
+            raise ValueError(f"fil {fil_id} finns inte eller är ingen PDF")
+        if fil["handling_id"] in begransade(conn):
+            raise ValueError(f"handling {fil['handling_id']} har begränsad behandling (artikel 18): AI-stödet använder den inte")
+        return visa(get_store().read(fil["sha256"]), rutor)
     finally:
         conn.close()
 

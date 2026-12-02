@@ -2567,9 +2567,43 @@ def sok(conn, fraga, filter=None):
     params["q"] = fraga
     res = sok_lista(conn, params, per_sida=20)
     return [{"id": r["id"], "beskrivning": r["beskrivning"], "allman_status": r["allman_status"],
-             "inkom_at": r["datum"], "sekretess_lagrum": r["sekretess_lagrum"], "fore_2027": r["fore_2027"],
+             "inkom_at": r["datum"], "sekretess_lagrum": r["lagrum"], "fore_2027": r["fore_2027"],
              "traff_i": r.get("traff_i")}
             for r in res["rader"]]
+
+
+BEGARAN_SOK_PER_SIDA = 20
+
+
+def begaran_sok(conn, fraga, filter=None, sida=1):
+    """En sida träffar för AI-stödets sökning efter handlingarna i en begäran (BV3,
+    docs/plan/2026-12-02_begaran_ai_soker_i_varv.md): antalet, ärendets rubrik och ett utdrag ur texten. Handlingar med
+    begränsad behandling (artikel 18) är inte med och räknas inte (BV7)."""
+    from .soklista import sok_lista
+    params = dict(filter) if isinstance(filter, dict) else {}
+    params["q"] = fraga
+    res = sok_lista(conn, params, sida=sida, per_sida=BEGARAN_SOK_PER_SIDA, inom=("h.begransad_at IS NULL", ()))
+    return {"fraga": fraga, "antal": res["antal"], "sida": res["sida"], "sidor": res["sidor"],
+            "fran": (res["sida"] - 1) * BEGARAN_SOK_PER_SIDA + 1,
+            "traffar": [{"id": r["id"], "beskrivning": r["beskrivning"], "datum": r["datum"],
+                         "arende_nr": r["arende_nr"], "arende_rubrik": r["arende_rubrik"],
+                         "sekretess_lagrum": r["lagrum"], "traff_i": r.get("traff_i"),
+                         "utdrag": r["utdrag"].striptags() if r.get("utdrag") else ""}
+                        for r in res["rader"]]}
+
+
+def begaran_begransade_traffar(conn, sokord, filter=None):
+    """Handlingar med begränsad behandling som träffar något av AI-stödets sökord (BV8). Räknas när sidan visas, så
+    att en människa prövar dem; modellen får dem aldrig."""
+    if not sokord or not conn.execute("SELECT 1 FROM handling WHERE begransad_at IS NOT NULL LIMIT 1").fetchone():
+        return []
+    from .soklista import sok_lista
+    funna = {}
+    for s in sokord:
+        params = {**(filter or {}), "q": s}
+        for r in sok_lista(conn, params, per_sida=100, inom=("h.begransad_at IS NOT NULL", ()))["rader"]:
+            funna.setdefault(r["id"], {"id": r["id"], "beskrivning": r["beskrivning"]})
+    return list(funna.values())
 
 
 def arende_sok(conn, fraga):
@@ -3287,7 +3321,7 @@ def begaran_vantande(conn):
                        h.arende_id
                 FROM handling h
                 WHERE h.id != ?
-                  AND h.gallrad_at IS NULL
+                  AND h.gallrad_at IS NULL AND h.begransad_at IS NULL
                   AND (h.avsandare LIKE ? OR h.mottagare LIKE ?)
                 ORDER BY h.id
                 LIMIT 20
@@ -3339,10 +3373,11 @@ def begaran_vantande(conn):
         kandidater = []
         for c in kandidat_rows:
             h = conn.execute("""
-                SELECT h.sekretess_lagrum, h.arende_id, h.gallrad_at, h.allman_status
+                SELECT h.sekretess_lagrum, h.arende_id, h.gallrad_at, h.allman_status, h.begransad_at
                 FROM handling h WHERE h.id = ?
             """, (c["id"],)).fetchone()
-            if not h or h[2] is not None or h[3] == "EJ_ALLMAN":
+            # Begränsad behandling (artikel 18): AI-stödet får den inte (BV7, 2026-12-02_begaran_ai_soker_i_varv.md).
+            if not h or h[2] is not None or h[3] == "EJ_ALLMAN" or h[4] is not None:
                 continue
             lagrum = h[0]
             try:
@@ -3389,8 +3424,8 @@ def begaran_ai_klar(conn, begaran_id, sokord=None, fel=None, ai_sokplatser=None,
         raise LookupError(f"Begäran {begaran_id} finns inte.")
     
     if sokord is not None:
-        # Max 10 sökord, max 100 tecken per ord
-        sokord = sokord[:10]
+        # Högst 30 sökord (taket i BV2), högst 100 tecken per ord
+        sokord = sokord[:30]
         sokord = [str(s)[:100] for s in sokord]
     
     if fel is not None:
@@ -3430,8 +3465,9 @@ def maskning_foresla(conn, fil_id, rutor, aktor=("AI", None),
     
     Varje ruta kan vara:
     - {sida, x0, y0, x1, y1, lagrum} – koordinater (gammal form)
-    - {text, lagrum} – text att söka på alla sidor
+    - {text, lagrum} – text att söka på alla sidor, bara som hela ord (MN1 i docs/plan/2026-12-02_maskning_noggrann.md)
     - {text, lagrum, sida} – text att söka på angiven sida (0-indexerad)
+    - {text, lagrum, hela_ord: false} – också en del av ett ord, ned till enskilda tecken (MN2)
     """
     # Validera alla rutor innan något sparas
     for ruta in rutor:
@@ -3466,7 +3502,8 @@ def maskning_foresla(conn, fil_id, rutor, aktor=("AI", None),
                 for sida in sidor:
                     if sida >= len(doc):
                         continue
-                    rects = doc[sida].search_for(ruta["text"])
+                    from .redact import hitta
+                    rects = [rc for rcs, _ in hitta(doc[sida], ruta["text"], ruta.get("hela_ord", True)) for rc in rcs]
                     for rect in rects:
                         all_rutor.append({
                             "sida": sida,

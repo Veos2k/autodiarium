@@ -374,7 +374,7 @@ def sokta_system_text(b, extra=None, med_sokord=True):
         sedda.add(nyckel)
         unika_sokord.append(w)
     if unika_sokord and med_sokord:
-        delar[0] = "diariet (uppgifterna om handlingarna och texten i dem, sökord: " + ", ".join(unika_sokord[:10]) + ")"
+        delar[0] = "diariet (uppgifterna om handlingarna och texten i dem, sökord: " + ", ".join(unika_sokord[:30]) + ")"
 
     # Sökplatser från sökintyg
     raw_platser = b["sokning_platser"] if "sokning_platser" in b.keys() else None
@@ -2562,6 +2562,10 @@ def register_ui_routes(app):
             b["steg"] = BEGARAN_STEG.get(b["kod"], 1)
             b["sokord"] = json.loads(b.get("sokord") or "[]")
             b["ai_sokord"] = json.loads(b.get("ai_sokord") or "[]")
+            # Begränsade handlingar som träffar AI-stödets sökord: en människa prövar dem (BV8).
+            from .service import begaran_begransade_traffar
+            b["ai_begransade"] = begaran_begransade_traffar(
+                conn, b["ai_sokord"], {"med_deltagare": True} if b["arende_typ"] == "BEGARAN_GDPR" else None)
             # Tilldelad
             if b.get("tilldelad_id"):
                 u = conn.execute("SELECT namn FROM anvandare WHERE id = ?", (b["tilldelad_id"],)).fetchone()
