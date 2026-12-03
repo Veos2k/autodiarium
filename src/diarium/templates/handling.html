@@ -145,15 +145,19 @@ klicka <strong>Godkänn utan process</strong>. Det sparas i loggen.</p>
 {% if handling.granskad_av %}
     <button type="submit">Spara ändringar</button> <span class="sparlage" role="status" aria-live="polite"></span>
 {% else %}
-    <button type="submit" hx-post="/api/handlingar/{{ handling.id }}?godkann=1">Spara och godkänn</button>
     {% set larm_vantar = handling.ai_larm and not handling.sekretess_ai_at %}
+    {% if larm_vantar and handling.process_kod %}
+    {# När AI-larm blockerar vanligt godkännande ska knappen som faktiskt godkänner vara primär. #}
+    <button type="submit" name="jag_har_provat" value="1" hx-post="/api/handlingar/{{ handling.id }}?godkann=1">Jag har prövat sekretessen själv</button>
+    <button type="submit" class="sekundar" hx-post="/api/handlingar/{{ handling.id }}?godkann=1" title="Pröva sekretessen först, eller klicka Jag har prövat sekretessen själv">Spara och godkänn</button>
+    {% else %}
+    <button type="submit" hx-post="/api/handlingar/{{ handling.id }}?godkann=1">Spara och godkänn</button>
     {% if not handling.process_kod and larm_vantar %}
     {# Båda valen i en knapp: var för sig stoppar det andra (granskningen 2026-11-11, F14). #}
     <button type="submit" class="sekundar" name="bekrafta" value="utan_process,jag_har_provat" hx-post="/api/handlingar/{{ handling.id }}?godkann=1">Godkänn utan process. Jag har prövat sekretessen själv</button>
     {% elif not handling.process_kod %}
     <button type="submit" class="sekundar" name="utan_process" value="1" hx-post="/api/handlingar/{{ handling.id }}?godkann=1">Godkänn utan process</button>
-    {% elif larm_vantar %}
-    <button type="submit" class="sekundar" name="jag_har_provat" value="1" hx-post="/api/handlingar/{{ handling.id }}?godkann=1">Jag har prövat sekretessen själv</button>
+    {% endif %}
     {% endif %}
     <button type="submit" class="sekundar">Spara utan att godkänna</button>
     {% if skapa_lista %}<a href="/skapa?nya={{ skapa_lista }}#steg2" class="knapp sekundar">Tillbaka till listan</a>

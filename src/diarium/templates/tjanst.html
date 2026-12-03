@@ -53,7 +53,8 @@ för sitt arbete, och inte mer. Uppgifter från elevhälsan lämnas bara ut om d
 {% endif %}
 </div>
 <div class="form-row"><label class="kryss"><input type="checkbox" name="behov" value="1" id="tjanst-behov"> Personen behöver uppgifterna för sitt arbete, och de kan inte skada eleven (krävs för allt som inte är Öppen)</label></div>
-<div class="knapprad"><button type="submit">Lämna ut de valda</button></div>
+{% set antal_valda = urval | selectattr("vald") | list | length %}
+<div class="knapprad"><button type="submit" id="btn-tjanst-lamna"{% if not antal_valda %} class="sekundar" disabled title="Välj minst en handling i urvalet ovan"{% endif %}>Lämna ut de valda{% if antal_valda %} ({{ antal_valda }}){% endif %}</button></div>
 </form>
 
 {# Sökningen (TJ16): diariets vanliga sökning, på samma sida, inkl. fristående handlingar utan ärende (2026-11-21). #}

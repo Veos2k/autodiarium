@@ -118,7 +118,7 @@
             {% if h.ai_passar == "NEJ" %}<p class="ai-invandning" role="note"><strong>AI-stödet: handlingen hör troligen inte till begäran.</strong> {{ h.ai_kommentar or "" }} Den lades till av en person. Ta bort den från begäran om den inte ska med.</p>
             {% elif h.ai_passar == "OSAKER" %}<p class="ai-invandning" role="note"><strong>AI-stödet är osäkert på om handlingen hör till begäran.</strong> {{ h.ai_kommentar or "" }}</p>
             {% elif h.ai_passar == "JA" %}<p><small>AI-stödet har granskat handlingen som en person lade till: den hör till begäran. {{ h.ai_kommentar or "" }}</small></p>
-            {% else %}<p class="ai-invandning" role="note">En person lade till handlingen. AI-stödet har inte granskat den ännu: varken om den hör till begäran eller om något ska maskas.</p>{% endif %}
+            {% else %}<p class="ai-invandning" role="note">En person lade till handlingen. AI-stödet har inte prövat den ännu: varken om den hör till begäran eller om något ska maskas.</p>{% endif %}
             {% endif %}
         </div>
         {% if h.sidor %}
@@ -237,7 +237,7 @@
         {% endfor %}
     </div>
     {% else %}
-    {% set ai_kontroll %}{% if b.invandningar %}AI-stödet tror inte att {{ b.invandningar | map(attribute="beskrivning") | join(", ") }} hör till begäran. {% endif %}{% if b.ogranskade %}AI-stödet har inte granskat {{ b.ogranskade | map(attribute="beskrivning") | join(", ") }}.{% endif %}{% endset %}
+    {% set ai_kontroll %}{% if b.invandningar %}AI-stödet tror inte att {{ b.invandningar | map(attribute="beskrivning") | join(", ") }} hör till begäran. {% endif %}{% if b.ogranskade %}AI-stödet har inte prövat {{ b.ogranskade | map(attribute="beskrivning") | join(", ") }}.{% endif %}{% endset %}
     {% set ai_fraga = (ai_kontroll | trim ~ " Besluta ändå?") if (b.invandningar or b.ogranskade) else "" %}
     <form class="beslut kort steg-yta steg-3" id="beslut-form-{{ b.id }}" hx-post="/api/begaran/{{ b.id }}/beslut" hx-disabled-elt="button"
           hx-confirm="{% if ai_fraga %}{{ ai_fraga }}{% else %}Fatta beslutet? Det går inte att ångra.{% endif %}">
@@ -284,11 +284,13 @@
         {% if koder %}
         {{ lagrumsguide(koder, "Lagrummen i beslutet: " ~ koder | join(", "), jamfor=False) }}
         {% endif %}
+        {% if not bara_utlamnande %}
         <div class="form-row">
             <label for="motivering{{ b.id }}">Skolans överväganden (visas i beslutet vid avslag och maskning)</label>
             <textarea id="motivering{{ b.id }}" name="motivering" rows="5" aria-describedby="motivering-hjalp{{ b.id }}" data-formulera="overvaganden"{% if b.kanslig_mojlig %} data-ai-forslag="/api/begaran/{{ b.id }}/overvaganden"{% endif %}></textarea>
             <small id="motivering-hjalp{{ b.id }}">Skriv varför uppgifterna inte lämnas ut: vilken skada som kan uppstå om de röjs, och varför maskning eller delvis utlämnande inte räcker. Lagrummen står under Skäl i beslutet.</small>
         </div>
+        {% endif %}
         {% if b.kanslig_mojlig %}
         <div class="form-row"><label for="utlamning-sekretess{{ b.id }}">Lämnar du ut uppgifter som omfattas av sekretess?</label>
             <select id="utlamning-sekretess{{ b.id }}" name="sekretess_utlamnas" aria-describedby="sekretess-hjalp{{ b.id }}">

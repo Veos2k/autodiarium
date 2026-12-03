@@ -133,13 +133,21 @@ NAMN_I_BESLUTET = ("Skolans överväganden har en elevs namn. Beslutet är en al
                    "stället för namnet.")
 
 
-def elevnamn_i_text(conn, *texter, bara_hela=False):
+def elevnamn_i_text(conn, *texter, bara_hela=False, uteslut=None):
     """Namnen på elever i registret som står i texterna: hela namnet, eller efternamnet (utan bara_hela). Förnamnet
     ensamt räknas inte: det blir för många falska träffar ("Maj", "Vilja"). För varningar och spärrar i texter som
-    lämnar diariet (T20, användaren 2026-11-14)."""
+    lämnar diariet (T20, användaren 2026-11-14).
+    uteslut: valfritt fullständigt namn (minst två ord, t.ex. sökandens eget namn i en hälsningsfras) som inte ska
+    utlösa falsklarm när efternamnet sammanfaller med en elev i registret."""
     text = " ".join(str(t) for t in texter if t)
     if not text.strip():
         return []
+    if uteslut:
+        ex = [uteslut] if isinstance(uteslut, str) else list(uteslut)
+        for namn in ex:
+            n = " ".join(str(namn or "").split())
+            if len(n.split()) >= 2:
+                text = re.sub(rf"(?<![\wåäöÅÄÖ]){re.escape(n)}(?![\wåäöÅÄÖ])", " ", text, flags=re.IGNORECASE)
     hittade = set()
     for p in conn.execute("SELECT namn, efternamn FROM person WHERE typ = 'ELEV'"):
         for x in [p["namn"]] + ([] if bara_hela else [p["efternamn"]]):

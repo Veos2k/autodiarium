@@ -4137,3 +4137,32 @@ document.addEventListener('change', e => {
     document.addEventListener('htmx:afterSettle', uppdatera);
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', uppdatera); else uppdatera();
 })();
+
+// Idag -> Att granska ("Godkänn markerade") och /tjanst/{id} ("Lämna ut de valda"):
+// håll knappen inaktiv när 0 rader är ikryssade och visa löpande antal. Fungerar även utan skript.
+(() => {
+    const synkaKnapp = (formId, btnId, checkSel, basText, tomTitel, vaxlaSekundar = false) => {
+        const form = document.getElementById(formId);
+        const btn = document.getElementById(btnId);
+        if (!form || !btn) return;
+        const valda = form.querySelectorAll(checkSel + ':checked').length;
+        btn.disabled = valda === 0;
+        btn.textContent = valda > 0 ? `${basText} (${valda})` : basText;
+        if (valda === 0) btn.title = tomTitel; else btn.removeAttribute('title');
+        if (vaxlaSekundar) btn.classList.toggle('sekundar', valda === 0);
+    };
+    const uppdatera = () => {
+        synkaKnapp('granska-form', 'btn-godkann-markerade', 'input.granska-check',
+            'Godkänn markerade', 'Kryssa i minst en handling i listan ovan', false);
+        synkaKnapp('tjanst-lamna', 'btn-tjanst-lamna', '#tjanst-urval input[type=checkbox][name=handling_id]',
+            'Lämna ut de valda', 'Välj minst en handling i urvalet ovan', true);
+    };
+    document.addEventListener('change', ev => {
+        const t = ev.target;
+        if (t && t.matches && (t.matches('input.granska-check') || t.matches('#tjanst-urval input[type=checkbox][name=handling_id]'))) {
+            uppdatera();
+        }
+    });
+    document.addEventListener('htmx:afterSettle', uppdatera);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', uppdatera); else uppdatera();
+})();

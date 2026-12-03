@@ -27,7 +27,7 @@
 {% elif t.ai_passar == "OSAKER" %}<p class="ai-invandning" role="note"><strong>AI-stödet är osäkert på om den hör till begäran.</strong> {{ t.ai_kommentar or "" }}</p>
 {% elif t.ai_passar == "JA" %}<br><small>AI-stödet: hör till begäran. {{ t.ai_kommentar or "" }}</small>
 {% elif b.kod == "NY" and ai_aktiv %}<br><small class="ai-vantar">Väntar på AI-granskning.</small>
-{% elif b.kod == "NY" %}<br><small>AI-stödet har inte granskat handlingen. Det är inte igång just nu.</small>{% endif %}
+{% elif b.kod == "NY" %}<br><small>AI-stödet har inte prövat handlingen. Det är inte igång just nu.</small>{% endif %}
 {%- endmacro %}
 {% macro markering(t) -%}
 {% for l in t.sekretess_lagrum | fran_json %}<span class="badge badge-varning">{{ l }}</span> {% else %}–{% endfor %}
@@ -224,7 +224,7 @@ Läs texten igen innan du skickar den. Ta bort namnet om det inte måste stå d�
 {% endif %}
 
 {# AI-stödets invändningar mot tillagda handlingar: frågas innan listan intygas och innan beslutet (användaren 2026-10-09). #}
-{% set ai_fraga %}{% if b.invandningar %}AI-stödet tror inte att {{ b.invandningar | map(attribute="beskrivning") | join(", ") }} hör till begäran. {% endif %}{% if b.ogranskade %}AI-stödet har inte granskat {{ b.ogranskade | map(attribute="beskrivning") | join(", ") }} ännu. {% endif %}{% if b.invandningar or b.ogranskade %}Gå vidare ändå?{% endif %}{% endset %}
+{% set ai_fraga %}{% if b.invandningar %}AI-stödet tror inte att {{ b.invandningar | map(attribute="beskrivning") | join(", ") }} hör till begäran. {% endif %}{% if b.ogranskade %}AI-stödet har inte prövat {{ b.ogranskade | map(attribute="beskrivning") | join(", ") }} ännu. {% endif %}{% if b.invandningar or b.ogranskade %}Gå vidare ändå?{% endif %}{% endset %}
 
 
 {# När AI-stödet har sökt och listan ska kontrolleras visas listan först, före Nästa steg: man kan inte gå vidare

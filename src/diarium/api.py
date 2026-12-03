@@ -5165,9 +5165,16 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 @app.exception_handler(StarletteHTTPException)
 async def fel_som_sida(request: Request, exc: StarletteHTTPException):
-    """Webbsidor visar fel som en sida. API-anrop och htmx får JSON som förut."""
-    if (exc.status_code < 400 or request.url.path.startswith("/api/") or request.headers.get("hx-request")
-            or "text/html" not in request.headers.get("accept", "")):
+    """Webbsidor visar fel som en sida. API-anrop och htmx får JSON som förut.
+    Utloggade GET-besök på vanliga sidor (t.ex. /huvudman/1, /klagomal/16, /tjanst/1 ur mejl)
+    skickas till /inlogg med efter_inlogg-kaka i stället för en återvändsgränd med 401."""
+    accept = request.headers.get("accept", "")
+    ar_api = request.url.path.startswith("/api/") or bool(request.headers.get("hx-request"))
+    vill_ha_json = "application/json" in accept and "text/html" not in accept
+    if exc.status_code == 401 and request.method == "GET" and not ar_api and not vill_ha_json:
+        from .ui import till_inloggningen_svar
+        return till_inloggningen_svar(request)
+    if exc.status_code < 400 or ar_api or "text/html" not in accept:
         return await http_exception_handler(request, exc)
     from .ui import render_template
     # Ett 403 säger varför, med serverns egen text när den finns (användaren 2026-10-23).

@@ -266,7 +266,45 @@ def fyll(katalog):
             "WHERE beskrivning LIKE 'Frånvaroanmälan%' AND allman_status = 'ALLMAN'"
         )
     d.db.close()
+    _koppla_demo_begaran_3(katalog)
     return antal, borta
+
+
+def _koppla_demo_begaran_3(katalog):
+    """Återkoppla demo-begäran 3 till en verklig kränkningsutredning från elevärendena, eftersom
+    _ta_bort_gamla_kranknings_arendet tog bort den gamla PDF:en. Då har /beslut/3 ett riktigt
+    underlag med maskningsförslag i demon."""
+    import sqlite3
+    from diarium import service as s
+    from diarium.store import Store
+
+    c = sqlite3.connect(os.path.join(katalog, "d.db"))
+    c.row_factory = sqlite3.Row
+    try:
+        if not c.execute("SELECT 1 FROM begaran WHERE id = 3 AND status = 'NY'").fetchone():
+            return
+        if c.execute("SELECT COUNT(*) FROM begaran_handling WHERE begaran_id = 3").fetchone()[0]:
+            return
+        utr = c.execute(
+            "SELECT h.id AS hid, f.id AS fid FROM handling h "
+            "JOIN arende a ON a.id = h.arende_id "
+            "JOIN fil f ON f.handling_id = h.id AND f.roll = 'ORIGINAL' AND f.mime = 'application/pdf' "
+            "WHERE a.typ = 'KRANKNING' AND h.beskrivning LIKE '%Utredning%' "
+            "ORDER BY h.id DESC LIMIT 1"
+        ).fetchone()
+        if not utr:
+            return
+        s.begaran_foresla(c, 3, [{
+            "handling_id": utr["hid"],
+            "status": "DELVIS",
+            "lagrum": "OSL 23:2 st.2",
+            "motivering": "Utredningen innehåller personuppgifter om en elev och inblandade personer. "
+                          "Personuppgifter som inte får lämnas ut maskas enligt 23 kap. 2 § andra stycket OSL.",
+        }])
+        s.maskning_foresla(c, utr["fid"], [{"text": "Wilma Wall", "lagrum": "OSL 23:2 st.2"}],
+                           store=Store(os.path.join(katalog, "obj")))
+    finally:
+        c.close()
 
 
 if __name__ == "__main__":

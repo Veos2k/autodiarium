@@ -351,3 +351,141 @@ def test_app_js_och_css_skydd_mot_knappfel_och_ai_spam():
     # Bug #5 & #9: centrerade tur-knappar och .li-porten spacing.
     assert ".tur-knappar button {" in css and "justify-content: center;" in css[css.find(".tur-knappar button"):css.find(".tur-knappar button") + 160]
     assert ".li-porten {" in css and "gap:" in css[css.find(".li-porten {"):css.find(".li-porten {") + 140]
+    # Usab #5 & #6: live-räknare och disabled-tillstånd på Godkänn markerade och Lämna ut de valda.
+    assert "btn-godkann-markerade" in js and "btn-tjanst-lamna" in js
+
+
+def test_utloggade_sidlankar_omdirigerar_till_inlogg_med_efter_inlogg(env):
+    """Direktlänkar ur mejl (/huvudman/1, /klagomal, /tjanst, /inlamningar) skickar utloggad webbläsare
+    till /inlogg med efter_inlogg-kaka; API, HTMX och JSON-klienter får fortfarande 401."""
+    client, _ = env
+    for vag in ("/huvudman", "/huvudman/1", "/klagomal", "/tjanst", "/inlamningar"):
+        client.cookies.clear()
+        r = client.get(vag, headers={"Accept": "text/html"}, follow_redirects=False)
+        assert r.status_code == 303, (vag, r.status_code)
+        assert r.headers["location"] == "/inlogg"
+        assert client.cookies.get("efter_inlogg") == vag
+
+    # Efter inloggning hamnar huvudmannen direkt på den länkade sidan (/huvudman/1).
+    from test_elevarende_p0 import KOD
+    client.cookies.clear()
+    client.get("/huvudman/1", headers={"Accept": "text/html"}, follow_redirects=False)
+    namn, kod = KOD["HUVUDMAN"]
+    r_in = client.post("/inlogg", data={"namn": namn, "token": kod}, follow_redirects=False)
+    assert r_in.status_code == 303 and r_in.headers["location"] == "/huvudman/1"
+
+    # Negativa kontroller (T3): API, HTMX och JSON-klienter behåller 401.
+    client.cookies.clear()
+    assert client.get("/api/tur", follow_redirects=False).status_code == 401
+    assert client.get("/huvudman", headers={"Accept": "application/json"}, follow_redirects=False).status_code == 401
+    assert client.get("/huvudman", headers={"HX-Request": "true"}, follow_redirects=False).status_code == 401
+
+
+def test_larm_primarknapp_och_franvaro_huvudman_ruta(env):
+    """AI-larm på handling lyfter 'Jag har prövat sekretessen själv' som primär knapp;
+    FRANVARO visar #huvudman-ruta för rektorn med direktknapp och rätt text på Idag."""
+    client, db = env
+    from diarium.db import connect
+
+    logga_in(client, "ADMIN")
+    conn = connect(db)
+    try:
+        with conn:
+            hid = conn.execute(
+                "INSERT INTO handling (riktning, allman_status, kanal, inkom_at, beskrivning, process_kod, ai_larm) "
+                "VALUES ('INKOMMEN', 'ALLMAN', 'MEJL', '2027-03-01T10:00:00+01:00', 'Larmärende', '9.9', 'oro')"
+            ).lastrowid
+    finally:
+        conn.close()
+    s_h = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser")
+    btn_provat = s_h.select_one("button[name=jag_har_provat]")
+    assert btn_provat is not None and "sekundar" not in (btn_provat.get("class") or [])
+    knappar = s_h.select(".knapprad button[hx-post]")
+    assert knappar and knappar[0].get("name") == "jag_har_provat"
+    assert "sekundar" in (knappar[1].get("class") or [])
+
+    # Skapa FRANVARO-ärende via HTTP (T1) och verifiera rektorns #huvudman-ruta + Idag-text.
+    logga_in(client, "EHT")
+    aid = skapa_elevarende(client, "FRANVARO")
+    logga_in(client, "BESLUTSFATTARE")
+    s_fr = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser")
+    assert s_fr.select_one("#huvudman-ruta #huvudman-franvaro-lank") is not None
+    s_idag = BeautifulSoup(client.get("/").text, "html.parser")
+    kort_txt = s_idag.select_one("#huvudman-kort").get_text(" ", strip=True)
+    assert "till huvudmannen" not in kort_txt
+    assert "granska sammanfattningen" in kort_txt.lower() or "klicka anmäl" in kort_txt.lower()
+
+
+def test_sekundara_vyer_tillbaka_beslut_och_ai_terminologi(env):
+    """/inlamningar har Till Idag, /beslut döljer Skolans överväganden utan beslutsrätt,
+    Skolregister anger alla källor och AI-texter säger 'prövat' (inte 'granskat')."""
+    client, _ = env
+    logga_in(client, "ADMIN")
+    s_inl = BeautifulSoup(client.get("/inlamningar").text, "html.parser")
+    assert s_inl.select_one("a[href='/']") is not None and "Till Idag" in s_inl.get_text(" ")
+
+    s_idag = BeautifulSoup(client.get("/").text, "html.parser")
+    assert s_idag.select_one("#granska-form #btn-godkann-markerade") is not None
+
+    # Rita (utan beslutsrätt) ser inte 'Skolans överväganden' på /beslut/1; Bo (med beslutsrätt) ser det.
+    s_bes_rita = BeautifulSoup(client.get("/beslut/1").text, "html.parser")
+    assert s_bes_rita.select_one("textarea[name=motivering]") is None
+    logga_in(client, "BESLUTSFATTARE")
+    s_bes_bo = BeautifulSoup(client.get("/beslut/1").text, "html.parser")
+    assert s_bes_bo.select_one("textarea[name=motivering]") is not None
+
+    logga_in(client, "SYSADMIN")
+    inst_txt = client.get("/installningar").text
+    assert "Elever, personal och mentorer från Google<" not in inst_txt
+    assert "CSV, Excel, Google eller för hand" in inst_txt
+
+    rot = os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "templates")
+    for fil in ("begaran.html", "beslut.html"):
+        src = open(os.path.join(rot, fil), encoding="utf-8").read()
+        assert "AI-stödet har inte granskat" not in src, fil
+
+
+def test_gdpr_sokandes_eget_namn_ger_inte_falsklarm_men_elevnamn_varnar(env):
+    """Sökandens eget fullständiga namn i hälsningsfrasen ('Hej Anders Berg,') ska inte utlösa
+    elevnamnsvarning p.g.a. delat efternamn ('Noah Berg'), men riktiga elevnamn och fristående
+    efternamn varnar fortfarande (T3 + T20)."""
+    client, db = env
+    from diarium.db import connect
+    from diarium.service import elevnamn_i_text
+
+    conn = connect(db)
+    try:
+        if not conn.execute("SELECT 1 FROM person WHERE namn = 'Noah Berg'").fetchone():
+            with conn:
+                conn.execute(
+                    "INSERT INTO person (typ, kalla, namn, fornamn, efternamn, klass) "
+                    "VALUES ('ELEV', 'MANUELL', 'Noah Berg', 'Noah', 'Berg', '4B')"
+                )
+        # Sökandens eget fullständiga namn i svaret: inget falsklarm.
+        assert elevnamn_i_text(conn, "Hej Anders Berg,\n\nVi har sökt i diariet.", uteslut="Anders Berg") == []
+        # Riktigt elevnamn eller fristående efternamn i samma text: måste fortfarande varna!
+        assert "Noah Berg" in elevnamn_i_text(conn, "Hej Anders Berg,\n\nÄrendet gäller Noah Berg.", uteslut="Anders Berg")
+        assert "Noah Berg" in elevnamn_i_text(conn, "Hej Anders Berg,\n\nAnteckning om Berg i 4B.", uteslut="Anders Berg")
+        # Enbart efternamn i uteslut (1 ord) ignoreras för säkerhets skull.
+        assert "Noah Berg" in elevnamn_i_text(conn, "Hej Berg,\n\nAnteckning om Berg.", uteslut="Berg")
+        gid = conn.execute(
+            "SELECT b.id FROM begaran b JOIN arende a ON a.id = b.arende_id "
+            "WHERE a.typ = 'BEGARAN_GDPR' AND b.sokande LIKE '%Anders Berg%' LIMIT 1"
+        ).fetchone()[0]
+    finally:
+        conn.close()
+
+    # Hela HTTP-flödet på GDPR-begäran (T1): svarsutkast med "Hej Anders Berg," ger inget #namn-varning.
+    logga_in(client, "ADMIN")
+    r_inga = client.post(
+        f"/api/begaran/{gid}/inga-handlingar",
+        data={
+            "sokta": "Sökt i diariet och e-post.",
+            "svar": "Hej Anders Berg,\n\nVi har sökt i skolans register och hittade inga personuppgifter om dig.",
+        },
+        headers=cid(client),
+    )
+    assert r_inga.status_code < 400, r_inga.text
+    s_beg = BeautifulSoup(client.get(f"/begaran/{gid}").text, "html.parser")
+    assert s_beg.select_one("#namn-varning") is None
+

@@ -34,9 +34,11 @@
 
 {# Anmälan till huvudmannen (användaren 2026-10-24 kväll): rektorn läser ärendet och skickar anmälan med ett klick.
    Huvudmannen får bara ett mejl med länk och ser, när hen loggar in, valen i anmälan och ärendets läge, inga namn. #}
-{% if arende.typ == "KRANKNING" or larm %}
+{% set franvaro_anm = (uppgifter | selectattr("mall", "equalto", "ANMAL_HUVUDMAN_FRANVARO") | list | first) if arende.typ == "FRANVARO" else none %}
+{% set franvaro_vantar = franvaro_anm and not franvaro_anm.klar_at and oppet and user.roll == "BESLUTSFATTARE" %}
+{% if arende.typ == "KRANKNING" or larm or franvaro_vantar %}
 <section class="kort eht-sektion fas-ram fas-in" id="huvudman-ruta" aria-labelledby="huvudman-ruta-rubrik">
-<h2 id="huvudman-ruta-rubrik"><span class="del-ikon">{{ ikon("skicka") }}</span>{% if arende.typ == "KRANKNING" %}Anmälan till huvudman{% else %}Larm till rektorn och huvudman{% endif %}{% call hjalp(etikett="Om anmälan till huvudman") %}Skollagen 6 kap. 10 §: rektorn anmäler en allvarlig eller upprepad kränkning, eller en kränkning från någon i personalen, till huvudman, skyndsamt. Huvudman får ett mejl med bara en länk. När huvudman loggar in ser hen att en kränkning har anmälts, när den hände, vad den gäller och hur långt skolan har kommit. Namn och vad som har hänt står bara här i elevärendet. Ett larm väljs när ärendet registreras.{% endcall %}</h2>
+<h2 id="huvudman-ruta-rubrik"><span class="del-ikon">{{ ikon("skicka") }}</span>{% if arende.typ == "KRANKNING" or franvaro_vantar %}Anmälan till huvudman{% else %}Larm till rektorn och huvudman{% endif %}{% call hjalp(etikett="Om anmälan till huvudman") %}Skollagen 6 kap. 10 § (kränkning) och 7 kap. 19 a § (frånvaro): rektorn anmäler till huvudman när lagen kräver det. Huvudman får ett mejl med bara en länk. När huvudman loggar in ser hen ärendets uppgifter utan elevens namn. Ett larm väljs när ärendet registreras.{% endcall %}</h2>
 {# Larmet väljs vid registreringen och syns här som en symbol (användaren 2026-10-25). #}
 {% for l in larm %}<p class="eht-larm-markering" id="larm-markering"><span class="badge badge-fel eht-larm-symbol"><span aria-hidden="true">🔔</span> Larm</span>
 Larmet skickades {{ (l.skickad_at | datum).split(" ")[0] }}: {{ l.skal }}. Rektorn och huvudman fick en notis.
@@ -57,6 +59,10 @@ vad det gäller och om utredningen har börjat. Den sparas som en handling i är
 {% else %}
 <p id="huvudman-vantar">Rektorn anmäler kränkningen till huvudman. Rektorn har fått en notis.</p>
 {% endif %}
+{% elif franvaro_vantar %}
+<p>När en utredning om frånvaro har börjat anmäler rektorn det skyndsamt till huvudman (7 kap. 19 a § skollagen). Granska sammanfattningen och skicka anmälan.</p>
+{% if not huvudman_adress %}<p class="notis varning" id="huvudman-ingen-adress">Huvudman har ingen e-postadress än. Anmälan sparas ändå, och huvudman ser den med ett eget konto. Registrator eller systemadmin lägger in adressen under Inställningar, Anmälningar till huvudman.</p>{% endif %}
+<p><a class="knapp" id="huvudman-franvaro-lank" href="/eht/arenden/{{ arende.id }}/uppgifter/{{ franvaro_anm.id }}">Granska och skicka till huvudman</a></p>
 {% endif %}
 </section>
 {% endif %}

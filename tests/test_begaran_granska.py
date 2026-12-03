@@ -107,13 +107,15 @@ def test_invandningen_syns_och_fragas(env):
     bid = c.execute("SELECT MAX(id) FROM begaran").fetchone()[0]
     hid = c.execute("SELECT MIN(id) FROM handling WHERE gallrad_at IS NULL").fetchone()[0]
     assert _post(client, f"/api/begaran/{bid}/lagg-till", {"handling_ids": hid, "skal": "Sökning"}).status_code == 200
-    # Inte granskad ännu: sidan säger det, och frågar innan listan intygas.
+    # Inte prövad ännu: sidan säger det, och frågar innan listan intygas.
+    # Ändrat (2026-12-03, regel T2): terminologi uppdaterad efter användarens godkännande så att människor
+    # granskar medan AI-stödet prövar/föreslår.
     s = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser")
-    assert "inte granskat" in s.select_one("#valda").get_text()
+    assert "inte prövat" in s.select_one("#valda").get_text()
     # Listan ska kontrolleras först: den står före Nästa steg (användaren 2026-10-09).
     ids = [x["id"] for x in s.select("section#valda, section#nu")]
     assert ids == ["valda", "nu"]
-    assert "har inte granskat" in s.select_one("form#sok-intyg")["hx-confirm"]
+    assert "har inte prövat" in s.select_one("form#sok-intyg")["hx-confirm"]
     assert client.get(f"/begaran/{bid}/ai-lage?granskning=1").status_code == 204
     with c:
         c.execute("UPDATE begaran_handling SET ai_granskad_at = '2026-10-09T08:00:00+02:00', ai_passar = 'NEJ', "

@@ -1,5 +1,6 @@
 """UI: Jinja2 templates + HTMX, Swedish text."""
 import os
+import re
 import json
 import hashlib
 import contextvars
@@ -18,6 +19,26 @@ TEMPLATES_DIR = os.path.join(os.path.dirname(__file__), "templates")
 STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
 
 from zoneinfo import ZoneInfo
+
+# Efter inloggningen: tillbaka till sidan personen ville se (användaren 2026-10-24: rektorn får en länk till ärendet i
+# mejlet och måste logga in för att se det). Bara en sökväg på samma webbplats, utan frågetecken eller //.
+_EFTER_RE = re.compile(r"^/(?!/)(?!inlogg|loggut)[A-Za-z0-9_\-/]{1,150}$")
+
+
+def _till_inloggningen_headers(request):
+    vag = request.url.path
+    headers = {"Location": "/inlogg"}
+    if request.method == "GET" and vag != "/" and _EFTER_RE.match(vag):
+        saker = os.environ.get("DIARIUM_HTTPS", "") == "1"
+        headers["Set-Cookie"] = (f"efter_inlogg={vag}; Path=/; Max-Age=1800; HttpOnly; SameSite=Lax"
+                                 + ("; Secure" if saker else ""))
+    return headers
+
+
+def till_inloggningen_svar(request):
+    """303-omdirigering till /inlogg med efter_inlogg-kaka för webbläsarbesök på skyddade sidor."""
+    return Response(status_code=303, headers=_till_inloggningen_headers(request))
+
 
 # Map codes to Swedish labels
 KODER = {
@@ -1078,23 +1099,12 @@ def register_ui_routes(app):
     # Vägar som får användas medan resan med e-post och bekräftelse pågår (användarens regelverk 2026-10-12).
     RESANS_VAGAR = {"/epost-verifiera", "/epost-verifiera/skicka", "/epost-verifiera/kod"}
 
-    # Efter inloggningen: tillbaka till sidan personen ville se (användaren 2026-10-24: rektorn får en länk till ärendet i
-    # mejlet och måste logga in för att se det). Bara en sökväg på samma webbplats, utan frågetecken eller //.
-    import re as _re_efter
-    _EFTER = _re_efter.compile(r"^/(?!/)(?!inlogg|loggut)[A-Za-z0-9_\-/]{1,150}$")
-
     def _efter_inlogg(request, standard="/"):
         vag = request.cookies.get("efter_inlogg", "")
-        return vag if _EFTER.match(vag) else standard
+        return vag if _EFTER_RE.match(vag) else standard
 
     def _till_inloggningen(request):
-        vag = request.url.path
-        headers = {"Location": "/inlogg"}
-        if request.method == "GET" and vag != "/" and _EFTER.match(vag):
-            saker = os.environ.get("DIARIUM_HTTPS", "") == "1"
-            headers["Set-Cookie"] = (f"efter_inlogg={vag}; Path=/; Max-Age=1800; HttpOnly; SameSite=Lax"
-                                     + ("; Secure" if saker else ""))
-        return HTTPException(303, None, headers=headers)
+        return HTTPException(303, None, headers=_till_inloggningen_headers(request))
 
     def require_user(request):
         user = get_user(request)
@@ -2815,11 +2825,12 @@ def register_ui_routes(app):
             namn_varning = {}
             if user["roll"] in ("ADMIN", "BESLUTSFATTARE"):
                 from .service import elevnamn_i_text
+                sokande_namn = b.get("sokande")
                 namn_varning = {k: v for k, v in {
-                    "forlang": elevnamn_i_text(conn, b.get("forlangd_skal")),
-                    "sokta": elevnamn_i_text(conn, b.get("kontroll_notering")),
-                    "svar": elevnamn_i_text(conn, b.get("svar_utkast")),
-                    "sjalv": elevnamn_i_text(conn, (skicka_sjalv or {}).get("text")),
+                    "forlang": elevnamn_i_text(conn, b.get("forlangd_skal"), uteslut=sokande_namn),
+                    "sokta": elevnamn_i_text(conn, b.get("kontroll_notering"), uteslut=sokande_namn),
+                    "svar": elevnamn_i_text(conn, b.get("svar_utkast"), uteslut=sokande_namn),
+                    "sjalv": elevnamn_i_text(conn, (skicka_sjalv or {}).get("text"), uteslut=sokande_namn),
                     # Beslutet sparas med en elevs namn när prövningen bygger på 12 kap. 1 eller 3 § OSL (L4).
                     "beslut": elevnamn_i_text(conn, *(x[0] for x in conn.execute(
                         "SELECT motivering FROM beslut WHERE arende_id = ? ORDER BY id DESC LIMIT 1", (b["arende_id"],))),
