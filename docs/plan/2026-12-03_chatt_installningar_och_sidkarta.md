@@ -62,4 +62,4 @@ Beslut av användaren 2026-12-03:
 | Röda tester (`tests/test_chatt_installningar.py`) | klar (14 tester, röda först → 14/14 gröna) |
 | `chatt_installningar.py`, `chatt.py`, `eht_chatt.py`, prompts, handbok, `code-map.md` | klar |
 | Firefox-kontroll med live Strata LLM & full testsvit | klar (live jultema + sliders-guide i Firefox, 2 335/2 335 gröna) |
-| Commit, push, deploy och live-kontroll | pågår |
+| Commit, push, deploy och live-kontroll | klar (`c2f765c`, verifierad på `https://alien.1-up.se`) |
