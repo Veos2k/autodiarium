@@ -1,5 +1,5 @@
 """Tester för Inställningar i 5 grupper + Avancerat, eht_anmal_doman vid Personalingång,
-läsbar Inlämningsmappar-status för ADMIN, 6 lugna teman, 2029/Export på Säkerhetskopia,
+läsbar Inlämningsmappar-status för ADMIN, 16 utvalda teman + Fler teman, 2029/Export på Säkerhetskopia,
 statistikknappar och dubbelroll SYSADMIN på Idag."""
 from bs4 import BeautifulSoup
 
@@ -64,21 +64,33 @@ def test_dubbelroll_sysadmin_ser_systemet_och_fyra_steg_pa_idag(env):
         assert ag.select_one(f"#fas-{kod}") is not None
 
 
-def test_sex_lugna_teman_och_ingen_rorelse_i_ui(env):
+def test_sexton_utvalda_teman_med_fler_teman_och_ingen_rorelse_i_ui(env):
+    # Ändrat medvetet (beslut av användaren 2026-12-03): 16 utvalda teman direkt i väljaren
+    # + utfällbar "Fler teman" för resten av temana i teman.json.
+    from diarium.chatt_installningar import VALDA_TEMAN
+
     client, _ = env
     logga_in(client, "SYSADMIN")
     for url in ("/installningar", "/mitt-konto"):
         s = BeautifulSoup(client.get(url).text, "html.parser")
-        val = [i["value"] for i in s.select("input[type=radio][name=tema]") if i["value"]]
-        assert len(val) == 6, (url, val)
-        assert set(val) == {"fjallvidd", "morgonskar", "skolan", "sommarang", "norrsken", "midnatt"}
+        form = s.select_one("form[hx-post='/api/installningar/tema'], form[hx-post='/api/konto/tema']")
+        assert form is not None, url
+        direkt = [i["value"] for i in form.select(":scope > .temagrid input[type=radio][name=tema]") if i["value"]]
+        assert len(direkt) == 16, (url, direkt)
+        assert direkt == list(VALDA_TEMAN), (url, direkt)
+        fler = form.select_one("details.fler-teman")
+        assert fler is not None and not fler.has_attr("open"), url
+        ovriga = [i["value"] for i in fler.select("input[type=radio][name=tema]") if i["value"]]
+        assert len(ovriga) == 30, (url, len(ovriga))
+        assert set(direkt).isdisjoint(ovriga), url
     mk = BeautifulSoup(client.get("/mitt-konto").text, "html.parser")
     assert mk.select_one("#rorelse") is None
-    # Äldre tema fungerar fortsatt i backend och visas om användaren redan valt det.
-    assert client.post("/api/konto/tema", data={"tema": "galax"}, headers=_h(client)).status_code == 200
+    # Tema från Fler teman fungerar i HTTP-flödet och öppnar Fler teman automatiskt när det är valt.
+    assert client.post("/api/konto/tema", data={"tema": "pask"}, headers=_h(client)).status_code == 200
     assert client.get("/tema.css").status_code == 200
     mk2 = BeautifulSoup(client.get("/mitt-konto").text, "html.parser")
-    assert mk2.select_one("input[name=tema][value=galax][checked]") is not None
+    assert mk2.select_one("input[name=tema][value=pask][checked]") is not None
+    assert mk2.select_one("details.fler-teman").has_attr("open")
 
 
 def test_sakerhetskopia_har_hopfalld_2029_export(env):

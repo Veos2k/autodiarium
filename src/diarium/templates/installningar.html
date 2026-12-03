@@ -944,8 +944,7 @@ Siv Sandberg;Fritidspedagog;siv@exempelskolan.se;Fritidshem;Fritidshemmet</code>
     <p>Välj hur systemet ska se ut för alla användare. Temat byts direkt när du klickar. Alla teman uppfyller WCAG 2.1 AA för kontrast.</p>
     {% if eget_tema %}<p class="notis" role="note">Du har valt ett eget tema ({{ eget_tema_namn }}) under Mitt konto. Därför ser du inte
     systemtemat själv. Alla som följer systemtemat ser ändringen direkt.</p>{% endif %}
-    <div class="temagrid">
-    {% for tema in teman %}
+    {% macro _temakort(tema) %}
     <label class="temakort">
         <input type="radio" name="tema" value="{{ tema.id }}"
         {% if tema_forhand and tema_forhand == tema.id %}checked{% elif not tema_forhand and tema.id == sparad_tema %}checked{% elif not tema_forhand and not sparad_tema and tema.id == standard_id %}checked{% endif %}>
@@ -959,8 +958,18 @@ Siv Sandberg;Fritidspedagog;siv@exempelskolan.se;Fritidshem;Fritidshemmet</code>
             <span style="background:{{ tema.farger.text }}"></span>
         </div>
     </label>
-    {% endfor %}
+    {% endmacro %}
+    <div class="temagrid">
+    {% for tema in teman %}{{ _temakort(tema) }}{% endfor %}
     </div>
+    {% if fler_teman %}
+    <details class="fler-teman"{% if fler_teman_oppen %} open{% endif %}>
+        <summary>Fler teman ({{ fler_teman | length }} till)</summary>
+        <div class="temagrid">
+        {% for tema in fler_teman %}{{ _temakort(tema) }}{% endfor %}
+        </div>
+    </details>
+    {% endif %}
 </form>
 {% if eget_tema %}
 <form hx-post="/api/konto/tema" hx-disabled-elt="button" class="eget-tema-av">

@@ -3477,14 +3477,22 @@ def register_ui_routes(app):
         finally:
             conn.close()
 
-    # 6 lugna WCAG AA-teman i temaväljaren (P2-SLIM-01 / P4-SLIM-04). Övriga teman i teman.json
-    # fungerar fortsatt i backend (/tema.css, /api/konto/tema, /api/installningar/tema) för den som redan valt ett.
-    VALDA_TEMAN = ("fjallvidd", "morgonskar", "skolan", "sommarang", "norrsken", "midnatt")
+    # 16 utvalda teman visas direkt i väljaren, och övriga 30 i utfällbara "Fler teman" (beslut av användaren 2026-12-03).
+    from .chatt_installningar import VALDA_TEMAN
 
-    def _valda_teman(alla, extra=()):
-        ordning = list(VALDA_TEMAN) + [x for x in extra if x and x not in VALDA_TEMAN]
+    _SV_SORT = str.maketrans({"å": "z1", "ä": "z2", "ö": "z3"})
+
+    def _dela_teman(alla, aktiva=()):
         per_id = {t["id"]: t for t in alla}
-        return [per_id[tid] for tid in ordning if tid in per_id]
+        utvalda = [per_id[tid] for tid in VALDA_TEMAN if tid in per_id]
+        utvalda_set = {t["id"] for t in utvalda}
+        ovriga = sorted(
+            (t for t in alla if t["id"] not in utvalda_set),
+            key=lambda t: t["namn"].casefold().translate(_SV_SORT),
+        )
+        ovriga_ids = {t["id"] for t in ovriga}
+        ovriga_oppen = any(x in ovriga_ids for x in aktiva if x)
+        return utvalda, ovriga, ovriga_oppen
 
     def _dag1_checklista(conn, user):
         """5-stegs 'Dag 1 — Kom igång'-checklista för ADMIN/SYSADMIN härledd ur verkligt tillstånd (P4-EXT-01)."""
@@ -3555,10 +3563,13 @@ def register_ui_routes(app):
             idag_iso = datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d")
         finally:
             conn.close()
+        utvalda_teman, fler_teman, fler_teman_oppen = _dela_teman(teman["teman"], aktiva=(valt_tema,))
         html = render_template("mitt_konto.html", {
             "active": "konto",
             "user": user,
-            "teman": _valda_teman(teman["teman"], extra=(valt_tema,)),
+            "teman": utvalda_teman,
+            "fler_teman": fler_teman,
+            "fler_teman_oppen": fler_teman_oppen,
             "valt_tema": valt_tema,
             "vald_rorelse": vald_rorelse,
             "dag1_dold": dag1_dold,
@@ -4903,6 +4914,9 @@ def register_ui_routes(app):
         epost_pass_sparat = bool(settings.get("smtp_pass"))
         from .service import KAMMARRATTER
 
+        utvalda_teman, fler_teman, fler_teman_oppen = _dela_teman(
+            teman["teman"], aktiva=(sparad_tema, tema_forhand)
+        )
         html = render_template("installningar.html", {
             "ai_namn": settings.get("ai_namn") or "",
             "ai_visning": f"{settings['ai_namn']} (AI)" if settings.get("ai_namn") else "AI-assistenten",
@@ -4923,7 +4937,9 @@ def register_ui_routes(app):
             "ihp_gallande": ihp_gallande, "sd_lage": sd_lage, "sd_framtid_saknas": sd_framtid_saknas,
             "ovningslage_aktiv": ovningslage, "sd_mapp": sd_mapp, "sd_mapp_fel": sd_mapp_fel,
             "lagwiki_forslag": lagwiki_forslag, "lagwiki_senast": lagwiki_senast,
-            "teman": _valda_teman(teman["teman"], extra=(sparad_tema, tema_forhand)),
+            "teman": utvalda_teman,
+            "fler_teman": fler_teman,
+            "fler_teman_oppen": fler_teman_oppen,
             "standard_id": teman["standard"],
             "sparad_tema": sparad_tema,
             "tema_forhand": tema_forhand,

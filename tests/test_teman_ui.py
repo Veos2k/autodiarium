@@ -64,14 +64,26 @@ def test_sidan_visar_alla_teman_med_provbild(env):
     logga_in(client, "SYSADMIN")
     s = BeautifulSoup(client.get("/installningar", follow_redirects=False).text, "html.parser")
     assert len(s.find_all("h1")) == 1
-    kort = s.select(".temakort")
-    # Ändrat medvetet (P2-SLIM-01 / P4-SLIM-04): temaväljaren visar 6 lugna WCAG AA-teman (övriga teman i teman.json
-    # fungerar fortsatt i backend för användare som redan valt ett).
-    assert len(kort) == 6
+    form = s.select_one("form[hx-post='/api/installningar/tema']")
+    assert form is not None
+    # Ändrat medvetet (beslut av användaren 2026-12-03): 16 utvalda teman med bredd visas direkt,
+    # och resterande teman i teman.json ligger i en hopfälld utfällbar del ("Fler teman") under.
+    direkt = form.select(":scope > .temagrid > .temakort")
+    assert len(direkt) == 16
+    fler = form.select_one("details.fler-teman")
+    assert fler is not None and not fler.has_attr("open")
+    assert "Fler teman" in fler.select_one("summary").get_text()
+    ovriga = fler.select(".temagrid > .temakort")
+    assert len(ovriga) == len(T) - 16
+    kort = direkt + ovriga
+    assert len(kort) == len(T)
     valda = []
+    sedda = set()
     for k in kort:
         radio = k.select_one("input[type=radio][name=tema]")
         assert radio is not None and radio["value"] in T
+        assert radio["value"] not in sedda, f"dubblett: {radio['value']}"
+        sedda.add(radio["value"])
         t = T[radio["value"]]
         assert t["namn"] in k.get_text() and t["beskrivning"] in k.get_text()
         # Radion har en synlig etikett (WCAG 1.3.1 / 4.1.2).
@@ -85,9 +97,11 @@ def test_sidan_visar_alla_teman_med_provbild(env):
         assert "Förhandsvisa" not in k.get_text()
         if radio.has_attr("checked"):
             valda.append(radio["value"])
+    assert sedda == set(T)
     assert valda == [TEMAN["standard"]]
-    form = s.select_one("form[hx-post='/api/installningar/tema']")
-    assert form is not None and form.select(".temakort")
+    # De 16 utvalda har både ljusa och mörka teman.
+    direkt_ids = [k.select_one("input[name=tema]")["value"] for k in direkt]
+    assert any(T[tid]["mork"] for tid in direkt_ids) and any(not T[tid]["mork"] for tid in direkt_ids)
 
 
 def test_forhandsvisa_pa_installningssidan(env):
@@ -97,6 +111,8 @@ def test_forhandsvisa_pa_installningssidan(env):
     assert s.select_one('link[href="/tema.css?tema=lingon"]') is not None
     assert "Förhandsvisning" in s.get_text()
     assert s.select_one("input[name=tema][value=lingon]").has_attr("checked")
+    # Förhandsvisning av ett tema i Fler teman öppnar delen direkt så kortet syns.
+    assert s.select_one("details.fler-teman").has_attr("open")
     # Förhandsvisningen ändrar inte det sparade temat.
     assert har_tema(css(client), TEMAN["standard"])
 

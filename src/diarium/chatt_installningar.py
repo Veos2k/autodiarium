@@ -14,8 +14,26 @@ from urllib.parse import urlsplit
 
 from .katalog import CONTENT_DIR
 
-# 6 standardteman som visas i väljaren på /mitt-konto och /installningar (ui.py VALDA_TEMAN).
-VALDA_TEMAN = ("fjallvidd", "morgonskar", "skolan", "sommarang", "norrsken", "midnatt")
+# 16 utvalda teman med stor bredd som visas direkt i väljaren på /mitt-konto och /installningar
+# (beslut av användaren 2026-12-03). Övriga 30 teman i teman.json finns under utfällbara "Fler teman".
+VALDA_TEMAN = (
+    "fjallvidd",    # Ljust — standard, svalt isblått med fjäll
+    "morgonskar",   # Ljust — varmt morgonljus över hav och kobbar
+    "skolan",       # Ljust — skolbyggnad i tegel med flagga
+    "sommarang",    # Ljust — glatt korall och salvia
+    "granskog",     # Ljust färgtema — djupgrönt och mossa
+    "kanel",        # Ljust färgtema — varm kanel och serif-typsnitt
+    "norrsken",     # Mörkt — natthimmel med norrsken
+    "midnatt",      # Mörkt färgtema — kall blå ton
+    "korsbar",      # Ljust — vårigt blommande körsbärsträd
+    "djur",         # Ljust — älg och hare i svensk granskog
+    "djuphav",      # Mörkt — lysande maneter och bubblor
+    "vinter",       # Ljust — snö över fjäll och röd stuga
+    "jul",          # Mörkt — julgran, paket och snö
+    "galax",        # Mörkt — snurrande galax och stjärnor
+    "tron",         # Mörkt — neonrutnät och ljusspår
+    "dalahast",     # Ljust — röda dalahästar och kurbits
+)
 
 # Vanliga svenska/engelska alias för teman utöver id och svenskt namn i teman.json.
 _TEMA_ALIAS = {
@@ -350,7 +368,7 @@ def las_installningar(conn, user):
                 {"id": tid, "namn": t["namn"], "beskrivning": t.get("beskrivning", "")}
                 for tid, t in teman.items()
             ],
-            "tips": "Alla 46 teman kan väljas med konto_tema (eller system_tema för systemadmin), även de som inte visas som förval på sidan.",
+            "tips": "16 utvalda teman visas direkt i väljaren och övriga 30 under Fler teman. Alla 46 teman kan väljas med konto_tema (eller system_tema för systemadmin).",
         },
     }
     if not kan_andra:
@@ -837,7 +855,7 @@ _SIDKARTA = {
             "Rundturen (knapp Visa rundturen igen; för registrator även visa checklistan Dag 1 igen)",
             "Semesterläge och ställföreträdare (#franvaro, ej för revisor)",
             "E-post när något väntar (#notiser: nya saker, daglig påminnelse, veckosammanfattning, vilka sorter; ej för revisor)",
-            "Utseende (#utseende: välj eget tema bland 6 lugna standardteman eller följ systemtemat; via chatten går alla 46 teman i teman.json att välja, bl.a. Jul)",
+            "Utseende (#utseende: välj eget tema bland 16 utvalda teman eller fäll ut Fler teman för alla 46 teman, eller följ systemtemat; alla 46 teman går också att byta direkt via chatten)",
             "Lösenord (#losenord: skapa nytt sexords-lösenord)",
             "Inloggningar (#inloggningar: logga ut på alla enheter)",
         ],
@@ -978,9 +996,11 @@ def granssnitt_karta(user, sida=None):
         "- **Ikonrad uppe till höger (från vänster till höger):** " + "; ".join(ikoner) + ".",
         f"- **Mitt konto:** {konto}",
         "- **Viktigt om utseende/teman:** Det finns ingen temaväljare i någon sidfot och ingen kugghjulsikon. "
-        "Temaväljaren på /mitt-konto#utseende visar 6 lugna standardteman (Fjällvidd, Morgon i skärgården, Skolan, "
-        "Sommaräng, Norrsken, Midnatt), men systemet har totalt 46 teman (inkl. Jul, Vinterstuga, Påsk, Halloween, "
-        "Midsommar m.fl.) som alla kan väljas här i chatten via `las_installningar` och `andra_installning` (`konto_tema`).",
+        "Temaväljaren på /mitt-konto#utseende visar 16 utvalda teman direkt (ljusa, mörka, natur, skola, årstider, "
+        "rymd/teknik m.m., bl.a. Fjällvidd, Morgon i skärgården, Skolan, Sommaräng, Granskog, Kanel, Norrsken, Midnatt, "
+        "Körsbärsblom, Djur i skogen, Djuphavet, Vinterstuga, Jul, Galax, Tron och Dalahäst) samt en utfällbar del "
+        "**Fler teman** direkt under med resten av systemets totalt 46 teman. Alla 46 teman kan också väljas direkt "
+        "här i chatten via `las_installningar` och `andra_installning` (`konto_tema`).",
     ]
     if roll == "ADMIN":
         rader.append(

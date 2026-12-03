@@ -95,8 +95,7 @@
         <input type="radio" name="tema" value="" {% if not valt_tema %}checked{% endif %}>
         <strong>Samma som för alla (standard)</strong>
     </label>
-    <div class="temagrid">
-    {% for tema in teman %}
+    {% macro _temakort(tema) %}
     <label class="temakort">
         <input type="radio" name="tema" value="{{ tema.id }}"
         {% if valt_tema == tema.id %}checked{% endif %}>
@@ -110,8 +109,18 @@
             <span style="background:{{ tema.farger.text }}"></span>
         </div>
     </label>
-    {% endfor %}
+    {% endmacro %}
+    <div class="temagrid">
+    {% for tema in teman %}{{ _temakort(tema) }}{% endfor %}
     </div>
+    {% if fler_teman %}
+    <details class="fler-teman"{% if fler_teman_oppen %} open{% endif %}>
+        <summary>Fler teman ({{ fler_teman | length }} till)</summary>
+        <div class="temagrid">
+        {% for tema in fler_teman %}{{ _temakort(tema) }}{% endfor %}
+        </div>
+    </details>
+    {% endif %}
 </form>
 </details>
 

@@ -745,6 +745,18 @@ button .ikon svg { width: 1em; height: 1em; }
 .temagrid > .temakort { margin-top: 0; grid-template-rows: auto 1fr auto; }
 .temagrid > .temakort > p { align-self: start; }
 .temagrid > .temakort > .temaprov { margin-bottom: 0; }
+details.fler-teman { margin-top: 1.1rem; }
+details.fler-teman > summary { display: inline-flex; align-items: center; gap: .5rem; cursor: pointer;
+  list-style: none; padding: .5rem .9rem; border: 1px solid var(--border); border-radius: calc(var(--radie) * .6);
+  background: var(--surface-2); color: var(--text); font-weight: 600; font-size: .95rem; }
+details.fler-teman > summary::-webkit-details-marker { display: none; }
+details.fler-teman > summary::before { content: ""; width: .48rem; height: .48rem; flex: none;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg); transition: transform .15s; margin-right: .15rem; }
+details.fler-teman[open] > summary::before { transform: rotate(45deg); }
+details.fler-teman > summary:hover { border-color: var(--border-strong); background: var(--surface); }
+details.fler-teman > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+details.fler-teman[open] > summary { margin-bottom: 1rem; }
 
 /* Inställningar: innehållet får luft på sidorna utan att tabeller sticker ut */
 details.installning { padding: 0 1.1rem; }
@@ -1186,8 +1198,8 @@ dl.uppgifter dd, dl.nyckeltal dd { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 640px) { #chatt { --chatt-rubrik: 3.25rem; --chatt-kant: .8rem; } }
 /* Chattens ansikte (användaren 2026-10-22): ett ansikte i en pratbubbla i stället för bara ikonen. Blått i diariet,
    rosa i EHT. Stängd: bara ansiktet (namnet finns kvar för skärmläsare). Svaren får samma ansikte i kanten. */
-#chatt { --ai-ansikte: url("/static/ai-ansikte.svg"); }
-#chatt.chatt-eht { --ai-ansikte: url("/static/ai-ansikte-eht.svg"); }
+#chatt { --ai-ansikte: url("/static/ai-ansikte.svg?v=2"); }
+#chatt.chatt-eht { --ai-ansikte: url("/static/ai-ansikte-eht.svg?v=2"); }
 .chatt-ansikte { flex: none; width: 2rem; height: 2rem; display: block; }
 /* Öppen: ett större ansikte i rubriken, så att det syns (användaren 2026-11-19). Negativ marginal: rubriken blir bara
    lite högre. Gäller alla chattar: diariet, EHT och Lämna in. */
@@ -3961,7 +3973,7 @@ dl.kompakt-fakta dd small { font-weight: 400; color: var(--muted); }
 .li-val-ruta:hover, .li-val-ruta:focus-visible { border-color: currentColor; background: var(--surface-2); }
 .anmal-byt { margin: 0 0 .75rem; }
 /* E5: samtalet med AI-assistenten (samtal.html). Samma bubblor som Fråga AI. */
-.samtal, .li-samtal { --ai-ansikte: url("/static/ai-ansikte.svg"); }
+.samtal, .li-samtal { --ai-ansikte: url("/static/ai-ansikte.svg?v=2"); }
 .samtal-logg { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .75rem; }
 .samtal-logg > li { white-space: normal; }
 .samtal-text { white-space: pre-wrap; }

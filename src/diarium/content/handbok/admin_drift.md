@@ -13,7 +13,7 @@ Inställningssidan (`/installningar`) är ordnad i fem grupper för det som beh�
 3. **E-post och vägar in:** Personalingångens status och tillåtna e-postdomän, e-postserver (SMTP/IMAP) samt inlämningsmappar (registratorn ser status och dagens inläsningar även utan systemadmin-roll).
 4. **Begäran, styrdokument och elevhälsa:** Tidsmål, avgifter, styrdokument, IHP, öppet diarium, huvudmans e-postadress för anmälningar och skolregister.
 5. **Säkerhetskopia och övningsläge:** Översikt över säkerhetskopian och övningsläge inför skarpt bruk 2027.
-6. **Avancerat (hopfälld):** Utseende och skolans logotyp (6 lugna WCAG AA-teman visas i väljaren, och totalt 46 teman bl.a. *Jul* kan väljas via *Fråga AI*), AI-stödets inställningar och lagwikins uppdateringar.
+6. **Avancerat (hopfälld):** Utseende och skolans logotyp (16 utvalda WCAG AA-teman visas direkt i väljaren, och övriga 30 under *Fler teman* – alla 46 teman bl.a. *Jul* kan även väljas via *Fråga AI*), AI-stödets inställningar och lagwikins uppdateringar.
 
 ## Användare, roller och ersättare
 

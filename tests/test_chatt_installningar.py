@@ -92,7 +92,8 @@ def test_las_installningar_rollmatris_och_inga_hemligheter(env, monkeypatch, rol
     teman = data["teman"]
     assert len(teman["alla"]) >= 40
     assert any(t["id"] == "jul" for t in teman["alla"]), "Jul-temat ska synas i alla teman"
-    assert len(teman["standard_i_valjaren"]) == 6
+    # Beslut av användaren 2026-12-03: 16 utvalda teman direkt i väljaren (+ utfällbar Fler teman för resten).
+    assert len(teman["standard_i_valjaren"]) == 16
 
     if roll in ("ADMIN", "SYSADMIN"):
         assert "skola" in data
