@@ -49,6 +49,7 @@ Sök först med `mall_sok`, hämta med `mall_hamta`. Skriv ny text bara om ingen
 - `svar_sammanstallning_gors_inte`
 - `svar_fore_2027`
 - `beslut_utlamnande_helt`
+- `beslut_utlamnande_forbehall`
 - `beslut_avslag_helt`
 - `beslut_avslag_finns_ej`
 - `beslut_avslag_ej_allman`

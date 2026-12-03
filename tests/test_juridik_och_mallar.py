@@ -20,7 +20,19 @@ def test_besvarshanvisning_och_delegationsordning_och_pub_avtal():
 
     avgift = (root / "mallar" / "beslut_avgift.md").read_text(encoding="utf-8")
     assert "Om och hur ett avgiftsbeslut kan överklagas." not in avgift
-    assert "{{besvarshanvisning}}" in avgift
+    # Ändrat (2026-12-03, regel T2): enligt 4 § förordning (2026:1760) överklagas ett särskilt beslut
+    # om avgift till Skatteverket (inte kammarrätten via {{besvarshanvisning}}), och Skatteverkets
+    # beslut får inte överklagas.
+    assert "{{besvarshanvisning}}" not in avgift and "kammarrätt" not in avgift.lower()
+    assert "Skatteverket" in avgift and "2026:1760" in avgift and "får inte överklagas" in avgift
+
+    forbehall = (root / "mallar" / "beslut_utlamnande_forbehall.md").read_text(encoding="utf-8")
+    for krav in ("10 kap. 14 §", "13 kap. 5 §", "20 kap. 3 § brottsbalken", "{{forbehall}}", "{{besvarshanvisning}}"):
+        assert krav in forbehall, krav
+
+    readme = (Path(__file__).resolve().parent.parent / "README.md").read_text(encoding="utf-8")
+    assert "GNU General Public License v3.0" in readme
+    assert "all rights are reserved" not in readme.lower() and "no licence" not in readme.lower()
 
     deleg = (root / "dokument" / "delegationsordning.md").read_text(encoding="utf-8")
     assert "| Svar på GDPR-begäran | Dataskyddsombudet |" not in deleg
@@ -36,7 +48,7 @@ def test_besvarshanvisning_och_delegationsordning_och_pub_avtal():
 
     osl6 = (root / "wiki" / "osl-6.md").read_text(encoding="utf-8")
     efter_fraga = osl6.split("**Kan ett beslut om avgift överklagas?**", 1)[1].strip()
-    assert len(efter_fraga) > 40
+    assert len(efter_fraga) > 40 and "Skatteverket" in efter_fraga and "2026:1760" in efter_fraga
 
 
 def test_ihp_handlingstyper_korrekt_sekretess_for_hr():

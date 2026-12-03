@@ -16,7 +16,7 @@ relaterade: ["tf-2-kap", "skollagen-29", "osl-23", "begrepp"]
 6 kap. OSL säger vem som prövar en begäran, vad som kan överklagas och vart. Förvaltningslagen (FL) säger hur ett överklagande går till. Systemet skriver besvärshänvisningen åt dig.
 
 ## 6 kap. 1 b § – avgifter hos enskilda huvudmän {#p1b}
-Från 2027-01-01 får regeringen bestämma hur mycket en enskild huvudman får ta betalt för kopior och för elektroniskt utlämnande. Beloppet står i systemets inställningar, aldrig i texter.
+Från 2027-01-01 regleras avgifter för kopior, avskrifter och elektroniskt utlämnande hos enskilda huvudmän av **förordning (2026:1760)** (meddelad med stöd av 6 kap. 1 b § OSL), som hänvisar till 15–17 och 19 §§ avgiftsförordningen (1992:191) samt självkostnad för fysiskt lagringsmedium. Beloppen står i systemets inställningar, aldrig hårdkodade i texter.
 
 ## 6 kap. 3 § – vem prövar en begäran {#p3}
 Den anställda som ansvarar för handlingen prövar i första hand om den ska lämnas ut. I tveksamma fall ska hen låta huvudman pröva frågan, om det kan ske utan onödig fördröjning.
@@ -58,5 +58,5 @@ När ett beslut av en huvudman enligt 2 kap. 3 a § överklagas, gäller 43–47
 Sökanden behöver inte säga vem hen är. Vi får fråga efter en kontaktuppgift för att kunna skicka beslutet. Se [Lättnadsreglerna](/wiki/skollagen-29).
 
 **Kan ett beslut om avgift överklagas?**
-Att läsa handlingarna på plats kostar aldrig något. Se [Lättnadsreglerna](/wiki/skollagen-29). Vill sökanden inte betala för kopior kan den som får besluta skriva ett beslut om avgiften (mallen `beslut_avgift`). Lagen räknar upp vilka beslut som kan överklagas: att inte lämna ut en handling, eller att lämna ut den med förbehåll (6 kap. 7 § OSL). Ett beslut om avgift står inte där. Beslutet får ändå en besvärshänvisning, så att sökanden vet hur hen gör om hen anser att avgiften hindrar utlämnandet.
+Att läsa handlingarna på plats kostar aldrig något. Se [Lättnadsreglerna](/wiki/skollagen-29). Anser sökanden att en uttagen avgift är oriktig får hen inom **30 dagar** efter betalningsdagen begära ett **särskilt skriftligt beslut** om avgiften av huvudman (mallen `beslut_avgift`, 4 § förordning (2026:1760)). Det beslutet får överklagas till **Skatteverket** – inte till kammarrätten. Överklagandet lämnas in till huvudman inom tre veckor (43–47 §§ FL), och Skatteverkets beslut får inte överklagas.
 

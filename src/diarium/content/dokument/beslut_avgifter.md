@@ -11,8 +11,8 @@ Beslutet fastställer att {{huvudman}} alltid tar ut samma avgift för kopior oc
 
 ## Lagstöd
 - 29 kap. 16 b § skollagen: den som begär en handling har rätt att ta del av den på stället utan avgift. En avskrift eller kopia får lämnas mot en fastställd avgift.
-- 6 kap. 1 b § OSL: från 2027 får regeringen bestämma i vilken utsträckning en enskild huvudman får ta ut avgifter för avskrift, kopia och elektroniskt utlämnande.
-- Avgiftsförordningen (1992:191) (15–16 §§): den avgift för kopior och utskrifter av allmänna handlingar som gäller för statliga myndigheter och som kommunerna normalt följer i sina taxor.
+- 6 kap. 1 b § OSL och **förordning (2026:1760)** om avgifter för utlämnande av allmänna handlingar hos enskilda huvudmän inom skolväsendet: från 2027-01-01 ska enskilda huvudmän tillämpa 15–17 och 19 §§ avgiftsförordningen (1992:191) för kopior, avskrifter och överföring till elektronisk form (samt självkostnad för fysiskt lagringsmedium). Ett särskilt beslut om avgift (begärt inom 30 dagar från betalningen) överklagas till Skatteverket (4 §).
+- Avgiftsförordningen (1992:191) (15–17 och 19 §§): den avgift för kopior och utskrifter av allmänna handlingar som gäller för statliga myndigheter och som kommunerna normalt följer i sina taxor.
 
 ## Styrelsen beslutar
 Styrelsen för {{huvudman}} beslutar

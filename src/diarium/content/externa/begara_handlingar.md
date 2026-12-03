@@ -37,6 +37,8 @@ Vissa uppgifter är hemliga enligt offentlighets- och sekretesslagen, till exemp
 ## Om du inte är nöjd
 Ett skriftligt beslut om avslag, maskning eller förbehåll kan överklagas till {{kammarratt}} (6 kap. 8 § OSL). Skicka överklagandet till oss inom tre veckor från att du fick beslutet. Exakt hur du gör står i beslutet.
 
+Anser du att en avgift som du har betalat för kopior eller utlämnande är oriktig kan du inom 30 dagar efter betalningsdagen begära ett särskilt skriftligt beslut om avgiften av oss. Ett sådant beslut kan överklagas till Skatteverket (4 § förordning (2026:1760)).
+
 ## Vad som inte går att få ut
 - Handlingar från före 2027-01-01.
 - Utkast och egna minnesanteckningar som inte har skickats eller lagts till ett ärende (2 kap. 12 § TF).

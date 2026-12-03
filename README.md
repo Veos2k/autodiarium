@@ -42,7 +42,8 @@ Start at the [documentation index](docs/index.md). In short:
 | Understand a Swedish term | [Glossary](docs/reference/glossary.md) |
 | Do the daily work (staff) | The handbooks inside Autodiarium: **Hjälp** (the question mark in the menu) |
 
-## Status
+## License
 
-Autodiarium is developed for one school operator and is not yet published. There is no licence yet: all rights are
-reserved. The law summaries in the wiki are not legal advice.
+Autodiarium is free software licensed under the **GNU General Public License v3.0** ([LICENSE](LICENSE)).
+
+The law summaries in the wiki are for guidance only and are not legal advice.
