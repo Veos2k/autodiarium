@@ -433,32 +433,45 @@ dl.uppgifter dd.med-knapp { display: flex; align-items: baseline; flex-wrap: wra
 form.inline button.liten { padding: .1rem .6rem; font-size: .8125rem; line-height: 1.4; }
 details.sok-fler form { margin-top: .75rem; }
 
-/* Chatten tänker: ett visir över hela rutan. En mörkblå punkt med glöd glider fram och tillbaka (som KITT) och
-   lämnar ett blekande spår. Spåret är längst mitt i svepet, där punkten går fortast, och byter sida vid varje vändning
-   (2026-10-08). */
+/* Chatten tänker och AI-status arbetar: ett mjukt, GPU-animerat ljusband som glider sömlöst fram och tillbaka
+   (en enda 2,4 s-cykel utan steps() eller layout-hopp, 2026-12-03). */
 .chatt-tanker { display: grid; gap: .5rem; padding: .4rem 0; }
-.chatt-tanker .visir { position: relative; display: block; width: 100%; height: .7rem; border-radius: 1rem; overflow: hidden;
-    background: color-mix(in srgb, var(--primary) 6%, var(--surface));
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 12%, transparent); }
-.chatt-tanker .visir span { position: absolute; top: .1rem; left: .1rem; width: .5rem; height: .5rem; border-radius: 50%;
-    background: var(--primary); animation: chatt-svep 1.8s cubic-bezier(.45, 0, .55, 1) infinite alternate;
-    box-shadow: 0 0 .3rem .1rem color-mix(in srgb, var(--primary) 75%, transparent),
-                0 0 .8rem .35rem color-mix(in srgb, var(--primary) 35%, transparent); }
-.chatt-tanker .visir span::before { content: ""; position: absolute; right: 50%; top: 0; height: 100%; width: 0;
-    border-radius: 1rem 0 0 1rem; transform-origin: right center;
-    background: linear-gradient(to left, color-mix(in srgb, var(--primary) 55%, transparent), transparent);
-    animation: chatt-spar 1.8s cubic-bezier(.45, 0, .55, 1) infinite, chatt-sida 3.6s steps(1) infinite; }
-@keyframes chatt-svep { from { left: .1rem; } to { left: calc(100% - .6rem); } }
-@keyframes chatt-spar { 0%, 100% { width: 0; } 50% { width: 6rem; } }
-@keyframes chatt-sida { 0% { transform: scaleX(1); } 50% { transform: scaleX(-1); } }
+.chatt-tanker .visir, .chatt-status-visir {
+    position: relative; display: block; width: 100%; height: .44rem; border-radius: 999px; overflow: hidden;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 14%, var(--surface)), color-mix(in srgb, var(--accent) 10%, var(--surface)));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 18%, transparent),
+                inset 0 1px 2px color-mix(in srgb, var(--text) 9%, transparent),
+                0 0 10px color-mix(in srgb, var(--accent) 18%, transparent); }
+.chatt-tanker .visir { height: .54rem; }
+.chatt-status-visir { margin-top: .45rem; }
+.chatt-tanker .visir span, .chatt-status-visir span {
+    position: absolute; top: 0; left: 0; width: 42%; height: 100%; will-change: transform;
+    animation: chatt-visir-glid 2.4s cubic-bezier(.45, .05, .55, .95) infinite; }
+.chatt-tanker .visir span::before, .chatt-status-visir span::before {
+    content: ""; position: absolute; inset: 0; border-radius: 999px; transform-origin: center; will-change: transform, opacity;
+    background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--primary) 32%, transparent) 14%,
+        var(--primary) 32%, var(--accent) 50%, var(--primary) 68%, color-mix(in srgb, var(--primary) 32%, transparent) 86%, transparent 100%);
+    animation: chatt-visir-sken 2.4s ease-in-out infinite; }
+.chatt-tanker .visir span::after, .chatt-status-visir span::after {
+    content: ""; position: absolute; inset: 1.5px 20%; border-radius: 999px; transform-origin: center; will-change: transform, opacity;
+    background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--accent) 55%, #fff) 32%,
+        color-mix(in srgb, #fff 90%, var(--accent)) 50%, color-mix(in srgb, var(--accent) 55%, #fff) 68%, transparent 100%);
+    animation: chatt-visir-karna 2.4s ease-in-out infinite; }
+@keyframes chatt-visir-glid { 0%, 100% { transform: translateX(-10%); } 50% { transform: translateX(148%); } }
+@keyframes chatt-visir-sken { 0%, 50%, 100% { transform: scaleX(.7); opacity: .9; } 25%, 75% { transform: scaleX(1.22); opacity: 1; } }
+@keyframes chatt-visir-karna { 0%, 50%, 100% { transform: scaleX(.52); opacity: .74; } 25%, 75% { transform: scaleX(1.08); opacity: 1; } }
 .chatt-tanker .tanker-text { font-size: .85rem; color: var(--muted); animation: chatt-in .4s ease-out; }
 @keyframes chatt-in { from { opacity: 0; } to { opacity: 1; } }
 #chatt-form button.upptagen, #chatt-form button.upptagen:disabled { opacity: 1; cursor: progress; display: inline-flex; align-items: center; gap: .5rem; }
 #chatt-form button.upptagen::before { content: ""; width: .9rem; height: .9rem; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: chatt-snurr .8s linear infinite; }
 @keyframes chatt-snurr { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-    .chatt-tanker .visir span, .chatt-tanker .visir span::before, .chatt-tanker .tanker-text { animation: none; }
-    .chatt-tanker .visir span { left: calc(50% - .25rem); }
+    .chatt-tanker .visir span, .chatt-tanker .visir span::before, .chatt-tanker .visir span::after,
+    .chatt-status-visir span, .chatt-status-visir span::before, .chatt-status-visir span::after,
+    .chatt-tanker .tanker-text { animation: none; }
+    .chatt-tanker .visir span, .chatt-status-visir span { transform: translateX(69%); }
+    .chatt-tanker .visir span::before, .chatt-status-visir span::before { transform: scaleX(.95); opacity: .92; }
+    .chatt-tanker .visir span::after, .chatt-status-visir span::after { transform: scaleX(.85); opacity: .88; }
 }
 
 /* Maskningsrutor: numret syns alltid, lagrummet när man pekar på rutan (v27) */
@@ -1196,17 +1209,9 @@ dl.uppgifter dd, dl.nyckeltal dd { min-width: 0; overflow-wrap: anywhere; }
 .chatt-status-meta { color: var(--muted); font-size: .82rem; }
 .chatt-status-atgard { margin-top: .35rem; font-size: .88rem; }
 .chatt-status-atgard a { font-weight: 600; }
-.chatt-status-visir { position: relative; height: .35rem; border-radius: 1rem; overflow: hidden; margin-top: .35rem;
-  background: color-mix(in srgb, var(--primary) 12%, var(--surface)); }
-.chatt-status-visir span { position: absolute; top: 0; left: 0; width: 32%; height: 100%; border-radius: 1rem;
-  background: var(--primary); animation: chatt-status-svep 1.8s ease-in-out infinite alternate; }
-@keyframes chatt-status-svep { from { left: 0; } to { left: 68%; } }
 .chatt-svar.chatt-status-klar { background: color-mix(in srgb, var(--ok) 7%, var(--surface)); }
 .chatt-svar.chatt-status-fel, .chatt-svar.chatt-status-av { background: color-mix(in srgb, var(--warn, #b45309) 8%, var(--surface)); }
 .chatt-status-lage #chatt-logg:empty + .chatt-knappar { display: none; }
-@media (prefers-reduced-motion: reduce) {
-  .chatt-status-visir span { animation: none; left: 34%; }
-}
 /* EHT: sidans instruktion bakom ?-ikonen bredvid rubriken (användaren 2026-10-22), inte som en rad. */
 .rubrik-med-hjalp { display: flex; align-items: center; gap: .35rem; margin-bottom: .75rem; }
 .rubrik-med-hjalp h1 { margin-bottom: 0; }

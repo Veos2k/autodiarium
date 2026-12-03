@@ -653,81 +653,148 @@ document.body.addEventListener('htmx:afterRequest', e => {
         const p = url.split('?')[0].split('#')[0];
         return p === location.pathname;
     };
-    const byggStatusNod = t => {
-        const d = document.createElement('div');
+    const postNyckel = t => t.typ === 'status'
+        ? ('s:' + (t.jobbId || ''))
+        : (t.roll + ':' + (t.roll === 'user' ? (t.text || '') : (t.html || '')));
+    const statusLika = (a, b) => !!(a && b &&
+        (a.status || '') === (b.status || '') &&
+        (a.text || '') === (b.text || '') &&
+        (a.koNotis || '') === (b.koNotis || '') &&
+        (a.url || '') === (b.url || '') &&
+        (a.lankText || '') === (b.lankText || '') &&
+        !!a.visaKnapp === !!b.visaKnapp);
+    const uppdateraStatusNod = (d, t) => {
         d.className = 'chatt-svar chatt-status chatt-status-' + (t.status || 'klar');
         if (t.jobbId) d.dataset.jobbId = t.jobbId;
-        const p = document.createElement('p');
-        p.textContent = t.text || '';
-        d.append(p);
+        let p = d.querySelector(':scope > p.chatt-status-text');
+        if (!p) {
+            p = document.createElement('p');
+            p.className = 'chatt-status-text';
+            d.prepend(p);
+        }
+        const nyText = t.text || '';
+        if (p.textContent !== nyText) p.textContent = nyText;
+        let ko = d.querySelector(':scope > p.chatt-status-meta');
         if (t.koNotis) {
-            const ko = document.createElement('p');
-            ko.className = 'chatt-status-meta';
-            ko.textContent = t.koNotis;
-            d.append(ko);
+            if (!ko) {
+                ko = document.createElement('p');
+                ko.className = 'chatt-status-meta';
+                p.after(ko);
+            }
+            if (ko.textContent !== t.koNotis) ko.textContent = t.koNotis;
+        } else if (ko) {
+            ko.remove();
         }
+        let ind = d.querySelector(':scope > .chatt-status-visir');
         if (t.status === 'pagar') {
-            const ind = document.createElement('div');
-            ind.className = 'chatt-status-visir'; ind.setAttribute('aria-hidden', 'true');
-            ind.append(document.createElement('span'));
-            d.append(ind);
+            // Rör aldrig ett befintligt .chatt-status-visir så att CSS-animationen fortsätter utan hopp.
+            if (!ind) {
+                ind = document.createElement('div');
+                ind.className = 'chatt-status-visir'; ind.setAttribute('aria-hidden', 'true');
+                ind.append(document.createElement('span'));
+                (ko || p).after(ind);
+            }
+        } else if (ind) {
+            ind.remove();
         }
-        if (t.visaKnapp && sammaSida(t.url)) {
-            const rad = document.createElement('p');
+        const atgTyp = (t.visaKnapp && sammaSida(t.url)) ? 'knapp'
+            : (t.url && t.url.startsWith('/') && !t.url.startsWith('//') && !sammaSida(t.url)) ? ('lank:' + t.url + ':' + (t.lankText || '')) : '';
+        let rad = d.querySelector(':scope > p.chatt-status-atgard');
+        if (!atgTyp) {
+            if (rad) rad.remove();
+        } else if (!rad || rad.dataset.atg !== atgTyp) {
+            if (rad) rad.remove();
+            rad = document.createElement('p');
             rad.className = 'chatt-status-atgard';
-            rad.append('Du har ändrat i fälten. Spara först om du vill behålla det. ');
-            const b = document.createElement('button');
-            b.type = 'button'; b.className = 'sekundar liten'; b.textContent = 'Visa förslagen';
-            b.addEventListener('click', laddaOmUtanKlart);
-            rad.append(b);
-            d.append(rad);
-        } else if (t.url && t.url.startsWith('/') && !t.url.startsWith('//') && !sammaSida(t.url)) {
-            const rad = document.createElement('p');
-            rad.className = 'chatt-status-atgard';
-            const a = document.createElement('a');
-            a.href = t.url;
-            a.textContent = 'Öppna ' + (t.lankText || 'sidan');
-            rad.append(a);
+            rad.dataset.atg = atgTyp;
+            if (atgTyp === 'knapp') {
+                rad.append('Du har ändrat i fälten. Spara först om du vill behålla det. ');
+                const b = document.createElement('button');
+                b.type = 'button'; b.className = 'sekundar liten'; b.textContent = 'Visa förslagen';
+                b.addEventListener('click', laddaOmUtanKlart);
+                rad.append(b);
+            } else {
+                const a = document.createElement('a');
+                a.href = t.url;
+                a.textContent = 'Öppna ' + (t.lankText || 'sidan');
+                rad.append(a);
+            }
             d.append(rad);
         }
         return d;
     };
+    const byggStatusNod = t => uppdateraStatusNod(document.createElement('div'), t);
     const visa = () => {
-        const hadeTanker = tanker && tanker.parentNode === logg;
-        const hadeLive = liveEl && liveEl.parentNode === logg;
-        logg.replaceChildren();
-        for (const t of las()) {
-            let d;
-            if (t.typ === 'status') {
-                d = byggStatusNod(t);
-            } else {
-                d = document.createElement('div');
-                d.className = t.roll === 'user' ? 'chatt-fraga' : 'chatt-svar';
-                if (t.roll === 'user') d.textContent = t.text; else d.innerHTML = t.html;
+        // Behåll befintliga noder (särskilt pågående visir och tanker) i DOM så deras animationer aldrig startar om.
+        const ankar = (liveEl && liveEl.parentNode === logg) ? liveEl
+            : ((tanker && tanker.parentNode === logg) ? tanker : null);
+        const hist = las();
+        let cur = logg.firstElementChild, andrat = false;
+        for (let idx = 0; idx < hist.length; idx++) {
+            const t = hist[idx], key = postNyckel(t);
+            let match = cur;
+            while (match && match !== liveEl && match !== tanker && match.dataset.nyckel !== key) {
+                match = match.nextElementSibling;
             }
-            d.dataset.i = logg.children.length;
-            logg.append(d);
+            if (match && match !== liveEl && match !== tanker && match.dataset.nyckel === key) {
+                while (cur && cur !== match) {
+                    const nasta = cur.nextElementSibling;
+                    cur.remove();
+                    cur = nasta;
+                }
+                if (t.typ === 'status') uppdateraStatusNod(cur, t);
+                cur.dataset.i = idx;
+                cur = cur.nextElementSibling;
+            } else {
+                let d;
+                if (t.typ === 'status') {
+                    d = byggStatusNod(t);
+                } else {
+                    d = document.createElement('div');
+                    d.className = t.roll === 'user' ? 'chatt-fraga' : 'chatt-svar';
+                    if (t.roll === 'user') d.textContent = t.text; else d.innerHTML = t.html;
+                }
+                d.dataset.nyckel = key;
+                d.dataset.i = idx;
+                logg.insertBefore(d, cur && cur !== liveEl && cur !== tanker ? cur : ankar);
+                andrat = true;
+            }
         }
-        if (hadeLive) logg.append(liveEl);
-        if (hadeTanker) logg.append(tanker);
-        // Visa början av det senaste svaret (med frågan ovanför), inte slutet. Långa svar läses uppifrån.
-        const svar = logg.lastElementChild, fraga = svar?.previousElementSibling;
-        const topp = fraga && fraga.classList.contains('chatt-fraga') ? fraga : svar;
-        if (topp) logg.scrollTop += topp.getBoundingClientRect().top - logg.getBoundingClientRect().top - 8;
+        while (cur && cur !== liveEl && cur !== tanker) {
+            const nasta = cur.nextElementSibling;
+            cur.remove();
+            cur = nasta;
+        }
+        if (andrat) {
+            // Visa början av det senaste svaret (med frågan ovanför), inte slutet. Långa svar läses uppifrån.
+            const svar = logg.lastElementChild, fraga = svar?.previousElementSibling;
+            const topp = fraga && fraga.classList.contains('chatt-fraga') ? fraga : svar;
+            if (topp) logg.scrollTop += topp.getBoundingClientRect().top - logg.getBoundingClientRect().top - 8;
+        }
         synkPrick();
     };
     const sattStatus = (jobbId, falt, oppnaOmInteDold = true) => {
         const hist = las();
         const idx = hist.findIndex(t => t.typ === 'status' && t.jobbId === jobbId);
-        const ny = Object.assign(idx >= 0 ? hist[idx] : {roll: 'assistant', fast: true, typ: 'status', jobbId}, falt);
-        if (idx >= 0) {
-            hist.splice(idx, 1);
-            hist.push(ny);  // flytta senast uppdaterade bubblan längst ner så man direkt ser vad som hänt
-        } else {
-            hist.push(ny);
+        const ny = Object.assign({}, idx >= 0 ? hist[idx] : {roll: 'assistant', fast: true, typ: 'status', jobbId}, falt);
+        const bef = [...logg.children].find(n => n.dataset?.jobbId === jobbId);
+        if (idx >= 0 && statusLika(hist[idx], ny)) {
+            if (!bef) visa();
+            else synkPrick();
+            if (oppnaOmInteDold && !lasDold()[jobbId] && !lasDold()._minimerad) oppnaChatt();
+            return;
         }
-        skriv(hist);
-        visa();
+        if (idx >= 0 && hist[idx].status === 'pagar' && ny.status === 'pagar') {
+            hist[idx] = ny;
+            skriv(hist);
+            if (bef) { uppdateraStatusNod(bef, ny); synkPrick(); }
+            else visa();
+        } else {
+            if (idx >= 0) hist.splice(idx, 1);
+            hist.push(ny);  // flytta ny eller avslutad bubbla längst ner så man direkt ser vad som hänt
+            skriv(hist);
+            visa();
+        }
         if (oppnaOmInteDold && !lasDold()[jobbId] && !lasDold()._minimerad) oppnaChatt();
     };
     const kontrolleraJobb = async () => {
@@ -781,7 +848,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
                 }
             }
             for (const id of aktiva) if (!hittade.has(id)) delete nyJobb[id];
-            skrivJobb(nyJobb);
+            if (JSON.stringify(nyJobb) !== JSON.stringify(jobb)) skrivJobb(nyJobb);
             if (!Object.values(nyJobb).some(j => j && j.status === 'pagar')) {
                 clearInterval(jobbTimer); jobbTimer = null;
             }
@@ -1156,7 +1223,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
         const div = svar.closest('.chatt-svar'), hist = las(), t = hist[+div.dataset.i];
         const p = document.createElement('p'); p.className = 'chatt-klar'; p.textContent = text;
         svar.replaceWith(p);
-        if (t) { t.html = div.innerHTML; skriv(hist); }
+        if (t) { t.html = div.innerHTML; div.dataset.nyckel = postNyckel(t); skriv(hist); }
     };
     logg.addEventListener('click', e => {
         const nej = e.target.closest('.chatt-nej');
