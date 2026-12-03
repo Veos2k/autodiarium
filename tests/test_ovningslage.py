@@ -124,7 +124,9 @@ def test_styrdokument_och_kalendarium_overensstammer(env):
     try:
         akt, fram = styrdokument.aktuella(c, ar=2026)
         assert len(akt) == 15 and len(fram) == 2
-        antal_saknas = sum(1 for d in akt if d["kod"] == "SAKNAS")
+        # Ändrat (2026-12-03, regel T2): villkorliga dokument (vid_behov, P4-SLIM-03) räknas inte som saknade
+        # på /installningar/styrdokument, Idag, Inställningar eller Revisor.
+        antal_saknas = sum(1 for d in akt if d["kod"] == "SAKNAS" and not d.get("vid_behov"))
         idag = date(2026, 11, 24)
         for h in kalendarium.handelser(c, idag=idag):
             if h.get("kalla") == "Styrdokument":

@@ -22,7 +22,7 @@ def _s(sida, mal, rubrik, text):
 def _valkommen(roll, tid):
     return _s(None, None, "Välkommen till Autodiarium",
               f"Den här korta rundturen visar det viktigaste för dig som {ROLL_NAMN[roll]}. Den tar ungefär {tid} minuter.\n"
-              "Klicka Nästa för att gå vidare. Du kan också använda piltangenterna.\n"
+              "Klicka Börja för att starta, och sedan Nästa för att gå vidare. Du kan också använda piltangenterna.\n"
               "Du kan avsluta när du vill och starta rundturen igen under Mitt konto.")
 
 

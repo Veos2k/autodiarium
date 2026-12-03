@@ -2440,7 +2440,7 @@ form .tvakol { margin-top: 0; align-items: end; }
 .tur-ruta h2 { margin: 0 0 .5rem; font-size: 1.35rem; outline: none; }
 .tur-text p { margin: 0 0 .6rem; }
 .tur-knappar { display: flex; justify-content: flex-end; gap: .6rem; margin-top: 1rem; }
-.tur-knappar button { min-height: 2.75rem; padding: .5rem 1.4rem; font-size: 1rem; }
+.tur-knappar button { min-height: 2.75rem; padding: .5rem 1.4rem; font-size: 1rem; justify-content: center; }
 .tur-knappar .tur-nasta { min-width: 7rem; }
 .tur-knappar button[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) {
@@ -3912,6 +3912,7 @@ dl.kompakt-fakta dd small { font-weight: 400; color: var(--muted); }
 .lathund-fot .ledtext { margin: 0; }
 .li-dolj:has(#skapa-filer:invalid) .efter-filer { display: none; }
 /* E1: valet först på Lämna in. Två stora rutor, en per väg. */
+.li-porten { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: 0 0 .75rem; }
 .li-val { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; margin: 1rem 0 .5rem; }
 .li-val-ruta { display: grid; grid-template-columns: auto 1fr; column-gap: .9rem; row-gap: .2rem; align-items: start;
   padding: 1.1rem; border: 1px solid var(--border); border-radius: var(--radie); color: var(--text); text-decoration: none;

@@ -52,7 +52,7 @@ Larmet skickades {{ (l.skickad_at | datum).split(" ")[0] }}: {{ l.skal }}. Rekto
 {% elif user.roll == "BESLUTSFATTARE" and oppet %}
 <p>Läs ärendet. Skicka sedan anmälan till huvudman. Du behöver inte fylla i något: anmälan säger när det hände,
 vad det gäller och om utredningen har börjat. Den sparas som en handling i ärendet.</p>
-{% if not huvudman_adress %}<p class="notis varning" id="huvudman-ingen-adress">Huvudman har ingen e-postadress än. Anmälan sparas ändå, och huvudman ser den med ett eget konto. Systemadmin lägger in adressen under Inställningar, Elevhälsan.</p>{% endif %}
+{% if not huvudman_adress %}<p class="notis varning" id="huvudman-ingen-adress">Huvudman har ingen e-postadress än. Anmälan sparas ändå, och huvudman ser den med ett eget konto. Registrator eller systemadmin lägger in adressen under Inställningar, Anmälningar till huvudman.</p>{% endif %}
 <button type="button" id="huvudman-skicka" hx-post="/api/eht/arenden/{{ arende.id }}/huvudman" hx-disabled-elt="this">Skicka till huvudman</button>
 {% else %}
 <p id="huvudman-vantar">Rektorn anmäler kränkningen till huvudman. Rektorn har fått en notis.</p>

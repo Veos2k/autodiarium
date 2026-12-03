@@ -151,10 +151,10 @@
                             <p class="maska-ritad" hidden><span>Ritad ruta på sida <span class="maska-sida"></span></span>
                                 {{ tabort_knapp("Ta bort den ritade rutan", typ="button") }}</p></div>
                         <div class="form-row"><label for="mt-lagrum-{{ h.id }}">Lagrum</label>
-                            <select id="mt-lagrum-{{ h.id }}" name="lagrum" required>{{ lagrum_alternativ(lagrum_lista, h.lagrum) }}</select></div>
+                            <select id="mt-lagrum-{{ h.id }}" name="lagrum" required>{{ lagrum_alternativ(lagrum_lista, h.mask_lagrum) }}</select></div>
                         <button type="submit">Spara</button>
                     </div>
-                    {{ lagrum_forklaring(h.lagrum) }}
+                    {{ lagrum_forklaring(h.mask_lagrum) }}
                 </fieldset>
             </form>
             </details>

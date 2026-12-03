@@ -339,6 +339,9 @@ const visaFel = (el, text, faltnamn, knapp) => {
         form.querySelectorAll(':scope .fel[data-vid-falt], :scope > .fel').forEach(r => r.remove());
         form.querySelectorAll('[aria-invalid]').forEach(rensaFalt);
     }
+    if (form.matches && form.matches('button, input, select, textarea, a') && form.previousElementSibling?.matches?.('.fel[data-vid-falt]')) {
+        form.previousElementSibling.remove();
+    }
     const ruta = document.createElement('p');
     ruta.className = 'fel'; ruta.setAttribute('role', 'alert'); ruta.dataset.vidFalt = '1';
     ruta.id = 'fel-' + Math.random().toString(36).slice(2);
@@ -367,7 +370,8 @@ const visaFel = (el, text, faltnamn, knapp) => {
         // Inget särskilt fält: lägg felet precis före knappen man klickade på (eller knappraden).
         const k = knapp || (form.querySelector && form.querySelector('button[type=submit], button:not([type])')) || el;
         const rad = k.closest ? (k.closest('.knapprad') || k) : k;
-        if (rad.tagName === 'TD' || rad === form) rad.prepend(ruta); else rad.before(ruta);
+        const kanInne = !['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA', 'A'].includes(rad.tagName);
+        if ((rad.tagName === 'TD' || rad === form) && kanInne) rad.prepend(ruta); else rad.before(ruta);
     }
     // Felet står vid fältet, och sidan visar det. Ett meddelande överst skulle bara säga samma sak en gång till.
     // Ett gammalt kvitto ("Klart ...") tas bort, så att det inte ser ut som om det gick.
@@ -925,8 +929,13 @@ document.body.addEventListener('htmx:afterRequest', e => {
                         status: 'pagar', text: j.text, url: j.url, lankText: j.lank_text, koNotis: '', visaKnapp: false
                     }, skaOppna);
                 } else if (j.status === 'av') {
-                    const finns = las().some(t => t.typ === 'status' && t.jobbId === j.id && t.status === 'av');
-                    if (!finns) sattStatus(j.id, {status: 'av', text: j.text, url: j.url, lankText: j.lank_text}, !dold[j.id] && !dold._minimerad);
+                    // Samla alla "AI är inte igång"-notiser i en enda bubbla så att bläddring mellan handlingar
+                    // inte skapar dubbletter eller öppnar chatten av sig själv.
+                    const avId = 'ai:av';
+                    const finns = las().some(t => t.typ === 'status' && t.jobbId === avId && t.status === 'av');
+                    if (nyssStartad || !finns) {
+                        sattStatus(avId, {status: 'av', text: j.text, url: j.url, lankText: j.lank_text}, nyssStartad);
+                    }
                 } else if (j.status === 'fel' && nyssStartad) {
                     sattStatus(j.id, {status: 'fel', text: j.text, url: j.url, lankText: j.lank_text}, true);
                 }

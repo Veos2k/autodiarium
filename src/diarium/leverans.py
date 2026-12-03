@@ -305,8 +305,10 @@ def kanslig_utlamning(conn, begaran_id, typ, fil_ids, maskning_ids=(), uttryckli
         omaskat = sorted(markerat - maskade.get(orig, set()))
         if omaskat:
             sedda.add(h["id"])
-            skal.append({"handling_id": h["id"], "beskrivning": namn, "lagrum": omaskat,
-                         "text": f"{namn} ({', '.join(omaskat)}) lämnas ut utan maskning"})
+            har_annan_mask = bool(maskade.get(orig))
+            skal_text = (f"{namn} ({', '.join(omaskat)}) saknar maskning med det lagrummet"
+                         if har_annan_mask else f"{namn} ({', '.join(omaskat)}) lämnas ut utan maskning")
+            skal.append({"handling_id": h["id"], "beskrivning": namn, "lagrum": omaskat, "text": skal_text})
         elif markerat and (till_mottagaren or TILL_MOTTAGAREN.search(motivering or "")):
             sedda.add(h["id"])
             skal.append({"handling_id": h["id"], "beskrivning": namn, "lagrum": sorted(markerat),

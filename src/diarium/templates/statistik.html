@@ -76,8 +76,8 @@
     <h2 id="st-begaran">Begäranden om allmänna handlingar och personuppgifter</h2>
     <dl class="stat-fakta">
         <div><dt>Klara inom tidsmålet</dt><dd><strong>{{ m6.pct }} %</strong> <span>{{ m6.inom }} av {{ m6.total }}</span></dd></div>
-        <div><dt>Handläggningstid, median</dt><dd><strong>{{ m5.median }}</strong> <span>dagar</span></dd></div>
-        <div><dt>Nio av tio klara inom</dt><dd><strong>{{ m5.p90 }}</strong> <span>dagar</span></dd></div>
+        <div><dt>Handläggningstid, median</dt><dd>{% if m7.delar %}<strong>{{ m5.median }}</strong> <span>dagar</span>{% else %}<strong>–</strong>{% endif %}</dd></div>
+        <div><dt>Nio av tio klara inom</dt><dd>{% if m7.delar %}<strong>{{ m5.p90 }}</strong> <span>dagar</span>{% else %}<strong>–</strong>{% endif %}</dd></div>
         <div><dt>Utfall</dt><dd>{% if m7.delar %}{% for namn, antal in m7.delar %}<span class="stat-utfall">{{ namn }}: <strong>{{ antal }}</strong></span>{% endfor %}{% else %}<span>Inga beslut {{ period_text }}</span>{% endif %}</dd></div>
     </dl>
     <div class="diagram">{{ d4 | safe }}</div>

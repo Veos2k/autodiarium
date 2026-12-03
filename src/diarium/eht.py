@@ -363,7 +363,7 @@ def till_huvudmannen(conn, user, arende, sort, data=None, skal=None, handling_id
     for r in rektorer:
         _mejla(r["epost"], larm_amne, f"{larm_amne}.\n\n{_lank(f'/eht/arenden/{aid}')}", "Larm")
     if not till:
-        text = ("Det är sparat, men huvudman har ingen e-postadress än (Inställningar, Elevhälsan). Huvudman ser det "
+        text = ("Det är sparat, men huvudman har ingen e-postadress än (Inställningar, Anmälningar till huvudman). Huvudman ser det "
                 "när hen loggar in." if conn.execute("SELECT 1 FROM anvandare WHERE roll = 'HUVUDMAN' AND aktiv = 1").fetchone()
                 else "Det är sparat i ärendet, men huvudman har varken e-postadress eller konto än. Be systemadmin lägga "
                      "in dem under Inställningar, och meddela huvudman själv så länge.")

@@ -253,7 +253,7 @@ i {{ b.ai_sokplatser or "diariets uppgifter och i dokumentens text" }}.{% else %
 <p id="ai-begransade">{{ n }} {{ "handling" if n == 1 else "handlingar" }} med begränsad behandling (GDPR artikel 18) träffar sökorden. AI-stödet läser inte sådana handlingar. Pröva själv om {{ "den" if n == 1 else "de" }} hör till begäran:
 {% for h in b.ai_begransade %}<a href="/handlingar/{{ h.id }}">{{ h.beskrivning or ("Handling " ~ h.id) }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.</p>
 {% endif %}
-<p class="hjalptext">{% if ai_valda %}Kontrollera förslagen i listan. Ta bort det som inte hör hit.{% elif kan_samla %}Sök själv också.{% if b.ai_sokord %} Klicka på ett sökord för att se träffarna, eller skriv egna sökord nedan.{% else %} Skriv sökord nedan.{% endif %}{% endif %}
+<p class="hjalptext">{% if ai_valda and kan_samla %}Kontrollera förslagen i listan. Ta bort det som inte hör hit.{% elif kan_samla %}Sök själv också.{% if b.ai_sokord %} Klicka på ett sökord för att se träffarna, eller skriv egna sökord nedan.{% else %} Skriv sökord nedan.{% endif %}{% endif %}
 Sökningarna kommer med i svaret till personen.</p>
 </div>
 {% endif %}

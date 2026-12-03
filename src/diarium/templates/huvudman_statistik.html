@@ -173,7 +173,7 @@
 
 {% set ha = s_.ha %}
 <details class="kort fallbar stat-del styr-del amne-handlingar" id="st-handlingar">
-<summary><span class="del-ikon">{{ ikon("begaran") }}</span><span class="sum-rubrik">Allmänna handlingar och registerutdrag</span><span class="kort-om"><strong class="stat-del-tal">{{ a.tf + a.gdpr }}</strong> begäran · {{ jmf(a.tf + a.gdpr, b.tf + b.gdpr, x.tf + x.gdpr) }}</span></summary>
+<summary><span class="del-ikon">{{ ikon("begaran") }}</span><span class="sum-rubrik">Allmänna handlingar och registerutdrag</span><span class="kort-om"><strong class="stat-del-tal">{{ a.tf + a.gdpr }}</strong> {{ "begäran" if (a.tf + a.gdpr) == 1 else "begäranden" }} · {{ jmf(a.tf + a.gdpr, b.tf + b.gdpr, x.tf + x.gdpr) }}</span></summary>
 <p class="tom-text">En begäran om allmänna handlingar handläggs skyndsamt (tryckfrihetsförordningen 2 kap.). Ett registerutdrag lämnas inom en månad (dataskyddsförordningen artikel 12).</p>
 <div class="diagram">{{ d_ha | safe }}</div>
 {{ siffror("Begäranden per period", ["Period", "Allmänna handlingar", "Registerutdrag"], tabeller.ha, "siffror-ha") }}

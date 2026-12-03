@@ -84,10 +84,18 @@ def registrera_rutter(app, require_user):
             "gallrade": sum(f_m12["values"]),
             "krankande": sum(f_m13["values"]),
         }
+        from .ui import KODER
         jamfor = f"{fjol_fran} – {fjol_till}"
+        m3_delar_map = {}
+        for k, antal in m3["delar"]:
+            namn = KODER.get(k, k)
+            m3_delar_map[namn] = m3_delar_map.get(namn, 0) + antal
+        m3_delar = list(m3_delar_map.items())
         d1 = stapel(m1["serier"], m1["labels"], "Handlingar per period", staplad=False, rubrik=False)
-        d2 = stapel([("Process", [d[1] for d in m2["delar"]])], [d[0] for d in m2["delar"]], "Handlingar per process", liggande=False, rubrik=False, bredd=380)
-        d3 = ring(m3["delar"], "Kanal")
+        d2 = stapel([("Process", [d[1] for d in m2["delar"]])],
+                    ["Ej satt" if d[0] == "Ej process" else d[0] for d in m2["delar"]],
+                    "Handlingar per process", liggande=False, rubrik=False, bredd=380)
+        d3 = ring(m3_delar, "Kanal")
         d4 = stapel(m4["serier"], m4["labels"], "Begäranden per period", staplad=False, rubrik=False)
         d12 = stapel([("Gallrade", m12["values"])], m12["labels"], "Gallrade handlingar per period", rubrik=False, bredd=380)
         d13 = stapel([("Kränkande behandling", m13["values"])], m13["labels"], "Kränkande behandling per period",
@@ -116,7 +124,7 @@ def registrera_rutter(app, require_user):
             "skala": skala, "fran": fran, "till": till, "kpi": kpi, "fjol": fjol, "jamfor": jamfor,
             "d1": d1, "m1_labels": m1["labels"], "m1_serier": m1["serier"],
             "d2": d2, "m2_delar": m2["delar"],
-            "d3": d3, "m3_delar": m3["delar"],
+            "d3": d3, "m3_delar": m3_delar,
             "d4": d4, "m4_labels": m4["labels"], "m4_serier": m4["serier"],
             "d12": d12, "m12_labels": m12["labels"],
             "d13": d13, "m13_labels": m13["labels"], "d9": d9,
@@ -155,8 +163,8 @@ def registrera_rutter(app, require_user):
                     [T("Begäranden per period", ["Period"] + [n for n, _ in c["m4_serier"]], c["m4_rader"]),
                      T("Utfall", ["Utfall", "Antal"], utfall) if utfall else None],
                     [("Klara inom tidsmålet", f"{c['m6']['pct']} % ({c['m6']['inom']} av {c['m6']['total']})"),
-                     ("Handläggningstid, median (dagar)", c["m5"]["median"]),
-                     ("Nio av tio klara inom (dagar)", c["m5"]["p90"])]),
+                     ("Handläggningstid, median (dagar)", c["m5"]["median"] if utfall else "–"),
+                     ("Nio av tio klara inom (dagar)", c["m5"]["p90"] if utfall else "–")]),
              R.del_("Ärenden", f"{c['m9']['status'].get('OPPEN', 0)} öppna och {c['m9']['status'].get('AVSLUTAD', 0)} "
                                "avslutade. Så länge har de öppna varit öppna:", c["d9"],
                     [T("Ålder på öppna ärenden", ["Ålder", "Antal"], c["m9_rader"])]),

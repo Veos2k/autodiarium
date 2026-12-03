@@ -16,8 +16,8 @@ from datetime import datetime, timedelta
 
 from . import leverans
 from .db import logg
-from .service import (arende_avsluta, avgift_rad, fts_uppdatera, get_avgift, pdf_fran_markdown,
-                      plus_ar, rakna_sidor, stockholm_now, _epost_adress)
+from .service import (arende_avsluta, avgift_rad, begaran_kalla_sekretess, fts_uppdatera, get_avgift,
+                      pdf_fran_markdown, plus_ar, rakna_sidor, stockholm_now, _epost_adress)
 
 GILTIG_DAGAR = 30
 MAX_ANTAL = (1, 2, 3)
@@ -419,12 +419,14 @@ def skicka(conn, store, begaran_id, user, text, bas, max_antal=3, hall_oppet=Fal
         # hette "Svar på begäran om allmän handling" och var svårt att känna igen).
         beskrivning = ("Svar på begäran om registerutdrag" if b["arende_typ"] == "BEGARAN_GDPR"
                        else "Svar på begäran om allmän handling") + (" – med länk till handlingarna" if url else "")
+        kalla_lagrum, kalla_falt = begaran_kalla_sekretess(conn, b.get("kalla_handling_id"))
         conn.execute("""INSERT INTO handling (riktning, allman_status, upprattad_at, beskrivning, arende_id, process_kod,
-                            bevaras_till, mottagare, kanal, granskad_av, granskad_at)
-                        VALUES ('UPPRATTAD', 'ALLMAN', ?, ?, ?, '9.9', ?, ?, ?, ?, ?)""",
+                            bevaras_till, mottagare, kanal, sekretess_lagrum, sekretess_falt, granskad_av, granskad_at)
+                        VALUES ('UPPRATTAD', 'ALLMAN', ?, ?, ?, '9.9', ?, ?, ?, ?, ?, ?, ?)""",
                      (nu.isoformat(), beskrivning, b["arende_id"], plus_ar(nu, 7).strftime("%Y-%m-%d"),
                       _mottagare(b),
                       "MEJL" if b.get("onskad_form") == "EPOST" else ("BREV" if b.get("onskad_form") in ("PAPPER", "REKOMMENDERAT") else "EGEN"),
+                      kalla_lagrum, kalla_falt,
                       user.get("namn") or user_id, nu.isoformat()))  # namnet, inte numret (X21)
         hid = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
         conn.execute("""INSERT INTO fil (handling_id, sha256, mime, storlek, ursprungsnamn, roll, extraherad_text, skapad_at)
@@ -524,11 +526,13 @@ def skicka_rattelse(conn, store, begaran_id, user, text, ny_avgift=None, epost=N
         pdf = pdf_fran_markdown(f"# {amne}\n\n{text}")
         sha = store.write(pdf)
         beskrivning = "Rättelse till svaret på begäran om allmän handling"
+        kalla_lagrum, kalla_falt = begaran_kalla_sekretess(conn, b.get("kalla_handling_id"))
         conn.execute("""INSERT INTO handling (riktning, allman_status, upprattad_at, beskrivning, arende_id, process_kod,
-                            bevaras_till, mottagare, kanal, granskad_av, granskad_at)
-                        VALUES ('UPPRATTAD', 'ALLMAN', ?, ?, ?, '9.9', ?, ?, ?, ?, ?)""",
+                            bevaras_till, mottagare, kanal, sekretess_lagrum, sekretess_falt, granskad_av, granskad_at)
+                        VALUES ('UPPRATTAD', 'ALLMAN', ?, ?, ?, '9.9', ?, ?, ?, ?, ?, ?, ?)""",
                      (nu.isoformat(), beskrivning, b["arende_id"], plus_ar(nu, 7).strftime("%Y-%m-%d"),
                       _mottagare(b), "MEJL" if ska_mejla else "EGEN",
+                      kalla_lagrum, kalla_falt,
                       user.get("namn") or user_id, nu.isoformat()))  # namnet, inte numret (X21)
         hid = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
         conn.execute("""INSERT INTO fil (handling_id, sha256, mime, storlek, ursprungsnamn, roll, extraherad_text, skapad_at)

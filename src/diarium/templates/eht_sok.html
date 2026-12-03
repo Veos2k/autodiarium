@@ -158,10 +158,11 @@
 <h2 id="klasser-rubrik"><span class="del-ikon">{{ ikon("skola") }}</span>Klasser{% call hjalp(etikett="Om klasserna") %}Klicka på en klass för att se eleverna och elevärendena i klassen. Raden längst ner visar hur många elever i klassen som har ett öppet elevärende, så att du ser var elevhälsoteamet arbetar just nu.{% endcall %}</h2>
 <ul class="eht-klasser">
 {% for k in klasser %}
+{% set forskola = k.klass.lower().startswith("förskola") %}
 <li><a href="/eht/sok?klass={{ k.klass | urlencode }}"><strong>{{ k.klass }}</strong>
-    <span>{{ k.elever }} elever</span>
+    <span>{{ k.elever }} {{ "barn" if forskola else ("elev" if k.elever == 1 else "elever") }}</span>
     {# Användaren 2026-10-23: alla kort lika höga. Raden visar var elevhälsoteamet har pågående arbete. #}
-    {% if k.med_oppna %}<span class="klass-oppna">{{ k.med_oppna }} {{ "elev har" if k.med_oppna == 1 else "elever har" }} öppet elevärende</span>
+    {% if k.med_oppna %}<span class="klass-oppna">{{ k.med_oppna }} {{ "barn har" if forskola else ("elev har" if k.med_oppna == 1 else "elever har") }} öppet elevärende</span>
     {% else %}<span class="klass-oppna inga">Inget öppet elevärende</span>{% endif %}</a></li>
 {% endfor %}
 </ul>

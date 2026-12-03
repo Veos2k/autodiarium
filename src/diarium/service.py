@@ -4097,6 +4097,30 @@ def lagrum_text(lagrum):
 RESTEN_KRAVS = "Kryssa i den sista rutan i checklistan: att du har prövat resten av handlingarna."
 
 
+def begaran_kalla_sekretess(conn, kalla_handling_id, fallback_lagrum=None):
+    """Ärv sekretessmarkering och dolda fält från begärans källhandling till beslut, svar och rättelse.
+    När källhandlingen skyddar sökandens identitet (t.ex. OSL 23:2 st.2 med avsandare dold) måste svaret
+    och rättelsen dölja mottagaren och beslutet/svaret/rättelsen ärva lagrummet så att inget röjs i /sok,
+    CSV-export eller diarieutdrag."""
+    if not kalla_handling_id:
+        return None, None
+    k = conn.execute(
+        "SELECT sekretess_lagrum, sekretess_falt FROM handling WHERE id = ?",
+        (kalla_handling_id,),
+    ).fetchone()
+    if not k:
+        return None, None
+    lagrum = json.loads(k["sekretess_lagrum"] or "[]")
+    dolda = set(json.loads(k["sekretess_falt"] or "[]"))
+    if not lagrum and dolda and fallback_lagrum:
+        lagrum = list(fallback_lagrum)
+    svar_dolda = ["mottagare"] if "avsandare" in dolda else []
+    return (
+        json.dumps(lagrum, ensure_ascii=False) if lagrum else None,
+        json.dumps(svar_dolda, ensure_ascii=False) if svar_dolda else None,
+    )
+
+
 def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
                  motivering, user, onskad_form="PA_STALLET", body=None, mall_id=None, extra=None):
     """Fatta beslut om begäran.
@@ -4371,16 +4395,20 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     pdf_bytes = pdf_fran_markdown(doc_text)
     sha = store.write(pdf_bytes)
 
-    # Skapa handling för beslutsdokumentet
+    # Skapa handling för beslutsdokumentet. Ärver sekretess från begärans källhandling om den
+    # skyddar sökandens identitet eller begärans innehåll (så att beslutet inte röjer namn i /sok eller diarieutdrag).
+    kalla_lagrum, kalla_falt = begaran_kalla_sekretess(conn, beg["kalla_handling_id"], fallback_lagrum=lagrum)
     conn.execute("""
         INSERT INTO handling (riktning, allman_status, upprattad_at, beskrivning,
-            arende_id, process_kod, bevaras_till, avsandare, granskad_av, granskad_at)
-        VALUES ('UPPRATTAD', 'ALLMAN', ?, 'Beslut – begäran om allmän handling', ?, ?, ?, ?, ?, ?)
+            arende_id, process_kod, bevaras_till, avsandare, sekretess_lagrum, sekretess_falt,
+            granskad_av, granskad_at)
+        VALUES ('UPPRATTAD', 'ALLMAN', ?, 'Beslut – begäran om allmän handling', ?, ?, ?, ?, ?, ?, ?, ?)
     """, (now.isoformat(), beg["arende_id"], "9.9",
           plus_ar(now, 7).strftime("%Y-%m-%d"),
           # Skolan skrev beslutet själv, och beslutsfattaren har granskat det: det ska inte vänta i Att granska.
           # granskad_av är namnet, inte numret (X21, 2026-11-13; db.py rättar gamla rader).
-          f"{huvudman_namn or 'Skolan'} ({user['namn']})", user.get("namn") or user_id_str, now.isoformat()))
+          f"{huvudman_namn or 'Skolan'} ({user['namn']})", kalla_lagrum, kalla_falt,
+          user.get("namn") or user_id_str, now.isoformat()))
     beslut_handling_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
 
     conn.execute("""

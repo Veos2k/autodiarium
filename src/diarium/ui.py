@@ -137,7 +137,7 @@ def _styrdok_att_gora(conn):
     """Styrdokument som krävs i år (tidigast 2027) och som saknas, väntar på underskrift eller ska ses över: antal per läge."""
     from .styrdokument import aktuella
     akt, _framtida = aktuella(conn)
-    n = Counter(d["kod"] for d in akt if d["kod"] != "GALLER")
+    n = Counter(d["kod"] for d in akt if d["kod"] != "GALLER" and not (d["kod"] == "SAKNAS" and d.get("vid_behov")))
     return dict(n) if n else None
 
 
@@ -1173,7 +1173,7 @@ def register_ui_routes(app):
         ).fetchone()[0]
 
         sd_akt, _sd_framtid = _sd.aktuella(conn)
-        sd_rakn = Counter(d["kod"] for d in sd_akt)
+        sd_rakn = Counter(d["kod"] for d in sd_akt if not (d["kod"] == "SAKNAS" and d.get("vid_behov")))
 
         inaktiva_konton = conn.execute(
             "SELECT COUNT(*) FROM anvandare a WHERE a.aktiv = 1 AND ("
@@ -4809,7 +4809,7 @@ def register_ui_routes(app):
             ihp_gallande = ihp_modul.gallande(conn)
             from . import styrdokument as _sd
             sd_akt, sd_framtid = _sd.aktuella(conn)
-            sd_lage = Counter(d["kod"] for d in sd_akt)
+            sd_lage = Counter(d["kod"] for d in sd_akt if not (d["kod"] == "SAKNAS" and d.get("vid_behov")))
             sd_framtid_saknas = sum(1 for d in sd_framtid if d["kod"] != "GALLER")
             from .ovningslage import ovningslage_pa
             ovningslage = ovningslage_pa(conn)

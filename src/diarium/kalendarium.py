@@ -72,8 +72,8 @@ def _system(conn, idag):
             ut.append({"datum": max(date(d["kravs"], 1, 1), idag), "titel": f"Skriv under: {d['titel']}",
                        "kalla": "Styrdokument", "paminn": 120, "lank": d["lank"], "fil": _fil(d),
                        "text": f"Utkastet väntar på styrelsens underskrift. Krävs från {d['kravs']}."})
-        elif d["kod"] == "SAKNAS":
-            # Varje saknat dokument länkar till sin sida, där mallen finns och dokumentet görs (regel L1).
+        elif d["kod"] == "SAKNAS" and not d.get("vid_behov"):
+            # Varje saknat obligatoriskt dokument länkar till sin sida, där mallen finns och dokumentet görs (regel L1).
             saknas.setdefault(d["kravs"], []).append({"titel": d["titel"], "lank": d["lank"]})
     for ar, lista in sorted(saknas.items()):
         titlar = [x["titel"] for x in lista]

@@ -126,6 +126,8 @@ def beslut_data(conn, store, user=None, begaran_id=None):
                 "FROM begaran_handling bh JOIN handling h ON h.id = bh.handling_id "
                 "WHERE bh.begaran_id = ? ORDER BY h.id", (b["id"],)):
             h = dict(h)
+            h_lagrum = json.loads(h["sekretess_lagrum"] or "[]")
+            h["mask_lagrum"] = h["lagrum"] or (h_lagrum[0] if h_lagrum else "")
             h["provning"] = PROVNING.get(h["status"], h["status"])
             fil = conn.execute("SELECT id, sha256, mime FROM fil WHERE handling_id = ? AND roll = 'ORIGINAL' "
                                "ORDER BY id LIMIT 1", (h["id"],)).fetchone()
