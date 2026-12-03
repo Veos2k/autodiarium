@@ -845,12 +845,12 @@ _SIDKARTA = {
     "/installningar": {
         "rubrik": "Inställningar",
         "grupper": [
-            "1. Skola och kontakt: Huvudman (hämta med org.nr eller fyll i uppgifter), Kammarrätt för överklaganden",
-            "2. Användare och beslutsrätt: Användare (konton, roller, semesterläge), Vem får besluta? (delegationsbeslut och fyra ögon)",
-            "3. E-post och vägar in: Vägar in (personalingången Lämna in, tillåten e-postdomän), E-post (SMTP/IMAP), Inlämningsmappar",
-            "4. Begäran, styrdokument och elevhälsa: Tidsmål för begäran, Avgifter för kopior, Styrdokument, Informationshanteringsplan, Öppet diarium, Anmälningar till huvudman, Skolregister",
-            "5. Säkerhetskopia och övningsläge: Säkerhetskopia (länk till /sakerhetskopia), Övningsläge före 2027 (bara systemadmin)",
-            "Avancerat (hopfälld del längst ned): Utseende (namn, logotyp och systemtema – bara systemadmin), Godkänna automatiskt, AI-stödets arbetstid, AI-stödets träffsäkerhet, AI-assistentens namn (bara systemadmin), Lagwikin (uppdateringsintervall och förslag)",
+            "1. Skola och kontakt: Huvudman, Kammarrätt (#kammarratt)",
+            "2. Användare och beslutsrätt: Användare (#anvandare-sektion), Vem får besluta? (#vem-far-besluta)",
+            "3. E-post och vägar in: Vägar in (#kallor), E-post (#epost), Inlämningsmappar (#inlamningsmappar)",
+            "4. Begäran, styrdokument och elevhälsa: Tidsmål (#tidsmal), Avgifter (#avgifter), Styrdokument (#styrdokument), Informationshanteringsplan, Öppet diarium (#oppet-diarium), Anmälningar till huvudman (#huvudman-anmalan), Skolregister (#skolregister)",
+            "5. Säkerhetskopia och övningsläge: Säkerhetskopia (/sakerhetskopia), Övningsläge före 2027 (#ovningslage, bara systemadmin)",
+            "Avancerat (#grupp-avancerat, hopfälld längst ned): Utseende (#utseende – namn, logotyp och systemtema, bara systemadmin), Godkänna automatiskt (#auto-godkann), AI-stödets arbetstid (#ai-arbetstid), AI-stödets träffsäkerhet (#ai-traffsakerhet), AI-assistentens namn (#ai-namn, bara systemadmin), Lagwikin",
         ],
     },
     "/skapa": {

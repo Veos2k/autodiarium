@@ -112,8 +112,11 @@ def verktyg_for(roll):
         "type": "function",
         "function": {
             "name": "visa_sida",
-            "description": ("Öppna en sida i Diariet åt personen, till exempel /handlingar/14, /arenden/3, "
-                            "/begaran/2, /beslut/2 eller /. Använd bara länkar som du har fått av verktygen."),
+            "description": ("Öppna en sida eller fäll ut en viss sektion med ankarlänk åt personen, till exempel "
+                            "/handlingar/14, /arenden/3, /begaran/2, /beslut/2, /mitt-konto#utseende, "
+                            "/installningar#utseende, /installningar#tidsmal, /installningar#avgifter, "
+                            "/installningar#epost, /installningar#skolregister eller /. "
+                            "Använd bara länkar som du har fått av verktygen eller ur gränssnittskartan."),
             "parameters": {"type": "object", "properties": {"lank": {"type": "string"}}, "required": ["lank"]},
         }
     })

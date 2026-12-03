@@ -908,15 +908,23 @@ class _SakraAttributExt(markdown.extensions.Extension):
 _LISTRAD = re.compile(r"(?:[-*+]|\d+\.) ")
 
 
+_TABELL_DELARE = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$")
+
+
 def _lucka_fore_listor(text):
-    """En lista direkt efter en textrad blir annars löptext. Lägg in en tom rad före listan."""
+    """En lista eller tabell direkt efter en textrad blir annars löptext i Python-Markdown.
+    Lägg in en tom rad före listor och tabeller (beslut av användaren 2026-12-03)."""
+    rader = text.split("\n")
     ut, i_kod = [], False
-    for rad in text.split("\n"):
+    for idx, rad in enumerate(rader):
         if rad.lstrip().startswith("```"):
             i_kod = not i_kod
-        if (not i_kod and ut and _LISTRAD.match(rad) and ut[-1].strip() and not _LISTRAD.match(ut[-1])
-                and not ut[-1].startswith(("#", " ", "\t", "|", ">"))):
-            ut.append("")
+        if not i_kod and ut and ut[-1].strip():
+            ar_lista = _LISTRAD.match(rad) and not _LISTRAD.match(ut[-1]) and not ut[-1].startswith(("#", " ", "\t", "|", ">"))
+            ar_tabell = ("|" in rad and idx + 1 < len(rader) and _TABELL_DELARE.match(rader[idx + 1])
+                         and "|" not in ut[-1])
+            if ar_lista or ar_tabell:
+                ut.append("")
         ut.append(rad)
     return "\n".join(ut)
 

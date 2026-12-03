@@ -1043,13 +1043,34 @@ document.body.addEventListener('htmx:afterRequest', e => {
         const frag = document.createDocumentFragment();
         const rader = String(raw || '').replace(/\r\n?/g, '\n').split('\n');
         let i = 0;
-        const arBlockStart = r => /^(?:```|#{1,4}\s+|>\s?|[-*•]\s+|\d+\.\s+|\s*(?:---+|\*\*\*+|___+)\s*$)/.test(r);
+        const arTabellStart = idx => rader[idx].includes('|') && idx + 1 < rader.length && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/.test(rader[idx + 1]);
+        const arBlockStart = idx => /^(?:```|#{1,4}\s+|>\s?|[-*•]\s+|\d+\.\s+|\s*(?:---+|\*\*\*+|___+)\s*$)/.test(rader[idx]) || arTabellStart(idx);
         while (i < rader.length) {
             const rad = rader[i];
             if (!rad.trim()) { i++; continue; }
             // Horisontell linje (---, ***, ___)
             if (/^\s*(?:---+|\*\*\*+|___+)\s*$/.test(rad)) {
                 frag.append(document.createElement('hr')); i++; continue;
+            }
+            // Markdown-tabell (| kol | kol | följd av |---|---|)
+            if (arTabellStart(i)) {
+                const dela = r => r.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+                const tbl = document.createElement('table');
+                const thead = document.createElement('thead'), trH = document.createElement('tr');
+                for (const cell of dela(rad)) { const th = document.createElement('th'); byggInline(th, cell, false); trH.append(th); }
+                thead.append(trH); tbl.append(thead);
+                const tbody = document.createElement('tbody');
+                i += 2;
+                while (i < rader.length && rader[i].includes('|') && rader[i].trim()) {
+                    const tr = document.createElement('tr');
+                    for (const cell of dela(rader[i])) {
+                        const td = document.createElement('td');
+                        byggInline(td, cell, strommar && i === rader.length - 1);
+                        tr.append(td);
+                    }
+                    tbody.append(tr); i++;
+                }
+                tbl.append(tbody); frag.append(tbl); continue;
             }
             // Kodblock ```
             if (rad.trimStart().startsWith('```')) {
@@ -1105,7 +1126,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
             // Stycke (med <br> vid enkla radbrytningar, som serverns nl2br)
             const p = document.createElement('p');
             let forsta = true;
-            while (i < rader.length && rader[i].trim() && !arBlockStart(rader[i])) {
+            while (i < rader.length && rader[i].trim() && !arBlockStart(i)) {
                 if (strommar && i === rader.length - 1 && /^[-*•#]{1,4}\s*$/.test(rader[i].trim())) { i++; break; }
                 if (!forsta) p.append(document.createElement('br'));
                 byggInline(p, rader[i], strommar && i === rader.length - 1);
@@ -1210,10 +1231,22 @@ document.body.addEventListener('htmx:afterRequest', e => {
         if (!gaVidare) return;
         // Chatten visar träffarna i sidans lista, inte i chatten. Chatten öppnas igen på den nya sidan.
         const dit = tmp.querySelector('[data-visa]')?.dataset.visa;
-        if (dit && dit.startsWith('/') && !dit.startsWith('//') && dit !== location.pathname + location.search) {
-            sessionStorage.setItem(KEY + '-oppen', '1');
-            location.assign(dit);
-            return;
+        if (dit && dit.startsWith('/') && !dit.startsWith('//')) {
+            const [ditVag, ditHash] = dit.split('#');
+            if (ditVag === location.pathname + location.search && ditHash) {
+                const mal = document.getElementById(ditHash);
+                if (mal) {
+                    for (let p = mal; p; p = p.parentElement) if (p.tagName === 'DETAILS') p.open = true;
+                    rulla(mal, 'start');
+                }
+                if (location.hash !== '#' + ditHash) history.replaceState(null, '', dit);
+                return;
+            }
+            if (dit !== location.pathname + location.search + location.hash) {
+                sessionStorage.setItem(KEY + '-oppen', '1');
+                location.assign(dit);
+                return;
+            }
         }
         if (tmp.querySelector('[data-ladda-om]')) {
             sessionStorage.setItem(KEY + '-oppen', '1');
@@ -1789,11 +1822,16 @@ document.addEventListener('input', e => {
     if (e.target.id === 'ordna-rubrik' && e.target.value.trim()) { const s = document.getElementById('ordna-arende'); if (s) s.value = ''; }
 });
 
-// Öppna en <details> som adressen pekar på, till exempel /handlingar/5#starta-begaran.
+// Öppna en <details> (inkl. överordnade hopfällda delar som #avancerat) som adressen pekar på, t.ex. /installningar#utseende.
 (function () {
     function oppna() {
         var el = location.hash && document.getElementById(location.hash.slice(1));
-        if (el && el.tagName === "DETAILS") { el.open = true; rulla(el, 'start'); }
+        if (!el) return;
+        var hittad = false;
+        for (var p = el; p; p = p.parentElement) {
+            if (p.tagName === "DETAILS") { p.open = true; hittad = true; }
+        }
+        if (hittad) rulla(el, 'start');
     }
     oppna();
     window.addEventListener("hashchange", oppna);

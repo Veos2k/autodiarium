@@ -1,7 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" >
 <defs><clipPath id="aib"><circle cx="104" cy="96" r="92"/></clipPath></defs>
-<path d="M28 140 L16 196 L72 174 Z" fill="#78a6ec"/>
-<circle cx="104" cy="96" r="92" fill="#78a6ec"/>
+<path d="M24.38 142.10 A92 92 0 1 1 69.08 181.12 L16 196 Z" fill="#ffffff" fill-opacity=".74" stroke="#64748b" stroke-opacity=".26" stroke-width="3" stroke-linejoin="round"/>
 <g clip-path="url(#aib)">
 <path d="M52 92 C48 50 78 30 106 31 C140 32 160 56 158 96 L160 150 C150 166 128 170 104 170 C80 170 60 164 50 150 Z" fill="#1d2838"/>
 <circle cx="146" cy="40" r="17" fill="#1d2838"/><path d="M134 33 C140 26 152 27 157 35" stroke="#3a4a63" stroke-width="3" fill="none" stroke-linecap="round"/>

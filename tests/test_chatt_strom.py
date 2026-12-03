@@ -307,5 +307,33 @@ def test_app_js_renderar_markdown_live_och_undviker_flimmer(env):
     assert "ai-markering" in js
     assert "requestAnimationFrame" in js
     assert "chatt-strom-text" in js
+    assert "arTabellStart" in js
+
+
+def test_markdown_tabell_direkt_efter_rubrikrad_renderas_som_tabell(env):
+    """Beslut av användaren 2026-12-03: en markdown-tabell direkt efter en textrad utan tom rad emellan
+    ska renderas som en riktig <table> i chatten, inte som rå '|---|'-text."""
+    from diarium.ui import render_markdown
+
+    md = (
+        "Lugna och professionella:\n"
+        "| # | Tema | Beskrivning |\n"
+        "|---|------|-------------|\n"
+        "| 1 | Fjällvidd | Svalt och luftigt |\n"
+    )
+    html = render_markdown(md, bara_interna_lankar=True)
+    assert "<table>" in html and "<th>Tema</th>" in html and "<td>Fjällvidd</td>" in html
+    assert "|---|" not in html
+
+    # visa_sida godtar också sektionsankare så AI:n kan fälla ut en del på Inställningar/Mitt konto
+    client, _db = env
+    logga_in(client, "ADMIN")
+    from diarium import chatt, db as dmod
+    conn = dmod.connect(_db)
+    try:
+        res, lank = chatt.visa_sida("/installningar#utseende", conn, {"roll": "ADMIN"})
+        assert "fel" not in res and lank == "/installningar#utseende"
+    finally:
+        conn.close()
 
 
