@@ -667,6 +667,23 @@ document.body.addEventListener('htmx:afterRequest', e => {
         (a.url || '') === (b.url || '') &&
         (a.lankText || '') === (b.lankText || '') &&
         !!a.visaKnapp === !!b.visaKnapp);
+    // Horisontell tänk-indikator i chatten: Aurora Glass Hairline i aktuellt temas färger (beslut av användaren 2026-12-03).
+    const byggAuroraVisir = (extraKlass = '') => {
+        const wrap = document.createElement('div');
+        wrap.className = 'ai-aurora-wrap' + (extraKlass ? ' ' + extraKlass : '');
+        wrap.setAttribute('aria-hidden', 'true');
+        const glow = document.createElement('div');
+        glow.className = 'ai-aurora-glow';
+        const bar = document.createElement('div');
+        bar.className = 'ai-aurora-bar';
+        const plasma = document.createElement('div');
+        plasma.className = 'ai-aurora-plasma';
+        const flare = document.createElement('div');
+        flare.className = 'ai-aurora-flare';
+        bar.append(plasma, flare);
+        wrap.append(glow, bar);
+        return wrap;
+    };
     const uppdateraStatusNod = (d, t) => {
         d.className = 'chatt-svar chatt-status chatt-status-' + (t.status || 'klar');
         if (t.jobbId) d.dataset.jobbId = t.jobbId;
@@ -693,9 +710,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
         if (t.status === 'pagar') {
             // Rör aldrig ett befintligt .chatt-status-visir så att CSS-animationen fortsätter utan hopp.
             if (!ind) {
-                ind = document.createElement('div');
-                ind.className = 'chatt-status-visir'; ind.setAttribute('aria-hidden', 'true');
-                ind.append(document.createElement('span'));
+                ind = byggAuroraVisir('chatt-status-visir');
                 (ko || p).after(ind);
             }
         } else if (ind) {
@@ -1135,9 +1150,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
         tanker?.remove(); liveEl?.remove(); liveEl = null;
         tanker = document.createElement('div');
         tanker.className = 'chatt-tanker'; tanker.setAttribute('role', 'status');
-        const visir = document.createElement('span');
-        visir.className = 'visir'; visir.setAttribute('aria-hidden', 'true');
-        visir.append(document.createElement('span'));
+        const visir = byggAuroraVisir('visir');
         const text = document.createElement('span');
         text.className = initialSteg ? 'tanker-text' : 'visually-hidden';
         text.textContent = initialSteg || 'Tänker';

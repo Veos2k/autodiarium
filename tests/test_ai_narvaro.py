@@ -203,10 +203,11 @@ def test_js_och_css_kontrakt_for_enhetlig_ai_narvaro():
     assert "låser" in js.lower() or "låst" in js.lower()
     assert "@keyframes ai-drift" not in css and "@keyframes ai-andas" not in css
     assert ".chatt-aktiv-prick" in css and ".chatt-status" in css
-    # Enhetlig, GPU-animerad tänk-indikator utan steps(1)-hopp och utan att 3s-poll river upp DOM-noden
-    assert "@keyframes chatt-visir-glid" in css and "translateX(" in css
+    # Enhetlig, tema-anpassad Aurora Glass Hairline tänk-indikator utan steps(1)-hopp (beslut av användaren 2026-12-03)
+    assert "@keyframes aiAurora" in css and "@keyframes aiFlare" in css and "translateX(" in css
+    assert ".ai-aurora-wrap" in css and "var(--primary)" in css and "var(--accent)" in css
     assert "@keyframes chatt-sida" not in css and "steps(1)" not in css
-    assert "uppdateraStatusNod" in js and "statusLika" in js
+    assert "uppdateraStatusNod" in js and "statusLika" in js and "byggAuroraVisir" in js
 
 
 def test_aktivitet_ihp_lagwiki_och_huvudman_jav_samt_inga_personnamn(env):

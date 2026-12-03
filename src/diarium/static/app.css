@@ -433,46 +433,53 @@ dl.uppgifter dd.med-knapp { display: flex; align-items: baseline; flex-wrap: wra
 form.inline button.liten { padding: .1rem .6rem; font-size: .8125rem; line-height: 1.4; }
 details.sok-fler form { margin-top: .75rem; }
 
-/* Chatten tänker och AI-status arbetar: ett mjukt, GPU-animerat ljusband som glider sömlöst fram och tillbaka
-   (en enda 2,4 s-cykel utan steps() eller layout-hopp, 2026-12-03). */
-.chatt-tanker { display: grid; gap: .5rem; padding: .4rem 0; }
+/* Chatten tänker och AI-status arbetar: Aurora Glass Hairline i aktuellt temas färger
+   (beslut av användaren 2026-12-03). Anpassar sig efter alla teman (ljusa och mörka) och bredder. */
+.chatt-tanker { display: grid; gap: .25rem; padding: .2rem 0; }
 .chatt-tanker[hidden] { display: none; }
-.chatt-tanker .visir, .chatt-status-visir {
-    position: relative; display: block; width: 100%; height: .44rem; border-radius: 999px; overflow: hidden;
-    background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 14%, var(--surface)), color-mix(in srgb, var(--accent) 10%, var(--surface)));
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 18%, transparent),
-                inset 0 1px 2px color-mix(in srgb, var(--text) 9%, transparent),
-                0 0 10px color-mix(in srgb, var(--accent) 18%, transparent); }
-.chatt-tanker .visir { height: .54rem; }
-.chatt-status-visir { margin-top: .45rem; }
-.chatt-tanker .visir span, .chatt-status-visir span {
-    position: absolute; top: 0; left: 0; width: 42%; height: 100%; will-change: transform;
-    animation: chatt-visir-glid 2.4s cubic-bezier(.45, .05, .55, .95) infinite; }
-.chatt-tanker .visir span::before, .chatt-status-visir span::before {
-    content: ""; position: absolute; inset: 0; border-radius: 999px; transform-origin: center; will-change: transform, opacity;
-    background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--primary) 32%, transparent) 14%,
-        var(--primary) 32%, var(--accent) 50%, var(--primary) 68%, color-mix(in srgb, var(--primary) 32%, transparent) 86%, transparent 100%);
-    animation: chatt-visir-sken 2.4s ease-in-out infinite; }
-.chatt-tanker .visir span::after, .chatt-status-visir span::after {
-    content: ""; position: absolute; inset: 1.5px 20%; border-radius: 999px; transform-origin: center; will-change: transform, opacity;
-    background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--accent) 55%, #fff) 32%,
-        color-mix(in srgb, #fff 90%, var(--accent)) 50%, color-mix(in srgb, var(--accent) 55%, #fff) 68%, transparent 100%);
-    animation: chatt-visir-karna 2.4s ease-in-out infinite; }
-@keyframes chatt-visir-glid { 0%, 100% { transform: translateX(-10%); } 50% { transform: translateX(148%); } }
-@keyframes chatt-visir-sken { 0%, 50%, 100% { transform: scaleX(.7); opacity: .9; } 25%, 75% { transform: scaleX(1.22); opacity: 1; } }
-@keyframes chatt-visir-karna { 0%, 50%, 100% { transform: scaleX(.52); opacity: .74; } 25%, 75% { transform: scaleX(1.08); opacity: 1; } }
+.ai-aurora-wrap {
+    --aurora-1: var(--primary);
+    --aurora-2: var(--accent);
+    --aurora-3: color-mix(in srgb, var(--focus, var(--accent)) 60%, var(--primary));
+    position: relative; width: 100%; height: 28px; display: flex; align-items: center; justify-content: center; }
+.chatt-status-visir.ai-aurora-wrap { height: 22px; margin-top: .25rem; }
+.ai-aurora-glow {
+    position: absolute; width: 88%; height: 14px; border-radius: 999px;
+    background: linear-gradient(90deg, var(--aurora-1), var(--aurora-2), var(--aurora-3), var(--aurora-1));
+    background-size: 200% 100%; filter: blur(12px); opacity: .45; will-change: background-position;
+    animation: aiAurora 2.4s linear infinite; }
+.ai-aurora-bar {
+    position: relative; width: 100%; height: 8px; border-radius: 999px; container-type: inline-size;
+    background: color-mix(in srgb, var(--muted) 16%, transparent);
+    border: 1px solid color-mix(in srgb, var(--border-strong) 35%, color-mix(in srgb, var(--surface) 50%, transparent));
+    overflow: hidden; }
+.chatt-status-visir .ai-aurora-bar { height: 7px; }
+.ai-aurora-plasma {
+    position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent, var(--aurora-1) 25%, var(--aurora-2) 50%, var(--aurora-3) 75%, transparent);
+    background-size: 200% 100%; will-change: background-position;
+    animation: aiAurora 2.4s linear infinite; }
+.ai-aurora-flare {
+    position: absolute; top: 0; bottom: 0; left: 0; width: 34px;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, #fff 92%, var(--accent)), transparent);
+    filter: blur(1px); will-change: transform, opacity;
+    animation: aiFlare 1.7s ease-in-out infinite alternate; }
+@keyframes aiAurora { 0% { background-position: 0% 50%; } 100% { background-position: 200% 50%; } }
+@keyframes aiFlare {
+    0% { transform: translateX(-20px); opacity: .4; }
+    50% { opacity: 1; }
+    100% { transform: translateX(calc(100cqi - 14px)); opacity: .4; }
+}
 .chatt-tanker .tanker-text { font-size: .85rem; color: var(--muted); animation: chatt-in .4s ease-out; }
 @keyframes chatt-in { from { opacity: 0; } to { opacity: 1; } }
 #chatt-form button.upptagen, #chatt-form button.upptagen:disabled { opacity: 1; cursor: progress; display: inline-flex; align-items: center; gap: .5rem; }
 #chatt-form button.upptagen::before { content: ""; width: .9rem; height: .9rem; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: chatt-snurr .8s linear infinite; }
 @keyframes chatt-snurr { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-    .chatt-tanker .visir span, .chatt-tanker .visir span::before, .chatt-tanker .visir span::after,
-    .chatt-status-visir span, .chatt-status-visir span::before, .chatt-status-visir span::after,
+    .ai-aurora-glow, .ai-aurora-plasma, .ai-aurora-flare,
     .chatt-tanker .tanker-text { animation: none; }
-    .chatt-tanker .visir span, .chatt-status-visir span { transform: translateX(69%); }
-    .chatt-tanker .visir span::before, .chatt-status-visir span::before { transform: scaleX(.95); opacity: .92; }
-    .chatt-tanker .visir span::after, .chatt-status-visir span::after { transform: scaleX(.85); opacity: .88; }
+    .ai-aurora-glow, .ai-aurora-plasma { background-position: 50% 50%; }
+    .ai-aurora-flare { transform: translateX(calc(50cqi - 17px)); opacity: .85; }
 }
 
 /* Maskningsrutor: numret syns alltid, lagrummet när man pekar på rutan (v27) */
