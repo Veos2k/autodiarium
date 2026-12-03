@@ -66,6 +66,7 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `eht_mallar.py` | The task form templates for student cases (fields, choices, validation, the document text) |
 | `formulera.py` | The AI rewrites text a person wrote in a form (rubriker, beskrivningar, anteckningar, Vad begärs?); the person can switch back |
 | `chatt.py` | **Fråga AI**: the prompt, the tools the chat may call with the person's rights, the Ja/Nej confirmations |
+| `chatt_installningar.py` | Role-aware settings read/change tools (`las_installningar`, `andra_installning`) and accurate server-side UI/page map (`granssnitt_karta`, `sida_layout`) for **Fråga AI** and EHT chat |
 | `ai_narvaro.py` | Unified AI activity presence in **Fråga AI**: role-filtered `GET /api/ai/aktivitet` feed, `data-ai-jobb` payloads and `X-Ai-Jobb` headers for background AI jobs across pages |
 
 ### The diarium itself

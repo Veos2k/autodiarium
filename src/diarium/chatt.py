@@ -316,6 +316,8 @@ def verktyg_for(roll):
         })
     if not sysadmin:  # säkerhetskopian är systemadminens (2026-10-03)
         bas = [t for t in bas if not t["function"]["name"].startswith("sakerhetskopia_")]
+    from . import chatt_installningar
+    bas.extend(chatt_installningar.verktyg_spec(roll, sysadmin=sysadmin))
     return bas
 
 
@@ -339,7 +341,7 @@ _STEG = {}  # id -> (användarens id, text, tid)
 VERKTYG_TEXT = {
     "sok": "sökt i diariet", "vantar_pa_mig": "sökt i diariet", "wiki_sok": "läst i lagtexterna",
     "hjalp_sok": "läst i hjälpen", "las_sida": "läst i hjälpen", "mall_sok": "letat bland mallarna",
-    "sakerhetskopia_status": "tittat på säkerhetskopian",
+    "sakerhetskopia_status": "tittat på säkerhetskopian", "las_installningar": "läst dina inställningar",
 }
 
 
@@ -682,8 +684,10 @@ async def svara(conn, user, fraga, historik, sida=None):
     from datetime import datetime
     from zoneinfo import ZoneInfo
     idag = datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d %H:%M")
+    from . import chatt_installningar
     messages[0]["content"] += (f"\n\n## Personen du pratar med\n{user.get('namn') or ''}, {namn_roll}."
-                               f"\n\n## Just nu\nDatum och tid i Sverige: {idag}.")
+                               f"\n\n## Just nu\nDatum och tid i Sverige: {idag}."
+                               f"\n\n{chatt_installningar.granssnitt_karta(user, sida)}")
     if roll == "REVISOR":
         messages[0]["content"] += (
             "\n\n## Vad revisorn kan göra\nRevisorn granskar att diariet sköts rätt, men har inte tillgång till innehållet "
@@ -776,7 +780,7 @@ async def svara(conn, user, fraga, historik, sida=None):
             else:
                 verktygsanrop += 1
                 if namn in ("andra_handling", "skapa_arende", "koppla_till_arende", "registrera_begaran", "godkann_handling",
-                            "expediera_begaran", "hantera_rattelse", "hantera_tagg",
+                            "expediera_begaran", "hantera_rattelse", "hantera_tagg", "andra_installning",
                             "sakerhetskopia_starta", "sakerhetskopia_installning"):
                     res, fraga_ = bekrafta(conn, user, sida, namn, args)
                     if fraga_:
@@ -785,6 +789,8 @@ async def svara(conn, user, fraga, historik, sida=None):
                         if len(effekt["bekrafta"]) < 3:
                             effekt["bekrafta"].append(fraga_)
                     result = json.dumps(res, ensure_ascii=False)
+                elif namn == "las_installningar":
+                    result = json.dumps(chatt_installningar.las_installningar(conn, user), ensure_ascii=False)
                 elif namn == "vantar_pa_mig":
                     try:
                         res = vantar_pa_mig(conn, user)
@@ -924,6 +930,9 @@ def bekrafta(conn, user, sida, namn, args):
 
     Returnerar (svar till modellen, bekräftelse eller None). Bekräftelsen: {action, falt, fraga}.
     """
+    if namn == "andra_installning":
+        from . import chatt_installningar
+        return chatt_installningar.bekrafta_installning(conn, user, args)
     hid = _sidans_handling(sida)
     if namn == "andra_handling":
         return andra_handling(conn, user, sida, args)
@@ -1477,7 +1486,13 @@ def las_sida(conn, user, lank):
     hinder = sida_hinder(conn, user, lank)
     if hinder:
         return {"fel": hinder}
+    from . import chatt_installningar
     ut = {"sida": path, "beskrivning": beskrivning, "sammanhang": sidans_sammanhang(conn, path)}
+    layout = chatt_installningar.sida_layout(path, user)
+    if layout:
+        ut["struktur"] = layout
+    if path in ("/mitt-konto", "/installningar"):
+        ut["installningar"] = chatt_installningar.las_installningar(conn, user)
     m = re.fullmatch(r"/handlingar/(\d+)", path)
     if m:
         uppg = handling_text(conn, int(m.group(1)))
@@ -1597,6 +1612,8 @@ SIDOR = [
     (r"/hjalp(?:/.*)?", "hjälpen"),
     (r"/logg/verifiera", "Verifiera loggen (revisorns kontroll av loggen)"),
     (r"/skapa", "Skapa (registrera nya handlingar)"),
+    (r"/bladdra", "Bläddra (trädvy över processer, år och ärenden)"),
+    (r"/statistik", "Statistik (nyckeltal och export)"),
     (r"/mitt-konto", "Mitt konto"),
     (r"/sa-arbetar-vi", "Så arbetar vi"),
 ]

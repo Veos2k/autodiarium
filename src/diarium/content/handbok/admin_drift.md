@@ -4,6 +4,8 @@ Det här kapitlet riktar sig särskilt till dig som sköter konton, inställning
 
 ## Inställningarna i fem steg
 
+Du når **Inställningar** (`/installningar`) via ikonen med **tre horisontella reglage (sliders)** uppe till höger i toppmenyn (och ditt eget konto med **Utseende/tema**, e-postnotiser och semesterläge via ditt namn längst upp till höger → **Mitt konto**, `/mitt-konto`). Du kan också be *Fråga AI* läsa och föreslå ändringar av alla inställningar som din roll har behörighet till (alltid med Ja/Nej-bekräftelse).
+
 Inställningssidan (`/installningar`) är ordnad i fem grupper för det som behövs från dag 1, plus en hopfälld del längst ned för **Avancerat**:
 
 1. **Skola och kontakt:** Huvudmans uppgifter (kan hämtas med organisationsnummer via Skolverkets register) och val av kammarrätt.
@@ -11,7 +13,7 @@ Inställningssidan (`/installningar`) är ordnad i fem grupper för det som beh�
 3. **E-post och vägar in:** Personalingångens status och tillåtna e-postdomän, e-postserver (SMTP/IMAP) samt inlämningsmappar (registratorn ser status och dagens inläsningar även utan systemadmin-roll).
 4. **Begäran, styrdokument och elevhälsa:** Tidsmål, avgifter, styrdokument, IHP, öppet diarium, huvudmans e-postadress för anmälningar och skolregister.
 5. **Säkerhetskopia och övningsläge:** Översikt över säkerhetskopian och övningsläge inför skarpt bruk 2027.
-6. **Avancerat (hopfälld):** Utseende och skolans logotyp (6 lugna WCAG AA-teman), AI-stödets inställningar och lagwikins uppdateringar.
+6. **Avancerat (hopfälld):** Utseende och skolans logotyp (6 lugna WCAG AA-teman visas i väljaren, och totalt 46 teman bl.a. *Jul* kan väljas via *Fråga AI*), AI-stödets inställningar och lagwikins uppdateringar.
 
 ## Användare, roller och ersättare
 

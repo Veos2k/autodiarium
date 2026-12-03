@@ -1,0 +1,998 @@
+"""Rollstyrda inställningsverktyg och exakt gränssnitts-/sidkarta för Fråga AI.
+
+Plan: docs/plan/2026-12-03_chatt_installningar_och_sidkarta.md (regler CI1–CI5).
+Beslut av användaren 2026-12-03:
+- Användaren ska kunna läsa och ändra alla inställningar som den inloggade rollen själv har
+  behörighet till (alltid via Ja/Nej-bekräftelse mot befintliga POST-vägar).
+- Chatten ska veta exakt hur toppmenyn, ikonerna och sidorna faktiskt ser ut.
+"""
+from datetime import date
+import json
+import os
+import re
+from urllib.parse import urlsplit
+
+from .katalog import CONTENT_DIR
+
+# 6 standardteman som visas i väljaren på /mitt-konto och /installningar (ui.py VALDA_TEMAN).
+VALDA_TEMAN = ("fjallvidd", "morgonskar", "skolan", "sommarang", "norrsken", "midnatt")
+
+# Vanliga svenska/engelska alias för teman utöver id och svenskt namn i teman.json.
+_TEMA_ALIAS = {
+    "christmas": "jul",
+    "xmas": "jul",
+    "jul": "jul",
+    "jultema": "jul",
+    "julgran": "jul",
+    "tomte": "jul",
+    "santa": "jul",
+    "winter": "vinter",
+    "vinter": "vinter",
+    "vinterstuga": "vinter",
+    "sno": "vinter",
+    "snow": "vinter",
+    "easter": "pask",
+    "pask": "pask",
+    "midsummer": "midsommar",
+    "midsommar": "midsommar",
+    "halloween": "halloween",
+    "pumpa": "halloween",
+    "dark": "norrsken",
+    "dark mode": "norrsken",
+    "morkt": "norrsken",
+    "mork": "norrsken",
+    "morkt lage": "norrsken",
+    "light": "fjallvidd",
+    "light mode": "fjallvidd",
+    "ljust": "fjallvidd",
+    "ljus": "fjallvidd",
+    "ljust lage": "fjallvidd",
+    "aurora": "norrsken",
+    "northern lights": "norrsken",
+    "midnight": "midnatt",
+    "rainbow": "regnbage",
+    "pride": "regnbage",
+    "unicorn": "enhorning",
+    "space": "rymden",
+    "galaxy": "galax",
+    "school": "skolan",
+    "preschool": "forskolan",
+    "summer": "sommarang",
+    "sommar": "sommarang",
+    "cats": "katter",
+    "katt": "katter",
+    "dogs": "hundar",
+    "hund": "hundar",
+    "horses": "hastar",
+    "hast": "hastar",
+    "birds": "faglar",
+    "jungle": "djungel",
+    "ocean": "havet",
+    "sea": "havet",
+    "desert": "oknen",
+    "forest": "granskog",
+    "skog": "granskog",
+    "cars": "bilar",
+    "bil": "bilar",
+    "c64": "commodore",
+    "commodore 64": "commodore",
+}
+
+_STANDARD_ORD = {"", "standard", "system", "systemtema", "samma", "samma som for alla", "folj systemet", "default"}
+
+_EPOST_ICKE_HEMLIGA = ("smtp_host", "smtp_port", "smtp_user", "smtp_from", "publik_url", "imap_pa", "imap_host")
+_SKOLREGISTER_ICKE_HEMLIGA = (
+    "google_admin",
+    "google_elev_ou",
+    "google_personal_ou",
+    "google_mentor_prefix",
+    "eht_huvudman_epost",
+    "eht_anmal_doman",
+    "lamna_in",
+)
+_SYSADMIN_NYCKLAR = {"system_tema", "ai_namn", "varumarke_namn", "ovningslage"}
+
+_HEMLIGA_NYCKLAR = {"smtp_pass", "google_nyckel", "brave_api_key", "mcp_token", "mcp_token_extern"}
+_LOSENORDS_NYCKLAR = {"nytt_losenord", "losenord", "password", "token"}
+_DESTRUKTIVA_NYCKLAR = {
+    "ovningslage_nollstall",
+    "nollstall",
+    "radera_anvandare",
+    "ta_bort_anvandare",
+    "byt_roll",
+    "aterstall",
+    "backup_aterstall",
+}
+_BACKUP_NYCKLAR = {
+    "backup_mapp",
+    "backup_pa",
+    "backup_tid",
+    "backup_dagar",
+    "backup_skicka",
+    "backup_fjarr",
+    "backup_mottagare",
+    "provlas_pa",
+    "provlas_dag",
+    "provlas_tid",
+    "export_mapp",
+}
+
+_TEMAN_CACHE = None
+
+
+def _ladda_teman():
+    """Läs teman.json en gång och returnera (standard_id, {id: tema_dict})."""
+    global _TEMAN_CACHE
+    if _TEMAN_CACHE is None:
+        with open(os.path.join(CONTENT_DIR, "teman.json"), encoding="utf-8") as fh:
+            data = json.load(fh)
+        _TEMAN_CACHE = (data.get("standard", "fjallvidd"), {t["id"]: t for t in data["teman"]})
+    return _TEMAN_CACHE
+
+
+def _vik(text):
+    """Förenkla svensk/engelsk sträng för robust matchning (å/ä->a, ö->o, gemener)."""
+    s = " ".join(str(text or "").strip().lower().split())
+    return s.translate(str.maketrans("åäöéü", "aaoeu"))
+
+
+def matcha_tema(varde, tillat_standard=True):
+    """Matcha ett användarangivet tema mot teman.json.
+
+    Returnerar tema-id (eller "" när tillat_standard=True och användaren valde standard), eller None vid okänt tema.
+    """
+    standard_id, teman = _ladda_teman()
+    v = _vik(varde)
+    if v in _STANDARD_ORD:
+        return "" if tillat_standard else standard_id
+    # Ta bort vanliga suffix ("christmas theme" -> "christmas", "jultema" -> "jul")
+    kandidater = [v]
+    for suffix in (" theme", "-theme", " tema", "-tema", "tema", "theme"):
+        if v.endswith(suffix) and len(v) > len(suffix):
+            kandidater.append(v[: -len(suffix)].strip())
+    for k in kandidater:
+        if k in teman:
+            return k
+        if k in _TEMA_ALIAS and _TEMA_ALIAS[k] in teman:
+            return _TEMA_ALIAS[k]
+    for k in kandidater:
+        for tid, t in teman.items():
+            if _vik(t.get("namn")) == k:
+                return tid
+    for k in kandidater:
+        if len(k) >= 3:
+            traffar = [tid for tid, t in teman.items() if k in tid or k in _vik(t.get("namn"))]
+            if len(traffar) == 1:
+                return traffar[0]
+    return None
+
+
+def _pa_av(varde):
+    v = _vik(varde)
+    if v in ("pa", "1", "true", "ja", "yes", "on", "oppen", "aktiv", "aktivera", "visa"):
+        return True
+    if v in ("av", "0", "false", "nej", "no", "off", "stangd", "inaktiv", "stang av", "dolj"):
+        return False
+    return None
+
+
+def _uppgifter_karta():
+    from .ui import UPPGIFTER
+
+    return {nyckel: etikett for nyckel, _, etikett in UPPGIFTER}
+
+
+def _alla_installningar_db(conn):
+    from .db import HEMLIGA_INSTALLNINGAR
+
+    hemliga = set(HEMLIGA_INSTALLNINGAR) | _HEMLIGA_NYCKLAR
+    return {
+        r["nyckel"]: r["varde"]
+        for r in conn.execute("SELECT nyckel, varde FROM installning")
+        if r["nyckel"] not in hemliga
+    }
+
+
+def verktyg_spec(roll, sysadmin=False):
+    """OpenAI-verktygsspecifikationer för las_installningar och andra_installning anpassade efter roll."""
+    roll_norm = "ADMIN" if sysadmin else roll
+    kan_lista = ["konto_tema (alla 46 teman, t.ex. jul, vinter, norrsken, eller '' för standard)", "konto_rorelse (PA/AV/'')"]
+    if roll_norm != "REVISOR":
+        kan_lista += [
+            "konto_epost_ny (pa/av)",
+            "konto_epost_paminn (pa/av)",
+            "konto_epost_vecka (pa/av)",
+            "konto_epost_sorter (kommaseparerade sorter)",
+            "konto_franvaro (datum ÅÅÅÅ-MM-DD + ersattare_id, eller '' för att stänga av)",
+        ]
+    if roll_norm == "ADMIN":
+        kan_lista += [
+            "konto_dag1 (visa/dolj)",
+            "huvudman_* (namn, orgnr, postadress, besoksadress, oppettider, epost, telefon, dso, dso_epost, kommuner, enheter, utbyten)",
+            "kammarratt",
+            "mal_utan_sekretess_dagar, mal_med_sekretess_dagar",
+            "avgift_kopia_kr_per_sida, avgift_fri_sidor, avgift_grund_kr, swish_nummer, statens_avgifter",
+            "fyra_ogon (pa/av)",
+            "portal (pa/av)",
+            "auto_godkann (pa/av)",
+            "sekretess_tid (direkt/arbetstid)",
+            "ai_arbetstid_fran, ai_arbetstid_till",
+            "smtp_host, smtp_port, smtp_user, smtp_from, publik_url, imap_pa, imap_host",
+            "google_admin, google_elev_ou, google_personal_ou, google_mentor_prefix, eht_huvudman_epost, eht_anmal_doman, lamna_in",
+            "lagwiki_intervall (AR/HALVAR/AV)",
+        ]
+    if sysadmin:
+        kan_lista += [
+            "system_tema (systemtema för alla, t.ex. jul eller fjallvidd)",
+            "ai_namn (AI-assistentens namn)",
+            "varumarke_namn (skolans visningsnamn i toppmenyn)",
+            "ovningslage (pa/av)",
+        ]
+    return [
+        {
+            "type": "function",
+            "function": {
+                "name": "las_installningar",
+                "description": (
+                    "Läs aktuella inställningar och tillgängliga teman som den inloggade personen har behörighet "
+                    "att se och ändra (inklusive alla 46 teman i systemet, bl.a. Jul, Vinterstuga, Påsk, Halloween, "
+                    "Midsommar, Norrsken m.fl.). Returnerar aldrig lösenord eller hemliga API-nycklar."
+                ),
+                "parameters": {"type": "object", "properties": {}},
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "andra_installning",
+                "description": (
+                    "Föreslå en ändring av en inställning som den inloggade personen har behörighet till. "
+                    "Skapar alltid en Ja/Nej-fråga i chatten; inget sparas förrän personen klickar Ja. "
+                    "För eget tema (t.ex. jul / christmas) för vilken roll som helst: använd nyckel='konto_tema'. "
+                    "Tillåtna nycklar för den här rollen: " + "; ".join(kan_lista) + "."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "nyckel": {
+                            "type": "string",
+                            "description": "Inställningsnyckel, t.ex. konto_tema, portal, fyra_ogon eller system_tema",
+                        },
+                        "varde": {
+                            "type": "string",
+                            "description": "Nytt värde, t.ex. jul, pa, av, 2, HALVAR eller '' för standard",
+                        },
+                        "ersattare_id": {
+                            "type": "integer",
+                            "description": "Endast för konto_franvaro när semesterläge slås på: kollegans id ur semester_kandidater",
+                        },
+                    },
+                    "required": ["nyckel", "varde"],
+                },
+            },
+        },
+    ]
+
+
+def las_installningar(conn, user):
+    """Läs aktuella inställningar filtrerat efter roll. Läcker aldrig HEMLIGA_INSTALLNINGAR eller andras konton."""
+    from . import assistent, epostnotis, lagkallor, ovningslage, semesterlage, service, varumarke
+
+    roll = user.get("roll")
+    sysadmin = bool(user.get("sysadmin"))
+    rollkod = user.get("rollkod", roll)
+    kan_andra = not bool(user.get("visa_som_av"))
+
+    standard_id, teman = _ladda_teman()
+    inst = _alla_installningar_db(conn)
+    sys_tema_id = inst.get("tema") if inst.get("tema") in teman else standard_id
+
+    rad = conn.execute(
+        "SELECT tema, rorelse, epost_ny, epost_paminn, epost_vecka, epost_valt, epost_sorter, "
+        "dag1_dold, franvarande_till, ersattare_id FROM anvandare WHERE id = ?",
+        (user["id"],),
+    ).fetchone()
+    eget_tema = (rad["tema"] or "") if rad else ""
+    effektivt_tema = eget_tema if eget_tema in teman else sys_tema_id
+
+    mitt_konto = {
+        "konto_tema": {
+            "eget_val": eget_tema or "standard (följer systemtemat)",
+            "aktivt_tema_id": effektivt_tema,
+            "aktivt_tema_namn": teman[effektivt_tema]["namn"],
+        },
+        "konto_rorelse": (rad["rorelse"] or "standard (som temat säger)") if rad else "standard",
+    }
+    if roll != "REVISOR":
+        ny_pa = bool(rad["epost_ny"]) if (rad and rad["epost_valt"]) else True
+        paminn_pa = bool(rad["epost_paminn"]) if (rad and rad["epost_valt"]) else True
+        vecka_pa = bool(rad["epost_vecka"]) if (rad and rad["epost_valt"]) else False
+        tillatna_sorter = epostnotis.sorter_for_roll(roll, sysadmin)
+        try:
+            sparade_sorter = json.loads(rad["epost_sorter"]) if (rad and rad["epost_sorter"]) else None
+        except (TypeError, ValueError):
+            sparade_sorter = None
+        valda_sorter = sparade_sorter if isinstance(sparade_sorter, list) else tillatna_sorter
+        mitt_konto["epost_notiser"] = {
+            "konto_epost_ny": "pa" if ny_pa else "av",
+            "konto_epost_paminn": "pa" if paminn_pa else "av",
+            "konto_epost_vecka": "pa" if vecka_pa else "av",
+            "konto_epost_sorter": valda_sorter,
+            "tillgangliga_sorter": {k: epostnotis.SORTER[k][0] for k in tillatna_sorter if k in epostnotis.SORTER},
+        }
+    if rollkod in semesterlage.FRANVARO_ROLLER:
+        kandidater = semesterlage.kandidater(conn, user["id"])
+        ers_namn = None
+        if rad and rad["ersattare_id"]:
+            er = conn.execute("SELECT namn FROM anvandare WHERE id = ?", (rad["ersattare_id"],)).fetchone()
+            ers_namn = er["namn"] if er else None
+        mitt_konto["semesterlage"] = {
+            "franvarande_till": (rad["franvarande_till"] or "") if rad else "",
+            "ersattare_id": rad["ersattare_id"] if rad else None,
+            "ersattare_namn": ers_namn,
+            "kandidater": [{"id": k["id"], "namn": k["namn"]} for k in kandidater],
+        }
+    if roll == "ADMIN":
+        mitt_konto["konto_dag1"] = "dold" if (rad and rad["dag1_dold"]) else "visas"
+
+    ut = {
+        "roll": rollkod,
+        "kan_andra": kan_andra,
+        "mitt_konto": mitt_konto,
+        "teman": {
+            "systemtema": {"id": sys_tema_id, "namn": teman[sys_tema_id]["namn"]},
+            "standard_i_valjaren": [
+                {"id": tid, "namn": teman[tid]["namn"], "beskrivning": teman[tid].get("beskrivning", "")}
+                for tid in VALDA_TEMAN
+                if tid in teman
+            ],
+            "alla": [
+                {"id": tid, "namn": t["namn"], "beskrivning": t.get("beskrivning", "")}
+                for tid, t in teman.items()
+            ],
+            "tips": "Alla 46 teman kan väljas med konto_tema (eller system_tema för systemadmin), även de som inte visas som förval på sidan.",
+        },
+    }
+    if not kan_andra:
+        ut["obs"] = "Du ser Autodiarium som någon annan (Visa som) och kan inte ändra inställningar."
+
+    if roll == "ADMIN":
+        skola = {}
+        for nyckel in _uppgifter_karta():
+            skola[nyckel] = inst.get(nyckel, "")
+        skola.update({
+            "kammarratt": inst.get("kammarratt", ""),
+            "kammarratt_val": list(service.KAMMARRATTER),
+            "mal_utan_sekretess_dagar": inst.get("mal_utan_sekretess_dagar", ""),
+            "mal_med_sekretess_dagar": inst.get("mal_med_sekretess_dagar", ""),
+            "avgift_kopia_kr_per_sida": inst.get("avgift_kopia_kr_per_sida", ""),
+            "avgift_fri_sidor": inst.get("avgift_fri_sidor", ""),
+            "avgift_grund_kr": inst.get("avgift_grund_kr", ""),
+            "swish_nummer": inst.get("swish_nummer", ""),
+            "fyra_ogon": "pa" if inst.get("fyra_ogon") == "1" else "av",
+            "portal": inst.get("portal", "av"),
+            "auto_godkann": inst.get("auto_godkann", "av"),
+            "sekretess_tid": inst.get("sekretess_tid", "direkt"),
+            "ai_arbetstid_fran": inst.get("ai_arbetstid_fran", ""),
+            "ai_arbetstid_till": inst.get("ai_arbetstid_till", ""),
+            "lagwiki_intervall": inst.get("lagwiki_intervall", "HALVAR"),
+            "lagwiki_intervall_val": dict(lagkallor.INTERVALL),
+        })
+        for nyckel in _EPOST_ICKE_HEMLIGA:
+            skola[nyckel] = inst.get(nyckel, "")
+        for nyckel in _SKOLREGISTER_ICKE_HEMLIGA:
+            skola[nyckel] = inst.get(nyckel, "")
+        ut["skola"] = skola
+
+    if sysadmin:
+        ut["system"] = {
+            "system_tema": {"id": sys_tema_id, "namn": teman[sys_tema_id]["namn"]},
+            "ai_namn": assistent.namn(conn) or "(standard: AI-assistenten)",
+            "varumarke_namn": inst.get(varumarke.NYCKEL_NAMN, ""),
+            "ovningslage": "pa" if ovningslage.ovningslage_pa(conn) else "av",
+        }
+    return ut
+
+
+def bekrafta_installning(conn, user, args):
+    """Validera och bygg en Ja/Nej-bekräftelse för andra_installning.
+
+    Returnerar (svar_dict, bekraftelse_eller_None). Inget sparas förrän användaren klickar Ja.
+    """
+    from . import assistent, epostnotis, lagkallor, ovningslage, semesterlage, service, varumarke
+
+    if user.get("visa_som_av"):
+        return {"fel": "Du ser Autodiarium som någon annan och kan inte ändra några inställningar."}, None
+
+    nyckel = str(args.get("nyckel") or "").strip()
+    varde_ra = "" if args.get("varde") is None else str(args.get("varde"))
+    varde = varde_ra.strip()
+
+    if not nyckel:
+        return {"fel": "Ange vilken inställningsnyckel som ska ändras."}, None
+
+    roll = user.get("roll")
+    sysadmin = bool(user.get("sysadmin"))
+    rollkod = user.get("rollkod", roll)
+
+    # 1. Alltid förbjudet i chatten (hemligheter, lösenord, destruktiva åtgärder)
+    if nyckel in _HEMLIGA_NYCKLAR:
+        return {
+            "fel": "Hemliga nycklar och lösenord (som SMTP-lösenord eller API-nycklar) ändras aldrig i chatten. "
+                   "Ändra dem direkt på sidan Inställningar (/installningar)."
+        }, None
+    if nyckel in _LOSENORDS_NYCKLAR:
+        return {
+            "fel": "Lösenord ändras aldrig i chatten. Gå till Mitt konto (/mitt-konto#losenord) för att byta lösenord."
+        }, None
+    if nyckel in _DESTRUKTIVA_NYCKLAR:
+        return {
+            "fel": "Destruktiva åtgärder, kontohantering och återställning görs direkt på sidan, aldrig i chatten "
+                   "(/installningar eller /sakerhetskopia)."
+        }, None
+    if nyckel in _BACKUP_NYCKLAR:
+        if sysadmin:
+            return {"fel": "Använd verktyget sakerhetskopia_installning för säkerhetskopians inställningar."}, None
+        return {"fel": "Bara systemadministratören kan ändra inställningar för säkerhetskopian."}, None
+
+    # 2. Personliga inställningar (/mitt-konto)
+    if nyckel == "konto_tema":
+        standard_id, teman = _ladda_teman()
+        tid = matcha_tema(varde, tillat_standard=True)
+        if tid is None:
+            return {
+                "fel": f"Okänt tema: ”{varde}”. Anropa las_installningar för att se alla 46 teman "
+                       "(t.ex. jul, vinter, norrsken, fjallvidd, morgonskar, skolan, sommarang, midnatt)."
+            }, None
+        rad = conn.execute("SELECT tema FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
+        nu = (rad["tema"] or "") if rad else ""
+        if nu == tid:
+            etikett = teman[tid]["namn"] if tid else "standard (samma som för alla)"
+            return {"fel": f"Ditt tema är redan inställt på {etikett}."}, None
+        if tid:
+            t = teman[tid]
+            fraga = f"Vill du byta ditt personliga tema till {t['namn']} ({t.get('beskrivning', '').rstrip('.')})?"
+        else:
+            fraga = "Vill du återställa ditt personliga tema till standard (samma som för alla)?"
+        return {"vantar_pa_svar": True}, {"action": "/api/konto/tema", "falt": {"tema": tid}, "fraga": fraga}
+
+    if nyckel == "konto_rorelse":
+        v = _vik(varde)
+        if v in ("pa", "1", "true", "ja"):
+            ny, etikett = "PA", "på (rörliga temabilder)"
+        elif v in ("av", "0", "false", "nej"):
+            ny, etikett = "AV", "av (stillbild)"
+        elif v in _STANDARD_ORD or v == "tema":
+            ny, etikett = "", "standard (som temat säger)"
+        else:
+            return {"fel": "Ange PA, AV eller standard för rörelse i temabilder."}, None
+        return {"vantar_pa_svar": True}, {
+            "action": "/api/konto/rorelse",
+            "falt": {"rorelse": ny},
+            "fraga": f"Vill du ändra rörliga temabilder för ditt konto till {etikett}?",
+        }
+
+    if nyckel in ("konto_epost_ny", "konto_epost_paminn", "konto_epost_vecka"):
+        if roll == "REVISOR":
+            return {"fel": "Revisorn har inget som väntar och har därför inga e-postnotiser att ändra."}, None
+        pa = _pa_av(varde)
+        if pa is None:
+            return {"fel": "Ange på eller av."}, None
+        falt_namn = nyckel[len("konto_"):]
+        etiketter = {
+            "epost_ny": "e-post när något nytt väntar på dig",
+            "epost_paminn": "daglig påminnelse om försenade uppgifter",
+            "epost_vecka": "veckosammanfattning på måndag morgon",
+        }
+        return {"vantar_pa_svar": True}, {
+            "action": "/api/konto/notiser",
+            "falt": {falt_namn: "1" if pa else "0"},
+            "fraga": f"Vill du slå {'på' if pa else 'av'} {etiketter[falt_namn]}?",
+        }
+
+    if nyckel == "konto_epost_sorter":
+        if roll == "REVISOR":
+            return {"fel": "Revisorn har inga e-postnotiser att ändra."}, None
+        tillatna = epostnotis.sorter_for_roll(roll, sysadmin)
+        valda = [s.strip() for s in re.split(r"[,;\s]+", varde) if s.strip()] if varde else []
+        okanda = [s for s in valda if s not in tillatna]
+        if okanda:
+            return {
+                "fel": f"Okänd notissort: {', '.join(okanda)}. Tillåtna för din roll: {', '.join(tillatna)}."
+            }, None
+        valda = [s for s in tillatna if s in valda]
+        etikett = ", ".join(epostnotis.SORTER[s][0] for s in valda) if valda else "inga (alla av)"
+        return {"vantar_pa_svar": True}, {
+            "action": "/api/konto/notiser",
+            "falt": {"epost_sorter_val": "1", "epost_sorter": valda},
+            "fraga": f"Vill du ändra vilka e-postnotiser du får till: {etikett}?",
+        }
+
+    if nyckel == "konto_franvaro":
+        if rollkod not in semesterlage.FRANVARO_ROLLER:
+            return {"fel": "Semesterläge gäller inte din roll."}, None
+        if not varde or _vik(varde) in ("av", "0", "false", "nej", "stang av", "off"):
+            return {"vantar_pa_svar": True}, {
+                "action": "/api/konto/franvaro",
+                "falt": {"franvarande_till": "", "ersattare_id": ""},
+                "fraga": "Vill du stänga av ditt semesterläge nu?",
+            }
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", varde):
+            return {"fel": "Skriv datumet som ÅÅÅÅ-MM-DD, till exempel 2027-07-15, eller tomt för att stänga av."}, None
+        try:
+            d = date.fromisoformat(varde)
+        except ValueError:
+            return {"fel": "Datumet finns inte i kalendern."}, None
+        if d < date.today():
+            return {"fel": "Datumet har redan passerat. Välj i dag eller senare."}, None
+        ers_ra = args.get("ersattare_id")
+        try:
+            ers_id = int(ers_ra)
+        except (TypeError, ValueError):
+            return {"fel": "Ange ersattare_id (en aktiv kollega ur semesterlage.kandidater i las_installningar)."}, None
+        if ers_id == int(user["id"]):
+            return {"fel": "Du kan inte välja dig själv som ställföreträdare."}, None
+        ers = conn.execute("SELECT id, namn, roll, aktiv FROM anvandare WHERE id = ?", (ers_id,)).fetchone()
+        if not ers or not ers["aktiv"] or ers["roll"] not in semesterlage.FRANVARO_ROLLER:
+            return {"fel": "Välj en aktiv kollega ur listan över kandidater i las_installningar."}, None
+        return {"vantar_pa_svar": True}, {
+            "action": "/api/konto/franvaro",
+            "falt": {"franvarande_till": d.isoformat(), "ersattare_id": str(ers["id"])},
+            "fraga": f"Vill du aktivera semesterläge till och med {d.isoformat()} med {ers['namn']} som ställföreträdare?",
+        }
+
+    if nyckel == "konto_dag1":
+        if roll != "ADMIN":
+            return {"fel": "Checklistan Dag 1 finns bara för registrator och systemadmin."}, None
+        pa = _pa_av(varde)
+        if pa is None:
+            return {"fel": "Ange visa (på) eller dölj (av) för checklistan Dag 1."}, None
+        dold = "0" if pa else "1"
+        return {"vantar_pa_svar": True}, {
+            "action": "/api/konto/dag1",
+            "falt": {"dold": dold},
+            "fraga": f"Vill du {'visa' if pa else 'dölja'} checklistan Dag 1 på din startsida Idag?",
+        }
+
+    # 3. Systemadmin-inställningar (/installningar, bara SYSADMIN)
+    if nyckel in _SYSADMIN_NYCKLAR:
+        if not sysadmin:
+            if nyckel == "system_tema":
+                return {
+                    "fel": "Bara systemadministratören kan ändra systemtemat för alla. "
+                           "Använd nyckeln konto_tema för att ändra ditt eget tema i stället."
+                }, None
+            return {"fel": "Den här inställningen kan bara ändras av systemadministratören."}, None
+
+        if nyckel == "system_tema":
+            _, teman = _ladda_teman()
+            tid = matcha_tema(varde, tillat_standard=False)
+            if not tid or tid not in teman:
+                return {"fel": f"Okänt tema: ”{varde}”. Anropa las_installningar för att se alla teman."}, None
+            t = teman[tid]
+            return {"vantar_pa_svar": True}, {
+                "action": "/api/installningar/tema",
+                "falt": {"tema": tid},
+                "fraga": f"Vill du byta systemtemat (för alla utan eget val) till {t['namn']}?",
+            }
+
+        if nyckel == "ai_namn":
+            val = " ".join(varde.split())
+            fel = assistent.giltigt(val)
+            if fel:
+                return {"fel": fel}, None
+            visas = f"{val} (AI)" if val else "AI-assistenten (standard)"
+            return {"vantar_pa_svar": True}, {
+                "action": "/api/installningar/ai-namn",
+                "falt": {"ai_namn": val},
+                "fraga": f"Vill du ändra AI-assistentens namn till {visas}?",
+            }
+
+        if nyckel == "varumarke_namn":
+            val = " ".join(varde.split())
+            fel = varumarke.giltigt_namn(val)
+            if fel:
+                return {"fel": fel}, None
+            etikett = f"”{val}”" if val else "standard (skolans huvudmannanamn)"
+            return {"vantar_pa_svar": True}, {
+                "action": "/api/installningar/varumarke",
+                "falt": {"varumarke_namn": val},
+                "fraga": f"Vill du ändra skolans visningsnamn i toppmenyn till {etikett}?",
+            }
+
+        if nyckel == "ovningslage":
+            pa = _pa_av(varde)
+            if pa is None:
+                return {"fel": "Ange på eller av för övningsläget."}, None
+            ny = "pa" if pa else "av"
+            nu = "pa" if ovningslage.ovningslage_pa(conn) else "av"
+            if nu == ny:
+                return {"fel": f"Övningsläget är redan {'påslaget' if pa else 'avstängt'}."}, None
+            return {"vantar_pa_svar": True}, {
+                "action": "/api/installningar/ovningslage",
+                "falt": {"ovningslage": ny},
+                "fraga": f"Vill du slå {'på' if pa else 'av'} övningsläget före 2027?",
+            }
+
+    # 4. Skol- och kansliinställningar (/installningar, ADMIN eller SYSADMIN)
+    uppgifter = _uppgifter_karta()
+    skol_nycklar = (
+        set(uppgifter)
+        | {
+            "kammarratt",
+            "mal_utan_sekretess_dagar",
+            "mal_med_sekretess_dagar",
+            "avgift_kopia_kr_per_sida",
+            "avgift_fri_sidor",
+            "avgift_grund_kr",
+            "swish_nummer",
+            "statens_avgifter",
+            "fyra_ogon",
+            "portal",
+            "auto_godkann",
+            "sekretess_tid",
+            "ai_arbetstid_fran",
+            "ai_arbetstid_till",
+            "lagwiki_intervall",
+        }
+        | set(_EPOST_ICKE_HEMLIGA)
+        | set(_SKOLREGISTER_ICKE_HEMLIGA)
+    )
+    if nyckel not in skol_nycklar:
+        return {
+            "fel": f"Okänd inställningsnyckel: ”{nyckel}”. Anropa las_installningar för att se vilka inställningar du kan ändra."
+        }, None
+    if roll != "ADMIN":
+        return {"fel": "Bara registratorn eller systemadministratören kan ändra skolans inställningar."}, None
+
+    if nyckel == "statens_avgifter":
+        if not _pa_av(varde or "pa"):
+            return {"fel": "Ange 'pa' för att återställa kopieavgifterna till statens avgifter."}, None
+        return {"vantar_pa_svar": True}, {
+            "action": "/api/installningar/statens-avgifter",
+            "falt": {},
+            "fraga": "Vill du ställa in statens avgifter för kopior (9 sidor gratis, 10 sidor 50 kr, sedan 2 kr/sida)?",
+        }
+
+    if nyckel == "fyra_ogon":
+        pa = _pa_av(varde)
+        if pa is None:
+            return {"fel": "Ange på eller av för fyra ögon."}, None
+        return {"vantar_pa_svar": True}, {
+            "action": "/api/installningar/fyra-ogon",
+            "falt": {"pa": "1" if pa else "0"},
+            "fraga": f"Vill du slå {'på' if pa else 'av'} kravet på fyra ögon (två personer vid egen maskning)?",
+        }
+
+    if nyckel == "lagwiki_intervall":
+        val = varde.upper()
+        if val not in lagkallor.INTERVALL:
+            return {"fel": f"Välj ett av intervallen: {', '.join(lagkallor.INTERVALL)}."}, None
+        return {"vantar_pa_svar": True}, {
+            "action": "/api/lagwiki/intervall",
+            "falt": {"intervall": val},
+            "fraga": f"Vill du ändra hur ofta lagwikin kontrolleras till ”{lagkallor.INTERVALL[val]}”?",
+        }
+
+    if nyckel in _EPOST_ICKE_HEMLIGA:
+        from .api import _epost_fel
+
+        val = varde
+        if nyckel == "imap_pa":
+            pa = _pa_av(val)
+            if pa is None:
+                return {"fel": "Ange på eller av för IMAP-inläsning."}, None
+            val = "1" if pa else "0"
+        fel = _epost_fel(nyckel, val)
+        if fel:
+            return {"fel": fel[0]}, None
+        visat = ("på" if val == "1" else "av") if nyckel == "imap_pa" else (f"”{val}”" if val else "tomt")
+        return {"vantar_pa_svar": True}, {
+            "action": "/api/installningar/epost",
+            "falt": {nyckel: val},
+            "fraga": f"Vill du ändra e-postinställningen {nyckel} till {visat}?",
+        }
+
+    if nyckel in _SKOLREGISTER_ICKE_HEMLIGA:
+        from .api import _skolregister_fel
+
+        val = varde
+        if nyckel == "lamna_in":
+            pa = _pa_av(val)
+            if pa is None:
+                return {"fel": "Ange på (öppen) eller av (stängd) för personalingången Lämna in."}, None
+            val = "pa" if pa else "av"
+        fel = _skolregister_fel(nyckel, val)
+        if fel:
+            return {"fel": fel[0]}, None
+        etikett = "personalingången (Lämna in)" if nyckel == "lamna_in" else nyckel
+        visat = ("öppen" if val == "pa" else "stängd") if nyckel == "lamna_in" else (f"”{val}”" if val else "tomt")
+        return {"vantar_pa_svar": True}, {
+            "action": "/api/installningar/skolregister",
+            "falt": {nyckel: val},
+            "fraga": f"Vill du ändra {etikett} till {visat}?",
+        }
+
+    # Övriga går till /api/installningar/uppgifter
+    if nyckel in ("portal", "auto_godkann"):
+        pa = _pa_av(varde)
+        if pa is None:
+            return {"fel": "Ange på eller av."}, None
+        val = "pa" if pa else "av"
+        etikett = "det öppna diariet för allmänheten" if nyckel == "portal" else "automatiskt godkännande av AI-förslag"
+        return {"vantar_pa_svar": True}, {
+            "action": "/api/installningar/uppgifter",
+            "falt": {nyckel: val},
+            "fraga": f"Vill du slå {'på' if pa else 'av'} {etikett}?",
+        }
+
+    if nyckel == "sekretess_tid":
+        v = _vik(varde)
+        val = "direkt" if v in ("direkt", "omedelbart", "genast") else ("arbetstid" if "arbetstid" in v or v == "natt" else "")
+        if not val:
+            return {"fel": "Välj 'direkt' (vid intaget) eller 'arbetstid' (bara under AI-stödets arbetstid)."}, None
+        beskr = "direkt vid intaget" if val == "direkt" else "bara under AI-stödets arbetstid"
+        return {"vantar_pa_svar": True}, {
+            "action": "/api/installningar/uppgifter",
+            "falt": {"sekretess_tid": val},
+            "fraga": f"Vill du ändra när AI-stödet prövar sekretess till {beskr}?",
+        }
+
+    if nyckel == "kammarratt":
+        val = " ".join(varde.split())
+        if val and val not in service.KAMMARRATTER:
+            traff = [k for k in service.KAMMARRATTER if _vik(val) in _vik(k)]
+            if len(traff) == 1:
+                val = traff[0]
+            else:
+                return {"fel": "Välj en av Sveriges fyra kammarrätter: " + ", ".join(service.KAMMARRATTER) + "."}, None
+        visat = val or "standard (Kammarrätten i Stockholm)"
+        return {"vantar_pa_svar": True}, {
+            "action": "/api/installningar/uppgifter",
+            "falt": {"kammarratt": val},
+            "fraga": f"Vill du ändra kammarrätt för överklaganden till {visat}?",
+        }
+
+    if nyckel in ("mal_utan_sekretess_dagar", "mal_med_sekretess_dagar"):
+        if varde and not (re.fullmatch(r"[0-9]{1,2}", varde) and int(varde) <= 30):
+            return {"fel": "Skriv ett antal arbetsdagar mellan 0 och 30 (0 = samma arbetsdag, tomt = standard)."}, None
+        val = str(int(varde)) if varde else ""
+        etikett = "tidsmålet för begäran utan sekretess" if nyckel == "mal_utan_sekretess_dagar" else "tidsmålet för begäran med sekretess"
+        visat = f"{val} arbetsdagar" if val else "standardvärdet"
+        return {"vantar_pa_svar": True}, {
+            "action": "/api/installningar/uppgifter",
+            "falt": {nyckel: val},
+            "fraga": f"Vill du ändra {etikett} till {visat}?",
+        }
+
+    if nyckel in ("ai_arbetstid_fran", "ai_arbetstid_till"):
+        if varde and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", varde):
+            return {"fel": "Skriv tiden som TT:MM, till exempel 22:00 (eller tomt för standard)."}, None
+        etikett = "AI-stödets arbetstid (från)" if nyckel == "ai_arbetstid_fran" else "AI-stödets arbetstid (till)"
+        return {"vantar_pa_svar": True}, {
+            "action": "/api/installningar/uppgifter",
+            "falt": {nyckel: varde},
+            "fraga": f"Vill du ändra {etikett} till {varde or 'standard'}?",
+        }
+
+    if nyckel == "swish_nummer":
+        if not re.fullmatch(r"[0-9 \-]{0,20}", varde):
+            return {"fel": "Swishnumret får bara ha siffror, mellanslag och bindestreck, t.ex. 123 456 78 90."}, None
+        return {"vantar_pa_svar": True}, {
+            "action": "/api/installningar/uppgifter",
+            "falt": {"swish_nummer": varde},
+            "fraga": f"Vill du ändra Swish-nummer till {varde or 'tomt'}?",
+        }
+
+    if nyckel.startswith("avgift_"):
+        val = varde.replace(",", ".")
+        if val:
+            try:
+                if (int(val) if nyckel == "avgift_fri_sidor" else float(val)) < 0:
+                    raise ValueError
+            except ValueError:
+                return {
+                    "fel": "Antal fria sidor ska vara ett heltal (t.ex. 9)."
+                    if nyckel == "avgift_fri_sidor"
+                    else "Avgiften ska vara ett tal (t.ex. 2 eller 50)."
+                }, None
+        etiketter = {
+            "avgift_kopia_kr_per_sida": "pris per sida (kr)",
+            "avgift_fri_sidor": "antal kostnadsfria sidor",
+            "avgift_grund_kr": "grundavgift (kr)",
+        }
+        return {"vantar_pa_svar": True}, {
+            "action": "/api/installningar/uppgifter",
+            "falt": {nyckel: val},
+            "fraga": f"Vill du ändra {etiketter[nyckel]} till {val or 'tomt'}?",
+        }
+
+    # Huvudmans uppgifter (UPPGIFTER)
+    if nyckel in ("huvudman_dso_epost", "huvudman_epost") and varde:
+        if " " in varde or varde.count("@") != 1 or "." not in varde.split("@")[1]:
+            return {"fel": "E-postadressen ser inte rätt ut."}, None
+    etikett = uppgifter[nyckel]
+    return {"vantar_pa_svar": True}, {
+        "action": "/api/installningar/uppgifter",
+        "falt": {nyckel: varde},
+        "fraga": f"Vill du ändra {etikett.lower()} till {f'”{varde}”' if varde else 'tomt'}?",
+    }
+
+
+# --- CI3: Exakt gränssnitts- och sidkarta (server-side från faktiska mallar) ----------
+
+_SIDKARTA = {
+    "/": {
+        "rubrik": "Idag",
+        "delar": [
+            "Väntar på dig (dina aktuella uppgifter med direktlänkar)",
+            "Allt som pågår (öppna begäranden och ärenden)",
+            "Sedan sist (kort överblick över vad kollegor gjort)",
+            "Checklistan Dag 1 (för registrator/systemadmin tills den döljs)",
+        ],
+    },
+    "/mitt-konto": {
+        "rubrik": "Mitt konto",
+        "delar": [
+            "Rundturen (knapp Visa rundturen igen; för registrator även visa checklistan Dag 1 igen)",
+            "Semesterläge och ställföreträdare (#franvaro, ej för revisor)",
+            "E-post när något väntar (#notiser: nya saker, daglig påminnelse, veckosammanfattning, vilka sorter; ej för revisor)",
+            "Utseende (#utseende: välj eget tema bland 6 lugna standardteman eller följ systemtemat; via chatten går alla 46 teman i teman.json att välja, bl.a. Jul)",
+            "Lösenord (#losenord: skapa nytt sexords-lösenord)",
+            "Inloggningar (#inloggningar: logga ut på alla enheter)",
+        ],
+    },
+    "/installningar": {
+        "rubrik": "Inställningar",
+        "grupper": [
+            "1. Skola och kontakt: Huvudman (hämta med org.nr eller fyll i uppgifter), Kammarrätt för överklaganden",
+            "2. Användare och beslutsrätt: Användare (konton, roller, semesterläge), Vem får besluta? (delegationsbeslut och fyra ögon)",
+            "3. E-post och vägar in: Vägar in (personalingången Lämna in, tillåten e-postdomän), E-post (SMTP/IMAP), Inlämningsmappar",
+            "4. Begäran, styrdokument och elevhälsa: Tidsmål för begäran, Avgifter för kopior, Styrdokument, Informationshanteringsplan, Öppet diarium, Anmälningar till huvudman, Skolregister",
+            "5. Säkerhetskopia och övningsläge: Säkerhetskopia (länk till /sakerhetskopia), Övningsläge före 2027 (bara systemadmin)",
+            "Avancerat (hopfälld del längst ned): Utseende (namn, logotyp och systemtema – bara systemadmin), Godkänna automatiskt, AI-stödets arbetstid, AI-stödets träffsäkerhet, AI-assistentens namn (bara systemadmin), Lagwikin (uppdateringsintervall och förslag)",
+        ],
+    },
+    "/skapa": {
+        "rubrik": "Skapa",
+        "delar": [
+            "Ladda upp filer (inkommen/upprättad handling)",
+            "Skriv tjänsteanteckning",
+            "Registrera begäran (telefon eller besök)",
+        ],
+    },
+    "/sok": {
+        "rubrik": "Sök",
+        "delar": [
+            "Sökfält med fritextsökning (inkl. filtext, OCH/ELLER/+/-) och filter (datum, riktning, granskning, sekretess, ärende)",
+            "Träfflista med handlingar och export till CSV",
+        ],
+    },
+    "/bladdra": {
+        "rubrik": "Bläddra",
+        "delar": ["Trädvy över processer (IHP), år, ärenden och handlingar"],
+    },
+    "/statistik": {
+        "rubrik": "Statistik",
+        "delar": ["Nyckeltal, tidsserier, svarstider och export (Excel, CSV, PDF, PowerPoint, JSON, SVG, PNG)"],
+    },
+    "/sakerhetskopia": {
+        "rubrik": "Säkerhetskopia",
+        "delar": [
+            "Läget för nattlig säkerhetskopia, provläsning och molnkopia (rclone + PGP)",
+            "Starta kopia, provläsning eller rensning",
+            "2029 / Export (hopfälld): periodutdrag, full export, E-ARK-arkivpaket och återställning",
+        ],
+    },
+    "/granskning": {
+        "rubrik": "Granskning",
+        "delar": ["Revisorns stickprovsgranskning och länk till Verifiera loggen (/logg/verifiera)"],
+    },
+    "/logg/verifiera": {
+        "rubrik": "Verifiera loggen",
+        "delar": ["Kontroll av revisionsloggens kryptografiska hashkedja"],
+    },
+    "/eht": {
+        "rubrik": "Elevärenden",
+        "delar": [
+            "Dina uppgifter och ärenden utan ansvarig",
+            "Lista och filter över öppna och avslutade elevärenden",
+        ],
+    },
+    "/eht/sok": {
+        "rubrik": "Sök i EHT",
+        "delar": ["Sök i elevärenden, handlingar och skolregistret (elever, personal, vårdnadshavare)"],
+    },
+    "/eht/statistik": {
+        "rubrik": "Statistik i EHT",
+        "delar": ["Antal elevärenden, ledtider och lagsteg i tid per period (bara aggregerade tal)"],
+    },
+    "/wiki": {
+        "rubrik": "Lagwiki",
+        "delar": ["Uppslagsverk för offentlighet, sekretess (OSL), skollagen, GDPR och arkivregler"],
+    },
+    "/hjalp": {
+        "rubrik": "Hjälp",
+        "delar": ["Handböcker per roll, rutiner, styrande dokument och översikt"],
+    },
+}
+
+
+def sida_layout(sida, user=None):
+    """Returnera faktisk struktur (rubrik och sektioner) för en sida, eller None."""
+    if not isinstance(sida, str):
+        return None
+    path = urlsplit(sida).path.rstrip("/") or "/"
+    if path.startswith("/wiki/"):
+        path = "/wiki"
+    elif path.startswith("/hjalp/"):
+        path = "/hjalp"
+    info = _SIDKARTA.get(path)
+    if not info:
+        return None
+    roll = (user or {}).get("roll")
+    if path == "/installningar" and roll != "ADMIN":
+        return None
+    return {"sida": path, **info}
+
+
+def granssnitt_karta(user, sida=None):
+    """Faktisk karta över toppmenyn, ikoner och aktuell sidas uppbyggnad för användarens roll.
+
+    Viktigt: för rollen EHT får ordet 'Diariet' aldrig förekomma (skyddar EHT-isoleringen).
+    """
+    roll = user.get("roll")
+    sysadmin = bool(user.get("sysadmin"))
+
+    if roll == "EHT":
+        meny = "Elevärenden (/eht), Sök (/eht/sok), Statistik (/eht/statistik)"
+    elif roll == "BESLUTSFATTARE":
+        meny = "Idag (/), EHT (/eht), Skapa (/skapa), Sök (/sok), Bläddra (/bladdra), Statistik (/statistik)"
+    elif roll == "REVISOR":
+        meny = "Idag (/), Sök (/sok, där Bläddra finns som flik), Granskning (/granskning), Elevärenden (/elevarenden), Statistik (/statistik)"
+    else:
+        meny = "Idag (/), Skapa (/skapa), Sök (/sok), Bläddra (/bladdra), Statistik (/statistik)"
+
+    ikoner = [
+        "bok med paragraftecken § = Lagwiki (/wiki)",
+        "frågetecken ? i en cirkel = Hjälp (/hjalp)",
+    ]
+    if roll == "ADMIN":
+        ikoner.append("tre horisontella reglage (sliders) = Inställningar (/installningar) – aldrig ett kugghjul")
+    ikoner.append("dörr med pil utåt = Logga ut (/loggut)")
+
+    if sysadmin:
+        konto = (
+            "Längst upp till höger finns ditt namn med initialer och en liten nedåtpil. "
+            "Klick på namnet öppnar en meny med Mitt konto (/mitt-konto), Visa rundturen igen och Visa som."
+        )
+    else:
+        konto = (
+            "Längst upp till höger finns ditt namn med initialer. Det är en direktlänk till Mitt konto (/mitt-konto), "
+            "där Utseende/tema, e-postnotiser, semesterläge, lösenord och inloggningar finns."
+        )
+
+    rader = [
+        "## Så ser gränssnittet ut (faktisk sidkarta – gissa aldrig ikoner eller menyer)",
+        f"- **Huvudmeny längst upp:** {meny}.",
+        "- **Ikonrad uppe till höger (från vänster till höger):** " + "; ".join(ikoner) + ".",
+        f"- **Mitt konto:** {konto}",
+        "- **Viktigt om utseende/teman:** Det finns ingen temaväljare i någon sidfot och ingen kugghjulsikon. "
+        "Temaväljaren på /mitt-konto#utseende visar 6 lugna standardteman (Fjällvidd, Morgon i skärgården, Skolan, "
+        "Sommaräng, Norrsken, Midnatt), men systemet har totalt 46 teman (inkl. Jul, Vinterstuga, Påsk, Halloween, "
+        "Midsommar m.fl.) som alla kan väljas här i chatten via `las_installningar` och `andra_installning` (`konto_tema`).",
+    ]
+    if roll == "ADMIN":
+        rader.append(
+            "- **Inställningar (/installningar):** Har 5 grupper (1. Skola och kontakt, 2. Användare och beslutsrätt, "
+            "3. E-post och vägar in, 4. Begäran/styrdokument/elevhälsa, 5. Säkerhetskopia och övningsläge) samt en "
+            "hopfälld del **Avancerat** längst ned med Utseende (namn, logotyp, systemtema för systemadmin), "
+            "Godkänna automatiskt, AI-stödets arbetstid, AI-stödets träffsäkerhet, AI-assistentens namn och Lagwikin."
+        )
+
+    layout = sida_layout(sida, user) if sida else None
+    if layout:
+        delar = layout.get("grupper") or layout.get("delar") or []
+        rader.append(f"- **Aktuell sidas delar ({layout['rubrik']}, {layout['sida']}):** " + " | ".join(delar) + ".")
+
+    return "\n".join(rader)

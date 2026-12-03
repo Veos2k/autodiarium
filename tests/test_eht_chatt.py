@@ -31,9 +31,11 @@ def test_eht_far_bara_elevarendenas_verktyg(env, monkeypatch):
     r = chatta(client, "Visa alla protokoll i diariet")
     assert r.status_code == 200, r.text[:300]
     namn = {t["function"]["name"] for t in modell.sett[0]["tools"]}
+    # las_installningar/andra_installning: personliga Mitt konto-val (beslut av användaren 2026-12-03,
+    # docs/plan/2026-12-03_chatt_installningar_och_sidkarta.md); skol- och systeminställningar nekas för EHT.
     assert namn == {"wiki_sok", "elevarenden_sok", "las_elevarende", "personer_sok", "las_person", "matcha_namn",
                     "vantar_pa_mig", "visa_sida", "ta_arende", "lagg_till_deltagare", "lagg_till_uppgift",
-                    "skriv_anteckning", "fyll_i_uppgift"}
+                    "skriv_anteckning", "fyll_i_uppgift", "las_installningar", "andra_installning"}
     sok_, las_, visa_ = (json.loads(t) for t in modell.verktygssvar())
     assert "inte tillåtet" in sok_["fel"] and "inte tillåtet" in las_["fel"] and "finns inte i EHT" in visa_["fel"]
     assert not BeautifulSoup(r.text, "html.parser").select_one("[data-visa]")

@@ -32,6 +32,7 @@ def _fn(namn, text, props=None, krav=()):
 def verktyg():
     """Allt som personen själv kan göra i EHT (användaren 2026-10-22: lika mycket som personen, gärna mer). Det som
     ändrar något är en fråga med Ja och Nej; vid Ja körs den vanliga vägen med personens egna rättigheter."""
+    from . import chatt_installningar
     s, i = {"type": "string"}, {"type": "integer"}
     return [
         _fn("wiki_sok", "Sök i lagwikin efter lagrum och förklaringar: skollagen, diskrimineringslagen, OSL, GDPR, "
@@ -64,7 +65,7 @@ def verktyg():
              "typ": {"type": "string", "enum": ["MOTE", "TELEFON", "BESOK", "ANNAT"]}}, ["rubrik", "text"]),
         _fn("fyll_i_uppgift", "Föreslå att AI-stödet fyller i formuläret i en uppgift som ett utkast. Personen granskar "
             "sedan och skickar själv.", {"uppgift_id": i}, ["uppgift_id"]),
-    ]
+    ] + chatt_installningar.verktyg_spec("EHT", sysadmin=False)
 
 
 def sida_text(sida):
@@ -254,8 +255,11 @@ def _ansvariga(conn):
 
 
 def bekrafta(conn, user, sida, namn, args):
-    """En fråga med Ja och Nej för ärendet som personen tittar på. Returnerar (svar till modellen, fråga eller None).
+    """En fråga med Ja och Nej för ärendet som personen tittar på (eller personliga inställningar). Returnerar (svar till modellen, fråga eller None).
     Vid Ja skickar webbläsaren formuläret till den vanliga vägen, som prövar rättigheterna igen."""
+    if namn == "andra_installning":
+        from . import chatt_installningar
+        return chatt_installningar.bekrafta_installning(conn, user, args)
     aid = _arende_id(sida)
     a = _elevarende(conn, aid) if aid else None
     if not a:
@@ -313,17 +317,19 @@ def bekrafta(conn, user, sida, namn, args):
     return {"fel": "okänt verktyg"}, None
 
 
-BEKRAFTA = ("ta_arende", "lagg_till_deltagare", "lagg_till_uppgift", "skriv_anteckning", "fyll_i_uppgift")
+BEKRAFTA = ("ta_arende", "lagg_till_deltagare", "lagg_till_uppgift", "skriv_anteckning", "fyll_i_uppgift", "andra_installning")
 
 
 def systemprompt(conn, user, sida):
     from datetime import datetime
     from zoneinfo import ZoneInfo
+    from . import chatt_installningar
     with open(os.path.join(CONTENT_DIR, "chatt_eht.md"), encoding="utf-8") as fh:
         text = fh.read()
     roll = "rektor" if user["roll"] == "BESLUTSFATTARE" else "elevhälsoteamet"
     text += (f"\n\n## Personen du pratar med\n{user.get('namn') or ''}, {roll}."
-             f"\n\n## Just nu\nDatum och tid i Sverige: {datetime.now(ZoneInfo('Europe/Stockholm')):%Y-%m-%d %H:%M}.")
+             f"\n\n## Just nu\nDatum och tid i Sverige: {datetime.now(ZoneInfo('Europe/Stockholm')):%Y-%m-%d %H:%M}."
+             f"\n\n{chatt_installningar.granssnitt_karta(user, sida)}")
     plats = sida_text(sida)
     if plats:
         text += f"\n\n## Sidan som personen tittar på nu\n{plats}"
@@ -379,6 +385,9 @@ async def svara(conn, user, fraga, historik, sida=None):
                 res = las_person(conn, user, args.get("id"))
             elif namn == "matcha_namn":
                 res = matcha_namn(conn, args.get("text"))
+            elif namn == "las_installningar":
+                from . import chatt_installningar
+                res = chatt_installningar.las_installningar(conn, user)
             elif namn in BEKRAFTA:
                 res, fr = bekrafta(conn, user, sida, namn, args)
                 if fr:

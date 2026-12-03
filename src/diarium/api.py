@@ -5543,8 +5543,11 @@ def _chatt_html(svar_text, effekt):
     from .ui import render_markdown
     html = render_markdown(svar_text, bara_interna_lankar=True)
     for b in effekt["bekrafta"]:
-        falt = "".join(f'<input type="hidden" name="{escape(k)}" value="{escape(str(v))}">'
-                       for k, v in b["falt"].items())
+        falt = "".join(
+            f'<input type="hidden" name="{escape(k)}" value="{escape(str(item))}">'
+            for k, v in b["falt"].items()
+            for item in (v if isinstance(v, list) else [v])
+        )
         html += (f'<form class="chatt-bekrafta" method="post" action="{escape(b["action"])}">{falt}'
                  '<input type="hidden" name="via" value="chatten">'
                  f'<p>{escape(b["fraga"])}</p><button type="submit">Ja</button> '
