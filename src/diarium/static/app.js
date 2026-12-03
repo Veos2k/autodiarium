@@ -967,9 +967,172 @@ document.body.addEventListener('htmx:afterRequest', e => {
             } catch (_) {}
         }, 2000);
     };
+    // Säker live-rendering av strömmad markdown som rena DOM-noder (createElement/textContent, aldrig innerHTML).
+    // Samma struktur och AI-markering som det färdiga svaret så att texten aldrig flimrar eller hoppar vid klar
+    // (beslut av användaren 2026-12-03, docs/plan/2026-11-14_chatt_strom.md).
+    const byggInline = (rot, text, strommar) => {
+        let s = text;
+        if (strommar) {
+            // Dölj ofullständig avslutande länk eller markör medan nästa token är på väg.
+            s = s.replace(/\[([^\]]+)\]\([^)\s]*$/, '$1');
+            s = s.replace(/(?:^|\s)(?:\*\*|\*|`)$/, m => m.replace(/[\*`]+$/, ''));
+        }
+        const re = /`([^`\n]+)`|\[([^\]]+)\]\(([^)\s]+)\)|\*\*([^*\n]+)\*\*|\*([^*\n]+)\*/g;
+        let sist = 0, m;
+        while ((m = re.exec(s)) !== null) {
+            if (m.index > sist) rot.append(document.createTextNode(s.slice(sist, m.index)));
+            if (m[1] !== undefined) {
+                const c = document.createElement('code'); c.textContent = m[1]; rot.append(c);
+            } else if (m[2] !== undefined) {
+                const url = m[3];
+                if (url.startsWith('/') && !url.startsWith('//')) {
+                    const a = document.createElement('a'); a.href = url; a.textContent = m[2]; rot.append(a);
+                } else {
+                    rot.append(document.createTextNode(m[2]));
+                }
+            } else if (m[4] !== undefined) {
+                const st = document.createElement('strong');
+                byggInline(st, m[4], false);
+                rot.append(st);
+            } else if (m[5] !== undefined) {
+                const em = document.createElement('em');
+                byggInline(em, m[5], false);
+                rot.append(em);
+            }
+            sist = re.lastIndex;
+        }
+        const rest = s.slice(sist);
+        if (!rest) return;
+        if (strommar) {
+            // Öppnad men ännu inte avslutad **fet**, *kursiv* eller `kod` längst bak i strömmen.
+            let mm;
+            if ((mm = rest.match(/^([\s\S]*?)\*\*([^*\n]+)$/))) {
+                if (mm[1]) rot.append(document.createTextNode(mm[1]));
+                const st = document.createElement('strong'); st.textContent = mm[2]; rot.append(st);
+                return;
+            }
+            if ((mm = rest.match(/^([\s\S]*?)`([^`\n]+)$/))) {
+                if (mm[1]) rot.append(document.createTextNode(mm[1]));
+                const c = document.createElement('code'); c.textContent = mm[2]; rot.append(c);
+                return;
+            }
+            if ((mm = rest.match(/^([\s\S]*?)(^|[\s(])\*([^*\s][^*\n]*)$/))) {
+                if (mm[1] + mm[2]) rot.append(document.createTextNode(mm[1] + mm[2]));
+                const em = document.createElement('em'); em.textContent = mm[3]; rot.append(em);
+                return;
+            }
+        }
+        rot.append(document.createTextNode(rest));
+    };
+    const renderaChattMarkdown = (raw, strommar = true) => {
+        const frag = document.createDocumentFragment();
+        const rader = String(raw || '').replace(/\r\n?/g, '\n').split('\n');
+        let i = 0;
+        const arBlockStart = r => /^(?:```|#{1,4}\s+|>\s?|[-*•]\s+|\d+\.\s+|\s*(?:---+|\*\*\*+|___+)\s*$)/.test(r);
+        while (i < rader.length) {
+            const rad = rader[i];
+            if (!rad.trim()) { i++; continue; }
+            // Horisontell linje (---, ***, ___)
+            if (/^\s*(?:---+|\*\*\*+|___+)\s*$/.test(rad)) {
+                frag.append(document.createElement('hr')); i++; continue;
+            }
+            // Kodblock ```
+            if (rad.trimStart().startsWith('```')) {
+                i++;
+                const kod = [];
+                while (i < rader.length && !rader[i].trimStart().startsWith('```')) { kod.push(rader[i]); i++; }
+                if (i < rader.length) i++;
+                const pre = document.createElement('pre'), code = document.createElement('code');
+                code.textContent = kod.join('\n');
+                pre.append(code); frag.append(pre);
+                continue;
+            }
+            // Rubrik
+            const rub = rad.match(/^(#{1,4})\s+(.+)$/);
+            if (rub) {
+                const h = document.createElement('h' + Math.min(4, Math.max(2, rub[1].length)));
+                byggInline(h, rub[2], strommar && i === rader.length - 1);
+                frag.append(h); i++; continue;
+            }
+            // Citatblock
+            if (/^>\s?/.test(rad)) {
+                const bq = document.createElement('blockquote'), p = document.createElement('p');
+                let forsta = true;
+                while (i < rader.length && /^>\s?/.test(rader[i])) {
+                    if (!forsta) p.append(document.createElement('br'));
+                    byggInline(p, rader[i].replace(/^>\s?/, ''), strommar && i === rader.length - 1);
+                    forsta = false; i++;
+                }
+                bq.append(p); frag.append(bq); continue;
+            }
+            // Punktlista
+            if (/^[-*•]\s+/.test(rad)) {
+                const ul = document.createElement('ul');
+                while (i < rader.length && /^[-*•]\s+/.test(rader[i])) {
+                    const li = document.createElement('li');
+                    byggInline(li, rader[i].replace(/^[-*•]\s+/, ''), strommar && i === rader.length - 1);
+                    ul.append(li); i++;
+                }
+                frag.append(ul); continue;
+            }
+            // Numrerad lista
+            if (/^\d+\.\s+/.test(rad)) {
+                const ol = document.createElement('ol');
+                while (i < rader.length && /^\d+\.\s+/.test(rader[i])) {
+                    const li = document.createElement('li');
+                    byggInline(li, rader[i].replace(/^\d+\.\s+/, ''), strommar && i === rader.length - 1);
+                    ol.append(li); i++;
+                }
+                frag.append(ol); continue;
+            }
+            // Dölj ensam påbörjad listmarkör längst bak medan den strömmas ("-" eller "*").
+            if (strommar && i === rader.length - 1 && /^[-*•#]{1,4}\s*$/.test(rad.trim())) { i++; continue; }
+            // Stycke (med <br> vid enkla radbrytningar, som serverns nl2br)
+            const p = document.createElement('p');
+            let forsta = true;
+            while (i < rader.length && rader[i].trim() && !arBlockStart(rader[i])) {
+                if (strommar && i === rader.length - 1 && /^[-*•#]{1,4}\s*$/.test(rader[i].trim())) { i++; break; }
+                if (!forsta) p.append(document.createElement('br'));
+                byggInline(p, rader[i], strommar && i === rader.length - 1);
+                forsta = false; i++;
+            }
+            if (p.childNodes.length) frag.append(p);
+        }
+        return frag;
+    };
+    const skapaLiveNod = () => {
+        const el = document.createElement('div');
+        el.className = 'chatt-svar chatt-strom';
+        el.setAttribute('aria-busy', 'true');
+        const inre = document.createElement('div');
+        inre.className = 'chatt-svar-inre';
+        const mark = document.createElement('p');
+        mark.className = 'ai-markering';
+        mark.textContent = 'AI-svar – kontrollera källan';
+        const textBox = document.createElement('div');
+        textBox.className = 'chatt-strom-text';
+        inre.append(mark, textBox);
+        el.append(inre);
+        return el;
+    };
+    const uppdateraLive = (text, strommar = true) => {
+        if (!text || !text.trim()) {
+            liveEl?.remove(); liveEl = null;
+            if (tanker) tanker.hidden = false;
+            return;
+        }
+        if (!liveEl) {
+            liveEl = skapaLiveNod();
+            if (tanker && tanker.parentNode === logg) logg.insertBefore(liveEl, tanker);
+            else logg.append(liveEl);
+        }
+        if (tanker) tanker.hidden = true;
+        const box = liveEl.querySelector('.chatt-strom-text');
+        if (box) box.replaceChildren(renderaChattMarkdown(text, strommar));
+    };
     const visaTanker = (initialSteg = '', initialText = '') => {
         clearTimeout(tid);
-        tanker?.remove(); liveEl?.remove();
+        tanker?.remove(); liveEl?.remove(); liveEl = null;
         tanker = document.createElement('div');
         tanker.className = 'chatt-tanker'; tanker.setAttribute('role', 'status');
         const visir = document.createElement('span');
@@ -980,15 +1143,8 @@ document.body.addEventListener('htmx:afterRequest', e => {
         text.textContent = initialSteg || 'Tänker';
         stegText = text;
         tanker.append(visir, text);
-        if (initialText) {
-            liveEl = document.createElement('div');
-            liveEl.className = 'chatt-svar chatt-strom'; liveEl.setAttribute('aria-busy', 'true');
-            liveEl.textContent = initialText;
-            logg.append(liveEl);
-        } else {
-            liveEl = null;
-        }
         logg.append(tanker);
+        if (initialText && initialText.trim()) uppdateraLive(initialText, true);
         logg.scrollTop = logg.scrollHeight;
         // Efter 10 s: en kort förklaring. Den försvinner med visiret när svaret kommer.
         tid = setTimeout(() => {
@@ -1014,14 +1170,30 @@ document.body.addEventListener('htmx:afterRequest', e => {
         const svarText = tmp.textContent.trim();
         const hist = las();
         const redan = hist.some(t => t.roll === 'assistant' && t.forId === stegId);
+        let nyPost = null;
         if (!redan) {
             for (const t of hist) if (t.pendingId === stegId) delete t.pendingId;
-            hist.push({roll: 'assistant', text: svarText, html, forId: stegId});
+            nyPost = {roll: 'assistant', text: svarText, html, forId: stegId};
+            hist.push(nyPost);
             skriv(hist);
+        }
+        const ner = logg.scrollHeight - logg.scrollTop - logg.clientHeight < 80;
+        // Byt ut den pågående live-bubblan på plats så svaret aldrig försvinner eller hoppar när det blir klart.
+        let byttPaPlats = false;
+        if (nyPost && liveEl && liveEl.parentNode === logg) {
+            const nod = liveEl;
+            liveEl = null;
+            nod.className = 'chatt-svar';
+            nod.removeAttribute('aria-busy');
+            nod.innerHTML = html;
+            nod.dataset.nyckel = postNyckel(nyPost);
+            nod.dataset.i = hist.length - 1;
+            byttPaPlats = true;
         }
         if (lasPagar()?.id === stegId) skrivPagar(null);
         klar();
         visa();
+        if (byttPaPlats && ner) logg.scrollTop = logg.scrollHeight;
         if (!gaVidare) return;
         // Chatten visar träffarna i sidans lista, inte i chatten. Chatten öppnas igen på den nya sidan.
         const dit = tmp.querySelector('[data-visa]')?.dataset.visa;
@@ -1087,16 +1259,13 @@ document.body.addEventListener('htmx:afterRequest', e => {
                 } else if (d.status === 'pagar') {
                     if (d.steg && stegText) { stegText.className = 'tanker-text'; stegText.textContent = d.steg; }
                     if (d.text) {
-                        if (!liveEl) {
-                            liveEl = document.createElement('div');
-                            liveEl.className = 'chatt-svar chatt-strom'; liveEl.setAttribute('aria-busy', 'true');
-                            if (tanker && tanker.parentNode === logg) logg.insertBefore(liveEl, tanker);
-                            else logg.append(liveEl);
-                        }
-                        liveEl.textContent = d.text;
-                        logg.scrollTop = logg.scrollHeight;
+                        const ner = logg.scrollHeight - logg.scrollTop - logg.clientHeight < 80;
+                        uppdateraLive(d.text, true);
+                        if (ner) logg.scrollTop = logg.scrollHeight;
+                    } else if (liveEl) {
+                        uppdateraLive('', true);
                     }
-                    skrivPagar({...cur, steg: d.steg || cur.steg || '', text: d.text || cur.text || ''});
+                    skrivPagar({...cur, steg: d.steg || cur.steg || '', text: d.text || ''});
                 }
             } catch (_) {}
         };
@@ -1135,34 +1304,43 @@ document.body.addEventListener('htmx:afterRequest', e => {
         synkPrick();
     }
     // Strömmen från /api/chat: steg, text, nollstall, klar och fel (plan docs/plan/2026-11-14_chatt_strom.md).
-    // Texten visas som vanlig text medan den kommer (textContent: inget tolkas som HTML). När svaret är klart byts den
-    // mot serverns färdiga, säkra HTML.
+    // Texten renderas löpande via säkra DOM-noder på requestAnimationFrame (noll flimmer, ingen rå markdown).
+    // När svaret är klart byter serverns färdiga, säkra HTML ut samma bubbla på plats.
     const lasStrom = async (r, stegId) => {
+        clearInterval(stegTimer); stegTimer = null;  // SSE ger steg direkt: ingen extra poll behövs
         const lasare = r.body.getReader(), avkod = new TextDecoder();
-        let buf = '', svar = null, sparatText = '';
-        const nara = () => logg.scrollHeight - logg.scrollTop - logg.clientHeight < 60;
+        let buf = '', svar = null, sparatText = '', rafId = 0, sistSkriv = 0;
+        const nara = () => logg.scrollHeight - logg.scrollTop - logg.clientHeight < 80;
+        const rita = () => {
+            rafId = 0;
+            if (!sparatText.trim()) return;
+            const ner = nara();
+            uppdateraLive(sparatText, true);
+            if (ner) logg.scrollTop = logg.scrollHeight;
+        };
         const hantera = (typ, data) => {
             if (typ === 'steg' && stegText && data) {
                 stegText.className = 'tanker-text'; stegText.textContent = data;
                 const p = lasPagar(); if (p && p.id === stegId) skrivPagar({...p, steg: data});
             } else if (typ === 'text' && data) {
-                const ner = nara();
-                if (!liveEl) {
-                    liveEl = document.createElement('div');
-                    liveEl.className = 'chatt-svar chatt-strom'; liveEl.setAttribute('aria-busy', 'true');
-                    if (tanker && tanker.parentNode === logg) logg.insertBefore(liveEl, tanker);
-                    else logg.append(liveEl);
-                }
-                liveEl.textContent += data;
                 sparatText += data;
-                const p = lasPagar(); if (p && p.id === stegId) skrivPagar({...p, text: sparatText});
-                if (ner) logg.scrollTop = logg.scrollHeight;
+                if (!rafId) rafId = requestAnimationFrame(rita);
+                const nu = Date.now();
+                if (nu - sistSkriv > 400) {
+                    sistSkriv = nu;
+                    const p = lasPagar(); if (p && p.id === stegId) skrivPagar({...p, text: sparatText});
+                }
             } else if (typ === 'nollstall') {
-                if (liveEl) liveEl.textContent = '';
+                if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+                liveEl?.remove(); liveEl = null;
+                if (tanker) tanker.hidden = false;
                 sparatText = '';
+                sistSkriv = Date.now();
                 const p = lasPagar(); if (p && p.id === stegId) skrivPagar({...p, text: ''});
-            } else if (typ === 'klar') svar = data.html;
-            else if (typ === 'fel') throw new Error(data.detail || 'Något gick fel.');
+            } else if (typ === 'klar') {
+                if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+                svar = data.html;
+            } else if (typ === 'fel') throw new Error(data.detail || 'Något gick fel.');
         };
         try {
             for (;;) {
@@ -1180,10 +1358,17 @@ document.body.addEventListener('htmx:afterRequest', e => {
                 }
                 if (done) break;
             }
-        } finally {
+        } catch (err) {
+            if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
             liveEl?.remove(); liveEl = null;
+            throw err;
+        } finally {
+            if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
         }
-        if (svar === null) throw new Error('Svaret kom inte fram. Försök igen.');
+        if (svar === null) {
+            liveEl?.remove(); liveEl = null;
+            throw new Error('Svaret kom inte fram. Försök igen.');
+        }
         return svar;
     };
     if (form) form.addEventListener('submit', async e => {

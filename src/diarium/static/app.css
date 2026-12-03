@@ -436,6 +436,7 @@ details.sok-fler form { margin-top: .75rem; }
 /* Chatten tänker och AI-status arbetar: ett mjukt, GPU-animerat ljusband som glider sömlöst fram och tillbaka
    (en enda 2,4 s-cykel utan steps() eller layout-hopp, 2026-12-03). */
 .chatt-tanker { display: grid; gap: .5rem; padding: .4rem 0; }
+.chatt-tanker[hidden] { display: none; }
 .chatt-tanker .visir, .chatt-status-visir {
     position: relative; display: block; width: 100%; height: .44rem; border-radius: 999px; overflow: hidden;
     background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 14%, var(--surface)), color-mix(in srgb, var(--accent) 10%, var(--surface)));
@@ -1676,7 +1677,7 @@ section.steg-2 > .rubrik-hjalp { margin-top: 0; }
 .bladdra-sok input[type=search] { flex: 1 1 auto; padding: .85rem 1rem .85rem 2.6rem; font-size: 1.05rem; border-radius: 999px !important;
   border: 1px solid var(--border-strong); box-shadow: 0 2px 8px rgba(0,0,0,.04); }
 .bladdra-sok input[type=search]:focus { border-color: var(--primary); box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 15%, transparent); outline: none; }
-.bladdra-sok button { border-radius: 999px !important; padding: .8rem 1.4rem; }
+.bladdra-sok button { padding: .8rem 1.4rem; }
 .bladdra-fakta { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.25rem; margin: 0; color: var(--muted); font-size: .95rem; }
 .bladdra-fakta strong { color: var(--text); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 .bladdra-fakta .knapp { margin-left: auto; }
@@ -3817,9 +3818,9 @@ details.kort > summary:has(> .del-ikon) > .fas { margin: 0 0 .1rem; }
 .sokform.sok-panel { background: linear-gradient(color-mix(in srgb, var(--text) 3%, var(--surface)), var(--surface) 7rem);
   border: 1px solid var(--border); border-radius: var(--radie); box-shadow: var(--skugga); padding: 1.25rem 1.5rem 1rem; margin: 0 0 1.75rem; }
 .sok-panel .etikett-rad label { font-family: var(--font-rubrik); font-size: 1.15rem; }
-.sok-panel .knapprad { flex-wrap: nowrap; }
-.sok-panel .knapprad input[type=search] { flex: 1 1 auto; width: 100%; max-width: none; min-width: 0; padding: .85rem 1rem .85rem 2.6rem; font-size: 1.05rem; border-radius: 999px; }
-.sok-panel .knapprad button[type=submit] { border-radius: 999px; padding: .75rem 1.6rem; }
+.sok-panel > .form-row > .knapprad { flex-wrap: nowrap; }
+.sok-panel > .form-row > .knapprad input[type=search] { flex: 1 1 auto; width: 100%; max-width: none; min-width: 0; padding: .85rem 1rem .85rem 2.6rem; font-size: 1.05rem; border-radius: 999px; }
+.sok-panel > .form-row > .knapprad button[type=submit] { padding: .75rem 1.6rem; }
 .sok-panel .flikar a { display: inline-flex; align-items: center; gap: .4rem; }
 .sok-panel .flikar .ikon-svg, .sok-panel .chip .ikon-svg { width: 1rem; height: 1rem; flex: none; }
 .sok-panel .chip { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .8rem; }
@@ -3841,12 +3842,27 @@ table.traffar > tbody > tr:not(.fler-rad):hover { background: color-mix(in srgb,
 .arende-chip:hover { background: color-mix(in srgb, var(--fas-samla) 18%, var(--surface)); }
 @media (max-width: 640px) {
   .sokform.sok-panel { padding: 1rem; }
-  .sok-panel .knapprad button[type=submit] { padding: .75rem 1rem; }
+  .sok-panel > .form-row > .knapprad button[type=submit] { padding: .75rem 1rem; }
   table.traffar td.datumcell .tid { display: inline; }
 }
 
-/* Chatten: svaret medan det strömmas (vanlig text, radbrytningarna som de kommer; plan 2026-11-14_chatt_strom). */
-.chatt-svar.chatt-strom { white-space: pre-wrap; }
+/* Chatten: svaret medan det strömmas – renderas live som samma säkra DOM-struktur som det färdiga svaret,
+   med en diskret skrivmarkör på slutet och utan rå markdown eller layout-hopp (användaren 2026-12-03). */
+.chatt-svar.chatt-strom .chatt-strom-text > :first-child { margin-top: 0; }
+.chatt-svar.chatt-strom .chatt-strom-text > :last-child { margin-bottom: 0; }
+.chatt-svar.chatt-strom .chatt-strom-text > :is(p, h2, h3, h4):last-child::after,
+.chatt-svar.chatt-strom .chatt-strom-text > :is(ul, ol):last-child > li:last-child::after,
+.chatt-svar.chatt-strom .chatt-strom-text > blockquote:last-child > p:last-child::after {
+  content: ""; display: inline-block; width: .42em; height: .95em; margin-left: .18em; vertical-align: -.12em;
+  border-radius: 2px; background: color-mix(in srgb, currentColor 55%, transparent);
+  animation: chatt-skrivmarkor 1.05s ease-in-out infinite;
+}
+@keyframes chatt-skrivmarkor { 0%, 100% { opacity: .85; } 50% { opacity: .18; } }
+@media (prefers-reduced-motion: reduce) {
+  .chatt-svar.chatt-strom .chatt-strom-text > :is(p, h2, h3, h4):last-child::after,
+  .chatt-svar.chatt-strom .chatt-strom-text > :is(ul, ol):last-child > li:last-child::after,
+  .chatt-svar.chatt-strom .chatt-strom-text > blockquote:last-child > p:last-child::after { animation: none; opacity: .55; }
+}
 
 /* Klagomålets texter: yttrandet, återrapporten och styrelsens bedömning (K1, K2, genomgången 2026-11-15) */
 .klagomal-yttrande-form textarea, .klagomal-atgard-form textarea, #klagomal-atgard-bedomd textarea { width: 100%; }

@@ -8,11 +8,11 @@ answer to the user". Utredningen: /tmp/natt/v3/stream_design.md (läsgranskning 
 |---|---|
 | C1 | Bara svarstexten strömmas. Modellens tankar (reasoning_content) läses aldrig. Står tankarna i texten (`<think>…</think>`), tar `chatt.TankeFilter` bort dem, också när en tagg delas mellan två bitar. |
 | C2 | När modellen tänker och servern inte skiljer ut tankarna, visas texten först när det är säkert att den är svaret (tankarna kom för sig, eller en tagg visade var tanken slutar). Annars kommer svaret i slutet, som förut. |
-| C3 | Medan texten kommer visas den som vanlig text (textContent). Det färdiga svaret är serverns säkra HTML (render_markdown), som byter ut texten. |
+| C3 | Medan texten kommer renderas den säkert som DOM-noder (`createElement`/`textContent`, aldrig rå `innerHTML`) med samma utseende och `AI-svar – kontrollera källan`-rubrik som det färdiga svaret (beslut av användaren 2026-12-03). Det färdiga svaret från servern (`render_markdown` + ev. Ja/Nej-formulär) tar sedan över samma DOM-nod på plats utan flimmer eller hopp. |
 | C4 | Samma väg, samma roller och samma CSRF som förut (`POST /api/chat`). Strömmen bara med `Accept: text/event-stream`; annars HTML som förut (utan JavaScript, och med `DIARIUM_CHATT_STROM=0`). |
 | C5 | Loggen som förut: bara hur frågan gick, aldrig frågan eller svaret. |
 | C6 | Stänger personen sidan, avbryts frågan och anropet till modellen (modellen tar en fråga i taget). En kommentar var 15:e sekund håller förbindelsen öppen genom en proxy. `X-Accel-Buffering: no` för nginx. |
-| C7 | Verktygsrundor: steget ("Har sökt i diariet …") kommer som händelsen steg. Text som kom före ett verktygsanrop tas bort (nollstall). |
+| C7 | Verktygsrundor: steget ("Har sökt i diariet …") kommer som händelsen steg. Inledande blanksteg och korta mellansvar före ett verktygsanrop hålls kvar på servern tills det är tydligt att inget verktyg följer (beslut av användaren 2026-12-03), så text inte dyker upp och försvinner mellan verktygsrundor; om `nollstall` ändå skickas tas den pågående bubblan bort helt. |
 
 ## Händelser
 `steg` (text), `text` (en bit av svaret), `nollstall`, `klar` ({html}), `fel` ({status, detail}: 503, 504 eller 500).
@@ -25,3 +25,4 @@ _chatt_logg), `static/app.js` (lasStrom), `static/app.css`. Test: `tests/test_ch
 - 2026-11-14 natt: byggt. tests/test_chatt_strom.py (8) gröna; prövat i chromium och firefox mot en falsk modellserver som strömmar (texten växer bit för bit, ingen tanke syns, det färdiga svaret har fet stil och länkar).
 - 2026-11-15 natt: committat 750da26 (full172: 1853 passed), driftsatt på demon. Prövat live över HTTPS: händelserna steg kommer medan modellen söker, texten kommer i 212 bitar, inga tankar i texten, klar har den rensade HTML:en. Kvar: ett test för att uppgiften stoppas när webbläsaren stänger anslutningen.
 - 2026-11-21: testet tillagt (`tests/test_chatt_strom.py::test_stangd_anslutning_avbryter_modellen`): stängd SSE-ström avbryter bakgrundsuppgiften och modellserveranropet.
+- 2026-12-03: beslut av användaren – håll tillbaka korta mellansvar/blanksteg före verktygsanrop i `_anropa_llm_strom` (slipp flimmer/nollställning mellan verktygsrundor), rendera strömmad markdown live som säkra DOM-noder (`renderaChattMarkdown`) och byt ut på plats vid `klar` utan hopp. Verifierat i headless Firefox mot live Strata + 2 340 tester gröna.

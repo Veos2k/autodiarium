@@ -339,9 +339,21 @@ def kontaktperson(conn):
 STEG_ID = contextvars.ContextVar("chatt_steg_id", default=None)  # (id, användarens id) för frågan som körs nu
 _STEG = {}  # id -> (användarens id, text, tid)
 VERKTYG_TEXT = {
-    "sok": "sökt i diariet", "vantar_pa_mig": "sökt i diariet", "wiki_sok": "läst i lagtexterna",
-    "hjalp_sok": "läst i hjälpen", "las_sida": "läst i hjälpen", "mall_sok": "letat bland mallarna",
-    "sakerhetskopia_status": "tittat på säkerhetskopian", "las_installningar": "läst dina inställningar",
+    "sok": "sökt i diariet", "vantar_pa_mig": "kollat vad som väntar", "wiki_sok": "läst i lagtexterna",
+    "hjalp_sok": "läst i hjälpen", "las_sida": "läst sidan", "mall_sok": "letat bland mallarna",
+    "visa_sida": "öppnat sidan", "sakerhetskopia_status": "tittat på säkerhetskopian",
+    "sakerhetskopia_starta": "förberett säkerhetskopia", "sakerhetskopia_installning": "förberett ändring av säkerhetskopia",
+    "las_installningar": "läst dina inställningar", "andra_installning": "förberett ändringen",
+    "hantera_tagg": "förberett taggändringen", "andra_handling": "förberett ändringen",
+    "skapa_arende": "förberett nytt ärende", "koppla_till_arende": "förberett ärendekoppling",
+    "registrera_begaran": "förberett ny begäran", "godkann_handling": "förberett godkännande",
+    "expediera_begaran": "förberett expediering", "hantera_rattelse": "förberett rättelse",
+    "sekretess_foresla": "startat sekretessförslag",
+    "elevarenden_sok": "sökt bland elevärenden", "las_elevarende": "läst elevärendet",
+    "personer_sok": "sökt i skolregistret", "las_person": "läst personkortet",
+    "matcha_namn": "matchat namn i skolregistret", "ta_arende": "förberett att ta ärendet",
+    "lagg_till_deltagare": "förberett ny deltagare", "lagg_till_uppgift": "förberett ny uppgift",
+    "skriv_anteckning": "förberett anteckning", "fyll_i_uppgift": "förberett AI-utkast",
 }
 
 
@@ -595,24 +607,66 @@ async def _sse_rader(r):
             continue
 
 
+# När verktyg är tillgängliga kan modellen skriva blanksteg eller en kort mellankommentar precis före ett
+# verktygsanrop. Håll den allra första texten en kort stund (eller tills tillräckligt mycket text kommit utan
+# verktygsanrop) så att text aldrig flimrar upp och försvinner mellan verktygsrundor (användaren 2026-12-03).
+STROM_VERKTYG_FORDROJNING = 0.85
+STROM_VERKTYG_TECKEN = 280
+
+
 async def _anropa_llm_strom(body, skicka):
     """Som anropa_llm, men modellens svar kommer i bitar. Bara svarstexten (content) går till skicka(); tankarna
     (reasoning_content) läses aldrig. Verktygsanropen samlas ihop som i ett vanligt svar.
     När modellen tänker visas texten först när det är säkert att den är svaret: servern har skickat tankarna för sig
     (reasoning_content), eller en tagg <think>/</think> har visat var tanken slutar. Annars kommer svaret i slutet,
-    som förut. Så syns aldrig en tanke, inte heller med en server som lägger tankarna i texten."""
+    som förut. När verktyg finns hålls dessutom inledande kort text en kort stund tills det är tydligt att inget
+    verktygsanrop följer, så mellansvar inte dyker upp och nollställs."""
     import asyncio
     filt, tools, text_skickad = TankeFilter(), {}, False
+    har_verktyg = bool(body.get("tools"))
     saker = not ((body.get("chat_template_kwargs") or {}).get("enable_thinking"))
-    vantar = []
+    verktyg_fri = not har_verktyg
+    vantar, vantar_tecken, forsta_text_tid = [], 0, None
+
+    def spola_vantar():
+        nonlocal text_skickad, vantar_tecken
+        if not vantar:
+            return
+        if not text_skickad and not any(t == "text" and b.strip() for t, b in vantar):
+            return
+        for typ, bit in vantar:
+            skicka(typ, bit)
+            text_skickad = typ == "text" or (text_skickad and typ != "nollstall")
+        vantar.clear()
+        vantar_tecken = 0
 
     def ut(typ, bit):
-        nonlocal text_skickad
-        if not saker:
+        nonlocal text_skickad, verktyg_fri, vantar_tecken, forsta_text_tid
+        if typ == "nollstall":
+            vantar.clear()
+            vantar_tecken = 0
+            forsta_text_tid = None
+            if text_skickad:
+                skicka("nollstall", "")
+                text_skickad = False
+            return
+        if not text_skickad and vantar_tecken == 0 and not bit.strip():
             vantar.append((typ, bit))
             return
+        if not saker or not verktyg_fri:
+            vantar.append((typ, bit))
+            vantar_tecken += len(bit)
+            if saker and forsta_text_tid is None and bit.strip():
+                forsta_text_tid = time.monotonic()
+            if saker and not verktyg_fri and vantar_tecken >= STROM_VERKTYG_TECKEN:
+                verktyg_fri = True
+                spola_vantar()
+            return
+        if vantar:
+            spola_vantar()
         skicka(typ, bit)
-        text_skickad = typ == "text" or (text_skickad and typ != "nollstall")
+        text_skickad = True
+
     try:
         async with asyncio.timeout(chatt_timeout()):
             async with httpx.AsyncClient(timeout=httpx.Timeout(chatt_timeout(), connect=10),
@@ -620,42 +674,73 @@ async def _anropa_llm_strom(body, skicka):
                 async with client.stream("POST", f"{get_llm_url()}/v1/chat/completions", headers=llm_huvud(),
                                          json={**body, "stream": True}) as r:
                     r.raise_for_status()
-                    async for d in _sse_rader(r):
-                        if d.get("error"):
-                            raise httpx.RemoteProtocolError(str((d["error"] or {}).get("message") or "fel i modellen"))
-                        for val in d.get("choices") or []:
-                            delta = val.get("delta") or {}
-                            if delta.get("reasoning_content") and not saker:
-                                saker = True  # tankarna kommer för sig: texten är svaret
-                                for e in vantar:
-                                    ut(*e)
-                                vantar.clear()
-                            for tc in delta.get("tool_calls") or []:
-                                if not tools and text_skickad:
-                                    skicka("nollstall", "")  # texten var inget svar: modellen hämtar uppgifter
-                                    text_skickad = False
-                                vantar.clear()
-                                t = tools.setdefault(tc.get("index", 0), {"id": "", "type": "function",
-                                                                          "function": {"name": "", "arguments": ""}})
-                                t["id"] = tc.get("id") or t["id"]
-                                f = tc.get("function") or {}
-                                t["function"]["name"] += f.get("name") or ""
-                                t["function"]["arguments"] += f.get("arguments") or ""
-                            if delta.get("content"):
-                                for typ, bit in filt.mata(delta["content"]):
-                                    if filt.sett_tagg and not saker:
-                                        saker = True  # taggen visar var tanken slutar: det som hölls var en tanke
-                                        vantar.clear()
-                                        if typ == "nollstall":
-                                            continue
-                                    if not tools:
-                                        ut(typ, bit)
+                    rader = _sse_rader(r)
+                    nasta = asyncio.create_task(anext(rader))
+                    try:
+                        while True:
+                            if saker and not verktyg_fri and forsta_text_tid is not None and not tools:
+                                kvar = max(0.0, STROM_VERKTYG_FORDROJNING - (time.monotonic() - forsta_text_tid))
+                                done, _ = await asyncio.wait({nasta}, timeout=kvar)
+                                if not done:
+                                    verktyg_fri = True
+                                    spola_vantar()
+                                    continue
+                            try:
+                                d = await nasta
+                            except StopAsyncIteration:
+                                break
+                            nasta = asyncio.create_task(anext(rader))
+                            if d.get("error"):
+                                raise httpx.RemoteProtocolError(str((d["error"] or {}).get("message") or "fel i modellen"))
+                            for val in d.get("choices") or []:
+                                delta = val.get("delta") or {}
+                                if delta.get("reasoning_content") and not saker:
+                                    saker = True  # tankarna kommer för sig: texten är svaret
+                                    if vantar and any(t == "text" and b.strip() for t, b in vantar):
+                                        if not har_verktyg or vantar_tecken >= STROM_VERKTYG_TECKEN:
+                                            verktyg_fri = True
+                                            spola_vantar()
+                                        elif forsta_text_tid is None:
+                                            forsta_text_tid = time.monotonic()
+                                for tc in delta.get("tool_calls") or []:
+                                    if not tools and text_skickad:
+                                        skicka("nollstall", "")  # texten var inget svar: modellen hämtar uppgifter
+                                        text_skickad = False
+                                    vantar.clear()
+                                    vantar_tecken = 0
+                                    forsta_text_tid = None
+                                    t = tools.setdefault(tc.get("index", 0), {"id": "", "type": "function",
+                                                                              "function": {"name": "", "arguments": ""}})
+                                    t["id"] = tc.get("id") or t["id"]
+                                    f = tc.get("function") or {}
+                                    t["function"]["name"] += f.get("name") or ""
+                                    t["function"]["arguments"] += f.get("arguments") or ""
+                                if delta.get("content"):
+                                    for typ, bit in filt.mata(delta["content"]):
+                                        if filt.sett_tagg and not saker:
+                                            saker = True  # taggen visar var tanken slutar: det som hölls var en tanke
+                                            vantar.clear()
+                                            vantar_tecken = 0
+                                            forsta_text_tid = None
+                                            if typ == "nollstall":
+                                                continue
+                                        if not tools:
+                                            ut(typ, bit)
+                    finally:
+                        if not nasta.done():
+                            nasta.cancel()
+                            try:
+                                await nasta
+                            except (asyncio.CancelledError, StopAsyncIteration):
+                                pass
     except TimeoutError:
         raise httpx.ReadTimeout("AI-handläggaren tog för lång tid på sig.")
     saker = True
+    verktyg_fri = True
     if not tools:
-        for e in vantar + filt.slut():
-            ut(*e)
+        for e in filt.slut():
+            vantar.append(e)
+        spola_vantar()
     msg = {"role": "assistant", "content": filt.svar}
     if tools:
         msg["tool_calls"] = [tools[k] for k in sorted(tools)]

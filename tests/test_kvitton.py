@@ -7,7 +7,9 @@ from urllib.parse import unquote
 from test_ui_flows import env, logga_in, rader  # noqa: F401
 
 # Sekretesskontrollen sparar inget i handlingen: AI-stödets svar visas direkt i formuläret och är kvittot.
-UTAN_KVITTO = {"/api/handlingar/{id}/sekretess-kontroll", "/api/chat", "/api/installningar/tema", "/api/konto/tema", "/inlogg", "/inlogg/demo", "/hamta/{token}",
+# /api/konto/oppna-delar sparar bara tyst om chatten eller en hopfällbar del är öppen (beslut av användaren 2026-12-03).
+UTAN_KVITTO = {"/api/handlingar/{id}/sekretess-kontroll", "/api/chat", "/api/installningar/tema", "/api/konto/tema",
+               "/api/konto/oppna-delar", "/inlogg", "/inlogg/demo", "/hamta/{token}",
                "/api/formulera", "/api/begaran/{id}/overvaganden",
                "/oppet/begar", "/anmal"}  # öppna sidor: kvittot är sidan med ärendenumret (anmal_klar.html)  # förslaget läggs i fältet; inget sparas
 
@@ -92,4 +94,17 @@ def test_ingen_kvitto_nar_inget_andras(env):
         c.execute("UPDATE begaran SET sokning_intygad_at = '2026-10-01T10:00:00+02:00', sokning_platser = '[\"E-post\"]' WHERE id = ?", (bid,))
     r = client.post(f"/api/begaran/{bid}/till-provning", headers={"X-CSRF": client.cookies.get("csrf"), "HX-Request": "true"})
     assert r.status_code == 200, r.text
+    assert "X-Klart" not in r.headers and "klart=" not in r.headers.get("set-cookie", "")
+
+
+def test_oppna_delar_ger_inget_kvitto(env):
+    """Öppna/stänga chatten eller hopfällbara delar ska inte sätta någon klart-kaka eller popup (användaren 2026-12-03)."""
+    client, _ = env
+    logga_in(client, "ADMIN")
+    r = client.post(
+        "/api/konto/oppna-delar",
+        data={"nyckel": "chatt", "oppen": "1"},
+        headers={"X-CSRF": client.cookies.get("csrf")},
+    )
+    assert r.status_code == 204
     assert "X-Klart" not in r.headers and "klart=" not in r.headers.get("set-cookie", "")

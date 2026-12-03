@@ -369,3 +369,17 @@ def test_handlingssidan_och_eht_arendet_foljer_formspraket(env):
     assert not rs.select_one("details#andra")
     assert client.get(f"/eht/arenden/{eht_aid}", follow_redirects=False).status_code in (303, 403, 404)
 
+
+def test_knappar_har_enhetliga_horn_utan_pillerform():
+    """Beslut av användaren 2026-12-03: åtgärdsknappar (Sök, Använd filter, Rensa allt m.fl.) ska ha samma
+    enhetliga hörn (--radie-kontroll), inte 999px pillerform, och chattens tänkar-indikator ska döljas av [hidden]."""
+    assert ".bladdra-sok button { border-radius: 999px" not in CSS
+    assert ".sok-panel .knapprad button[type=submit]" not in CSS
+    assert ".sok-panel > .form-row > .knapprad button[type=submit]" in CSS
+    for rad in CSS.splitlines():
+        if "button" in rad and "999px" in rad:
+            # Bara små valchips (klassknapp) är pillerformade – aldrig vanliga formulärknappar.
+            assert "klassknapp" in rad, f"Oväntad pillerformad knappregel: {rad}"
+    assert ".chatt-tanker[hidden] { display: none; }" in CSS
+
+

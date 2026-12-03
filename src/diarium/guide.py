@@ -679,7 +679,6 @@ KLART_API = [
     ("POST", r"/api/installningar/fyra-ogon", "Klart. Inställningen för fyra ögon är sparad."),
     ("POST", r"/api/konto/nytt-losenord", "Klart. Du har ett nytt lösenord. Skriv upp det."),
     ("POST", r"/api/konto/rorelse", "Klart. Valet om rörelse är sparat."),
-    ("POST", r"/api/konto/oppna-delar", "Klart. Sidan kommer ihåg om delen är öppen."),
     ("POST", r"/api/installningar/ai-namn", "Klart. AI-assistentens namn är sparat."),
     ("POST", r"/api/installningar/varumarke", "Klart. Namn och logotyp är sparade."),
     ("POST", r"/api/konto/notiser", "Klart. Ditt val om e-post är sparat."),

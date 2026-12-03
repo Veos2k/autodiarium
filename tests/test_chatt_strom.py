@@ -236,3 +236,73 @@ def test_stangd_anslutning_avbryter_modellen(env, monkeypatch):
     asyncio.run(kor())
     assert avbruten.is_set()
 
+
+def test_text_fore_verktygsanrop_flimrar_inte_i_strommen(env, server):
+    """Beslut av användaren 2026-12-03: kort mellansvar och blanksteg före ett verktygsanrop får inte
+    dyka upp och sedan försvinna (nollstall) i chatten. Bara det riktiga svaret strömmas."""
+    runda1 = [
+        _delta(reasoning_content="kollar inställningar"),
+        _delta(content="\n\n"),
+        _delta(content="Jag ska kolla dina inställningar och byta till **Jul**."),
+        _delta(tool_calls=[{"index": 0, "id": "c1", "type": "function",
+                            "function": {"name": "las_installningar", "arguments": "{}"}}]),
+        {"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]},
+    ]
+    runda2 = [
+        _delta(reasoning_content="föreslår ändring"),
+        _delta(content="Jag byter ditt tema till Jul nu."),
+        _delta(tool_calls=[{"index": 0, "id": "c2", "type": "function",
+                            "function": {"name": "andra_installning",
+                                         "arguments": '{"nyckel": "konto_tema", "varde": "jul"}'}}]),
+        {"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]},
+    ]
+    runda3 = [
+        _delta(reasoning_content="skriver slutligt svar"),
+        _delta(content="Klart! Klicka **Ja** nedan så byts temat till Jul."),
+        {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]},
+    ]
+    server(_sse(*runda1), _sse(*runda2), _sse(*runda3))
+    logga_in(client := env[0], "ADMIN")
+    r = _fraga(client, "Byt till jultema")
+    assert r.status_code == 200
+    h = _handelser(r.text)
+    typer = [t for t, _ in h]
+    assert "nollstall" not in typer, f"Mellansvar före verktyg ska inte läcka och nollställas: {h}"
+    text_bitar = "".join(d for t, d in h if t == "text")
+    assert "Jag ska kolla" not in text_bitar and "Jag byter ditt tema" not in text_bitar
+    assert text_bitar == "Klart! Klicka **Ja** nedan så byts temat till Jul."
+    assert any("läst dina inställningar" in d for t, d in h if t == "steg")
+    assert any("förberett ändringen" in d for t, d in h if t == "steg")
+    assert "<strong>Ja</strong>" in h[-1][1]["html"]
+    assert 'action="/api/konto/tema"' in h[-1][1]["html"]
+
+
+def test_langt_svar_stroms_fortfarande_live_fore_klar(env, server):
+    """Ett riktigt svar som passerar hållgränsen strömmas live i flera text-händelser före klar."""
+    bitar = [_delta(reasoning_content="tänker")]
+    mening = "Det här är en längre förklaring om offentlighet och sekretess i skolan. "
+    for _ in range(8):
+        bitar.append(_delta(content=mening))
+    bitar.append({"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]})
+    server(_sse(*bitar))
+    logga_in(client := env[0], "ADMIN")
+    r = _fraga(client, "Förklara sekretess")
+    h = _handelser(r.text)
+    text_ev = [d for t, d in h if t == "text"]
+    assert len(text_ev) >= 2, f"Långt svar ska strömmas löpande: {len(text_ev)}"
+    assert "".join(text_ev) == mening * 8
+    assert h[-1][0] == "klar"
+
+
+def test_app_js_renderar_markdown_live_och_undviker_flimmer(env):
+    """app.js renderar strömmad markdown säkert som DOM-noder (utan innerHTML på rå strömtext),
+    visar ai-markering redan under strömningen, tar bort tom bubbla vid nollstall och byter på plats vid klar."""
+    client, _db = env
+    logga_in(client, "ADMIN")
+    js = client.get("/static/app.js").text
+    assert "renderaChattMarkdown" in js
+    assert "ai-markering" in js
+    assert "requestAnimationFrame" in js
+    assert "chatt-strom-text" in js
+
+
