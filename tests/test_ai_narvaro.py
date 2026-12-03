@@ -267,3 +267,91 @@ def test_ai_sok_skickar_x_ai_jobb_med_tyst_kvitto(env):
     jobb = json.loads(r.headers["X-Ai-Jobb"])
     assert jobb[0]["id"] == f"begaran:{bid}" and jobb[0].get("tyst_kvitto") is True
 
+
+def test_prova_om_handling_ger_aldrig_omladdningsloop(env):
+    """Regressionstest (hittat live på /handlingar/17 2026-12-03): när en redan prövad handling
+    (sekretess_ai_at satt) prövas om via /sekretess-forslag måste sidan och /api/ai/aktivitet
+    vara helt överens genom steg 1 -> steg 2 -> klar (aldrig 'pagar' på sidan och 'klar' i API:t),
+    och app.js måste ha spärr mot snabba upprepade auto-omladdningar."""
+    client, db = env
+    _satt_puls(db)
+    logga_in(client, "ADMIN")
+
+    # Hitta en ogranskad handling med extraherad text och simulera att den redan prövats en gång tidigare.
+    c = _db(db)
+    hid = c.execute(
+        "SELECT h.id FROM handling h JOIN fil f ON f.handling_id = h.id "
+        "WHERE h.granskad_av IS NULL AND h.gallrad_at IS NULL AND COALESCE(f.extraherad_text, '') != '' "
+        "ORDER BY h.id LIMIT 1"
+    ).fetchone()[0]
+    with c:
+        c.execute(
+            "UPDATE handling SET process_kod = '9.9', sekretess_ai_at = '2026-12-02T10:00:00+01:00', "
+            "sekretess_ai_begard_at = NULL WHERE id = ?",
+            (hid,),
+        )
+    c.close()
+
+    # Användaren klickar "Pröva om (klassa och pröva sekretess)" via HTTP (T1).
+    r = client.post(f"/api/handlingar/{hid}/sekretess-forslag", headers=_csrf(client))
+    assert r.status_code == 204, r.text
+
+    # Steg 1 (process_kod IS NULL, sekretess_ai_begard_at satt, gammal sekretess_ai_at kvar):
+    # Sidan får bara ha EN krok för handling:{hid} (steg 1, inte krockande steg 2), och API:t säger pagar steg 1.
+    s1 = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser")
+    krokar1 = [json.loads(el["data-ai-jobb"]) for el in s1.select("[data-ai-jobb]")]
+    flat1 = [j for sub in krokar1 for j in (sub if isinstance(sub, list) else [sub]) if j.get("id") == f"handling:{hid}"]
+    assert len(flat1) == 1 and flat1[0]["status"] == "pagar" and flat1[0].get("steg") == 1, flat1
+    api1 = client.get(f"/api/ai/aktivitet?bevaka=handling:{hid}").json()["jobb"][0]
+    assert api1["status"] == "pagar" and api1.get("steg") == 1, api1
+
+    # Steg 2 (agenten har satt process_kod men sekretessprövningen pågår fortfarande med sekretess_ai_begard_at satt
+    # och gamla sekretess_ai_at fortfarande icke-NULL): BÅDE sidan och API:t måste säga pagar steg 2!
+    c = _db(db)
+    with c:
+        c.execute("UPDATE handling SET process_kod = '9.9' WHERE id = ?", (hid,))
+    c.close()
+    s2 = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser")
+    krokar2 = [json.loads(el["data-ai-jobb"]) for el in s2.select("[data-ai-jobb]")]
+    flat2 = [j for sub in krokar2 for j in (sub if isinstance(sub, list) else [sub]) if j.get("id") == f"handling:{hid}"]
+    assert len(flat2) == 1 and flat2[0]["status"] == "pagar" and flat2[0].get("steg") == 2, flat2
+    api2 = client.get(f"/api/ai/aktivitet?bevaka=handling:{hid}").json()["jobb"][0]
+    assert api2["status"] == "pagar" and api2.get("steg") == 2, f"omladdningsloop! sidan=pagar men API={api2}"
+
+    # Klar (agenten rensar sekretess_ai_begard_at och sätter ny sekretess_ai_at):
+    # Sidan har noll krokar för handling:{hid} och API:t säger klar.
+    c = _db(db)
+    with c:
+        c.execute(
+            "UPDATE handling SET sekretess_ai_begard_at = NULL, sekretess_ai_at = ? WHERE id = ?",
+            (datetime.now(timezone.utc).isoformat(timespec="seconds"), hid),
+        )
+    c.close()
+    s3 = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser")
+    krokar3 = [json.loads(el["data-ai-jobb"]) for el in s3.select("[data-ai-jobb]")]
+    flat3 = [j for sub in krokar3 for j in (sub if isinstance(sub, list) else [sub]) if j.get("id") == f"handling:{hid}"]
+    assert flat3 == [], flat3
+    api3 = client.get(f"/api/ai/aktivitet?bevaka=handling:{hid}").json()["jobb"][0]
+    assert api3["status"] == "klar", api3
+
+    # Redan godkänd handling som prövas om: sidan (sekr_jobb) och API:t är överens (pagar steg 2).
+    c = _db(db)
+    with c:
+        c.execute(
+            "UPDATE handling SET granskad_av = '1', granskad_at = '2026-12-02T11:00:00+01:00', "
+            "sekretess_ai_begard_at = '2026-12-03T12:00:00+01:00' WHERE id = ?",
+            (hid,),
+        )
+    c.close()
+    s4 = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser")
+    krokar4 = [json.loads(el["data-ai-jobb"]) for el in s4.select("[data-ai-jobb]")]
+    flat4 = [j for sub in krokar4 for j in (sub if isinstance(sub, list) else [sub]) if j.get("id") == f"handling:{hid}"]
+    assert len(flat4) == 1 and flat4[0]["status"] == "pagar" and flat4[0].get("steg") == 2, flat4
+    api4 = client.get(f"/api/ai/aktivitet?bevaka=handling:{hid}").json()["jobb"][0]
+    assert api4["status"] == "pagar" and api4.get("steg") == 2, api4
+
+    # Klientens skydd mot omladdningsloop finns i app.js.
+    js = (STATIC / "app.js").read_text(encoding="utf-8")
+    assert "farLaddaOm" in js
+
+

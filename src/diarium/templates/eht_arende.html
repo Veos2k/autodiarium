@@ -8,18 +8,48 @@
 {# "Ärende", som i diariet (användaren 2026-11-03: ett klagomål är inget elevärende i vardagligt tal). Typen står under. #}
 {% block title %}Ärende {{ arende.arende_nr }} - Autodiarium{% endblock %}
 {% block heading %}Ärende {{ arende.arende_nr }}{% endblock %}
-{% block tillbaka %}{{ tillbaka_lank("/eht", "Till elevärendena") }}{% endblock %}
+{% block tillbaka %}{% if user.roll == "BESLUTSFATTARE" %}{% set tb = tillbaka("/", "Till Idag") %}{{ tillbaka_lank(tb[0], tb[1]) }}{% else %}{{ tillbaka_lank("/eht", "Till elevärendena") }}{% endif %}{% endblock %}
 {# Ett elevärende i EHT (docs/plan/2026-10-21_eht.md). EHT beslutar inget här och ser inte diariets granskning (E2, E8).
    Samma byggstenar som diariets ärendesida: stegraden, uppgiftslistan, kort och tabeller.
    Användaren 2026-10-22: förklaringarna ligger bakom ?-ikonen (B3); listor med mycket står hopfällda. #}
 {% block content %}
+{% if rektor_del and rektor_del.lage == "klar" %}
+{# BK1 (beslut av användaren 2026-12-03): tydligt besked till BESLUTSFATTARE att hens del i ärendet är klar och borta från Idag. #}
+<div class="notis klar din-del-klar" id="din-del-klar" role="status"{% if rektor_del.just_klar %} data-kvitto{% endif %}>
+    <div class="din-del-text">
+        <p class="din-del-rubrik"><strong>Du är klar med din del i det här ärendet.</strong></p>
+        <p>{% if rektor_del.vad %}{{ rektor_del.vad }} {% endif %}Det som begärdes av dig från Idag är nu gjort och avbockat.{% if rektor_del.oppna %} Resterande steg sköter <strong>{{ rektor_del.resten_vem }}</strong> – du behöver inte göra något mer här, men kan ändå öppna stegen nedan om du vill.{% endif %} {% if rektor_del.idag_kvar == 0 %}Du har inget mer som väntar på dig på Idag.{% elif rektor_del.idag_kvar == 1 %}Du har 1 sak kvar under Väntar på dig på Idag.{% else %}Du har {{ rektor_del.idag_kvar }} saker kvar under Väntar på dig på Idag.{% endif %}</p>
+    </div>
+    <p class="din-del-knappar"><a class="knapp" href="/">Tillbaka till Idag</a></p>
+</div>
+{% elif rektor_del and rektor_del.lage == "insyn" %}
+<div class="notis info din-del-klar" id="din-del-klar" role="status">
+    <div class="din-del-text">
+        <p class="din-del-rubrik"><strong>Inget väntar på dig i det här ärendet.</strong></p>
+        <p><strong>{{ rektor_del.resten_vem }}</strong> arbetar vidare med de kvarvarande stegen. Du kan ändå öppna och fylla i stegen nedan om du vill.</p>
+    </div>
+    <p class="din-del-knappar"><a class="knapp sekundar" href="/">Tillbaka till Idag</a></p>
+</div>
+{% elif rektor_del and rektor_del.lage == "kvar" %}
+<div class="notis {{ 'klar' if rektor_del.just_klar else 'info' }} din-del-klar" id="din-del-kvar" role="status"{% if rektor_del.just_klar %} data-kvitto{% endif %}>
+    <div class="din-del-text">
+        <p class="din-del-rubrik"><strong>{% if rektor_del.just_klar %}Klart med det steget – du har {{ rektor_del.antal_kvar }} {{ "uppgift" if rektor_del.antal_kvar == 1 else "uppgifter" }} kvar här.{% else %}Det här väntar på dig i ärendet ({{ rektor_del.antal_kvar }} {{ "uppgift" if rektor_del.antal_kvar == 1 else "uppgifter" }}).{% endif %}</strong></p>
+        <p>Nästa för dig: <strong>{{ rektor_del.nasta.text }}</strong>. Övriga steg sköter {{ rektor_del.resten_vem }}.</p>
+    </div>
+    {% if rektor_del.nasta.mall and rektor_del.nasta.mall != "ANMAL_HUVUDMAN" %}
+    <p class="din-del-knappar"><a class="knapp" href="/eht/arenden/{{ arende.id }}/uppgifter/{{ rektor_del.nasta.id }}">Till din nästa uppgift</a></p>
+    {% elif rektor_del.nasta.mall == "ANMAL_HUVUDMAN" %}
+    <p class="din-del-knappar"><a class="knapp" href="#huvudman-ruta">Till anmälan till huvudman</a></p>
+    {% endif %}
+</div>
+{% endif %}
 {% set nu = 4 if not oppet else (1 if not arende.tilldelad_id else (3 if uppgifter and not oppna else 2)) %}
 {{ stegrad(["Ta emot", "Utred och åtgärda", "Avsluta ärendet"], nu, "Var ärendet är", "samla") }}
 {% if skydd_har(user, arende_id=arende.id) %}{% from "_skydd.html" import skydd_notis %}{{ skydd_notis("eht") }}{% endif %}
 
 <h2>{{ arende.rubrik }}</h2>
 {% if namnvakt_varning %}<p class="notis varning" id="namnvakt-varning" role="alert"><strong>Varning:</strong> Ärendets rubrik verkar innehålla ett deltagarnamn. Byt ut namnet så att det inte syns i diariet.</p>{% endif %}
-{% if oppet %}{{ lage_ruta(false, text=(oppna ~ " av " ~ (uppgifter | length) ~ (" uppgift är kvar." if oppna == 1 else " uppgifter är kvar.")) if oppna else ("Alla uppgifter är gjorda. Skriv resultatet och avsluta ärendet längst ned." if uppgifter else ("Inga uppgifter än." if arende.tilldelad_id else "Ingen har tagit ärendet än."))) }}
+{% if oppet %}{{ lage_ruta(false, text=(oppna ~ " av " ~ (uppgifter | length) ~ (" uppgift är kvar" if oppna == 1 else " uppgifter är kvar") ~ ((" hos " ~ rektor_del.resten_vem ~ ".") if (rektor_del and rektor_del.lage in ("klar", "insyn")) else ".")) if oppna else ("Alla uppgifter är gjorda. Skriv resultatet och avsluta ärendet längst ned." if uppgifter else ("Inga uppgifter än." if arende.tilldelad_id else "Ingen har tagit ärendet än."))) }}
 {% else %}{{ lage_ruta(true, (arende.avslutad_at | datum).split(" ")[0]) }}{% endif %}
 <dl class="uppgifter fakta-rad" id="a-fakta">
     <div class="fakta-ruta"><dt>Typ</dt><dd><span class="fakta-varde">{{ typ_text }}</span></dd></div>
@@ -180,7 +210,7 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
 {% endif %}
 <section class="kort eht-sektion fas-ram fas-prova" id="uppgifter" aria-labelledby="uppgifter-rubrik">
 <h2 id="uppgifter-rubrik"><span class="del-ikon">{{ ikon("lista_bock") }}</span>Uppgifter{% call hjalp(etikett="Om uppgifterna") %}{% if oppna %}Klicka på en uppgift för att fylla i den; AI-stödet har ofta redan gjort ett förslag.{% elif uppgifter %}Skriv resultatet och avsluta ärendet längst ner.{% elif not arende.tilldelad_id %}Uppgifterna kommer när någon tar ärendet: ärendetypens uppgifter, med datum räknade från den dagen. Sedan går det att lägga till fler. Så blir det inga dubbletter.{% else %}Lägg till det som ska göras, av vem och till vilken dag.{% endif %}{% endcall %}</h2>
-{% if oppet %}<p class="ledtext">{% if oppna %}Gör uppgifterna i nummerordning. {{ oppna }} av {{ uppgifter | length }} {{ "uppgift är" if oppna == 1 else "uppgifter är" }} kvar.{% elif uppgifter %}Alla uppgifter är gjorda.{% elif not arende.tilldelad_id %}Inga uppgifter än. <span id="uppgifter-vantar">De kommer när någon tar ärendet.</span>{% else %}Inga uppgifter än.{% endif %}</p>{% endif %}
+{% if oppet %}<p class="ledtext">{% if oppna %}{% if rektor_del and rektor_del.lage in ("klar", "insyn") %}{{ oppna }} av {{ uppgifter | length }} uppgifter är kvar hos {{ rektor_del.resten_vem }}. Du behöver inte göra {{ "den" if oppna == 1 else "dem" }}, men kan öppna ett steg om du vill.{% else %}Gör uppgifterna i nummerordning. {{ oppna }} av {{ uppgifter | length }} {{ "uppgift är" if oppna == 1 else "uppgifter är" }} kvar.{% endif %}{% elif uppgifter %}Alla uppgifter är gjorda.{% elif not arende.tilldelad_id %}Inga uppgifter än. <span id="uppgifter-vantar">De kommer när någon tar ärendet.</span>{% else %}Inga uppgifter än.{% endif %}</p>{% endif %}
 {% if uppgifter %}
 <div class="tabellram"><table class="traffar" id="eht-uppgifter">
     <thead><tr><th scope="col" class="eht-stegcell">Steg</th><th scope="col">Uppgift</th><th scope="col">Ansvarig</th><th scope="col">Klar senast</th><th scope="col"><span class="visually-hidden">Status</span></th></tr></thead>
@@ -197,7 +227,7 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
         <td class="datumcell nowrap">{{ (u.tidsmal_at | datum).split(" ")[0] }}{% if u.kvar %}<br><span class="bricka {{ u.kvar.niva }}">{{ u.kvar.text }}</span>{% endif %}</td>
         <td class="statuscell">{% if u.klar_at %}<span class="badge badge-ok">Gjord {{ (u.klar_at | datum).split(" ")[0] }}</span>{% elif oppet %}
             {% if u.vantar %}<span class="badge badge-vantar" title="Ett steg blir klart först när stegen före är klara">Efter steg {{ u.vantar | map(attribute="steg") | join(", ") }}</span>{% if u.mall %} <a class="lankknapp" href="/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}">Förbered</a>{% endif %}
-            {% elif u.rektorns %}<span class="badge" title="Bara rektorn kan skicka det här steget">Rektorn gör den</span>{% elif u.mall == "ANMAL_HUVUDMAN" %}{# Knappen skickar direkt: en länk till rutan strax ovanför gjorde inget synligt (användaren 2026-11-18). #}{% if lagkrav and not huvudman_anm and user.roll == "BESLUTSFATTARE" %}<button type="button" class="knapp" hx-post="/api/eht/arenden/{{ arende.id }}/huvudman" hx-disabled-elt="this">Anmäl</button>{% else %}<span class="badge">Se Anmälan till huvudman ovan</span>{% endif %}{% elif u.mall %}<a class="knapp{% if not u.ai_utkast %} sekundar{% endif %}" href="/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}">{{ "Granska och skicka" if u.ai_utkast else "Fyll i" }}</a>{% else %}
+            {% elif u.rektorns %}<span class="badge" title="Bara rektorn kan skicka det här steget">Rektorn gör den</span>{% elif u.mall == "ANMAL_HUVUDMAN" %}{# Knappen skickar direkt: en länk till rutan strax ovanför gjorde inget synligt (användaren 2026-11-18). #}{% if lagkrav and not huvudman_anm and user.roll == "BESLUTSFATTARE" %}<button type="button" class="knapp" hx-post="/api/eht/arenden/{{ arende.id }}/huvudman" hx-disabled-elt="this">Anmäl</button>{% else %}<span class="badge">Se Anmälan till huvudman ovan</span>{% endif %}{% elif u.mall %}<a class="knapp{% if not u.ai_utkast or (rektor_del and u.ansvarig != user.id) %} sekundar{% endif %}" href="/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}">{{ "Granska och skicka" if u.ai_utkast else "Fyll i" }}</a>{% else %}
             <form hx-post="/api/arenden/{{ arende.id }}/uppgift/{{ u.id }}/klar" hx-disabled-elt="find button" class="inline">
                 <button type="submit" class="sekundar">Markera som gjord</button></form>{% endif %}{% else %}<span class="badge">Inte gjord</span>{% endif %}</td></tr>
     {% endfor %}

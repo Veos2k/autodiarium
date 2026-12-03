@@ -172,7 +172,11 @@ def test_sokraden_i_svaret_skrivs_om_av_javascripten():
 
 
 def test_efter_beslut_har_bade_registratorn_och_den_som_beslutar_skicka_punkt(env):
-    """7. Efter beslut: både registratorn och den som fattade beslutet har skicka-punkten på Idag."""
+    """7. Efter beslut: registratorn får alltid 4. Skicka; beslutsfattaren när begäran är tilldelad hen.
+
+    Ändrat medvetet (beslut av användaren 2026-12-03, docs/plan/2026-12-03_beslutsfattare_klar_med_sin_del.md, BK4):
+    med aktiv registrator sköter registratorn 4. Skicka så beslutsfattaren slipper ha kvar begäran i Väntar på dig.
+    """
     client, db = env
     from diarium.guide import att_gora
     c = sqlite3.connect(db)
@@ -185,7 +189,8 @@ def test_efter_beslut_har_bade_registratorn_och_den_som_beslutar_skicka_punkt(en
     c.execute("INSERT INTO beslut (arende_id, typ, beslutsfattare, beslutat_at) "
               "VALUES (?, 'UTLAMNANDE', ?, '2026-10-20T10:00:00')", (arende, str(bo["id"])))
     c.commit()
-    for anv in (admin, bo):
-        punkter = att_gora(c, anv)
-        skick = [p for p in punkter if p["fas"] == "skicka"]
-        assert f"/begaran/{bid}" in [p["url"] for p in skick], f"{anv['roll']} ska se steget Skicka"
+    assert f"/begaran/{bid}" in [p["url"] for p in att_gora(c, admin) if p["fas"] == "skicka"]
+    assert f"/begaran/{bid}" not in [p["url"] for p in att_gora(c, bo) if p["fas"] == "skicka"]
+    c.execute("UPDATE begaran SET tilldelad_id = ? WHERE id = ?", (bo["id"], bid))
+    c.commit()
+    assert f"/begaran/{bid}" in [p["url"] for p in att_gora(c, bo) if p["fas"] == "skicka"]

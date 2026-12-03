@@ -133,7 +133,9 @@ def test_beslut_leder_till_skicka_och_expediera_till_nasta(env):
     el = BeautifulSoup(html, "html.parser").find(attrs={"hx-post": f"/api/begaran/{bid}/beslut"})
     r = htmx_post(client, html, el, kod=KOD["BESLUTSFATTARE"][1])
     assert r.status_code == 200, r.text
-    assert r.headers["HX-Redirect"] == f"/begaran/{bid}?klart=beslut#nu"
+    # Ändrat medvetet (beslut av användaren 2026-12-03, BK3 i docs/plan/2026-12-03_beslutsfattare_klar_med_sin_del.md):
+    # BESLUTSFATTARE landar överst på "Du är klar med din del" (utan #nu) när registratorn sköter utskicket.
+    assert r.headers["HX-Redirect"] == f"/begaran/{bid}?klart=beslut"
     s = _soup(client, f"/begaran/{bid}?klart=beslut")
     assert "Beslutet är fattat" in s.select_one(".notis.klar").get_text()
     nu = s.select_one("section#nu")

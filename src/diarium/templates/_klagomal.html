@@ -41,6 +41,15 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
 {% endif %}
 {% if not laget | rejectattr(3) | list %}
 <p class="notis klar" role="status">Alla steg är klara.</p>
+{% elif user and user.roll == "BESLUTSFATTARE" and kan_redigera and k.yttrande_at and not rektor_tur and nu_steg != "atgard" %}
+{# BK5 (beslut av användaren 2026-12-03): tydligt att rektorns del är klar när yttrandet är lämnat och styrelsen/registratorn tar vid. #}
+<div class="notis klar din-del-klar" id="klagomal-din-del-klar" role="status">
+    <div class="din-del-text">
+        <p class="din-del-rubrik"><strong>Du är klar med din del i det här klagomålet.</strong></p>
+        <p>Ditt yttrande är sparat och ärendet ligger inte längre under <em>Väntar på dig</em> på Idag. Styrelsen och registratorn tar hand om nästa steg.</p>
+    </div>
+    <p class="din-del-knappar"><a class="knapp" href="/">Tillbaka till Idag</a></p>
+</div>
 {% endif %}
 
 {# Vem som ser vilket formulär (beslut B4 2026-11-11): far_styrelse = huvudmannen och registratorn, far_rektor = rektorn

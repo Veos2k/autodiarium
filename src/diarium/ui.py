@@ -2402,17 +2402,25 @@ def register_ui_routes(app):
             from .service import uppgifter_i_ordning, uppgift_vantar_pa
             uppgifter = uppgifter_i_ordning(conn, id)
             # Rektorns steg (anmälan till huvudmannen) är aldrig nästa för någon annan (användaren 2026-10-24).
+            # BK1 (beslut av användaren 2026-12-03): när BESLUTSFATTARE öppnar ett ärende som någon annan (EHT) äger
+            # markeras bara hens egna redo uppgifter som Nästa — aldrig EHT:s steg.
             from .eht_mallar import bara_rektorn
+            ar_agare = (a.get("tilldelad_id") == user["id"])
             for u in uppgifter:
                 u["vantar"] = [] if u["klar_at"] else uppgift_vantar_pa(conn, id, u["id"])
-            nasta = next((u["id"] for u in uppgifter if not u["klar_at"] and not bara_rektorn(u["mall"], user)
-                          and not u["vantar"]), None)
+            if user["roll"] == "BESLUTSFATTARE" and not ar_agare:
+                nasta = next((u["id"] for u in uppgifter if not u["klar_at"] and u["ansvarig"] == user["id"]
+                              and not u["vantar"]), None)
+            else:
+                nasta = next((u["id"] for u in uppgifter if not u["klar_at"] and not bara_rektorn(u["mall"], user)
+                              and not u["vantar"]), None)
             for n, u in enumerate(uppgifter, 1):
                 u["steg"], u["nasta"] = n, u["id"] == nasta
                 u["rektorns"] = bara_rektorn(u["mall"], user)
                 u["kvar"] = None if u["klar_at"] else _dag_kvar(u["tidsmal_at"])
                 d = json.loads(u["data"]) if u.get("data") else {}
                 u["resultat"], u["ai_utkast"] = huvudman_ord(d.get("resultat")), d.get("utkast_av") == "AI"
+                u["_av"] = d.get("av")
             # Anmälarens svar kom efter att steget gjordes (användaren 2026-11-03): steget står kvar som gjort, och
             # människan ser över det.
             from .eht_komplettera import nytt_underlag as _nytt_underlag
@@ -2448,12 +2456,47 @@ def register_ui_routes(app):
             e = request.query_params.get("eget", "")
             eget = next((h for h in handelse if e.isdigit() and h["id"] == int(e)), None)
             from .service import namnvakt as _namnvakt
-            html = render_template("eht_arende.html", {
+            from .guide import att_gora as _att_gora
+            huvudman_anm = _eht.huvudman_anmalan(conn, id)
+            oppna = sum(1 for u in uppgifter if not u["klar_at"])
+            # BK1 (beslut av användaren 2026-12-03): tydlig status för BESLUTSFATTARE när hen inte äger ärendet.
+            rektor_del = None
+            klart_kod = request.query_params.get("klart", "")
+            if user["roll"] == "BESLUTSFATTARE" and a["status"] == "OPPEN" and not ar_agare:
+                mina_oppna = [u for u in uppgifter if not u["klar_at"] and u["ansvarig"] == user["id"]]
+                mina_klara = [u for u in uppgifter if u["klar_at"] and (u["ansvarig"] == user["id"] or u.get("_av") == user["id"])]
+                bo_huvudman = bool(huvudman_anm and huvudman_anm.get("skickad_av") == user["id"])
+                resten_vem = f"{namn[a['tilldelad_id']]} (elevhälsan)" if a.get("tilldelad_id") in namn else "elevhälsan"
+                idag_kvar = len(_att_gora(conn, user))
+                if mina_oppna:
+                    nasta_egen = next((u for u in mina_oppna if not u["vantar"]), mina_oppna[0])
+                    rektor_del = {
+                        "lage": "kvar", "just_klar": klart_kod == "steg-kvar",
+                        "antal_kvar": len(mina_oppna), "nasta": nasta_egen,
+                        "resten_vem": resten_vem, "idag_kvar": idag_kvar,
+                    }
+                elif mina_klara or bo_huvudman or klart_kod in ("din-del", "huvudman") or request.query_params.get("huvudman") == "1":
+                    senast = max(mina_klara, key=lambda u: str(u.get("klar_at") or ""), default=None)
+                    vad = ("Anmälan till huvudman är skickad."
+                           if (klart_kod == "huvudman" or request.query_params.get("huvudman") == "1")
+                           else (f"Steget ”{senast['text']}” är sparat i ärendet." if senast else ""))
+                    rektor_del = {
+                        "lage": "klar",
+                        "just_klar": klart_kod in ("din-del", "huvudman") or request.query_params.get("huvudman") == "1",
+                        "vad": vad, "resten_vem": resten_vem, "idag_kvar": idag_kvar, "oppna": oppna,
+                    }
+                elif oppna > 0 and a.get("tilldelad_id"):
+                    rektor_del = {
+                        "lage": "insyn", "just_klar": False,
+                        "resten_vem": resten_vem, "idag_kvar": idag_kvar, "oppna": oppna,
+                    }
+            ctx_eht = {
                 "active": "eht", "user": user, "arende": a, "typ_text": ARENDE_TYPER.get(a["typ"], a["typ"]),
                 "ar_forskola": ar_forskola_arende(conn, id),
                 "namnvakt_varning": bool(_namnvakt(conn, id, a.get("rubrik"))),
                 "oppet": a["status"] == "OPPEN", "deltagare": deltagar_lista(conn, id), "uppgifter": uppgifter,
-                "oppna": sum(1 for u in uppgifter if not u["klar_at"]), "handlingar": handlingar,
+                "oppna": oppna, "handlingar": handlingar,
+                "rektor_del": rektor_del,
                 "deltagar_roller": DELTAGAR_ROLLER, "ansvariga": _eht_ansvariga(conn), "namn": namn,
                 "klasser": _klasser(conn),
                 # Delen i det som hände (användaren 2026-11-02).
@@ -2471,7 +2514,7 @@ def register_ui_routes(app):
                 # Huvudmannen (2026-10-24 kväll): rektorns anmälan och larmen.
                 # Larmet syns som en symbol i rutan Anmälan till huvudmannen (användaren 2026-10-25), och lagkrav säger
                 # om lagen kräver en anmälan (True), inte (False) eller om det inte står vad kränkningen gäller (None).
-                "huvudman_anm": _eht.huvudman_anmalan(conn, id), "larm": _eht.larm_rader(conn, id),
+                "huvudman_anm": huvudman_anm, "larm": _eht.larm_rader(conn, id),
                 "lagkrav": _eht.lagen_kraver(conn, id), "huvudman_adress": bool(_eht.huvudman_mottagare(conn)),
                 # Komplettering från anmälaren med en säker länk (eht_komplettera, användaren 2026-10-26).
                 "kompl": _kompl.lista(conn, id) if anm.get("original") else [],
@@ -2480,7 +2523,10 @@ def register_ui_routes(app):
                 "vanlig": _vanlig2.ar_vanlig(conn, id), "vanlig_lage": _vanlig2.lage_text(conn, id),
                 "andra_anm": _vanlig2.andra_anmalningar(conn, id) if a["typ"] == "KRANKNING" else [],
                 "plan": _plan_lage(conn),
-            })
+            }
+            if rektor_del and rektor_del.get("just_klar"):
+                ctx_eht["klart_text"] = None
+            html = render_template("eht_arende.html", ctx_eht)
             return Response(html, media_type="text/html")
         finally:
             conn.close()
@@ -2846,6 +2892,15 @@ def register_ui_routes(app):
                         "SELECT motivering FROM beslut WHERE arende_id = ? ORDER BY id DESC LIMIT 1", (b["arende_id"],))),
                         bara_hela=True),
                 }.items() if v}
+            # BK3 (beslut av användaren 2026-12-03): när BESLUTSFATTARE har beslutat och aktiv registrator finns
+            # sköter registratorn utskicket; beslutsfattaren får tydligt besked om att sin del är klar.
+            from .guide import att_gora as _att_gora, registrator_skickar_begaran as _reg_skickar
+            registrator_skickar = None
+            if b["nu"] == "skicka" and _reg_skickar(conn, user, b):
+                registrator_skickar = {
+                    "just_klar": request.query_params.get("klart") == "beslut",
+                    "idag_kvar": len(_att_gora(conn, user)),
+                }
         finally:
             conn.close()
         for lista in (valda, bakgrund, traffar):
@@ -2854,7 +2909,7 @@ def register_ui_routes(app):
         for r in valda:  # personen har redan det hen själv skickade
             r["fran_personen"] = bool(adress) and r.get("riktning") != "UPPRATTAD" and adress.lower() in (r.get("avsandare") or "").lower()
         from .katalog import IHP as IHP_KAT, LAGRUM as LAGRUM_KAT
-        html = render_template("begaran.html", {
+        ctx_beg = {
             "active": "begaran", "mal": mal, "user": user, "b": b, "kalla": kalla, "adress": adress, "fran": request.query_params.get("fran_sida"),
             "valda": valda, "bakgrund": bakgrund, "arenden": arenden, "kan_samla": kan_samla,
             "gdpr_deltagare": gdpr_deltagare,
@@ -2867,14 +2922,18 @@ def register_ui_routes(app):
             "svar_finns_ej": svar_finns_ej, "demo_kod": demo_kod_, "svar_skicka": svar_skicka,
             "avgift_visa": bool((b.get("avgift_kr") or 0) > 0 or (svar_skicka and (svar_skicka.get("avgift") or 0) > 0)),
             "sokta_prefill": sokta_prefill,
-            "skicka_sjalv": skicka_sjalv, "lankar": lankar_, "ny_lank_hinder": ny_lank_hinder, "far_skicka": far_skicka, "ombud": ombud, "lev": lev,
+            "skicka_sjalv": skicka_sjalv, "lankar": lankar_, "ny_lank_hinder": ny_lank_hinder, "far_skicka": far_skicka,
+            "registrator_skickar": registrator_skickar, "ombud": ombud, "lev": lev,
             "overk": overk_b, "rattelse": rattelse, "forlang_brev": forlang_brev,
             "sok_filter_aktiva": sok_filter_aktiva, "sok_tagg_grupper": sok_tagg_grupper,
             "sok_valda_taggar": {int(t) for t in sok["tagg"]}, "koder": KODER, "lagrum": LAGRUM_KAT,
             "processer": [{"kod": k, "namn": v["namn"]} for k, v in IHP_KAT.items()],
             "diarieutdrag": diarieutdrag,
             "kanaler": ["INTAKE", "MEJL", "BREV", "SKANNER", "UPLOAD", "TELEFON", "BESOK", "EGEN", "PERSONALPORTAL", "DIGITAL", "USB"],
-        })
+        }
+        if registrator_skickar and registrator_skickar["just_klar"]:
+            ctx_beg["klart_text"] = None
+        html = render_template("begaran.html", ctx_beg)
         return Response(html, media_type="text/html")
 
     @app.get("/begaran/{id}/ai-lage")
@@ -4169,6 +4228,9 @@ def register_ui_routes(app):
                 and handling.get("arende_id")
                 and _namnvakt(conn, handling["arende_id"], handling.get("beskrivning"))
             )
+            from .ai_narvaro import jobb_handling as _jobb_handling
+            sekr_jobb = (_jobb_handling(conn, id, user["roll"])
+                         if handling.get("granskad_av") and handling.get("sekretess_ai_begard_at") else None)
             html = render_template("handling.html", {
                 "active": aktiv,
                 "user": user,
@@ -4192,6 +4254,8 @@ def register_ui_routes(app):
                 "arende_tillbaka": (lambda s: int(s) if s.isdecimal() else None)(request.query_params.get("arende", "")),
                 # "Klart" visas bara i stunden (när sidan väntade på förslagen). Sedan säger märket samma sak.
                 "ai_lage": (lambda l: l if l and l["kod"] != "klar" else None)(ai_lage(conn, handling, kan_fylla_i=user["roll"] == "ADMIN")),
+                # För redan godkända handlingar (där _ai_lage.html inte visas): samma jobbstatus som /api/ai/aktivitet.
+                "sekr_jobb": sekr_jobb,
                 "makulera_skal": MAKULERA_SKAL,
                 # Larmets namn i klartext till varningen före godkännandet (användaren 2026-11-09).
                 "larm_namn": _larm_namn(),

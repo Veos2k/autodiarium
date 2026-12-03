@@ -2878,7 +2878,7 @@ async def begaran_beslut(request: Request, id: int):
                 if egna > 0:
                     raise HTTPException(403, "Fyra ögon: någon annan än du ska besluta om maskningar som du själv har lagt till.")
         # Begäran måste vara öppen, eller beslutet prövas på nytt efter ett överklagande (omprövning)
-        b = conn.execute("SELECT status, onskad_form FROM begaran WHERE id = ?", (id,)).fetchone()
+        b = conn.execute("SELECT status, onskad_form, tilldelad_id, ingar_av FROM begaran WHERE id = ?", (id,)).fetchone()
         if not b:
             raise HTTPException(404, "Begäran finns inte.")
         from . import overklagande as _ov
@@ -2924,17 +2924,24 @@ async def begaran_beslut(request: Request, id: int):
             raise HTTPException(400, str(e), headers={"X-Fel-Falt": falt} if falt else None)
         except PermissionError as e:
             raise HTTPException(403, str(e))
+        # BK3 (beslut av användaren 2026-12-03): när registratorn tar hand om utskicket landar BESLUTSFATTARE överst
+        # på "Du är klar med din del" i stället för att scrollas rakt in i Skicka-formuläret (#nu).
+        from .guide import registrator_skickar_begaran
+        reg_skickar = registrator_skickar_begaran(conn, user, b)
+        beslut_mal = f"/begaran/{id}?klart=beslut" if reg_skickar else f"/begaran/{id}?klart=beslut#nu"
         if omprovning and request.headers.get("HX-Request"):
-            text = ("Klart. Det nya beslutet är fattat. Skolan lämnade ut allt, så överklagandet förföll. Skicka beslutet och handlingarna."
+            text = ("Klart. Det nya beslutet är fattat. Skolan lämnade ut allt, så överklagandet förföll. "
+                    + ("Registratorn skickar beslutet och handlingarna." if reg_skickar else "Skicka beslutet och handlingarna.")
                     if utfall == "FORFALLEN" else
-                    "Klart. Det nya beslutet är fattat. Överklagandet gäller nu det nya beslutet. Skicka beslutet och handlingarna, "
-                    "och skicka överklagandet skyndsamt vidare.")
+                    "Klart. Det nya beslutet är fattat. Överklagandet gäller nu det nya beslutet. "
+                    + ("Registratorn skickar beslutet och handlingarna och skickar överklagandet vidare."
+                       if reg_skickar else "Skicka beslutet och handlingarna, och skicka överklagandet skyndsamt vidare."))
             return Response(content=json.dumps({"beslut_id": bid, "avgift_kr": avgift, "omprovning": utfall}),
-                            headers=kvitto(text, **{"HX-Redirect": f"/begaran/{id}?klart=beslut#nu"}),
+                            headers=kvitto(text, **{"HX-Redirect": beslut_mal}),
                             media_type="application/json")
         if request.headers.get("HX-Request"):
             return Response(content=json.dumps({"beslut_id": bid, "avgift_kr": avgift}),
-                            headers={"HX-Redirect": f"/begaran/{id}?klart=beslut#nu"},
+                            headers={"HX-Redirect": beslut_mal},
                             media_type="application/json")
         return {"beslut_id": bid, "avgift_kr": avgift}
     finally:

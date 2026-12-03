@@ -646,6 +646,19 @@ document.body.addEventListener('htmx:afterRequest', e => {
     let aktivStromId = null, navigerar = false;
     window.addEventListener('pagehide', () => { navigerar = true; });
     window.addEventListener('beforeunload', () => { navigerar = true; });
+    const RELOAD_KEY = KEY + '-ladda-om';
+    const farLaddaOm = jobbIds => {
+        try {
+            const nu = Date.now();
+            const nyckel = location.pathname + '|' + (jobbIds || []).slice().sort().join(',');
+            const forra = JSON.parse(sessionStorage.getItem(RELOAD_KEY) || 'null');
+            if (forra && (nu - forra.ts) < 15000 && (forra.nyckel === nyckel || (nu - forra.ts) < 3000)) {
+                return false;
+            }
+            sessionStorage.setItem(RELOAD_KEY, JSON.stringify({nyckel, ts: nu}));
+        } catch (_) {}
+        return true;
+    };
     const laddaOmUtanKlart = () => {
         sessionStorage.setItem(KEY + '-oppen', '1');
         const u = new URL(location.href); u.searchParams.delete('klart');
@@ -833,7 +846,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
             const data = await r.json();
             const nyJobb = lasJobb();
             const hittade = new Set();
-            let laddaOmNu = false;
+            const laddaOmJobb = [];
             for (const j of (data.jobb || [])) {
                 hittade.add(j.id);
                 const fore = nyJobb[j.id];
@@ -845,7 +858,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
                     sattStatus(j.id, {status: 'pagar', text: j.text, url: j.url, lankText: j.lank_text, koNotis, visaKnapp: false}, stegBytt);
                     if (stegBytt && sammaSida(j.url)) {
                         const f = j.form ? document.querySelector('form#' + j.form) : null;
-                        if (!f || !f.dataset.andrad) laddaOmNu = true;
+                        if (!f || !f.dataset.andrad) laddaOmJobb.push(j.id);
                     }
                 } else {
                     delete nyJobb[j.id];
@@ -854,7 +867,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
                     if (j.status === 'klar' && sammaSida(j.url)) {
                         const f = j.form ? document.querySelector('form#' + j.form) : null;
                         if (f && f.dataset.andrad) visaKnapp = true;
-                        else laddaOmNu = true;
+                        else laddaOmJobb.push(j.id);
                     }
                     sattStatus(j.id, {
                         status: j.status || 'klar',
@@ -872,7 +885,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
                 clearInterval(jobbTimer); jobbTimer = null;
             }
             synkPrick();
-            if (laddaOmNu && !navigerar) laddaOmUtanKlart();
+            if (laddaOmJobb.length && !navigerar && farLaddaOm(laddaOmJobb)) laddaOmUtanKlart();
         } catch (_) {}
     };
     const startaJobbPoll = () => {

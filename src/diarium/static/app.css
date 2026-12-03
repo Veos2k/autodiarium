@@ -583,6 +583,17 @@ input[type=time]:focus-visible, .datum-ram .datum-text:focus-visible { outline: 
     border-color: var(--ok);
     color: var(--ok);
 }
+/* BK1–BK5 (beslut av användaren 2026-12-03): tydlig ruta när beslutsfattarens del är klar och EHT/registratorn tar vid. */
+.din-del-klar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: .75rem 1.25rem; font-weight: 400; color: var(--text); padding: .9rem 1.1rem;
+}
+.din-del-klar .din-del-text { flex: 1 1 26rem; min-width: 0; }
+.din-del-klar .din-del-text p { margin: 0; }
+.din-del-klar .din-del-text p + p { margin-top: .3rem; }
+.notis.klar.din-del-klar .din-del-rubrik { color: var(--ok); font-size: 1.05rem; }
+.din-del-klar .din-del-knappar { margin: 0; flex: none; }
+.skicka-sjalv-val { margin-top: .75rem; }
 
 /* Nästa steg-kort */
 section.nu h2 {

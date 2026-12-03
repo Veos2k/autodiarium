@@ -1359,7 +1359,17 @@ def register(app):
         conn = get_db()
         try:
             text = anmal_krankning(conn, user, id)
-            return JSONResponse({"ok": True, "text": text}, headers={"HX-Redirect": f"/eht/arenden/{id}?huvudman=1#huvudman-ruta"})
+            arende = _arende(conn, id, oppet=False)
+            # BK2 (beslut av användaren 2026-12-03): när ärendet ägs av någon annan (EHT) landar rektorn överst
+            # på "Du är klar med din del" i stället för att scrollas förbi till uppgifterna.
+            if arende.get("tilldelad_id") != user["id"]:
+                har_kvar = conn.execute(
+                    "SELECT 1 FROM arende_uppgift WHERE arende_id = ? AND ansvarig = ? AND klar_at IS NULL LIMIT 1",
+                    (id, user["id"])).fetchone()
+                mal = f"/eht/arenden/{id}?klart={'steg-kvar' if har_kvar else 'huvudman'}"
+            else:
+                mal = f"/eht/arenden/{id}?huvudman=1#huvudman-ruta"
+            return JSONResponse({"ok": True, "text": text}, headers={"HX-Redirect": mal})
         finally:
             conn.close()
 
@@ -1852,7 +1862,16 @@ def register(app):
                 bg.add_task(_tvatta_svar, sids)
             else:
                 bg = _fyll_direkt(id, bara_tomma=oandrat)
-            return JSONResponse({"ok": True, "text": resultat}, headers={"HX-Redirect": f"/eht/arenden/{id}#uppgifter"},
+            # BK2 (beslut av användaren 2026-12-03): när BESLUTSFATTARE avslutar ett steg i ett ärende som EHT äger
+            # landar hen överst på tydligt besked (klar med sin del, eller sitt eget kvarvarande steg) i stället för
+            # att knuffas rakt in i EHT:s nästa uppgift.
+            mal = f"/eht/arenden/{id}#uppgifter"
+            if user["roll"] == "BESLUTSFATTARE" and arende.get("tilldelad_id") != user["id"]:
+                har_kvar = conn.execute(
+                    "SELECT 1 FROM arende_uppgift WHERE arende_id = ? AND ansvarig = ? AND klar_at IS NULL LIMIT 1",
+                    (id, user["id"])).fetchone()
+                mal = f"/eht/arenden/{id}?klart={'steg-kvar' if har_kvar else 'din-del'}"
+            return JSONResponse({"ok": True, "text": resultat}, headers={"HX-Redirect": mal},
                                 background=bg)
         finally:
             conn.close()

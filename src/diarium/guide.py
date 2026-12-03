@@ -75,6 +75,24 @@ def nasta(conn, user, klart, utom=None):
     return f"/?klart={klart}"
 
 
+def har_aktiv_registrator(conn):
+    """Finns minst en aktiv registrator (ADMIN) i systemet?"""
+    return bool(conn.execute("SELECT 1 FROM anvandare WHERE roll = 'ADMIN' AND aktiv = 1 LIMIT 1").fetchone())
+
+
+def registrator_skickar_begaran(conn, user, b):
+    """BK3/BK4 (beslut av användaren 2026-12-03): när BESLUTSFATTARE har beslutat i en begäran som inte är
+    tilldelad hen (och hen inte själv sparat ingar_av) sköter en aktiv registrator utskicket (4. Skicka)."""
+    if not user or user.get("roll") != "BESLUTSFATTARE":
+        return False
+    uid = user["id"]
+    if b["tilldelad_id"] == uid:
+        return False
+    if b["ingar_av"] is not None and str(b["ingar_av"]) == str(uid):
+        return False
+    return har_aktiv_registrator(conn)
+
+
 def _tid(b, now):
     """Hur lång tid som är kvar till tidsmålet, för en begäran: (text, prio, nivå). Se service.tid_kvar."""
     try:
@@ -119,6 +137,7 @@ def att_gora(conn, user, now=None):
     # Ersättare får ALDRIG mer beslutsrätt än sin egen roll och sitt eget delegationsbeslut.
     beslutar = kan_besluta(roll, far[0] if far else 0)
     namn = {str(r[0]): r[1] for r in conn.execute("SELECT id, namn FROM anvandare")}
+    aktiv_reg = har_aktiv_registrator(conn)
     ut = []
     # Fasen för en begäran räknas inte här: punkterna nedan säger vem som gör vad, och var begäran är
     # kommer från service.begaran_fas (granskningen N2, 2026-10-23).
@@ -139,8 +158,11 @@ def att_gora(conn, user, now=None):
         via = _via(b["tilldelad_id"])
         if b["status"] == "BESLUTAD":
             if b["beslutsfattare"]:
-                # Beslutet är fattat: registratorn och den som fattade beslutet skickar (användaren 2026-10-20).
-                if roll == "ADMIN" or b["beslutsfattare"] in mina_str_ids:
+                # BK4 (beslut av användaren 2026-12-03): registratorn tar alltid 4. Skicka; beslutsfattaren bara när
+                # begäran är tilldelad hen, hen själv sparat svaret (ingar_av), eller skolan saknar aktiv registrator.
+                bo_skickar = (b["beslutsfattare"] in mina_str_ids
+                              and (mig or (b["ingar_av"] is not None and str(b["ingar_av"]) in mina_str_ids) or not aktiv_reg))
+                if roll == "ADMIN" or bo_skickar:
                     # "och handlingarna" bara när något dokument följer med; ett avslag utan handlingar har bara beslutet.
                     # Samma verb som steget och knappen på sidan (UX-svepet 2026-11-13): "expedierad" finns inte som knapp.
                     text = ("skicka beslutet och handlingarna till personen" if b["antal"]
@@ -439,7 +461,11 @@ def sidtext(conn, user, sida):
                 text = "Svaret att inga handlingar finns är sparat. Läs det en gång till och klicka Skicka svaret."
             elif fas == "skicka":
                 # Samma ord som knapparna i steget (UX-svepet 2026-11-13): Markera som expedierad finns bara under Annat sätt.
-                text = "Beslutet är fattat. Läs svaret till personen nedan, ändra det om du vill och skicka det."
+                if registrator_skickar_begaran(conn, user, b):
+                    text = ("Beslutet är fattat och din del är klar. Registratorn skickar svaret till personen, "
+                            "men du kan också skicka det själv här om du vill.")
+                else:
+                    text = "Beslutet är fattat. Läs svaret till personen nedan, ändra det om du vill och skicka det."
             elif fas == "samla" and not b["antal"]:
                 text = ("Ta fram handlingarna som begärs: sök, och klicka Lägg till på varje handling som hör hit. "
                         "Fråga aldrig vem personen är eller varför hen vill ha handlingarna. När listan är klar klickar du "
@@ -854,14 +880,19 @@ def _sekretess_pagar(conn, h):
     halvtimmen) när prövningen sker direkt. Bara handlingar med text prövas."""
     from datetime import timezone, timedelta
     from .service import sekretess_direkt
-    if not h.get("id") or "sekretess_ai_at" not in h or h.get("sekretess_ai_at") or h.get("makulerad_at"):
+    if not h.get("id") or "sekretess_ai_at" not in h or h.get("makulerad_at") or h.get("gallrad_at"):
         return False
-    rad = conn.execute("SELECT MIN(skapad_at) FROM fil WHERE handling_id = ? AND roll IN ('ORIGINAL', 'BILAGA') "
+    # Samma filurval som service.sekretess_begar (inkl. OCR för skannade PDF:er).
+    rad = conn.execute("SELECT MIN(skapad_at) FROM fil WHERE handling_id = ? AND roll IN ('ORIGINAL', 'BILAGA', 'OCR') "
                        "AND COALESCE(extraherad_text, '') != ''", (h["id"],)).fetchone()
     if not rad or not rad[0]:
         return False
+    # En aktiv begäran (Pröva om / sekretess_ai_begard_at) gäller även när handlingen har prövats tidigare
+    # (sekretess_ai_at satt sedan förut) — annars säger /api/ai/aktivitet 'klar' medan sidan säger 'pagar'.
     if h.get("sekretess_ai_begard_at"):
         return True
+    if h.get("sekretess_ai_at"):
+        return False
     try:
         skapad = datetime.fromisoformat(rad[0])
         if skapad.tzinfo is None:

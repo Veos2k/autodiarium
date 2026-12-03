@@ -102,6 +102,17 @@
 {% block tillbaka %}{% if fran == "beslut" %}{{ tillbaka_lank("/beslut/" ~ b.id, "Till beslutet") }}{% else %}{% set tb = tillbaka("/", "Till Idag") %}{{ tillbaka_lank(tb[0], tb[1]) }}{% endif %}{% endblock %}
 {% block content %}
 
+{% if registrator_skickar %}
+{# BK3 (beslut av användaren 2026-12-03): tydligt besked till BESLUTSFATTARE att beslutet är klart och registratorn skickar. #}
+<div class="notis klar din-del-klar" id="din-del-klar" role="status"{% if registrator_skickar.just_klar %} data-kvitto{% endif %}>
+    <div class="din-del-text">
+        <p class="din-del-rubrik"><strong>Beslutet är fattat – du är klar med din del.</strong></p>
+        <p>Registratorn skickar nu beslutet och svaret till personen. Begäran är borta från <em>Väntar på dig</em> på Idag – men du kan ändå skicka svaret själv under <em>Nästa steg</em> nedan om du vill. {% if registrator_skickar.idag_kvar == 0 %}Du har inget mer som väntar på dig på Idag.{% elif registrator_skickar.idag_kvar == 1 %}Du har 1 sak kvar under Väntar på dig på Idag.{% else %}Du har {{ registrator_skickar.idag_kvar }} saker kvar under Väntar på dig på Idag.{% endif %}</p>
+    </div>
+    <p class="din-del-knappar"><a class="knapp" href="/">Tillbaka till Idag</a></p>
+</div>
+{% endif %}
+
 {% if namn_varning %}
 {# Texter till personen med en elevs namn: en varning, ingen spärr (T20, användaren 2026-11-14). Namnen visas inte här. #}
 <div class="notis varning" id="namn-varning" role="status"><p><strong>En text till personen har ett namn från elevregistret.</strong>
@@ -159,7 +170,7 @@ Läs texten igen innan du skickar den. Ta bort namnet om det inte måste stå d�
 {% if b.nu == "samla" and valda and kan_samla %}{% set bar = "samla" %}
 {% elif b.nu == "samla" and kan_samla %}{% set bar = "tom" %}
 {% elif b.nu == "prova" and kan_besluta_jag and not b.ingar_av %}{% set bar = "prova" %}
-{% elif b.nu == "skicka" and svar_skicka and far_skicka and not (ombud and not ombud.kontrollerad) and not (lev.steg and lev.svar_sparat) %}{% set bar = "skicka" %}{% endif %}
+{% elif b.nu == "skicka" and svar_skicka and far_skicka and not registrator_skickar and not (ombud and not ombud.kontrollerad) and not (lev.steg and lev.svar_sparat) %}{% set bar = "skicka" %}{% endif %}
 {% if bar %}
 {# Inline Nästa steg-rad (P4-IMP-04): ligger under stegraden i stället för fixerad över tabeller. #}
 <div class="nasta-bar" id="nasta-bar">
@@ -430,10 +441,21 @@ Hämtad {{ x.antal }} av {{ x.max_antal }} {{ "gång" if x.max_antal == 1 else "
 {% elif b.nu == "skicka" and ombud and not ombud.kontrollerad %}
 <p>Beslutet är fattat. Du kan skicka svaret när fullmakten är kontrollerad.</p>
 {% elif b.nu == "skicka" and lev and lev.steg and lev.svar_sparat and far_skicka %}
+{% if registrator_skickar %}
+<p>Beslutet är fattat. Registratorn slutför leveransen och utskicket till personen – du behöver inte göra något mer här.</p>
+<details class="lagg-till-del skicka-sjalv-val" id="skicka-sjalv-val">
+<summary>Vill du sköta utskicket själv i stället för registratorn?</summary>
+{% endif %}
 {% if lev.kanslig %}<p class="notis varning" role="note">{{ lev.kort }} Valt sätt: {{ ONSKAD_FORMER.get(b.onskad_form, "läsa på plats") | lower }}. Du kan byta under Uppgifter om den som begär.</p>{% endif %}
 {% if skicka_sjalv %}{{ sjalv_panel() }}{% endif %}
 {{ leverans_form() }}
+{% if registrator_skickar %}</details>{% endif %}
 {% elif b.nu == "skicka" and svar_skicka and far_skicka %}
+{% if registrator_skickar %}
+<p>Beslutet är fattat. Registratorn skickar svaret till personen – du behöver inte göra något mer här.</p>
+<details class="lagg-till-del skicka-sjalv-val" id="skicka-sjalv-val">
+<summary>Vill du skicka svaret själv i stället för registratorn?</summary>
+{% endif %}
 {% if lev.kanslig %}<p class="notis varning" role="note">{{ lev.kort }} Valt sätt: {{ ONSKAD_FORMER.get(b.onskad_form, "läsa på plats") | lower }}. Du kan byta under Uppgifter om den som begär.</p>{% endif %}
 <form hx-post="/api/begaran/{{ b.id }}/skicka" hx-disabled-elt="button" id="skicka-svar">
 <p>{% if lev.steg == "REKOMMENDERAT" %}Handlingarna skickas med rekommenderat brev med mottagningsbevis. AI-stödet har skrivit brevet.{% elif lev.steg == "LEGITIMATION" %}Personen hämtar handlingarna eller läser dem på plats, mot legitimation. AI-stödet har skrivit meddelandet till personen.{% elif svar_skicka.med_lank %}AI-stödet har skrivit svaret. Personen får en egen länk och hämtar {{ "beslutet" if beslut[-1].typ == "AVSLAG" else "beslutet och handlingarna" }} där.{% else %}Personen vill läsa handlingarna på plats. AI-stödet har skrivit svaret.{% endif %}
@@ -469,6 +491,7 @@ begäran blir klar och ärendet avslutas.{% if not svar_skicka.epost %} Sedan sk
         hx-confirm="Har du skickat handlingarna eller bokat tid för läsning på plats?">Markera som skickad</button>
 </details>
 {% endif %}
+{% if registrator_skickar %}</details>{% endif %}
 {% elif b.nu == "skicka" and b.ingar_av and b.kod == "BESLUTAD" %}
 <p>Registratorn har letat så här: {{ b.kontroll_notering }}</p>
 <p>Beslutet är fattat. Den som fattade beslutet skickar svaret till personen. Du behöver inte göra något nu.</p>
