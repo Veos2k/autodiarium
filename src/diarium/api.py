@@ -1696,6 +1696,37 @@ async def begaran_overvaganden(request: Request, id: int):
     return JSONResponse({"text": text})
 
 
+@app.post("/api/begaran/{id}/forbehall-kontroll")
+async def begaran_forbehall_kontroll(request: Request, id: int):
+    """Rådgivande kontroll av ett utkast till förbehåll enligt 10 kap. 14 § OSL (beslut av användaren 2026-12-03).
+    Kräver delegation. Kör deterministiska regler (elevnamn, anonym sökande, saknad begränsning) + valfri LLM-granskning.
+    Sparar inget i databasen."""
+    from .formulera import forbehall_kontroll
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    if not user.get("kan_besluta"):
+        raise HTTPException(403, "Bara den som har delegation får besluta om utlämnande med förbehåll (10 kap. 14 § OSL).")
+    ar_json = request.headers.get("content-type", "").startswith("application/json")
+    if ar_json:
+        body = await request.json()
+    else:
+        form = await request.form()
+        body = {k: form.get(k) for k in form.keys()}
+    text = str(body.get("forbehall") or "").strip()
+    if not text:
+        raise HTTPException(400, "Skriv ett förbehåll först innan AI-stödet kontrollerar det.",
+                            headers={"X-Fel-Falt": "forbehall"})
+    lagrum = str(body.get("forbehall_lagrum") or "").strip()
+    motivering = str(body.get("motivering") or "").strip()
+    conn = get_db()
+    try:
+        if not conn.execute("SELECT 1 FROM begaran WHERE id = ?", (id,)).fetchone():
+            raise HTTPException(404, "Begäran finns inte.")
+        svar = await forbehall_kontroll(conn, id, text, lagrum=lagrum, motivering=motivering)
+    finally:
+        conn.close()
+    return JSONResponse(svar, headers=kvitto(None))
+
+
 @app.post("/api/formulera")
 async def formulera_text(request: Request):
     """AI-stödet formulerar om en text som personen har skrivit i ett formulär (användaren 2026-10-09). Inget sparas:
@@ -2733,18 +2764,36 @@ async def begaran_beslut(request: Request, id: int):
     if ar_json:
         body = await request.json()
         maskning_ids = [int(x) for x in body.get("maskning_ids", []) if str(x).isdecimal()]
+        med_forbehall = bool(body.get("med_forbehall")) or bool(str(body.get("forbehall") or "").strip())
     else:
         form = await request.form()
         body = {k: form.get(k) for k in form.keys()}
         maskning_ids = [int(x) for x in form.getlist("maskning_ids") if str(x).isdecimal()]
         body["checklista"] = {k: bool(form.get(k)) for k in ("andra_system", "lagrum_varje_ruta", "resten_lamnas_ut")}
+        med_forbehall = bool(form.get("med_forbehall"))
+
+    body["med_forbehall"] = med_forbehall
+    body["forbehall"] = str(body.get("forbehall") or "").strip() if med_forbehall else ""
+    fb_check = body.get("forbehall_check") if isinstance(body.get("forbehall_check"), dict) else {}
+    for _fk in ("forbehall_inte_maska", "forbehall_undanrojer", "forbehall_legitimation"):
+        if not ar_json:
+            fb_check[_fk] = bool(form.get(_fk))
+        else:
+            fb_check.setdefault(_fk, bool(body.get(_fk)))
+    body["forbehall_check"] = fb_check
 
     typ = body.get("typ")
     if typ not in ("UTLAMNANDE", "DELVIS_AVSLAG", "AVSLAG"):
         raise HTTPException(400, f"ogiltig typ: {typ}")
-    # Endast användare med kan_besluta får besluta om maskning/avslag.
+    # F1: endast användare med delegation (kan_besluta) får besluta om maskning, avslag eller förbehåll.
+    if med_forbehall and not user.get("kan_besluta"):
+        raise HTTPException(403, "Bara den som har delegation får besluta om utlämnande med förbehåll (10 kap. 14 § OSL).")
     if (typ != "UTLAMNANDE" or maskning_ids) and not user.get("kan_besluta"):
         raise HTTPException(403, "Bara den som har delegation får besluta om maskning eller avslag.")
+    # F2: förbehåll bara vid utlämnande, aldrig på helt avslag.
+    if med_forbehall and typ == "AVSLAG":
+        raise HTTPException(400, "Förbehåll kan bara användas när handlingar lämnas ut, inte vid helt avslag.",
+                            headers={"X-Fel-Falt": "forbehall"})
     # Step-up krävs när användaren har kan_besluta (delegerad beslutsrätt).
     if user.get("kan_besluta"):
         steg_bekrafta(request, user, body.get("step_up"))
@@ -2779,12 +2828,21 @@ async def begaran_beslut(request: Request, id: int):
                 m = conn.execute("SELECT motivering FROM begaran_handling WHERE begaran_id = ? AND handling_id = ? "
                                  "AND status = 'DELVIS'", (id, hid)).fetchone()
                 lagrum += [x for x in utdrag_lagrum(m[0] if m else "") if x not in lagrum]
-            if typ != "UTLAMNANDE" and not lagrum:
+            if (typ != "UTLAMNANDE" or med_forbehall) and not lagrum:
                 # Annars sekretessmarkeringen på handlingarna.
                 from .katalog import LAGRUM as _kanda
                 for (m,) in conn.execute("SELECT h.sekretess_lagrum FROM begaran_handling bh JOIN handling h "
                                          "ON h.id = bh.handling_id WHERE bh.begaran_id = ?", (id,)):
                     lagrum += [x for x in json.loads(m or "[]") if x in _kanda and x not in lagrum]
+        if med_forbehall:
+            from .katalog import LAGRUM as _kanda_fb
+            fb_lag = str(body.get("forbehall_lagrum") or "").strip()
+            if fb_lag:
+                if fb_lag not in _kanda_fb:
+                    raise HTTPException(400, "Välj ett giltigt lagrum i listan för förbehållet.",
+                                        headers={"X-Fel-Falt": "forbehall_lagrum"})
+                if fb_lag not in lagrum:
+                    lagrum.append(fb_lag)
         if maskning_ids and not ar_json:
             # Sidan var gammal: en handling har tagits bort ur begäran efter att sidan visades (2026-10-09).
             tillatna = set(fil_ids) | {r[0] for r in conn.execute(
@@ -2803,9 +2861,12 @@ async def begaran_beslut(request: Request, id: int):
             raise HTTPException(400, "Beslutet ska ange vilket lagrum som gäller för det som inte lämnas ut. "
                                      "Maska uppgifterna med lagrum, eller markera handlingen som sekretess med lagrum.",
                                 headers={"X-Fel-Falt": "typ"})
-        # Skolans överväganden ska stå i varje avslag och delvis avslag (riktlinjen, 5.1).
-        if typ != "UTLAMNANDE" and not str(body.get("motivering") or "").strip():
-            raise HTTPException(400, "Skriv skolans överväganden. De visas i beslutet vid avslag och maskning.",
+        if med_forbehall and not lagrum:
+            raise HTTPException(400, "Välj vilket lagrum i OSL som förbehållet grundas på.",
+                                headers={"X-Fel-Falt": "forbehall_lagrum"})
+        # Skolans överväganden ska stå i varje avslag, delvis avslag och utlämnande med förbehåll (riktlinjen 5.1, F4).
+        if (typ != "UTLAMNANDE" or med_forbehall) and not str(body.get("motivering") or "").strip():
+            raise HTTPException(400, "Skriv skolans överväganden. De visas i beslutet vid avslag, maskning och förbehåll.",
                                 headers={"X-Fel-Falt": "motivering"})
         # Fyra ögon: någon annan än du ska besluta om maskningar som du själv har lagt till.
         if maskning_ids:
@@ -2827,11 +2888,13 @@ async def begaran_beslut(request: Request, id: int):
         if omprovning:
             if not user.get("kan_besluta"):
                 raise HTTPException(403, "Bara den som har delegation får fatta ett nytt beslut efter ett överklagande.")
-            # Omprövningen får aldrig lämna ut mindre än det beslut som överklagades.
+            # Omprövningen får aldrig lämna ut mindre än det beslut som överklagades (inkl. inga nya förbehåll, F8).
             try:
-                _ov.kontrollera_omprovning(conn, omprovning, typ, fil_ids, maskning_ids)
+                _ov.kontrollera_omprovning(conn, omprovning, typ, fil_ids, maskning_ids,
+                                           forbehall=body.get("forbehall", ""))
             except ValueError as e:
-                raise HTTPException(400, str(e), headers={"X-Fel-Falt": "typ"})
+                falt_ov = "forbehall" if "lägga till ett förbehåll" in str(e).lower() else "typ"
+                raise HTTPException(400, str(e), headers={"X-Fel-Falt": falt_ov})
         from .service import beslut_fatta, ONSKAD_FORMER
         vald_form = body.get("onskad_form") or None  # beslutsfattaren valde i beslutsvyn
         if vald_form and vald_form not in ONSKAD_FORMER:
@@ -2855,9 +2918,9 @@ async def begaran_beslut(request: Request, id: int):
                 utfall = _ov.efter_omprovning(conn, store, omprovning, user, bid) if omprovning else None
         except ValueError as e:
             from .leverans import SVAR_KRAVS
-            from .service import RESTEN_KRAVS, NAMN_I_BESLUTET
+            from .service import RESTEN_KRAVS, NAMN_I_BESLUTET, FORBEHALL_FEL_FALT
             falt = {SVAR_KRAVS: "sekretess_utlamnas", RESTEN_KRAVS: "resten_lamnas_ut",
-                    NAMN_I_BESLUTET: "motivering"}.get(str(e))
+                    NAMN_I_BESLUTET: "motivering", **FORBEHALL_FEL_FALT}.get(str(e))
             raise HTTPException(400, str(e), headers={"X-Fel-Falt": falt} if falt else None)
         except PermissionError as e:
             raise HTTPException(403, str(e))

@@ -1492,8 +1492,19 @@ details.begaran > summary .bricka { margin-right: .35rem; }
 .beslut-nasta { background: color-mix(in srgb, var(--primary) 7%, var(--surface)); border: 1px solid var(--border);
   border-radius: 10px; padding: .75rem 1rem; margin: 0 0 1rem; }
 .beslut-nasta p { margin: 0; }
-details.mer-om, details.maska-mer, details.maskningar-i-beslut, details.utlamning-val { margin: .5rem 0; }
-details.mer-om > summary, details.maskningar-i-beslut > summary, details.utlamning-val > summary { cursor: pointer; font-size: .9rem; color: var(--primary); }
+details.mer-om, details.maska-mer, details.maskningar-i-beslut, details.utlamning-val, details.forbehall-val { margin: .5rem 0; }
+details.mer-om > summary, details.maskningar-i-beslut > summary, details.utlamning-val > summary, details.forbehall-val > summary { cursor: pointer; font-size: .9rem; color: var(--primary); }
+details.forbehall-val[open] { padding: .75rem 1rem; border: 1px solid var(--border); border-radius: var(--radie); background: var(--surface-2); }
+.forbehall-innehall { margin-top: .65rem; }
+.forbehall-aktivera { display: flex; gap: .5rem; align-items: flex-start; font-weight: 600; margin: .5rem 0; }
+.forbehall-falt { margin-top: .75rem; }
+.forbehall-mallar { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin: .25rem 0 .45rem; }
+.forbehall-kontroll { margin-top: .75rem; }
+.forbehall-kontroll label { display: flex; gap: .5rem; align-items: flex-start; margin: .4rem 0; }
+.forbehall-kontroll-svar { margin: .6rem 0; }
+.forbehall-kontroll-svar p, .forbehall-kontroll-svar li { font-weight: 400; }
+.forbehall-kontroll-svar ul { margin: .35rem 0 .35rem 1.2rem; }
+.forbehall-forslag { margin: .45rem 0; padding: .45rem .65rem; background: var(--surface); border-radius: 6px; border: 1px solid var(--border); }
 details.maska-mer > summary { cursor: pointer; font-weight: 600; color: var(--primary); }
 /* Pröva handling i Beslut (beslut av användaren 2026-11-23): bedömning och maskningsverktyg först i två kolumner,
    därefter dokumentet i full bredd under för bästa läsbarhet. */

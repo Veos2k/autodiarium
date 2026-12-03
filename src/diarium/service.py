@@ -4129,6 +4129,46 @@ def begaran_kalla_sekretess(conn, kalla_handling_id, fallback_lagrum=None):
     )
 
 
+FORBEHALL_AVSLAG = "Förbehåll kan bara användas när handlingar lämnas ut, inte vid helt avslag."
+FORBEHALL_ANONYM = (
+    "Utlämnande med förbehåll kräver en känd, namngiven mottagare. En anonym sökande kan inte bindas "
+    "av ett förbehåll (10 kap. 14 § OSL). Fyll i sökandens namn på begäran först."
+)
+FORBEHALL_TEXT_KORT = (
+    "Skriv ett tydligt förbehåll som anger hur mottagaren får använda uppgifterna och att de inte får lämnas vidare."
+)
+FORBEHALL_TEXT_LANG = "Förbehållet är för långt (högst 2 000 tecken)."
+FORBEHALL_LAGRUM = "Välj vilket lagrum i OSL som förbehållet grundas på."
+FORBEHALL_MOTIVERING = (
+    "Skriv skolans överväganden: varför maskning inte räcker och varför förbehållet undanröjer risken för skada eller men."
+)
+FORBEHALL_INTE_MASKA = "Kryssa i att maskning inte räcker och att utlämnande utan förbehåll innebär risk för skada eller men."
+FORBEHALL_UNDANROJER = "Kryssa i att du bedömer att mottagaren följer förbehållet och att det undanröjer risken."
+FORBEHALL_LEGITIMATION = "Kryssa i att mottagarens identitet ska kontrolleras vid utlämnandet."
+FORBEHALL_ELEVNAMN = (
+    "Förbehållet verkar innehålla en elevs namn. Beslutet är en allmän handling – skriv om utan namn "
+    "(till exempel \"eleven\" eller \"berörd elev\")."
+)
+FORBEHALL_FEL_FALT = {
+    FORBEHALL_AVSLAG: "forbehall",
+    FORBEHALL_ANONYM: "forbehall",
+    FORBEHALL_TEXT_KORT: "forbehall",
+    FORBEHALL_TEXT_LANG: "forbehall",
+    FORBEHALL_ELEVNAMN: "forbehall",
+    FORBEHALL_LAGRUM: "forbehall_lagrum",
+    FORBEHALL_MOTIVERING: "motivering",
+    FORBEHALL_INTE_MASKA: "forbehall_inte_maska",
+    FORBEHALL_UNDANROJER: "forbehall_undanrojer",
+    FORBEHALL_LEGITIMATION: "forbehall_legitimation",
+}
+
+
+def ar_anonym_sokande(sokande):
+    """True när sökanden saknar ett riktigt namn och därför inte kan bindas av ett förbehåll (10 kap. 14 § OSL)."""
+    s = (sokande or "").strip().lower()
+    return not s or s in ("anonym", "okänd", "okand", "ej angivet", "ingen", "-")
+
+
 def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
                  motivering, user, onskad_form="PA_STALLET", body=None, mall_id=None, extra=None):
     """Fatta beslut om begäran.
@@ -4175,6 +4215,34 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     if not checklista.get("resten_lamnas_ut"):
         raise ValueError(RESTEN_KRAVS)
 
+
+    # Utlämnande med förbehåll (10 kap. 14 § OSL — regler F1–F6, docs/plan/2026-12-03_utlamnande_med_forbehall.md).
+    med_forbehall = bool((body or {}).get("med_forbehall"))
+    forbehall_text = str((body or {}).get("forbehall") or "").strip() if med_forbehall else ""
+    if med_forbehall:
+        if not user.get("kan_besluta"):
+            raise PermissionError("Bara den som har delegation får besluta om utlämnande med förbehåll (10 kap. 14 § OSL).")
+        if typ == "AVSLAG":
+            raise ValueError(FORBEHALL_AVSLAG)
+        if ar_anonym_sokande(beg["sokande"]):
+            raise ValueError(FORBEHALL_ANONYM)
+        if len(forbehall_text) < 10:
+            raise ValueError(FORBEHALL_TEXT_KORT)
+        if len(forbehall_text) > 2000:
+            raise ValueError(FORBEHALL_TEXT_LANG)
+        if not lagrum or any(l not in LAGRUM for l in lagrum):
+            raise ValueError(FORBEHALL_LAGRUM)
+        if not (motivering or "").strip():
+            raise ValueError(FORBEHALL_MOTIVERING)
+        fb_check = (body or {}).get("forbehall_check") or {}
+        if not fb_check.get("forbehall_inte_maska"):
+            raise ValueError(FORBEHALL_INTE_MASKA)
+        if not fb_check.get("forbehall_undanrojer"):
+            raise ValueError(FORBEHALL_UNDANROJER)
+        if not fb_check.get("forbehall_legitimation"):
+            raise ValueError(FORBEHALL_LEGITIMATION)
+        if elevnamn_i_text(conn, forbehall_text, bara_hela=True):
+            raise ValueError(FORBEHALL_ELEVNAMN)
 
     # Endast användare med kan_besluta får besluta om maskning/avslag
     if typ != "UTLAMNANDE" or maskning_ids:
@@ -4226,8 +4294,10 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     # (användaren 2026-10-22: förvalet "nej" lät en utredning om ett barn gå till mamman med e-post).
     # Svaret behövs bara när diariet inte redan ser att utlämnandet är känsligt.
     svar = str((body or {}).get("sekretess_utlamnas", "")).strip().lower()
-    sekretess_utlamnas = leverans._ar_ja(svar)
-    kanslig = leverans.kanslig_utlamning(conn, begaran_id, typ, fil_ids, maskning_ids, sekretess_utlamnas, motivering or "")
+    sekretess_utlamnas = True if forbehall_text else leverans._ar_ja(svar)
+    kanslig = leverans.kanslig_utlamning(
+        conn, begaran_id, typ, fil_ids, maskning_ids, sekretess_utlamnas, motivering or "", forbehall=forbehall_text
+    )
     if not kanslig and svar not in ("1", "0", "ja", "nej", "true", "false", "on") \
             and leverans.fragan_kravs(conn, begaran_id, typ, fil_ids):
         raise ValueError(leverans.SVAR_KRAVS)
@@ -4276,9 +4346,11 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     from .katalog import ladda_mallar
     mallar = ladda_mallar()
     
-    # Välj mall: särskild mall för ett enda lagrum om den finns, annars den allmänna.
+    # Välj mall: särskild mall för förbehåll (F5), annars lagrumsmall eller allmän mall.
     if mall_id:
         pass
+    elif forbehall_text:
+        mall_id = "beslut_utlamnande_forbehall"
     elif typ == "UTLAMNANDE":
         mall_id = "beslut_utlamnande_helt"
     elif typ == "AVSLAG":
@@ -4359,6 +4431,7 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
         "{{begarda_handlingar}}": begarda_text(conn, begaran_id, beg["begaran_text"], motivering),
         "{{utlamnas}}": utlamnas,
         "{{maskerat}}": maskerat,
+        "{{forbehall}}": forbehall_text,
         # Skolans överväganden skrivs av beslutsfattaren i beslutsformuläret och sparas i beslut.motivering.
         "{{skolans_overvaganden}}": (motivering or "").strip(),
         "{{skadeprovning}}": motivering or "",
@@ -4380,6 +4453,11 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     har_besvar = "{{besvarshanvisning}}" in mall_text
     for var, val in ersattningar.items():
         doc_text = doc_text.replace(var, val)
+    # F5: kombineras förbehåll med maskning (DELVIS_AVSLAG) redovisas det som maskats under ## Beslut.
+    if forbehall_text and maskerat and "Lämnas inte ut (maskerat):" not in doc_text:
+        rad_ut = f"Lämnas ut: {utlamnas}"
+        if rad_ut in doc_text:
+            doc_text = doc_text.replace(rad_ut, f"{rad_ut}\n\nLämnas inte ut (maskerat): {maskerat}", 1)
     # Uppgifter med sekretess lämnas ut till den det gäller eller till vårdnadshavaren (L4, L5): skälet säger det, och
     # beslutsfattarens överväganden står med. Förut stod "inte funnit något hinder" (B10 i genomgången 2026-11-15).
     if typ == "UTLAMNANDE" and sekretess_utlamnas and bygger_pa_vem_som_begar(conn, begaran_id, motivering):
@@ -4444,14 +4522,22 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
         sokning_info["platser"] = json_mod.loads(beg["sokning_platser"])
     
     # Skapa beslut
+    omfattning_obj = {
+        "fil_ids": omfattning_fil_ids,
+        "maskning_ids": maskning_ids,
+        "sokning": sokning_info,
+        "sekretess_utlamnas": sekretess_utlamnas,
+    }
+    if forbehall_text:
+        omfattning_obj["forbehall"] = forbehall_text
+        omfattning_obj["forbehall_bekraftad"] = True
     conn.execute("""
         INSERT INTO beslut (arende_id, typ, omfattning, lagrum, motivering,
             beslutsfattare, beslutat_at, dokument_fil_id)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         beg["arende_id"], typ,
-        json_mod.dumps({"fil_ids": omfattning_fil_ids, "maskning_ids": maskning_ids, "sokning": sokning_info,
-                        "sekretess_utlamnas": sekretess_utlamnas}),
+        json_mod.dumps(omfattning_obj, ensure_ascii=False),
         json_mod.dumps(lagrum),
         motivering,
         user_id_str,
@@ -4476,9 +4562,13 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     conn.execute("UPDATE begaran SET status = 'BESLUTAD', avgift_kr = ? WHERE id = ?",
                  (avgift, begaran_id))
 
-    # Logga
+    # Logga (inga personnamn i auditloggen)
+    efter_logg = {"typ": typ}
+    if forbehall_text:
+        efter_logg["forbehall"] = True
+        efter_logg["lagrum"] = lagrum
     logg(conn, "ANVANDARE", "DECIDE", "beslut", bid,
-         efter=json_mod.dumps({"typ": typ}),
+         efter=json_mod.dumps(efter_logg, ensure_ascii=False),
          orsak=motivering,
          aktor_id=user_id_str)
 

@@ -275,7 +275,8 @@ def beslut_att_overklaga(conn, begaran_id):
     for r in conn.execute("SELECT * FROM beslut WHERE arende_id = ? ORDER BY id DESC", (b["arende_id"],)):
         if r["id"] < nytt:  # ändrat efter omprövning: det nya beslutet gäller
             continue
-        if r["typ"] in ("AVSLAG", "DELVIS_AVSLAG") or json.loads(r["omfattning"] or "{}").get("maskning_ids"):
+        om = json.loads(r["omfattning"] or "{}")
+        if r["typ"] in ("AVSLAG", "DELVIS_AVSLAG") or om.get("maskning_ids") or om.get("forbehall"):
             return r
     return None
 
@@ -504,7 +505,8 @@ def urval_handlingar(conn, ov):
     följer aldrig med. Gäller det gällande beslutet: efter omprövning är det det nya beslutet.
     Returnerar (med: [{fil_id, titel}], ej_med: [beskrivning])."""
     beslut = _gallande_beslut(conn, ov)
-    fil_ids = [] if beslut["typ"] == "AVSLAG" else json.loads(beslut["omfattning"] or "{}").get("fil_ids", [])
+    om = json.loads(beslut["omfattning"] or "{}") if beslut["typ"] != "AVSLAG" else {}
+    fil_ids = om.get("fil_ids", [])
     med, sedda, med_handlingar = [], set(), set()
     for fid in fil_ids:
         f = conn.execute("SELECT f.id, f.sha256, f.roll, f.handling_id, h.beskrivning, h.sekretess_lagrum FROM fil f "
@@ -515,6 +517,8 @@ def urval_handlingar(conn, ov):
         if f["roll"] == "MASKERAD":
             titel = f"{beskr} (maskad)"
         else:
+            if om.get("forbehall"):
+                continue  # original utlämnat med förbehåll omfattas fortfarande av sekretess (F8)
             bh = conn.execute("SELECT status FROM begaran_handling WHERE begaran_id = ? AND handling_id = ?",
                               (ov["begaran_id"], f["handling_id"])).fetchone()
             if f["roll"] != "ORIGINAL" or not bh or bh["status"] != "OFFENTLIG" or json.loads(f["sekretess_lagrum"] or "[]"):
@@ -762,10 +766,17 @@ def _ruta_i(ny, gammal, tol=0.5):
         and ny["x1"] <= gammal["x1"] + tol and ny["y1"] <= gammal["y1"] + tol)
 
 
-def kontrollera_omprovning(conn, ov, typ, fil_ids, maskning_ids):
+def kontrollera_omprovning(conn, ov, typ, fil_ids, maskning_ids, forbehall=""):
     """Det nya beslutet får aldrig lämna ut mindre än det förra, och ska lämna ut mer. ValueError med en tydlig text annars:
-    ingen handling som lämnades ut får avslås eller få fler eller större maskningar."""
-    gammalt = _utlamnat(conn, _gallande_beslut(conn, ov))
+    ingen handling som lämnades ut får avslås eller få fler eller större maskningar, och inget nytt förbehåll får läggas till."""
+    gammalt_beslut = _gallande_beslut(conn, ov)
+    gammalt_om = json.loads(gammalt_beslut["omfattning"] or "{}") if gammalt_beslut["typ"] != "AVSLAG" else {}
+    gammalt_forbehall = (gammalt_om.get("forbehall") or "").strip()
+    nytt_forbehall = (forbehall or "").strip()
+    if nytt_forbehall and not gammalt_forbehall:
+        raise ValueError("Du kan inte lägga till ett förbehåll vid omprövning av ett beslut som inte hade något "
+                         "förbehåll. En omprövning får bara lämna ut mer, aldrig inskränka mer.")
+    gammalt = _utlamnat(conn, gammalt_beslut)
     if typ == "AVSLAG":
         nytt, nya_rutor = {}, []
     else:
@@ -790,19 +801,23 @@ def kontrollera_omprovning(conn, ov, typ, fil_ids, maskning_ids):
             if not any(_ruta_i(m, g) for g in gamla_rutor):
                 raise ValueError(f"Det nya beslutet döljer mer i {namn(hid)} än det förra beslutet gjorde. "
                                  "En omprövning får bara lämna ut mer, aldrig mindre. Ta bort rutan.")
-    mer = set(nytt) - set(gammalt) or any(
+    lyft_forbehall = bool(gammalt_forbehall) and not bool(nytt_forbehall)
+    mer = set(nytt) - set(gammalt) or lyft_forbehall or any(
         not any(_ruta_i(g, m) for m in nytt[hid]) for hid, gamla in gammalt.items() for g in gamla)
     if not mer:
+        if gammalt_forbehall:
+            raise ValueError("Det nya beslutet lämnar inte ut mer än det förra. Ta bort förbehållet, ta bort en "
+                             "maskning eller lämna ut en handling till, eller avbryt omprövningen.")
         raise ValueError("Det nya beslutet lämnar inte ut mer än det förra. Ta bort en maskning eller lämna ut en handling "
                          "till, eller avbryt omprövningen.")
 
 
 def ar_helt_utlamnande(conn, begaran_id, beslut):
-    """Lämnar beslutet ut allt som begäran gäller, utan maskning och utan avslag?"""
+    """Lämnar beslutet ut allt som begäran gäller, utan maskning, förbehåll och avslag?"""
     if beslut["typ"] != "UTLAMNANDE":
         return False
     om = json.loads(beslut["omfattning"] or "{}")
-    if om.get("maskning_ids"):
+    if om.get("maskning_ids") or om.get("forbehall"):
         return False
     alla = {r[0] for r in conn.execute("SELECT f.id FROM begaran_handling bh JOIN fil f ON f.handling_id = bh.handling_id "
                                        "WHERE bh.begaran_id = ? AND f.roll = 'ORIGINAL'", (begaran_id,))}

@@ -58,6 +58,7 @@
 <section id="leverans" class="svarsmall">
 {% if lev.steg == "REKOMMENDERAT" %}
 <h3>Brevet är skickat</h3>
+{% if beslut and beslut[-1].har_forbehall %}<p class="notis varning" role="note"><strong>Utlämnande med förbehåll (10 kap. 14 § OSL).</strong> Förbehållet innebär tystnadsplikt för mottagaren – kontrollera mottagarens adress noggrant och begär alltid mottagningsbevis.</p>{% endif %}
 <p>Skicka brevet med rekommenderat brev och begär mottagningsbevis. Kryssa sedan i här. Beslutet och handlingarna finns i paketet:
 {% for x in beslut %}{% if loop.last %}<a href="/api/beslut/{{ x.id }}/paket">hämta beslut och handlingar (zip)</a>{% endif %}{% endfor %}.</p>
 {% if not lev.postadress %}
@@ -80,6 +81,7 @@
 </form>
 {% else %}
 <h3>När personen hämtar eller läser</h3>
+{% if beslut and beslut[-1].har_forbehall %}<p class="notis varning" role="note"><strong>Utlämnande med förbehåll (10 kap. 14 § OSL).</strong> Förbehållet innebär tystnadsplikt för mottagaren – kontrollera alltid giltig legitimation innan handlingarna lämnas ut.</p>{% endif %}
 <p>Handlingarna innehåller uppgifter med sekretess. Lämna ut dem bara när personen har visat legitimation. Personen kan hämta dem hos oss eller läsa dem på plats.
 {% for x in beslut %}{% if loop.last %}Beslutet och handlingarna finns i paketet: <a href="/api/beslut/{{ x.id }}/paket">hämta beslut och handlingar (zip)</a>.{% endif %}{% endfor %}</p>
 <form hx-post="/api/begaran/{{ b.id }}/leverans" hx-disabled-elt="button" data-kraver-inmatning>
@@ -880,7 +882,7 @@ lagrummen och hur man överklagar. Välj datum om personen bara vill ha en viss 
 {% if beslut %}
 <section class="kort" id="beslut">
 <h2><span class="del-ikon">{{ ikon("klubba") }}</span>Beslut</h2>
-<ul class="lista">{% for x in beslut %}<li>{{ x.typ_text }} {{ x.beslutat_at | datum }}{% if x.beslutsfattare == user.id|string or user.roll == "ADMIN" %} – <a href="/api/beslut/{{ x.id }}/paket">hämta beslut och handlingar (zip)</a>{% endif %}</li>{% endfor %}</ul>
+<ul class="lista">{% for x in beslut %}<li>{{ x.typ_text }}{% if x.har_forbehall %} <span class="badge badge-varning">Med förbehåll</span>{% endif %} {{ x.beslutat_at | datum }}{% if x.beslutsfattare == user.id|string or user.roll == "ADMIN" %} – <a href="/api/beslut/{{ x.id }}/paket">hämta beslut och handlingar (zip)</a>{% endif %}</li>{% endfor %}</ul>
 {% if b.kod == "EXPEDIERAD" %}
 <p>{% if skicka_sjalv and not b.svar_epost_at %}Svaret sparades {{ b.expedierad_at | datum }}.{% else %}Svaret skickades {{ b.expedierad_at | datum }}.{% endif %}</p>
 {% endif %}

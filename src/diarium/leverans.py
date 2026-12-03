@@ -264,7 +264,7 @@ def fragan_kravs(conn, begaran_id, typ, fil_ids):
     return False
 
 
-def kanslig_utlamning(conn, begaran_id, typ, fil_ids, maskning_ids=(), uttryckligt=False, motivering=""):
+def kanslig_utlamning(conn, begaran_id, typ, fil_ids, maskning_ids=(), uttryckligt=False, motivering="", forbehall=""):
     """Lämnas uppgifter ut som omfattas av sekretess? Svar: en lista med skäl, tom när svaret är nej.
 
     Regeln. Ett avslag lämnar inget ut, så det är aldrig känsligt. I övrigt är utlämnandet känsligt om
@@ -315,6 +315,13 @@ def kanslig_utlamning(conn, begaran_id, typ, fil_ids, maskning_ids=(), uttryckli
                          "text": f"{namn} ({', '.join(sorted(markerat))}) lämnas ut till den som begär som vårdnadshavare "
                                  "(12 kap. 3 § OSL) eller som den det gäller (12 kap. 1 § OSL). Uppgifterna har sekretess "
                                  "mot alla andra, så mottagaren ska visa legitimation eller få ett rekommenderat brev"})
+    if (forbehall or "").strip():
+        skal.append({
+            "handling_id": None, "beskrivning": "", "lagrum": [],
+            "text": "Handlingarna lämnas ut med förbehåll (10 kap. 14 § OSL). Mottagarens identitet måste "
+                    "kontrolleras: välj rekommenderat brev med mottagningsbevis, hämtas personligen mot "
+                    "legitimation eller läsa på plats efter legitimationskontroll",
+        })
     if uttryckligt and not skal:
         skal.append({"handling_id": None, "beskrivning": "", "lagrum": [],
                      "text": "Beslutsfattaren har markerat att sekretessbelagda uppgifter lämnas ut"})
@@ -327,7 +334,7 @@ def beslut_ar_kanslig(conn, begaran_id, beslut):
         return []
     om = json.loads(beslut["omfattning"] or "{}")
     return kanslig_utlamning(conn, begaran_id, beslut["typ"], om.get("fil_ids", []), om.get("maskning_ids", []),
-                             bool(om.get("sekretess_utlamnas")), beslut["motivering"] or "")
+                             bool(om.get("sekretess_utlamnas")), beslut["motivering"] or "", om.get("forbehall", ""))
 
 
 def begaran_kanslig(conn, begaran_id):

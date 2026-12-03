@@ -2037,6 +2037,192 @@ document.addEventListener('submit', e => {
     skal.addEventListener('input', () => { if (skal.value.trim()) glomMeddelanden(); });
 })();
 
+// Utlämnande med förbehåll (10 kap. 14 § OSL, beslut av användaren 2026-12-03):
+// hopfälld panel på /beslut/{id}, startfraser och rådgivande AI-kontroll kopplad till Fråga AI.
+(() => {
+    const krysser = document.querySelectorAll('input[data-forbehall-toggle]');
+    if (!krysser.length) return;
+    const mallTexter = new Set(
+        [...document.querySelectorAll('button[data-forbehall-mall]')].map(b => b.dataset.forbehallMall || '')
+    );
+
+    krysser.forEach(cb => {
+        const box = document.getElementById(cb.dataset.forbehallToggle);
+        const bid = cb.dataset.begaranId;
+        const form = cb.form;
+        if (!box || !form) return;
+        const motivering = document.getElementById('motivering' + bid);
+        const sekSelect = document.getElementById('utlamning-sekretess' + bid);
+        const formSelect = document.getElementById('utlamning-form' + bid);
+        const synka = () => {
+            const pa = cb.checked;
+            box.hidden = !pa;
+            box.querySelectorAll('[data-forbehall-krav]').forEach(el => {
+                el.required = pa;
+            });
+            if (motivering) motivering.required = pa;
+            if (pa) {
+                if (sekSelect) sekSelect.value = '1';
+                // F6: förbehåll kräver säker leverans med identitetskontroll – byt bort e-post/vanligt brev och visa valet.
+                if (formSelect && (formSelect.value === 'EPOST' || formSelect.value === 'PAPPER')) {
+                    formSelect.value = 'HAMTAS';
+                    const det = formSelect.closest('details.utlamning-val');
+                    if (det) det.open = true;
+                }
+                const avslag = form.querySelector('input[name=typ][value=AVSLAG]');
+                if (avslag && avslag.checked) {
+                    const harMask = form.querySelector('input[name=maskning_ids]:checked');
+                    const mal = form.querySelector('input[name=typ][value=' + (harMask ? 'DELVIS_AVSLAG' : 'UTLAMNANDE') + ']');
+                    if (mal) mal.checked = true;
+                }
+            }
+        };
+        cb.addEventListener('change', synka);
+        // Byter beslutsfattaren till Helt avslag avmarkeras förbehållet automatiskt (F2).
+        form.querySelectorAll('input[name=typ]').forEach(rad => {
+            rad.addEventListener('change', () => {
+                if (rad.checked && rad.value === 'AVSLAG' && cb.checked) {
+                    cb.checked = false;
+                    synka();
+                }
+            });
+        });
+        synka();
+    });
+
+    document.querySelectorAll('button[data-forbehall-mall]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const falt = document.getElementById(btn.dataset.target);
+            if (!falt || falt.readOnly) return;
+            const fras = btn.dataset.forbehallMall || '';
+            const nu = falt.value.trim();
+            if (!nu || mallTexter.has(nu)) {
+                falt.value = fras;
+            } else if (!nu.includes(fras)) {
+                falt.value = nu + '\n\n' + fras;
+            }
+            falt.focus();
+            falt.dispatchEvent(new Event('input', {bubbles: true}));
+        });
+    });
+
+    document.querySelectorAll('button[data-forbehall-kontroll]').forEach(knapp => {
+        knapp.addEventListener('click', async () => {
+            const bid = knapp.dataset.forbehallId;
+            const falt = document.getElementById('forbehall-' + bid);
+            const lagrum = document.getElementById('forbehall-lagrum-' + bid);
+            const motivering = document.getElementById('motivering' + bid);
+            const svar = document.getElementById('forbehall-kontroll-svar-' + bid);
+            if (!falt || !svar) return;
+            if (!falt.value.trim()) {
+                meddela('Skriv ett förbehåll först innan AI-stödet kontrollerar det.', 'fel');
+                falt.focus();
+                return;
+            }
+            knapp.disabled = true;
+            const yta = falt.closest('.formulera-falt');
+            const klar = () => {
+                if (yta) yta.classList.remove('arbetar');
+                falt.readOnly = false;
+                falt.removeAttribute('aria-busy');
+                knapp.disabled = false;
+            };
+            if (yta) yta.classList.add('arbetar');
+            falt.readOnly = true;
+            falt.setAttribute('aria-busy', 'true');
+            svar.hidden = true;
+            svar.replaceChildren();
+            const chatt = window.diariumAiChatt;
+            const jid = 'forbehall-kontroll-' + bid;
+            if (chatt) {
+                chatt.starta({
+                    id: jid, tid: 'kort',
+                    text: 'Jag låser förbehållsfältet en kort stund medan jag kontrollerar formuleringen mot 10 kap. 14 § OSL — vänta några sekunder…'
+                });
+            }
+            const fd = new FormData();
+            fd.append('forbehall', falt.value);
+            if (lagrum && lagrum.value) fd.append('forbehall_lagrum', lagrum.value);
+            if (motivering && motivering.value) fd.append('motivering', motivering.value);
+            const m = document.cookie.match(/(?:^|; )csrf=([^;]+)/);
+            try {
+                const r = await fetch(knapp.dataset.forbehallKontroll, {
+                    method: 'POST',
+                    body: fd,
+                    headers: Object.assign({'HX-Request': 'true'}, m ? {'X-CSRF': m[1]} : {})
+                });
+                if (!r.ok) {
+                    let d = 'Något gick fel (' + r.status + ').';
+                    try { d = (await r.json()).detail || d; } catch (_) {}
+                    throw new Error(d);
+                }
+                const data = await r.json();
+                klar();
+                svar.className = 'forbehall-kontroll-svar notis ' + (data.ok ? 'info' : 'varning');
+                const rubrik = document.createElement('p');
+                const st = document.createElement('strong');
+                st.textContent = data.ok
+                    ? (data.ai_svarade ? 'AI-stödet: ser bra ut.' : 'Regelkontrollen: inga automatiska varningar.')
+                    : 'Kontrollera formuleringen innan du beslutar.';
+                rubrik.appendChild(st);
+                svar.appendChild(rubrik);
+                if (Array.isArray(data.varningar) && data.varningar.length) {
+                    const ul = document.createElement('ul');
+                    data.varningar.forEach(v => {
+                        const li = document.createElement('li');
+                        li.textContent = v;
+                        ul.appendChild(li);
+                    });
+                    svar.appendChild(ul);
+                }
+                if (data.kommentar) {
+                    const kp = document.createElement('p');
+                    kp.textContent = data.kommentar;
+                    svar.appendChild(kp);
+                }
+                if (data.forslag) {
+                    const fp = document.createElement('p');
+                    fp.className = 'forbehall-forslag';
+                    const etikett = document.createElement('strong');
+                    etikett.textContent = 'Förslag: ';
+                    fp.appendChild(etikett);
+                    fp.appendChild(document.createTextNode(data.forslag));
+                    svar.appendChild(fp);
+                    const anvand = document.createElement('button');
+                    anvand.type = 'button';
+                    anvand.className = 'sekundar liten';
+                    anvand.textContent = 'Använd förslaget';
+                    anvand.addEventListener('click', () => {
+                        falt.value = data.forslag;
+                        falt.focus();
+                    });
+                    svar.appendChild(anvand);
+                }
+                const fot = document.createElement('p');
+                const sm = document.createElement('small');
+                sm.textContent = 'Rådet ersätter inte din egen prövning – du bestämmer som beslutsfattare.';
+                fot.appendChild(sm);
+                svar.appendChild(fot);
+                svar.hidden = false;
+                if (chatt) {
+                    const msg = data.ok
+                        ? 'Kontrollen av förbehållet är klar och inga brister hittades. Fältet är upplåst igen.'
+                        : 'Kontrollen av förbehållet hittade synpunkter att granska i formuläret. Fältet är upplåst igen.';
+                    chatt.klar(jid, msg);
+                }
+            } catch (err) {
+                klar();
+                svar.className = 'forbehall-kontroll-svar notis fel';
+                const p = document.createElement('p');
+                p.textContent = err.message || 'Något gick fel. Försök igen.';
+                svar.appendChild(p);
+                svar.hidden = false;
+                if (chatt) chatt.fel(jid, 'Jag kunde inte kontrollera förbehållet just nu: ' + (err.message || 'fel') + ' Fältet är upplåst igen.');
+            }
+        });
+    });
+})();
+
 // Ingen sekretess: en ruta som visar att handlingen är prövad och inte har sekretess. Den skickas inte: inget lagrum
 // valt betyder ingen sekretess. Kryssar man i den tas lagrum och Dölj bort, väljer man ett lagrum försvinner krysset.
 (() => {

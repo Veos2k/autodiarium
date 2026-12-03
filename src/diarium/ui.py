@@ -1967,9 +1967,10 @@ def register_ui_routes(app):
                     SELECT h.id, h.beskrivning, bh.status, bh.lagrum FROM begaran_handling bh
                     JOIN handling h ON h.id = bh.handling_id WHERE bh.begaran_id = ?""", (begaran["id"],))]
             beslut = [dict(x) for x in conn.execute(
-                "SELECT id, typ, beslutat_at, beslutsfattare FROM beslut WHERE arende_id = ? ORDER BY id", (id,))]
+                "SELECT id, typ, omfattning, beslutat_at, beslutsfattare FROM beslut WHERE arende_id = ? ORDER BY id", (id,))]
             for x in beslut:
                 x["typ_text"] = KODER.get(x["typ"], x["typ"])
+                x["har_forbehall"] = bool((json.loads(x.get("omfattning") or "{}")).get("forbehall"))
             # Map codes to Swedish labels
             arende_dict = dict(arende)
             arende_dict["status_kod"] = arende_dict["status"]
@@ -2734,9 +2735,10 @@ def register_ui_routes(app):
             )
             sok_tagg_grupper = tagg_grupper(conn) if kan_samla else []
             beslut = [dict(x) for x in conn.execute(
-                "SELECT id, typ, beslutat_at, beslutsfattare FROM beslut WHERE arende_id = ? ORDER BY id", (b["arende_id"],))]
+                "SELECT id, typ, omfattning, beslutat_at, beslutsfattare FROM beslut WHERE arende_id = ? ORDER BY id", (b["arende_id"],))]
             for x in beslut:
                 x["typ_text"] = KODER.get(x["typ"], x["typ"])
+                x["har_forbehall"] = bool((json.loads(x.get("omfattning") or "{}")).get("forbehall"))
             svar_finns_ej = svarsmall(conn, "gdpr_inga_uppgifter" if b.get("arende_typ") == "BEGARAN_GDPR"
                                      else "svar_handling_finns_ej", b.get("arende_nr"), b) if not valda else ""
             # Rubriken står inte först i svaret: ämnesraden säger redan vad det gäller (som i de andra svaren).
@@ -2921,8 +2923,9 @@ def register_ui_routes(app):
                 b.update(dict(extra))
                 b["sokord"] = json.loads(b["sokord"] or "[]")
                 b["kalla"] = las_kalla(conn, b["kalla_handling_id"], user)
-                from .service import begaran_anonym_sekretess
+                from .service import begaran_anonym_sekretess, ar_anonym_sokande
                 b["anonym_prov"] = begaran_anonym_sekretess(conn, b["id"])
+                b["forbehall_anonym"] = ar_anonym_sokande(b.get("sokande"))
                 from .service import skydd_i_begaran, SKYDD_TEXT
                 b["skydd"] = SKYDD_TEXT if skydd_i_begaran(conn, b["id"]) else ""
                 if b["anonym_prov"]:

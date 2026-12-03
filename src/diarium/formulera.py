@@ -136,3 +136,98 @@ async def overvaganden(conn, begaran_id):
         return None
     text = str(svar.get("text") or "").strip()
     return text or None
+
+
+_FORBEHALL_BEGRANSNING = re.compile(
+    r"lämn|sprid|vidare|del[as]|offentlig|publicer|utnyttj|använd|kopier|förstör|avidentifier|obehörig",
+    re.I,
+)
+
+_FORBEHALL_SYSTEM = (
+    "Du hjälper en beslutsfattare på en skola att granska ett utkast till förbehåll enligt 10 kap. 14 § OSL. "
+    "Svara bara med JSON: {\"bedomning\": \"OK\" eller \"VARNING\", \"kommentar\": \"...\", \"forslag\": \"...\"}. "
+    "Var kort (2–4 enkla meningar på svenska). Hitta aldrig på lagrum utöver 10 kap. 14 § OSL och det lagrum som anges. "
+    "Rådet ersätter aldrig beslutsfattarens egen prövning."
+)
+
+
+async def forbehall_kontroll(conn, begaran_id, text, lagrum="", motivering=""):
+    """Rådgivande kontroll av ett förbehåll enligt 10 kap. 14 § OSL (beslut av användaren 2026-12-03).
+
+    Kör alltid deterministiska kontroller först (anonym sökande, elevnamn, längd, saknad begränsning, lagrum)
+    och ber sedan den lokala språkmodellen om en kort bedömning. Sparar inget i databasen.
+    """
+    from .katalog import LAGRUM
+    from .service import ar_anonym_sokande, elevnamn_i_text
+
+    text = (text or "").strip()
+    lagrum = (lagrum or "").strip()
+    motivering = (motivering or "").strip()
+    beg = conn.execute("SELECT sokande, begaran_text FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
+    varningar = []
+
+    if beg and ar_anonym_sokande(beg["sokande"]):
+        varningar.append("Sökanden saknar angivet namn. Ett förbehåll kan inte ställas mot en anonym person.")
+    if elevnamn_i_text(conn, text, bara_hela=True):
+        varningar.append("Texten verkar innehålla en elevs namn. Beslutet är en allmän handling – ta bort namnet.")
+    if len(text) < 25:
+        varningar.append("Förbehållet är mycket kort. Ange konkret vad mottagaren får och inte får göra med uppgifterna.")
+    if text and not _FORBEHALL_BEGRANSNING.search(text):
+        varningar.append("Det framgår inte tydligt hur mottagarens rätt att lämna uppgifterna vidare eller använda dem begränsas.")
+    if lagrum and lagrum not in LAGRUM:
+        varningar.append("Det valda lagrummet finns inte i sekretesskatalogen.")
+    elif not lagrum:
+        finns_lagrum = conn.execute(
+            "SELECT 1 FROM begaran_handling bh JOIN handling h ON h.id = bh.handling_id "
+            "WHERE bh.begaran_id = ? AND (COALESCE(bh.lagrum, '') != '' OR COALESCE(h.sekretess_lagrum, '[]') NOT IN ('', '[]')) LIMIT 1",
+            (begaran_id,),
+        ).fetchone()
+        if not finns_lagrum:
+            varningar.append("Inget sekretesslagrum är valt.")
+
+    lag_info = f"{lagrum} ({LAGRUM[lagrum]['skyddar']})" if lagrum in LAGRUM else (lagrum or "inte valt")
+    prompt = (
+        "Granska detta utkast till förbehåll enligt 10 kap. 14 § OSL inför ett beslut om utlämnande av allmän handling.\n\n"
+        f"Sekretesslagrum: {lag_info}\n"
+        f"Utkast till förbehåll:\n{text[:2000]}\n"
+        + (f"\nSkolans överväganden:\n{motivering[:1500]}\n" if motivering else "")
+        + "\nKontrollera särskilt:\n"
+        "1. Är förbehållet konkret och tydligt (vad uppgifterna får användas till, förbud mot vidarelämnande/spridning, ev. förvaring/förstöring)?\n"
+        "2. Innehåller texten några personnamn eller hemliga uppgifter som inte får stå i ett offentligt beslut?\n"
+        "3. Verkar maskning vara säkrare än förbehåll, eller är formuleringen för vag?\n"
+        "Om utkastet behöver skärpas, ge gärna ett kort förslag i \"forslag\" (utan personnamn). Annars lämna \"forslag\" tomt."
+    )
+    schema = {
+        "type": "object",
+        "properties": {
+            "bedomning": {"type": "string", "enum": ["OK", "VARNING"]},
+            "kommentar": {"type": "string", "maxLength": 700},
+            "forslag": {"type": "string", "maxLength": 800},
+        },
+        "required": ["bedomning", "kommentar", "forslag"],
+    }
+    ai_svarade = False
+    ai_ok = True
+    kommentar = ""
+    forslag = ""
+    try:
+        svar = await _llm(prompt, _FORBEHALL_SYSTEM, schema, vanta=30)
+        ai_svarade = True
+        ai_ok = svar.get("bedomning") == "OK"
+        kommentar = str(svar.get("kommentar") or "").strip()
+        forslag = str(svar.get("forslag") or "").strip()
+    except Exception as e:
+        print("forbehall_kontroll misslyckades: " + str(e))
+        kommentar = (
+            "AI-stödet svarar inte just nu, men den automatiska regelkontrollen kördes. "
+            "Läs igenom förbehållet noga själv innan du beslutar."
+        )
+
+    ok = (not varningar) and (ai_ok if ai_svarade else True)
+    return {
+        "ok": ok,
+        "varningar": varningar,
+        "kommentar": kommentar,
+        "forslag": forslag,
+        "ai_svarade": ai_svarade,
+    }

@@ -38,7 +38,7 @@ def publika_maskade(conn):
             om = json.loads(b["omfattning"] or "{}")
         except ValueError:
             continue
-        if om.get("sekretess_utlamnas") or not om.get("fil_ids"):
+        if om.get("sekretess_utlamnas") or om.get("forbehall") or not om.get("fil_ids"):
             continue
         ids = [int(i) for i in om["fil_ids"] if str(i).isdecimal()]
         rader = conn.execute(f"SELECT id, handling_id FROM fil WHERE roll = 'MASKERAD' AND mime = ? "

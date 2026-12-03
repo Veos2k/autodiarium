@@ -58,9 +58,12 @@ def _omprovning(conn, begaran_id):
     if not o:
         return None
     gammalt = ov._gallande_beslut(conn, o)
+    om = json.loads(gammalt["omfattning"] or "{}") if gammalt else {}
     return {"id": o["id"], "arende_id": o["arende_id"], "arende_nr": ov._arendenr(conn, o["arende_id"]),
             "overlamnad": o["status"] == "OVERLAMNAD", "kammarratt": o["kammarratt"] or ov.kammarratt(conn),
-            "beslut_typ": ov.BESLUT_TYPNAMN.get(gammalt["typ"], gammalt["typ"]), "beslut_datum": gammalt["beslutat_at"][:10]}
+            "beslut_typ": ov.BESLUT_TYPNAMN.get(gammalt["typ"], gammalt["typ"]), "beslut_datum": gammalt["beslutat_at"][:10],
+            "forbehall": (om.get("forbehall") or "").strip(),
+            "lagrum": json.loads(gammalt["lagrum"] or "[]") if gammalt else []}
 
 
 

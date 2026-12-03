@@ -173,12 +173,23 @@ def svar_utkast(conn, b, beslut, valda):
     from .ui import svarsmall
     avg = avgift_nu(conn, b, beslut)
     giltig = (stockholm_now() + timedelta(days=GILTIG_DAGAR)).strftime("%Y-%m-%d")
+    om = json.loads(beslut["omfattning"] or "{}") if beslut else {}
+    mask_delar = []
+    if beslut and beslut["typ"] == "DELVIS_AVSLAG":
+        mask_delar.append(
+            "Vissa uppgifter är maskade. Beslutet med skälen och hur du överklagar finns "
+            + ("med i brevet." if b.get("onskad_form") == "PAPPER" else
+               "bland filerna." if med_lank(b, beslut) else "bland handlingarna.")
+        )
+    if (om.get("forbehall") or "").strip():
+        mask_delar.append(
+            "Handlingarna lämnas ut med förbehåll (10 kap. 14 § offentlighets- och sekretesslagen). "
+            "Förbehållet innebär tystnadsplikt för dig, och brott mot förbehållet kan medföra ansvar enligt "
+            "20 kap. 3 § brottsbalken. Hela förbehållet och hur du överklagar står i beslutet."
+        )
     extra = {
         "{{handlingar}}": ", ".join(v.get("beskrivning") or f"handling {v['id']}" for v in valda) or "–",
-        "{{maskningsinfo}}": ("Vissa uppgifter är maskade. Beslutet med skälen och hur du överklagar finns "
-                              + ("med i brevet." if b.get("onskad_form") == "PAPPER" else
-                                 "bland filerna." if med_lank(b, beslut) else "bland handlingarna.")
-                              if beslut and beslut["typ"] == "DELVIS_AVSLAG" else ""),
+        "{{maskningsinfo}}": "\n\n".join(mask_delar),
         "{{avgift}}": avgift_rad(conn, avg, b.get("arende_nr")),
         "{{lank}}": LANK_HAR,
         "{{antal_ganger}}": ANTAL_TEXT[3],

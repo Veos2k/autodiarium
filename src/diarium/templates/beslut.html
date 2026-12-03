@@ -284,9 +284,71 @@
         {% if koder %}
         {{ lagrumsguide(koder, "Lagrummen i beslutet: " ~ koder | join(", "), jamfor=False) }}
         {% endif %}
+        {% if not bara_utlamnande and b.kanslig_mojlig and not b.omprovning %}
+        <details class="forbehall-val" id="forbehall-val-{{ b.id }}">
+        <summary>Lämna ut med förbehåll (10 kap. 14 § OSL – ovanligt)</summary>
+        <div class="forbehall-innehall">
+            <p class="notis varning" role="note"><strong>Använd bara i undantagsfall.</strong> Maska i första hand. Ett förbehåll får bara användas om maskning inte räcker och du bedömer att mottagaren följer förbehållet så att risken för skada eller men helt undanröjs (10 kap. 14 § OSL). Beslutet är en allmän handling – skriv inga elevnamn i förbehållet.</p>
+            {% if b.forbehall_anonym %}
+            <p class="notis fel" id="forbehall-anonym-{{ b.id }}" role="alert"><strong>Går inte för anonym sökande.</strong> Sökanden saknar namn. Ett förbehåll binder mottagaren med tystnadsplikt och kan bara beslutas för en känd, namngiven person. <a href="/begaran/{{ b.id }}#sokande">Fyll i sökandens namn på begäran</a> om personen själv har valt att uppge det.</p>
+            {% endif %}
+            <label class="forbehall-aktivera"><input type="checkbox" id="med-forbehall-{{ b.id }}" name="med_forbehall" value="1" data-forbehall-toggle="forbehall-falt-{{ b.id }}" data-begaran-id="{{ b.id }}"{% if b.forbehall_anonym %} disabled{% endif %}> Lägg till förbehåll enligt 10 kap. 14 § OSL i det här beslutet</label>
+            <div id="forbehall-falt-{{ b.id }}" class="forbehall-falt" hidden>
+                <div class="form-row">
+                    <label for="forbehall-lagrum-{{ b.id }}">Sekretesslagrum som förbehållet grundas på</label>
+                    <select id="forbehall-lagrum-{{ b.id }}" name="forbehall_lagrum" data-forbehall-krav>{{ lagrum_alternativ(lagrum_lista, koder[0] if koder else "") }}</select>
+                </div>
+                <div class="form-row">
+                    <label for="forbehall-{{ b.id }}">Förbehåll (visas i beslutet)</label>
+                    <p class="forbehall-mallar" role="group" aria-label="Startformuleringar för förbehåll">
+                        <small>Startformulering:</small>
+                        <button type="button" class="sekundar liten" data-forbehall-mall="Uppgifterna får bara användas i det angivna forsknings- eller utvärderingsprojektet. De får inte lämnas vidare, kopieras till obehöriga eller publiceras på ett sätt som gör att enskilda personer kan identifieras. Materialet ska förvaras oåtkomligt för obehöriga och förstöras eller avidentifieras när projektet är avslutat." data-target="forbehall-{{ b.id }}">Forskning eller utvärdering</button>
+                        <button type="button" class="sekundar liten" data-forbehall-mall="Uppgifterna får bara användas av mottagaren i det aktuella ärendet eller den aktuella rättsliga processen. De får inte spridas, publiceras eller lämnas vidare till någon som inte behöver dem för uppdraget." data-target="forbehall-{{ b.id }}">Ombud i rättslig process</button>
+                        <button type="button" class="sekundar liten" data-forbehall-mall="Uppgifterna får bara läsas av mottagaren för det angivna ändamålet. De får inte kopieras, publiceras eller lämnas vidare till någon annan." data-target="forbehall-{{ b.id }}">Begränsad spridning</button>
+                    </p>
+                    <div class="formulera-falt">
+                        <textarea id="forbehall-{{ b.id }}" name="forbehall" rows="4" maxlength="2000" data-forbehall-krav aria-describedby="forbehall-hjalp-{{ b.id }}" placeholder="Skriv konkret vad mottagaren får och inte får göra med uppgifterna. Inga elevnamn."></textarea>
+                    </div>
+                    <small id="forbehall-hjalp-{{ b.id }}">Beslutet blir en allmän handling. Skriv tydligt vilket syfte uppgifterna får användas till, att de inte får lämnas vidare, och inga namn på elever.</small>
+                </div>
+                <p class="knapprad"><button type="button" class="sekundar" id="btn-forbehall-kontroll-{{ b.id }}" data-forbehall-kontroll="/api/begaran/{{ b.id }}/forbehall-kontroll" data-forbehall-id="{{ b.id }}">Låt AI-stödet kontrollera förbehållet</button></p>
+                <div id="forbehall-kontroll-svar-{{ b.id }}" class="forbehall-kontroll-svar" role="status" aria-live="polite" hidden></div>
+                <fieldset class="forbehall-kontroll">
+                    <legend>Kontroll innan förbehåll beslutas</legend>
+                    <label><input type="checkbox" id="forbehall-inte-maska-{{ b.id }}" name="forbehall_inte_maska" value="1" data-forbehall-krav> Maskning räcker inte, och ett utlämnande utan förbehåll skulle innebära risk för skada eller men.</label>
+                    <label><input type="checkbox" id="forbehall-undanrojer-{{ b.id }}" name="forbehall_undanrojer" value="1" data-forbehall-krav> Jag bedömer att mottagaren kommer att följa förbehållet och att det undanröjer risken för de berörda personerna.</label>
+                    <label><input type="checkbox" id="forbehall-legitimation-{{ b.id }}" name="forbehall_legitimation" value="1" data-forbehall-krav> Mottagarens identitet kontrolleras vid utlämnandet (rekommenderat brev med mottagningsbevis, hämtas mot legitimation eller läses på plats).</label>
+                </fieldset>
+            </div>
+        </div>
+        </details>
+        {% elif not bara_utlamnande and b.omprovning and b.omprovning.forbehall %}
+        <div class="notis info" role="note">
+            <p><strong>Det överklagade beslutet innehöll ett förbehåll (10 kap. 14 § OSL).</strong> Fattar du det nya beslutet utan kryssrutan nedan tas förbehållet bort.</p>
+            <details class="forbehall-val" id="forbehall-val-{{ b.id }}">
+            <summary>Behåll befintligt förbehåll (om du bara tar bort maskningar)</summary>
+            <div class="forbehall-innehall">
+                <label class="forbehall-aktivera"><input type="checkbox" id="med-forbehall-{{ b.id }}" name="med_forbehall" value="1" data-forbehall-toggle="forbehall-falt-{{ b.id }}" data-begaran-id="{{ b.id }}"> Behåll det befintliga förbehållet i det nya beslutet</label>
+                <div id="forbehall-falt-{{ b.id }}" class="forbehall-falt" hidden>
+                    <input type="hidden" name="forbehall_lagrum" value="{{ b.omprovning.lagrum[0] if b.omprovning.lagrum else '' }}">
+                    <div class="form-row">
+                        <label for="forbehall-{{ b.id }}">Befintligt förbehåll</label>
+                        <textarea id="forbehall-{{ b.id }}" name="forbehall" rows="3" readonly>{{ b.omprovning.forbehall }}</textarea>
+                    </div>
+                    <fieldset class="forbehall-kontroll">
+                        <legend>Kontroll för bibehållet förbehåll</legend>
+                        <label><input type="checkbox" name="forbehall_inte_maska" value="1" data-forbehall-krav> Maskning räcker fortfarande inte.</label>
+                        <label><input type="checkbox" name="forbehall_undanrojer" value="1" data-forbehall-krav> Förbehållet undanröjer fortfarande risken för skada eller men.</label>
+                        <label><input type="checkbox" name="forbehall_legitimation" value="1" data-forbehall-krav> Mottagarens identitet kontrolleras vid utlämnandet.</label>
+                    </fieldset>
+                </div>
+            </div>
+            </details>
+        </div>
+        {% endif %}
         {% if not bara_utlamnande %}
         <div class="form-row">
-            <label for="motivering{{ b.id }}">Skolans överväganden (visas i beslutet vid avslag och maskning)</label>
+            <label for="motivering{{ b.id }}">Skolans överväganden (visas i beslutet vid avslag, maskning och förbehåll)</label>
             <textarea id="motivering{{ b.id }}" name="motivering" rows="5" aria-describedby="motivering-hjalp{{ b.id }}" data-formulera="overvaganden"{% if b.kanslig_mojlig %} data-ai-forslag="/api/begaran/{{ b.id }}/overvaganden"{% endif %}></textarea>
             <small id="motivering-hjalp{{ b.id }}">Skriv varför uppgifterna inte lämnas ut: vilken skada som kan uppstå om de röjs, och varför maskning eller delvis utlämnande inte räcker. Lagrummen står under Skäl i beslutet.</small>
         </div>

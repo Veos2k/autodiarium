@@ -70,7 +70,7 @@
 {% if beslut %}
 <section class="kort" id="arende-beslut">
 <h2><span class="del-ikon">{{ ikon("klubba") }}</span>Beslut</h2>
-<ul class="lista">{% for b in beslut %}<li>{{ b.typ_text }} {{ b.beslutat_at | datum }}{% if b.beslutsfattare == user.id|string or user.roll == "ADMIN" %} – <a href="/api/beslut/{{ b.id }}/paket">hämta beslut och handlingar (zip)</a>{% endif %}</li>{% endfor %}</ul>
+<ul class="lista">{% for b in beslut %}<li>{{ b.typ_text }}{% if b.har_forbehall %} <span class="badge badge-varning">Med förbehåll</span>{% endif %} {{ b.beslutat_at | datum }}{% if b.beslutsfattare == user.id|string or user.roll == "ADMIN" %} – <a href="/api/beslut/{{ b.id }}/paket">hämta beslut och handlingar (zip)</a>{% endif %}</li>{% endfor %}</ul>
 </section>
 {% endif %}
 
