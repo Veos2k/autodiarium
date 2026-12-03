@@ -79,6 +79,8 @@ def test_verktyg_per_roll(roll, ska_ha_sok):
     godkann = {"godkann_handling", "expediera_begaran", "vantar_pa_mig"}
     assert (namn & godkann == godkann) is (roll != "REVISOR")
     assert ("hantera_rattelse" in namn) is (roll == "ADMIN")
+    # Tagghantering i chatten med Ja/Nej-bekräftelse (beslut av användaren 2026-12-03, docs/plan/2026-12-03_ai_taggar.md).
+    assert ("hantera_tagg" in namn) is (roll == "ADMIN")
     assert not namn & {"besluta", "maskning_godkann", "begaran_beslut"}, "chatten fattar aldrig beslut i en begäran"
     # Säkerhetskopian sköts av systemadminen (användarens beslut 2026-10-03). Återställning finns inte bland verktygen.
     backup = {"sakerhetskopia_status", "sakerhetskopia_starta", "sakerhetskopia_installning"}
@@ -86,7 +88,7 @@ def test_verktyg_per_roll(roll, ska_ha_sok):
     # AI-stödet kan be om sekretessförslag nu (användaren 2026-10-08), samma roller som sökningen.
     assert ("sekretess_foresla" in namn) is ska_ha_sok
     assert namn <= {"wiki_sok", "hjalp_sok", "mall_sok", "sok", "visa_sida", "las_sida", "hantera_rattelse",
-                    "andra_handling", "sekretess_foresla"} | skriv | godkann | backup
+                    "hantera_tagg", "andra_handling", "sekretess_foresla"} | skriv | godkann | backup
     for t in chatt.verktyg_for(roll):
         assert t["type"] == "function" and t["function"]["parameters"]["type"] == "object"
 

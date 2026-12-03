@@ -231,14 +231,14 @@ def fyll_uppgifter(html):
 
 
 def tagg_grupper(conn, extra=()):
-    """Godkända taggar grupperade per facett, i en fast ordning. extra: ej godkända taggar som redan sitter på handlingen."""
+    """Godkända aktiva taggar grupperade per facett, i en fast ordning. extra: ej godkända eller äldre dolda taggar som redan sitter på handlingen."""
     grupper = {}
-    for t in conn.execute("SELECT id, namn, facett FROM tagg WHERE godkand = 1 ORDER BY namn"):
+    for t in conn.execute("SELECT id, namn, facett FROM tagg WHERE godkand = 1 AND aktiv = 1 ORDER BY namn"):
         grupper.setdefault(t["facett"], []).append({"id": t["id"], "namn": t["namn"]})
     ordning = list(FACETT_NAMN) + sorted(set(grupper) - set(FACETT_NAMN))
     ut = [(FACETT_NAMN.get(f, f.capitalize()), grupper[f]) for f in ordning if f in grupper]
     if extra:
-        ut.insert(0, ("Förslag (inte godkända än)", list(extra)))
+        ut.insert(0, ("Förslag eller äldre dolda taggar", list(extra)))
     return ut
 
 
@@ -3986,7 +3986,7 @@ def register_ui_routes(app):
 
             # Get tags
             tags = conn.execute("""
-                SELECT t.id, t.namn, t.slug, t.godkand
+                SELECT t.id, t.namn, t.slug, t.godkand, t.aktiv
                 FROM tagg t
                 JOIN handling_tagg ht ON t.id = ht.tagg_id
                 WHERE ht.handling_id = ?
@@ -4186,7 +4186,7 @@ def register_ui_routes(app):
                 "revisor_skyddad_ingen_maskad": revisor_skyddad_ingen_maskad,
                 "revisor_skal": revisor_skal,
                 "rattelser": [dict(r) for r in rattelser],
-                "tagg_grupper": tagg_grupper(conn, [{"id": t["id"], "namn": t["namn"]} for t in tags if not t["godkand"]]),
+                "tagg_grupper": tagg_grupper(conn, [{"id": t["id"], "namn": t["namn"]} for t in tags if not t["godkand"] or not t["aktiv"]]),
                 "valda_taggar": {t["id"] for t in tags},
                 "andringar": andringar,
                 "forhand": forhand,

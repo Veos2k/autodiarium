@@ -195,7 +195,9 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/skapa/anteckning` | ADMIN, BESLUTSFATTARE | Write a file note (becomes a drawn-up PDF document) |
 | `POST` | `/api/skapa/filer` | ADMIN, BESLUTSFATTARE | Register files (up to 50) as new documents |
 | `GET` | `/api/sok` | ADMIN, BESLUTSFATTARE | Search documents (JSON) |
-| `GET` | `/api/taggar` | logged in | List tags |
+| `GET` | `/api/taggar` | logged in | List tags (ADMIN: all; others: approved and active) |
+| `POST` | `/api/taggar` | ADMIN | Create or reactivate an approved tag (`namn`, `facett`, optional `beskrivning` and `handling_id`). Rejects student names, personal identity numbers and near-duplicates |
+| `POST` | `/api/taggar/{id}/ta-bort` | ADMIN | Hide (`aktiv = 0`) a built-in or in-use tag from pickers and AI, or delete an unused custom tag. Optional `rensa_handlingar=1` also removes it from documents |
 | `POST` | `/api/taggar/{id}/avsla` | ADMIN | Reject a proposed tag |
 | `POST` | `/api/taggar/{id}/godkann` | ADMIN | Approve a proposed tag. It is put on the documents the AI proposed it for (not gallrade or makulerade); the answer says how many (`handlingar`) |
 | `POST` | `/api/upload` | ADMIN, BESLUTSFATTARE | Upload one file (drag and drop) |

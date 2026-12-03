@@ -2238,7 +2238,7 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
         efter["taggar"] = fore["taggar"]
     nya_taggar = set(efter["taggar"]) - set(fore["taggar"])
     if nya_taggar and conn.execute(
-            f"SELECT COUNT(*) FROM tagg WHERE godkand = 1 AND id IN ({','.join('?' * len(nya_taggar))})",
+            f"SELECT COUNT(*) FROM tagg WHERE godkand = 1 AND aktiv = 1 AND id IN ({','.join('?' * len(nya_taggar))})",
             tuple(nya_taggar)).fetchone()[0] != len(nya_taggar):
         fel.append("Välj bara godkända taggar.")
     if efter["datum"] != fore["datum"]:
@@ -3701,16 +3701,53 @@ def tagg_liknar(a, b) -> bool:
     ratio = difflib.SequenceMatcher(None, na, nb).ratio()
     return ratio >= 0.85
 
+ALLOWED_TAGG_FACETTER = (
+    "amne", "dokumenttyp", "verksamhet", "motpart", "process", "kanal", "atgard", "sekretess", "larm",
+)
+
+
+def _tagg_slug(namn):
+    """Konvertera taggnamn till URL- och katalogvänlig slug."""
+    slug = (namn or "").strip().lower()
+    slug = slug.replace("å", "a").replace("ä", "a").replace("ö", "o")
+    slug = "".join(c if c.isalnum() or c == "-" else "-" for c in slug)
+    return "-".join(p for p in slug.split("-") if p)
+
+
+def _tagg_norm(s):
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", (s or "").strip().lower()) if not unicodedata.combining(c))
+
+
+def _tagg_validera(conn, namn, facett, kraver_kand_facett=True):
+    """Validera taggnamn och facett (TG1–TG2). Returnerar feltext eller None."""
+    namn = " ".join(str(namn or "").split())
+    if len(namn) < 2 or len(namn) > 60:
+        return "Taggnamnet ska vara mellan 2 och 60 tecken."
+    if kraver_kand_facett:
+        if facett not in ALLOWED_TAGG_FACETTER:
+            return "Välj en giltig grupp (facett) för taggen."
+    elif not facett or len(facett) > 40 or not re.fullmatch(r"[a-z0-9_-]+", facett):
+        return "Ogiltig grupp (facett) för taggen."
+    if PERSONNUMMER_RE.search(namn) or EMAIL_RE.search(namn):
+        return "En tagg får inte innehålla personnummer eller e-postadress."
+    if elevnamn_i_text(conn, namn, bara_hela=True):
+        return "En tagg får inte innehålla ett elevnamn."
+    if not _tagg_slug(namn):
+        return "Taggnamnet måste innehålla bokstäver eller siffror."
+    return None
+
+
 def tagg_lista(conn, facett=None):
-    """Listar godkända taggar, filtrerade på facett om önskat."""
+    """Listar godkända och aktiva taggar, filtrerade på facett om önskat."""
     if facett:
         rows = conn.execute(
-            "SELECT id, slug, namn, facett, beskrivning FROM tagg WHERE godkand = 1 AND facett = ? ORDER BY namn",
+            "SELECT id, slug, namn, facett, beskrivning FROM tagg WHERE godkand = 1 AND aktiv = 1 AND facett = ? ORDER BY namn",
             (facett,)
         ).fetchall()
     else:
         rows = conn.execute(
-            "SELECT id, slug, namn, facett, beskrivning FROM tagg WHERE godkand = 1 ORDER BY facett, namn"
+            "SELECT id, slug, namn, facett, beskrivning FROM tagg WHERE godkand = 1 AND aktiv = 1 ORDER BY facett, namn"
         ).fetchall()
     return [dict(r) for r in rows]
 
@@ -3756,42 +3793,140 @@ def _tagg_kalla(conn, tagg_id, handling_id):
 
 def tagg_foresla(conn, namn, facett, motivering, aktor=("AI", None), handling_id=None):
     """Föreslå ny tagg. Skapas som ogodkänd. handling_id: handlingen som behöver taggen. Den får taggen när
-    registratorn godkänner den (användaren 2026-10-22)."""
-    import difflib
-    
-    # Kontrollera liknande taggar (case/diacritics-insensitive + difflib)
-    def normalize(s):
-        import unicodedata
-        return "".join(c for c in unicodedata.normalize("NFD", s.lower()) if not unicodedata.combining(c))
-    
-    alla_taggar = conn.execute("SELECT id, namn, godkand FROM tagg").fetchall()
+    registratorn godkänner den (användaren 2026-10-22). Spärrar elevnamn, personnummer och ogiltig facett (TG1)."""
+    namn = " ".join(str(namn or "").split())
+    facett = str(facett or "").strip()
+    motivering = " ".join(str(motivering or "").split())[:500]
+    fel = _tagg_validera(conn, namn, facett, kraver_kand_facett=False)
+    if fel:
+        return {"status": "rejected", "skal": fel}
+
+    slug = _tagg_slug(namn)
+    alla_taggar = conn.execute("SELECT id, slug, namn, godkand, aktiv FROM tagg").fetchall()
     for row in alla_taggar:
         existing = row["namn"]
-        ratio = difflib.SequenceMatcher(None, normalize(namn), normalize(existing)).ratio()
-        if normalize(existing) == normalize(namn) or ratio >= 0.85:
+        if _tagg_norm(existing) == _tagg_norm(namn) or row["slug"] == slug:
             if not row["godkand"]:  # samma förslag igen: handlingen får också taggen när den godkänns
                 _tagg_kalla(conn, row["id"], handling_id)
-            return {"status": "exists" if normalize(existing) == normalize(namn) else "near_duplicate", "tagg": existing,
-                    "godkand": bool(row["godkand"])}
-    
-    # Skapa ny ogodkänd tagg
-    import unicodedata
-    slug = namn.lower()
-    slug = slug.replace("å", "a").replace("ä", "a").replace("ö", "o")
-    slug = "".join(c if c.isalnum() or c == "-" else "-" for c in slug)
-    slug = "-".join(slug.split("-"))
+            return {"status": "exists", "tagg": existing, "godkand": bool(row["godkand"]), "aktiv": bool(row["aktiv"])}
+        if row["aktiv"] and tagg_liknar(namn, existing):
+            if not row["godkand"]:
+                _tagg_kalla(conn, row["id"], handling_id)
+            return {"status": "near_duplicate", "tagg": existing, "godkand": bool(row["godkand"])}
 
     with conn:
         conn.execute(
-            "INSERT INTO tagg (slug, namn, facett, beskrivning, skapad_av, godkand) VALUES (?, ?, ?, ?, ?, 0)",
+            "INSERT INTO tagg (slug, namn, facett, beskrivning, skapad_av, godkand, aktiv) VALUES (?, ?, ?, ?, ?, 0, 1)",
             (slug, namn, facett, motivering, aktor[1] if aktor else None)
         )
         tagg_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
         logg(conn, aktor[0], "CREATE", "tagg", tagg_id,
-             efter=json.dumps({"namn": namn, "facett": facett}),
+             efter=json.dumps({"namn": namn, "facett": facett}, ensure_ascii=False),
              kanal="tagg_foresla", aktor_id=aktor[1])
     _tagg_kalla(conn, tagg_id, handling_id)
     return {"status": "created", "id": tagg_id}
+
+
+def tagg_skapa(conn, namn, facett, beskrivning, user, handling_id=None):
+    """Registratorn skapar (eller återaktiverar) en godkänd tagg direkt i tagglistan (TG2–TG3).
+    Om handling_id anges sätts taggen också på den handlingen."""
+    namn = " ".join(str(namn or "").split())
+    facett = str(facett or "amne").strip() or "amne"
+    beskrivning = " ".join(str(beskrivning or "").split())[:500]
+    fel = _tagg_validera(conn, namn, facett)
+    if fel:
+        raise ValueError(fel)
+    slug = _tagg_slug(namn)
+    uid = str(user["id"])
+
+    if handling_id is not None:
+        if not conn.execute("SELECT 1 FROM handling WHERE id = ? AND gallrad_at IS NULL", (handling_id,)).fetchone():
+            raise ValueError("Handlingen finns inte.")
+
+    alla = conn.execute("SELECT id, slug, namn, facett, godkand, aktiv FROM tagg").fetchall()
+    exakt = None
+    for row in alla:
+        if _tagg_norm(row["namn"]) == _tagg_norm(namn) or row["slug"] == slug:
+            exakt = row
+            break
+    if exakt is not None:
+        if exakt["godkand"] and exakt["aktiv"]:
+            raise ValueError(f"Taggen ”{exakt['namn']}” finns redan.")
+        with conn:
+            conn.execute(
+                "UPDATE tagg SET godkand = 1, aktiv = 1, beskrivning = COALESCE(NULLIF(?, ''), beskrivning) WHERE id = ?",
+                (beskrivning, exakt["id"]),
+            )
+            logg(conn, "ANVANDARE", "UPDATE", "tagg", exakt["id"], aktor_id=uid,
+                 efter=json.dumps({"namn": exakt["namn"], "godkand": 1, "aktiv": 1}, ensure_ascii=False),
+                 kanal="tagg_skapa")
+            if handling_id is not None:
+                if conn.execute("INSERT OR IGNORE INTO handling_tagg (handling_id, tagg_id) VALUES (?, ?)",
+                                (handling_id, exakt["id"])).rowcount:
+                    logg(conn, "ANVANDARE", "UPDATE", "handling", handling_id, aktor_id=uid,
+                         efter=json.dumps({"tagg_tillagd": exakt["namn"]}, ensure_ascii=False), kanal="tagg_skapa")
+        return {"id": exakt["id"], "slug": exakt["slug"], "namn": exakt["namn"], "facett": exakt["facett"],
+                "ateraktiverad": True}
+
+    for row in alla:
+        if row["aktiv"] and tagg_liknar(namn, row["namn"]):
+            raise ValueError(f"Taggen liknar den befintliga taggen ”{row['namn']}”.")
+
+    with conn:
+        conn.execute(
+            "INSERT INTO tagg (slug, namn, facett, beskrivning, skapad_av, godkand, aktiv) VALUES (?, ?, ?, ?, ?, 1, 1)",
+            (slug, namn, facett, beskrivning, uid),
+        )
+        tid = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+        logg(conn, "ANVANDARE", "CREATE", "tagg", tid, aktor_id=uid,
+             efter=json.dumps({"slug": slug, "namn": namn, "facett": facett, "godkand": 1, "aktiv": 1}, ensure_ascii=False),
+             kanal="tagg_skapa")
+        if handling_id is not None:
+            conn.execute("INSERT OR IGNORE INTO handling_tagg (handling_id, tagg_id) VALUES (?, ?)", (handling_id, tid))
+            logg(conn, "ANVANDARE", "UPDATE", "handling", handling_id, aktor_id=uid,
+                 efter=json.dumps({"tagg_tillagd": namn}, ensure_ascii=False), kanal="tagg_skapa")
+    return {"id": tid, "slug": slug, "namn": namn, "facett": facett, "ateraktiverad": False}
+
+
+def tagg_ta_bort(conn, tagg_id, user, rensa_handlingar=False):
+    """Registratorn döljer eller tar bort en godkänd tagg (TG2–TG3).
+
+    Inbyggda taggar (ur taggar.json) och taggar som sitter kvar på handlingar döljs (aktiv = 0), så att
+    historiska handlingar behåller sina taggar och dolda inbyggda taggar inte återuppstår vid omstart.
+    Egna taggar utan handlingar (eller med rensa_handlingar=True) tas bort helt ur databasen.
+    """
+    from .katalog import ladda_taggar
+    row = conn.execute("SELECT id, slug, namn, godkand, aktiv FROM tagg WHERE id = ?", (tagg_id,)).fetchone()
+    if not row:
+        raise LookupError("Taggen finns inte.")
+    if not row["godkand"]:
+        raise ValueError("Taggen är ett ogodkänt förslag. Använd Avslå i stället.")
+    inbyggda = {t["slug"] for t in ladda_taggar()}
+    ar_inbyggd = bool(row["slug"] and row["slug"] in inbyggda)
+    antal = conn.execute("SELECT COUNT(*) FROM handling_tagg WHERE tagg_id = ?", (tagg_id,)).fetchone()[0]
+    rensade = 0
+    uid = str(user["id"])
+
+    with conn:
+        if rensa_handlingar and antal > 0:
+            rensade = conn.execute("DELETE FROM handling_tagg WHERE tagg_id = ?", (tagg_id,)).rowcount
+        kvar = 0 if rensa_handlingar else antal
+        if ar_inbyggd or kvar > 0:
+            conn.execute("UPDATE tagg SET aktiv = 0 WHERE id = ?", (tagg_id,))
+            atgard = "dold"
+            logg(conn, "ANVANDARE", "UPDATE", "tagg", tagg_id, aktor_id=uid,
+                 fore=json.dumps({"namn": row["namn"], "aktiv": row["aktiv"]}, ensure_ascii=False),
+                 efter=json.dumps({"namn": row["namn"], "aktiv": 0, "rensade_handlingar": rensade}, ensure_ascii=False),
+                 kanal="tagg_ta_bort")
+        else:
+            conn.execute("DELETE FROM tagg_kalla WHERE tagg_id = ?", (tagg_id,))
+            conn.execute("DELETE FROM handling_tagg WHERE tagg_id = ?", (tagg_id,))
+            conn.execute("DELETE FROM tagg WHERE id = ?", (tagg_id,))
+            atgard = "borttagen"
+            logg(conn, "ANVANDARE", "DELETE", "tagg", tagg_id, aktor_id=uid,
+                 fore=json.dumps({"namn": row["namn"], "slug": row["slug"], "rensade_handlingar": rensade}, ensure_ascii=False),
+                 kanal="tagg_ta_bort")
+    return {"id": tagg_id, "namn": row["namn"], "atgard": atgard, "rensade_handlingar": rensade}
 
 
 def tagg_godkann(conn, tagg_id, user):

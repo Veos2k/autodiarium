@@ -564,9 +564,9 @@ All columns: `id`, `anvandare_id`, `webblasare_hash`, `kod_hash`, `lank_hash`, `
 
 ### `tagg`
 
-The tags. `godkand = 0` for a proposed tag.
+The tags. `godkand = 0` for a proposed tag; `aktiv = 0` for a hidden/retired tag (stays on existing documents, excluded from pickers and AI lists, and survives built-in tag re-seeding on startup).
 
-All columns: `id`, `slug`, `namn`, `facett`, `beskrivning`, `skapad_av`, `godkand`
+All columns: `id`, `slug`, `namn`, `facett`, `beskrivning`, `skapad_av`, `godkand`, `aktiv`
 
 ### `tagg_kalla`
 

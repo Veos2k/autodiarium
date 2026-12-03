@@ -822,7 +822,8 @@ CREATE TABLE IF NOT EXISTS tagg (
     facett TEXT NOT NULL,
     beskrivning TEXT,
     skapad_av TEXT,
-    godkand INTEGER NOT NULL DEFAULT 0
+    godkand INTEGER NOT NULL DEFAULT 0,
+    aktiv INTEGER NOT NULL DEFAULT 1
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_tagg_slug ON tagg(slug);
 
@@ -1213,6 +1214,11 @@ def _nya_kolumner(conn):
     # En upprättad handling har ingen avsändare: det här fältet visas i stället.
     if h_cols and "upprattad_av" not in h_cols:
         conn.execute("ALTER TABLE handling ADD COLUMN upprattad_av TEXT")
+    # Dolda/borttagna taggar (TG2, 2026-12-03): aktiv = 0 döljer taggen i väljare och AI utan att radera historik
+    # eller låta inbyggda taggar i taggar.json återuppstå vid omstart.
+    tagg_cols = [r[1] for r in conn.execute("PRAGMA table_info(tagg)")]
+    if tagg_cols and "aktiv" not in tagg_cols:
+        conn.execute("ALTER TABLE tagg ADD COLUMN aktiv INTEGER NOT NULL DEFAULT 1")
     # När AI-stödets förslag godkändes automatiskt (inställningen auto_godkann, användaren 2026-10-22). NULL: en människa
     # godkände, eller handlingen är inte godkänd. En automatiskt godkänd handling syns inte i det öppna diariet.
     if h_cols and "auto_godkand_at" not in h_cols:

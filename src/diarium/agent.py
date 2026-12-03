@@ -86,6 +86,7 @@ inget att göra (användaren 2026-10-23).
 osakerheter: lista det du inte är helt säker på (ALLMAN_STATUS, PROCESS, AVSANDARE_MOTTAGARE, DATUM,
 BESKRIVNING). Var ärlig. Hellre en osäkerhet för mycket: registratorn granskar då den handlingen noggrannare.
 taggar: 1–8 slugs ur listan Taggar ovan. Aldrig namn eller känsliga ord.
+nya_taggar: lämna oftast tom lista []. Föreslå bara en ny tagg (högst 1) om handlingen hör till ett tydligt, återkommande tema eller en nisch på skolan där ingen befintlig tagg ovan passar (facett: amne, dokumenttyp, verksamhet eller motpart). Aldrig namn på elever, vårdnadshavare, personal eller klasser, och aldrig datum eller engångshändelser.
 
 {DATA_REGEL}"""
 
@@ -138,6 +139,11 @@ def rensa_larm(svar):
     return svar
 
 
+# Facetter där bakgrundsagenten får föreslå en ny nischtagg (TG1, 2026-12-03). Systemfacetter (larm, sekretess,
+# kanal, process, atgard) har fasta koder och utökas inte av agenten.
+NISCH_TAGG_FACETTER = ("amne", "dokumenttyp", "verksamhet", "motpart")
+
+
 def klassa_schema(processer, taggar=(), typer=()):
     """JSON-schema med enums från serverns resurser; llama.cpp tvingar formen via grammatik."""
     s = lambda *v: {"type": "string", "enum": list(v)}
@@ -157,11 +163,53 @@ def klassa_schema(processer, taggar=(), typer=()):
             "motivering": {"type": "string"},
             "larm": {"anyOf": [s(*LARM), {"type": "null"}]},
             "taggar": {"type": "array", "items": s(*taggar), "maxItems": 8} if taggar else {"type": "array", "maxItems": 0},
+            "nya_taggar": {
+                "type": "array",
+                "maxItems": 1,
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "namn": {"type": "string", "maxLength": 40},
+                        "facett": s(*NISCH_TAGG_FACETTER),
+                        "motivering": {"type": "string", "maxLength": 200},
+                    },
+                    "required": ["namn", "facett", "motivering"],
+                },
+            },
             "osakerheter": {"type": "array", "items": s(*OSAKERHETER), "maxItems": len(OSAKERHETER)},
         },
         "required": ["avsikt", "allman_status", "process_kod", "handlingstyp", "riktning", "datum", "avsandare",
-                     "mottagare", "upprattad_av", "beskrivning", "motivering", "larm", "taggar", "osakerheter"],
+                     "mottagare", "upprattad_av", "beskrivning", "motivering", "larm", "taggar", "nya_taggar", "osakerheter"],
     }
+
+
+async def foresla_nya_taggar(session, handling_id, klassa_result):
+    """Föreslå högst en ny nischtagg ur AI:ns klassningssvar (TG1, 2026-12-03).
+
+    Förslaget hamnar i registratorns kö "Nya taggar att godkänna" på Idag och kopplas till handlingen via tagg_kalla.
+    """
+    raw = (klassa_result or {}).get("nya_taggar")
+    if not isinstance(raw, list):
+        return
+    for item in raw[:1]:
+        if not isinstance(item, dict):
+            continue
+        namn = " ".join(str(item.get("namn") or "").split())
+        facett = str(item.get("facett") or "").strip()
+        motivering = " ".join(str(item.get("motivering") or "").split())[:200]
+        if len(namn) < 2 or len(namn) > 40 or facett not in NISCH_TAGG_FACETTER or not motivering:
+            continue
+        try:
+            res = await session.call_tool("tagg_foresla", {
+                "namn": namn,
+                "facett": facett,
+                "motivering": motivering,
+                "handling_id": handling_id,
+            })
+            if getattr(res, "isError", False):
+                print(f"tagg_foresla fel: {res.content}")
+        except Exception as e:
+            print(f"tagg_foresla undantag: {e}")
 
 
 # Högsta antal token i ett svar, också tanken. En vanlig klassning använder ett par tusen. Utan tak kunde modellen
@@ -1786,7 +1834,7 @@ async def process_inkorg_once(token, llm_func=None):
                             pass
                         continue
                 
-                # Sätt taggar (från LLM)
+                # Sätt taggar (från LLM) och ev. sparsamt nischförslag (TG1)
                 try:
                     taggar = klassa_result.get("taggar", [])
                     if taggar:
@@ -1795,6 +1843,7 @@ async def process_inkorg_once(token, llm_func=None):
                             print(f"tagg_satt fel: {tagg_satt_result.content}")
                 except Exception as e:
                     print(f"tagg_satt undantag: {e}")
+                await foresla_nya_taggar(session, handling_id, klassa_result)
 
                 # Check for larm
                 larm = klassa_result.get("larm")

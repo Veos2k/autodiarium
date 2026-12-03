@@ -1573,7 +1573,7 @@ async def handling_spara(request: Request, id: int):
             nya = {k: v for k, v in nya.items() if k in andrade}
         ny_tagg = [t.strip() for t in str(form.get("ny_tagg", "")).split(",") if t.strip()]
         for namn in ny_tagg:
-            t = conn.execute("SELECT id FROM tagg WHERE godkand = 1 AND lower(namn) = lower(?)", (namn,)).fetchone()
+            t = conn.execute("SELECT id FROM tagg WHERE godkand = 1 AND aktiv = 1 AND lower(namn) = lower(?)", (namn,)).fetchone()
             if not t:
                 raise HTTPException(400, f"Taggen \"{namn}\" finns inte. Välj en tagg i listan.")
             nya["taggar"].append(t["id"])
@@ -5086,16 +5086,71 @@ async def taggar_avsla(id: int, request: Request):
         conn.close()
 
 
+@app.post("/api/taggar")
+async def taggar_skapa(request: Request):
+    """Lägg till eller återaktivera en godkänd tagg i tagglistan (ADMIN, TG3)."""
+    user = require_role(request, "ADMIN")
+    ar_json = request.headers.get("content-type", "").startswith("application/json")
+    if ar_json:
+        body = await request.json()
+    else:
+        form = await request.form()
+        body = {k: form.get(k) for k in form.keys()}
+    namn = str(body.get("namn") or "").strip()
+    facett = str(body.get("facett") or "amne").strip() or "amne"
+    beskrivning = str(body.get("beskrivning") or "").strip()
+    hid_raw = str(body.get("handling_id") or "").strip()
+    handling_id = int(hid_raw) if hid_raw.isdecimal() else None
+
+    conn = get_db()
+    try:
+        from .service import tagg_skapa
+        try:
+            res = tagg_skapa(conn, namn, facett, beskrivning, user, handling_id=handling_id)
+        except ValueError as e:
+            falt = "facett" if "facett" in str(e).lower() or "grupp" in str(e).lower() else "namn"
+            raise HTTPException(400, str(e), headers={"X-Fel-Falt": falt})
+        return res
+    finally:
+        conn.close()
+
+
+@app.post("/api/taggar/{id}/ta-bort")
+async def taggar_ta_bort(id: int, request: Request):
+    """Dölj eller ta bort en godkänd tagg ur tagglistan (ADMIN, TG3)."""
+    user = require_role(request, "ADMIN")
+    ar_json = request.headers.get("content-type", "").startswith("application/json")
+    if ar_json:
+        body = await request.json()
+    else:
+        form = await request.form()
+        body = {k: form.get(k) for k in form.keys()}
+    rensa = str(body.get("rensa_handlingar") or "").strip().lower() in ("1", "true", "ja", "on")
+
+    conn = get_db()
+    try:
+        from .service import tagg_ta_bort
+        try:
+            res = tagg_ta_bort(conn, id, user, rensa_handlingar=rensa)
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        except ValueError as e:
+            raise HTTPException(409, str(e))
+        return res
+    finally:
+        conn.close()
+
+
 @app.get("/api/taggar")
 async def taggar_list(request: Request):
-    """Lista taggar (ADMIN: alla, andra: godkända)."""
+    """Lista taggar (ADMIN: alla, andra: godkända aktiva)."""
     user = get_user(request)
     conn = get_db()
     try:
         if user["roll"] == "ADMIN":
             rows = conn.execute("SELECT * FROM tagg ORDER BY facett, namn").fetchall()
         else:
-            rows = conn.execute("SELECT * FROM tagg WHERE godkand = 1 ORDER BY facett, namn").fetchall()
+            rows = conn.execute("SELECT * FROM tagg WHERE godkand = 1 AND aktiv = 1 ORDER BY facett, namn").fetchall()
         return [dict(r) for r in rows]
     finally:
         conn.close()

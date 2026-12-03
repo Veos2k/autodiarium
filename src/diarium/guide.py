@@ -816,6 +816,8 @@ KLART_API = [
     ("POST", r"/api/delegation/aterkallelse/\d+/ta-bort", "Klart. Utkastet till återkallelse är borttaget."),
     ("POST", r"/api/taggar/\d+/godkann", "Klart. Taggen är godkänd."),
     ("POST", r"/api/taggar/\d+/avsla", "Klart. Taggförslaget är avslaget."),
+    ("POST", r"/api/taggar/\d+/ta-bort$", "Klart. Taggen är borttagen ur tagglistan."),
+    ("POST", r"/api/taggar$", "Klart. Taggen är tillagd."),
     ("POST", r"/api/maskning", "Klart. Maskningen är tillagd."),
     ("POST", r"/api/maskning/\d+/ta-bort", "Klart. Maskningsrutan är borttagen."),
     ("POST", r"/api/maskningar/\d+/godkann", "Klart. Maskningen är godkänd."),

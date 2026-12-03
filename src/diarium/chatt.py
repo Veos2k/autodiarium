@@ -247,6 +247,31 @@ def verktyg_for(roll):
         bas.append({
             "type": "function",
             "function": {
+                "name": "hantera_tagg",
+                "description": ("Föreslå att lägga till en ny tagg i diariets tagglista (eller återaktivera en dold), "
+                                "eller att ta bort/dölja en tagg ur tagglistan. Använd detta när personen ber om att "
+                                "skapa, lägga till, dölja eller ta bort en tagg i själva tagglistan (för att sätta eller "
+                                "ta bort befintliga taggar på den öppna handlingen, använd andra_handling). "
+                                "Personen får alltid frågan Ja eller Nej i chatten innan något sparas."),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "atgard": {"type": "string", "enum": ["lagg_till", "ta_bort"],
+                                   "description": "lagg_till för ny/återaktiverad tagg, ta_bort för att dölja eller ta bort"},
+                        "namn": {"type": "string", "description": "Taggnamnet eller slug, t.ex. Skolbuss eller ekonomi (inga personnamn)"},
+                        "facett": {"type": "string", "enum": list(service.ALLOWED_TAGG_FACETTER),
+                                   "description": "Grupp vid lagg_till (vanligen amne, dokumenttyp, verksamhet eller motpart)"},
+                        "beskrivning": {"type": "string", "description": "Kort förklaring av när taggen används (valfritt)"},
+                        "rensa_handlingar": {"type": "boolean",
+                                             "description": "Vid ta_bort: true bara om personen uttryckligen vill ta bort taggen även från befintliga handlingar"},
+                    },
+                    "required": ["atgard", "namn"],
+                },
+            }
+        })
+        bas.append({
+            "type": "function",
+            "function": {
                 "name": "sakerhetskopia_status",
                 "description": ("Läget för säkerhetskopian: senaste kopia, uppladdning och provläsning, "
                                 "varningar, nästa kopia och pågående jobb."),
@@ -686,8 +711,8 @@ async def svara(conn, user, fraga, historik, sida=None):
                 messages[0]["content"] += f"\nProcesser i informationshanteringsplanen: {json.dumps(ihp_list, ensure_ascii=False)}\n"
                 regel_text = " ".join(PROCESS_REGLER)
                 messages[0]["content"] += f"Regler för process: {regel_text}\n"
-                # Godkända taggar grupperade per facett
-                taggrader = conn.execute("SELECT slug, namn, facett FROM tagg WHERE godkand = 1 ORDER BY facett, slug").fetchall()
+                # Godkända aktiva taggar grupperade per facett
+                taggrader = conn.execute("SELECT slug, namn, facett FROM tagg WHERE godkand = 1 AND aktiv = 1 ORDER BY facett, slug").fetchall()
                 per_facett = {}
                 for t in taggrader:
                     per_facett.setdefault(t["facett"], []).append(f"{t['slug']} = {t['namn']}")
@@ -751,7 +776,7 @@ async def svara(conn, user, fraga, historik, sida=None):
             else:
                 verktygsanrop += 1
                 if namn in ("andra_handling", "skapa_arende", "koppla_till_arende", "registrera_begaran", "godkann_handling",
-                            "expediera_begaran", "hantera_rattelse",
+                            "expediera_begaran", "hantera_rattelse", "hantera_tagg",
                             "sakerhetskopia_starta", "sakerhetskopia_installning"):
                     res, fraga_ = bekrafta(conn, user, sida, namn, args)
                     if fraga_:
@@ -928,9 +953,11 @@ def bekrafta(conn, user, sida, namn, args):
         return {}, {"action": f"/api/begaran/{m.group(1)}/expediera", "falt": {},
                     "fraga": "Har du skickat handlingarna eller bokat tid för läsning på plats? "
                              "Vill du markera begäran som expedierad?"}
-    # Registratorn och beslutsfattaren registrerar. Rättelser hanterar bara registratorn.
-    if user.get("roll") not in (("ADMIN",) if namn == "hantera_rattelse" else ("ADMIN", "BESLUTSFATTARE")):
+    # Registratorn och beslutsfattaren registrerar. Rättelser och tagglistan hanterar bara registratorn.
+    if user.get("roll") not in (("ADMIN",) if namn in ("hantera_rattelse", "hantera_tagg") else ("ADMIN", "BESLUTSFATTARE")):
         return {"fel": "verktyget är inte tillåtet"}, None
+    if namn == "hantera_tagg":
+        return _bekrafta_hantera_tagg(conn, hid, args)
     if namn == "hantera_rattelse":
         try:
             rid = int(args.get("id"))
@@ -1128,6 +1155,80 @@ def _lista(args, namn):
     return [str(v) for v in args.get(namn)] if isinstance(args.get(namn), list) else []
 
 
+def _bekrafta_hantera_tagg(conn, hid, args):
+    """Bygg Ja/Nej-bekräftelse för hantera_tagg (TG4, beslut av användaren 2026-12-03)."""
+    from .katalog import ladda_taggar
+    from .ui import FACETT_NAMN
+
+    atgard = str(args.get("atgard") or "").strip()
+    namn_in = " ".join(str(args.get("namn") or "").split())
+    if atgard not in ("lagg_till", "ta_bort") or not namn_in:
+        return {"fel": "Ange om taggen ska läggas till eller tas bort, och taggens namn."}, None
+
+    if atgard == "lagg_till":
+        facett = str(args.get("facett") or "amne").strip() or "amne"
+        beskr = " ".join(str(args.get("beskrivning") or "").split())[:500]
+        fel = service._tagg_validera(conn, namn_in, facett)
+        if fel:
+            return {"fel": fel}, None
+        slug = service._tagg_slug(namn_in)
+        alla = conn.execute("SELECT id, slug, namn, facett, godkand, aktiv FROM tagg").fetchall()
+        exakt = next((r for r in alla if service._tagg_norm(r["namn"]) == service._tagg_norm(namn_in) or r["slug"] == slug), None)
+        falt = {"namn": namn_in, "facett": facett}
+        if beskr:
+            falt["beskrivning"] = beskr
+        if hid:
+            falt["handling_id"] = str(hid)
+        if exakt is not None:
+            if exakt["godkand"] and exakt["aktiv"]:
+                tips = " Använd andra_handling om du vill sätta den på handlingen som är öppen." if hid else ""
+                return {"fel": f"Taggen ”{exakt['namn']}” (slug: {exakt['slug']}) finns redan i tagglistan.{tips}"}, None
+            fraga = f"Taggen ”{exakt['namn']}” fanns sedan tidigare ({'som förslag' if not exakt['godkand'] else 'dold'}). Vill du aktivera den i tagglistan"
+            if hid:
+                fraga += f" och sätta den på handling {hid}"
+            return {"vantar_pa_svar": True}, {"action": "/api/taggar", "falt": falt, "fraga": fraga + "?"}
+        lik = next((r for r in alla if r["aktiv"] and service.tagg_liknar(namn_in, r["namn"])), None)
+        if lik is not None:
+            return {"fel": f"Taggen liknar den befintliga taggen ”{lik['namn']}” (slug: {lik['slug']})."}, None
+        grupp = FACETT_NAMN.get(facett, facett)
+        fraga = f"Vill du lägga till den nya taggen ”{namn_in}” (grupp: {grupp}) i diariets tagglista"
+        if hid:
+            fraga += f" och sätta den på handling {hid}"
+        return {"vantar_pa_svar": True}, {"action": "/api/taggar", "falt": falt, "fraga": fraga + "?"}
+
+    # atgard == "ta_bort"
+    slug = service._tagg_slug(namn_in)
+    rad = conn.execute(
+        "SELECT id, slug, namn, godkand, aktiv FROM tagg WHERE slug = ? OR lower(namn) = lower(?) LIMIT 1",
+        (slug, namn_in),
+    ).fetchone()
+    if not rad:
+        return {"fel": f"Det finns ingen tagg som heter ”{namn_in}”."}, None
+    if not rad["godkand"]:
+        return {"vantar_pa_svar": True}, {
+            "action": f"/api/taggar/{rad['id']}/avsla",
+            "falt": {},
+            "fraga": f"Vill du avslå och ta bort taggförslaget ”{rad['namn']}”?",
+        }
+    if not rad["aktiv"] and not args.get("rensa_handlingar"):
+        return {"fel": f"Taggen ”{rad['namn']}” är redan dold ur tagglistan."}, None
+    antal = conn.execute("SELECT COUNT(*) FROM handling_tagg WHERE tagg_id = ?", (rad["id"],)).fetchone()[0]
+    inbyggd = bool(rad["slug"] and rad["slug"] in {t["slug"] for t in ladda_taggar()})
+    rensa = bool(args.get("rensa_handlingar"))
+    falt = {"rensa_handlingar": "1"} if rensa else {}
+    if rensa and antal > 0:
+        fraga = (f"Vill du {'dölja' if inbyggd else 'ta bort'} taggen ”{rad['namn']}” ur tagglistan och även ta bort "
+                 f"den från {antal} {'handling' if antal == 1 else 'handlingar'}?")
+    elif antal > 0:
+        fraga = (f"Vill du dölja taggen ”{rad['namn']}” ur tagglistan och för AI-stödet? Den finns kvar på "
+                 f"{antal} befintliga {'handling' if antal == 1 else 'handlingar'}, men används inte för nya.")
+    elif inbyggd:
+        fraga = f"Vill du dölja taggen ”{rad['namn']}” ur tagglistan och för AI-stödet? Den används inte på några handlingar."
+    else:
+        fraga = f"Vill du ta bort taggen ”{rad['namn']}” helt ur tagglistan? Den används inte på några handlingar."
+    return {"vantar_pa_svar": True}, {"action": f"/api/taggar/{rad['id']}/ta-bort", "falt": falt, "fraga": fraga}
+
+
 def andra_handling(conn, user, sida, args):
     """Föreslå en ändring i handlingen på sidan som personen står på: samma uppgifter som AI-stödet föreslår när
     handlingen kommer in (beslut av användaren 2026-09-30; förut aldrig allmän handling eller sekretess).
@@ -1167,7 +1268,7 @@ def andra_handling(conn, user, sida, args):
         return {"fel": f"Okänd kanal: {kanal}."}, None
     nya_ids = {r[0] for r in conn.execute("SELECT tagg_id FROM handling_tagg WHERE handling_id = ?", (hid,))}
     for slug in lagg_till:
-        rad = conn.execute("SELECT id FROM tagg WHERE slug = ? AND godkand = 1", (slug,)).fetchone()
+        rad = conn.execute("SELECT id FROM tagg WHERE slug = ? AND godkand = 1 AND aktiv = 1", (slug,)).fetchone()
         if not rad:
             return {"fel": f"Okänd tagg: {slug}. Välj bland de godkända taggarna."}, None
         nya_ids.add(rad[0])
