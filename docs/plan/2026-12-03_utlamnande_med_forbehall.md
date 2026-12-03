@@ -64,4 +64,4 @@ och omprövning (F8), AI-kontrollvägen (behörighet, deterministiska varningar,
 | Backend, spärrar F1–F8 och AI-kontroll | klar (`service.py`, `api.py`, `formulera.py`, `leverans.py`, `bladdra.py`, `overklagande.py`, `utlamning.py`, `guide.py`, `http-api.md`) |
 | UI, CSS, JS och brickor | klar (`beslutsvy.py`, `ui.py`, `beslut.html`, `begaran.html`, `arende.html`, `app.js`, `app.css`) |
 | Visuell Firefox-kontroll & full testsvit | klar: 5/5 Firefox-vyer kontrollerade (hopfälld 25 px, anonym-spärr, startfras + auto-byte från EPOST till HAMTAS, live AI-kontroll via Fråga AI, beslut + brickan Med förbehåll), 2 317 gröna tester |
-| Commit, push, deploy och live-kontroll | pågår |
+| Commit, push, deploy och live-kontroll | klar: `5fe0a16` pushad och deployad på demo, fyra tjänster aktiva, `/halsa` ok. Live på `alien.1-up.se`: dold på offentliga `/beslut/1` och `/beslut/4`, hopfälld för Bo på `/beslut/5`, dold för Rita (`ADMIN`), `forbehall-kontroll` 200 för Bo (live LLM) och 403 för Rita. |
