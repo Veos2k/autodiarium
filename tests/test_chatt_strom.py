@@ -198,7 +198,9 @@ def test_ingen_strom_utan_ratt(env, server):
 
 def test_stangd_anslutning_avbryter_modellen(env, monkeypatch):
     """C6 (docs/plan/2026-11-14_chatt_strom.md): när webbläsaren stänger anslutningen mitt i ett strömmande svar
-    avbryts bakgrundsuppgiften och anropet till modellservern."""
+    avbryts bakgrundsuppgiften och anropet till modellservern.
+    (Uppdaterat 2026-12-03 efter beslut av användaren: rundor med verktyg skickar steget "Skriver svaret …" medan
+    texten hålls kvar tills rundan avslutas utan tool_calls, så att mellansvar aldrig dyker upp och försvinner.)"""
     import asyncio
     from diarium import api
 
@@ -226,10 +228,10 @@ def test_stangd_anslutning_avbryter_modellen(env, monkeypatch):
         hittad = False
         for _ in range(5):
             bit = await asyncio.wait_for(gen.__anext__(), timeout=5)
-            if "event: text" in bit and "Forsta biten" in bit:
+            if "event: steg" in bit and "Skriver svaret" in bit:
                 hittad = True
                 break
-        assert hittad, "förväntade text-händelse före nedkoppling"
+        assert hittad, "förväntade steg-händelse 'Skriver svaret …' mitt i långsamt svar"
         await gen.aclose()
         await asyncio.wait_for(avbruten.wait(), timeout=2)
 
@@ -238,12 +240,13 @@ def test_stangd_anslutning_avbryter_modellen(env, monkeypatch):
 
 
 def test_text_fore_verktygsanrop_flimrar_inte_i_strommen(env, server):
-    """Beslut av användaren 2026-12-03: kort mellansvar och blanksteg före ett verktygsanrop får inte
-    dyka upp och sedan försvinna (nollstall) i chatten. Bara det riktiga svaret strömmas."""
+    """Beslut av användaren 2026-12-03: varken kort eller lång mellankommentar (>400 tecken) före ett
+    verktygsanrop får dyka upp och sedan försvinna (nollstall) i chatten. Bara det bekräftade slutsvarat skickas."""
+    lang_kommentar = "Jag tittar nu igenom dina inställningar i detalj och kontrollerar vilka teman och regler som gäller. " * 6
     runda1 = [
         _delta(reasoning_content="kollar inställningar"),
         _delta(content="\n\n"),
-        _delta(content="Jag ska kolla dina inställningar och byta till **Jul**."),
+        _delta(content=lang_kommentar),
         _delta(tool_calls=[{"index": 0, "id": "c1", "type": "function",
                             "function": {"name": "las_installningar", "arguments": "{}"}}]),
         {"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]},
@@ -267,9 +270,9 @@ def test_text_fore_verktygsanrop_flimrar_inte_i_strommen(env, server):
     assert r.status_code == 200
     h = _handelser(r.text)
     typer = [t for t, _ in h]
-    assert "nollstall" not in typer, f"Mellansvar före verktyg ska inte läcka och nollställas: {h}"
+    assert "nollstall" not in typer, f"Mellansvar före verktyg ska aldrig läcka och nollställas: {h}"
     text_bitar = "".join(d for t, d in h if t == "text")
-    assert "Jag ska kolla" not in text_bitar and "Jag byter ditt tema" not in text_bitar
+    assert "Jag tittar nu igenom" not in text_bitar and "Jag byter ditt tema" not in text_bitar
     assert text_bitar == "Klart! Klicka **Ja** nedan så byts temat till Jul."
     assert any("läst dina inställningar" in d for t, d in h if t == "steg")
     assert any("förberett ändringen" in d for t, d in h if t == "steg")
