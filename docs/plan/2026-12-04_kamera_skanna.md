@@ -39,23 +39,21 @@ Beslut av användaren 2026-12-04: överallt där användaren kan välja en fil a
   - Ingen ändring av `CSP` krävs (`img-src 'self' data:` räcker, ingen WASM och inga externa CDN:er).
   - Ingen text i knappen eller dialogen nämner AI (uppfyller E3 på Personalingången).
 
-## Dokumentläge med kantdetektering, beskärning och efterbehandling (KS6–KS8, beslut av användaren 2026-12-04)
+## Dokumentläge med manuell perspektivbeskärning och efterbehandling (KS7–KS8, beslut av användaren 2026-12-04)
 
-Webbläsare kan inte anropa Androids inbyggda Google ML Kit Document Scanner direkt (och inbyggda kameraappar riskerar att spara bilder i kamerarullen/molnet). Därför körs hela skanningspipelinen lokalt i webbläsarens arbetsminne i ren JavaScript (noll externa beroenden, noll WASM, full CSP- och GDPR-efterlevnad):
+Webbläsare kan inte anropa Androids inbyggda Google ML Kit Document Scanner direkt (och inbyggda kameraappar riskerar att spara bilder i kamerarullen/molnet). Automatisk live-kantdetektering (tidigare KS6 i `c79a2c6`) togs bort efter verklig mobilkontroll av användaren 2026-12-04: utan ML-modell hittar Otsu/Sobel sällan kanterna på verkliga skrivbord och belastar mobilens CPU i onödan. Kvar finns de delar som fungerar snabbt och tillförlitligt i ren klient-JS (noll externa beroenden, noll WASM, noll live-polling i kameravyn, full CSP- och GDPR-efterlevnad):
 
-- **KS6 Automatisk kantdetektering live i sökaren och vid fototillfället (`hittaDokumentHorn` i `app.js`).**
-  - Nedskalad gråskala + 5×5 morfologisk stängning (tar bort text inuti pappret men behåller papperskanten skarp) → Otsu-segmentering med största sammanhängande yta → konvext hölje (Andrew's Monotone Chain) → förenkling till 4-hörning med vinkel- och soliditetskontroll; reservsteg med Sobel-gradienter för ljust papper på ljus yta.
-  - Ritar mjuk live-ram över `<video>` i sökaren (var ~250 ms) så användaren direkt ser att papprets kanter hittats.
-  - Returnerar `[TL, TR, BR, BL]` i normerade koordinater `[0..1]`, eller `null` om inget tydligt dokument hittas (då används hela bilden).
+- **KS6 Ingen live-kantdetektering i kameravyn (beslut av användaren 2026-12-04).**
+  - Kameravyn kör noll bildanalys och noll `setInterval`-polling medan man siktar — bara en lätt statisk stödram (`.kamera-ram`), så batteri och CPU inte belastas.
 
-- **KS7 Exakt perspektivbeskärning + manuell hörnjustering (`perspektivBeskar` i `app.js`).**
-  - Rätar upp sneda pappersfoton till en rak rektangel med exakt projektiv 3×3-homografi (Heckberts slutna formel) och bilinjär pixelinterpolering.
-  - Efter **Fota sida** visas direkt en granskningsvy med den beskurna och upprensade handlingen, med enknappsvalen **Använd bilden** / **Spara och fota fler** / **Fota om**, **Rotera 90°** och **Justera hörn** (4 dragbara hörnhandtag för både pekskärm och mus + snabbknappen **Hela bilden**).
+- **KS7 Frivillig perspektivbeskärning med 4 hörnhandtag (`perspektivBeskar` i `app.js`).**
+  - Efter **Fota sida** visas direkt en granskningsvy med den upprensade handlingen, med enknappsvalen **Använd bilden** / **Spara och fota fler** / **Fota om**, **Rotera 90°** och **Justera hörn** (4 dragbara hörnhandtag för både pekskärm och mus, med bekväm marginal från skärmkanten så Androids bakåtgest inte stör, + snabbknappen **Hela bilden**).
+  - När användaren beskär rätar `perspektivBeskar` upp sneda pappersfoton till en rak rektangel med exakt projektiv 3×3-homografi (Heckberts slutna formel) och bilinjär pixelinterpolering.
 
 - **KS8 Skanningsefterbehandling för rena dokument (`forbattraDokument` i `app.js`).**
-  - **Dokument** (standard för alla dokumentfält): lokal belysningsnormalisering (delar bort skuggor och gul inomhusbelysning mot lokal bakgrundskarta), ren vit bakgrund, tydlig mörk text, bevarade färger på bläck/stämplar och lätt oskarp mask för skarp OCR.
+  - **Dokument** (standard för alla dokumentfält): lokal belysningsnormalisering (morfologisk stängning som delar bort skuggor och gul inomhusbelysning mot lokal bakgrundskarta), ren vit bakgrund, tydlig mörk text, bevarade färger på bläck/stämplar och lätt oskarp mask för skarp OCR.
   - **Svartvit**: belysningsnormaliserad högkontrast-skanning med mjuk kantutjämning (aldrig taggig 1-bitars tröskling) för kvitton, anteckningar och svaga utskrifter.
-  - **Original** (standard för logotypfältet `#varumarke_logga`): endast perspektivbeskärning, oförändrade färger.
+  - **Original** (standard för logotypfältet `#varumarke_logga`): oförändrade färger.
   - Råbild och arbetsbuffert töms ur RAM så fort sidan sparas, fotas om eller dialogen stängs.
 
 ## Läget
@@ -63,8 +61,6 @@ Webbläsare kan inte anropa Androids inbyggda Google ML Kit Document Scanner dir
 | Steg | Status |
 |---|---|
 | Plan och Hindsight-initiativ (KS1–KS5) | klar (`f8fde26`, `v2026.12.04.2`) |
-| Utökad plan och Hindsight-initiativ (KS6–KS8) | klar |
-| Tester för kantdetektering, perspektivbeskärning och efterbehandling (`tests/test_kamera_skanna.py`) | klar (10 tester totalt) |
-| Implementation (KS6–KS8 i `app.js`, `app.css`) | klar |
-| Visuell före/efter-kontroll + full testsvit | klar vid release `v2026.12.04.3` |
-| Commit, push, demo-deploy och release-tagg `v2026.12.04.3` | klar vid release `v2026.12.04.3` |
+| Efterbehandling & perspektivbeskärning (KS7–KS8) | klar (`c79a2c6`, `v2026.12.04.3`) |
+| Borttagen automatisk kantdetektering (KS6, beslut 2026-12-04) | klar vid release `v2026.12.04.4` |
+| Full testsvit, commit, demo-deploy och release-tagg `v2026.12.04.4` | klar vid release `v2026.12.04.4` |

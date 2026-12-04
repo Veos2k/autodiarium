@@ -166,91 +166,8 @@ function komponerar(e) { return e.isComposing || e.keyCode === 229; }
         inp.dispatchEvent(new Event("change", { bubbles: true }));
     }
 
-    // === Dokumentdetektering, perspektivbeskärning och efterbehandling (KS6–KS8) ===
-    // Ren JavaScript utan externa bibliotek eller WASM: uppfyller strikt CSP och kör helt i webbläsarens RAM.
-    function morfoStang(gray, w, h, radie) {
-        var n = w * h;
-        var tmp = new Uint8Array(n);
-        var dil = new Uint8Array(n);
-        var x, y, k, k0, k1, m, row, idx, v;
-        for (y = 0; y < h; y++) {
-            row = y * w;
-            for (x = 0; x < w; x++) {
-                m = 0;
-                k0 = x - radie; if (k0 < 0) k0 = 0;
-                k1 = x + radie; if (k1 >= w) k1 = w - 1;
-                for (k = k0; k <= k1; k++) { v = gray[row + k]; if (v > m) m = v; }
-                tmp[row + x] = m;
-            }
-        }
-        for (y = 0; y < h; y++) {
-            row = y * w;
-            k0 = y - radie; if (k0 < 0) k0 = 0;
-            k1 = y + radie; if (k1 >= h) k1 = h - 1;
-            for (x = 0; x < w; x++) {
-                m = 0;
-                for (k = k0; k <= k1; k++) { v = tmp[k * w + x]; if (v > m) m = v; }
-                dil[row + x] = m;
-            }
-        }
-        for (y = 0; y < h; y++) {
-            row = y * w;
-            for (x = 0; x < w; x++) {
-                m = 255;
-                k0 = x - radie; if (k0 < 0) k0 = 0;
-                k1 = x + radie; if (k1 >= w) k1 = w - 1;
-                for (k = k0; k <= k1; k++) { v = dil[row + k]; if (v < m) m = v; }
-                tmp[row + x] = m;
-            }
-        }
-        var ut = new Uint8Array(n);
-        for (y = 0; y < h; y++) {
-            row = y * w;
-            k0 = y - radie; if (k0 < 0) k0 = 0;
-            k1 = y + radie; if (k1 >= h) k1 = h - 1;
-            for (x = 0; x < w; x++) {
-                m = 255;
-                for (k = k0; k <= k1; k++) { v = tmp[k * w + x]; if (v < m) m = v; }
-                ut[row + x] = m;
-            }
-        }
-        return ut;
-    }
-
-    function konvextHolje(punkter) {
-        if (punkter.length < 4) return [];
-        var pts = punkter.slice().sort(function (a, b) { return a.x === b.x ? a.y - b.y : a.x - b.x; });
-        function kryss(o, a, b) { return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x); }
-        var nedre = [];
-        for (var i = 0; i < pts.length; i++) {
-            while (nedre.length >= 2 && kryss(nedre[nedre.length - 2], nedre[nedre.length - 1], pts[i]) <= 0) nedre.pop();
-            nedre.push(pts[i]);
-        }
-        var ovre = [];
-        for (var j = pts.length - 1; j >= 0; j--) {
-            while (ovre.length >= 2 && kryss(ovre[ovre.length - 2], ovre[ovre.length - 1], pts[j]) <= 0) ovre.pop();
-            ovre.push(pts[j]);
-        }
-        nedre.pop();
-        ovre.pop();
-        return nedre.concat(ovre);
-    }
-
-    function forenklaTillFyrhorning(holje) {
-        if (holje.length < 4) return null;
-        var pts = holje.slice();
-        while (pts.length > 4) {
-            var minIdx = 0, minArea = Infinity, n = pts.length;
-            for (var i = 0; i < n; i++) {
-                var a = pts[(i - 1 + n) % n], b = pts[i], c = pts[(i + 1) % n];
-                var area = Math.abs((a.x - b.x) * (c.y - b.y) - (a.y - b.y) * (c.x - b.x));
-                if (area < minArea) { minArea = area; minIdx = i; }
-            }
-            pts.splice(minIdx, 1);
-        }
-        return pts;
-    }
-
+    // === Perspektivbeskärning och efterbehandling (KS7–KS8) ===
+    // Ren JavaScript utan externa bibliotek, WASM eller CPU-belastande live-kantdetektering (KS6, beslut 2026-12-04).
     function ordnaHorn(pts) {
         var cx = 0, cy = 0;
         for (var i = 0; i < 4; i++) { cx += pts[i].x; cy += pts[i].y; }
@@ -269,209 +186,6 @@ function komponerar(e) { return e.isComposing || e.keyCode === 229; }
             ordnad[(tlIdx + 2) % 4],
             ordnad[(tlIdx + 3) % 4],
         ];
-    }
-
-    function polygonArea(pts) {
-        var a = 0, n = pts.length;
-        for (var i = 0; i < n; i++) {
-            var p = pts[i], q = pts[(i + 1) % n];
-            a += p.x * q.y - q.x * p.y;
-        }
-        return Math.abs(a) * 0.5;
-    }
-
-    function arGiltigFyrhorning(quad, w, h, kompArea) {
-        if (!quad || quad.length !== 4) return false;
-        var area = polygonArea(quad);
-        var tot = w * h;
-        if (area < tot * 0.10 || area > tot * 0.95) return false;
-        if (kompArea !== null && kompArea !== undefined) {
-            var sol = kompArea / area;
-            if (sol < 0.72 || sol > 1.18) return false;
-        }
-        var minSida = Math.min(w, h) * 0.16;
-        var sign = 0;
-        for (var i = 0; i < 4; i++) {
-            var prev = quad[(i + 3) % 4], cur = quad[i], next = quad[(i + 1) % 4];
-            var v1x = prev.x - cur.x, v1y = prev.y - cur.y;
-            var v2x = next.x - cur.x, v2y = next.y - cur.y;
-            var l1 = Math.hypot(v1x, v1y), l2 = Math.hypot(v2x, v2y);
-            if (l1 < minSida || l2 < minSida) return false;
-            var cr = v1x * v2y - v1y * v2x;
-            if (Math.abs(cr) < 1e-3) return false;
-            var s = cr > 0 ? 1 : -1;
-            if (sign === 0) sign = s; else if (s !== sign) return false;
-            var cosV = (v1x * v2x + v1y * v2y) / (l1 * l2);
-            if (Math.abs(cosV) > 0.74) return false; // 42°–138°
-        }
-        return true;
-    }
-
-    function storstaKomponent(mask, w, h, minArea, maxArea) {
-        var n = w * h;
-        var besokt = new Uint8Array(n);
-        var ko = new Int32Array(n);
-        var bastaRand = null, bastaArea = 0;
-        for (var i = 0; i < n; i++) {
-            if (!mask[i] || besokt[i]) continue;
-            var h_ = 0, t_ = 0;
-            ko[t_++] = i;
-            besokt[i] = 1;
-            var rand = [];
-            var minX = w, maxX = 0, minY = h, maxY = 0;
-            while (h_ < t_) {
-                var idx = ko[h_++];
-                var x = idx % w, y = (idx - x) / w;
-                if (x < minX) minX = x; if (x > maxX) maxX = x;
-                if (y < minY) minY = y; if (y > maxY) maxY = y;
-                var arRand = (x === 0 || x === w - 1 || y === 0 || y === h - 1);
-                if (x > 0) { var l = idx - 1; if (mask[l]) { if (!besokt[l]) { besokt[l] = 1; ko[t_++] = l; } } else arRand = true; }
-                if (x < w - 1) { var r = idx + 1; if (mask[r]) { if (!besokt[r]) { besokt[r] = 1; ko[t_++] = r; } } else arRand = true; }
-                if (y > 0) { var u = idx - w; if (mask[u]) { if (!besokt[u]) { besokt[u] = 1; ko[t_++] = u; } } else arRand = true; }
-                if (y < h - 1) { var d = idx + w; if (mask[d]) { if (!besokt[d]) { besokt[d] = 1; ko[t_++] = d; } } else arRand = true; }
-                if (arRand) rand.push({ x: x, y: y });
-            }
-            var fylldRam = minX === 0 && maxX === w - 1 && minY === 0 && maxY === h - 1 && t_ > n * 0.90;
-            if (!fylldRam && t_ >= minArea && t_ <= maxArea && t_ > bastaArea) {
-                bastaArea = t_;
-                bastaRand = rand;
-            }
-        }
-        return bastaRand ? { rand: bastaRand, area: bastaArea } : null;
-    }
-
-    function hittaDokumentHorn(rgba, srcW, srcH) {
-        if (!rgba || srcW < 24 || srcH < 24) return null;
-        var maxSida = Math.max(srcW, srcH);
-        var skala = maxSida > 260 ? 240 / maxSida : 1;
-        var w = Math.max(24, Math.round(srcW * skala));
-        var h = Math.max(24, Math.round(srcH * skala));
-        var n = w * h;
-        var gray = new Uint8Array(n);
-        var x, y, sx, sy, si, di;
-        for (y = 0; y < h; y++) {
-            sy = Math.min(srcH - 1, Math.floor((y + 0.5) / skala));
-            for (x = 0; x < w; x++) {
-                sx = Math.min(srcW - 1, Math.floor((x + 0.5) / skala));
-                si = (sy * srcW + sx) * 4;
-                gray[y * w + x] = (77 * rgba[si] + 150 * rgba[si + 1] + 29 * rgba[si + 2]) >> 8;
-            }
-        }
-
-        // Morfologisk stängning tar bort text inuti pappret men lämnar papperskanten skarp.
-        var stangd = morfoStang(gray, w, h, 3);
-
-        // Steg A: Otsu-segmentering (ljust papper på mörkare skrivbord eller tvärtom).
-        var hist = new Int32Array(256);
-        var summa = 0;
-        for (di = 0; di < n; di++) { hist[stangd[di]]++; summa += stangd[di]; }
-        var wB = 0, sumB = 0, maxVar = -1, troskel = 128, mL = 0, mH = 0;
-        for (var t = 0; t < 256; t++) {
-            wB += hist[t];
-            if (!wB) continue;
-            var wF = n - wB;
-            if (!wF) break;
-            sumB += t * hist[t];
-            var muB = sumB / wB, muF = (summa - sumB) / wF;
-            var v = wB * wF * (muB - muF) * (muB - muF);
-            if (v > maxVar) { maxVar = v; troskel = t; mL = muB; mH = muF; }
-        }
-
-        function normera(quad) {
-            return quad.map(function (p) {
-                return { x: Math.max(0, Math.min(1, p.x / w)), y: Math.max(0, Math.min(1, p.y / h)) };
-            });
-        }
-
-        if (mH - mL >= 22) {
-            var kantLjus = 0, kantTot = 0, ram = 4;
-            for (y = 0; y < h; y++) {
-                for (x = 0; x < w; x++) {
-                    if (x < ram || x >= w - ram || y < ram || y >= h - ram) {
-                        kantTot++;
-                        if (stangd[y * w + x] > troskel) kantLjus++;
-                    }
-                }
-            }
-            var kantAndel = kantLjus / Math.max(1, kantTot);
-            var mask = null;
-            if (kantAndel < 0.55) {
-                mask = new Uint8Array(n);
-                for (di = 0; di < n; di++) if (stangd[di] > troskel) mask[di] = 1;
-            } else if (kantAndel > 0.72 && mH - mL >= 32) {
-                mask = new Uint8Array(n);
-                for (di = 0; di < n; di++) if (stangd[di] < troskel) mask[di] = 1;
-            }
-            if (mask) {
-                var komp = storstaKomponent(mask, w, h, n * 0.08, n * 0.94);
-                if (komp) {
-                    var holje = konvextHolje(komp.rand);
-                    var q = forenklaTillFyrhorning(holje);
-                    if (q) {
-                        var ord = ordnaHorn(q);
-                        if (arGiltigFyrhorning(ord, w, h, komp.area)) return normera(ord);
-                    }
-                }
-            }
-        }
-
-        // Steg B: Sobel-kantreserv (för vitt papper på ljust/beige bord).
-        var grad = new Uint16Array(n);
-        var gHist = new Int32Array(256);
-        for (y = 2; y < h - 2; y++) {
-            for (x = 2; x < w - 2; x++) {
-                var i0 = (y - 1) * w + x, i1 = y * w + x, i2 = (y + 1) * w + x;
-                var gx = -stangd[i0 - 1] + stangd[i0 + 1] - 2 * stangd[i1 - 1] + 2 * stangd[i1 + 1] - stangd[i2 - 1] + stangd[i2 + 1];
-                var gy = -stangd[i0 - 1] - 2 * stangd[i0] - stangd[i0 + 1] + stangd[i2 - 1] + 2 * stangd[i2] + stangd[i2 + 1];
-                var g = Math.min(1020, Math.abs(gx) + Math.abs(gy));
-                grad[i1] = g;
-                gHist[g >> 2]++;
-            }
-        }
-        var malAntal = Math.floor(n * 0.90), ack = 0, kantT = 1020;
-        for (var b = 0; b < 256; b++) {
-            ack += gHist[b];
-            if (ack >= malAntal) { kantT = Math.max(48, b << 2); break; }
-        }
-        var kantMask = new Uint8Array(n);
-        for (y = 2; y < h - 2; y++) {
-            for (x = 2; x < w - 2; x++) {
-                if (grad[y * w + x] >= kantT) {
-                    for (var dy = -1; dy <= 1; dy++) {
-                        for (var dx = -1; dx <= 1; dx++) kantMask[(y + dy) * w + (x + dx)] = 1;
-                    }
-                }
-            }
-        }
-        var kantKomp = storstaKomponent(kantMask, w, h, Math.min(w, h) * 2, n * 0.45);
-        if (!kantKomp) return null;
-        var kHolje = konvextHolje(kantKomp.rand);
-        var kq = forenklaTillFyrhorning(kHolje);
-        if (!kq) return null;
-        var kOrd = ordnaHorn(kq);
-        if (!arGiltigFyrhorning(kOrd, w, h, null)) return null;
-        // Kontrollera att minst 3 av 4 sidor har tydligt gradientstöd.
-        var starkaSidor = 0, totalStod = 0;
-        for (var sIdx = 0; sIdx < 4; sIdx++) {
-            var p1 = kOrd[sIdx], p2 = kOrd[(sIdx + 1) % 4], traff = 0;
-            for (var steg = 1; steg <= 16; steg++) {
-                var frac = steg / 17;
-                var px = Math.round(p1.x + (p2.x - p1.x) * frac);
-                var py = Math.round(p1.y + (p2.y - p1.y) * frac);
-                var okP = false;
-                for (var oy = -2; oy <= 2 && !okP; oy++) {
-                    for (var ox = -2; ox <= 2 && !okP; ox++) {
-                        var nx = px + ox, ny = py + oy;
-                        if (nx >= 0 && nx < w && ny >= 0 && ny < h && grad[ny * w + nx] >= kantT * 0.65) okP = true;
-                    }
-                }
-                if (okP) traff++;
-            }
-            if (traff >= 9) starkaSidor++;
-            totalStod += traff / 16;
-        }
-        if (starkaSidor >= 3 && totalStod / 4 >= 0.50) return normera(kOrd);
-        return null;
     }
 
     // Exakt projektiv 3x3-homografi (Heckberts slutna formel) + bilinjär interpolering (KS7).
@@ -712,30 +426,24 @@ function komponerar(e) { return e.isComposing || e.keyCode === 229; }
     }
 
     var FULL_HORN = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
+    var INDRAGNA_HORN = [{ x: 0.04, y: 0.04 }, { x: 0.96, y: 0.04 }, { x: 0.96, y: 0.96 }, { x: 0.04, y: 0.96 }];
     function klonaHorn(h) { return h.map(function (p) { return { x: p.x, y: p.y }; }); }
+    function arFullRam(h) {
+        return h[0].x <= 0.005 && h[0].y <= 0.005 && h[1].x >= 0.995 && h[1].y <= 0.005 &&
+            h[2].x >= 0.995 && h[2].y >= 0.995 && h[3].x <= 0.005 && h[3].y >= 0.995;
+    }
 
-    var kameraDlg = null, scenEl = null, video = null, overlayCanvas = null, felEl = null, statusEl = null, blixtEl = null,
+    var kameraDlg = null, scenEl = null, video = null, felEl = null, statusEl = null, blixtEl = null,
         kameraVy = null, granskaVy = null, granskaCanvas = null, hornYta = null, hornPoly = null, handtag = [],
         justeraBtn = null, helaBtn = null, roteraGranskaBtn = null, filterBtns = {},
         fotaOmBtn = null, sparaFlerBtn = null, anvandGranskaBtn = null,
         sidorBox = null, sidorLista = null, fotaBtn = null, bytBtn = null, anvandBtn = null, fotEl = null;
     var aktivStrom = null, malInput = null, lage = "environment", startId = 0, sidor = [], arbetar = false;
-    var liveTimer = null, liveCanvas = null, liveHorn = null;
     var iGranska = false, justerarHorn = false, filterLage = "dokument";
     var rawCanvas = null, rawRgba = null, granskaHorn = null, granskaWarp = null, granskaKlar = null;
 
-    function stoppaLiveDetektering() {
-        if (liveTimer) { clearInterval(liveTimer); liveTimer = null; }
-        liveHorn = null;
-        if (overlayCanvas) {
-            var octx = overlayCanvas.getContext("2d");
-            if (octx) octx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
-        }
-    }
-
     function stoppaStrom() {
         startId++;
-        stoppaLiveDetektering();
         if (aktivStrom) {
             aktivStrom.getTracks().forEach(function (t) { try { t.stop(); } catch (_) {} });
             aktivStrom = null;
@@ -812,72 +520,6 @@ function komponerar(e) { return e.isComposing || e.keyCode === 229; }
         }
     }
 
-    function ritaLiveOverlay() {
-        if (!overlayCanvas || !video || !scenEl || iGranska) return;
-        var cw = scenEl.clientWidth, ch = scenEl.clientHeight;
-        if (!cw || !ch) return;
-        if (overlayCanvas.width !== cw || overlayCanvas.height !== ch) {
-            overlayCanvas.width = cw;
-            overlayCanvas.height = ch;
-        }
-        var ctx = overlayCanvas.getContext("2d");
-        ctx.clearRect(0, 0, cw, ch);
-        if (!liveHorn || !video.videoWidth || !video.videoHeight) return;
-        // Räkna ut exakt visningsyta för video (object-fit: contain).
-        var va = video.videoWidth / video.videoHeight;
-        var ca = cw / ch;
-        var dw = ca > va ? ch * va : cw;
-        var dh = ca > va ? ch : cw / va;
-        var ox = (cw - dw) * 0.5, oy = (ch - dh) * 0.5;
-        ctx.beginPath();
-        for (var i = 0; i < 4; i++) {
-            var px = ox + liveHorn[i].x * dw, py = oy + liveHorn[i].y * dh;
-            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-        }
-        ctx.closePath();
-        ctx.fillStyle = "rgba(34, 197, 94, 0.14)";
-        ctx.fill();
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = "#22c55e";
-        ctx.stroke();
-        for (var j = 0; j < 4; j++) {
-            ctx.beginPath();
-            ctx.arc(ox + liveHorn[j].x * dw, oy + liveHorn[j].y * dh, 6, 0, Math.PI * 2);
-            ctx.fillStyle = "#22c55e";
-            ctx.fill();
-        }
-    }
-
-    function startaLiveDetektering() {
-        stoppaLiveDetektering();
-        if (!malInput || !accepterarPdf(malInput)) return; // Logotypfoto behöver inte dokumentkant-detektering.
-        if (!liveCanvas) liveCanvas = document.createElement("canvas");
-        liveTimer = setInterval(function () {
-            if (iGranska || !aktivStrom || !video || !video.videoWidth || !video.videoHeight || !kameraDlg || !kameraDlg.open) return;
-            var vw = video.videoWidth, vh = video.videoHeight;
-            var sk = Math.min(1, 180 / Math.max(vw, vh));
-            var lw = Math.max(24, Math.round(vw * sk)), lh = Math.max(24, Math.round(vh * sk));
-            if (liveCanvas.width !== lw || liveCanvas.height !== lh) { liveCanvas.width = lw; liveCanvas.height = lh; }
-            var lctx = liveCanvas.getContext("2d", { willReadFrequently: true });
-            lctx.drawImage(video, 0, 0, lw, lh);
-            var h = hittaDokumentHorn(lctx.getImageData(0, 0, lw, lh).data, lw, lh);
-            if (h) {
-                if (liveHorn) {
-                    liveHorn = liveHorn.map(function (p, i) {
-                        return { x: p.x * 0.55 + h[i].x * 0.45, y: p.y * 0.55 + h[i].y * 0.45 };
-                    });
-                } else {
-                    liveHorn = h;
-                }
-                if (statusEl) statusEl.textContent = "Dokumentets kanter hittade \u2014 håll stilla och klicka Fota sida.";
-            } else {
-                liveHorn = null;
-                if (statusEl) statusEl.textContent = "Rikta kameran mot handlingen och klicka på Fota sida.";
-            }
-            ritaLiveOverlay();
-        }, 260);
-    }
-
     function ritaHornHandtag() {
         if (!hornPoly || !granskaHorn) return;
         var pts = granskaHorn.map(function (p) { return Math.round(p.x * 1000) + "," + Math.round(p.y * 1000); }).join(" ");
@@ -900,11 +542,7 @@ function komponerar(e) { return e.isComposing || e.keyCode === 229; }
             return;
         }
         if (omBeskar || !granskaWarp) {
-            var arFull = granskaHorn[0].x <= 0.005 && granskaHorn[0].y <= 0.005 &&
-                granskaHorn[1].x >= 0.995 && granskaHorn[1].y <= 0.005 &&
-                granskaHorn[2].x >= 0.995 && granskaHorn[2].y >= 0.995 &&
-                granskaHorn[3].x <= 0.005 && granskaHorn[3].y >= 0.995;
-            granskaWarp = arFull
+            granskaWarp = arFullRam(granskaHorn)
                 ? { data: new Uint8ClampedArray(rawRgba), w: rawCanvas.width, h: rawCanvas.height }
                 : perspektivBeskar(rawRgba, rawCanvas.width, rawCanvas.height, granskaHorn, MAX_DIMENSION);
         }
@@ -954,7 +592,6 @@ function komponerar(e) { return e.isComposing || e.keyCode === 229; }
             if (slutaDirekt) {
                 anvandSkanning();
             } else {
-                startaLiveDetektering();
                 if (statusEl) statusEl.textContent = "Sida " + sidor.length + " sparad. Fota nästa sida eller klicka på Använd.";
             }
         }).catch(function () {
@@ -1075,7 +712,6 @@ function komponerar(e) { return e.isComposing || e.keyCode === 229; }
             blixtEl.classList.add("aktiv");
             setTimeout(function () { blixtEl.classList.remove("aktiv"); }, 140);
         }
-        stoppaLiveDetektering();
         var skala = Math.min(1, MAX_DIMENSION / Math.max(vw, vh));
         var c = document.createElement("canvas");
         c.width = Math.max(1, Math.round(vw * skala));
@@ -1085,8 +721,7 @@ function komponerar(e) { return e.isComposing || e.keyCode === 229; }
 
         rawCanvas = c;
         rawRgba = ctx.getImageData(0, 0, c.width, c.height).data;
-        var hittat = flersidig ? hittaDokumentHorn(rawRgba, c.width, c.height) : null;
-        granskaHorn = hittat ? klonaHorn(hittat) : klonaHorn(FULL_HORN);
+        granskaHorn = klonaHorn(FULL_HORN);
         granskaWarp = null;
         filterLage = flersidig ? "dokument" : "original";
         iGranska = true;
@@ -1097,9 +732,7 @@ function komponerar(e) { return e.isComposing || e.keyCode === 229; }
         arbetar = false;
         uppdateraGranskaBild(true);
         if (statusEl) {
-            statusEl.textContent = hittat
-                ? "Kanter hittade och dokumentet beskuret. Kontrollera eller välj Justera hörn."
-                : "Kontrollera bilden. Klicka Justera hörn om du vill beskära kanterna.";
+            statusEl.textContent = "Kontrollera bilden. Klicka Justera hörn om du vill beskära eller räta upp den.";
         }
     }
 
@@ -1132,7 +765,6 @@ function komponerar(e) { return e.isComposing || e.keyCode === 229; }
             if (typeof video.play === "function") video.play().catch(function () {});
             if (statusEl) statusEl.textContent = "Rikta kameran mot handlingen och klicka på Fota sida.";
             uppdateraKnappar();
-            startaLiveDetektering();
         }).catch(function (err) {
             if (mittId !== startId) return;
             var n = (err && err.name) || "";
@@ -1217,13 +849,10 @@ function komponerar(e) { return e.isComposing || e.keyCode === 229; }
         var ram = document.createElement("div");
         ram.className = "kamera-ram";
         ram.setAttribute("aria-hidden", "true");
-        overlayCanvas = document.createElement("canvas");
-        overlayCanvas.className = "kamera-overlay";
-        overlayCanvas.setAttribute("aria-hidden", "true");
         blixtEl = document.createElement("div");
         blixtEl.className = "kamera-blixt";
         blixtEl.setAttribute("aria-hidden", "true");
-        scenEl.append(video, ram, overlayCanvas, blixtEl);
+        scenEl.append(video, ram, blixtEl);
 
         var kontroller = document.createElement("div");
         kontroller.className = "kamera-kontroller";
@@ -1350,6 +979,11 @@ function komponerar(e) { return e.isComposing || e.keyCode === 229; }
         justeraBtn.textContent = "Justera hörn";
         justeraBtn.addEventListener("click", function () {
             justerarHorn = !justerarHorn;
+            // Dra in hörnen en aning vid start från hel bild så de går lätt att ta tag i utan Androids kantgest.
+            if (justerarHorn && granskaHorn && arFullRam(granskaHorn)) {
+                granskaHorn = klonaHorn(INDRAGNA_HORN);
+                granskaWarp = null;
+            }
             uppdateraGranskaBild(!justerarHorn);
             if (statusEl) statusEl.textContent = justerarHorn
                 ? "Dra i de fyra hörnen runt handlingen och klicka sedan på Beskär."
@@ -1378,7 +1012,6 @@ function komponerar(e) { return e.isComposing || e.keyCode === 229; }
         fotaOmBtn.addEventListener("click", function () {
             rensaGranska();
             uppdateraKnappar();
-            startaLiveDetektering();
             if (statusEl) statusEl.textContent = "Rikta kameran mot handlingen och klicka på Fota sida.";
         });
         sparaFlerBtn = document.createElement("button");
@@ -1502,7 +1135,6 @@ function komponerar(e) { return e.isComposing || e.keyCode === 229; }
         accepterarPdf: accepterarPdf,
         filnamn: filnamn,
         byggPdfAvJpeg: byggPdfAvJpeg,
-        hittaDokumentHorn: hittaDokumentHorn,
         perspektivBeskar: perspektivBeskar,
         forbattraDokument: forbattraDokument,
         fogaInFil: fogaInFil,

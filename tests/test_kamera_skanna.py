@@ -303,61 +303,17 @@ def _punkt_i_quad(px, py, quad):
     return True
 
 
-def _syntetiskt_snett_dokument(w=240, h=320):
-    """Skapa en realistisk RGBA-bild: snett papper med textrader och skugggradient mot mörkt träbord."""
-    horn = [(0.18, 0.14), (0.82, 0.10), (0.88, 0.86), (0.12, 0.90)]
-    qpx = [(x * w, y * h) for x, y in horn]
-    buf = bytearray(w * h * 4)
-    for y in range(h):
-        for x in range(w):
-            idx = (y * w + x) * 4
-            if _punkt_i_quad(x, y, qpx):
-                # Ojämn varm belysning / skugga mot nedre högra hörnet.
-                skugga = 1.0 - 0.28 * (x / w) - 0.14 * (y / h)
-                r = int(246 * skugga)
-                g = int(238 * skugga)
-                b = int(220 * skugga)
-                # Simulerade textrader inuti pappret (får inte lura kantdetekteringen).
-                if 0.26 * h < y < 0.74 * h and 0.28 * w < x < 0.72 * w and (y % 12) < 3:
-                    r, g, b = 36, 36, 36
-            else:
-                # Mörkt träbord med lätt ådring.
-                adra = ((x * 3 + y) % 11) - 5
-                r, g, b = max(0, 78 + adra), max(0, 56 + adra), max(0, 38 + adra)
-            buf[idx] = r
-            buf[idx + 1] = g
-            buf[idx + 2] = b
-            buf[idx + 3] = 255
-    return bytes(buf), horn
-
-
-def test_ks6_kantdetektering_hittar_snett_papper_och_ignorerar_tom_yta():
-    """KS6: hittaDokumentHorn() hittar alla 4 hörn på ett snett skuggat dokument med text och ger null på jämn yta."""
-    w, h = 240, 320
-    rgba, sanna_horn = _syntetiskt_snett_dokument(w, h)
-    platt = bytes([128, 128, 128, 255] * (w * h))
-
-    skript = _hamta_kamera_modul_js() + """
-const indata = JSON.parse(fs.readFileSync(0, 'utf8'));
-const docBuf = new Uint8ClampedArray(Buffer.from(indata.doc, 'base64'));
-const flatBuf = new Uint8ClampedArray(Buffer.from(indata.flat, 'base64'));
-const res = {
-    doc: K.hittaDokumentHorn(docBuf, indata.w, indata.h),
-    flat: K.hittaDokumentHorn(flatBuf, indata.w, indata.h),
-};
-process.stdout.write(JSON.stringify(res));
-"""
-    ut = json.loads(_kor_node(skript, stdin_data=json.dumps({
-        "w": w, "h": h,
-        "doc": base64.b64encode(rgba).decode("ascii"),
-        "flat": base64.b64encode(platt).decode("ascii"),
-    })))
-
-    assert ut["flat"] is None, f"Jämn yta ska ge null, fick {ut['flat']}"
-    assert ut["doc"] is not None and len(ut["doc"]) == 4, f"Hittade inte dokumenthörn: {ut['doc']}"
-    for i, ((sx, sy), hittad) in enumerate(zip(sanna_horn, ut["doc"])):
-        avst = ((hittad["x"] - sx) ** 2 + (hittad["y"] - sy) ** 2) ** 0.5
-        assert avst <= 0.045, f"Hörn {i} avvek för mycket: sant=({sx:.3f},{sy:.3f}), hittat={hittad}, avst={avst:.3f}"
+# Ändrat medvetet (beslut av användaren 2026-12-04, KS6): automatisk live-kantdetektering togs bort för att
+# inte belasta mobilens CPU i onödan när den sällan träffade verkliga kanter; manuell 4-hörnsbeskärning (KS7)
+# och skanningsefterbehandling (KS8) finns kvar.
+def test_ks6_ingen_live_kantdetektering_som_belastar_cpu():
+    """KS6: kameraskannern kör ingen live-kantdetektering eller setInterval-polling i sökaren."""
+    js = open(APP_JS, encoding="utf-8").read()
+    m = re.search(r"// KAMERA_SKANNA_START[\s\S]*?// KAMERA_SKANNA_SLUT", js)
+    assert m is not None
+    block = m.group(0)
+    for borttaget in ("hittaDokumentHorn", "setInterval", "kamera-overlay", "startaLiveDetektering"):
+        assert borttaget not in block, f"{borttaget!r} ska vara borttagen ur kameraskannern"
 
 
 def test_ks7_perspektivbeskarning_ratar_upp_snett_dokument():
@@ -465,21 +421,22 @@ process.stdout.write(JSON.stringify({
     assert ut["orig"]["skugga"][0] < 170
 
 
-def test_ks6_ks7_ks8_ui_och_kontrakt():
-    """KS6–KS8: granskningsvy, filterval, hörnjustering, live-overlay och inga externa WASM/CDN-beroenden."""
+def test_ks7_ks8_ui_och_kontrakt():
+    """KS7–KS8: granskningsvy, filterval, manuell hörnjustering och inga externa WASM/CDN-beroenden."""
     js = open(APP_JS, encoding="utf-8").read()
     m = re.search(r"// KAMERA_SKANNA_START[\s\S]*?// KAMERA_SKANNA_SLUT", js)
     assert m is not None
     block = m.group(0)
-    for krav in ("hittaDokumentHorn", "perspektivBeskar", "forbattraDokument",
-                 "Justera hörn", "Hela bilden", "Dokument", "Svartvit", "Original", "kamera-overlay"):
+    for krav in ("perspektivBeskar", "forbattraDokument",
+                 "Justera hörn", "Hela bilden", "Dokument", "Svartvit", "Original"):
         assert krav in block, f"Saknar {krav!r} i kameraskannern"
     assert "WebAssembly" not in block
     assert "createObjectURL" not in block
 
     css = open(APP_CSS, encoding="utf-8").read()
-    for sel in (".kamera-overlay", ".kamera-granska", ".kamera-filter", ".kamera-handtag"):
+    for sel in (".kamera-granska", ".kamera-filter", ".kamera-handtag"):
         assert sel in css, f"Saknar CSS-regel {sel}"
+    assert ".kamera-overlay" not in css
 
 
 def test_ks4_skannad_bilaga_i_personalingang_klagomal(elev_env, monkeypatch):
