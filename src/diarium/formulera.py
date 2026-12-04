@@ -254,23 +254,27 @@ _ANMAL_SYSTEM = (
     "Du hjälper skolpersonal på en svensk skola att kontrollera och formulera en anmälan innan den skickas in som "
     "en allmän handling i skolans diarium. Svara bara med JSON: "
     "{\"bedomning\": \"OK\" eller \"VARNING\", \"varningar\": [...], \"kommentar\": \"...\", \"forslag\": \"...\"}. "
-    "Var konkret och kort på enkel svenska. Behåll ALLA fakta, namn, klasser, datum och citat från personens text — "
-    "hitta aldrig på nya fakta eller namn. Rådet ersätter inte anmälarens egen bedömning."
+    "Var konkret, rimlig och kort på enkel svenska — aldrig petig eller byråkratisk. "
+    "Ungefärlig tid (t.ex. '3 dec efter lunch', 'på rasten', 'vid händelsen och efteråt') räcker alltid: kräv ALDRIG exakt klockslag. "
+    "En plats som redan står i texten (t.ex. 'i korridoren på högstadiet', 'skolgården', 'matsalen') räcker: påstå ALDRIG att plats saknas om en plats nämns. "
+    "Behåll ALLA fakta, namn, klasser, datum, platser och citat från personens text — hitta aldrig på nya fakta eller namn. "
+    "Rådet ersätter inte anmälarens egen bedömning."
 )
 
 
-async def anmalan_granska(text, sort="KRANKNING", samtal=""):
-    """Rådgivande granskning och förslag till saklig formulering i Personalingångens anmälningsformulär (PT3,
+async def anmalan_granska(text, sort="KRANKNING", samtal="", valda_namn=()):
+    """Rådgivande granskning och förslag till saklig formulering i Personalingångens anmälningsformulär (PT3 + PT6,
     beslut av användaren 2026-12-04). Kör deterministiska kontroller först och därefter lokal språkmodell.
     Sparar ingenting och läser ingen databasinformation."""
     text = (text or "").strip()
     samtal = (samtal or "").strip()
+    valda_lista = [str(n).strip() for n in (valda_namn or ()) if str(n).strip()]
     sort_kod = sort if sort in _ANMAL_SORT_TEXT else "KRANKNING"
     varningar = []
 
     if len(text) < 30:
         varningar.append(
-            "Beskrivningen är mycket kort. Ange gärna mer konkret vad som hände, när och var det skedde samt vad vuxna gjorde."
+            "Beskrivningen är mycket kort. Ange gärna mer konkret vad som hände, ungefär när och var det skedde samt vad vuxna gjorde."
         )
     if sort_kod == "KRANKNING" and _ANMAL_OLYCKA_ORD.search(text) and not _ANMAL_KRANKNING_ORD.search(text):
         varningar.append(
@@ -282,16 +286,29 @@ async def anmalan_granska(text, sort="KRANKNING", samtal=""):
             "socialtjänsten (19 kap. 1 § SoL / 29 kap. 13 § skollagen) — vänta inte på elevhälsan."
         )
 
+    person_rad = (
+        "\nBerörda personer som redan valts i formuläret: " + ", ".join(valda_lista) + "\n"
+        if valda_lista else ""
+    )
+    person_regel = (
+        "Berörda personer är redan valda i formuläret ovan — klaga INTE på att elevnamn saknas. "
+        "Om 2 eller fler personer är valda men texten inte gör det tydligt vem som gjorde vad, ge ett kort tips om att förtydliga det i texten."
+        if valda_lista else
+        "Om inga namn står i texten, påminn kort om att välja berörda personer i listan nedan eller skriva namnen i texten så att det framgår vem det gäller."
+    )
     prompt = (
         f"Granska detta utkast till en {_ANMAL_SORT_TEXT[sort_kod]} innan personalen skickar in den.\n\n"
         f"Anmälarens text:\n{text[:4000]}\n"
         + (f"\nSamtal med eleverna:\n{samtal[:2000]}\n" if samtal else "")
-        + "\nKontrollera särskilt:\n"
+        + person_rad
+        + "\nKontrollera bara sådant som verkligen spelar roll:\n"
         "1. Saklighet: finns värdeord, gissningar, skuldbeläggande eller diagnoser i stället för vad som faktiskt sågs, hördes och sades?\n"
-        "2. Fullständighet: framgår vad som konkret hände, när och var det hände, vad vuxna gjorde på plats, samt vem det gäller "
-        "(påminn gärna om att berörda elever ska namnges eller väljas i nästa steg \"Vilka gäller det?\" så att handlingen inte saknar elevuppgifter)?\n"
-        "3. Föreslå en saklig, tydlig och opersonlig omformulering på korrekt svenska i \"forslag\" där alla fakta, namn, datum och citat "
-        "behålls ordagrant i sak (utan att hitta på något). Är texten redan saklig och tydlig, sätt \"bedomning\": \"OK\" och lämna \"forslag\" tomt."
+        "2. Väsentliga luckor: framgår vad som konkret hände, ungefär när (datum/del av dag räcker — kräv ALDRIG exakt klockslag för händelse eller samtal!), "
+        "var det hände (om någon plats redan står i texten, t.ex. korridoren på högstadiet, påstå ALDRIG att plats saknas!), och vad vuxna gjorde? "
+        + person_regel + "\n"
+        "3. Föreslå en saklig, tydlig och opersonlig omformulering på korrekt svenska i \"forslag\" som behåller ALLA fakta, tider, platser, "
+        "namn och citat som står i texten (lägg ALDRIG in hakparenteser som [datum]/[tid]/[plats] för uppgifter som redan står i texten, och hitta aldrig på något). "
+        "Är texten redan saklig och tydlig, sätt \"bedomning\": \"OK\", tom lista \"varningar\" och lämna \"forslag\" tomt."
     )
     schema = {
         "type": "object",

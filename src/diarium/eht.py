@@ -2030,20 +2030,23 @@ def register(app):
         from .skolregister import klass_ordning
         delar = dict(valda) if valda and isinstance(valda[0], (tuple, list)) else {x: None for x in valda}
         valda_rader = [{**dict(r), "del": delar.get(r["id"])} for r in conn.execute(
-            f"SELECT id, namn, klass, titel, typ FROM person WHERE aktiv = 1 AND typ IN ('ELEV', 'PERSONAL') AND id IN "
-            f"({','.join('?' * len(delar))})", list(delar))] if delar else []
+            f"SELECT id, namn, klass, titel, typ FROM person WHERE aktiv = 1 AND COALESCE(skydd, 0) = 0 "
+            f"AND typ IN ('ELEV', 'PERSONAL') AND id IN ({','.join('?' * len(delar))})", list(delar))] if delar else []
+        personval_url = (f"/anmal/bekrafta/{token}/personer" if utkast
+                         else ("/lamna-in/anmal/personer" if s_porten else ""))
         html = render_template("anmal.html", {
             "active": "anmal", "user": None, "v": v or {}, "fel": fel, "falt": falt, "olycka": olycka, "oro": oro,
             "oro_kategorier": ORO_KATEGORIER, "anmal_hur": ANMAL_HUR, "anmal_lost": ANMAL_LOST, "upphort": UPPHORT,
             "doman": _anmal_doman(conn), "anmal_allvar": ANMAL_ALLVAR_KRANKNING, "utkast": utkast, "token_url": token,
-            "valda": valda_rader, "byt": byt,
+            "valda": valda_rader, "byt": byt, "personval_url": personval_url,
             "porten": s_porten, "hjalp": porten.hjalp_ctx(conn, s_porten) if s_porten else None,
             "max_filer": ANMAL_MAX_FILER,
             "filer": (eht_utkast.filer(conn, utkast["id"]) if utkast else []),
             "plan": styrdokument.plan_lage(conn),
             "klasser": sorted([dict(r) for r in conn.execute(
-                "SELECT klass, COUNT(*) AS elever FROM person WHERE typ = 'ELEV' AND aktiv = 1 AND COALESCE(klass, '') <> '' "
-                "GROUP BY klass")], key=lambda k: klass_ordning(k["klass"])) if utkast else [],
+                "SELECT klass, COUNT(*) AS elever FROM person WHERE typ = 'ELEV' AND aktiv = 1 "
+                "AND COALESCE(skydd, 0) = 0 AND COALESCE(klass, '') <> '' "
+                "GROUP BY klass")], key=lambda k: klass_ordning(k["klass"])) if (utkast or s_porten) else [],
             "idag": _nu().strftime("%Y-%m-%d"), "imorgon": (_nu() + timedelta(days=1)).strftime("%Y-%m-%d"),
             "om_tva_veckor": (_nu() + timedelta(days=14)).strftime("%Y-%m-%d"),
             "senast": (_nu() + timedelta(days=120)).strftime("%Y-%m-%d")})
@@ -2087,6 +2090,7 @@ def register(app):
             if not s:
                 return porten.sida(conn, val="elev", status=403)
             v, fel, falt = anmal_las(form, doman=anmal_doman_krav(conn), epost=s["epost"])
+            valda = [int(x) for x in dict.fromkeys(form.getlist("person_id")) if str(x).isdecimal()][:20]
             # Filer i elevvägen (E2): skärmbilder, mejl som PDF. Samma största storlek som Lämna in.
             from .api import MAX_FIL
             filer = []
@@ -2109,8 +2113,10 @@ def register(app):
             if not fel and len(senaste) >= 5:
                 fel, falt = "Du har skickat många anmälningar på kort tid. Ring eller mejla skolan i stället.", "vad"
             if fel:
-                return _anmal_sida(request, conn, v, fel, falt, 400)
+                return _anmal_sida(request, conn, v, fel, falt, 400, valda=valda)
             _ANMAL_SENASTE[ip] = senaste + [t]
+            if valda:
+                v["valda"] = valda
             # Bakom porten behövs inget mejl med en länk (P5): anmälaren kommer direkt till sidan där hen väljer vilka
             # det gäller och skickar (användaren 2026-11-01).
             _mejlfel, token = eht_utkast.skapa(conn, v, mejla=False, filer=filer)
@@ -2131,7 +2137,7 @@ def register(app):
             u = eht_utkast.hitta(conn, token) if anmal_pa(conn) else None
             if not u:
                 return _anmal_klar({"ogiltig": True}, 404)
-            return _anmal_sida(request, conn, u["v"], utkast=u, token=token)
+            return _anmal_sida(request, conn, u["v"], utkast=u, token=token, valda=u["v"].get("valda") or ())
         finally:
             conn.close()
 
@@ -2189,12 +2195,46 @@ def register(app):
     _PERSONVAL_SENASTE = {}
     _PERSONVAL_LAS = __import__("threading").Lock()
 
+    def _personval_sok(conn, epost, q, klass):
+        """Gemensam sökning i skolregistret för personalingången (döljer skydd=1, loggar utan namn, max 60/timme per adress)."""
+        from .db import logg
+        from .soklista import forbered
+        import time as _t
+        # Högst 60 sökningar i timmen per person, den verifierade adressen, inte per dator (KR5, användaren
+        # 2026-11-21): på en skola delar all personal ofta en adress utåt.
+        vem, nu_t = epost.strip().lower(), _t.time()
+        with _PERSONVAL_LAS:
+            for k in [k for k, v_ in _PERSONVAL_SENASTE.items() if not v_ or nu_t - v_[-1] >= 3600]:
+                _PERSONVAL_SENASTE.pop(k, None)
+            sen = [x for x in _PERSONVAL_SENASTE.get(vem, []) if nu_t - x < 3600]
+            if len(sen) >= 60:
+                raise HTTPException(429, "För många sökningar. Försök igen senare.")
+            _PERSONVAL_SENASTE[vem] = sen + [nu_t]
+        forbered(conn)
+        traffar = []
+        if klass:
+            traffar = [dict(r) for r in conn.execute(
+                "SELECT id, namn, klass, titel, typ FROM person WHERE aktiv = 1 AND typ = 'ELEV' "
+                "AND COALESCE(skydd, 0) = 0 AND klass = ? ORDER BY namn LIMIT 60",
+                (klass,))]
+        elif len(q) >= 2:
+            esc = "%" + q.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+            traffar = [dict(r) for r in conn.execute(
+                "SELECT id, namn, klass, titel, typ FROM person WHERE aktiv = 1 AND typ IN ('ELEV', 'PERSONAL') "
+                "AND COALESCE(skydd, 0) = 0 AND "
+                "(ulower(namn) LIKE ? ESCAPE '\\' OR ulower(COALESCE(klass, '')) = ?) ORDER BY typ, klass, namn LIMIT 15",
+                (esc, q.lower()))]
+        if klass or len(q) >= 2:
+            with conn:
+                logg(conn, "SYSTEM", "READ", "person", None, kanal="anmal_personval",
+                     efter=json.dumps({"antal": len(traffar), "sort": "klass" if klass else "sok"}))
+        return Response(render_template("_eht_elevval.html", {"traffar": traffar, "q": q, "klass": klass, "anmal": True}),
+                        media_type="text/html", headers=_UTAN_SPAR)
+
     @app.get("/anmal/bekrafta/{token}/personer")
     async def anmal_personval(request: Request, token: str):
         """Sökträffar i skolans register för anmälaren (htmx). Bara med en verifierad länk som gäller."""
         from . import eht_utkast
-        from .db import logg
-        import time as _t
         q = " ".join(str(request.query_params.get("q", "")).split())[:80]
         klass = str(request.query_params.get("klass", "")).strip()[:20]
         conn = get_db()
@@ -2204,47 +2244,40 @@ def register(app):
             utkast = eht_utkast.hitta(conn, token)
             if not utkast:
                 raise HTTPException(404, "Länken gäller inte.")
-            # Högst 60 sökningar i timmen per person, den verifierade adressen, inte per dator (KR5, användaren
-            # 2026-11-21): på en skola delar all personal ofta en adress utåt.
-            vem, nu_t = utkast["epost"].strip().lower(), _t.time()
-            with _PERSONVAL_LAS:
-                for k in [k for k, v_ in _PERSONVAL_SENASTE.items() if not v_ or nu_t - v_[-1] >= 3600]:
-                    _PERSONVAL_SENASTE.pop(k, None)
-                sen = [x for x in _PERSONVAL_SENASTE.get(vem, []) if nu_t - x < 3600]
-                if len(sen) >= 60:
-                    raise HTTPException(429, "För många sökningar. Försök igen senare.")
-                _PERSONVAL_SENASTE[vem] = sen + [nu_t]
-            from .soklista import forbered
-            forbered(conn)
-            traffar = []
-            if klass:
-                traffar = [dict(r) for r in conn.execute(
-                    "SELECT id, namn, klass, titel, typ FROM person WHERE aktiv = 1 AND typ = 'ELEV' "
-                    "AND COALESCE(skydd, 0) = 0 AND klass = ? ORDER BY namn LIMIT 60",
-                    (klass,))]
-            elif len(q) >= 2:
-                esc = "%" + q.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-                traffar = [dict(r) for r in conn.execute(
-                    "SELECT id, namn, klass, titel, typ FROM person WHERE aktiv = 1 AND typ IN ('ELEV', 'PERSONAL') "
-                    "AND COALESCE(skydd, 0) = 0 AND "
-                    "(ulower(namn) LIKE ? ESCAPE '\\' OR ulower(COALESCE(klass, '')) = ?) ORDER BY typ, klass, namn LIMIT 15",
-                    (esc, q.lower()))]
-            if klass or len(q) >= 2:
-                with conn:
-                    logg(conn, "SYSTEM", "READ", "person", None, kanal="anmal_personval",
-                         efter=json.dumps({"antal": len(traffar), "sort": "klass" if klass else "sok"}))
+            return _personval_sok(conn, utkast["epost"], q, klass)
         finally:
             conn.close()
-        return Response(render_template("_eht_elevval.html", {"traffar": traffar, "q": q, "klass": klass, "anmal": True}),
-                        media_type="text/html", headers=_UTAN_SPAR)
+
+    @app.get("/lamna-in/anmal/personer")
+    async def lamna_in_anmal_personval(request: Request):
+        """Sökträffar i skolans register direkt på steg 1 i Personalingången (PT8, beslut av användaren 2026-12-04).
+        Kräver aktiv Porten-session, döljer skydd=1 och begränsas per verifierad adress."""
+        from . import porten
+        q = " ".join(str(request.query_params.get("q", "")).split())[:80]
+        klass = str(request.query_params.get("klass", "")).strip()[:20]
+        conn = get_db()
+        try:
+            if not anmal_pa(conn):
+                raise HTTPException(404, "Anmälan på webben är inte påslagen.")
+            s = porten.hitta(conn, request)
+            if not s:
+                raise HTTPException(403, "Sidan är stängd. Öppna Personalingång med din e-postadress först.")
+            return _personval_sok(conn, s["epost"], q, klass)
+        finally:
+            conn.close()
 
     @app.post("/lamna-in/anmal/granska")
     async def anmal_granska(request: Request):
-        """AI-granskning och förslag till saklig formulering i Personalingångens anmälningsformulär (PT3,
-        beslut av användaren 2026-12-04). Kräver Porten-session eller giltig utkast-token. Sparar ingenting."""
+        """AI-granskning och förslag till saklig formulering i Personalingångens anmälningsformulär (PT3 + PT6 + PT8,
+        beslut av användaren 2026-12-04). Kräver Porten-session eller giltig utkast-token. Matchar även fullständiga
+        namn i texten mot aktiva icke-skyddade personer (COALESCE(skydd, 0) = 0). Sparar ingenting."""
         from . import eht_utkast, formulera, porten
         import time as _t
         form = await request.form()
+        vad = str(form.get("vad") or "").strip()
+        valda_ids = [int(x) for x in dict.fromkeys(form.getlist("person_id")) if str(x).isdecimal()][:20]
+        valda_namn = []
+        matchade_personer = []
         conn = get_db()
         try:
             if not anmal_pa(conn):
@@ -2265,17 +2298,40 @@ def register(app):
                 if len(sen) >= 30:
                     raise HTTPException(429, "Du har kört många granskningar på kort tid. Försök igen senare.")
                 _GRANSKA_SENASTE[vem] = sen + [nu_t]
+            if len(vad) < 10:
+                raise HTTPException(400, "Skriv minst 10 tecken om vad som har hänt innan du kontrollerar texten.",
+                                    headers={"X-Fel-Falt": "vad"})
+            if len(vad) > 8000:
+                raise HTTPException(400, "Texten är för lång (högst 8000 tecken).", headers={"X-Fel-Falt": "vad"})
+            if valda_ids:
+                for r in conn.execute(
+                    f"SELECT id, namn, klass, titel, typ FROM person WHERE aktiv = 1 AND COALESCE(skydd, 0) = 0 "
+                    f"AND typ IN ('ELEV', 'PERSONAL') AND id IN ({','.join('?' * len(valda_ids))})",
+                    valda_ids,
+                ):
+                    extra = r["klass"] if r["typ"] == "ELEV" else r["titel"]
+                    valda_namn.append(f"{r['namn']} ({extra})" if extra else r["namn"])
+            hittade, _okl = hitta_personer(conn, vad, typer=("ELEV", "PERSONAL"))
+            nya_ids = [p["id"] for p in hittade if p["id"] not in set(valda_ids)]
+            if nya_ids:
+                for r in conn.execute(
+                    f"SELECT id, namn, klass, titel, typ FROM person WHERE aktiv = 1 AND COALESCE(skydd, 0) = 0 "
+                    f"AND typ IN ('ELEV', 'PERSONAL') AND id IN ({','.join('?' * len(nya_ids))}) ORDER BY typ, klass, namn",
+                    nya_ids,
+                ):
+                    matchade_personer.append({
+                        "id": r["id"],
+                        "namn": r["namn"],
+                        "klass": r["klass"] or r["titel"] or "",
+                        "typ": r["typ"],
+                    })
         finally:
             conn.close()
-        vad = str(form.get("vad") or "").strip()
-        if len(vad) < 10:
-            raise HTTPException(400, "Skriv minst 10 tecken om vad som har hänt innan du kontrollerar texten.",
-                                headers={"X-Fel-Falt": "vad"})
-        if len(vad) > 8000:
-            raise HTTPException(400, "Texten är för lång (högst 8000 tecken).", headers={"X-Fel-Falt": "vad"})
         samtal = str(form.get("samtal") or "").strip()[:4000]
         sort = str(form.get("sort") or "KRANKNING").strip().upper()
-        res = await formulera.anmalan_granska(vad, sort=sort, samtal=samtal)
+        res = await formulera.anmalan_granska(vad, sort=sort, samtal=samtal, valda_namn=valda_namn)
+        res["matchade_personer"] = matchade_personer
+        res["saknar_personer"] = (not valda_ids) and (not matchade_personer)
         return JSONResponse(res, headers=_UTAN_SPAR)
 
     @app.get("/plan-mot-krankande-behandling")

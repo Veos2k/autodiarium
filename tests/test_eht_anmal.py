@@ -80,8 +80,9 @@ def test_formularet_har_sa_fa_falt_som_mojligt(env):
     # personalen som avgör om kränkningen är allvarlig eller upprepad (skollagen 6 kap. 10 §).
     # Ändrat medvetet (2026-11-19, E2 i docs/plan/2026-11-19_en_sida_samtal_notiser.md): frivilliga filer.
     # Ändrat medvetet (beslut av användaren 2026-11-23): inget separat e-poststeg/fält bakom porten; inloggad adress används automatiskt.
+    # Ändrat medvetet (beslut av användaren 2026-12-04, PT8): personval (q) ur skolregistret finns på steg 1 bakom porten så läraren kan hitta och infoga elevnamn direkt i beskrivningen.
     assert {f["name"] for f in form.find_all(["input", "textarea", "select"])} == {
-        "webbplats", "vad", "hur", "samtal", "lost", "uppfoljning", "allvar", "filer"}
+        "webbplats", "vad", "hur", "samtal", "lost", "uppfoljning", "allvar", "filer", "q"}
     assert all(x.has_attr("required") for x in form.select("fieldset.anmal-allvar input[name=allvar]"))
     assert {f["name"] for f in form.select("details.anmal-mer input, details.anmal-mer textarea")} == {"hur", "samtal"}
     assert not form.select("details.anmal-mer [required]"), "de ledande frågorna är frivilliga"

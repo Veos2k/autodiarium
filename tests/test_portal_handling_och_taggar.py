@@ -290,3 +290,134 @@ def test_pt4_nya_taggar_pa_idag_utan_grupp_och_knappar_pa_en_rad(env):
 
     css = client.get("/static/app.css").text
     assert "#taggforslag" in css and ".tagg-knappar" in css and "flex-wrap: nowrap" in css
+    # PT4 (beslut av användaren 2026-12-04): AI:ns motivering är bredaste kolumnen, Får taggen smalare.
+    import re as _re
+    m_mot = _re.search(r"#taggforslag\s+th:nth-child\(2\)[^\{]*\{[^}]*width:\s*(\d+)%", css)
+    m_far = _re.search(r"#taggforslag\s+th:nth-child\(3\)[^\{]*\{[^}]*width:\s*(\d+)%", css)
+    assert m_mot and m_far and int(m_mot.group(1)) > int(m_far.group(1)), (m_mot, m_far)
+
+
+def test_pt6_anmalan_granska_kraver_inte_exakt_klockslag_och_far_valda_elever(monkeypatch):
+    """PT6 (beslut av användaren 2026-12-04): ungefärlig tid ('3 dec efter lunch') och angiven plats räcker;
+    kräv aldrig exakt klockslag, och ta hänsyn till redan valda elever."""
+    from diarium import formulera
+
+    sedda = []
+
+    async def falsk_llm(prompt, system, schema, vanta=35):
+        sedda.append((prompt, system))
+        return {"bedomning": "OK", "varningar": [], "kommentar": "Ser bra ut.", "forslag": ""}
+
+    monkeypatch.setattr("diarium.formulera._llm", falsk_llm)
+    res = asyncio.run(formulera.anmalan_granska(
+        "Den 3 dec efter lunch knuffades två elever i korridoren på högstadiet. Jag pratade med dem vid händelsen och efteråt.",
+        sort="KRANKNING",
+        valda_namn=["Elsa Engström (9A)", "Liam Lind (9A)"],
+    ))
+    assert res["ok"] is True and sedda
+    prompt, system = sedda[0]
+    assert "klockslag" in prompt.lower() or "klockslag" in system.lower()
+    assert "Elsa Engström (9A)" in prompt and "Liam Lind (9A)" in prompt
+
+
+def test_pt8_personval_pa_steg1_bakom_porten_ai_matchning_och_skydd_1_dolt(env, monkeypatch):
+    """PT8 (beslut av användaren 2026-12-04): personval ur skolregistret finns direkt på steg 1 bakom Porten,
+    skydd=1 visas aldrig vare sig i sökning eller AI-matchning, och valda personer följer med till steg 2 och PDF:en."""
+    client, db = env
+    c = sqlite3.connect(db)
+    c.row_factory = sqlite3.Row
+    elever = c.execute("SELECT id, namn, klass FROM person WHERE aktiv = 1 AND typ = 'ELEV' ORDER BY id LIMIT 2").fetchall()
+    assert len(elever) == 2
+    vanlig, skyddad = elever[0], elever[1]
+    c.execute("UPDATE person SET skydd = 1 WHERE id = ?", (skyddad["id"],))
+    c.commit()
+    c.close()
+
+    # T3: utan Porten ger /lamna-in/anmal/personer 403.
+    assert client.get(f"/lamna-in/anmal/personer?q={vanlig['namn'][:3]}").status_code == 403
+
+    # Bakom Porten: steg 1 har personvalsrutan direkt i Vad har hänt?
+    porten(client, "ola.idrott@skola.se")
+    s = BeautifulSoup(client.get("/anmal").text, "html.parser")
+    steg_vad = s.select_one('[data-steg="vad"]')
+    assert steg_vad is not None
+    assert steg_vad.select_one("#anmal-person-ruta") is not None
+    assert steg_vad.select_one('input#anmal-person-q[hx-get="/lamna-in/anmal/personer"]') is not None
+    assert steg_vad.select_one("#anmal-valda") is not None
+
+    # Sökning bakom Porten hittar vanlig elev men döljer skydd=1 (både på namn och på klass).
+    r_sok = client.get(f"/lamna-in/anmal/personer?q={vanlig['namn'].split()[0]}")
+    assert r_sok.status_code == 200 and vanlig["namn"] in r_sok.text
+    r_skydd = client.get(f"/lamna-in/anmal/personer?q={skyddad['namn'].split()[0]}")
+    assert r_skydd.status_code == 200 and skyddad["namn"] not in r_skydd.text
+    if skyddad["klass"]:
+        r_kl = client.get(f"/lamna-in/anmal/personer?klass={skyddad['klass']}")
+        assert r_kl.status_code == 200 and skyddad["namn"] not in r_kl.text
+
+    # AI-granskning matchar vanlig elev som nämns i texten, men aldrig skydd=1, och sätter saknar_personer.
+    async def falsk_llm(prompt, system, schema, vanta=35):
+        return {"bedomning": "OK", "varningar": [], "kommentar": "Sakligt.", "forslag": ""}
+
+    monkeypatch.setattr("diarium.formulera._llm", falsk_llm)
+    r_m = client.post(
+        "/lamna-in/anmal/granska",
+        data={"vad": f"Efter lunch i korridoren blev {vanlig['namn']} och {skyddad['namn']} inblandade i en knuff.", "sort": "KRANKNING"},
+    )
+    assert r_m.status_code == 200, r_m.text
+    dm = r_m.json()
+    match_ids = [p["id"] for p in dm.get("matchade_personer") or []]
+    assert vanlig["id"] in match_ids and skyddad["id"] not in match_ids
+    assert dm.get("saknar_personer") is False
+
+    r_tom = client.post(
+        "/lamna-in/anmal/granska",
+        data={"vad": "Efter lunch i korridoren på högstadiet knuffades två elever framför skåpen.", "sort": "KRANKNING"},
+    )
+    assert r_tom.status_code == 200
+    dt = r_tom.json()
+    assert dt.get("matchade_personer") == [] and dt.get("saknar_personer") is True
+
+    # T1 + T4: valda person_id från steg 1 följer med till steg 2 förifyllda och in i PDF-handlingen!
+    anmalan = {
+        "epost": "ola.idrott@skola.se",
+        "vad": "Den 3 dec efter lunch knuffades en elev i korridoren på högstadiet.",
+        "allvar": "ALLVARLIG",
+        "lost": "Vet inte",
+        "uppfoljning": UPPF_DAG,
+        "person_id": [str(vanlig["id"])],
+    }
+    r1 = client.post("/anmal", data=anmalan, follow_redirects=False)
+    assert r1.status_code == 303, r1.text[:300]
+    steg2_url = r1.headers["location"]
+    s2 = BeautifulSoup(client.get(steg2_url).text, "html.parser")
+    assert s2.select_one(f'#anmal-valda input[name="person_id"][value="{vanlig["id"]}"]') is not None
+    r2 = client.post(steg2_url, data=anmalan)
+    assert r2.status_code == 200, r2.text[:300]
+    nr = BeautifulSoup(r2.text, "html.parser").find(id="anmal-nr").get_text(strip=True)
+    pdf_text = rader(
+        db,
+        "SELECT f.extraherad_text FROM fil f JOIN handling h ON h.id = f.handling_id "
+        "JOIN arende a ON a.id = h.arende_id WHERE a.arende_nr = ? AND f.roll = 'ORIGINAL'",
+        (nr,),
+    )
+    assert vanlig["namn"] in (pdf_text or "")
+
+
+def test_pt7_inaktuellt_forslag_och_infoga_namn_i_app_js(env):
+    """PT7 + PT8: gränssnittet och app.js spärrar inaktuella AI-förslag direkt vid redigering, frågar snällt vid
+    stegbyte (utan sidlåsande blur-popup) och låter användaren infoga valda elevnamn direkt i beskrivningen."""
+    client, _db = env
+    porten(client, "ola.idrott@skola.se")
+    s = BeautifulSoup(client.get("/anmal").text, "html.parser")
+    notis = s.select_one("#anmal-andrad-notis")
+    fraga = s.select_one("#anmal-steg-fraga")
+    assert notis is not None and notis.has_attr("hidden")
+    assert "Kontrollera din ändrade text (AI)" in notis.get_text()
+    assert fraga is not None and fraga.has_attr("hidden")
+    assert "Gå vidare ändå" in fraga.get_text() and "Kontrollera igen (AI)" in fraga.get_text()
+    logga_in(client, "ADMIN")
+    js = client.get("/static/app.js").text
+    assert "anmal-andrad-notis" in js and "inaktuell" in js
+    assert "anmal-steg-fraga" in js and "btn-anmal-fraga-vidare" in js
+    assert "infoga-namn" in js and "matchade_personer" in js
+

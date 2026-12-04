@@ -33,11 +33,26 @@ Beslut av användaren 2026-12-04 utifrån verkliga fynd i demon (`handling 61`, 
 
 - **PT4 Kompakt tabell *Nya taggar att godkänna* på Idag (`idag.html`, `app.css`).**
   - Kolumnen **Grupp** tas bort helt ur `#taggforslag` (4 kolumner kvar: *Tagg*, *AI:ns motivering*, *Får taggen*, *Åtgärd*).
-  - **Får taggen** får betydligt mer bredd så handlingslänkarna blir läsbara utan smal radbrytning.
+  - **AI:ns motivering** är den bredaste kolumnen (`48 %`, `min-width: 18rem`) eftersom motiveringen oftast är den längsta texten; **Får taggen** är smalare och lagom kompakt (`26 %`, `min-width: 12rem`, beslut av användaren 2026-12-04).
   - **Godkänn** och **Avslå** ligger alltid på samma rad (`white-space: nowrap` + `inline-flex; flex-wrap: nowrap`), aldrig uppdelade på två rader.
 
 - **PT5 Linjerad datumväljare med `?`-hjälp på ärendesidan (`arende.html`).**
   - På `/arenden/{id}` flyttas hjälptexten under `Datum (tomt = i dag)` (och `Klart senast`) från `<small>` under datumfältet till en `?`-ikon till höger om etiketten i `.etikett-rad` (precis som på `/skapa`), så att fälten bredvid varandra i `.tvakol` linjerar jämnt.
+
+- **PT6 Mindre petig AI-granskning med hänsyn till valda elever (`formulera.py`, `eht.py`, beslut av användaren 2026-12-04).**
+  - `formulera.anmalan_granska(text, sort, samtal, valda_namn=())`: prompten säger uttryckligen att ungefärlig tid alltid räcker (*"3 dec efter lunch"*, *"efter rasten"*, *"vid händelsen och efteråt"*) — kräv aldrig exakt klockslag — och att en plats som redan står i texten (t.ex. *"i korridoren på högstadiet"*) aldrig får kritiseras som saknad.
+  - Redan valda elever (`valda_namn`) följer med in i kontrollen så att AI:n inte klagar på saknade elever när de redan är valda, men kan tipsa om att förtydliga *vem som gjorde vad* om flera elever är valda utan att skiljas åt i texten.
+
+- **PT7 Skydd mot inaktuella AI-förslag utan sidlåsande popup (`app.js`, `app.css`, beslut av användaren 2026-12-04).**
+  - Så fort användaren redigerar `#anmal-vad` (eller `#anmal-samtal`) efter en AI-kontroll märks det gamla svaret som inaktuellt (`.inaktuell`), knappen **Använd förslaget** inaktiveras så den aldrig kan skriva över nyskriven text, och en diskret inline-rad visar **Kontrollera din ändrade text (AI)**.
+  - Om användaren redan kört AI-kontroll, sedan redigerat texten utan att kontrollera igen och klickar **Nästa / Fortsätt**, visas en lätt inline-fråga vid knappraden (**Kontrollera igen (AI)** eller **Gå vidare ändå**) — ingen sidlåsande popup vid `blur`.
+
+- **PT8 Elev- och personalval direkt på steg 1 (bakom Porten) + AI-matchning + infoga namn i texten (`eht.py`, `anmal.html`, `app.js`, `app.css`, `docs/reference/http-api.md`, beslut av användaren 2026-12-04).**
+  - Ny Porten-skyddad sökväg `GET /lamna-in/anmal/personer` (kräver Porten-session → `403` utan; döljer `skydd = 1`; max 60 sökningar/timme per verifierad e-post; loggar `READ` på `person` utan namn — samma säkerhetsregler som `/anmal/bekrafta/{token}/personer`).
+  - På steg 1 (`Vad har hänt?`, bakom Porten) finns `<details id="anmal-person-ruta">` direkt under textrutan med sökning, klassknappar och valda personer. Beskrivningsrutan ovanför förblir alltid öppen och redigerbar.
+  - Varje vald person-bricka har en knapp **`+ i texten`** som infogar namnet vid markören i `#anmal-vad`.
+  - `POST /lamna-in/anmal/granska` matchar samtidigt fullständiga namn i `vad` mot aktiva icke-skyddade (`COALESCE(skydd, 0) = 0`) personer i skolregistret (`matchade_personer`) och returnerar `saknar_personer`. Matchade personer visas som snabbknappar `[Välj]` i AI-svaret; när inga personer valts eller matchats fälls `#anmal-person-ruta` ut automatiskt.
+  - Valda `person_id` på steg 1 sparas i utkastet (`anmal_utkast` → `v["valda"]`) och följer med förifyllda till steg 2 (`/anmal/bekrafta/{token}`) och in i PDF-handlingen (PT1).
 
 ## Läget
 
@@ -47,4 +62,7 @@ Beslut av användaren 2026-12-04 utifrån verkliga fynd i demon (`handling 61`, 
 | Röda tester (`tests/test_portal_handling_och_taggar.py`) | klar: 6 tester (PT1–PT5), röda före ändringen |
 | Kod, mallar, CSS, JS och dokumentation (`PT1`–`PT5`) | klar (`eht.py`, `agent.py`, `api.py`, `chatt.py`, `content/chatt.md`, `service.py`, `formulera.py`, `guide.py`, `anmal.html`, `idag.html`, `arende.html`, `app.css`, `app.js`, `http-api.md`, `test_en_sida.py`) |
 | Full testsvit och verklig Firefox-kontroll | klar (`2 356 passed`, Firefox PT1–PT5 + live Strata LLM gröna, 0 JS-fel) |
-| Commit, push, deploy och live-kontroll | klar |
+| Commit, push, deploy och live-kontroll (PT1–PT5) | klar (`1bd05aa`) |
+| Röda tester + implementation (`PT6`–`PT8` + PT4 kolumnbredd) | klar (`formulera.py`, `eht.py`, `anmal.html`, `app.js`, `app.css`, `http-api.md`, `test_portal_handling_och_taggar.py`, `test_eht_anmal.py`) |
+| Full testsvit och verklig Firefox-kontroll (`PT6`–`PT8` + PT4) | klar (`2 359 passed`, Firefox + live Strata LLM gröna, 0 JS-fel) |
+| Commit, push, deploy och live-kontroll (`PT6`–`PT8` + PT4) | klar |

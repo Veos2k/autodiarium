@@ -376,10 +376,10 @@ details.ny-kod form { display: grid; gap: .35rem; margin-top: .4rem; min-width: 
   table.kortlista .k-sekr:empty, table.kortlista .k-sekr:not(:has(.badge)) { display: none; }
 }
 
-/* Kompakt taggkö på Idag (PT4, beslut av användaren 2026-12-04): bredare Får taggen och Godkänn/Avslå alltid på en rad. */
+/* Kompakt taggkö på Idag (PT4, beslut av användaren 2026-12-04): AI:ns motivering bredast, Får taggen smalare, Godkänn/Avslå alltid på en rad. */
 #taggforslag th:first-child, #taggforslag td:first-child { white-space: nowrap; width: 1%; }
-#taggforslag th:nth-child(2), #taggforslag td:nth-child(2) { width: 32%; }
-#taggforslag th:nth-child(3), #taggforslag td.tagg-kallor { width: 44%; min-width: 18rem; }
+#taggforslag th:nth-child(2), #taggforslag td:nth-child(2) { width: 48%; min-width: 18rem; }
+#taggforslag th:nth-child(3), #taggforslag td.tagg-kallor { width: 26%; min-width: 12rem; }
 #taggforslag th:last-child, #taggforslag td.knapprad { white-space: nowrap; width: 1%; vertical-align: middle; }
 #taggforslag .tagg-knappar { display: inline-flex; flex-wrap: nowrap; gap: .4rem; align-items: center; }
 #taggforslag .tagg-knappar button { margin: 0; white-space: nowrap; padding: .35rem .75rem; min-height: 2.1rem; }
@@ -1555,6 +1555,16 @@ details.forbehall-val[open] { padding: .75rem 1rem; border: 1px solid var(--bord
 .anmal-granska-svar p, .anmal-granska-svar li { font-weight: 400; }
 .anmal-granska-svar ul { margin: .35rem 0 .35rem 1.2rem; }
 .anmal-granska-forslag { margin: .45rem 0; padding: .5rem .7rem; background: var(--surface); border-radius: 6px; border: 1px solid var(--border); white-space: pre-wrap; }
+.anmal-granska-svar.inaktuell { opacity: .65; }
+.anmal-andrad-notis { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin: .45rem 0 .2rem; font-size: .92rem; }
+.anmal-andrad-notis[hidden], .anmal-steg-fraga[hidden] { display: none; }
+.anmal-steg-fraga { margin: .55rem 0 .2rem; }
+.anmal-steg-fraga p { margin: 0 0 .45rem; }
+.anmal-matchade { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: .45rem 0; }
+details.anmal-person-ruta { margin: .75rem 0; padding: .55rem .85rem; border: 1px solid var(--border); border-radius: var(--radie); background: var(--surface-2); }
+details.anmal-person-ruta > summary { cursor: pointer; font-weight: 600; color: var(--primary); }
+details.anmal-person-ruta[open] > summary { margin-bottom: .6rem; }
+.valda-elever .infoga-namn { margin-left: .25rem; font-size: .82rem; padding: .1rem .35rem; }
 details.maska-mer > summary { cursor: pointer; font-weight: 600; color: var(--primary); }
 /* Pröva handling i Beslut (beslut av användaren 2026-11-23): bedömning och maskningsverktyg först i två kolumner,
    därefter dokumentet i full bredd under för bästa läsbarhet. */

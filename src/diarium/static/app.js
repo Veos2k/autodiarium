@@ -3338,34 +3338,66 @@ document.addEventListener('keydown', e => {
 })();
 
 
-// Nytt elevärende: eleverna väljs där rubriken skrivs (användaren 2026-10-23). Välj lägger eleven i listan med ett
-// dolt person_id; krysset tar bort den. Enter i sökrutan söker, den skapar inte ärendet.
+// Nytt elevärende och anmälan (PT8): eleverna väljs där rubriken eller beskrivningen skrivs (användaren 2026-10-23,
+// 2026-12-04). Välj lägger eleven i listan med ett dolt person_id; på anmälans steg 1 finns också "+ i texten" för att
+// sätta in namnet i beskrivningen. Enter i sökrutan söker, den skapar inte ärendet.
 (() => {
     const ruta = document.querySelector('[data-elevval]');
     if (!ruta) return;
     const sok = ruta.querySelector('input[type=search]'), valda = ruta.querySelector('.valda-elever'), traffar = ruta.querySelector('#ny-elevval');
+    const kanInfoga = !!ruta.closest('[data-steg="vad"]');
+    const infogaIText = namn => {
+        const vad = document.getElementById('anmal-vad');
+        if (!vad || !namn) return;
+        const start = typeof vad.selectionStart === 'number' ? vad.selectionStart : vad.value.length;
+        const slut = typeof vad.selectionEnd === 'number' ? vad.selectionEnd : start;
+        const fore = vad.value.slice(0, start), efter = vad.value.slice(slut);
+        const mellFore = fore && !/[\s(\["']$/.test(fore) ? ' ' : '';
+        const mellEfter = efter && !/^[\s.,;:!?)}\]"']/.test(efter) ? ' ' : '';
+        const ny = fore + mellFore + namn + mellEfter + efter;
+        const pos = fore.length + mellFore.length + namn.length;
+        vad.value = ny;
+        vad.focus();
+        if (vad.setSelectionRange) vad.setSelectionRange(pos, pos);
+        vad.dispatchEvent(new Event('input', {bubbles: true}));
+    };
+    const laggTill = (id, pNamn, klass) => {
+        if (!id || valda.querySelector('input[value="' + CSS.escape(id) + '"]')) return;
+        const li = document.createElement('li');
+        const dolt = document.createElement('input');
+        dolt.type = 'hidden'; dolt.name = 'person_id'; dolt.value = id;
+        const namn = document.createElement('span');
+        namn.textContent = pNamn + (klass ? ' ' + klass : '');
+        const bort = document.createElement('button');
+        bort.type = 'button'; bort.className = 'ta-bort-elev'; bort.textContent = '×';
+        bort.setAttribute('aria-label', 'Ta bort ' + pNamn); bort.title = 'Ta bort';
+        if (kanInfoga) {
+            const inf = document.createElement('button');
+            inf.type = 'button'; inf.className = 'lankknapp liten infoga-namn';
+            inf.dataset.infogaNamn = pNamn; inf.textContent = '+ i texten';
+            inf.title = 'Sätt in ' + pNamn + ' i texten';
+            li.append(dolt, namn, inf, bort);
+        } else {
+            li.append(dolt, namn, bort);
+        }
+        valda.append(li);
+    };
     sok.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
     ruta.addEventListener('click', e => {
+        const inf = e.target.closest('.infoga-namn');
+        if (inf) { infogaIText(inf.dataset.infogaNamn); return; }
         const v = e.target.closest('[data-valj-elev]');
         if (v) {
-            const id = v.dataset.valjElev;
-            if (!valda.querySelector('input[value="' + CSS.escape(id) + '"]')) {
-                const li = document.createElement('li');
-                const dolt = document.createElement('input');
-                dolt.type = 'hidden'; dolt.name = 'person_id'; dolt.value = id;
-                const namn = document.createElement('span');
-                namn.textContent = v.dataset.namn + (v.dataset.klass ? ' ' + v.dataset.klass : '');
-                const bort = document.createElement('button');
-                bort.type = 'button'; bort.className = 'ta-bort-elev'; bort.textContent = '×';
-                bort.setAttribute('aria-label', 'Ta bort ' + v.dataset.namn); bort.title = 'Ta bort';
-                li.append(dolt, namn, bort);
-                valda.append(li);
-            }
+            laggTill(v.dataset.valjElev, v.dataset.namn, v.dataset.klass || '');
             sok.value = ''; traffar.textContent = ''; sok.focus();
             return;
         }
         const b = e.target.closest('.ta-bort-elev');
         if (b) { b.closest('li').remove(); sok.focus(); }
+    });
+    ruta.addEventListener('elevval:lagg-till', e => {
+        const d = e.detail || {};
+        if (d.id && d.namn) laggTill(String(d.id), d.namn, d.klass || '');
     });
     // Formuläret töms efter att ärendet har skapats: listan också.
     ruta.closest('form').addEventListener('reset', () => { valda.textContent = ''; traffar.textContent = ''; });
@@ -3436,14 +3468,28 @@ document.addEventListener('keydown', e => {
     };
     form.addEventListener('click', e => {
         const fram = e.target.closest('[data-steg-fram]'), bak = e.target.closest('[data-steg-bak]'), till = e.target.closest('[data-ga-till]');
-        if (fram) { if (giltigt(nu)) visa(huvud[Math.min(huvud.indexOf(nu) + 1, huvud.length - 1)]); }
+        if (fram) {
+            if (!giltigt(nu)) return;
+            const nasta = () => visa(huvud[Math.min(huvud.indexOf(nu) + 1, huvud.length - 1)]);
+            if (nu === 'vad' && typeof form._anmalKontrolleraVidare === 'function' && !form._anmalKontrolleraVidare(nasta)) return;
+            nasta();
+        }
         else if (bak) visa(huvud[Math.max(huvud.indexOf(nu) - 1, 0)]);
-        else if (till) { if (!huvud.includes(nu) && !giltigt(nu)) return; visa(till.dataset.gaTill); }
+        else if (till) {
+            if (!huvud.includes(nu) && !giltigt(nu)) return;
+            const ga = () => visa(till.dataset.gaTill);
+            if (nu === 'vad' && typeof form._anmalKontrolleraVidare === 'function' && !form._anmalKontrolleraVidare(ga)) return;
+            ga();
+        }
     });
     // Sista steget skickar direkt: pröva dess obligatoriska fält innan POST, utom vid Avbryt (formnovalidate).
     form.addEventListener('submit', e => {
         if (e.submitter && e.submitter.hasAttribute('formnovalidate')) return;
-        if (nu && !giltigt(nu)) e.preventDefault();
+        if (nu && !giltigt(nu)) { e.preventDefault(); return; }
+        if (nu === 'vad' && typeof form._anmalKontrolleraVidare === 'function') {
+            const skicka = () => { if (form.requestSubmit) form.requestSubmit(); else form.submit(); };
+            if (!form._anmalKontrolleraVidare(skicka)) e.preventDefault();
+        }
     });
     // Enter i ett sökfält eller enradsfält ska inte skicka formuläret för tidigt.
     form.addEventListener('keydown', e => {
@@ -3457,15 +3503,62 @@ document.addEventListener('keydown', e => {
     visa(fel ? fel.closest('[data-steg]').dataset.steg : huvud[0], !!fel);
 })();
 
-// AI-granskning och förslag till saklig formulering på Personalingångens anmälningsformulär (PT3, beslut av användaren 2026-12-04).
+// AI-granskning och förslag till saklig formulering på Personalingångens anmälningsformulär (PT3, PT7, PT8, beslut av användaren 2026-12-04).
 (() => {
     const knapp = document.getElementById('btn-anmal-granska');
     const vad = document.getElementById('anmal-vad');
     const svar = document.getElementById('anmal-granska-svar');
     const aterstall = document.getElementById('btn-anmal-aterstall');
     if (!knapp || !vad || !svar) return;
+    const form = vad.closest('form');
     const samtal = document.getElementById('anmal-samtal');
+    const andradNotis = document.getElementById('anmal-andrad-notis');
+    const knappIgen = document.getElementById('btn-anmal-granska-igen');
+    const stegFraga = document.getElementById('anmal-steg-fraga');
+    const fragaGranska = document.getElementById('btn-anmal-fraga-granska');
+    const fragaVidare = document.getElementById('btn-anmal-fraga-vidare');
     const grundText = knapp.textContent;
+
+    // PT7: håll reda på exakt vilken text som senast granskats så gamla AI-förslag aldrig kan skriva över nya ändringar.
+    let harGranskat = false;
+    let granskadeNycklar = new Set();
+    let hoppaOver = false;
+    let internAndring = false;
+    let fortsattCallback = null;
+    const aktuellNyckel = () => vad.value + '\n---\n' + (samtal ? samtal.value : '');
+    const arInaktuell = () => harGranskat && !granskadeNycklar.has(aktuellNyckel());
+
+    const uppdateraInaktuell = () => {
+        const gammal = arInaktuell();
+        svar.classList.toggle('inaktuell', gammal);
+        const anvandBtn = svar.querySelector('[data-anvand-forslag]');
+        if (anvandBtn) {
+            anvandBtn.disabled = gammal;
+            anvandBtn.title = gammal ? 'Texten har ändrats — kontrollera igen innan du använder förslaget.' : '';
+        }
+        if (andradNotis) andradNotis.hidden = !gammal;
+        if (!gammal && stegFraga) stegFraga.hidden = true;
+    };
+
+    const vidTextAndring = () => {
+        if (internAndring) return;
+        hoppaOver = false;
+        uppdateraInaktuell();
+    };
+    vad.addEventListener('input', vidTextAndring);
+    if (samtal) samtal.addEventListener('input', vidTextAndring);
+
+    if (form) {
+        form._anmalKontrolleraVidare = fortsatt => {
+            if (!arInaktuell() || hoppaOver) return true;
+            fortsattCallback = fortsatt;
+            if (stegFraga) {
+                stegFraga.hidden = false;
+                if (fragaGranska) fragaGranska.focus();
+            }
+            return false;
+        };
+    }
 
     const visaFel = msg => {
         svar.className = 'anmal-granska-svar notis fel';
@@ -3488,13 +3581,16 @@ document.addEventListener('keydown', e => {
         });
     }
 
-    knapp.addEventListener('click', async () => {
+    const korGranskning = async () => {
         const text = vad.value.trim();
         if (text.length < 10) {
             visaFel('Skriv minst 10 tecken om vad som har hänt innan du kontrollerar texten.');
             vad.focus();
             return;
         }
+        if (andradNotis) andradNotis.hidden = true;
+        if (stegFraga) stegFraga.hidden = true;
+        svar.classList.remove('inaktuell');
         knapp.disabled = true;
         knapp.textContent = 'Kontrollerar texten…';
         const yta = vad.closest('.formulera-falt');
@@ -3511,11 +3607,17 @@ document.addEventListener('keydown', e => {
         svar.hidden = true;
         svar.replaceChildren();
 
+        const granskadNyckel = aktuellNyckel();
         const fd = new FormData();
         fd.append('vad', vad.value);
         fd.append('sort', knapp.dataset.anmalSort || 'KRANKNING');
         if (samtal && samtal.value.trim()) fd.append('samtal', samtal.value);
         if (knapp.dataset.anmalToken) fd.append('token', knapp.dataset.anmalToken);
+        if (form) {
+            form.querySelectorAll('input[name="person_id"]').forEach(inp => {
+                if (inp.value) fd.append('person_id', inp.value);
+            });
+        }
 
         try {
             const r = await fetch(knapp.dataset.anmalGranska, {method: 'POST', body: fd});
@@ -3526,6 +3628,9 @@ document.addEventListener('keydown', e => {
             }
             const data = await r.json();
             klar();
+            harGranskat = true;
+            hoppaOver = false;
+            granskadeNycklar = new Set([granskadNyckel]);
             svar.className = 'anmal-granska-svar notis ' + (data.ok ? 'info' : 'varning');
             const rubrik = document.createElement('p');
             const st = document.createElement('strong');
@@ -3548,6 +3653,44 @@ document.addEventListener('keydown', e => {
                 kp.textContent = data.kommentar;
                 svar.appendChild(kp);
             }
+            // PT8: föreslå matchade personer ur skolregistret som snabbval, eller fäll ut listan direkt.
+            if (Array.isArray(data.matchade_personer) && data.matchade_personer.length) {
+                const elevRuta = document.querySelector('[data-elevval]');
+                const mRuta = document.createElement('div');
+                mRuta.className = 'anmal-matchade';
+                const mLab = document.createElement('span');
+                mLab.textContent = 'Hittade i skolans register:';
+                mRuta.appendChild(mLab);
+                data.matchade_personer.forEach(p => {
+                    const etikett = p.namn + (p.klass ? ' ' + p.klass : '');
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'sekundar liten anmal-match-knapp';
+                    const redan = elevRuta && elevRuta.querySelector('input[name="person_id"][value="' + CSS.escape(String(p.id)) + '"]');
+                    b.textContent = redan ? ('Vald: ' + etikett) : ('Välj ' + etikett);
+                    b.disabled = !!redan;
+                    b.addEventListener('click', () => {
+                        if (elevRuta) {
+                            elevRuta.dispatchEvent(new CustomEvent('elevval:lagg-till', {detail: p}));
+                            const det = document.getElementById('anmal-person-ruta');
+                            if (det) det.open = true;
+                        }
+                        b.textContent = 'Vald: ' + etikett;
+                        b.disabled = true;
+                    });
+                    mRuta.appendChild(b);
+                });
+                svar.appendChild(mRuta);
+            }
+            if (data.saknar_personer) {
+                const personRuta = document.getElementById('anmal-person-ruta');
+                if (personRuta) {
+                    personRuta.open = true;
+                    const pTips = document.createElement('p');
+                    pTips.textContent = 'Hitta personerna i listan under ”Vilka gäller det?” nedan — klicka Välj och sedan + i texten för att lägga in namnen i beskrivningen.';
+                    svar.appendChild(pTips);
+                }
+            }
             if (data.forslag) {
                 const rub = document.createElement('p');
                 const rubSt = document.createElement('strong');
@@ -3561,12 +3704,18 @@ document.addEventListener('keydown', e => {
                 const anvand = document.createElement('button');
                 anvand.type = 'button';
                 anvand.className = 'sekundar liten';
+                anvand.dataset.anvandForslag = '1';
                 anvand.textContent = 'Använd förslaget';
                 anvand.addEventListener('click', () => {
+                    if (arInaktuell()) return;
+                    internAndring = true;
                     if (typeof vad.dataset.egenText !== 'string') vad.dataset.egenText = vad.value;
                     vad.value = data.forslag;
+                    granskadeNycklar.add(aktuellNyckel());
                     if (aterstall) aterstall.hidden = false;
                     vad.dispatchEvent(new Event('input', {bubbles: true}));
+                    internAndring = false;
+                    uppdateraInaktuell();
                     vad.focus();
                 });
                 svar.appendChild(anvand);
@@ -3577,11 +3726,25 @@ document.addEventListener('keydown', e => {
             fot.appendChild(sm);
             svar.appendChild(fot);
             svar.hidden = false;
+            uppdateraInaktuell();
         } catch (err) {
             klar();
             visaFel(err.message || 'Kunde inte kontrollera texten just nu. Du kan ändå fortsätta.');
         }
-    });
+    };
+
+    knapp.addEventListener('click', korGranskning);
+    if (knappIgen) knappIgen.addEventListener('click', korGranskning);
+    if (fragaGranska) fragaGranska.addEventListener('click', korGranskning);
+    if (fragaVidare) {
+        fragaVidare.addEventListener('click', () => {
+            if (stegFraga) stegFraga.hidden = true;
+            hoppaOver = true;
+            const cb = fortsattCallback;
+            fortsattCallback = null;
+            if (typeof cb === 'function') cb();
+        });
+    }
 })();
 
 // Bekräftelseruta som skickar användaren vidare till startsidan efter några sekunder (beslut av användaren 2026-11-23).

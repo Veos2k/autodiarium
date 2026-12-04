@@ -55,8 +55,8 @@ gäller, se över anmälan och skicka den.</p>
         <label for="anmal-person-q">Sök i skolans register (frivilligt)</label>
         <small class="hjalp" id="anmal-person-hjalp">Sök på namn, eller bläddra per klass eller avdelning. Klicka Välj på alla som var med — personerna du väljer skrivs med i själva anmälan (handlingen). Hittar du inte personen, skriv hela namnet i texten.</small>
         <input type="search" id="anmal-person-q" name="q" maxlength="80" placeholder="Sök på namn" autocomplete="off" aria-describedby="anmal-person-hjalp"
-               hx-get="/anmal/bekrafta/{{ token_url }}/personer" hx-trigger="input changed delay:300ms, search" hx-target="#ny-elevval" hx-sync="this:replace">
-        {{ klass_knappar(klasser, "/anmal/bekrafta/" ~ token_url ~ "/personer?klass=", "#ny-elevval") }}
+               hx-get="{{ personval_url }}" hx-trigger="input changed delay:300ms, search" hx-target="#ny-elevval" hx-sync="this:replace">
+        {{ klass_knappar(klasser, personval_url ~ "?klass=", "#ny-elevval") }}
         <div id="ny-elevval" aria-live="polite"></div>
         <ul class="valda-elever" id="anmal-valda" aria-label="Valda personer">{% for p in valda %}<li><input type="hidden" name="person_id" value="{{ p.id }}"><span>{{ p.namn }}{% if p.klass %} {{ p.klass }}{% endif %}</span><button type="button" class="ta-bort-elev" aria-label="Ta bort {{ p.namn }}" title="Ta bort">×</button></li>{% endfor %}</ul>
         {{ fel_vid("personer") }}
@@ -152,12 +152,39 @@ gäller, se över anmälan och skicka den.</p>
                         data-anmal-sort="{{ 'OLYCKA' if olycka else ('ORO' if oro else 'KRANKNING') }}"{% if utkast %} data-anmal-token="{{ token_url }}"{% endif %}>Kontrollera och föreslå formulering (AI)</button>
                 <button type="button" class="lankknapp liten" id="btn-anmal-aterstall" hidden>Återställ min text</button>
             </div>
+            <div id="anmal-andrad-notis" class="notis info anmal-andrad-notis" role="status" hidden>
+                <span>Du har ändrat texten efter AI-kontrollen — förslaget nedan är gammalt.</span>
+                <button type="button" class="sekundar liten" id="btn-anmal-granska-igen">Kontrollera din ändrade text (AI)</button>
+            </div>
             <div id="anmal-granska-svar" class="anmal-granska-svar" role="status" aria-live="polite" hidden></div>
+            <div id="anmal-steg-fraga" class="notis varning anmal-steg-fraga" role="alert" hidden>
+                <p><strong>Texten ändrades efter AI-kontrollen.</strong> Vill du att AI kontrollerar den nya texten innan du går vidare?</p>
+                <div class="knapprad">
+                    <button type="button" class="sekundar liten" id="btn-anmal-fraga-granska">Kontrollera igen (AI)</button>
+                    <button type="button" class="lankknapp liten" id="btn-anmal-fraga-vidare">Gå vidare ändå</button>
+                </div>
+            </div>
         </div>
         <details class="anmal-tips-ruta"><summary>Vad är bra att skriva?</summary>
         <div class="hjalp anmal-tips" id="anmal-vad-hjalp"><ul><li>vem eller vilka det gäller, gärna med klass eller avdelning (t.ex. 8B eller Ekorren)</li><li>när och var det hände (t.ex. Blåbäret, matsalen eller rastgården)</li>
         <li>vad som hände och om någon skadades</li><li>vad du eller någon annan vuxen gjorde då</li></ul>
         <p>Det gör inget om du inte vet allt.</p></div></details></div>
+    {% if not utkast and porten %}
+    {# PT8 (beslut av användaren 2026-12-04): personval ur skolregistret direkt på steg 1 bredvid textrutan,
+       så personalen kan hitta rätt namn och infoga dem i beskrivningen utan att lämna texten. #}
+    <details class="anmal-person-ruta" id="anmal-person-ruta"{% if valda %} open{% endif %}>
+        <summary>Vilka gäller det? (sök eller bläddra klass)</summary>
+        <div class="form-row eht-elevval anmal-personval" data-elevval>
+            <label for="anmal-person-q">Sök i skolans register (frivilligt)</label>
+            <small class="hjalp" id="anmal-person-hjalp">Sök på namn eller välj klass. Klicka Välj på alla som var med — sedan kan du klicka <strong>+ i texten</strong> för att sätta in namnet i beskrivningen. Valda personer följer med till anmälan (handlingen).</small>
+            <input type="search" id="anmal-person-q" name="q" maxlength="80" placeholder="Sök på namn" autocomplete="off" aria-describedby="anmal-person-hjalp"
+                   hx-get="{{ personval_url }}" hx-trigger="input changed delay:300ms, search" hx-target="#ny-elevval" hx-sync="this:replace">
+            {{ klass_knappar(klasser, personval_url ~ "?klass=", "#ny-elevval") }}
+            <div id="ny-elevval" aria-live="polite"></div>
+            <ul class="valda-elever" id="anmal-valda" aria-label="Valda personer">{% for p in valda %}<li><input type="hidden" name="person_id" value="{{ p.id }}"><span>{{ p.namn }}{% if p.klass %} {{ p.klass }}{% endif %}</span><button type="button" class="lankknapp liten infoga-namn" data-infoga-namn="{{ p.namn }}" title="Sätt in {{ p.namn }} i texten">+ i texten</button><button type="button" class="ta-bort-elev" aria-label="Ta bort {{ p.namn }}" title="Ta bort">×</button></li>{% endfor %}</ul>
+        </div>
+    </details>
+    {% endif %}
     {% if not olycka and not oro %}
     <details class="anmal-mer"{% if v.hur or v.samtal %} open{% endif %}>
         <summary>Var du där, eller pratade du med barnen/eleverna? (frivilligt)</summary>
