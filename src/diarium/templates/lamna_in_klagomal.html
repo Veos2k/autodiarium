@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "_ikoner.html" import ikon %}
+{% block title %}{% if klar %}Klagomål skickat{% else %}Personalingång: klagomål{% endif %} - Autodiarium{% endblock %}
+{% block heading %}Personalingång{% endblock %}
+{# Klagomål enbart för verifierad personal bakom Porten (KP1–KP3, beslut av användaren 2026-12-04).
+   Ingen anonym inlämning: mottagaren (rektorn eller huvudmannen) vet alltid vem i personalen som klagar.
+   Ingen fast text här nämner AI (E3); hjälpen i _li_fraga.html är tydligt märkt som AI (P6). #}
+{% block content %}
+<section class="kort anmal-enkel lamna-in fas-ram {{ 'fas-skicka' if klar else 'fas-in' }}" aria-labelledby="klagomal-personal-rubrik">
+{% if not klar %}<p class="anmal-byt"><a href="/lamna-in" id="anmal-byt">{{ ikon("tillbaka") }} Tillbaka till Personalingång</a></p>{% endif %}
+<h2 id="klagomal-personal-rubrik"><span class="del-ikon">{{ ikon("brev") }}</span>{% if klar %}Ditt klagomål har kommit in{% else %}Klagomål{% endif %}</h2>
+
+{% if klar %}
+<div class="notis klar" id="personal-klagomal-klar" role="status">
+    <p><strong>Klagomålet är registrerat med ärendenummer <span id="klagomal-nr">{{ arende_nr }}</span>.</strong></p>
+    <p>Mottagare: <strong>{{ mottagare_text }}</strong>. Avsändare: <strong>{{ anmalare_namn }}</strong> ({{ anmalare_epost }}).</p>
+    <p>{% if mejlat %}Ett kvitto har skickats till {{ anmalare_epost }}.{% else %}Spara ärendenumret om du behöver hänvisa till ärendet.{% endif %}</p>
+</div>
+<p class="knapprad"><a class="knapp" href="/lamna-in">{{ ikon("tillbaka") }} Tillbaka till Personalingång</a></p>
+{% else %}
+<div class="notis info" id="personal-klagomal-identitet" role="note">
+    <p><strong>Du lämnar klagomålet som {{ anmalare_namn }} ({{ anmalare_epost }}).</strong></p>
+    <p>Det här formuläret är endast för skolans personal. Mottagaren ser vem som har lämnat klagomålet — tänk gärna igenom om frågan kan lösas direkt i samtal innan du skickar in ett formellt klagomål.</p>
+</div>
+{% if fel %}<p class="fel" id="klagomal-fel" role="alert">{{ fel }}</p>{% endif %}
+<form method="post" action="/lamna-in/klagomal" enctype="multipart/form-data" class="oppet-begar" id="personal-klagomal-form" novalidate>
+    <fieldset class="form-row" id="klagomal-mottagare">
+        <legend>Vem riktar du klagomålet till? *</legend>
+        <label class="val"><input type="radio" name="mottagare" value="SKOLA"{% if (v.mottagare or "SKOLA") == "SKOLA" %} checked{% endif %} required> Skolan / förskolan och rektorn</label>
+        <label class="val"><input type="radio" name="mottagare" value="HUVUDMAN"{% if v.mottagare == "HUVUDMAN" %} checked{% endif %}> Huvudmannen (styrelsen)</label>
+        <small>Välj huvudmannen om klagomålet gäller rektorn eller ledningen, en allvarlig brist som inte åtgärdats eller om du redan fått svar från skolan som inte räcker.</small>
+    </fieldset>
+    <div class="form-row">
+        <label for="klagomal-enhet">Verksamhet eller enhet (frivilligt)</label>
+        <select id="klagomal-enhet" name="enhet"{% if fel_falt == "enhet" %} aria-invalid="true"{% endif %}>
+            <option value="">Välj verksamhet eller lämna tomt</option>
+            {% for e in enheter %}<option value="{{ e }}"{% if v.enhet == e %} selected{% endif %}>{{ e }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="form-row">
+        <label for="klagomal-omrade">Vad gäller klagomålet? *</label>
+        <select id="klagomal-omrade" name="omrade" required{% if fel_falt == "omrade" %} aria-invalid="true"{% endif %}>
+            <option value="">Välj område</option>
+            {% for kod, namn in omraden.items() %}<option value="{{ kod }}"{% if v.omrade == kod %} selected{% endif %}>{{ namn }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="form-row">
+        <label for="klagomal-text">Beskriv vad klagomålet gäller *</label>
+        <textarea id="klagomal-text" name="text" rows="6" required minlength="10" maxlength="4000"{% if fel_falt == "text" %} aria-invalid="true"{% endif %}>{{ v.text or "" }}</textarea>
+        <small>Beskriv sakligt vad som har hänt, när det inträffade och vad du anser behöver åtgärdas (10–4000 tecken).</small>
+    </div>
+    <div class="form-row">
+        <label for="klagomal-filer">Bifoga filer (frivilligt)</label>
+        <small class="hjalp" id="klagomal-filer-hjalp">Till exempel dokumentation, mejl (.eml eller PDF) eller skärmbild. Högst {{ max_filer }} filer, högst {{ max_mb }} MB per fil.{% if fel %} Välj eventuella filer igen.{% endif %}</small>
+        <input type="file" id="klagomal-filer" name="filer" multiple aria-describedby="klagomal-filer-hjalp"{% if fel_falt == "filer" %} aria-invalid="true"{% endif %}>
+    </div>
+    <div class="knapprad">
+        <a class="knapp sekundar" href="/lamna-in">Avbryt</a>
+        <button type="submit">Skicka klagomål</button>
+    </div>
+</form>
+{% endif %}
+</section>
+{% if porten %}{% include "_li_fraga.html" %}{% include "_li_porten.html" %}{% endif %}
+{% endblock %}

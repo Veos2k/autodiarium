@@ -2964,6 +2964,7 @@ NOTIS_TEXT = {
     "huvudman_svar": "Rektorn har svarat på din begäran. Läs svaret och skriv din bedömning.",
     "huvudman_bedomning": "Huvudman har skrivit sin bedömning av ärendet. Den finns bland handlingarna.",
     "klagomal_nytt": "Ett klagomål till huvudman har kommit in.",
+    "klagomal_personal": "Ett nytt klagomål har lämnats in via Personalingången. Granska handlingen och sekretessen.",
     "klagomal_fran_huvudman": "Huvudman har registrerat ett nytt klagomål. Kontrollera uppgifterna och handlingarna.",
     "huvudman_incident": "En personuppgiftsincident har registrerats. Se 72-timmarsgränsen på din startsida.",
     "klagomal_yttrande": "Rektorns yttrande i ett klagomål har kommit in. Ta fram underlaget till styrelsen.",

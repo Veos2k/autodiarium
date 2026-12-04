@@ -52,12 +52,14 @@ def test_personalingang_utan_112_och_med_registrera_uppgifter(env, mejl):
     assert hamta.select_one("h2").get_text(strip=True) == "Hämta uppgifter"
 
     # Ändrat medvetet (P1-IMP-01): Registrera uppgifter har nu fyra val inkl. Oro för barn eller elev (?val=oro).
+    # Ändrat medvetet (beslut av användaren 2026-12-04, KP1): femte kortet Klagomål (?val=klagomal) enbart för verifierad personal bakom Porten.
     reg_kort = [(a["id"], a["href"], a.select_one("strong").get_text(strip=True)) for a in reg.select("a.li-val-ruta")]
     assert reg_kort == [
         ("li-val-elev", "/lamna-in?val=elev", "Kränkning"),
         ("li-val-oro", "/lamna-in?val=oro", "Oro för barn eller elev"),
         ("li-val-olycka", "/lamna-in?val=olycka", "Olycksfall"),
         ("li-val-fil", "/lamna-in?val=fil", "Handling"),
+        ("li-val-klagomal", "/lamna-in?val=klagomal", "Klagomål"),
     ], reg_kort
     assert [a["href"] for a in hamta.select("a.li-val-ruta")] == ["/lamna-in?val=tjanst", "/lamna-in?val=mina"]
 

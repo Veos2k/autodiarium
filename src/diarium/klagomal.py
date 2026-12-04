@@ -65,7 +65,7 @@ class Last(ValueError):
     """Steget går inte att göra i det läge klagomålet är i (svaret blir 409)."""
 
 
-KANALER = ("", "E-post", "Brev", "Webbformulär", "Telefon", "Möte")
+KANALER = ("", "E-post", "Brev", "Webbformulär", "Personalingång", "Telefon", "Möte")
 
 
 class Fel(ValueError):

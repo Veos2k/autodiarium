@@ -11,7 +11,31 @@ from fastapi.responses import Response
 _KLAGOMAL_SENASTE = {}  # ip -> tidpunkter i minnet (högst 5 klagomål per timme och IP, P1-EXT-01)
 _KLAGOMAL_LAS = threading.Lock()
 _KLAGOMAL_PER_TIMME = 5
+_PERSONAL_KLAGOMAL_SENASTE = {}  # epost -> tidpunkter i minnet (högst 5 klagomål per timme och personal, KP2)
+_PERSONAL_KLAGOMAL_LAS = threading.Lock()
+_PERSONAL_KLAGOMAL_MAX_FILER = 5
 _UTAN_SPAR = {"X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store"}
+
+
+def personal_klagomal_sida(conn, s, v=None, fel=None, falt=None, status=200, klar=False, **extra):
+    """Klagomålsformulär i Personalingången enbart för verifierad personal (KP1–KP3, beslut av användaren 2026-12-04)."""
+    from . import api as api_mod, eht, porten as pt
+    from .api import kvitto
+    from .service import OMRADEN
+    from .ui import render_template
+
+    epost = s["epost"]
+    namn = eht.anmal_namn(conn, epost)
+    html = render_template("lamna_in_klagomal.html", {
+        "active": None, "user": None, "porten": s, "hjalp": pt.hjalp_ctx(conn, s),
+        "anmalare_namn": namn, "anmalare_epost": epost,
+        "enheter": _tillatna_enheter(conn), "omraden": OMRADEN,
+        "max_filer": _PERSONAL_KLAGOMAL_MAX_FILER, "max_mb": api_mod.MAX_FIL // 1_000_000,
+        "v": {"mottagare": "SKOLA", "enhet": "", "omrade": "", "text": "", **(v or {})},
+        "fel": fel, "fel_falt": falt, "klar": klar, **extra,
+    })
+    return Response(html, media_type="text/html", status_code=status,
+                    headers={**_UTAN_SPAR, **kvitto(None), **({"X-Fel-Falt": falt} if falt else {})})
 
 
 def _tillatna_enheter(conn):
@@ -648,5 +672,172 @@ def registrera_rutter(app):
             })
             bg = klagomal_tvatta(aid) if typ == "KLAGOMAL" else None
             return Response(html, media_type="text/html", headers={**_UTAN_SPAR, **kvitto(None)}, background=bg)
+        finally:
+            conn.close()
+
+    @app.post("/lamna-in/klagomal")
+    async def personal_klagomal_skicka(request: Request):
+        """Ta emot klagomål från verifierad personal i Personalingången (KP1–KP3, beslut av användaren 2026-12-04):
+        kräver Porten-session (403 utan), ingen anonymitet, avsändare alltid ur sessionen, noll PII i rubrik/logg/vad."""
+        from . import api as api_mod, eht, epost as epost_mod, inlamning as li, klagomal, porten as pt
+        from .db import logg
+        from .eht import _notis
+        from .intake import ingest
+        from .service import OMRADEN, arende_skapa, fts_uppdatera, handling_koppla, pdf_fran_markdown, stockholm_now
+
+        conn = get_db()
+        try:
+            if not li.pa(conn):
+                raise HTTPException(404, "Personalingången är inte påslagen. Kontakta registratorn.")
+            s = pt.hitta(conn, request)
+            if not s:
+                return pt.sida(conn, val="klagomal", status=403)
+
+            form = await request.form()
+            v = {
+                "mottagare": str(form.get("mottagare") or "").strip(),
+                "enhet": " ".join(str(form.get("enhet") or "").split()),
+                "omrade": str(form.get("omrade") or "").strip(),
+                "text": str(form.get("text") or "").strip(),
+            }
+            enheter = _tillatna_enheter(conn)
+            fel = falt = None
+            status = 400
+            if v["mottagare"] not in ("SKOLA", "HUVUDMAN"):
+                fel, falt = "Välj vem du riktar klagomålet till.", "mottagare"
+            elif v["enhet"] and v["enhet"] not in enheter:
+                fel, falt = "Välj verksamhet eller enhet i listan.", "enhet"
+            elif v["omrade"] not in OMRADEN:
+                fel, falt = "Välj vad klagomålet gäller i listan.", "omrade"
+            elif len(v["text"]) < 10 or len(v["text"]) > 4000:
+                fel, falt = "Beskriv vad klagomålet gäller (10–4000 tecken).", "text"
+
+            bilagor = []
+            if not fel:
+                max_fil = api_mod.MAX_FIL
+                for f in form.getlist("filer"):
+                    if not hasattr(f, "read") or not (getattr(f, "filename", "") or "").strip():
+                        continue
+                    if len(bilagor) >= _PERSONAL_KLAGOMAL_MAX_FILER:
+                        fel, falt = f"Du kan bifoga högst {_PERSONAL_KLAGOMAL_MAX_FILER} filer.", "filer"
+                        break
+                    data = await f.read(max_fil + 1)
+                    if len(data) > max_fil:
+                        fel, falt, status = (
+                            f"Filen är för stor. Största tillåtna storlek är {max_fil // 1_000_000} MB.", "filer", 413,
+                        )
+                        break
+                    if not data:
+                        fel, falt = "En av de valda filerna är tom.", "filer"
+                        break
+                    bilagor.append((f.filename, f.content_type or "application/octet-stream", data))
+
+            epost = s["epost"]
+            nyckel = epost.lower()
+            nu_ts = time.time()
+            with _PERSONAL_KLAGOMAL_LAS:
+                for k in [k for k, v_ in _PERSONAL_KLAGOMAL_SENASTE.items() if not v_ or nu_ts - v_[-1] >= 3600]:
+                    _PERSONAL_KLAGOMAL_SENASTE.pop(k, None)
+                senaste = [t for t in _PERSONAL_KLAGOMAL_SENASTE.get(nyckel, []) if nu_ts - t < 3600]
+                if not fel and len(senaste) >= _KLAGOMAL_PER_TIMME:
+                    fel, falt, status = (
+                        "Du har skickat många klagomål den senaste timmen. Försök igen om en stund.", "text", 429,
+                    )
+                elif not fel:
+                    _PERSONAL_KLAGOMAL_SENASTE[nyckel] = senaste + [nu_ts]
+
+            if fel:
+                return personal_klagomal_sida(conn, s, v=v, fel=fel, falt=falt, status=status)
+
+            namn = eht.anmal_namn(conn, epost)
+            upprattad_av = f"{namn} ({epost})"[:200]
+            typ = "KLAGOMAL" if v["mottagare"] == "HUVUDMAN" else "KLAGOMAL_SKOLA"
+            enhet_ren = v["enhet"] if v["enhet"] and v["enhet"] != "Annat" else ""
+            # Neutral rubrik: aldrig namn, e-post eller fritext (R2, R10, KP3).
+            rubrik = (f"Klagomål – {OMRADEN[v['omrade']].lower()}" + (f" – {enhet_ren}" if enhet_ren else ""))[:80]
+            aktor = ("SYSTEM", None)
+            aid = arende_skapa(conn, rubrik, typ=typ, aktor=aktor, omrade=v["omrade"])
+
+            nu = stockholm_now()
+            mottagare_etikett = "Huvudmannen (styrelsen)" if typ == "KLAGOMAL" else "Skolan / förskolan och rektorn"
+            md_rader = [
+                f"# {rubrik}",
+                "",
+                f"Inlämnat via Personalingången {nu.strftime('%Y-%m-%d %H.%M')}.",
+                "",
+                f"- **Anmälare (personal):** {namn} ({epost})",
+                f"- **Mottagare:** {mottagare_etikett}",
+                f"- **Område:** {OMRADEN[v['omrade']]}",
+            ]
+            if enhet_ren:
+                md_rader.append(f"- **Verksamhet/enhet:** {enhet_ren}")
+            md_rader += ["", "## Beskrivning", "", v["text"], ""]
+
+            store = get_store()
+            hid = ingest(conn, store, pdf_fran_markdown("\n".join(md_rader)),
+                         f"klagomal_{nu.strftime('%Y-%m-%d')}.pdf", "application/pdf",
+                         aktor=aktor, kanal="PERSONALPORTAL")
+            ar_forskola = bool(enhet_ren and "förskol" in enhet_ren.lower())
+            lagrum = ["OSL 23:1"] if ar_forskola else ["OSL 23:2 st.3"]
+            nu_iso = nu.isoformat(timespec="seconds")
+            with conn:
+                # Personal i tjänst via Personalingången: UPPRATTAD med upprattad_av = anmälaren (2 kap. 10–11 §§ TF).
+                conn.execute(
+                    "UPDATE handling SET allman_status = 'ALLMAN', process_kod = '1.4', riktning = 'UPPRATTAD', "
+                    "upprattad_at = ?, inkom_at = NULL, kanal = 'PERSONALPORTAL', avsandare = NULL, upprattad_av = ?, "
+                    "beskrivning = ?, sekretess_lagrum = ?, sekretess_falt = NULL, granskad_av = NULL, datum_osaker = 0 "
+                    "WHERE id = ?",
+                    (nu_iso, upprattad_av, rubrik, json.dumps(lagrum, ensure_ascii=False), hid),
+                )
+                fts_uppdatera(conn, hid, rubrik)
+            handling_koppla(conn, hid, aid, aktor=aktor)
+
+            for filnamn, mime, data in bilagor:
+                bhid = ingest(conn, store, data, filnamn, mime, aktor=aktor, kanal="PERSONALPORTAL")
+                besk = "Fil bifogad till klagomål"
+                with conn:
+                    conn.execute(
+                        "UPDATE handling SET allman_status = 'ALLMAN', process_kod = '1.4', riktning = 'UPPRATTAD', "
+                        "upprattad_at = ?, inkom_at = NULL, kanal = 'PERSONALPORTAL', avsandare = NULL, upprattad_av = ?, "
+                        "beskrivning = ?, sekretess_lagrum = ?, granskad_av = NULL, datum_osaker = 0 WHERE id = ?",
+                        (nu_iso, upprattad_av, besk, json.dumps(lagrum, ensure_ascii=False), bhid),
+                    )
+                    fts_uppdatera(conn, bhid, besk)
+                handling_koppla(conn, bhid, aid, aktor=aktor)
+
+            if typ == "KLAGOMAL":
+                # Aldrig rå fritext i klagomal.vad eftersom HUVUDMAN läser fältet (H1–H4).
+                klagomal.uppdatera(conn, aid, aktor=aktor, enhet=enhet_ren, kanal="Personalingång",
+                                   vad=OMRADEN[v["omrade"]], kontakt=f"{namn} <{epost}>")
+
+            with conn:
+                for adm in conn.execute("SELECT id FROM anvandare WHERE roll = 'ADMIN' AND aktiv = 1").fetchall():
+                    _notis(conn, adm["id"], "ADMIN", "klagomal_personal", f"/handlingar/{hid}")
+                logg(conn, "SYSTEM", "CREATE", "klagomal_personal", aid,
+                     efter=json.dumps({"typ": typ, "omrade": v["omrade"], "kanal": "PERSONALPORTAL"}),
+                     kanal="PERSONALPORTAL")
+
+            arende_nr = conn.execute("SELECT arende_nr FROM arende WHERE id = ?", (aid,)).fetchone()["arende_nr"]
+            mottagare_text = "huvudmannen (styrelsen)" if typ == "KLAGOMAL" else "rektorn och verksamheten"
+            mejlat = False
+            if epost_mod.installd():
+                try:
+                    epost_mod.skicka(
+                        epost,
+                        f"Kvitto: ditt klagomål har kommit in ({arende_nr})",
+                        f"Hej {namn}!\n\nDitt klagomål har tagits emot och registrerats med ärendenummer {arende_nr}.\n"
+                        f"Mottagare: {mottagare_text}.\nOmråde: {OMRADEN[v['omrade']]}.\n",
+                        avsandare="Klagomål",
+                    )
+                    mejlat = True
+                except Exception as e:  # noqa: BLE001 — kvittomejl får inte hindra registrerat klagomål
+                    print(f"klagomal_personal: kvittomejl misslyckades: {type(e).__name__}: {e}", file=sys.stderr)
+
+            resp = personal_klagomal_sida(
+                conn, s, klar=True, arende_nr=arende_nr, mottagare_text=mottagare_text, mejlat=mejlat,
+            )
+            if typ == "KLAGOMAL":
+                resp.background = klagomal_tvatta(aid)
+            return resp
         finally:
             conn.close()
