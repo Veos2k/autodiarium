@@ -2033,16 +2033,22 @@ document.addEventListener("change", function (e) {
     if (!grupper.length) return;
     const filtrera = (rensaOmAnnan) => {
         const vald = (proc.value || '').trim();
+        const nuOpt = typ.selectedOptions && typ.selectedOptions[0];
         const nuVal = typ.value;
         grupper.forEach(({ el }) => { if (el.parentNode === typ) typ.removeChild(el); });
         let hittad = !nuVal;
         grupper.forEach(({ el, kod }) => {
             if (!vald || kod === vald) {
                 typ.appendChild(el);
-                if (nuVal && Array.from(el.options).some(o => o.value === nuVal)) hittad = true;
+                if (nuVal && Array.from(el.querySelectorAll('option')).some(o => o.value === nuVal)) hittad = true;
             }
         });
-        if (rensaOmAnnan && !hittad) typ.value = '';
+        if (hittad && nuVal) {
+            if (nuOpt && typ.contains(nuOpt)) nuOpt.selected = true;
+            else typ.value = nuVal;
+        } else if (rensaOmAnnan && !hittad) {
+            typ.value = '';
+        }
     };
     filtrera(false);
     proc.addEventListener('change', () => filtrera(true));
@@ -2054,9 +2060,10 @@ document.addEventListener("change", function (e) {
 // gav "Inget ändrades", och det var oklart om något hade sparats).
 (() => {
     const lage = (form, andrat) => {
+        form.dataset.formAndrat = andrat ? '1' : '';
         const knapp = form.querySelector('button[type=submit]');
         const rad = form.querySelector('.sparlage');
-        slappKnapp(knapp, !andrat);
+        slappKnapp(knapp, !andrat || form.dataset.sekretessLast === '1');
         if (rad) rad.textContent = andrat ? 'Inte sparat än.' : 'Allt är sparat. Ändra något för att spara igen.';
     };
     // Jämför med hur formuläret såg ut från början: skriver man tillbaka samma värde är inget ändrat.
@@ -2215,11 +2222,16 @@ document.addEventListener('submit', e => {
     let kontrollerad = false;
     // "Spara och godkänn" kan inte bara kontrollen: den är låst så länge ändringen inte är sparad.
     // Knappen i AI-svaret ("Spara ändringen") har kontroll-id:t och är den som gäller (användaren 2026-10-20).
-    const lasSpara = () => form.querySelectorAll('button[type=submit]').forEach(b => {
-        const bar = b.name !== 'sekretess_kontroll_id';
-        b.disabled = !rad.hidden && (bar || !kontrollerad);
-        b.title = !rad.hidden && b.disabled ? (bar ? 'Spara ändringen först' : 'Låt AI-stödet kontrollera först') : '';
-    });
+    const lasSpara = () => {
+        form.dataset.sekretessLast = !rad.hidden ? '1' : '';
+        const sparLast = form.hasAttribute('data-spara-vid-andring') && form.dataset.formAndrat !== '1';
+        form.querySelectorAll('button[type=submit]').forEach(b => {
+            const bar = b.name !== 'sekretess_kontroll_id';
+            const last = (!rad.hidden && (bar || !kontrollerad)) || (bar && sparLast);
+            slappKnapp(b, last);
+            b.title = !rad.hidden && last ? (bar ? 'Spara ändringen först' : 'Låt AI-stödet kontrollera först') : '';
+        });
+    };
     form.addEventListener('change', e => {
         if (!/^sekretess_(lagrum|falt)$/.test(e.target.name || '')) return;
         rad.hidden = las() === start;
@@ -2479,15 +2491,18 @@ document.addEventListener('submit', e => {
     const form = ingen && ingen.form;
     if (!form) return;
     const lagrum = () => [...form.querySelectorAll('[name=sekretess_lagrum]')];
+    const falt = () => [...form.querySelectorAll('[name=sekretess_falt]')];
+    const harSekretess = () => lagrum().some(b => b.checked) || falt().some(b => b.checked);
     ingen.addEventListener('change', () => {
-        if (!ingen.checked) { if (!lagrum().some(b => b.checked)) ingen.checked = true; return; }
-        form.querySelectorAll('[name=sekretess_lagrum]:checked, [name=sekretess_falt]:checked').forEach(b => {
-            b.checked = false;
-            b.dispatchEvent(new Event('change', {bubbles: true}));
-        });
+        if (!ingen.checked) { if (!harSekretess()) ingen.checked = true; return; }
+        const valda = [...form.querySelectorAll('[name=sekretess_lagrum]:checked, [name=sekretess_falt]:checked')];
+        valda.forEach(b => { b.checked = false; });
+        valda.forEach(b => b.dispatchEvent(new Event('change', {bubbles: true})));
     });
     form.addEventListener('change', e => {
-        if (e.target.name === 'sekretess_lagrum') ingen.checked = !lagrum().some(b => b.checked);
+        if (e.target.name === 'sekretess_lagrum' || e.target.name === 'sekretess_falt') {
+            ingen.checked = !harSekretess();
+        }
     });
 })();
 

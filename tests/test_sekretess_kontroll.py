@@ -263,3 +263,333 @@ def test_elevhalsan_far_inte_en_handlings_text_genom_formulera(env, monkeypatch)
                 headers={"X-CSRF": client.cookies.get("csrf", "")})
     assert sett[-1]                                                     # registratorn får sammanhanget som förut
 
+
+# --- Handlingssidan: #f-typ-filter, Ingen sekretess och #sekretess-kontroll-rad (fynd 2026-12-04) -----------------
+
+def _hamta_iife(js: str, markor: str) -> str:
+    """Extrahera IIFE:n direkt efter en kommentar/markör i app.js för verklig körning i node."""
+    start = js.index(markor)
+    iife_start = js.index("(() => {", start)
+    iife_slut = js.index("})();", iife_start) + len("})();")
+    return js[iife_start:iife_slut]
+
+
+def test_f_typ_filtrering_kraschar_inte_pa_optgroup_och_bevarar_val(env):
+    """P4-IMP-03: HTMLOptGroupElement saknar .options i webbläsare; när en handling har handlingstyp satt
+    kastade Array.from(el.options) TypeError vid sidladdning och stoppade resten av app.js (inkl. sekretess-kontroll
+    och #ingen-sekretess)."""
+    import shutil
+    import subprocess
+
+    client, _db = env
+    logga_in(client, "ADMIN")
+    js = client.get("/static/app.js").text
+    block = _hamta_iife(js, "P4-IMP-03:")
+    assert ".options" not in block, "optgroup saknar .options i DOM — använd querySelectorAll('option')"
+    assert "querySelectorAll('option')" in block or 'querySelectorAll("option")' in block
+
+    node = shutil.which("node")
+    assert node, "node behövs för att köra DOM-test av app.js"
+    # Simulera HTMLSelectElement + HTMLOptGroupElement (där optgroup.options är undefined precis som i webbläsare).
+    skript = f"""
+    function makeOpt(value, selected) {{
+      return {{ tag: 'OPTION', value, selected: !!selected, parentNode: null }};
+    }}
+    function makeGroup(label, opts) {{
+      const g = {{
+        tag: 'OPTGROUP',
+        label,
+        parentNode: null,
+        children: opts,
+        getAttribute(a) {{ return a === 'label' ? this.label : null; }},
+        querySelectorAll(sel) {{ return sel === 'option' ? this.children.slice() : []; }},
+      }};
+      opts.forEach(o => {{ o.parentNode = g; }});
+      return g;
+    }}
+    const optA = makeOpt('Anmälan', true);
+    const optB = makeOpt('Utredning', false);
+    const optC = makeOpt('Protokoll', false);
+    const g1 = makeGroup('3.3 Elevhälsa', [optA, optB]);
+    const g2 = makeGroup('1.1 Ledning', [optC]);
+    const procListeners = [];
+    const proc = {{
+      value: '3.3',
+      addEventListener(ev, fn) {{ procListeners.push(fn); }},
+    }};
+    const typ = {{
+      _groups: [g1, g2],
+      _selected: optA,
+      get value() {{ return this._selected ? this._selected.value : ''; }},
+      set value(v) {{
+        const alla = this._groups.flatMap(g => g.children);
+        const hit = alla.find(o => o.value === v) || null;
+        alla.forEach(o => {{ o.selected = o === hit; }});
+        this._selected = hit;
+      }},
+      get selectedOptions() {{ return this._selected ? [this._selected] : []; }},
+      contains(node) {{ return this._groups.some(g => g === node || g.children.includes(node)); }},
+      querySelectorAll(sel) {{ return sel === 'optgroup' ? this._groups.slice() : []; }},
+      removeChild(el) {{
+        const i = this._groups.indexOf(el);
+        if (i >= 0) {{
+          this._groups.splice(i, 1);
+          el.parentNode = null;
+          // Webbläsare tappar valt option när dess optgroup tas bort ur <select>.
+          if (this._selected && el.children.includes(this._selected)) {{
+            this._selected.selected = false;
+            this._selected = null;
+          }}
+        }}
+      }},
+      appendChild(el) {{
+        this._groups.push(el);
+        el.parentNode = this;
+        el.children.forEach(o => {{ if (o.selected) this._selected = o; }});
+      }},
+    }};
+    g1.parentNode = typ; g2.parentNode = typ;
+    // Setter på option.selected ska uppdatera typ._selected som i DOM
+    [optA, optB, optC].forEach(o => {{
+      let sel = o.selected;
+      Object.defineProperty(o, 'selected', {{
+        get() {{ return sel; }},
+        set(v) {{
+          sel = !!v;
+          if (sel && typ.contains(o)) typ._selected = o;
+          else if (!sel && typ._selected === o) typ._selected = null;
+        }},
+      }});
+    }});
+    global.document = {{
+      getElementById(id) {{ return id === 'f-process' ? proc : id === 'f-typ' ? typ : null; }},
+    }};
+    {block}
+    if (typ.value !== 'Anmälan') throw new Error('Förvalt handlingstyp tappades: ' + JSON.stringify(typ.value));
+    if (typ._groups.length !== 1 || typ._groups[0] !== g1) throw new Error('Fel optgroups för 3.3');
+    proc.value = '1.1';
+    procListeners.forEach(fn => fn());
+    if (typ.value !== '') throw new Error('Val från annan process rensades inte: ' + JSON.stringify(typ.value));
+    if (typ._groups.length !== 1 || typ._groups[0] !== g2) throw new Error('Fel optgroups för 1.1');
+    console.log('OK');
+    """
+    r = subprocess.run([node, "-e", skript], capture_output=True, text=True, timeout=15)
+    assert r.returncode == 0 and "OK" in r.stdout, f"STDOUT: {r.stdout}\nSTDERR: {r.stderr}"
+
+
+def test_ingen_sekretess_och_sekretess_kontroll_utesluter_varandra_och_visar_anledning(env):
+    """Fynd 2026-12-04: Ingen sekretess och OSL-lagrum/Dölj utesluter varandra; ändring visar
+    #sekretess-kontroll-rad (anledning + AI-kontroll) och låser övriga Spara-knappar tills ändringen sparats."""
+    import shutil
+    import subprocess
+
+    client, db = env
+    hid = rader(db, "SELECT MIN(id) FROM handling WHERE granskad_av IS NULL AND gallrad_at IS NULL "
+                    "AND sekretess_lagrum LIKE '%OSL%' AND sekretess_falt LIKE '%avsandare%'")
+    assert hid, "demon ska ha en ogranskad handling med både lagrum och dold avsändare"
+
+    # Negativt rolltest (T3): revisorn får inte se sekretessformuläret eller anropa sekretess-kontroll.
+    logga_in(client, "REVISOR")
+    rev_sida = client.get(f"/handlingar/{hid}")
+    assert rev_sida.status_code == 200
+    assert 'id="sekretess-kontroll-rad"' not in rev_sida.text
+    r_rev = client.post(f"/api/handlingar/{hid}/sekretess-kontroll", data={"skal": "test"},
+                        headers={"X-CSRF": client.cookies.get("csrf", "")})
+    assert r_rev.status_code == 403
+
+    client.cookies.clear()
+    logga_in(client, "ADMIN")
+    sida = client.get(f"/handlingar/{hid}")
+    assert sida.status_code == 200
+    s = BeautifulSoup(sida.text, "html.parser")
+    assert s.select_one("form#uppgifter #ingen-sekretess") is not None
+    assert s.select_one("form#uppgifter #sekretess-kontroll-rad") is not None
+    assert s.select_one("form#uppgifter #f-sekretess-skal") is not None
+    assert s.select_one("form#uppgifter #btn-sekretess-kontroll") is not None
+
+    # Kör de faktiska blocken från app.js i node: data-spara-vid-andring + sekretess-kontroll + #ingen-sekretess.
+    js = client.get("/static/app.js").text
+    block_spara = _hamta_iife(js, "Formulär som redan är sparade")
+    block_kontroll = _hamta_iife(js, "Sekretessen ändras av en människa:")
+    block_ingen = _hamta_iife(js, "Ingen sekretess: en ruta som visar")
+    node = shutil.which("node")
+    assert node, "node behövs för att köra DOM-test av app.js"
+
+    skript = f"""
+    class Event {{
+      constructor(type, opts) {{ this.type = type; this.bubbles = !!(opts && opts.bubbles); }}
+    }}
+    global.Event = Event;
+    global.URLSearchParams = URLSearchParams;
+    function slappKnapp(b, las) {{ if (!b) return; b.disabled = !!las; if (las) b.dataset.last = '1'; else delete b.dataset.last; }}
+    global.slappKnapp = slappKnapp;
+    global.meddela = () => {{}};
+    global.glomMeddelanden = () => {{}};
+
+    function byggScenario(godkand) {{
+      const formListeners = {{}};
+      const mkListeners = () => ({{}});
+      const emit = (el, type) => {{
+        const ev = {{ type, target: el }};
+        (el._ls[type] || []).forEach(fn => fn(ev));
+        if (el.form) (el.form._ls[type] || []).forEach(fn => fn(ev));
+      }};
+      const mkCb = (id, name, value, checked) => ({{
+        id, name, value, checked: !!checked, form: null, _ls: mkListeners(),
+        addEventListener(t, fn) {{ (this._ls[t] = this._ls[t] || []).push(fn); }},
+        dispatchEvent(ev) {{ emit(this, ev.type); }},
+        click() {{ this.checked = !this.checked; emit(this, 'change'); }},
+      }});
+      const mkBtn = (id, type, name, disabled) => ({{
+        id, type, name: name || '', disabled: !!disabled, hidden: false, title: '', dataset: {{}}, _ls: mkListeners(),
+        addEventListener(t, fn) {{ (this._ls[t] = this._ls[t] || []).push(fn); }},
+      }});
+      const ingen = mkCb('ingen-sekretess', '', '', false);
+      const osl1 = mkCb('', 'sekretess_lagrum', 'OSL 23:2 st.2', true);
+      const osl2 = mkCb('', 'sekretess_lagrum', 'OSL 23:1', false);
+      const avs = mkCb('', 'sekretess_falt', 'avsandare', true);
+      const skal = {{
+        id: 'f-sekretess-skal', name: 'skal', value: '', readOnly: false, form: null, _ls: mkListeners(),
+        addEventListener(t, fn) {{ (this._ls[t] = this._ls[t] || []).push(fn); }},
+        closest() {{ return null; }}, focus() {{}}, setAttribute() {{}}, removeAttribute() {{}},
+      }};
+      const spara = mkBtn('btn-spara', 'submit', '', false);
+      const rad = {{ id: 'sekretess-kontroll-rad', hidden: true }};
+      const svar = {{ id: 'sekretess-kontroll-svar', hidden: true, replaceChildren() {{}} }};
+      const kontrollBtn = mkBtn('btn-sekretess-kontroll', 'button', '', false);
+      const sparlage = {{ textContent: '' }};
+      const allaCb = [osl1, osl2, avs];
+      const form = {{
+        id: 'uppgifter',
+        dataset: {{}},
+        _ls: formListeners,
+        _attrs: godkand ? {{ 'data-spara-vid-andring': '' }} : {{}},
+        hasAttribute(a) {{ return a in this._attrs; }},
+        getAttribute(a) {{ return a === 'hx-post' ? '/api/handlingar/17' : (this._attrs[a] ?? null); }},
+        addEventListener(t, fn) {{ (this._ls[t] = this._ls[t] || []).push(fn); }},
+        querySelector(sel) {{
+          if (sel === 'button[type=submit]') return spara;
+          if (sel === '.sparlage') return sparlage;
+          return null;
+        }},
+        querySelectorAll(sel) {{
+          if (sel === 'button[type=submit]') return [spara];
+          if (sel === '[name=sekretess_lagrum]') return [osl1, osl2];
+          if (sel === '[name=sekretess_falt]') return [avs];
+          if (sel === '[name=sekretess_lagrum]:checked, [name=sekretess_falt]:checked') {{
+            return allaCb.filter(b => b.checked);
+          }}
+          return [];
+        }},
+        _entries() {{
+          const res = [];
+          allaCb.forEach(b => {{ if (b.checked) res.push([b.name, b.value]); }});
+          res.push(['skal', skal.value]);
+          return res;
+        }},
+      }};
+      [ingen, osl1, osl2, avs, skal].forEach(el => {{ el.form = form; }});
+      global.FormData = class {{
+        constructor(f) {{ this._e = f._entries(); }}
+        [Symbol.iterator]() {{ return this._e[Symbol.iterator](); }}
+      }};
+      global.document = {{
+        getElementById(id) {{
+          return ({{
+            'ingen-sekretess': ingen,
+            'sekretess-kontroll-rad': rad,
+            'sekretess-kontroll-svar': svar,
+            'btn-sekretess-kontroll': kontrollBtn,
+            'f-sekretess-skal': skal,
+          }})[id] || null;
+        }},
+        querySelector(sel) {{ return sel === 'form#uppgifter' ? form : null; }},
+        querySelectorAll(sel) {{
+          if (sel === 'form[data-spara-vid-andring]') return godkand ? [form] : [];
+          return [];
+        }},
+      }};
+      {block_spara}
+      {block_kontroll}
+      {block_ingen}
+      return {{ form, ingen, osl1, osl2, avs, skal, spara, rad, emit }};
+    }}
+
+    // Scenario 1 (ogranskad handling 17): avmarkera OSL, klicka Ingen sekretess -> avsändare avmarkeras också,
+    // anledningsrutan visas och Spara och godkänn låses.
+    const s1 = byggScenario(false);
+    s1.osl1.click();
+    if (!s1.avs.checked) throw new Error('Dölj avsändare ska inte försvinna förrän Ingen sekretess väljs');
+    if (s1.ingen.checked) throw new Error('Ingen sekretess ska inte bli ikryssad medan Dölj avsändare är kvar');
+    if (s1.rad.hidden) throw new Error('Anledningsrutan #sekretess-kontroll-rad visades inte efter avmarkering av OSL');
+    if (!s1.spara.disabled) throw new Error('Spara och godkänn ska vara låst tills ändringen kontrollerats');
+
+    s1.ingen.click();
+    if (!s1.ingen.checked) throw new Error('Ingen sekretess ska vara ikryssad');
+    if (s1.osl1.checked || s1.osl2.checked || s1.avs.checked) throw new Error('Alla OSL och Dölj ska vara avmarkerade när Ingen sekretess väljs');
+    if (s1.rad.hidden) throw new Error('Anledningsrutan ska fortsätta synas efter val av Ingen sekretess');
+    if (!s1.spara.disabled) throw new Error('Spara och godkänn ska fortsätta vara låst');
+
+    // Ömsesidig uteslutning: kryssa i ett OSL-lagrum avmarkerar Ingen sekretess direkt.
+    s1.osl2.click();
+    if (s1.ingen.checked) throw new Error('Ingen sekretess och OSL fick båda vara ikryssade samtidigt!');
+    if (!s1.osl2.checked) throw new Error('OSL 23:1 ska vara ikryssat');
+
+    // Klick direkt på Ingen sekretess rensar både OSL och Dölj i ett steg.
+    s1.avs.click();
+    s1.ingen.click();
+    if (!s1.ingen.checked || s1.osl2.checked || s1.avs.checked) throw new Error('Direktklick på Ingen sekretess rensade inte OSL och Dölj');
+
+    // Scenario 2 (redan granskad handling med data-spara-vid-andring):
+    // att skriva anledningen i #f-sekretess-skal får INTE låsa upp Spara ändringar!
+    const s2 = byggScenario(true);
+    if (!s2.spara.disabled) throw new Error('Spara ändringar ska börja låst på granskad handling');
+    s2.ingen.click();
+    if (s2.rad.hidden) throw new Error('Anledningsrutan ska visas på granskad handling');
+    if (!s2.spara.disabled) throw new Error('Spara ändringar ska vara låst efter sekretessändring');
+    s2.skal.value = 'Handling saknar känsliga uppgifter.';
+    s2.emit(s2.skal, 'input');
+    if (!s2.spara.disabled) throw new Error('Spara ändringar låstes upp när användaren skrev i #f-sekretess-skal!');
+    console.log('OK');
+    """
+    r = subprocess.run([node, "-e", skript], capture_output=True, text=True, timeout=15)
+    assert r.returncode == 0 and "OK" in r.stdout, f"STDOUT: {r.stdout}\nSTDERR: {r.stderr}"
+
+    # Hela HTTP-flödet (T1 + T4): kontrollera borttagen sekretess -> Spara ändringen -> Spara och godkänn.
+    csrf = client.cookies.get("csrf", "")
+    rk = client.post(
+        f"/api/handlingar/{hid}/sekretess-kontroll",
+        data={"skal": "Handlingen innehåller bara allmän skolinformation."},
+        headers={"HX-Request": "true", "X-CSRF": csrf},
+    )
+    assert rk.status_code == 200 and "Spara ändringen" in rk.text
+    m = re.search(r'name="sekretess_kontroll_id"\s+value="(\d+)"', rk.text)
+    assert m, rk.text
+    kid = m.group(1)
+
+    rs = client.post(
+        f"/api/handlingar/{hid}",
+        data={
+            "beskrivning": rader(db, f"SELECT beskrivning FROM handling WHERE id = {hid}"),
+            "sekretess_kontroll_id": kid,
+        },
+        headers={"HX-Request": "true", "X-CSRF": csrf},
+    )
+    assert rs.status_code == 200, rs.text
+    assert rader(db, f"SELECT sekretess_lagrum FROM handling WHERE id = {hid}") in (None, "[]")
+    assert rader(db, f"SELECT sekretess_falt FROM handling WHERE id = {hid}") in (None, "[]")
+    # T4: sidan visar nu Ingen sekretess utan ikryssade lagrum.
+    s_efter = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser")
+    assert not s_efter.select("form#uppgifter [name=sekretess_lagrum][checked]")
+    assert not s_efter.select("form#uppgifter [name=sekretess_falt][checked]")
+
+    rg = client.post(
+        f"/api/handlingar/{hid}?godkann=1",
+        data={"beskrivning": rader(db, f"SELECT beskrivning FROM handling WHERE id = {hid}")},
+        headers={"HX-Request": "true", "X-CSRF": csrf},
+    )
+    assert rg.status_code == 200, rg.text
+    assert rader(db, f"SELECT granskad_av FROM handling WHERE id = {hid}") is not None
+    assert "Granskad och godkänd" in client.get(f"/handlingar/{hid}").text
+
+
