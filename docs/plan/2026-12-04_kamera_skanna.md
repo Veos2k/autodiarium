@@ -36,15 +36,35 @@ Beslut av användaren 2026-12-04: överallt där användaren kan välja en fil a
 
 - **KS5 CSP, tillgänglighet och inga fasta AI-texter.**
   - Noll inline-JS och noll inline-CSS (all kod i `src/diarium/static/app.js`, all stil i `src/diarium/static/app.css` med temavariabler).
-  - Ingen ändring av `CSP` krävs (`img-src 'self' data:` räcker).
+  - Ingen ändring av `CSP` krävs (`img-src 'self' data:` räcker, ingen WASM och inga externa CDN:er).
   - Ingen text i knappen eller dialogen nämner AI (uppfyller E3 på Personalingången).
+
+## Dokumentläge med kantdetektering, beskärning och efterbehandling (KS6–KS8, beslut av användaren 2026-12-04)
+
+Webbläsare kan inte anropa Androids inbyggda Google ML Kit Document Scanner direkt (och inbyggda kameraappar riskerar att spara bilder i kamerarullen/molnet). Därför körs hela skanningspipelinen lokalt i webbläsarens arbetsminne i ren JavaScript (noll externa beroenden, noll WASM, full CSP- och GDPR-efterlevnad):
+
+- **KS6 Automatisk kantdetektering live i sökaren och vid fototillfället (`hittaDokumentHorn` i `app.js`).**
+  - Nedskalad gråskala + 5×5 morfologisk stängning (tar bort text inuti pappret men behåller papperskanten skarp) → Otsu-segmentering med största sammanhängande yta → konvext hölje (Andrew's Monotone Chain) → förenkling till 4-hörning med vinkel- och soliditetskontroll; reservsteg med Sobel-gradienter för ljust papper på ljus yta.
+  - Ritar mjuk live-ram över `<video>` i sökaren (var ~250 ms) så användaren direkt ser att papprets kanter hittats.
+  - Returnerar `[TL, TR, BR, BL]` i normerade koordinater `[0..1]`, eller `null` om inget tydligt dokument hittas (då används hela bilden).
+
+- **KS7 Exakt perspektivbeskärning + manuell hörnjustering (`perspektivBeskar` i `app.js`).**
+  - Rätar upp sneda pappersfoton till en rak rektangel med exakt projektiv 3×3-homografi (Heckberts slutna formel) och bilinjär pixelinterpolering.
+  - Efter **Fota sida** visas direkt en granskningsvy med den beskurna och upprensade handlingen, med enknappsvalen **Använd bilden** / **Spara och fota fler** / **Fota om**, **Rotera 90°** och **Justera hörn** (4 dragbara hörnhandtag för både pekskärm och mus + snabbknappen **Hela bilden**).
+
+- **KS8 Skanningsefterbehandling för rena dokument (`forbattraDokument` i `app.js`).**
+  - **Dokument** (standard för alla dokumentfält): lokal belysningsnormalisering (delar bort skuggor och gul inomhusbelysning mot lokal bakgrundskarta), ren vit bakgrund, tydlig mörk text, bevarade färger på bläck/stämplar och lätt oskarp mask för skarp OCR.
+  - **Svartvit**: belysningsnormaliserad högkontrast-skanning med mjuk kantutjämning (aldrig taggig 1-bitars tröskling) för kvitton, anteckningar och svaga utskrifter.
+  - **Original** (standard för logotypfältet `#varumarke_logga`): endast perspektivbeskärning, oförändrade färger.
+  - Råbild och arbetsbuffert töms ur RAM så fort sidan sparas, fotas om eller dialogen stängs.
 
 ## Läget
 
 | Steg | Status |
 |---|---|
-| Plan och Hindsight-initiativ | klar |
-| Tester (`tests/test_kamera_skanna.py`) | klar (6 tester: JS-syntax/CSP/E3, alla 20 filfält i mallarna, Node+PyMuPDF+OCR flersidig PDF, `fogaInFil`, HTTP `/api/skapa/filer` och `/lamna-in/klagomal`) |
-| Implementation (`src/diarium/static/app.js`, `src/diarium/static/app.css`) | klar |
-| Full testsvit, JS- och PDF-verifiering | klar vid release `v2026.12.04.2` |
-| Commit, push, release-tagg och demo-deploy | klar vid release `v2026.12.04.2` |
+| Plan och Hindsight-initiativ (KS1–KS5) | klar (`f8fde26`, `v2026.12.04.2`) |
+| Utökad plan och Hindsight-initiativ (KS6–KS8) | klar |
+| Tester för kantdetektering, perspektivbeskärning och efterbehandling (`tests/test_kamera_skanna.py`) | klar (10 tester totalt) |
+| Implementation (KS6–KS8 i `app.js`, `app.css`) | klar |
+| Visuell före/efter-kontroll + full testsvit | klar vid release `v2026.12.04.3` |
+| Commit, push, demo-deploy och release-tagg `v2026.12.04.3` | klar vid release `v2026.12.04.3` |

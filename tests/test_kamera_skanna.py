@@ -69,7 +69,7 @@ const ctx = {{
         body: {{ addEventListener: () => {{}}, appendChild: () => {{}} }},
     }},
     navigator: {{}},
-    Uint8Array, ArrayBuffer, DataView, TextEncoder, Blob, File: class File {{}},
+    Uint8Array, Uint8ClampedArray, Uint16Array, Int32Array, Float32Array, ArrayBuffer, DataView, TextEncoder, Blob, File: class File {{}},
     Math, Date, Number, String, Array, Object, RegExp, Error, Promise, setTimeout, clearTimeout,
 }};
 ctx.globalThis = ctx;
@@ -291,6 +291,195 @@ if (skapa.files.map(f => f.name).join(',') !== 'ny_skanning.pdf') {
 process.stdout.write('OK');
 """
     assert _kor_node(skript) == "OK"
+
+
+def _punkt_i_quad(px, py, quad):
+    """Sant om (px, py) ligger inuti en medurs konvex 4-hörning [(x,y) x 4]."""
+    for i in range(4):
+        x1, y1 = quad[i]
+        x2, y2 = quad[(i + 1) % 4]
+        if (x2 - x1) * (py - y1) - (y2 - y1) * (px - x1) < 0:
+            return False
+    return True
+
+
+def _syntetiskt_snett_dokument(w=240, h=320):
+    """Skapa en realistisk RGBA-bild: snett papper med textrader och skugggradient mot mörkt träbord."""
+    horn = [(0.18, 0.14), (0.82, 0.10), (0.88, 0.86), (0.12, 0.90)]
+    qpx = [(x * w, y * h) for x, y in horn]
+    buf = bytearray(w * h * 4)
+    for y in range(h):
+        for x in range(w):
+            idx = (y * w + x) * 4
+            if _punkt_i_quad(x, y, qpx):
+                # Ojämn varm belysning / skugga mot nedre högra hörnet.
+                skugga = 1.0 - 0.28 * (x / w) - 0.14 * (y / h)
+                r = int(246 * skugga)
+                g = int(238 * skugga)
+                b = int(220 * skugga)
+                # Simulerade textrader inuti pappret (får inte lura kantdetekteringen).
+                if 0.26 * h < y < 0.74 * h and 0.28 * w < x < 0.72 * w and (y % 12) < 3:
+                    r, g, b = 36, 36, 36
+            else:
+                # Mörkt träbord med lätt ådring.
+                adra = ((x * 3 + y) % 11) - 5
+                r, g, b = max(0, 78 + adra), max(0, 56 + adra), max(0, 38 + adra)
+            buf[idx] = r
+            buf[idx + 1] = g
+            buf[idx + 2] = b
+            buf[idx + 3] = 255
+    return bytes(buf), horn
+
+
+def test_ks6_kantdetektering_hittar_snett_papper_och_ignorerar_tom_yta():
+    """KS6: hittaDokumentHorn() hittar alla 4 hörn på ett snett skuggat dokument med text och ger null på jämn yta."""
+    w, h = 240, 320
+    rgba, sanna_horn = _syntetiskt_snett_dokument(w, h)
+    platt = bytes([128, 128, 128, 255] * (w * h))
+
+    skript = _hamta_kamera_modul_js() + """
+const indata = JSON.parse(fs.readFileSync(0, 'utf8'));
+const docBuf = new Uint8ClampedArray(Buffer.from(indata.doc, 'base64'));
+const flatBuf = new Uint8ClampedArray(Buffer.from(indata.flat, 'base64'));
+const res = {
+    doc: K.hittaDokumentHorn(docBuf, indata.w, indata.h),
+    flat: K.hittaDokumentHorn(flatBuf, indata.w, indata.h),
+};
+process.stdout.write(JSON.stringify(res));
+"""
+    ut = json.loads(_kor_node(skript, stdin_data=json.dumps({
+        "w": w, "h": h,
+        "doc": base64.b64encode(rgba).decode("ascii"),
+        "flat": base64.b64encode(platt).decode("ascii"),
+    })))
+
+    assert ut["flat"] is None, f"Jämn yta ska ge null, fick {ut['flat']}"
+    assert ut["doc"] is not None and len(ut["doc"]) == 4, f"Hittade inte dokumenthörn: {ut['doc']}"
+    for i, ((sx, sy), hittad) in enumerate(zip(sanna_horn, ut["doc"])):
+        avst = ((hittad["x"] - sx) ** 2 + (hittad["y"] - sy) ** 2) ** 0.5
+        assert avst <= 0.045, f"Hörn {i} avvek för mycket: sant=({sx:.3f},{sy:.3f}), hittat={hittad}, avst={avst:.3f}"
+
+
+def test_ks7_perspektivbeskarning_ratar_upp_snett_dokument():
+    """KS7: perspektivBeskar() rätar upp en sned 4-hörning exakt utan att träbord läcker in i hörnen."""
+    w, h = 240, 320
+    horn = [{"x": 0.20, "y": 0.15}, {"x": 0.80, "y": 0.10}, {"x": 0.88, "y": 0.88}, {"x": 0.12, "y": 0.85}]
+    # Bygg källbild genom att rita distinkta färgmarkeringar vid tre hörn inuti quad:en.
+    qpx = [(p["x"] * w, p["y"] * h) for p in horn]
+    buf = bytearray(w * h * 4)
+    for y in range(h):
+        for x in range(w):
+            idx = (y * w + x) * 4
+            if _punkt_i_quad(x, y, qpx):
+                # Övre vänstra delen röd, övre högra blå, nedre högra grön, resten vitt papper.
+                if x < w * 0.42 and y < h * 0.38:
+                    r, g, b = 220, 30, 30
+                elif x > w * 0.58 and y < h * 0.35:
+                    r, g, b = 30, 60, 220
+                elif x > w * 0.62 and y > h * 0.65:
+                    r, g, b = 30, 170, 50
+                else:
+                    r, g, b = 245, 245, 245
+            else:
+                r, g, b = 60, 40, 25
+            buf[idx:idx + 4] = bytes((r, g, b, 255))
+
+    skript = _hamta_kamera_modul_js() + """
+const inp = JSON.parse(fs.readFileSync(0, 'utf8'));
+const src = new Uint8ClampedArray(Buffer.from(inp.src, 'base64'));
+const ut = K.perspektivBeskar(src, inp.w, inp.h, inp.horn, 600);
+function px(x, y) {
+    const i = (y * ut.w + x) * 4;
+    return [ut.data[i], ut.data[i + 1], ut.data[i + 2]];
+}
+process.stdout.write(JSON.stringify({
+    w: ut.w,
+    h: ut.h,
+    tl: px(8, 8),
+    tr: px(ut.w - 9, 8),
+    br: px(ut.w - 9, ut.h - 9),
+    bl: px(8, ut.h - 9),
+    mitt: px(Math.floor(ut.w / 2), Math.floor(ut.h / 2)),
+}));
+"""
+    ut = json.loads(_kor_node(skript, stdin_data=json.dumps({
+        "w": w, "h": h, "horn": horn, "src": base64.b64encode(bytes(buf)).decode("ascii"),
+    })))
+
+    assert ut["h"] > ut["w"] >= 100
+    assert ut["tl"][0] > 180 and ut["tl"][1] < 80, f"Övre vänster ska vara röd: {ut['tl']}"
+    assert ut["tr"][2] > 180 and ut["tr"][0] < 80, f"Övre höger ska vara blå: {ut['tr']}"
+    assert ut["br"][1] > 130 and ut["br"][0] < 80, f"Nedre höger ska vara grön: {ut['br']}"
+    assert all(c > 210 for c in ut["bl"]), f"Nedre vänster ska vara vitt papper (ej bord): {ut['bl']}"
+    assert all(c > 220 for c in ut["mitt"]), f"Mitten ska vara vitt papper: {ut['mitt']}"
+
+
+def test_ks8_efterbehandling_tar_bort_skugga_och_bevarar_farg_och_svartvit():
+    """KS8: forbattraDokument() jämnar ut kraftig skugga till vitt papper i Dokument/Svartvit och bevarar bläckfärg."""
+    w, h = 200, 260
+    buf = bytearray(w * h * 4)
+    for y in range(h):
+        for x in range(w):
+            idx = (y * w + x) * 4
+            # Kraftig skugga från 235 (övre vänster) ned till 130 (nedre höger) med varm gul ton.
+            f = 1.0 - 0.30 * (x / w) - 0.18 * (y / h)
+            r, g, b = int(238 * f), int(226 * f), int(198 * f)
+            # Mörk textruta i den skuggade nedre högra delen.
+            if 150 <= x <= 180 and 195 <= y <= 203:
+                r, g, b = 30, 28, 25
+            # Blå bläcksignatur i mitten.
+            if 85 <= x <= 115 and 120 <= y <= 130:
+                r, g, b = 22, 55, 145
+            buf[idx:idx + 4] = bytes((r, g, b, 255))
+
+    skript = _hamta_kamera_modul_js() + """
+const inp = JSON.parse(fs.readFileSync(0, 'utf8'));
+const src = new Uint8ClampedArray(Buffer.from(inp.src, 'base64'));
+function prov(data) {
+    function px(x, y) { const i = (y * inp.w + x) * 4; return [data[i], data[i+1], data[i+2]]; }
+    return { ljust: px(15, 15), skugga: px(175, 240), text: px(165, 199), blatt: px(100, 125) };
+}
+process.stdout.write(JSON.stringify({
+    dok: prov(K.forbattraDokument(src, inp.w, inp.h, 'dokument')),
+    sv: prov(K.forbattraDokument(src, inp.w, inp.h, 'svartvit')),
+    orig: prov(K.forbattraDokument(src, inp.w, inp.h, 'original')),
+}));
+"""
+    ut = json.loads(_kor_node(skript, stdin_data=json.dumps({
+        "w": w, "h": h, "src": base64.b64encode(bytes(buf)).decode("ascii"),
+    })))
+
+    # Dokument: både ljus och skuggad pappersyta blir ren vit, text mörk, blå signatur förblir blå.
+    assert all(c >= 235 for c in ut["dok"]["ljust"]), f"Ljust papper i Dokument: {ut['dok']['ljust']}"
+    assert all(c >= 235 for c in ut["dok"]["skugga"]), f"Skuggat papper i Dokument: {ut['dok']['skugga']}"
+    assert max(ut["dok"]["text"]) <= 85, f"Text i skugga ska förbli mörk: {ut['dok']['text']}"
+    assert ut["dok"]["blatt"][2] - ut["dok"]["blatt"][0] >= 60, f"Blått bläck ska behålla färg: {ut['dok']['blatt']}"
+
+    # Svartvit: gråskala, rent vitt papper, kolsvart text.
+    for nyckel, rgb in ut["sv"].items():
+        assert rgb[0] == rgb[1] == rgb[2], f"Svartvit ska vara gråskala ({nyckel}): {rgb}"
+    assert ut["sv"]["ljust"][0] >= 240 and ut["sv"]["skugga"][0] >= 240
+    assert ut["sv"]["text"][0] <= 35
+
+    # Original: skuggad del behåller sitt lägre ursprungsvärde (< 170).
+    assert ut["orig"]["skugga"][0] < 170
+
+
+def test_ks6_ks7_ks8_ui_och_kontrakt():
+    """KS6–KS8: granskningsvy, filterval, hörnjustering, live-overlay och inga externa WASM/CDN-beroenden."""
+    js = open(APP_JS, encoding="utf-8").read()
+    m = re.search(r"// KAMERA_SKANNA_START[\s\S]*?// KAMERA_SKANNA_SLUT", js)
+    assert m is not None
+    block = m.group(0)
+    for krav in ("hittaDokumentHorn", "perspektivBeskar", "forbattraDokument",
+                 "Justera hörn", "Hela bilden", "Dokument", "Svartvit", "Original", "kamera-overlay"):
+        assert krav in block, f"Saknar {krav!r} i kameraskannern"
+    assert "WebAssembly" not in block
+    assert "createObjectURL" not in block
+
+    css = open(APP_CSS, encoding="utf-8").read()
+    for sel in (".kamera-overlay", ".kamera-granska", ".kamera-filter", ".kamera-handtag"):
+        assert sel in css, f"Saknar CSS-regel {sel}"
 
 
 def test_ks4_skannad_bilaga_i_personalingang_klagomal(elev_env, monkeypatch):

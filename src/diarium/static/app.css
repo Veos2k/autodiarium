@@ -336,9 +336,29 @@ table.traffar td.statuscell small { display: block; margin-top: .2rem; line-heig
 .kamera-scen { position: relative; background: #0d1117; border-radius: calc(var(--radie) * .7); overflow: hidden;
     aspect-ratio: 4 / 3; max-height: 50dvh; display: flex; align-items: center; justify-content: center; }
 .kamera-video { width: 100%; height: 100%; object-fit: contain; display: block; }
-.kamera-ram { position: absolute; inset: 6%; border: 2px dashed rgba(255,255,255,.55); border-radius: .5rem; pointer-events: none; }
+.kamera-ram { position: absolute; inset: 6%; border: 2px dashed rgba(255,255,255,.45); border-radius: .5rem; pointer-events: none; }
+.kamera-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .kamera-blixt { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .18s ease; }
 .kamera-blixt.aktiv { opacity: .65; transition: none; }
+.kamera-vy, .kamera-granska { display: flex; flex-direction: column; gap: .7rem; }
+.kamera-vy[hidden], .kamera-granska[hidden] { display: none; }
+.kamera-granska-scen { background: #0d1117; border-radius: calc(var(--radie) * .7); padding: .5rem;
+    display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.kamera-granska-ram { position: relative; display: inline-block; max-width: 100%; line-height: 0; touch-action: none; }
+.kamera-granska-canvas { display: block; max-width: 100%; max-height: 48dvh; width: auto; height: auto;
+    border-radius: calc(var(--radie) * .35); background: #fff; }
+.kamera-horn-yta { position: absolute; inset: 0; touch-action: none; }
+.kamera-horn-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.kamera-horn-poly { fill: rgba(34, 197, 94, .18); stroke: #22c55e; stroke-width: 6; vector-effect: non-scaling-stroke; }
+.kamera-handtag { position: absolute; width: 2.4rem; height: 2.4rem; margin: -1.2rem 0 0 -1.2rem; padding: 0;
+    border-radius: 50%; border: 3px solid #fff; background: #16a34a; box-shadow: 0 2px 8px rgba(0,0,0,.45);
+    cursor: grab; touch-action: none; }
+.kamera-handtag:active { cursor: grabbing; transform: scale(1.12); }
+.kamera-handtag:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.kamera-filter, .kamera-granska-verktyg, .kamera-granska-fot { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.kamera-filter-knapp { flex: 1 1 0; }
+.kamera-filter-knapp.aktiv { background: var(--primary); color: var(--on-primary, #fff); border-color: var(--primary); }
+.kamera-granska-fot { justify-content: flex-end; padding-top: .25rem; border-top: 1px solid var(--border); }
 .kamera-kontroller { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
 .kamera-fota { flex: 1 1 auto; }
 .kamera-status { margin: 0; font-size: .88rem; color: var(--muted); min-height: 1.2em; }
