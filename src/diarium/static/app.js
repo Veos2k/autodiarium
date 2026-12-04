@@ -53,24 +53,540 @@ function komponerar(e) { return e.isComposing || e.keyCode === 229; }
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", alla); else alla();
 })();
 
-// Filväljare på svenska. Webbläsarens egen knapp har webbläsarens språk ("Choose File").
+// KAMERA_SKANNA_START
+// Filväljare på svenska + direkt kameraskanning i webbläsaren (KS1–KS5, beslut av användaren 2026-12-04).
+// Bilden fångas bara i arbetsminnet (getUserMedia -> canvas -> File via DataTransfer) och sparas aldrig
+// i telefonens bildbibliotek (Google Foto / iCloud), för att undvika personuppgiftsincidenter enligt GDPR.
 (function () {
-    document.querySelectorAll("input[type=file]").forEach(function (inp) {
-        var knapp = document.createElement("label");
-        knapp.htmlFor = inp.id; knapp.className = "knapp sekundar filval-knapp";
-        knapp.textContent = inp.multiple ? "Välj filer" : "Välj fil";
-        var namn = document.createElement("span");
-        namn.className = "filval-namn"; namn.textContent = "Ingen fil vald";
-        var box = document.createElement("div");
-        box.className = "filval";
-        inp.classList.add("filval-input");
-        inp.after(box); box.append(inp, knapp, namn);
-        inp.addEventListener("change", function () {
-            var n = Array.prototype.map.call(inp.files, function (f) { return f.name; });
-            namn.textContent = n.length ? n.join(", ") : "Ingen fil vald";
+    var KAMERA_IKON = '<svg class="ikon-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" ' +
+        'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
+        '<path d="M4 8.5A2.5 2.5 0 0 1 6.5 6H8l1.6-2h4.8L16 6h1.5A2.5 2.5 0 0 1 20 8.5v9A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5z"/>' +
+        '<circle cx="12" cy="12.5" r="3.5"/></svg>';
+    var MAX_SIDOR = 20;      // matchar ocr.py max_sidor=20
+    var MAX_DIMENSION = 2000;
+    var JPEG_KVALITET = 0.85;
+
+    function kanSkanna(inp) {
+        if (!inp || (inp.dataset && inp.dataset.ingenKamera === "1")) return false;
+        var acc = String(inp.accept || "").trim().toLowerCase();
+        if (!acc) return true;
+        return /(^|[\s,])(image\/|\.(jpg|jpeg|png|pdf)\b|\*\/\*)/.test(acc);
+    }
+
+    function accepterarPdf(inp) {
+        var acc = String((inp && inp.accept) || "").trim().toLowerCase();
+        if (!acc) return true;
+        return /(^|[\s,])(application\/pdf|\.pdf\b|\*\/\*)/.test(acc);
+    }
+
+    function filnamn(ext, nu) {
+        var d = nu || new Date();
+        function p(n) { return String(n).padStart(2, "0"); }
+        return "skannat_" + d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) +
+            "_" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + "." + ext;
+    }
+
+    // Bygg en giltig flersidig PDF 1.4 i ren klient-JS med inbäddad JPEG (DCTDecode) per sida.
+    function byggPdfAvJpeg(sidor) {
+        if (!sidor || !sidor.length) throw new Error("Inga sidor att skapa PDF av.");
+        var enc = new TextEncoder();
+        var delar = [];
+        var langd = 0;
+        function laggText(s) { var b = enc.encode(s); delar.push(b); langd += b.length; }
+        function laggBytes(b) { delar.push(b); langd += b.length; }
+
+        laggText("%PDF-1.4\n");
+        laggBytes(new Uint8Array([0x25, 0xE2, 0xE3, 0xCF, 0xD3, 0x0A]));
+
+        var n = sidor.length;
+        var totalObj = 2 + n * 3;
+        var offsets = new Array(totalObj + 1);
+
+        var kids = [];
+        for (var i = 0; i < n; i++) kids.push((3 + i * 3) + " 0 R");
+
+        offsets[1] = langd;
+        laggText("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+
+        offsets[2] = langd;
+        laggText("2 0 obj\n<< /Type /Pages /Kids [" + kids.join(" ") + "] /Count " + n + " >>\nendobj\n");
+
+        for (var j = 0; j < n; j++) {
+            var s = sidor[j];
+            var w = Math.max(1, Math.round(s.w || 1));
+            var h = Math.max(1, Math.round(s.h || 1));
+            var pw = h >= w ? 595.28 : +(595.28 * w / h).toFixed(2);
+            var ph = h >= w ? +(595.28 * h / w).toFixed(2) : 595.28;
+            var pageId = 3 + j * 3;
+            var imgId = 4 + j * 3;
+            var cntId = 5 + j * 3;
+            var innehall = "q\n" + pw + " 0 0 " + ph + " 0 0 cm\n/Im0 Do\nQ\n";
+            var innehallBytes = enc.encode(innehall);
+
+            offsets[pageId] = langd;
+            laggText(pageId + " 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + pw + " " + ph +
+                "] /Resources << /XObject << /Im0 " + imgId + " 0 R >> >> /Contents " + cntId + " 0 R >>\nendobj\n");
+
+            offsets[imgId] = langd;
+            laggText(imgId + " 0 obj\n<< /Type /XObject /Subtype /Image /Width " + w + " /Height " + h +
+                " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + s.bytes.length +
+                " >>\nstream\n");
+            laggBytes(s.bytes);
+            laggText("\nendstream\nendobj\n");
+
+            offsets[cntId] = langd;
+            laggText(cntId + " 0 obj\n<< /Length " + innehallBytes.length + " >>\nstream\n");
+            laggBytes(innehallBytes);
+            laggText("endstream\nendobj\n");
+        }
+
+        var xrefStart = langd;
+        laggText("xref\n0 " + (totalObj + 1) + "\n0000000000 65535 f \n");
+        for (var k = 1; k <= totalObj; k++) {
+            laggText(String(offsets[k]).padStart(10, "0") + " 00000 n \n");
+        }
+        laggText("trailer\n<< /Size " + (totalObj + 1) + " /Root 1 0 R >>\nstartxref\n" + xrefStart + "\n%%EOF\n");
+
+        var ut = new Uint8Array(langd);
+        var pos = 0;
+        for (var c = 0; c < delar.length; c++) { ut.set(delar[c], pos); pos += delar[c].length; }
+        return ut;
+    }
+
+    function fogaInFil(inp, fil) {
+        var dt = new DataTransfer();
+        var arSkapa = inp.id === "skapa-filer" && !!document.getElementById("slapp");
+        // Skapa-listan behåller egna valda filer i sin change-lyssnare; övriga multiple-fält bevarar befintliga här.
+        if (inp.multiple && !arSkapa && inp.files) {
+            Array.prototype.forEach.call(inp.files, function (f) { dt.items.add(f); });
+        }
+        dt.items.add(fil);
+        inp.files = dt.files;
+        inp.dispatchEvent(new Event("input", { bubbles: true }));
+        inp.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    var kameraDlg = null, scenEl = null, video = null, felEl = null, statusEl = null, blixtEl = null,
+        sidorBox = null, sidorLista = null, fotaBtn = null, bytBtn = null, anvandBtn = null;
+    var aktivStrom = null, malInput = null, lage = "environment", startId = 0, sidor = [], arbetar = false;
+
+    function stoppaStrom() {
+        startId++;
+        if (aktivStrom) {
+            aktivStrom.getTracks().forEach(function (t) { try { t.stop(); } catch (_) {} });
+            aktivStrom = null;
+        }
+        if (video) video.srcObject = null;
+    }
+
+    function rensaMinne() {
+        sidor.length = 0;
+        if (sidorLista) sidorLista.replaceChildren();
+        if (sidorBox) sidorBox.hidden = true;
+    }
+
+    function visaKameraFel(text) {
+        if (!felEl) return;
+        felEl.textContent = text || "";
+        felEl.hidden = !text;
+        if (scenEl) scenEl.hidden = !!text && !aktivStrom;
+    }
+
+    function uppdateraKnappar() {
+        var n = sidor.length;
+        var flersidig = malInput ? accepterarPdf(malInput) : true;
+        if (fotaBtn) {
+            fotaBtn.disabled = arbetar || !aktivStrom || (flersidig && n >= MAX_SIDOR);
+            if (!flersidig) fotaBtn.textContent = n ? "Fota igen" : "Fota bild";
+            else fotaBtn.textContent = n ? "Fota en sida till (" + n + "/" + MAX_SIDOR + ")" : "Fota sida";
+        }
+        if (anvandBtn) {
+            anvandBtn.disabled = arbetar || n === 0;
+            if (n === 0) anvandBtn.textContent = "Använd";
+            else if (n === 1) anvandBtn.textContent = "Använd bilden";
+            else anvandBtn.textContent = "Använd som PDF (" + n + " sidor)";
+        }
+        if (sidorBox) sidorBox.hidden = n === 0;
+    }
+
+    function ritaMiniatyr(kalla, w, h) {
+        var skala = Math.min(1, 240 / Math.max(w, h, 1));
+        var mc = document.createElement("canvas");
+        mc.width = Math.max(1, Math.round(w * skala));
+        mc.height = Math.max(1, Math.round(h * skala));
+        mc.getContext("2d").drawImage(kalla, 0, 0, mc.width, mc.height);
+        return mc.toDataURL("image/jpeg", 0.72);
+    }
+
+    function canvasTillSida(c) {
+        return new Promise(function (resolve, reject) {
+            c.toBlob(function (blob) {
+                if (!blob) { reject(new Error("Kunde inte skapa bilden.")); return; }
+                blob.arrayBuffer().then(function (buf) {
+                    resolve({ bytes: new Uint8Array(buf), w: c.width, h: c.height, mini: ritaMiniatyr(c, c.width, c.height) });
+                }, reject);
+            }, "image/jpeg", JPEG_KVALITET);
         });
-    });
+    }
+
+    function roteraSida(idx) {
+        var s = sidor[idx];
+        if (!s || arbetar) return;
+        arbetar = true; uppdateraKnappar();
+        var blob = new Blob([s.bytes], { type: "image/jpeg" });
+        var ladda = typeof createImageBitmap === "function"
+            ? createImageBitmap(blob).then(function (bmp) { return { img: bmp, stang: function () { bmp.close(); } }; })
+            : new Promise(function (res, rej) {
+                var r = new FileReader();
+                r.onload = function () {
+                    var im = new Image();
+                    im.onload = function () { res({ img: im, stang: function () {} }); };
+                    im.onerror = rej;
+                    im.src = r.result;
+                };
+                r.onerror = rej;
+                r.readAsDataURL(blob);
+            });
+        ladda.then(function (k) {
+            try {
+                var c = document.createElement("canvas");
+                c.width = s.h; c.height = s.w;
+                var ctx = c.getContext("2d");
+                ctx.translate(c.width / 2, c.height / 2);
+                ctx.rotate(Math.PI / 2);
+                ctx.drawImage(k.img, -s.w / 2, -s.h / 2, s.w, s.h);
+                k.stang();
+                return canvasTillSida(c);
+            } catch (err) {
+                k.stang();
+                throw err;
+            }
+        }).then(function (ny) {
+            sidor[idx] = ny;
+            arbetar = false;
+            ritaSidor();
+            if (statusEl) statusEl.textContent = "Sida " + (idx + 1) + " roterad.";
+        }).catch(function () {
+            arbetar = false;
+            uppdateraKnappar();
+            visaKameraFel("Kunde inte rotera sidan.");
+        });
+    }
+
+    function ritaSidor() {
+        if (!sidorLista) return;
+        sidorLista.replaceChildren();
+        sidor.forEach(function (s, i) {
+            var li = document.createElement("li");
+            li.className = "kamera-sida";
+            var img = document.createElement("img");
+            img.className = "kamera-mini";
+            img.src = s.mini;
+            img.alt = "Skannad sida " + (i + 1);
+            var rad = document.createElement("div");
+            rad.className = "kamera-sida-rad";
+            var nr = document.createElement("span");
+            nr.textContent = "Sida " + (i + 1);
+            var rot = document.createElement("button");
+            rot.type = "button"; rot.className = "sekundar kamera-sida-knapp";
+            rot.textContent = "Rotera";
+            rot.setAttribute("aria-label", "Rotera sida " + (i + 1) + " 90 grader");
+            rot.addEventListener("click", function () { roteraSida(i); });
+            var bort = document.createElement("button");
+            bort.type = "button"; bort.className = "sekundar kamera-sida-knapp";
+            bort.textContent = "Ta bort";
+            bort.setAttribute("aria-label", "Ta bort sida " + (i + 1));
+            bort.addEventListener("click", function () {
+                sidor.splice(i, 1);
+                ritaSidor();
+                if (statusEl) statusEl.textContent = sidor.length ? "Sidan borttagen. " + sidor.length + " kvar." : "Alla sidor borttagna.";
+            });
+            rad.append(nr, rot, bort);
+            li.append(img, rad);
+            sidorLista.append(li);
+        });
+        uppdateraKnappar();
+    }
+
+    function fotaSida() {
+        if (!video || !aktivStrom || arbetar) return;
+        var vw = video.videoWidth, vh = video.videoHeight;
+        if (!vw || !vh) { visaKameraFel("Kameran är inte redo ännu. Vänta ett ögonblick och försök igen."); return; }
+        var flersidig = malInput ? accepterarPdf(malInput) : true;
+        if (flersidig && sidor.length >= MAX_SIDOR) return;
+
+        arbetar = true; visaKameraFel(""); uppdateraKnappar();
+        if (blixtEl) {
+            blixtEl.classList.add("aktiv");
+            setTimeout(function () { blixtEl.classList.remove("aktiv"); }, 140);
+        }
+        var skala = Math.min(1, MAX_DIMENSION / Math.max(vw, vh));
+        var c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(vw * skala));
+        c.height = Math.max(1, Math.round(vh * skala));
+        c.getContext("2d").drawImage(video, 0, 0, c.width, c.height);
+
+        canvasTillSida(c).then(function (sida) {
+            if (!flersidig) sidor = [sida];
+            else sidor.push(sida);
+            arbetar = false;
+            ritaSidor();
+            if (statusEl) statusEl.textContent = flersidig
+                ? "Sida " + sidor.length + " fotad. Du kan fota fler sidor eller klicka på Använd."
+                : "Bilden är fotad. Klicka på Använd bilden för att bifoga den.";
+        }).catch(function () {
+            arbetar = false;
+            uppdateraKnappar();
+            visaKameraFel("Kunde inte spara bilden i webbläsaren. Försök igen.");
+        });
+    }
+
+    function startaKamera(onskatLage) {
+        stoppaStrom();
+        visaKameraFel("");
+        if (scenEl) scenEl.hidden = false;
+        uppdateraKnappar();
+        var harKameraApi = !!(navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === "function");
+        if (bytBtn) bytBtn.hidden = !harKameraApi;
+        if (!harKameraApi) {
+            visaKameraFel("Kameran kräver en säker anslutning (HTTPS) och en webbläsare med kamerastöd. Använd Välj fil i stället.");
+            return;
+        }
+        var mittId = ++startId;
+        if (statusEl) statusEl.textContent = "Startar kameran…";
+        var krav = { video: { facingMode: { ideal: onskatLage }, width: { ideal: 2048 }, height: { ideal: 1536 } }, audio: false };
+        navigator.mediaDevices.getUserMedia(krav).catch(function (err) {
+            if (err && (err.name === "OverconstrainedError" || err.name === "ConstraintNotSatisfiedError")) {
+                return navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+            }
+            throw err;
+        }).then(function (strom) {
+            if (mittId !== startId || !kameraDlg || !kameraDlg.open) {
+                strom.getTracks().forEach(function (t) { try { t.stop(); } catch (_) {} });
+                return;
+            }
+            aktivStrom = strom;
+            video.srcObject = strom;
+            if (typeof video.play === "function") video.play().catch(function () {});
+            if (statusEl) statusEl.textContent = "Rikta kameran mot handlingen och klicka på Fota sida.";
+            uppdateraKnappar();
+        }).catch(function (err) {
+            if (mittId !== startId) return;
+            var n = (err && err.name) || "";
+            if (n === "NotAllowedError" || n === "PermissionDeniedError" || n === "SecurityError") {
+                visaKameraFel("Webbläsaren fick inte tillgång till kameran. Tillåt kamera i webbläsarens inställningar och försök igen.");
+            } else if (n === "NotFoundError" || n === "DevicesNotFoundError") {
+                visaKameraFel("Hittade ingen kamera på den här enheten. Använd Välj fil i stället.");
+            } else if (n === "NotReadableError" || n === "TrackStartError") {
+                visaKameraFel("Kameran används redan av en annan app eller flik. Stäng den och försök igen.");
+            } else {
+                visaKameraFel("Kunde inte starta kameran. Kontrollera att sidan körs över HTTPS eller använd Välj fil.");
+            }
+            if (statusEl) statusEl.textContent = "";
+            uppdateraKnappar();
+        });
+    }
+
+    function anvandSkanning() {
+        if (!malInput || !sidor.length || arbetar) return;
+        try {
+            var fil;
+            if (sidor.length === 1 || !accepterarPdf(malInput)) {
+                fil = new File([sidor[0].bytes], filnamn("jpg"), { type: "image/jpeg", lastModified: Date.now() });
+            } else {
+                var pdfBytes = byggPdfAvJpeg(sidor);
+                fil = new File([pdfBytes], filnamn("pdf"), { type: "application/pdf", lastModified: Date.now() });
+            }
+            var mal = malInput;
+            kameraDlg.close();
+            fogaInFil(mal, fil);
+        } catch (_) {
+            visaKameraFel("Kunde inte sätta ihop den skannade filen. Försök igen.");
+        }
+    }
+
+    function skapaDialog() {
+        if (kameraDlg) return kameraDlg;
+        kameraDlg = document.createElement("dialog");
+        kameraDlg.id = "kamera-skanna";
+        kameraDlg.className = "kamera-dialog";
+        kameraDlg.setAttribute("closedby", "any");
+        kameraDlg.setAttribute("aria-labelledby", "kamera-rubrik");
+
+        // Stäng och Avbryt skickar <form method="dialog"> så webbläsaren stänger dialogen själv (W1).
+        var form = document.createElement("form");
+        form.method = "dialog";
+
+        var huvud = document.createElement("div");
+        huvud.className = "kamera-huvud";
+        var h3 = document.createElement("h3");
+        h3.id = "kamera-rubrik";
+        h3.innerHTML = KAMERA_IKON + "<span>Skanna handling med kameran</span>";
+        var stang = document.createElement("button");
+        stang.className = "mv-stang";
+        stang.setAttribute("aria-label", "Stäng"); stang.textContent = "\u00d7";
+        huvud.append(h3, stang);
+
+        var integritet = document.createElement("p");
+        integritet.className = "kamera-integritet";
+        integritet.textContent = "Bilden sparas inte på telefonen eller i molnet \u2014 den skickas bara direkt till diariet.";
+
+        var kropp = document.createElement("div");
+        kropp.className = "kamera-kropp";
+
+        felEl = document.createElement("p");
+        felEl.className = "fel kamera-fel";
+        felEl.setAttribute("role", "alert");
+        felEl.hidden = true;
+
+        scenEl = document.createElement("div");
+        scenEl.className = "kamera-scen";
+        video = document.createElement("video");
+        video.className = "kamera-video";
+        video.autoplay = true;
+        video.muted = true;
+        video.playsInline = true;
+        video.setAttribute("playsinline", "");
+        video.setAttribute("muted", "");
+        var ram = document.createElement("div");
+        ram.className = "kamera-ram";
+        ram.setAttribute("aria-hidden", "true");
+        blixtEl = document.createElement("div");
+        blixtEl.className = "kamera-blixt";
+        blixtEl.setAttribute("aria-hidden", "true");
+        scenEl.append(video, ram, blixtEl);
+
+        var kontroller = document.createElement("div");
+        kontroller.className = "kamera-kontroller";
+        fotaBtn = document.createElement("button");
+        fotaBtn.type = "button"; fotaBtn.className = "kamera-fota";
+        fotaBtn.textContent = "Fota sida";
+        fotaBtn.addEventListener("click", fotaSida);
+        bytBtn = document.createElement("button");
+        bytBtn.type = "button"; bytBtn.className = "sekundar kamera-byt";
+        bytBtn.textContent = "Byt kamera";
+        bytBtn.addEventListener("click", function () {
+            lage = lage === "environment" ? "user" : "environment";
+            startaKamera(lage);
+        });
+        kontroller.append(fotaBtn, bytBtn);
+
+        statusEl = document.createElement("p");
+        statusEl.className = "kamera-status";
+        statusEl.setAttribute("role", "status");
+        statusEl.setAttribute("aria-live", "polite");
+
+        sidorBox = document.createElement("div");
+        sidorBox.className = "kamera-sidor-box";
+        sidorBox.hidden = true;
+        sidorLista = document.createElement("ul");
+        sidorLista.className = "kamera-sidor";
+        sidorBox.append(sidorLista);
+
+        kropp.append(felEl, scenEl, kontroller, statusEl, sidorBox);
+
+        var fot = document.createElement("div");
+        fot.className = "kamera-fot";
+        var avbryt = document.createElement("button");
+        avbryt.className = "sekundar";
+        avbryt.textContent = "Avbryt";
+        anvandBtn = document.createElement("button");
+        anvandBtn.type = "button"; anvandBtn.className = "kamera-anvand";
+        anvandBtn.textContent = "Använd";
+        anvandBtn.disabled = true;
+        anvandBtn.addEventListener("click", anvandSkanning);
+        fot.append(avbryt, anvandBtn);
+
+        form.append(huvud, integritet, kropp, fot);
+        kameraDlg.append(form);
+        kameraDlg.addEventListener("close", function () {
+            stoppaStrom();
+            rensaMinne();
+            arbetar = false;
+            malInput = null;
+        });
+        if (typeof HTMLDialogElement !== "undefined" && !("closedBy" in HTMLDialogElement.prototype)) {
+            var utanfor = function (e) {
+                var r = kameraDlg.getBoundingClientRect();
+                return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+            };
+            var ute = false;
+            kameraDlg.addEventListener("pointerdown", function (e) { ute = utanfor(e); });
+            kameraDlg.addEventListener("pointerup", function (e) { if (ute && utanfor(e)) kameraDlg.close(); ute = false; });
+        }
+        document.body.appendChild(kameraDlg);
+        return kameraDlg;
+    }
+
+    function oppnaKamera(inp) {
+        skapaDialog();
+        malInput = inp;
+        lage = "environment";
+        rensaMinne();
+        visaKameraFel("");
+        uppdateraKnappar();
+        if (!kameraDlg.open) kameraDlg.showModal();
+        startaKamera(lage);
+    }
+
+    function initFilval(root) {
+        if (!root || typeof root.querySelectorAll !== "function") return;
+        root.querySelectorAll("input[type=file]").forEach(function (inp) {
+            if (inp.dataset && inp.dataset.filvalKlar === "1") return;
+            if (inp.dataset) inp.dataset.filvalKlar = "1";
+            var knapp = document.createElement("label");
+            knapp.htmlFor = inp.id; knapp.className = "knapp sekundar filval-knapp";
+            knapp.textContent = inp.multiple ? "Välj filer" : "Välj fil";
+            var namn = document.createElement("span");
+            namn.className = "filval-namn"; namn.textContent = "Ingen fil vald";
+            var box = document.createElement("div");
+            box.className = "filval";
+            inp.classList.add("filval-input");
+            inp.after(box);
+            box.append(inp, knapp);
+            if (kanSkanna(inp)) {
+                var kam = document.createElement("button");
+                kam.type = "button";
+                kam.className = "knapp sekundar filval-kamera";
+                kam.dataset.kameraSkanna = "1";
+                kam.innerHTML = KAMERA_IKON + "<span>Skanna med kamera</span>";
+                kam.addEventListener("click", function (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    oppnaKamera(inp);
+                });
+                box.append(kam);
+            }
+            box.append(namn);
+            inp.addEventListener("change", function () {
+                var n = Array.prototype.map.call(inp.files || [], function (f) { return f.name; });
+                namn.textContent = n.length ? n.join(", ") : "Ingen fil vald";
+            });
+        });
+    }
+
+    initFilval(document);
+    if (document.body && typeof document.body.addEventListener === "function") {
+        document.body.addEventListener("htmx:afterSwap", function (e) {
+            initFilval((e.detail && e.detail.elt) || e.target || document);
+        });
+    }
+    if (typeof window.addEventListener === "function") {
+        window.addEventListener("pagehide", stoppaStrom);
+    }
+
+    window.diariumKamera = {
+        kanSkanna: kanSkanna,
+        accepterarPdf: accepterarPdf,
+        filnamn: filnamn,
+        byggPdfAvJpeg: byggPdfAvJpeg,
+        fogaInFil: fogaInFil,
+        initFilval: initFilval,
+        oppnaKamera: oppnaKamera,
+        stoppaStrom: stoppaStrom,
+    };
 })();
+// KAMERA_SKANNA_SLUT
 
 // Alla htmx-anrop skickar CSRF-koden från cookien.
 document.body.addEventListener('htmx:configRequest', e => {
@@ -1614,6 +2130,8 @@ document.body.addEventListener('htmx:afterRequest', e => {
         var dt = new DataTransfer();
         valda.forEach(function (f) { dt.items.add(f); });
         inp.files = dt.files;
+        var fn = inp.parentElement && inp.parentElement.querySelector(".filval-namn");
+        if (fn) fn.textContent = valda.length ? valda.map(function (f) { return f.name; }).join(", ") : "Ingen fil vald";
     }
     function lagg(filer) {
         var finns = {};
