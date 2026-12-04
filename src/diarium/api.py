@@ -1769,19 +1769,15 @@ async def handling_sekretess_kontroll(request: Request, id: int):
     nya_falt = form.getlist("sekretess_falt")
     conn = get_db()
     try:
-        # Hämta handlingstext och sekretesskatalog
-        from .agent import granska_sekretessandring
-        h = conn.execute("SELECT beskrivning, avsandare, mottagare FROM handling WHERE id = ?", (id,)).fetchone()
-        if h is None:
+        # Hämta handlingstext (inkl. dokumentets extraherade text) och fullständig sekretesskatalog (PT2)
+        from .agent import granska_sekretessandring, sekretess_kontroll_underlag
+        handling_text, katalog_text = sekretess_kontroll_underlag(conn, id)
+        if handling_text is None:
             raise HTTPException(404, "Handlingen finns inte.")
-        handling_text = "Beskrivning: " + str(h["beskrivning"]) + "\nAvsändare: " + str(h["avsandare"] or "–") + "\nMottagare: " + str(h["mottagare"] or "–")
         fore_row = conn.execute("SELECT sekretess_lagrum, sekretess_falt FROM handling WHERE id = ?", (id,)).fetchone()
         fore = {"sekretess_lagrum": json.loads(fore_row["sekretess_lagrum"] or "[]"),
                 "sekretess_falt": json.loads(fore_row["sekretess_falt"] or "[]")}
         efter = {"sekretess_lagrum": sorted(nya_lagrum), "sekretess_falt": sorted(nya_falt)}
-        # Hämta sekretesskatalogen
-        from .katalog import LAGRUM
-        katalog_text = "\n".join("- " + k + ": " + v["skyddar"] for k, v in LAGRUM.items())
         svar = await granska_sekretessandring(handling_text, fore, efter, skal, katalog_text)
         from .service import sekretess_kontroll_skapa
         rad = sekretess_kontroll_skapa(conn, id, str(user["id"]), nya_lagrum, nya_falt, skal, svar)

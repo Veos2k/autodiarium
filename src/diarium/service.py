@@ -1062,8 +1062,8 @@ def sekretess_forslag_spara(conn, handling_id, lagrum, falt, motivering, aktor, 
             if SAKERHET_ORDNING.get(gammal_niva, 0) > SAKERHET_ORDNING[ny_niva]:
                 ny_niva = gammal_niva
             skal_text = klipp_vid_mening(f"Sekretessprövningen föreslår en markering ({', '.join(lagrum)}): " + (motivering or ""), 600)
-            # Ta bort tidigare sekretessprövning-förslag så att det bara står ett (användaren 2026-10-12).
-            skal_utan_sekr = [s for s in gamla_skal if not s.startswith("Sekretessprövningen föreslår")]
+            # Ta bort tidigare sekretessprövning-förslag och gammal tveksam-varning (PT2) så att bara nuvarande gäller.
+            skal_utan_sekr = [s for s in gamla_skal if not s.startswith("Sekretessprövningen föreslår") and s != TVEKSAM_MARKERING]
             conn.execute("UPDATE handling SET ai_sakerhet = ?, ai_sakerhet_skal = ? WHERE id = ?",
                          (ny_niva, json.dumps(skal_utan_sekr + [skal_text], ensure_ascii=False), handling_id))
             logg(conn, aktor[0], "UPDATE", "handling", handling_id,

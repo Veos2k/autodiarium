@@ -1357,16 +1357,13 @@ def andra_handling(conn, user, sida, args):
         # AI-stödet kontrollerar ändringen innan frågan visas. Chatten körs i en händelseloop: kontrollen i en egen tråd.
         import asyncio
         from concurrent.futures import ThreadPoolExecutor
-        from .agent import granska_sekretessandring
-        from .katalog import LAGRUM
-        h = conn.execute("SELECT beskrivning, avsandare, mottagare, sekretess_lagrum, sekretess_falt FROM handling WHERE id = ?",
-                         (hid,)).fetchone()
-        handling_text = f"Beskrivning: {h['beskrivning']}\nAvsändare: {h['avsandare'] or '–'}\nMottagare: {h['mottagare'] or '–'}"
+        from .agent import granska_sekretessandring, sekretess_kontroll_underlag
+        handling_text, katalog_text = sekretess_kontroll_underlag(conn, hid)
+        h = conn.execute("SELECT sekretess_lagrum, sekretess_falt FROM handling WHERE id = ?", (hid,)).fetchone()
         fore_data = {"sekretess_lagrum": json.loads(h["sekretess_lagrum"] or "[]"), "sekretess_falt": json.loads(h["sekretess_falt"] or "[]")}
         efter_data = {k: (andrat[k][1] if k in andrat else fore_data[k]) for k in fore_data}
-        katalog_text = "\n".join(f"- {k}: {v['skyddar']}" for k, v in LAGRUM.items())
         with ThreadPoolExecutor(1) as ex:
-            svar = ex.submit(asyncio.run, granska_sekretessandring(handling_text, fore_data, efter_data, skal, katalog_text)).result()
+            svar = ex.submit(asyncio.run, granska_sekretessandring(handling_text or "", fore_data, efter_data, skal, katalog_text)).result()
         rad = service.sekretess_kontroll_skapa(conn, hid, str(user["id"]), efter_data["sekretess_lagrum"],
                                                efter_data["sekretess_falt"], skal, svar)
         sekretess_kontroll_id = rad["id"]

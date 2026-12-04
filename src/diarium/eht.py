@@ -891,6 +891,8 @@ ANMAL_ALLVAR_KRANKNING = (
     ),
 )
 _ANMAL_SENASTE = {}  # ip -> tidpunkter (i minnet; en omstart nollställer)
+_GRANSKA_SENASTE = {}  # epost -> tidpunkter (PT3, högst 30/timme per verifierad e-postadress)
+_GRANSKA_LAS = __import__("threading").Lock()
 ANMAL_SIDA = [None]  # formuläret, för sidan Lämna in (E1); sätts när rutterna registreras
 _KOMPL_SENASTE = {}  # ip -> tidpunkter för /komplettera (i minnet), högst 20 per timme
 ANMAL_MAX_FILER = 10  # filer i elevvägen (E2)
@@ -1054,8 +1056,10 @@ def anmal_filer(conn, store, aid, filer, v, nu=None):
     return ut
 
 
-def anmal_markdown(v, nu):
-    """Handlingen är bara det som lämnades in: anmälarens egna ord, ordagrant. AI-stödets sortering står i ärendet, inte här."""
+def anmal_markdown(v, nu, valda=()):
+    """Handlingen är det som lämnades in: anmälarens metadata, berörda personer valda i formuläret (PT1,
+    beslut av användaren 2026-12-04: 27 § FL, 3 § arkivlagen, 6 kap. 10 § SL) och anmälarens egna ord, ordagrant.
+    AI-stödets sortering står i ärendet, inte här."""
     rad = lambda e, x: f"**{e}:** {x}  \n" if x else ""  # noqa: E731
     # För olycka och ANNAT används en neutral rubrik så att AI:ns sekretessbedömning inte leds fel av "elevhälsan".
     if v.get("sort_forval") == "OLYCKA":
@@ -1066,8 +1070,19 @@ def anmal_markdown(v, nu):
         titel = "Anmälan från personal"
     else:
         titel = "Anmälan till elevhälsan"
+    person_rader = []
+    for p in (valda or ()):
+        namn = " ".join(str(p.get("namn") or "").split())
+        if not namn:
+            continue
+        roll_etikett = "elev" if p.get("typ") == "ELEV" else ("personal" if p.get("typ") == "PERSONAL" else "")
+        extra = p.get("klass") if p.get("typ") == "ELEV" else p.get("titel")
+        detaljer = ", ".join(x for x in (roll_etikett, extra) if x)
+        person_rader.append(f"- {namn}" + (f" ({detaljer})" if detaljer else ""))
+    person_del = ("\n## Berörda personer (angivna i anmälan)\n\n" + "\n".join(person_rader) + "\n") if person_rader else ""
     return (f"# {titel}\n\nSkickades in via Personalportalen {nu.strftime('%Y-%m-%d %H.%M')}.\n\n"
             + rad("Anmäld av", (v.get("namn") or "Utan namn") + f" ({v['roll'].lower()})") + rad("E-post", v.get("epost"))
+            + person_del
             + f"\n## Anmälarens egna ord\n\n{anmal_text(v)}\n")
 
 
@@ -1113,16 +1128,23 @@ def anmal_skapa(conn, store, v, nu=None, valda=()):
     delar = dict((int(x[0]), x[1] if x[1] in DEL_ROLLER else None) if isinstance(x, (tuple, list)) else (int(x), None)
                  for x in valda if str(x[0] if isinstance(x, (tuple, list)) else x).isdecimal())
     valda = list(delar)[:20]
+    valda_rader = []
     if valda:
-        personer = [p for p in personer if p["id"] not in delar] + [{**dict(r), "del": delar[r["id"]]} for r in conn.execute(
-            f"SELECT id, namn, typ FROM person WHERE aktiv = 1 AND typ IN ('ELEV', 'PERSONAL') AND id IN ({','.join('?' * len(valda))})",
-            valda)]
+        ordning = {pid: i for i, pid in enumerate(valda)}
+        valda_rader = sorted(
+            [dict(r) for r in conn.execute(
+                f"SELECT id, namn, typ, klass, titel FROM person WHERE aktiv = 1 AND typ IN ('ELEV', 'PERSONAL') "
+                f"AND id IN ({','.join('?' * len(valda))})",
+                valda)],
+            key=lambda r: ordning.get(r["id"], 999),
+        )
+        personer = [p for p in personer if p["id"] not in delar] + [{**r, "del": delar[r["id"]]} for r in valda_rader]
     # Flera elever: de står med i samma ärende tills delen är känd (MED). AI-stödet sätter delen när det sorterar
     # anmälan, och varje elev som blev utsatt får då ett eget ärende (anmal_delar, användaren 2026-11-02).
     if sum(1 for p in personer if p["typ"] == "ELEV" and not p.get("del")) > 1:
         personer = [{**p, "del": MED} if p["typ"] == "ELEV" and not p.get("del") else p for p in personer]
     klasser = _klasser(conn, personer)
-    hid = ingest(conn, store, pdf_fran_markdown(anmal_markdown(v, nu)), f"anmalan_{nu.strftime('%Y-%m-%d')}.pdf",
+    hid = ingest(conn, store, pdf_fran_markdown(anmal_markdown(v, nu, valda=valda_rader)), f"anmalan_{nu.strftime('%Y-%m-%d')}.pdf",
                  "application/pdf", aktor=("SYSTEM", None), kanal="PERSONALPORTAL")
     with conn:
         # Inga elevnamn i diariets rader: de står i själva anmälan (PDF:en).
@@ -2215,6 +2237,46 @@ def register(app):
             conn.close()
         return Response(render_template("_eht_elevval.html", {"traffar": traffar, "q": q, "klass": klass, "anmal": True}),
                         media_type="text/html", headers=_UTAN_SPAR)
+
+    @app.post("/lamna-in/anmal/granska")
+    async def anmal_granska(request: Request):
+        """AI-granskning och förslag till saklig formulering i Personalingångens anmälningsformulär (PT3,
+        beslut av användaren 2026-12-04). Kräver Porten-session eller giltig utkast-token. Sparar ingenting."""
+        from . import eht_utkast, formulera, porten
+        import time as _t
+        form = await request.form()
+        conn = get_db()
+        try:
+            if not anmal_pa(conn):
+                raise HTTPException(404, "Anmälan på webben är inte påslagen.")
+            s = porten.hitta(conn, request)
+            epost = s["epost"] if s else None
+            if not epost:
+                tok = str(form.get("token") or "").strip()
+                u = eht_utkast.hitta(conn, tok) if tok else None
+                epost = u["epost"] if u else None
+            if not epost:
+                raise HTTPException(403, "Sidan är stängd. Öppna Personalingång med din e-postadress först.")
+            vem, nu_t = epost.strip().lower(), _t.time()
+            with _GRANSKA_LAS:
+                for k in [k for k, v_ in _GRANSKA_SENASTE.items() if not v_ or nu_t - v_[-1] >= 3600]:
+                    _GRANSKA_SENASTE.pop(k, None)
+                sen = [x for x in _GRANSKA_SENASTE.get(vem, []) if nu_t - x < 3600]
+                if len(sen) >= 30:
+                    raise HTTPException(429, "Du har kört många granskningar på kort tid. Försök igen senare.")
+                _GRANSKA_SENASTE[vem] = sen + [nu_t]
+        finally:
+            conn.close()
+        vad = str(form.get("vad") or "").strip()
+        if len(vad) < 10:
+            raise HTTPException(400, "Skriv minst 10 tecken om vad som har hänt innan du kontrollerar texten.",
+                                headers={"X-Fel-Falt": "vad"})
+        if len(vad) > 8000:
+            raise HTTPException(400, "Texten är för lång (högst 8000 tecken).", headers={"X-Fel-Falt": "vad"})
+        samtal = str(form.get("samtal") or "").strip()[:4000]
+        sort = str(form.get("sort") or "KRANKNING").strip().upper()
+        res = await formulera.anmalan_granska(vad, sort=sort, samtal=samtal)
+        return JSONResponse(res, headers=_UTAN_SPAR)
 
     @app.get("/plan-mot-krankande-behandling")
     async def plan_krankande(request: Request):

@@ -559,6 +559,56 @@ def lagrum_for_kategorier(kategorier):
     return list(dict.fromkeys(KANSLIGA_KATEGORIER[x] for x in k))
 
 
+SEKRETESS_ANDRING_SYSTEM = (
+    "Du kontrollerar en registrators ändring av sekretessmarkering på en enskild handling i ett svenskt skoldiarium.\n"
+    "Grundregler i offentlighets- och sekretesslagen (OSL):\n"
+    "1. Läs alltid 'Dokumentets text' nedan — bedöm ALDRIG bara på beskrivningen eller ärendetypen.\n"
+    "2. Sekretess för elev- eller personuppgifter (OSL 23:1, 23:2, 23:2 st.2, 23:3, 25:1, 21:1) gäller BARA uppgifter om en "
+    "enskild person som går att identifiera i själva handlingen (namn, personnummer, klass ihop med utpekande detaljer osv.), "
+    "aldrig ett ämne i sig. Om dokumentets text bara nämner t.ex. 'två elever' eller 'andra elever' utan namn, klass eller "
+    "andra uppgifter som gör att en viss elev kan identifieras, är handlingen offentlig och det är RÄTT att ta bort markeringen "
+    "(instammer = true). Hitta aldrig på att omständigheter pekar ut någon om det inte faktiskt står i dokumentet.\n"
+    "3. Skilj på skaderekvisit: rakt skaderekvisit (bl.a. OSL 23:2 st.2) innebär att offentlighet är huvudregeln och sekretess "
+    "bara gäller om det kan antas att en identifierbar enskild eller närstående lider men. Omvänt skaderekvisit (bl.a. "
+    "OSL 23:2 st.1, 25:1) innebär att sekretess är huvudregeln, men fortfarande bara för en identifierbar enskild.\n"
+    "4. Skriv 2–3 korta, fullständiga meningar på klar svenska. Du beslutar inget."
+) + "\n\n" + DATA_REGEL
+
+
+def sekretess_kontroll_underlag(conn, handling_id):
+    """Bygg underlag och fullständig sekretesskatalog för granska_sekretessandring (PT2, beslut 2026-12-04).
+    Inkluderar alltid dokumentets extraherade text samt skaderekvisit och galler_inte ur LAGRUM."""
+    from .katalog import LAGRUM
+    h = conn.execute(
+        "SELECT beskrivning, avsandare, mottagare, riktning, upprattad_av FROM handling WHERE id = ?",
+        (handling_id,),
+    ).fetchone()
+    if h is None:
+        return None, ""
+    filer = conn.execute(
+        "SELECT extraherad_text FROM fil WHERE handling_id = ? AND roll IN ('ORIGINAL', 'BILAGA', 'OCR', 'BESLUT') "
+        "AND COALESCE(extraherad_text, '') != '' ORDER BY id",
+        (handling_id,),
+    ).fetchall()
+    dok_text = "\n\n".join(r["extraherad_text"].strip() for r in filer if r["extraherad_text"].strip())
+    rader = [
+        f"Beskrivning: {h['beskrivning'] or '–'}",
+        f"Avsändare: {h['avsandare'] or '–'}",
+        f"Mottagare: {h['mottagare'] or '–'}",
+    ]
+    if h["riktning"] == "UPPRATTAD" and h["upprattad_av"]:
+        rader.append(f"Upprättad av: {h['upprattad_av']}")
+    if dok_text:
+        rader.append("\nDokumentets text:\n" + dok_text[:4500])
+    else:
+        rader.append("\nDokumentets text: (ingen läsbar text i filen)")
+    katalog_text = "\n".join(
+        f"- {k} ({v['skaderekvit']} skaderekvisit): {v['skyddar']}. {v.get('galler_inte', '')}"
+        for k, v in LAGRUM.items()
+    )
+    return "\n".join(rader), katalog_text
+
+
 async def granska_sekretessandring(handling_text, fore, efter, skal, sekretess_text, llm=None):
     """Kontrollera en människas ändring av en sekretessmarkering.
     Returnerar {"instammer": bool, "kommentar": str}.
@@ -568,7 +618,7 @@ async def granska_sekretessandring(handling_text, fore, efter, skal, sekretess_t
         "type": "object",
         "properties": {
             "instammer": {"type": ["boolean", "null"]},
-            "kommentar": {"type": "string", "maxLength": 500},
+            "kommentar": {"type": "string", "maxLength": 900},
         },
         "required": ["instammer", "kommentar"],
     }
@@ -577,18 +627,18 @@ async def granska_sekretessandring(handling_text, fore, efter, skal, sekretess_t
     efter_lagrum = efter.get("sekretess_lagrum", [])
     efter_falt = efter.get("sekretess_falt", [])
     delar = ["Sekretesskatalog:", sekretess_text, "",
-             "Handling:", handling_text[:2000], "",
+             "Handling:", handling_text[:5000], "",
              "Före: lagrum=" + str(fore_lagrum) + ", dolda fält=" + str(fore_falt),
              "Efter: lagrum=" + str(efter_lagrum) + ", dolda fält=" + str(efter_falt),
              "Personens skäl: " + skal, "",
-             "Kontrollera ändringen mot katalogen och 5 kap. 2 § OSL. "
-             "Instämmer du? Säg kort varför, eller förklara kort vad som verkar fel. Du beslutar inget."]
+             "Kontrollera ändringen mot dokumentets faktiska text, katalogen och 5 kap. 2 § OSL. "
+             "Instämmer du? Svara i högst 2–3 korta, fullständiga meningar. Du beslutar inget."]
     prompt = "\n".join(delar)
     try:
         if raw_llm is None:
-            svar = await asyncio.wait_for(ask_llm(prompt, KONTROLL_SYSTEM, schema, tank=False), timeout=20)
+            svar = await asyncio.wait_for(ask_llm(prompt, SEKRETESS_ANDRING_SYSTEM, schema, tank=False), timeout=20)
         else:
-            svar = await raw_llm(prompt, KONTROLL_SYSTEM, schema)
+            svar = await raw_llm(prompt, SEKRETESS_ANDRING_SYSTEM, schema)
         instammer = svar.get("instammer")
         if instammer is not None:
             instammer = bool(instammer)

@@ -231,3 +231,106 @@ async def forbehall_kontroll(conn, begaran_id, text, lagrum="", motivering=""):
         "forslag": forslag,
         "ai_svarade": ai_svarade,
     }
+
+
+_ANMAL_OLYCKA_ORD = re.compile(
+    r"\b(ramla\w*|föll|fall\w*|stuka\w*|slog sig|klätterställning\w*|olyck\w*|tillbud\w*|halka\w*|skrubbsår|blöd\w*)\b",
+    re.I,
+)
+_ANMAL_KRANKNING_ORD = re.compile(
+    r"\b(knuff\w*|slog|slå\w*|kalla\w*|hot\w*|kränk\w*|utfrys\w*|reta\w*|trakasser\w*|elak\w*|spark\w*|hån\w*|mobb\w*|öknamn)\b",
+    re.I,
+)
+_ANMAL_OROS_ORD = re.compile(
+    r"\b(far illa|misshandel\w*|våld hemma|alkohol\w*|droger|narkotika|självskad\w*|suicid\w*|självmord\w*|orosanmäl\w*|socialtjänst\w*)\b",
+    re.I,
+)
+_ANMAL_SORT_TEXT = {
+    "KRANKNING": "anmälan om kränkande behandling eller trakasserier (6 kap. 10 § skollagen)",
+    "ORO": "anmälan om oro för barn eller elev till elevhälsan",
+    "OLYCKA": "anmälan om olycksfall eller tillbud",
+}
+_ANMAL_SYSTEM = (
+    "Du hjälper skolpersonal på en svensk skola att kontrollera och formulera en anmälan innan den skickas in som "
+    "en allmän handling i skolans diarium. Svara bara med JSON: "
+    "{\"bedomning\": \"OK\" eller \"VARNING\", \"varningar\": [...], \"kommentar\": \"...\", \"forslag\": \"...\"}. "
+    "Var konkret och kort på enkel svenska. Behåll ALLA fakta, namn, klasser, datum och citat från personens text — "
+    "hitta aldrig på nya fakta eller namn. Rådet ersätter inte anmälarens egen bedömning."
+)
+
+
+async def anmalan_granska(text, sort="KRANKNING", samtal=""):
+    """Rådgivande granskning och förslag till saklig formulering i Personalingångens anmälningsformulär (PT3,
+    beslut av användaren 2026-12-04). Kör deterministiska kontroller först och därefter lokal språkmodell.
+    Sparar ingenting och läser ingen databasinformation."""
+    text = (text or "").strip()
+    samtal = (samtal or "").strip()
+    sort_kod = sort if sort in _ANMAL_SORT_TEXT else "KRANKNING"
+    varningar = []
+
+    if len(text) < 30:
+        varningar.append(
+            "Beskrivningen är mycket kort. Ange gärna mer konkret vad som hände, när och var det skedde samt vad vuxna gjorde."
+        )
+    if sort_kod == "KRANKNING" and _ANMAL_OLYCKA_ORD.search(text) and not _ANMAL_KRANKNING_ORD.search(text):
+        varningar.append(
+            "Texten låter som en olycka eller ett tillbud snarare än en kränkning. Kontrollera om vägen Olycksfall passar bättre."
+        )
+    if sort_kod in ("KRANKNING", "ORO") and _ANMAL_OROS_ORD.search(text):
+        varningar.append(
+            "Vid misstanke om att ett barn far illa har du en egen lagstadgad skyldighet att genast göra en orosanmälan till "
+            "socialtjänsten (19 kap. 1 § SoL / 29 kap. 13 § skollagen) — vänta inte på elevhälsan."
+        )
+
+    prompt = (
+        f"Granska detta utkast till en {_ANMAL_SORT_TEXT[sort_kod]} innan personalen skickar in den.\n\n"
+        f"Anmälarens text:\n{text[:4000]}\n"
+        + (f"\nSamtal med eleverna:\n{samtal[:2000]}\n" if samtal else "")
+        + "\nKontrollera särskilt:\n"
+        "1. Saklighet: finns värdeord, gissningar, skuldbeläggande eller diagnoser i stället för vad som faktiskt sågs, hördes och sades?\n"
+        "2. Fullständighet: framgår vad som konkret hände, när och var det hände, vad vuxna gjorde på plats, samt vem det gäller "
+        "(påminn gärna om att berörda elever ska namnges eller väljas i nästa steg \"Vilka gäller det?\" så att handlingen inte saknar elevuppgifter)?\n"
+        "3. Föreslå en saklig, tydlig och opersonlig omformulering på korrekt svenska i \"forslag\" där alla fakta, namn, datum och citat "
+        "behålls ordagrant i sak (utan att hitta på något). Är texten redan saklig och tydlig, sätt \"bedomning\": \"OK\" och lämna \"forslag\" tomt."
+    )
+    schema = {
+        "type": "object",
+        "properties": {
+            "bedomning": {"type": "string", "enum": ["OK", "VARNING"]},
+            "varningar": {"type": "array", "maxItems": 4, "items": {"type": "string", "maxLength": 240}},
+            "kommentar": {"type": "string", "maxLength": 600},
+            "forslag": {"type": "string", "maxLength": 4000},
+        },
+        "required": ["bedomning", "varningar", "kommentar", "forslag"],
+    }
+    ai_svarade = False
+    ai_ok = True
+    kommentar = ""
+    forslag = ""
+    try:
+        svar = await _llm(prompt, _ANMAL_SYSTEM, schema, vanta=35)
+        ai_svarade = True
+        ai_ok = svar.get("bedomning") == "OK"
+        kommentar = str(svar.get("kommentar") or "").strip()
+        forslag = str(svar.get("forslag") or "").strip()
+        if _lika(forslag, text):
+            forslag = ""
+        for v in svar.get("varningar") or []:
+            v_ren = str(v or "").strip()
+            if v_ren and v_ren not in varningar:
+                varningar.append(v_ren)
+    except Exception as e:
+        print("anmalan_granska misslyckades: " + str(e))
+        kommentar = (
+            "AI-stödet svarar inte just nu, men den automatiska grundkontrollen kördes. "
+            "Läs igenom din text själv så att den är saklig och tydlig innan du går vidare."
+        )
+
+    ok = (not varningar) and (ai_ok if ai_svarade else True)
+    return {
+        "ok": ok,
+        "varningar": varningar,
+        "kommentar": kommentar,
+        "forslag": forslag,
+        "ai_svarade": ai_svarade,
+    }

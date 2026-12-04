@@ -225,6 +225,7 @@ def att_gora(conn, user, now=None):
     from .service import ELEVARENDE_TYPER, BEGARAN_TYPER, arbetsdagar_fram
     # En enstaka kränkning som anmälaren hanterar själv (eht_vanlig, användaren 2026-11-01) väntar inte på någon.
     ph_mina = ",".join("?" * len(mina_ids))
+    har_eht = conn.execute("SELECT 1 FROM anvandare WHERE aktiv = 1 AND roll = 'EHT' LIMIT 1").fetchone() is not None
     for a in conn.execute("SELECT id, arende_nr, rubrik, typ, tilldelad_id, tidsmal_at, oppnad_at FROM arende "
                           "WHERE status = 'OPPEN' AND typ NOT IN (%s) AND NOT (tilldelad_id IS NULL AND "
                           "COALESCE(json_extract(anmalan_data, '$.spar'), '') = 'ANMALAREN') ORDER BY tidsmal_at"
@@ -234,6 +235,9 @@ def att_gora(conn, user, now=None):
                 continue
         elif not (beslutar and a["typ"] in ELEVARENDE_TYPER):
             continue
+        elif roll == "BESLUTSFATTARE" and har_eht and conn.execute(
+                "SELECT 1 FROM huvudman_anmalan WHERE arende_id = ? LIMIT 1", (a["id"],)).fetchone():
+            continue  # BK6 (beslut av användaren 2026-12-04): rektorn har anmält till huvudmannen; EHT tar över.
         # Behörighetsgräns för ersättare: en ställföreträdare får inte ärenden utanför sin egen roll.
         if a["tilldelad_id"] is not None and a["tilldelad_id"] != uid:
             if a["typ"] in ELEVARENDE_TYPER and roll not in ("EHT", "BESLUTSFATTARE"):
@@ -658,6 +662,7 @@ KLART_API = [
     ("POST", r"/lamna-in/oppna/[\w-]+", "Personalingång är öppen."),
     ("POST", r"/lamna-in/byt", "Klart. Skriv en ny e-postadress."),
     ("POST", r"/lamna-in/fraga", "Frågan har kommit fram."),
+    ("POST", r"/lamna-in/anmal/granska$", "AI-stödet har granskat din anmälan."),
     ("POST", r"/lamna-in/mina/samtal/\d+", "Tack. Svaret är sparat."),
     ("POST", r"/lamna-in/mina/komplettera/\d+", "Tack. Svaret är sparat."),
     ("POST", r"/lamna-in/tjanst", "Klart. Begäran har skickats. Du får ett mejl när den är prövad."),

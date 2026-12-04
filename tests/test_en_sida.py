@@ -37,13 +37,17 @@ def _satt(db, nyckel, varde):
 
 
 def _utan_ai(s):
-    # Ändrat medvetet (2026-11-19, P6): hjälpen på sidan är tydligt en AI, som användaren bad om. All annan text
-    # nämner inte AI (E3).
+    # Ändrat medvetet (2026-11-19, P6): hjälpen på sidan är tydligt en AI, som användaren bad om.
+    # Ändrat medvetet (beslut av användaren 2026-12-04, PT3): granskningsknappen på anmälningsformuläret är tydligt
+    # märkt som AI (AI-förordningen art. 50.1). All annan text nämner inte AI (E3).
     main = s.select_one("main")
     assert main is not None
     hjalpen = main.select_one("details#chatt")  # samma fönster som den inloggades chatt (2026-11-19)
     if hjalpen:
         assert "AI" in hjalpen.extract().select_one("summary").get_text()
+    granska = main.select_one("[data-anmal-granska-del]")
+    if granska:
+        assert "AI" in granska.extract().get_text()
     return "AI" not in main.get_text() and "AI-stöd" not in main.get_text()
 
 

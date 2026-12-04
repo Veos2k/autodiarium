@@ -254,17 +254,18 @@ Du kan fylla i uppgifterna själv genom att öppna handlingen.</p>
 <h2 id="taggar"><span class="del-ikon">{{ ikon("tagg") }}</span>Nya taggar att godkänna</h2>
 <p>Godkänn bara allmänna ord som inte pekar ut en person. Liknar förslaget en tagg som redan finns: avslå det. När du godkänner en tagg får handlingarna under <strong>Får taggen</strong> den.</p>
 <table id="taggforslag" class="staplad">
-    <thead><tr><th scope="col">Tagg</th><th scope="col">Grupp</th><th scope="col">AI:ns motivering</th><th scope="col">Får taggen</th><th scope="col">Åtgärd</th></tr></thead>
+    <thead><tr><th scope="col">Tagg</th><th scope="col">AI:ns motivering</th><th scope="col">Får taggen</th><th scope="col">Åtgärd</th></tr></thead>
     <tbody>
     {% for t in taggforslag %}
     <tr>
         <td><strong>{{ t.namn }}</strong></td>
-        <td data-etikett="Grupp">{{ FACETT_NAMN.get(t.facett, t.facett) }}</td>
         <td data-etikett="AI:ns motivering">{{ t.beskrivning or "" }}</td>
         <td class="tagg-kallor" data-etikett="Får taggen">{% for k in t.kallor[:3] %}<a href="/handlingar/{{ k.id }}">{{ k.beskrivning or ("Handling " ~ k.id) }}</a>{% if not loop.last %}<br>{% endif %}{% else %}<span class="tom-text">Ingen handling</span>{% endfor %}{% if t.kallor | length > 3 %}<br><small>och {{ t.kallor | length - 3 }} till</small>{% endif %}</td>
         <td class="knapprad">
-            <button type="button" hx-post="/api/taggar/{{ t.id }}/godkann" hx-disabled-elt="this">Godkänn</button>
-            <button type="button" class="sekundar" hx-post="/api/taggar/{{ t.id }}/avsla" hx-disabled-elt="this" hx-confirm="Avslå taggen {{ t.namn }}?">Avslå</button>
+            <div class="tagg-knappar">
+                <button type="button" hx-post="/api/taggar/{{ t.id }}/godkann" hx-disabled-elt="this">Godkänn</button>
+                <button type="button" class="sekundar" hx-post="/api/taggar/{{ t.id }}/avsla" hx-disabled-elt="this" hx-confirm="Avslå taggen {{ t.namn }}?">Avslå</button>
+            </div>
         </td>
     </tr>
     {% endfor %}

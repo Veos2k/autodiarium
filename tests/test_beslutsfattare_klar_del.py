@@ -244,3 +244,72 @@ def test_bk5_klagomal_yttrande_klart_visar_din_del_klar_for_bo(env):
     assert klar is not None and "Du är klar med din del" in klar.get_text(" ", strip=True)
     assert klar.select_one('a.knapp[href="/"]') is not None
     assert f"/arenden/{aid}" not in _soup(client, "/").select_one("#att-gora").decode()
+
+
+def test_bk6_otilldelat_krankningsarende_forsvinner_fran_bo_idag_efter_anmalan_till_huvudman(env):
+    """BK6 (beslut av användaren 2026-12-04): ett kränkningsärende utan ansvarig (t.ex. från Personalingången innan
+    EHT tagit ärendet) ska försvinna från Bo:s 'Väntar på dig' på Idag så snart Bo anmält till huvudmannen,
+    samtidigt som det finns kvar för EHT på /eht och under 'Allt som pågår'."""
+    import os
+    import sys
+    sys.path.insert(0, os.path.dirname(__file__))
+    from anmal_hjalp import falsk_post, skicka_anmalan
+    from datetime import date, timedelta
+
+    client, db = env
+    # Skapa ett otilldelat kränkningsärende hela vägen via portalen (T1), precis som 2026-0019 / 2026-0020 i demon.
+    from diarium import eht
+    eht._ANMAL_SENASTE.clear()
+    orig_mejla = eht._mejla
+    orig_installd = __import__("diarium.epost", fromlist=["installd"]).installd
+    try:
+        from diarium import epost
+        epost.installd = lambda: True
+        eht._mejla = lambda *a, **kw: None
+        r_anm = skicka_anmalan(client, {
+            "epost": "ola.idrott@skola.se",
+            "vad": "Två elever knuffade en elev i korridoren efter lunchen, det var allvarligt.",
+            "allvar": "ALLVARLIG",
+            "lost": "Vet inte",
+            "uppfoljning": (date.today() + timedelta(days=14)).isoformat(),
+        })
+    finally:
+        eht._mejla = orig_mejla
+        epost.installd = orig_installd
+    assert r_anm.status_code == 200, r_anm.text[:300]
+    nr = BeautifulSoup(r_anm.text, "html.parser").find(id="anmal-nr").get_text(strip=True)
+    c = sqlite3.connect(db)
+    # Markera som KRANKNING (som AI-sorteringen gör på portal-anmälningar) med tilldelad_id = NULL.
+    c.execute("UPDATE arende SET typ = 'KRANKNING' WHERE arende_nr = ?", (nr,))
+    aid = c.execute("SELECT id FROM arende WHERE arende_nr = ?", (nr,)).fetchone()[0]
+    c.commit()
+    c.close()
+
+    _byt(client, "BESLUTSFATTARE")
+    # Före Bo anmält: syns på Bo:s Idag under Väntar på dig.
+    idag_fore = _soup(client, "/")
+    assert f"/eht/arenden/{aid}" in idag_fore.select_one("#att-gora").decode()
+
+    # Bo anmäler till huvudmannen.
+    r = client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client))
+    assert r.status_code == 200, r.text[:200]
+    assert r.headers.get("HX-Redirect") == f"/eht/arenden/{aid}?klart=huvudman"
+
+    # Efter Bo anmält: BORTA från Bo:s Väntar på dig och Att anmäla till huvudman, men kvar i Allt som pågår.
+    idag_efter = _soup(client, "/")
+    att_gora = idag_efter.select_one("#att-gora")
+    assert att_gora is None or f"/eht/arenden/{aid}" not in att_gora.decode(), (
+        "Ärendet ska försvinna från Bo:s Väntar på dig när Bo anmält till huvudmannen"
+    )
+    hm_kort = idag_efter.select_one("#huvudman-kort")
+    assert hm_kort is None or f"/eht/arenden/{aid}" not in hm_kort.decode()
+    assert nr in idag_efter.select_one("#pagaende").get_text()
+
+    # Vid återbesök visar den gröna rutan fortsatt att anmälan till huvudman är skickad.
+    s_ater = _soup(client, f"/eht/arenden/{aid}")
+    klar = s_ater.select_one("#din-del-klar")
+    assert klar is not None and "Anmälan till huvudman är skickad." in klar.get_text(" ", strip=True)
+
+    # EHT ser fortfarande det otilldelade ärendet på /eht så att elevhälsan tar det.
+    _byt(client, "EHT")
+    assert f"/eht/arenden/{aid}" in client.get("/eht").text

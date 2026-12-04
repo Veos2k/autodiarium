@@ -2478,7 +2478,7 @@ def register_ui_routes(app):
                 elif mina_klara or bo_huvudman or klart_kod in ("din-del", "huvudman") or request.query_params.get("huvudman") == "1":
                     senast = max(mina_klara, key=lambda u: str(u.get("klar_at") or ""), default=None)
                     vad = ("Anmälan till huvudman är skickad."
-                           if (klart_kod == "huvudman" or request.query_params.get("huvudman") == "1")
+                           if (bo_huvudman or klart_kod == "huvudman" or request.query_params.get("huvudman") == "1")
                            else (f"Steget ”{senast['text']}” är sparat i ärendet." if senast else ""))
                     rektor_del = {
                         "lage": "klar",

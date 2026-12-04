@@ -3394,7 +3394,7 @@ document.addEventListener('keydown', e => {
         const lost = vald('lost'), dag = form.querySelector('[name=uppfoljning]');
         s('lost', lost ? text(lost.closest('label')) + (lost.hasAttribute('data-upphort') || !dag || !dag.value ? '' : '. Du följer upp ' + dag.value + '.') : '');
         const personer = [...form.querySelectorAll('.valda-elever li')].map(li => text(li.querySelector('span')));
-        s('personer', personer.length ? personer.join(', ') : 'Ingen vald. Namnen i texten räcker.');
+        s('personer', personer.length ? personer.join(', ') + ' (skrivs med i handlingen)' : 'Ingen vald ur registret — kontrollera att namnen står i texten eller klicka Ändra.');
     };
     const visa = (namn, fokus = true) => {
         nu = namn;
@@ -3455,6 +3455,133 @@ document.addEventListener('keydown', e => {
     // Fel från servern: börja i steget med felet.
     const fel = form.querySelector('[aria-invalid=true], .fel');
     visa(fel ? fel.closest('[data-steg]').dataset.steg : huvud[0], !!fel);
+})();
+
+// AI-granskning och förslag till saklig formulering på Personalingångens anmälningsformulär (PT3, beslut av användaren 2026-12-04).
+(() => {
+    const knapp = document.getElementById('btn-anmal-granska');
+    const vad = document.getElementById('anmal-vad');
+    const svar = document.getElementById('anmal-granska-svar');
+    const aterstall = document.getElementById('btn-anmal-aterstall');
+    if (!knapp || !vad || !svar) return;
+    const samtal = document.getElementById('anmal-samtal');
+    const grundText = knapp.textContent;
+
+    const visaFel = msg => {
+        svar.className = 'anmal-granska-svar notis fel';
+        svar.replaceChildren();
+        const p = document.createElement('p');
+        p.textContent = msg;
+        svar.appendChild(p);
+        svar.hidden = false;
+    };
+
+    if (aterstall) {
+        aterstall.addEventListener('click', () => {
+            if (typeof vad.dataset.egenText === 'string') {
+                vad.value = vad.dataset.egenText;
+                delete vad.dataset.egenText;
+                vad.dispatchEvent(new Event('input', {bubbles: true}));
+                vad.focus();
+            }
+            aterstall.hidden = true;
+        });
+    }
+
+    knapp.addEventListener('click', async () => {
+        const text = vad.value.trim();
+        if (text.length < 10) {
+            visaFel('Skriv minst 10 tecken om vad som har hänt innan du kontrollerar texten.');
+            vad.focus();
+            return;
+        }
+        knapp.disabled = true;
+        knapp.textContent = 'Kontrollerar texten…';
+        const yta = vad.closest('.formulera-falt');
+        const klar = () => {
+            if (yta) yta.classList.remove('arbetar');
+            vad.readOnly = false;
+            vad.removeAttribute('aria-busy');
+            knapp.disabled = false;
+            knapp.textContent = grundText;
+        };
+        if (yta) yta.classList.add('arbetar');
+        vad.readOnly = true;
+        vad.setAttribute('aria-busy', 'true');
+        svar.hidden = true;
+        svar.replaceChildren();
+
+        const fd = new FormData();
+        fd.append('vad', vad.value);
+        fd.append('sort', knapp.dataset.anmalSort || 'KRANKNING');
+        if (samtal && samtal.value.trim()) fd.append('samtal', samtal.value);
+        if (knapp.dataset.anmalToken) fd.append('token', knapp.dataset.anmalToken);
+
+        try {
+            const r = await fetch(knapp.dataset.anmalGranska, {method: 'POST', body: fd});
+            if (!r.ok) {
+                let d = 'Kunde inte kontrollera texten just nu (' + r.status + ').';
+                try { d = (await r.json()).detail || d; } catch (_) {}
+                throw new Error(d);
+            }
+            const data = await r.json();
+            klar();
+            svar.className = 'anmal-granska-svar notis ' + (data.ok ? 'info' : 'varning');
+            const rubrik = document.createElement('p');
+            const st = document.createElement('strong');
+            st.textContent = data.ok
+                ? (data.ai_svarade ? 'AI-granskning: texten ser saklig och tydlig ut.' : 'Grundkontrollen hittade inga anmärkningar.')
+                : 'AI-granskning: kontrollera formuleringen innan du går vidare.';
+            rubrik.appendChild(st);
+            svar.appendChild(rubrik);
+            if (Array.isArray(data.varningar) && data.varningar.length) {
+                const ul = document.createElement('ul');
+                data.varningar.forEach(v => {
+                    const li = document.createElement('li');
+                    li.textContent = v;
+                    ul.appendChild(li);
+                });
+                svar.appendChild(ul);
+            }
+            if (data.kommentar) {
+                const kp = document.createElement('p');
+                kp.textContent = data.kommentar;
+                svar.appendChild(kp);
+            }
+            if (data.forslag) {
+                const rub = document.createElement('p');
+                const rubSt = document.createElement('strong');
+                rubSt.textContent = 'Förslag till saklig formulering:';
+                rub.appendChild(rubSt);
+                svar.appendChild(rub);
+                const fp = document.createElement('p');
+                fp.className = 'anmal-granska-forslag';
+                fp.textContent = data.forslag;
+                svar.appendChild(fp);
+                const anvand = document.createElement('button');
+                anvand.type = 'button';
+                anvand.className = 'sekundar liten';
+                anvand.textContent = 'Använd förslaget';
+                anvand.addEventListener('click', () => {
+                    if (typeof vad.dataset.egenText !== 'string') vad.dataset.egenText = vad.value;
+                    vad.value = data.forslag;
+                    if (aterstall) aterstall.hidden = false;
+                    vad.dispatchEvent(new Event('input', {bubbles: true}));
+                    vad.focus();
+                });
+                svar.appendChild(anvand);
+            }
+            const fot = document.createElement('p');
+            const sm = document.createElement('small');
+            sm.textContent = 'AI-granskningen är ett stöd – du avgör själv vad som skickas in. Din text sparas ordagrant.';
+            fot.appendChild(sm);
+            svar.appendChild(fot);
+            svar.hidden = false;
+        } catch (err) {
+            klar();
+            visaFel(err.message || 'Kunde inte kontrollera texten just nu. Du kan ändå fortsätta.');
+        }
+    });
 })();
 
 // Bekräftelseruta som skickar användaren vidare till startsidan efter några sekunder (beslut av användaren 2026-11-23).

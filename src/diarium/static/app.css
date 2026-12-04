@@ -376,6 +376,14 @@ details.ny-kod form { display: grid; gap: .35rem; margin-top: .4rem; min-width: 
   table.kortlista .k-sekr:empty, table.kortlista .k-sekr:not(:has(.badge)) { display: none; }
 }
 
+/* Kompakt taggkö på Idag (PT4, beslut av användaren 2026-12-04): bredare Får taggen och Godkänn/Avslå alltid på en rad. */
+#taggforslag th:first-child, #taggforslag td:first-child { white-space: nowrap; width: 1%; }
+#taggforslag th:nth-child(2), #taggforslag td:nth-child(2) { width: 32%; }
+#taggforslag th:nth-child(3), #taggforslag td.tagg-kallor { width: 44%; min-width: 18rem; }
+#taggforslag th:last-child, #taggforslag td.knapprad { white-space: nowrap; width: 1%; vertical-align: middle; }
+#taggforslag .tagg-knappar { display: inline-flex; flex-wrap: nowrap; gap: .4rem; align-items: center; }
+#taggforslag .tagg-knappar button { margin: 0; white-space: nowrap; padding: .35rem .75rem; min-height: 2.1rem; }
+
 /* Staplade tabeller på mobil: varje rad blir ett kort, varje cell får sin rubrik */
 @media (max-width: 640px) {
   main table.staplad { display: block; overflow: visible; }
@@ -386,6 +394,7 @@ details.ny-kod form { display: grid; gap: .35rem; margin-top: .4rem; min-width: 
   table.staplad td.s-namn { font-weight: 600; }
   table.staplad td[data-etikett]::before { content: attr(data-etikett) ": "; color: var(--muted); font-size: .85rem; }
   table.staplad td.knapprad::before { content: none; }
+  #taggforslag th, #taggforslag td, #taggforslag td.tagg-kallor { width: auto; min-width: 0; white-space: normal; }
 }
 
 /* Breda tabeller: rulla i sin egen ram i stället för att klippa kolumner (tabellen har overflow: hidden för de runda hörnen) */
@@ -1540,6 +1549,12 @@ details.forbehall-val[open] { padding: .75rem 1rem; border: 1px solid var(--bord
 .forbehall-kontroll-svar p, .forbehall-kontroll-svar li { font-weight: 400; }
 .forbehall-kontroll-svar ul { margin: .35rem 0 .35rem 1.2rem; }
 .forbehall-forslag { margin: .45rem 0; padding: .45rem .65rem; background: var(--surface); border-radius: 6px; border: 1px solid var(--border); }
+.anmal-granska-del { margin: .5rem 0 .25rem; }
+.anmal-granska-rad { margin: 0; }
+.anmal-granska-svar { margin: .55rem 0 .2rem; }
+.anmal-granska-svar p, .anmal-granska-svar li { font-weight: 400; }
+.anmal-granska-svar ul { margin: .35rem 0 .35rem 1.2rem; }
+.anmal-granska-forslag { margin: .45rem 0; padding: .5rem .7rem; background: var(--surface); border-radius: 6px; border: 1px solid var(--border); white-space: pre-wrap; }
 details.maska-mer > summary { cursor: pointer; font-weight: 600; color: var(--primary); }
 /* Pröva handling i Beslut (beslut av användaren 2026-11-23): bedömning och maskningsverktyg först i två kolumner,
    därefter dokumentet i full bredd under för bästa läsbarhet. */

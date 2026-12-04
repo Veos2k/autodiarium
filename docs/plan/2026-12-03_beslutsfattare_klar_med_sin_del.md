@@ -37,6 +37,10 @@ Bygger vidare på `docs/plan/2026-11-12_rektorn_bara_nar_det_behovs.md`.
 - **BK5 — Klagomål till huvudman (`_klagomal.html`): tydligt besked när rektorns yttrande/del är klar**
   - När `BESLUTSFATTARE` har lämnat sitt yttrande (`k.yttrande_at`) och nästa steg inte är rektorns (`not rektor_tur` och `nu_steg != "atgard"`): visa en grön ruta (`#klagomal-din-del-klar`) med besked om att rektorns del är klar och knapp **Tillbaka till Idag** (`/`).
 
+- **BK6 — Otilldelat elevärende efter anmälan till huvudman (`guide.att_gora`, `ui.py`, beslut av användaren 2026-12-04)**
+  - När ett elevärende fortfarande saknar ansvarig (`tilldelad_id IS NULL`, t.ex. från Personalingången innan elevhälsan tagit ärendet), skolan har aktiv `EHT`, och `huvudman_anmalan` redan är skickad för ärendet, ska ärendet **försvinna** från `BESLUTSFATTARE`:s *Väntar på dig* på Idag (det står kvar under *Allt som pågår* och i elevhälsans kö på `/eht`).
+  - Vid återbesök på `/eht/arenden/{id}` visar `#din-del-klar` fortsatt *"Anmälan till huvudman är skickad."* och rätt antal kvar på Idag.
+
 ## Läget
 
 | Steg | Status |
@@ -45,4 +49,4 @@ Bygger vidare på `docs/plan/2026-11-12_rektorn_bara_nar_det_behovs.md`.
 | Röda tester (`tests/test_beslutsfattare_klar_del.py` + uppdaterade förväntningar i `test_att_gora_skicka.py`, `test_flode.py`, `test_inga_spara_stannar.py`) | klara |
 | Kod (BK1–BK5) | klar (`eht.py`, `ui.py`, `api.py`, `guide.py`, `eht_arende.html`, `begaran.html`, `_klagomal.html`, `app.css`) |
 | Visuell kontroll (Firefox) och full testsvit | klar (Firefox verifierat för frånvaro, begäran och /handlingar; `2347 passed`) |
-| Commit, deploy och kontroll live | klar |
+| Commit, deploy och kontroll live | klar (`f591949`; BK6 tillagd 2026-12-04: `guide.py`, `ui.py`, `test_beslutsfattare_klar_del.py`) |

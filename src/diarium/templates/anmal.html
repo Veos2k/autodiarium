@@ -53,7 +53,7 @@ gäller, se över anmälan och skicka den.</p>
     <h2 class="stegvis-rubrik" tabindex="-1">Vilka gäller det?</h2>
     <div class="form-row eht-elevval anmal-personval" data-elevval>
         <label for="anmal-person-q">Sök i skolans register (frivilligt)</label>
-        <small class="hjalp" id="anmal-person-hjalp">Sök på namn, eller bläddra per klass eller avdelning. Klicka Välj på alla som var med. Hittar du inte personen räcker det att namnet står i texten.</small>
+        <small class="hjalp" id="anmal-person-hjalp">Sök på namn, eller bläddra per klass eller avdelning. Klicka Välj på alla som var med — personerna du väljer skrivs med i själva anmälan (handlingen). Hittar du inte personen, skriv hela namnet i texten.</small>
         <input type="search" id="anmal-person-q" name="q" maxlength="80" placeholder="Sök på namn" autocomplete="off" aria-describedby="anmal-person-hjalp"
                hx-get="/anmal/bekrafta/{{ token_url }}/personer" hx-trigger="input changed delay:300ms, search" hx-target="#ny-elevval" hx-sync="this:replace">
         {{ klass_knappar(klasser, "/anmal/bekrafta/" ~ token_url ~ "/personer?klass=", "#ny-elevval") }}
@@ -142,8 +142,18 @@ gäller, se över anmälan och skicka den.</p>
     </div>
     {% endif %}
     <div class="form-row"><label for="anmal-vad">Berätta med egna ord *</label>
+        <span class="formulera-falt flera-rader">
         <textarea id="anmal-vad" name="vad" rows="7" minlength="10" maxlength="8000" required aria-describedby="anmal-vad-hjalp{% if falt == 'vad' %} fel-vad{% endif %}"
-            {% if falt == 'vad' %}aria-invalid="true"{% endif %} placeholder="{{ 'Till exempel: På förmiddagen föll ett barn på Ekorren från klätterställningen (eller en elev i 8B stukade foten i trappan). Vårdnadshavare kontaktades.' if olycka else ('Till exempel: Barnet på Ekorren eller eleven i 8B har varit borta mycket den senaste månaden och verkar nedstämd.' if oro else 'Till exempel: I dag på lunchrasten knuffade två elever i 8B (eller på Ekorren/fritidshemmet) en annan elev mot ett skåp och kallade hen fula ord.') }}">{{ v.vad or "" }}</textarea>{{ fel_vid("vad") }}
+            {% if falt == 'vad' %}aria-invalid="true"{% endif %} placeholder="{{ 'Till exempel: På förmiddagen föll ett barn på Ekorren från klätterställningen (eller en elev i 8B stukade foten i trappan). Vårdnadshavare kontaktades.' if olycka else ('Till exempel: Barnet på Ekorren eller eleven i 8B har varit borta mycket den senaste månaden och verkar nedstämd.' if oro else 'Till exempel: I dag på lunchrasten knuffade två elever i 8B (eller på Ekorren/fritidshemmet) en annan elev mot ett skåp och kallade hen fula ord.') }}">{{ v.vad or "" }}</textarea></span>{{ fel_vid("vad") }}
+        <div class="anmal-granska-del" data-anmal-granska-del data-bara-js hidden>
+            <div class="knapprad anmal-granska-rad">
+                <button type="button" class="sekundar liten" id="btn-anmal-granska"
+                        data-anmal-granska="/lamna-in/anmal/granska"
+                        data-anmal-sort="{{ 'OLYCKA' if olycka else ('ORO' if oro else 'KRANKNING') }}"{% if utkast %} data-anmal-token="{{ token_url }}"{% endif %}>Kontrollera och föreslå formulering (AI)</button>
+                <button type="button" class="lankknapp liten" id="btn-anmal-aterstall" hidden>Återställ min text</button>
+            </div>
+            <div id="anmal-granska-svar" class="anmal-granska-svar" role="status" aria-live="polite" hidden></div>
+        </div>
         <details class="anmal-tips-ruta"><summary>Vad är bra att skriva?</summary>
         <div class="hjalp anmal-tips" id="anmal-vad-hjalp"><ul><li>vem eller vilka det gäller, gärna med klass eller avdelning (t.ex. 8B eller Ekorren)</li><li>när och var det hände (t.ex. Blåbäret, matsalen eller rastgården)</li>
         <li>vad som hände och om någon skadades</li><li>vad du eller någon annan vuxen gjorde då</li></ul>

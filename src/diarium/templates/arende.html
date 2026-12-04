@@ -123,9 +123,10 @@
                 <option value=""{% if not arende.tilldelad_id %} selected{% endif %}>Ingen</option>
                 {% for a in ansvariga %}<option value="{{ a.id }}"{% if a.id == arende.tilldelad_id %} selected{% endif %}>{{ a.namn }} ({{ a.roll | roll_text }})</option>{% endfor %}
             </select></div>
-        <div class="form-row"><label for="ansv-tidsmal">Klart senast</label>
+        <div class="form-row">
+            <div class="etikett-rad"><label for="ansv-tidsmal">Klart senast</label>{% call hjalp(etikett="Om Klart senast") %}Frivilligt. Skriv dagen som ÅÅÅÅ-MM-DD.{% endcall %}</div>
             <input type="date" id="ansv-tidsmal" name="tidsmal_at" value="{{ arende.tidsmal_at or '' }}">
-            <small>Frivilligt. Skriv dagen som ÅÅÅÅ-MM-DD.</small></div>
+        </div>
     </div>
     <button type="submit">Spara</button>
 </form>
@@ -160,9 +161,8 @@
             </select>
         </div>
         <div class="form-row">
-            <label for="skapa-datum">Datum (tomt = i dag)</label>
+            <div class="etikett-rad"><label for="skapa-datum">Datum (tomt = i dag)</label>{% call hjalp(etikett="Om datumet") %}Det datum då handlingen kom in till skolan, eller då den skrevs. Ett brev som kom i fredags ska ha fredagens datum.{% endcall %}</div>
             <input type="date" id="skapa-datum" name="datum" max="{{ idag }}">
-            <small>Det datum då handlingen kom in till skolan, eller då den skrevs. Ett brev som kom i fredags ska ha fredagens datum.</small>
         </div>
     </div>
     <button type="submit">Registrera filerna i ärendet</button>
