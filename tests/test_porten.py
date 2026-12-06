@@ -283,10 +283,12 @@ def test_hjalpen_oppnar_en_sida_och_foreslar_en_text_i_ett_falt(env, mejl, monke
     _llm(monkeypatch, svar="Okej.", verktyg=[{"name": "fyll_i_falt", "arguments": {"falt": "påhittat", "text": "x"}}])
     r = client.post("/lamna-in/chat", data={"fraga": "Fyll i", "falt": json.dumps([{"namn": "vad"}])})
     assert r.status_code == 200 and not _soup(r).select_one("form.chatt-fyll")
-    # En adress utanför Personalingången, hjälpen, lagwikin och styrdokumenten öppnas inte.
-    _llm(monkeypatch, svar="Nej.", verktyg=[{"name": "visa_sida", "arguments": {"lank": "//ont.se/x"}}])
-    r = client.post("/lamna-in/chat", data={"fraga": "Öppna"})
-    assert r.status_code == 200 and "data-visa" not in r.text
+    # En adress utanför Personalingången, hjälpen, lagwikin och styrdokumenten öppnas inte, och inte en påhittad
+    # sida i Personalingången (t.ex. val=olycksfall): då visar servern AI:n de rätta adresserna i stället.
+    for lank in ("//ont.se/x", "/lamna-in?val=olycksfall"):
+        _llm(monkeypatch, svar="Nej.", verktyg=[{"name": "visa_sida", "arguments": {"lank": lank}}])
+        r = client.post("/lamna-in/chat", data={"fraga": "Öppna"})
+        assert r.status_code == 200 and "data-visa" not in r.text, lank
 
 
 def test_hjalpen_tas_bort_med_sessionen(env, mejl, monkeypatch):

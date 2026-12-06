@@ -10,6 +10,7 @@ from . import porten as pt
 
 MAX_UPPSLAG = 4
 VAGAR = re.compile(r"/(lamna-in|hjalp|wiki|styrdokument)(/[A-Za-z0-9_./-]*)?(\?[A-Za-z0-9=&_-]*)?(#[A-Za-z0-9_-]*)?")
+VALS = {"", "elev", "oro", "olycka", "fil", "klagomal", "foremal", "lathund", "tjanst", "mina"}
 FALT_NAMN = re.compile(r"[A-Za-z0-9_.\[\]-]{1,60}")
 
 
@@ -106,6 +107,11 @@ def _kor(conn, namn, args, namn_ok, effekt):
         lank = str(args.get("lank") or "").strip()
         if not VAGAR.fullmatch(lank):
             return {"fel": "Bara sidor i Personalingången, hjälpen, lagwikin och styrdokumenten kan visas."}
+        from urllib.parse import parse_qs, urlparse
+        u, val = urlparse(lank), (parse_qs(urlparse(lank).query).get("val") or [""])[0]
+        if u.path.rstrip("/") == "/lamna-in" and val not in VALS:
+            return {"fel": "Okänd sida. Använd en av adresserna i utdragen, till exempel /lamna-in?val=olycka.",
+                    "val": sorted(VALS - {""})}
         effekt["visa"] = lank
         return {"ok": True, "obs": "Sidan öppnas när personen har läst svaret."}
     if namn == "fyll_i_falt" and namn_ok:

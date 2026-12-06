@@ -4131,6 +4131,9 @@ dl.kompakt-fakta dd small { font-weight: 400; color: var(--muted); }
 .li-avvisa button { justify-self: start; }
 .li-text { margin-block: .6rem 1rem; }
 
+/* Personalingången (G54): exemplet behövs bara innan samtalet har börjat. */
+#li-fraga:has(.chatt-svar, .chatt-fraga) #li-fraga-exempel { display: none; }
+
 /* Personalingången (G54): AI:n föreslår en text i ett fält; Ja skriver den där, inget skickas. */
 .chatt-fyll-text { white-space: pre-wrap; margin: .3rem 0 .6rem; padding: .45rem .6rem; border-left: 3px solid var(--border);
   background: var(--surface-2); }
