@@ -2784,6 +2784,10 @@ async def begaran_beslut(request: Request, id: int):
     typ = body.get("typ")
     if typ not in ("UTLAMNANDE", "DELVIS_AVSLAG", "AVSLAG"):
         raise HTTPException(400, f"ogiltig typ: {typ}")
+    # G24 (genomgång 2026-12-05): ett utlämnande med maskning är ett delvis avslag (6 kap. 7 § OSL). Förut blev det
+    # "lämnas ut i sin helhet" utan lagrum och besvärshänvisning, fast rutorna var svärtade.
+    if typ == "UTLAMNANDE" and maskning_ids:
+        typ = "DELVIS_AVSLAG"
     # F1: endast användare med delegation (kan_besluta) får besluta om maskning, avslag eller förbehåll.
     if med_forbehall and not user.get("kan_besluta"):
         raise HTTPException(403, "Bara den som har delegation får besluta om utlämnande med förbehåll (10 kap. 14 § OSL).")

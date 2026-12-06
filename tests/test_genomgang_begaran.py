@@ -196,3 +196,151 @@ def test_g22_statistik_kranking_raknar_inte_hela_elevhalsan(env):
     assert sum(krankande_per_period(c2, "2000-01-01", "2100-01-01", "ar")["values"]) == fore
     sek = html(client, "/statistik").select_one("section[aria-labelledby='st-krankning']")
     assert "Handlingar i ärenden om kränkande behandling" in sek.get_text(" ")
+
+
+# --- G24: maskning gör beslutet till ett delvis avslag, och invändningen från AI-stödet syns tydligt -------------------
+BF = {"Authorization": "Bearer beslutsfattare-token", "X-Step-Up": "beslutsfattare-token"}
+CHECK = {"andra_system": True, "lagrum_varje_ruta": True, "resten_lamnas_ut": True}
+
+
+def _fatta_json(client, beg, typ, **extra):
+    return client.post(f"/api/begaran/{beg}/beslut", headers=BF, json={"typ": typ, "checklista": CHECK, **extra})
+
+
+def test_g24_utlamnande_med_maskning_blir_delvis_avslag_med_besvarshanvisning(env):
+    """G24 (bo-B13, rita-B5): Bo valde Utlämnande med svärtade rutor. Beslutet sa "lämnas ut i sin helhet"."""
+    import io, sqlite3, zipfile
+    import pymupdf
+    client, db = env
+    c = sqlite3.connect(db)
+    mid = c.execute("SELECT id FROM maskning WHERE status = 'FORSLAG' ORDER BY id").fetchone()[0]
+    fil = [r[0] for r in c.execute("SELECT f.id FROM begaran_handling bh JOIN fil f ON f.handling_id = bh.handling_id "
+                                   "WHERE bh.begaran_id = 3 AND f.roll = 'ORIGINAL'")]
+    # Ett delvis avslag ska ha skolans överväganden: utan dem stoppas beslutet.
+    r = _fatta_json(client, 3, "UTLAMNANDE", fil_ids=fil, maskning_ids=[mid], lagrum=["OSL 23:2 st.2"])
+    assert r.status_code == 400 and r.headers.get("X-Fel-Falt") == "motivering", r.text
+    r = _fatta_json(client, 3, "UTLAMNANDE", fil_ids=fil, maskning_ids=[mid], lagrum=["OSL 23:2 st.2"],
+                    motivering="Uppgifterna om eleven kan skada eleven om de lämnas ut.")
+    assert r.status_code == 200, r.text
+    bid = r.json()["beslut_id"]
+    assert sqlite3.connect(db).execute("SELECT typ FROM beslut WHERE id = ?", (bid,)).fetchone()[0] == "DELVIS_AVSLAG"
+    z = zipfile.ZipFile(io.BytesIO(client.get(f"/api/beslut/{bid}/paket", headers=BF).content))
+    t = " ".join("".join(p.get_text() for p in pymupdf.open(stream=z.read("beslut.pdf"))).split())
+    assert "i sin helhet" not in t and "Lämnas inte ut (maskerat)" in t
+    assert "23 kap. 2 §" in t and "Så överklagar du" in t
+
+
+def test_g24_beslutssidan_varnar_tydligt_nar_ai_tror_att_handlingen_inte_hor_dit(env):
+    client, db = env
+    import sqlite3
+    logga_in(client, "ADMIN")
+    assert _post(client, "/api/begaran", {"text": "Utredningen om min dotter", "kanal": "TELEFON",
+                                          "typ": "TF"}).status_code == 200
+    c = sqlite3.connect(db)
+    bid = c.execute("SELECT MAX(id) FROM begaran").fetchone()[0]
+    hid = c.execute("SELECT MIN(id) FROM handling WHERE gallrad_at IS NULL").fetchone()[0]
+    assert _post(client, f"/api/begaran/{bid}/lagg-till", {"handling_ids": hid, "skal": "Sökning"}).status_code == 200
+    logga_in(client, "BESLUTSFATTARE")
+    assert not html(client, f"/beslut/{bid}").select_one("[role=alert].ai-invandning")
+    with c:  # AI-stödets svar (som test_begaran_granska): handlingen hör inte till begäran.
+        c.execute("UPDATE begaran_handling SET ai_granskad_at = '2026-12-05T08:00:00+01:00', ai_passar = 'NEJ', "
+                  "ai_kommentar = 'Den gäller en annan elev.' WHERE begaran_id = ?", (bid,))
+    form = html(client, f"/beslut/{bid}").select_one(f"form.beslut[hx-post='/api/begaran/{bid}/beslut']")
+    varning = form.select_one("[role=alert].ai-invandning")
+    assert varning and "Hör handlingen till begäran?" in varning.get_text() and "ta bort den ur begäran" in varning.get_text()
+    assert varning.select_one("input[type=checkbox][required]")
+
+
+# --- G25: ett registerutdrag får ett GDPR-beslut med informationen i artikel 15 ----------------------------------------
+def _gdpr_begaran(db):
+    import sqlite3
+    return sqlite3.connect(db).execute("SELECT b.id FROM begaran b JOIN arende a ON a.id = b.arende_id "
+                                       "WHERE a.typ = 'BEGARAN_GDPR' AND b.status = 'NY' ORDER BY b.id").fetchone()[0]
+
+
+def _beslut_pdf(client, bid):
+    import io, zipfile
+    import pymupdf
+    z = zipfile.ZipFile(io.BytesIO(client.get(f"/api/beslut/{bid}/paket", headers=BF).content))
+    return " ".join("".join(p.get_text() for p in pymupdf.open(stream=z.read("beslut.pdf"))).split())
+
+
+def _filer(db, beg):
+    import sqlite3
+    return [r[0] for r in sqlite3.connect(db).execute(
+        "SELECT f.id FROM begaran_handling bh JOIN fil f ON f.handling_id = bh.handling_id "
+        "WHERE bh.begaran_id = ? AND f.roll = 'ORIGINAL'", (beg,))]
+
+
+def test_g25_registerutdrag_far_artikel_15_information(env):
+    """G25 (bo-B14, rita-B7): beslutet om ett registerutdrag var TF-beslutet "allmän handling … kan inte överklagas"."""
+    import re as _re
+    import sqlite3
+    client, db = env
+    beg = _gdpr_begaran(db)
+    c = sqlite3.connect(db)
+    hid, beskr = c.execute("SELECT h.id, h.beskrivning FROM handling h JOIN process p ON p.kod = h.process_kod "
+                           "WHERE h.gallrad_at IS NULL AND COALESCE(h.sekretess_lagrum, '[]') = '[]' "
+                           "ORDER BY h.id").fetchone()
+    logga_in(client, "ADMIN")
+    assert _post(client, f"/api/begaran/{beg}/lagg-till", {"handling_ids": hid, "skal": "Namnet"}).status_code == 200
+    r = _fatta_json(client, beg, "UTLAMNANDE", fil_ids=_filer(db, beg))
+    assert r.status_code == 200, r.text
+    t = _beslut_pdf(client, r.json()["beslut_id"])
+    assert "Beslut om registerutdrag enligt artikel 15 i dataskyddsförordningen" in t
+    assert _re.search(_re.escape(beskr) + r": [^,]+, (sparas till \d{4}-\d{2}-\d{2}|bevaras för alltid \(arkivlagen\))\.", t), t
+    for maste in ("Ändamål", "Vilka slags uppgifter", "Vilka som kan få uppgifterna", "sparas", "Länder utanför EU",
+                  "rättas", "raderade", "begränsa", "Integritetsskyddsmyndigheten (IMY)", "Varifrån uppgifterna kommer",
+                  "artikel 22", "dataskyddsombud"):
+        assert maste in t, maste
+    assert "allmänna handlingar och" not in t and "kan inte överklagas" not in t and "{{" not in t
+    assert "Så överklagar du" not in t  # allt lämnas ut: inget att överklaga
+    c = sqlite3.connect(db)
+    assert c.execute("SELECT h.beskrivning FROM beslut b JOIN fil f ON f.id = b.dokument_fil_id JOIN handling h ON h.id = f.handling_id "
+                     "WHERE b.id = ?",
+                     (r.json()["beslut_id"],)).fetchone()[0] == "Beslut – registerutdrag"
+
+
+def test_g25_delvis_registerutdrag_har_skal_och_besvarshanvisning(env):
+    client, db = env
+    beg = _gdpr_begaran(db)
+    r = _fatta_json(client, beg, "DELVIS_AVSLAG", fil_ids=_filer(db, beg), lagrum=["OSL 23:2 st.2"],
+                    motivering="Uppgifter om en annan elev kan skada eleven.")
+    assert r.status_code == 200, r.text
+    t = _beslut_pdf(client, r.json()["beslut_id"])
+    assert "utom de uppgifter som har maskerats" in t and "23 kap. 2 §" in t and "5 kap. 1 §" in t
+    assert "Så överklagar du" in t and "Integritetsskyddsmyndigheten" in t
+
+
+def test_g25_begaran_om_allman_handling_far_fortfarande_tf_beslutet(env):
+    client, db = env
+    r = _fatta_json(client, 1, "UTLAMNANDE", fil_ids=_filer(db, 1))
+    assert r.status_code == 200, r.text
+    t = _beslut_pdf(client, r.json()["beslut_id"])
+    assert "i sin helhet" in t and "artikel 15" not in t
+
+
+# --- G26: efter beslutet säger begäransidan en sak om Väntar på dig ----------------------------------------------------
+def test_g26_efter_beslutet_star_inte_att_begaran_star_kvar_pa_vantar_pa_dig(env):
+    """G26 (bo-U3): sidan sa både "borta från Väntar på dig" och "står kvar under Väntar på dig"."""
+    import sqlite3
+    from test_ui_flows import KOD, htmx_post
+    client, db = env
+    bid = sqlite3.connect(db).execute(
+        "SELECT b.id FROM begaran b WHERE b.status = 'NY' AND b.tilldelad_id IS NULL "
+        "AND EXISTS (SELECT 1 FROM begaran_handling bh WHERE bh.begaran_id = b.id) ORDER BY b.id").fetchone()[0]
+    logga_in(client, "BESLUTSFATTARE")
+    sida = client.get(f"/beslut/{bid}").text
+    from bs4 import BeautifulSoup
+    el = BeautifulSoup(sida, "html.parser").find(attrs={"hx-post": f"/api/begaran/{bid}/beslut"})
+    r = htmx_post(client, sida, el, kod=KOD["BESLUTSFATTARE"][1])
+    assert r.status_code == 200, r.text[:300]
+    s = html(client, r.headers["HX-Redirect"])
+    text = s.get_text(" ", strip=True)
+    assert "borta från Väntar på dig" in text and "står kvar under Väntar på dig" not in text
+    assert f"/begaran/{bid}" not in html(client, "/").select_one("#att-gora").decode()
+    # Registratorn har begäran kvar på sin lista: för hen stämmer "står kvar".
+    client.cookies.clear()
+    logga_in(client, "ADMIN")
+    assert "står kvar under Väntar på dig" in html(client, f"/begaran/{bid}").select_one(".fortsatt-senare").get_text()
+    assert html(client, "/").select_one(f'#att-gora a[href="/begaran/{bid}"]')

@@ -245,7 +245,15 @@
     <form class="beslut kort steg-yta steg-3" id="beslut-form-{{ b.id }}" hx-post="/api/begaran/{{ b.id }}/beslut" hx-disabled-elt="button"
           hx-confirm="{% if ai_fraga %}{{ ai_fraga }}{% else %}Fatta beslutet? Det går inte att ångra.{% endif %}">
         <h3><span class="steg-nr" aria-hidden="true">3</span> Fatta beslut</h3>
-        {% if b.invandningar or b.ogranskade %}<p class="ai-invandning" role="note"><strong>Kontrollera först:</strong> {{ ai_kontroll | trim }}{% if b.invandningar %} Läs AI-stödets kommentar vid handlingen ovan.{% endif %}</p>{% endif %}
+        {% if b.invandningar %}
+        {# G24 (genomgång 2026-12-05): en handling om en annan elev lämnades ut fast AI-stödet sa att den inte hörde dit. #}
+        <div class="notis varning ai-invandning" role="alert">
+            <p><strong>Hör handlingen till begäran?</strong> AI-stödet tror inte att {{ b.invandningar | map(attribute="beskrivning") | join(", ") }} hör till begäran. Den kan handla om någon annan än den som begäran gäller.
+            Läs AI-stödets kommentar vid handlingen ovan. Hör den inte dit: ta bort den ur begäran.</p>
+            <label><input type="checkbox" name="ai_invandning_last" required> Jag har kontrollerat att handlingen hör till begäran.</label>
+        </div>
+        {% endif %}
+        {% if b.ogranskade %}<p class="ai-invandning" role="note"><strong>Kontrollera först:</strong> AI-stödet har inte prövat {{ b.ogranskade | map(attribute="beskrivning") | join(", ") }}.</p>{% endif %}
         <p>Beslutet gäller: {% for h in b.handlingar %}{{ h.beskrivning }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>
         <fieldset>
             <legend>Beslut</legend>
@@ -253,6 +261,7 @@
             <label><input type="radio" name="typ" value="{{ v }}"{% if v == b.forslag %} checked{% endif %}> {{ text }}{% if v == b.forslag %} <span class="tagg">AI-förslag</span>{% endif %}</label>
             {% endfor %}
         </fieldset>
+        {% if b.rutor and not bara_utlamnande %}<p class="notis">Lämnas något ut med maskning är beslutet ett delvis avslag. Beslutet får då lagrum och besvärshänvisning.</p>{% endif %}
         {% if fyra_ogon and b.rutor | selectattr("skapad_av", "equalto", user.id | string) | list %}
         <p class="notis" role="status">Fyra ögon: du har själv lagt till en av rutorna. Någon annan som får besluta ska pröva den, eller så tar du bort den.</p>
         {% endif %}

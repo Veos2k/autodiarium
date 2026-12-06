@@ -652,7 +652,8 @@ begäran blir klar och ärendet avslutas.{% if not svar_skicka.epost %} Sedan sk
 </form>
 </details>
 {% endif %}
-{% if b.nu not in ("klar", "makulerad") %}
+{# G26 (genomgång 2026-12-05): när registratorn skickar är begäran borta från beslutsfattarens Väntar på dig (BK3). #}
+{% if b.nu not in ("klar", "makulerad") and not registrator_skickar %}
 <p class="fortsatt-senare hjalptext"><a href="/">Fortsätt senare</a>. Begäran står kvar under Väntar på dig på Idag.</p>
 {% endif %}
 </section>

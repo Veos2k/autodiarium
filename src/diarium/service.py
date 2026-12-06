@@ -4313,6 +4313,43 @@ def ar_anonym_sokande(sokande):
     return not s or s in ("anonym", "okänd", "okand", "ej angivet", "ingen", "-")
 
 
+
+def _gdpr_ersattningar(conn, beg, typ, fil_ids, maskerat, lagrum, motivering, huvudman_namn):
+    """Mallvariablerna i beslut_gdpr_registerutdrag (G25): beslutet, skälen och artikel 15-informationen per handling."""
+    import json as json_mod
+    beslut = {"UTLAMNANDE": "Du får en kopia av de personuppgifter om dig som vi behandlar.",
+              "DELVIS_AVSLAG": "Du får en kopia av de personuppgifter om dig som vi behandlar, utom de uppgifter som "
+                               "har maskerats.",
+              "AVSLAG": "Du får inte ta del av uppgifterna."}[typ]
+    skal = ("Du har rätt att få tillgång till dina personuppgifter (artikel 15). Vi har inte funnit något som hindrar "
+            "att de lämnas ut.")
+    if typ != "UTLAMNANDE":
+        skal = (f"Det som inte lämnas ut omfattas av sekretess enligt {', '.join(lagrum_text(l) for l in lagrum)}. "
+                "Rätten att få tillgång till personuppgifter gäller inte uppgifter som skolan inte får lämna ut enligt lag "
+                "(5 kap. 1 § lagen med kompletterande bestämmelser till EU:s dataskyddsförordning).\n\n"
+                f"## Skolans överväganden\n{(motivering or '').strip()}")
+    rader = []
+    for h in conn.execute(
+            f"SELECT DISTINCT h.beskrivning, h.process_kod, h.bevaras_till, p.namn AS process FROM fil f "
+            f"JOIN handling h ON h.id = f.handling_id LEFT JOIN process p ON p.kod = h.process_kod "
+            f"WHERE f.id IN ({','.join('?' * len(fil_ids))}) ORDER BY h.id", list(fil_ids)):
+        sparas = (f"sparas till {h['bevaras_till']}" if h["bevaras_till"] else "bevaras för alltid (arkivlagen)") \
+            if h["process_kod"] else "hur länge den sparas är inte bestämt än"
+        rader.append(f"- {h['beskrivning'] or 'Handling'}: {h['process'] or 'ärenden i skolan'}, {sparas}.")
+    platser = [p for p in json_mod.loads(beg["sokning_platser"] or "[]") if p != "Intygat vid beslutet"]
+    dso = ", ".join(r[0] for r in conn.execute(
+        "SELECT varde FROM installning WHERE nyckel IN ('huvudman_dso', 'huvudman_dso_epost') AND TRIM(varde) != '' "
+        "ORDER BY nyckel"))
+    return {
+        "{{gdpr_beslut}}": beslut,
+        "{{gdpr_maskerat}}": f"Lämnas inte ut (maskerat): {maskerat}" if maskerat else "",
+        "{{gdpr_skal}}": skal,
+        "{{gdpr_handlingar}}": "\n".join(rader) or "Inga handlingar lämnas ut.",
+        "{{huvudman}}": huvudman_namn or "[uppgift saknas: huvudman – fyll i under Inställningar]",
+        "{{sokta_system}}": ", ".join(platser) or "diariet",
+        "{{kontaktperson_dso}}": dso or "[uppgift saknas: dataskyddsombud – fyll i under Inställningar]",
+    }
+
 def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
                  motivering, user, onskad_form="PA_STALLET", body=None, mall_id=None, extra=None):
     """Fatta beslut om begäran.
@@ -4491,8 +4528,13 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     mallar = ladda_mallar()
     
     # Välj mall: särskild mall för förbehåll (F5), annars lagrumsmall eller allmän mall.
+    # G25 (genomgång 2026-12-05): en begäran om registerutdrag fick TF-beslutet. Nu en egen mall med informationen
+    # i artikel 15.1 a–h och 15.2. Vad som lämnas ut prövas ändå enligt OSL (5 kap. 1 § dataskyddslagen).
+    gdpr = conn.execute("SELECT typ FROM arende WHERE id = ?", (beg["arende_id"],)).fetchone()[0] == "BEGARAN_GDPR"
     if mall_id:
         pass
+    elif gdpr and not forbehall_text:
+        mall_id = "beslut_gdpr_registerutdrag"
     elif forbehall_text:
         mall_id = "beslut_utlamnande_forbehall"
     elif typ == "UTLAMNANDE":
@@ -4582,11 +4624,13 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
         "{{beslutsfattare}}": user["namn"],
         "{{beslutsdatum}}": now.strftime("%Y-%m-%d"),
         "{{lagrum}}": ", ".join(lagrum_text(l) for l in lagrum) if lagrum else "",
-        "{{besvarshanvisning}}": (
+        "{{besvarshanvisning}}": "" if gdpr and typ == "UTLAMNANDE" else (
             (avgift_rad(conn, avgift, arende["arende_nr"] if arende else None) + "\n\n" + besvarshanvisning).strip()
             if onskad_form != "PA_STALLET" and avgift
             else besvarshanvisning
         ),
+        **(_gdpr_ersattningar(conn, beg, typ, fil_ids, maskerat, lagrum, motivering, huvudman_namn)
+           if mall_id == "beslut_gdpr_registerutdrag" else {}),
         "{{utlamningssatt}}": {"PA_STALLET": "på plats", "PAPPER": "per post", "EPOST": "per e-post",
                               "REKOMMENDERAT": "med rekommenderat brev", "HAMTAS": "genom att du hämtar dem personligen"
                               }.get(onskad_form, "på plats"),
@@ -4624,6 +4668,7 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     
     pdf_bytes = pdf_fran_markdown(doc_text)
     sha = store.write(pdf_bytes)
+    beslut_rubrik = "Beslut – registerutdrag" if gdpr else "Beslut – begäran om allmän handling"
 
     # Skapa handling för beslutsdokumentet. Ärver sekretess från begärans källhandling om den
     # skyddar sökandens identitet eller begärans innehåll (så att beslutet inte röjer namn i /sok eller diarieutdrag).
@@ -4632,8 +4677,8 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
         INSERT INTO handling (riktning, allman_status, upprattad_at, beskrivning,
             arende_id, process_kod, bevaras_till, avsandare, sekretess_lagrum, sekretess_falt,
             granskad_av, granskad_at)
-        VALUES ('UPPRATTAD', 'ALLMAN', ?, 'Beslut – begäran om allmän handling', ?, ?, ?, ?, ?, ?, ?, ?)
-    """, (now.isoformat(), beg["arende_id"], "9.9",
+        VALUES ('UPPRATTAD', 'ALLMAN', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (now.isoformat(), beslut_rubrik, beg["arende_id"], "9.9",
           plus_ar(now, 7).strftime("%Y-%m-%d"),
           # Skolan skrev beslutet själv, och beslutsfattaren har granskat det: det ska inte vänta i Att granska.
           # granskad_av är namnet, inte numret (X21, 2026-11-13; db.py rättar gamla rader).
@@ -4646,7 +4691,7 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
         VALUES (?, ?, 'application/pdf', ?, 'beslut.pdf', 'BESLUT', ?, ?)
     """, (beslut_handling_id, sha, len(pdf_bytes), doc_text, now.isoformat()))
     beslut_fil_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
-    fts_uppdatera(conn, beslut_handling_id, "Beslut – begäran om allmän handling")
+    fts_uppdatera(conn, beslut_handling_id, beslut_rubrik)
 
     # Räkna handlingar som lagts till efter sökningen
     sokning_at = beg["sokning_intygad_at"] or now.isoformat()
