@@ -56,6 +56,7 @@ Besluten nedan är därför "beslut: denna plan", inte beslut av användaren.
 | G46 (hugo-U2, U3, U4, U6) | Styrelsens uppföljning: dubbla uppföljningar för larm och anmälan i samma ärende, ingen begäran om redovisning på avslutade ärenden eller efter "Räcker", inga öppna frågor på startsidan | En uppföljning per ärende; begäran om redovisning går alltid; "Väntar på rektorns svar" på startsidan |
 | G47 (rut-sam-U1, U2, U4, U5) | Revisorn: text om Bläddra som inte finns, "Du ser inte innehållet" stämmer inte helt, nytt stickprov vid varje besök, andra nummerformat | Sanna texter; senaste ofärdiga stickprovet öppnas; samma nummer som i Sök |
 | G48 (rita-B4) | Styrelsepaketet: ett styrdokument som skrevs under på papper och skannades blev bara en bild | Paketet har också texten som PDF (`NN_nyckel_text.pdf`), och innehållsförteckningen säger det |
+| G49 (bo-V2, rut-sam-V7) | Tomt glapp över rubriken Att anmäla till huvudman på Idag; kopians namn har tiden i UTC men sidan visar svensk tid | CSS för `.rubrik-rad` överst i ett kort; namnet säger "(tiden i namnet är UTC)" |
 
 ## Läget
 - 2026-12-05 natt: fyra rättningsagenter i egna worktrees (/tmp/fix/eht, huvudman, revisor, begaran).
@@ -68,3 +69,6 @@ Besluten nedan är därför "beslut: denna plan", inte beslut av användaren.
   användaren: se morgonrapporten.
 - 2026-12-06 08:30: G48 (rita-B4, styrelsepaketet) rättad efter en kontroll av alla B-punkter mot planen. bo-B7
   (AI-stödet citerade 6 kap. 10 § fel en gång) är AI-kvalitet, inte kod: källorna i wiki och handbok är rätt.
+- 2026-12-06 08:55: G49 efter en kontroll av alla V-punkter mot rättningarna. Inte ändrat: hugo-V1 (rollen syns bara där
+  den är satt i ärendet, data), rita-V5/V6 (demons tre organisationsnamn, inställningar i demon), hugo-V7 (datumformat i
+  den automatiska webbläsaren), bo-V5 (panelen minns ditt eget val, M2; den öppnas inte av sig själv efter G27).

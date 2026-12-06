@@ -174,7 +174,7 @@
 <strong>{{ k.tid | datum }}</strong>
 <span>{% if k.typ == "KOPIA" %}Kopia i huset{% else %}Krypterad kopia{% endif %} · {{ "%.1f"|format(k.storlek / 1048576) }} MB</span>
 {% if k.ok is not none %}{% if k.ok %}<span class="badge badge-ok">Hel</span>{% else %}<span class="badge badge-varning">Inte hel</span>{% endif %}{% endif %}
-<small>{{ k.namn }}</small>
+<small>{{ k.namn }} (tiden i namnet är UTC)</small>
 </div>
 {% if k.typ == "KOPIA" %}
 <div class="kopia-knappar">
