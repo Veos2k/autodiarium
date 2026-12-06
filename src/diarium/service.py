@@ -2895,20 +2895,27 @@ def begaran_uppgifter(conn, begaran_id, sokande=None, kontakt=None,
     leverans.kontrollera_form_i_begaran(conn, begaran_id, onskad_form)  # efter beslutet: inte e-post eller länk vid sekretess
     
     # Hämta nuvarande värden för loggning
-    cur = conn.execute("SELECT sokande, sokande_kontakt, onskad_form FROM begaran WHERE id = ?",
-                      (begaran_id,)).fetchone()
+    cur = conn.execute("SELECT b.sokande, b.sokande_kontakt, b.onskad_form, b.status, b.ai_forslag_at, a.typ "
+                       "FROM begaran b JOIN arende a ON a.id = b.arende_id WHERE b.id = ?", (begaran_id,)).fetchone()
     fore = {"sokande": cur[0], "sokande_kontakt": cur[1], "onskad_form": cur[2]}
+    # G19 (beslut: docs/plan/2026-12-05_genomgang_fel.md): vid ett registerutdrag söker AI-stödet på personens namn och
+    # e-postadress. Fylls de i eller ändras efter att AI-stödet har sökt, söker det igen med de nya uppgifterna.
+    soker_igen = (cur[5] == "BEGARAN_GDPR" and cur[3] == "NY" and bool(cur[4])
+                  and any(ny and ny != gammal for ny, gammal in ((sokande, cur[0]), (kontakt, cur[1]))))
     
     with conn:
         conn.execute("""
             UPDATE begaran SET sokande = ?, sokande_kontakt = ?, onskad_form = ?
             WHERE id = ?
         """, (sokande, kontakt, onskad_form, begaran_id))
+        if soker_igen:
+            conn.execute("UPDATE begaran SET ai_forslag_at = NULL, ai_sokord = NULL, ai_fel = NULL, "
+                         "ai_sokplatser = NULL WHERE id = ?", (begaran_id,))
         
         logg(conn, aktor[0], "UPDATE", "begaran", begaran_id,
              fore=json.dumps(fore, default=str),
              efter=json.dumps({"sokande": sokande, "sokande_kontakt": kontakt,
-                              "onskad_form": onskad_form}),
+                              "onskad_form": onskad_form, **({"ai_soker_igen": True} if soker_igen else {})}),
              aktor_id=aktor[1])
 
 
@@ -3284,7 +3291,7 @@ def begaran_vantande(conn):
     """List begäranden som väntar på AI-förslag: status NY och AI har inte gått igenom ännu."""
     rows = conn.execute("""
         SELECT b.id, b.kanal, b.begaran_text, b.kalla_handling_id, b.sokande_kontakt,
-               a.typ
+               a.typ, b.sokande
         FROM begaran b
         JOIN arende a ON a.id = b.arende_id
         WHERE b.status = 'NY' AND b.ai_forslag_at IS NULL
@@ -3405,6 +3412,7 @@ def begaran_vantande(conn):
             "kalla_handling_id": kalla_id,
             "text": text,
             "fran": fran,
+            "sokande": b[6] or "",
             "bakgrund": [dict(r) for r in bakgrund],
             "kandidater": kandidater,
         })

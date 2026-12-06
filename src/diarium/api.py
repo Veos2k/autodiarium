@@ -1161,6 +1161,9 @@ async def granska_endpoint(request: Request):
             return JSONResponse({"granskade": len(klara), "kvar": len(kvar)}, headers=kvitto(
                 f"Klart. {len(klara)} {'handling är godkänd' if en else 'handlingar är godkända'}. "
                 f"{len(kvar)} står kvar: {oppna}", **{"HX-Refresh": "true"}))
+        if len(klara) > 1:  # G18: kvittot i KLART_API talar om en handling
+            return JSONResponse({"granskade": len(klara)},
+                                headers=kvitto(f"Klart. {len(klara)} handlingar är granskade och godkända."))
         return {"granskade": len(klara)}
     finally:
         conn.close()

@@ -114,7 +114,8 @@ def registrera_rutter(app, require_user):
             {"tal": sum(m1["serier"][0][1]) + sum(m1["serier"][1][1]), "etikett": "Nya handlingar",
              "text": f"under perioden · ett år tidigare: {fjol['nya_handlingar']}"},
             {"tal": m6["total"], "etikett": "Begäranden",
-             "text": f"{m6['pct']} % klara inom tidsmålet · ett år tidigare: {fjol['begaran_total']}"},
+             "text": (f"{m6['pct']} % klara inom tidsmålet" if m6["bedomda"] else "ingen klar än")
+             + f" · ett år tidigare: {fjol['begaran_total']}"},
             {"tal": f"{m8['pct']} %", "etikett": "Handlingar med sekretess",
              "text": f"{m8['med']} av {m8['total']} · ett år tidigare: {fjol['sekretess_pct']} %"},
             {"tal": m9["status"].get("OPPEN", 0), "etikett": "Öppna ärenden", "text": f"{m9['status'].get('AVSLUTAD', 0)} avslutade"},
@@ -162,7 +163,8 @@ def registrera_rutter(app, require_user):
              R.del_("Begäranden om allmänna handlingar och personuppgifter", None, c["d4"],
                     [T("Begäranden per period", ["Period"] + [n for n, _ in c["m4_serier"]], c["m4_rader"]),
                      T("Utfall", ["Utfall", "Antal"], utfall) if utfall else None],
-                    [("Klara inom tidsmålet", f"{c['m6']['pct']} % ({c['m6']['inom']} av {c['m6']['total']})"),
+                    [("Klara inom tidsmålet", (f"{c['m6']['pct']} % ({c['m6']['inom']} av {c['m6']['bedomda']} som är klara eller försenade)"
+                                              if c["m6"]["bedomda"] else "–")),
                      ("Handläggningstid, median (dagar)", c["m5"]["median"] if utfall else "–"),
                      ("Nio av tio klara inom (dagar)", c["m5"]["p90"] if utfall else "–")]),
              R.del_("Ärenden", f"{c['m9']['status'].get('OPPEN', 0)} öppna och {c['m9']['status'].get('AVSLUTAD', 0)} "

@@ -2681,7 +2681,7 @@ def register_ui_routes(app):
 
             valda = [dict(r) for r in conn.execute("""
                 SELECT h.id, h.beskrivning, h.avsandare, h.mottagare, h.riktning, h.sekretess_lagrum, h.arende_id,
-                       COALESCE(NULLIF(h.upprattad_at, ''), h.inkom_at) AS datum, a.arende_nr, a.rubrik AS arende_rubrik,
+                       h.allman_status, COALESCE(NULLIF(h.upprattad_at, ''), h.inkom_at) AS datum, a.arende_nr, a.rubrik AS arende_rubrik,
                        bh.status AS provning, bh.lagrum, bh.kalla, bh.skal, bh.tillagd_at, u.namn AS tillagd_namn,
                        bh.ai_granskad_at, bh.ai_passar, bh.ai_kommentar
                 FROM begaran_handling bh JOIN handling h ON h.id = bh.handling_id

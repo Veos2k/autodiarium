@@ -1158,8 +1158,9 @@ Nytt sedan förra varvet:
             if typ == "BEGARAN_GDPR":
                 # Registerutdrag: sök alltid på avsändarens adress och på namnet när det står i brevet, också när
                 # modellen inte gav några sökord (regel L3, BV9).
+                # Namnet som någon har fyllt i på begäran räknas också (G19).
                 adr = re.search(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", fran or "")
-                for extra in ((adr.group(0) if adr else ""), sokande):
+                for extra in ((adr.group(0) if adr else ""), sokande, (b.get("sokande") or "").strip()):
                     if extra and extra.lower() not in {s.lower() for s in nya}:
                         nya.append(extra)
         elif sv.get("klar"):

@@ -17,7 +17,7 @@
 <article class="begaran beslut-arende" id="b{{ b.id }}">
     <header class="beslut-huvud">
         {# Rubriken säger vilket ärende. Här: hur bråttom, hur mycket och vem som är ansvarig. Begäran själv står i steg 1. #}
-        <p class="begaran-meta">{% if b.typ == "GDPR" %}<span class="tagg">GDPR</span> {% endif %}{% if b.omprovning %}<span class="badge badge-varning">Omprövning</span> {% endif %}{% set k = b.tidsmal_at | tid_kvar %}{% if k %}<span class="bricka {{ k.niva }}">{{ k.text }}</span> {% endif %}Klart senast {{ b.tidsmal_at | dag }}
+        <p class="begaran-meta">{% if b.typ == "BEGARAN_GDPR" %}<span class="tagg">GDPR</span> {% endif %}{% if b.omprovning %}<span class="badge badge-varning">Omprövning</span> {% endif %}{% set k = b.tidsmal_at | tid_kvar %}{% if k %}<span class="bricka {{ k.niva }}">{{ k.text }}</span> {% endif %}Klart senast {{ b.tidsmal_at | dag }}
         · {{ b.antal_i_arendet }} {{ "handling" if b.antal_i_arendet == 1 else "handlingar" }} i ärendet
         · Ansvarig: {% if b.tilldelad_id == user.id %}<strong>du</strong>{% else %}{{ b.tilldelad_namn or "ingen än" }}{% endif %}
         · <a href="/begaran/{{ b.id }}?fran_sida=beslut">Begärans sida</a></p>
@@ -102,7 +102,7 @@
     <details class="handling" id="h{{ b.id }}-{{ h.id }}"{% if loop.first and loop.last %} open{% endif %}>
         <summary>
             <h3>Handling {{ h | diarienr }} – {{ h.beskrivning }}</h3>
-            <span class="handling-meta">{{ h.provning }}{% if h.rutor %} · {{ h.rutor | length }} masknings{{ "ruta" if h.rutor | length == 1 else "rutor" }}{% elif h.status == "DELVIS" and not h.utdrag %} · <span class="badge badge-varning">Inget maskat än</span>{% endif %}</span>
+            <span class="handling-meta">{% if h.allman_status == "FORE_2027" %}<span class="badge badge-varning">Från före 2027 (inte allmän)</span> · {% endif %}{{ h.provning }}{% if h.rutor %} · {{ h.rutor | length }} masknings{{ "ruta" if h.rutor | length == 1 else "rutor" }}{% elif h.status == "DELVIS" and not h.utdrag %} · <span class="badge badge-varning">Inget maskat än</span>{% endif %}</span>
         </summary>
         <p class="handling-oppna"><small><a href="/handlingar/{{ h.id }}">Öppna handlingen {{ h | diarienr }} i diariet</a></small></p>
         <div class="granska-yta{% if h.sidor %} med-sidor{% endif %}">
@@ -112,6 +112,9 @@
             <span class="ai-utkast-label">{{ "Diariets prövning" if h.utdrag else "AI-utkast" }} – du beslutar</span>
             <p><strong>{{ h.provning }}</strong>{% if h.lagrum %} – {% set lank = h.lagrum | lagrum_lank %}{% if lank %}<a href="{{ lank }}" target="_blank" rel="noopener" title="Läs om {{ h.lagrum }} i lagwikin">{{ h.lagrum }}</a>{% else %}{{ h.lagrum }}{% endif %}{% set info = h.lagrum | lagrum_info %}{% if info %}<br><small class="lagrum-kort">Skyddar: {{ info.skyddar }}</small>{% endif %}{% endif %}</p>
             {% if h.motivering %}<p>{{ h.motivering }}</p>{% endif %}
+            {% if h.allman_status == "FORE_2027" and b.typ != "BEGARAN_GDPR" %}<p class="notis varning fore-2027" role="note"><strong>Handlingen är från före 2027 och är inte allmän.</strong>
+            Den kom in eller upprättades före 2027-01-01. Då gäller inte reglerna om allmänna handlingar för den (övergångsbestämmelserna till 2 kap. 3 a § OSL).
+            <a href="/wiki/osl-2-3a#overgang">Läs mer</a></p>{% endif %}
             {% if h.utdrag %}<p><small>Diariet gjorde utdraget. Det som är dolt står som [sekretess] i filen, så inget behöver maskas.
             Lagrum: {{ h.utdrag_lagrum | join(", ") or "–" }}.</small></p>
             {% elif h.kalla != "AI" %}

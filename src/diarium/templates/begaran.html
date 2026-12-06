@@ -31,6 +31,7 @@
 {%- endmacro %}
 {% macro markering(t) -%}
 {% for l in t.sekretess_lagrum | fran_json %}<span class="badge badge-varning">{{ l }}</span> {% else %}–{% endfor %}
+{%- if t.allman_status == "FORE_2027" %}<br><span class="badge badge-varning fore-2027">Från före 2027 (inte allmän)</span>{% endif %}
 {%- endmacro %}
 {% from "_steg.html" import stegrad %}
 {% from "_fullmakt.html" import kontrollruta, varning as fullmakt_varning %}
