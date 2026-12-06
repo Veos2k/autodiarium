@@ -62,3 +62,6 @@ Besluten nedan är därför "beslut: denna plan", inte beslut av användaren.
   fix-begaran, fix-visual). Hela sviten grön (full239 + rättat test_eht_per_elev). G11 inte ändrad (plan 2026-11-15
   R3 gäller; fråga till användaren). Öppet: G7 andra ärendet i samma händelse (datamodell), G4 personal utan konto,
   rut-sam-V4 datum 2027 i demodata. G33–G47 pågår (fix-ux-admin, fix-ux-eht).
+- 2026-12-06 08:10: G33–G47 klara och sammanslagna (fix-ux-admin 3a93f47, fix-ux-eht a57e797). Hela sviten grön
+  (full241: 2433). Ny regel R9 i plan 2026-11-15 (G46: begäran om redovisning också i avslutade ärenden). Kvar för
+  användaren: se morgonrapporten.
