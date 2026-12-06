@@ -1617,7 +1617,7 @@ details.forbehall-val[open] { padding: .75rem 1rem; border: 1px solid var(--bord
 .anmal-granska-forslag { margin: .45rem 0; padding: .5rem .7rem; background: var(--surface); border-radius: 6px; border: 1px solid var(--border); white-space: pre-wrap; }
 .anmal-granska-svar.inaktuell { opacity: .65; }
 .anmal-andrad-notis { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin: .45rem 0 .2rem; font-size: .92rem; }
-.anmal-andrad-notis[hidden], .anmal-steg-fraga[hidden] { display: none; }
+.anmal-andrad-notis[hidden], .anmal-steg-fraga[hidden], .anmal-granska-rad button[hidden] { display: none; }
 .anmal-steg-fraga { margin: .55rem 0 .2rem; }
 .anmal-steg-fraga p { margin: 0 0 .45rem; }
 .anmal-matchade { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: .45rem 0; }
@@ -1625,6 +1625,17 @@ details.anmal-person-ruta { margin: .75rem 0; padding: .55rem .85rem; border: 1p
 details.anmal-person-ruta > summary { cursor: pointer; font-weight: 600; color: var(--primary); }
 details.anmal-person-ruta[open] > summary { margin-bottom: .6rem; }
 .valda-elever .infoga-namn { margin-left: .25rem; font-size: .82rem; padding: .1rem .35rem; }
+.foremal-rubrik-rad { display: flex; align-items: center; gap: .45rem; padding-bottom: .5rem; margin-bottom: .75rem; border-bottom: 1px solid var(--border); }
+.foremal-rubrik-rad h2 { margin: 0; padding: 0; border: 0; }
+.foremal-led { margin: 0 0 .85rem; }
+.foremal-chips { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: .2rem 0 .45rem; }
+.foremal-chips .chip.aktiv { background: var(--primary); color: #fff; border-color: var(--primary); }
+.foremal-chips #foremal-typ { flex: 1 1 13rem; min-width: 12rem; max-width: 20rem; margin: 0; }
+.foremal-saknas { margin-top: .25rem; }
+.foremal-saknas > summary { cursor: pointer; font-size: .88rem; color: var(--muted); }
+.foremal-saknas[open] > summary { margin-bottom: .35rem; }
+.foremal-vh { display: inline-flex; align-items: center; gap: .45rem; margin-top: .55rem; font-weight: 500; }
+.foremal-ai-rubrik { margin: .35rem 0 .25rem; }
 details.maska-mer > summary { cursor: pointer; font-weight: 600; color: var(--primary); }
 /* Pröva handling i Beslut (beslut av användaren 2026-11-23): bedömning och maskningsverktyg först i två kolumner,
    därefter dokumentet i full bredd under för bästa läsbarhet. */

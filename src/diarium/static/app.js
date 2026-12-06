@@ -4822,6 +4822,186 @@ document.addEventListener('keydown', e => {
     }
 })();
 
+// Omhändertagande av föremål (5 kap. 22–24 §§ skollagen, OF2–OF3, beslut av användaren 2026-12-06):
+// snabbchips, lokal AI-förberedelse av rubrik/rapporttext/laglig grund samt spärr mot inaktuella förslag.
+(() => {
+    const form = document.getElementById('foremal-form');
+    if (!form) return;
+    form.querySelectorAll('[data-bara-js]').forEach(e => { e.hidden = false; });
+    const typ = document.getElementById('foremal-typ');
+    const besk = document.getElementById('foremal-beskrivning');
+    const aiBtn = document.getElementById('btn-foremal-ai');
+    const aterstall = document.getElementById('btn-foremal-aterstall');
+    const svar = document.getElementById('foremal-ai-svar');
+    const doldRubrik = document.getElementById('foremal-ai-rubrik');
+    const doldText = document.getElementById('foremal-ai-text');
+    const chips = [...form.querySelectorAll('[data-foremal-chip]')];
+    const grundText = aiBtn ? aiBtn.textContent : '';
+    let internAndring = false;
+
+    const valjRadio = (namn, varde) => {
+        const r = form.querySelector('input[name="' + namn + '"][value="' + CSS.escape(varde) + '"]');
+        if (r) r.checked = true;
+    };
+
+    chips.forEach(c => {
+        c.addEventListener('click', () => {
+            const val = c.dataset.foremalChip || '';
+            chips.forEach(x => x.classList.toggle('aktiv', x === c));
+            if (typ) {
+                typ.value = val === 'Annat' ? '' : val;
+                if (val === 'Annat') typ.focus();
+            }
+            if (val === 'Vape' || val === 'Snus') valjRadio('aterlamnande', 'VARDNADSHAVARE');
+            else if (val === 'Mobiltelefon') valjRadio('aterlamnande', 'SKOLDAGENS_SLUT');
+            if (val !== 'Annat' && besk && !besk.value.trim()) besk.focus();
+        });
+    });
+
+    if (besk) {
+        besk.addEventListener('input', () => {
+            if (internAndring) return;
+            if (doldRubrik) doldRubrik.value = '';
+            if (doldText) doldText.value = '';
+            if (svar && !svar.hidden) {
+                svar.classList.add('inaktuell');
+                const anv = svar.querySelector('[data-anvand-foremal-ai]');
+                if (anv) {
+                    anv.disabled = true;
+                    anv.title = 'Texten har ändrats — klicka Förbered dokumentation (AI) igen.';
+                }
+            }
+        });
+    }
+
+    if (aterstall && besk) {
+        aterstall.addEventListener('click', () => {
+            if (typeof besk.dataset.egenText === 'string') {
+                besk.value = besk.dataset.egenText;
+                delete besk.dataset.egenText;
+                if (doldRubrik) doldRubrik.value = '';
+                if (doldText) doldText.value = '';
+                besk.dispatchEvent(new Event('input', {bubbles: true}));
+                besk.focus();
+            }
+            aterstall.hidden = true;
+        });
+    }
+
+    if (!aiBtn || !besk || !svar) return;
+    const visaFel = msg => {
+        svar.className = 'anmal-granska-svar notis fel';
+        svar.replaceChildren();
+        const p = document.createElement('p');
+        p.textContent = msg;
+        svar.appendChild(p);
+        svar.hidden = false;
+    };
+
+    aiBtn.addEventListener('click', async () => {
+        if (besk.value.trim().length < 10) {
+            visaFel('Skriv minst 10 tecken om vad som hände innan du förbereder dokumentationen.');
+            besk.focus();
+            return;
+        }
+        aiBtn.disabled = true;
+        aiBtn.textContent = 'Förbereder dokumentation…';
+        const yta = besk.closest('.formulera-falt');
+        const klar = () => {
+            if (yta) yta.classList.remove('arbetar');
+            besk.readOnly = false;
+            besk.removeAttribute('aria-busy');
+            aiBtn.disabled = false;
+            aiBtn.textContent = grundText;
+        };
+        if (yta) yta.classList.add('arbetar');
+        besk.readOnly = true;
+        besk.setAttribute('aria-busy', 'true');
+        svar.hidden = true;
+        svar.classList.remove('inaktuell');
+        svar.replaceChildren();
+
+        const fd = new FormData();
+        fd.append('beskrivning', besk.value);
+        if (typ && typ.value.trim()) fd.append('foremal', typ.value.trim());
+        const elevF = document.getElementById('foremal-elev-namn');
+        if (elevF && elevF.value.trim()) fd.append('elev_namn', elevF.value.trim());
+        form.querySelectorAll('input[name="person_id"]').forEach(inp => {
+            if (inp.value) fd.append('person_id', inp.value);
+        });
+
+        try {
+            const r = await fetch(aiBtn.dataset.foremalAi, {method: 'POST', body: fd});
+            if (!r.ok) {
+                let d = 'Kunde inte förbereda dokumentationen just nu (' + r.status + ').';
+                try { d = (await r.json()).detail || d; } catch (_) {}
+                throw new Error(d);
+            }
+            const data = await r.json();
+            klar();
+            const harVarning = Array.isArray(data.varningar) && data.varningar.length > 0;
+            svar.className = 'anmal-granska-svar notis ' + (data.aterlamnande === 'POLIS' ? 'varning' : 'info');
+            const rubP = document.createElement('p');
+            const st = document.createElement('strong');
+            st.textContent = data.ai_svarade ? 'AI-förslag till dokumentation' : 'Automatisk lagkontroll';
+            rubP.appendChild(st);
+            svar.appendChild(rubP);
+
+            if (harVarning) {
+                const ul = document.createElement('ul');
+                data.varningar.forEach(w => {
+                    const li = document.createElement('li');
+                    li.textContent = w;
+                    ul.appendChild(li);
+                });
+                svar.appendChild(ul);
+            }
+            if (data.kommentar) {
+                const kp = document.createElement('p');
+                kp.textContent = data.kommentar;
+                svar.appendChild(kp);
+            }
+            if (data.rubrik) {
+                const dp = document.createElement('p');
+                dp.className = 'foremal-ai-rubrik';
+                const s1 = document.createElement('strong');
+                s1.textContent = 'Diarierubrik (neutral): ';
+                dp.append(s1, document.createTextNode(data.rubrik));
+                svar.appendChild(dp);
+            }
+            if (data.text) {
+                const fp = document.createElement('p');
+                fp.className = 'anmal-granska-forslag';
+                fp.textContent = data.text;
+                svar.appendChild(fp);
+            }
+            const anvand = document.createElement('button');
+            anvand.type = 'button';
+            anvand.className = 'sekundar liten';
+            anvand.dataset.anvandForemalAi = '1';
+            anvand.textContent = 'Använd AI:ns förslag';
+            anvand.addEventListener('click', () => {
+                if (svar.classList.contains('inaktuell')) return;
+                internAndring = true;
+                if (typeof besk.dataset.egenText !== 'string') besk.dataset.egenText = besk.value;
+                if (data.text) besk.value = data.text;
+                if (doldRubrik) doldRubrik.value = data.rubrik || '';
+                if (doldText) doldText.value = data.text || '';
+                if (data.grund) valjRadio('grund', data.grund);
+                if (data.aterlamnande) valjRadio('aterlamnande', data.aterlamnande);
+                if (aterstall) aterstall.hidden = false;
+                internAndring = false;
+                besk.focus();
+            });
+            svar.appendChild(anvand);
+            svar.hidden = false;
+        } catch (err) {
+            klar();
+            visaFel(err.message || 'Kunde inte nå AI-stödet just nu — du kan registrera direkt ändå.');
+        }
+    });
+})();
+
 // Bekräftelseruta som skickar användaren vidare till startsidan efter några sekunder (beslut av användaren 2026-11-23).
 (() => {
     const el = document.querySelector('[data-vidare-till]');

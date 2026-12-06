@@ -1,0 +1,257 @@
+"""HTTP-tester för Omhändertagande av föremål i Personalingången (5 kap. 22–24 §§ skollagen, OF1–OF5,
+beslut av användaren 2026-12-06). Allt via HTTP (AGENTS.md T1, T3, T4)."""
+import json
+import os
+import re
+import sqlite3
+import sys
+from datetime import date, timedelta
+
+import pytest
+from bs4 import BeautifulSoup
+
+sys.path.insert(0, os.path.dirname(__file__))
+from anmal_hjalp import falsk_post, porten  # noqa: E402
+from test_eht_anmal import ANMALAN  # noqa: E402
+from test_elevarende_p0 import env, logga_in  # noqa: E402,F401
+from test_en_sida import _utan_ai  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _rensa():
+    from diarium import foremal
+    foremal._SENASTE.clear()
+    foremal._FORSLAG_SENASTE.clear()
+    yield
+    foremal._SENASTE.clear()
+    foremal._FORSLAG_SENASTE.clear()
+
+
+@pytest.fixture
+def mejl(monkeypatch):
+    return falsk_post(monkeypatch)
+
+
+def _db(db):
+    c = sqlite3.connect(db)
+    c.row_factory = sqlite3.Row
+    return c
+
+
+def test_of1_foremal_kraver_porten_och_lankas_fran_personalingang(env, mejl):
+    """OF1 + T3: /lamna-in?val=foremal kräver Porten; POST utan Porten ger 403 och skapar inget."""
+    client, db = env
+
+    # Utan Porten: GET visar Porten med val=foremal; båda POST-rutterna ger 403.
+    r_utan = client.get("/lamna-in?val=foremal")
+    assert r_utan.status_code == 200
+    assert BeautifulSoup(r_utan.text, "html.parser").select_one("form#porten input[name=val][value=foremal]")
+
+    r_post_utan = client.post("/lamna-in/foremal", data={
+        "elev_namn": "Test Elev 8B",
+        "foremal": "Vape",
+        "beskrivning": "Omhändertog en vape i korridoren efter rasten.",
+        "grund": "STORANDE",
+        "aterlamnande": "VARDNADSHAVARE",
+    })
+    assert r_post_utan.status_code == 403
+
+    r_ai_utan = client.post("/lamna-in/foremal/forslag", data={
+        "foremal": "Vape",
+        "beskrivning": "Omhändertog en vape i korridoren efter rasten.",
+    })
+    assert r_ai_utan.status_code == 403
+
+    c = _db(db)
+    assert c.execute("SELECT COUNT(*) FROM audit_logg WHERE tabell = 'foremal_personal'").fetchone()[0] == 0
+    c.close()
+
+    # Genom Porten med val=foremal -> landar direkt på /lamna-in?val=foremal.
+    assert client.post("/lamna-in/porten", data={"epost": ANMALAN["epost"], "val": "foremal"}).status_code == 200
+    lank = re.search(r"/lamna-in/oppna/[\w-]+", mejl[-1][2]).group(0)
+    r_oppna = client.post(lank, follow_redirects=False)
+    assert r_oppna.status_code == 303 and r_oppna.headers["location"] == "/lamna-in?val=foremal"
+
+    # Valsidan visar kortet Omhändertaget föremål under Registrera uppgifter.
+    s_val = BeautifulSoup(client.get("/lamna-in").text, "html.parser")
+    kort = s_val.select_one('#li-lamna a#li-val-foremal[href="/lamna-in?val=foremal"]')
+    assert kort is not None and "Omhändertaget föremål" in kort.get_text()
+
+    # Formuläret är kompakt, visar verifierad personal, elevval, chips, 5 kap. 22–23 §§ och följer E3 (_utan_ai).
+    s = BeautifulSoup(client.get("/lamna-in?val=foremal").text, "html.parser")
+    form = s.select_one('form#foremal-form[action="/lamna-in/foremal"]')
+    assert form is not None
+    assert "Ola Idrott" in s.get_text() and ANMALAN["epost"] in s.get_text()
+    assert form.select_one('input#anmal-person-q[hx-get="/lamna-in/anmal/personer"]') is not None
+    assert [r["value"] for r in form.select('input[name="grund"]')] == ["STORANDE", "KRANKANDE", "FARA"]
+    assert [r["value"] for r in form.select('input[name="aterlamnande"]')] == ["SKOLDAGENS_SLUT", "VARDNADSHAVARE", "POLIS"]
+    assert form.select_one("#btn-foremal-ai") is not None
+    assert _utan_ai(s)
+
+
+def test_of3_ai_forslag_snyggar_till_rubrik_body_och_varnar_vid_narkotika_eller_vape(env, monkeypatch):
+    """OF3: POST /lamna-in/foremal/forslag använder lokal AI för neutral rubrik (utan elevnamn), saklig body,
+    föreslagen 5 kap. 22–23 §-grund samt deterministisk lagvarning för vape/snus och misstänkt narkotika."""
+    client, db = env
+    porten(client, ANMALAN["epost"])
+
+    # För kort text -> 400 + X-Fel-Falt: beskrivning.
+    r_kort = client.post("/lamna-in/foremal/forslag", data={"foremal": "Vape", "beskrivning": "kort"})
+    assert r_kort.status_code == 400 and r_kort.headers.get("X-Fel-Falt") == "beskrivning"
+
+    c = _db(db)
+    elev = c.execute("SELECT id, namn, klass FROM person WHERE aktiv = 1 AND typ = 'ELEV' AND COALESCE(skydd, 0) = 0 ORDER BY id LIMIT 1").fetchone()
+    c.close()
+
+    # Mocka lokal LLM och kontrollera även att ett ev. elevnamn i AI-rubrik alltid rensas bort (PII-skydd).
+    async def falsk_llm(prompt, system, schema, vanta=35):
+        return {
+            "rubrik": f"Omhändertagande av föremål ({elev['namn']}) – {elev['klass'] or 'åk 8'}",
+            "text": f"Efter lunchrasten använde {elev['namn']} en vape i korridoren på ett sätt som störde undervisningen. Föremålet omhändertogs enligt 5 kap. 22 § skollagen.",
+            "grund": "STORANDE",
+            "aterlamnande": "VARDNADSHAVARE",
+            "kommentar": "Texten är renskriven sakligt och grunden Störande för utbildningen föreslås.",
+        }
+
+    monkeypatch.setattr("diarium.formulera._llm", falsk_llm)
+    r = client.post("/lamna-in/foremal/forslag", data={
+        "person_id": str(elev["id"]),
+        "foremal": "Vape",
+        "beskrivning": "tog en vape i korridoren efter lunch, störde lektionen",
+    })
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["ai_svarade"] is True
+    assert d["grund"] == "STORANDE" and d["aterlamnande"] == "VARDNADSHAVARE"
+    assert elev["namn"].split()[0] not in d["rubrik"], f"Elevnamn får aldrig läcka in i diarierubriken: {d['rubrik']}"
+    assert "Omhändertagande" in d["rubrik"]
+    assert "5 kap. 22 §" in d["text"]
+    assert any("4" in v or "vårdnadshavare" in v.lower() for v in d["varningar"])
+
+    # Misstänkt THC-vape / narkotika -> deterministisk polisvarning och POLIS-rekommendation (5 kap. 23 § 2 st.).
+    r_thc = client.post("/lamna-in/foremal/forslag", data={
+        "person_id": str(elev["id"]),
+        "foremal": "Vape",
+        "beskrivning": "Omhändertog en vape som luktar cannabis och misstänks innehålla THC på toaletten.",
+    })
+    assert r_thc.status_code == 200
+    d_thc = r_thc.json()
+    assert d_thc["aterlamnande"] == "POLIS"
+    assert any("polismyndigheten" in v.lower() or "polis" in v.lower() for v in d_thc["varningar"])
+
+
+def test_of2_of4_hela_flodet_vape_4_dagar_och_polis_och_negativ_atkomst(env, mejl, monkeypatch):
+    """OF2 + OF4 (T1, T3, T4):
+    1) Vape/snus med vald elev + VARDNADSHAVARE -> OMHANDERTAGANDE-ärende, neutral rubrik, UPPRATTAD/PERSONALPORTAL PDF
+       med OSL 23:2 st.2, exakt 4-dagarsfrist i PDF och på rektorns uppgift, noll PII i audit_logg, kvittomejl.
+    2) POLIS + bifogad fil -> skyndsam polisuppgift i dag + foremal_polis-notis till BESLUTSFATTARE.
+    3) T3: offentligt /oppet läcker inget elevnamn; ogiltig inmatning ger 400 med X-Fel-Falt."""
+    client, db = env
+    porten(client, ANMALAN["epost"])
+
+    c = _db(db)
+    elev = c.execute("SELECT id, namn, klass FROM person WHERE aktiv = 1 AND typ = 'ELEV' AND COALESCE(skydd, 0) = 0 ORDER BY id LIMIT 1").fetchone()
+    c.close()
+
+    # Saknar elev -> 400 + X-Fel-Falt: elev.
+    r_utan_elev = client.post("/lamna-in/foremal", data={
+        "foremal": "Snus",
+        "beskrivning": "Omhändertog en snusdosa under matematiklektionen efter upprepade tillsägelser.",
+        "grund": "STORANDE",
+        "aterlamnande": "VARDNADSHAVARE",
+    })
+    assert r_utan_elev.status_code == 400 and r_utan_elev.headers.get("X-Fel-Falt") == "elev"
+
+    # Mocka lokal AI för automatisk rapportpolering vid inlämning.
+    async def falsk_llm(prompt, system, schema, vanta=35):
+        return {
+            "rubrik": f"Omhändertagande av föremål – {elev['klass'] or 'grundskola'}",
+            "text": "Under rasten i korridoren använde eleven en e-cigarett (vape) i strid med skolans ordningsregler. Föremålet omhändertogs och förvaras låst på expeditionen.",
+            "grund": "STORANDE",
+            "aterlamnande": "VARDNADSHAVARE",
+            "kommentar": "Renskriven.",
+        }
+
+    monkeypatch.setattr("diarium.formulera._llm", falsk_llm)
+    idag = date.today()
+    dag4 = (idag + timedelta(days=4)).isoformat()
+
+    r1 = client.post("/lamna-in/foremal", data={
+        "person_id": str(elev["id"]),
+        "foremal": "Vape",
+        "beskrivning": "tog en vape i korridoren på rasten, lade in i låst skåp",
+        "grund": "STORANDE",
+        "aterlamnande": "VARDNADSHAVARE",
+    })
+    assert r1.status_code == 200, r1.text[:400]
+    s1 = BeautifulSoup(r1.text, "html.parser")
+    nr1 = s1.select_one("#foremal-nr").get_text(strip=True)
+    assert nr1 and dag4 in s1.get_text() and "Ola Idrott" in s1.get_text()
+
+    c = _db(db)
+    a1 = c.execute("SELECT id, typ, rubrik, tilldelad_id, tidsmal_at FROM arende WHERE arende_nr = ?", (nr1,)).fetchone()
+    assert a1["typ"] == "OMHANDERTAGANDE"
+    assert a1["tilldelad_id"] is not None, "Rektorn ska tilldelas ärendet"
+    assert elev["namn"].split()[0] not in a1["rubrik"] and "Ola" not in a1["rubrik"]
+
+    # Eleven kopplad som deltagare.
+    deltagare = c.execute("SELECT person_id, roll FROM arende_deltagare WHERE arende_id = ?", (a1["id"],)).fetchall()
+    assert any(d["person_id"] == elev["id"] and d["roll"] == "ELEV" for d in deltagare)
+
+    # Handlingen är UPPRATTAD/PERSONALPORTAL, OSL 23:2 st.2, ogranskad, process_kod 3.1, PDF har AI-text + original + dag4 + elevnamn.
+    h1 = c.execute(
+        "SELECT id, allman_status, process_kod, riktning, kanal, avsandare, upprattad_av, beskrivning, "
+        "sekretess_lagrum, granskad_av FROM handling WHERE arende_id = ?",
+        (a1["id"],),
+    ).fetchone()
+    assert h1["allman_status"] == "ALLMAN" and h1["process_kod"] == "3.1"
+    assert h1["riktning"] == "UPPRATTAD" and h1["kanal"] == "PERSONALPORTAL"
+    assert h1["avsandare"] is None and "Ola Idrott" in (h1["upprattad_av"] or "")
+    assert h1["granskad_av"] is None
+    assert json.loads(h1["sekretess_lagrum"]) == ["OSL 23:2 st.2"]
+    assert elev["namn"].split()[0] not in h1["beskrivning"]
+
+    pdf1 = c.execute("SELECT extraherad_text FROM fil WHERE handling_id = ? AND roll = 'ORIGINAL'", (h1["id"],)).fetchone()["extraherad_text"]
+    assert elev["namn"] in pdf1 and "Ola Idrott" in pdf1 and "5 kap." in pdf1 and dag4 in pdf1
+    assert "e-cigarett (vape)" in pdf1 and "tog en vape i korridoren" in pdf1
+
+    # Rektorn har uppgifter för vårdnadshavarkontakt + återlämnande senast dag 4.
+    uppg1 = c.execute("SELECT text, tidsmal_at, mall FROM arende_uppgift WHERE arende_id = ? ORDER BY id", (a1["id"],)).fetchall()
+    mallar1 = {u["mall"]: u["tidsmal_at"] for u in uppg1}
+    assert "FOREMAL_VH" in mallar1 and mallar1.get("FOREMAL_ATERLAMNA") == dag4
+
+    # 2) POLIS-fallet med bilaga -> skyndsam polisuppgift + foremal_polis-notis + bilaga i ärendet.
+    r2 = client.post(
+        "/lamna-in/foremal",
+        data={
+            "person_id": str(elev["id"]),
+            "foremal": "Vape",
+            "beskrivning": "Omhändertog en vape på elevtoaletten som misstänks innehålla narkotikaklassat innehåll (THC).",
+            "grund": "FARA",
+            "aterlamnande": "POLIS",
+            "vh_informerad": "1",
+        },
+        files=[("filer", ("foto.txt", b"Bilaga omhandertagande", "text/plain"))],
+    )
+    assert r2.status_code == 200, r2.text[:400]
+    nr2 = BeautifulSoup(r2.text, "html.parser").select_one("#foremal-nr").get_text(strip=True)
+    a2 = c.execute("SELECT id FROM arende WHERE arende_nr = ?", (nr2,)).fetchone()
+    h2_rader = c.execute("SELECT beskrivning FROM handling WHERE arende_id = ? ORDER BY id", (a2["id"],)).fetchall()
+    assert len(h2_rader) == 2 and h2_rader[1]["beskrivning"] == "Fil bifogad till omhändertagande av föremål"
+    uppg2 = {u["mall"]: u["tidsmal_at"] for u in c.execute("SELECT mall, tidsmal_at FROM arende_uppgift WHERE arende_id = ?", (a2["id"],)).fetchall()}
+    assert uppg2.get("FOREMAL_POLIS") == idag.isoformat()
+    assert "FOREMAL_VH" not in uppg2, "Vårdnadshavare redan informerad"
+    assert c.execute("SELECT 1 FROM notis WHERE skal = 'foremal_polis' AND lank = ?", (f"/arenden/{a2['id']}",)).fetchone()
+
+    # Noll PII i audit_logg.
+    for rad in c.execute("SELECT fore, efter, orsak FROM audit_logg WHERE tabell = 'foremal_personal'").fetchall():
+        allt = " ".join(str(x or "") for x in (rad["fore"], rad["efter"], rad["orsak"]))
+        assert elev["namn"].split()[0] not in allt and "Ola" not in allt and "vape" not in allt.lower()
+    c.close()
+
+    # Kvitto-mejl skickades.
+    assert any(m[0] == ANMALAN["epost"] and nr1 in m[2] for m in mejl)
+
+    # T3: offentligt /oppet visar aldrig elevens namn.
+    oppet = client.get("/oppet").text
+    assert elev["namn"] not in oppet

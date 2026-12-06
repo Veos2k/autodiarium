@@ -53,6 +53,7 @@ def test_personalingang_utan_112_och_med_registrera_uppgifter(env, mejl):
 
     # Ändrat medvetet (P1-IMP-01): Registrera uppgifter har nu fyra val inkl. Oro för barn eller elev (?val=oro).
     # Ändrat medvetet (beslut av användaren 2026-12-04, KP1): femte kortet Klagomål (?val=klagomal) enbart för verifierad personal bakom Porten.
+    # Ändrat medvetet (beslut av användaren 2026-12-06, OF1): sjätte kortet Omhändertaget föremål (?val=foremal, 5 kap. 22–24 §§ skollagen).
     reg_kort = [(a["id"], a["href"], a.select_one("strong").get_text(strip=True)) for a in reg.select("a.li-val-ruta")]
     assert reg_kort == [
         ("li-val-elev", "/lamna-in?val=elev", "Kränkning"),
@@ -60,6 +61,7 @@ def test_personalingang_utan_112_och_med_registrera_uppgifter(env, mejl):
         ("li-val-olycka", "/lamna-in?val=olycka", "Olycksfall"),
         ("li-val-fil", "/lamna-in?val=fil", "Handling"),
         ("li-val-klagomal", "/lamna-in?val=klagomal", "Klagomål"),
+        ("li-val-foremal", "/lamna-in?val=foremal", "Omhändertaget föremål"),
     ], reg_kort
     assert [a["href"] for a in hamta.select("a.li-val-ruta")] == ["/lamna-in?val=tjanst", "/lamna-in?val=mina"]
 

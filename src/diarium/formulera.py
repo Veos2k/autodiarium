@@ -351,3 +351,136 @@ async def anmalan_granska(text, sort="KRANKNING", samtal="", valda_namn=()):
         "forslag": forslag,
         "ai_svarade": ai_svarade,
     }
+
+
+_FOREMAL_POLIS_ORD = re.compile(
+    r"\b(narkotik\w*|cannabis|thc|hasch|marijuana|amfetamin|kokain|droger|kniv\w*|skjutvapen|stickvapen|slagvapen|"
+    r"pistol\w*|revolver\w*|gevär\w*|batong\w*|pepparspray|knogjärn|fyrverkeri\w*|smällare|spräng\w*|stöldgods|stulen|stulna)\b",
+    re.I,
+)
+_FOREMAL_VAPEN_ORD = re.compile(r"\bvapen\b", re.I)
+_FOREMAL_NIKOTIN_ORD = re.compile(
+    r"\b(vape\w*|e-?cig\w*|snus\w*|nikotin\w*|cigarett\w*|tobak\w*|tändare)\b",
+    re.I,
+)
+_FOREMAL_SYSTEM = (
+    "Du hjälper skolpersonal på en svensk skola att dokumentera ett omhändertagande av föremål enligt 5 kap. 22–24 §§ "
+    "skollagen så att rapporten blir saklig, korrekt och prydlig i skolans diarium.\n"
+    "Svara bara med JSON: {\"rubrik\": \"...\", \"text\": \"...\", \"grund\": \"STORANDE\"|\"KRANKANDE\"|\"FARA\", "
+    "\"aterlamnande\": \"SKOLDAGENS_SLUT\"|\"VARDNADSHAVARE\"|\"POLIS\", \"kommentar\": \"...\"}.\n"
+    "Regler:\n"
+    "1. rubrik: kort, neutral diarierubrik på högst 80 tecken, UTAN elevnamn, personnummer eller känsliga detaljer "
+    "(t.ex. 'Omhändertagande av föremål – åk 8B' eller 'Omhändertagande av föremål').\n"
+    "2. text: saklig, tydlig och opersonlig redogörelse på god svenska för 5 kap. 24 §-dokumentationen. Behåll ALLA "
+    "fakta (vilket föremål, ungefär när/var, vad som hände, hur föremålet förvaras) och elevens namn om det angetts. "
+    "Ta bort talspråk och värdeord; hitta aldrig på fakta eller klockslag som inte står i texten. "
+    "Gäller det en vape: skriv alltid 'e-cigarett', 'e-cigaretten' eller 'vape-enheten' — skriv ALDRIG ordet 'vapen' "
+    "(som kan förväxlas med skjutvapen eller kniv).\n"
+    "3. grund: välj den mest träffande lagliga grunden i 5 kap. 22 §: STORANDE (störande för utbildningen), "
+    "KRANKANDE (kränkande för elever/personal, t.ex. smygfilmning) eller FARA (fara för säkerheten, vapen, narkotika, eld).\n"
+    "4. aterlamnande: SKOLDAGENS_SLUT (normala föremål t.ex. mobil), VARDNADSHAVARE (snus, vanlig vape/nikotin eller "
+    "upprepade tillfällen — max 4 dagar efter kontakt med vårdnadshavare), eller POLIS (misstänkt narkotika/THC, kniv, vapen).\n"
+    "5. kommentar: 1–2 korta, hjälpsamma meningar på enkel svenska."
+)
+
+
+def _saker_foremal_rubrik(forslag, klass="", elev_namn=""):
+    """Säkerställ att rubriken för ett omhändertagande är kort, neutral och garanterat fri från elevnamn."""
+    from .service import validate_beskrivning
+    klass_ren = " ".join((klass or "").split())[:20]
+    fallback = f"Omhändertagande av föremål – {klass_ren}" if klass_ren else "Omhändertagande av föremål"
+    ren = " ".join(str(forslag or "").split()).rstrip(".")
+    if not ren or len(ren) > KORT or validate_beskrivning(ren):
+        return fallback
+    namn_delar = [d.lower() for d in re.findall(r"[^\W\d_]{2,}", elev_namn or "")]
+    ren_low = ren.lower()
+    if any(re.search(r"\b" + re.escape(d) + r"\b", ren_low) for d in namn_delar):
+        return fallback
+    if not ren_low.startswith("omhändertagande"):
+        return fallback
+    return ren
+
+
+async def foremal_utkast(beskrivning, foremal="", klass="", elev_namn="", vanta=25):
+    """Förbered dokumentation av omhändertaget föremål med deterministiska lagkontroller + lokal AI (OF3,
+    beslut av användaren 2026-12-06). Returnerar alltid ett komplett, tryggt resultat även om AI inte svarar."""
+    beskrivning = (beskrivning or "").strip()
+    foremal = " ".join((foremal or "").split())[:80]
+    klass_ren = " ".join((klass or "").split())[:20]
+    elev_ren = " ".join((elev_namn or "").split())[:120]
+    samlat = f"{foremal} {beskrivning}"
+
+    varningar = []
+    ar_vape = bool(re.search(r"\bvape\w*\b", samlat, re.I))
+    misstankt_polis = bool(_FOREMAL_POLIS_ORD.search(samlat)) or (bool(_FOREMAL_VAPEN_ORD.search(samlat)) and not ar_vape)
+    ar_nikotin = bool(_FOREMAL_NIKOTIN_ORD.search(samlat)) and not misstankt_polis
+    if misstankt_polis:
+        varningar.append(
+            "Kan föremålet antas bli förverkat (t.ex. misstänkt narkotika/THC, kniv eller vapen) ska rektorn skyndsamt "
+            "anmäla omhändertagandet till Polismyndigheten (5 kap. 23 § 2 st. skollagen). Föremålet behålls tills polisen prövat beslag."
+        )
+    elif ar_nikotin:
+        varningar.append(
+            "Vanligt snus och nikotin-vapes omfattas normalt inte av polisanmälan och får inte kastas — informera "
+            "vårdnadshavare och återlämna senast dag 4 (5 kap. 23 § 1 st. skollagen)."
+        )
+    if _ANMAL_OROS_ORD.search(beskrivning) or misstankt_polis:
+        varningar.append(
+            "Finns misstanke om att barnet/eleven far illa har du en egen skyldighet att genast göra en orosanmälan till "
+            "socialtjänsten (19 kap. 1 § SoL / 29 kap. 13 § skollagen)."
+        )
+
+    grund = "FARA" if misstankt_polis else "STORANDE"
+    aterlamnande = "POLIS" if misstankt_polis else ("VARDNADSHAVARE" if ar_nikotin else "SKOLDAGENS_SLUT")
+    rubrik = _saker_foremal_rubrik("", klass_ren, elev_ren)
+    text_ut = beskrivning
+    kommentar = ""
+    ai_svarade = False
+
+    prompt = (
+        "Förbered skriftlig dokumentation enligt 5 kap. 24 § skollagen utifrån personalens anteckning.\n\n"
+        + (f"Föremål: {foremal}\n" if foremal else "")
+        + (f"Elev: {elev_ren}" + (f" ({klass_ren})" if klass_ren else "") + "\n" if elev_ren else (f"Klass: {klass_ren}\n" if klass_ren else ""))
+        + f"Personalens anteckning:\n{beskrivning[:2500]}\n"
+    )
+    schema = {
+        "type": "object",
+        "properties": {
+            "rubrik": {"type": "string", "maxLength": KORT},
+            "text": {"type": "string", "maxLength": 3000},
+            "grund": {"type": "string", "enum": ["STORANDE", "KRANKANDE", "FARA"]},
+            "aterlamnande": {"type": "string", "enum": ["SKOLDAGENS_SLUT", "VARDNADSHAVARE", "POLIS"]},
+            "kommentar": {"type": "string", "maxLength": 400},
+        },
+        "required": ["rubrik", "text", "grund", "aterlamnande", "kommentar"],
+    }
+    try:
+        svar = await _llm(prompt, _FOREMAL_SYSTEM, schema, vanta=vanta)
+        ai_svarade = True
+        rubrik = _saker_foremal_rubrik(svar.get("rubrik"), klass_ren, elev_ren)
+        ai_txt = str(svar.get("text") or "").strip()
+        if ai_txt and len(ai_txt) >= 10:
+            text_ut = ai_txt
+        if svar.get("grund") in ("STORANDE", "KRANKANDE", "FARA"):
+            grund = svar["grund"]
+        if svar.get("aterlamnande") in ("SKOLDAGENS_SLUT", "VARDNADSHAVARE", "POLIS"):
+            aterlamnande = svar["aterlamnande"]
+        kommentar = str(svar.get("kommentar") or "").strip()
+    except Exception as e:
+        print("foremal_utkast misslyckades: " + str(e))
+        kommentar = "AI-stödet svarar inte just nu — dina egna ord och lagens standardval används direkt."
+
+    # Deterministisk skyddsspärr: misstänkt förverkande/narkotika/vapen övertrumfar alltid mildare val.
+    if misstankt_polis:
+        aterlamnande = "POLIS"
+        grund = "FARA"
+
+    return {
+        "rubrik": rubrik,
+        "text": text_ut,
+        "grund": grund,
+        "aterlamnande": aterlamnande,
+        "varningar": varningar,
+        "kommentar": kommentar,
+        "ai_svarade": ai_svarade,
+    }
