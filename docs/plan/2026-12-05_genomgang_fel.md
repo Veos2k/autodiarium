@@ -83,3 +83,7 @@ Besluten nedan är därför "beslut: denna plan", inte beslut av användaren.
   GDPR: användaren bad om lagens svar och att bygga efter det; det blev G50.
 - 2026-12-06 10:30: Användaren godkände förslaget för G27 (G51), bad om fliken (G52), låset och ?-knappen (G53) och samma
   chatt i Personalingången (G54). Arbetar i /tmp/fix/panel (gren panel).
+- 2026-12-06 13:10: G50–G54 klara, hela sviten grön (full249: 2448) och kontrollerade i webbläsaren på demon, desktop
+  och mobil: G51 öppnas efter 2 s och fälls efter 8 s; G52 "Autodiarium - Sida" och Autodiariums ikon på alla sidor;
+  G53 låset håller chatten öppen över sidbyten och i-rutan visar beskrivningen; G54 fråga, fältförslag (Ja skriver i
+  fältet, inget skickas) och visa sida i Personalingången. Utlagd som v2026.12.06.5 (8f68e3e).
