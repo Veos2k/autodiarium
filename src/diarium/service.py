@@ -641,6 +641,24 @@ def utan_roll(namn):
     return _ROLL_EFTER_NAMN.sub("", namn) if isinstance(namn, str) else namn
 
 
+_TOMMA_PART_VARDEN = frozenset({
+    "null", "none", "nil", "undefined", "n/a", "na", "ingen", "saknas", "ej tillämplig", "ej aktuell",
+    "-", "–", "—",
+})
+
+
+def rensa_part(v):
+    """Rensa avsändare/mottagare/upprättad av från AI-skräp (t.ex. ':null', 'null', 'None', 'N/A', '–') och rollparentes."""
+    if not isinstance(v, str):
+        return None
+    s = " ".join(utan_roll(v).split()).strip()
+    if not s:
+        return None
+    if s.lstrip(":").strip().strip('"\'').casefold() in _TOMMA_PART_VARDEN:
+        return None
+    return s
+
+
 def person_satta_falt(conn, handling_id):
     """Fälten i en handling som en människa har fyllt i eller ändrat (enligt loggen). Nyckeln datum betyder
     inkom_at eller upprattad_at."""
@@ -700,7 +718,7 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
             or (row["kanal"] == "PERSONALPORTAL" and row["riktning"] == "UPPRATTAD")
             or (row["kanal"] == "WEBB" and row["riktning"] == "INKOMMEN")):
         riktning = row["riktning"]
-    avsandare, mottagare = utan_roll(avsandare), utan_roll(mottagare)
+    avsandare, mottagare = rensa_part(avsandare), rensa_part(mottagare)
     if "avsandare" in person:
         avsandare = row["avsandare"]
     elif riktning == "UPPRATTAD":
@@ -736,7 +754,7 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
         allman_status = "ALLMAN"
     if "datum" in person:
         datum = row["inkom_at"] or row["upprattad_at"] or datum
-    upprattad_av = utan_roll(" ".join(str(upprattad_av or "").split())[:120]) or None
+    upprattad_av = rensa_part(" ".join(str(upprattad_av or "").split())[:120])
     if "upprattad_av" in person or row["upprattad_av"]:
         upprattad_av = row["upprattad_av"]
     elif riktning != "UPPRATTAD":

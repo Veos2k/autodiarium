@@ -1233,6 +1233,13 @@ def _nya_kolumner(conn):
     # Riktningen heter INKOMMEN; anmälan på webben skrev INKOMMANDE till 2026-11-02.
     if h_cols:
         conn.execute("UPDATE handling SET riktning = 'INKOMMEN' WHERE riktning = 'INKOMMANDE'")
+        # Städa JSON-null-skräp som språkmodellen ibland skrivit i strängfält (handling 2026-0021-00108 fick ':null').
+        for col in ("avsandare", "mottagare", "upprattad_av"):
+            if col in h_cols:
+                conn.execute(
+                    f"UPDATE handling SET {col} = NULL "
+                    f"WHERE LOWER(TRIM(COALESCE({col}, ''))) IN (':null', 'null', 'none', 'nil', 'undefined')"
+                )
     # nya kolumner för maskning
     mask_cols = [r[1] for r in conn.execute("PRAGMA table_info(maskning)")]
     if mask_cols and "skapad_av" not in mask_cols:
