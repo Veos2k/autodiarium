@@ -1201,7 +1201,7 @@ def register_ui_routes(app):
             (grans_90,),
         ).fetchone()[0]
         granskade_ar = conn.execute(
-            "SELECT COUNT(*) FROM audit_logg WHERE atgard = 'BEDOMNING' AND ts LIKE ?",
+            f"SELECT COUNT(*) FROM audit_logg WHERE id IN ({SENASTE_BEDOMNING}) AND ts LIKE ?",
             (ar_prefix + "%",),
         ).fetchone()[0]
 
@@ -1528,6 +1528,11 @@ def register_ui_routes(app):
         "Gallrad enligt informationshanteringsplanen (om gallrad)",
     )
 
+    # Den senaste bedömningen av varje handling i varje stickprov (orsak börjar med "seed=<seed> "). En ny bedömning
+    # ersätter den förra (G17).
+    SENASTE_BEDOMNING = ("SELECT MAX(id) FROM audit_logg WHERE atgard = 'BEDOMNING' AND tabell = 'handling' "
+                         "GROUP BY rad_id, substr(orsak, 1, instr(orsak, ' '))")
+
     def _las_bedomning(efter, orsak):
         """Läs sparad granskningsbedömning ur audit_logg (efter JSON, med reservtolkning av äldre orsak-text)."""
         if efter:
@@ -1567,7 +1572,9 @@ def register_ui_routes(app):
         try:
             # Hämta alla handlingar i perioden (revisorn ser aldrig elevärenden direkt och inte makulerade; KR4, användaren
             # 2026-11-21).
-            from .soklista import inte_elev_sql
+            from datetime import date
+            from .service import arbetsdagar_mellan
+            from .soklista import _lokal, inte_elev_sql
             query = (f"SELECT h.id FROM handling h WHERE h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
                      f"AND {inte_elev_sql('h')} AND COALESCE(h.inkom_at, h.upprattad_at) >= ? "
                      f"AND COALESCE(h.inkom_at, h.upprattad_at) <= ?")
@@ -1624,9 +1631,11 @@ def register_ui_routes(app):
                     reg = conn.execute("SELECT MIN(ts) FROM audit_logg WHERE tabell = 'handling' AND rad_id = ? AND atgard = 'CREATE'",
                                        (str(hid),)).fetchone()[0]
                     h["registrerad_at"] = reg
+                    # Arbetsdagar i svensk tid: loggens tid är UTC, handlingens datum svensk tid (G15).
                     try:
                         bas = h.get("inkom_at") or h.get("upprattad_at")
-                        h["reg_dagar"] = (datetime.fromisoformat(reg[:19]) - datetime.fromisoformat(bas[:19])).days if reg and bas else None
+                        h["reg_dagar"] = (arbetsdagar_mellan(date.fromisoformat(_lokal(bas)[:10]),
+                                                             date.fromisoformat(_lokal(reg)[:10])) if reg and bas else None)
                     except ValueError:
                         h["reg_dagar"] = None
                     stickprov.append(h)
@@ -1782,13 +1791,15 @@ def register_ui_routes(app):
         if nr:
             nasta["nr"] = min(nr + 1, heltal(f("antal"), nr, 1, 1000))
         
+        # En tom bedömning sparas inte (G16): minst en kontroll ska ha ett av de tre valen.
+        checks = {f"check_{i}": f(f"check_{i}") for i in range(1, len(GRANSKNING_CHECKS) + 1)
+                  if f(f"check_{i}") in ("OK", "Avvikelse", "Ej relevant")}
+        if not checks:
+            raise HTTPException(400, "Välj OK, Avvikelse eller Ej relevant för minst en kontroll.",
+                                headers={"X-Fel-Falt": "check_1"})
         conn = get_db()
         try:
-            checks = {}
-            for key, value in form.items():
-                if key.startswith("check_"):
-                    checks[key] = value
-            
+
             # Spara som audit_logg (efter JSON för strukturerad rapport + återbesök; orsak behålls för befintliga slagningar)
             logg(conn, "GRANSKNING", "BEDOMNING", "handling", handling_id, kanal="WEBB",
                  aktor_id=str(user["id"]),
@@ -1824,7 +1835,7 @@ def register_ui_routes(app):
             rows = conn.execute(
                 "SELECT h.lopnr, l.efter, l.orsak, l.ts FROM audit_logg l LEFT JOIN handling h ON CAST(h.id AS TEXT) = l.rad_id "
                 "WHERE l.atgard = 'BEDOMNING' AND l.tabell = 'handling' AND (? = '' OR l.orsak LIKE ?) "
-                "ORDER BY l.id", (seed, f"seed={seed} %")).fetchall()
+                f"AND l.id IN ({SENASTE_BEDOMNING}) ORDER BY l.id", (seed, f"seed={seed} %")).fetchall()
             from .soklista import csv_cell
             buf = io.StringIO()
             writer = csv.writer(buf, delimiter=";")

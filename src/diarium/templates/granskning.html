@@ -55,7 +55,7 @@
                 <tr><th scope="row">Beskrivning</th><td>{{ h.beskrivning or "–" }}</td></tr>
                 <tr><th scope="row">Datum</th><td>{{ (h.inkom_at or h.upprattad_at) | datum }}</td></tr>
                 <tr><th scope="row">Registrerad</th><td>{% if h.registrerad_at %}{{ h.registrerad_at | datum }}
-                    {% if h.reg_dagar is not none %}{% if h.reg_dagar <= 1 %}<span class="badge badge-ok">{{ "samma dag" if h.reg_dagar <= 0 else "dagen efter" }}</span>{% else %}<span class="badge badge-varning">{{ h.reg_dagar }} dagar efter</span>{% endif %}{% endif %}{% else %}–{% endif %}</td></tr>
+                    {% if h.reg_dagar is not none %}{% if h.reg_dagar <= 1 %}<span class="badge badge-ok">{{ "samma dag" if h.reg_dagar <= 0 else "nästa arbetsdag" }}</span>{% else %}<span class="badge badge-varning">{{ h.reg_dagar }} arbetsdagar efter</span>{% endif %}{% endif %}{% else %}–{% endif %}</td></tr>
                 <tr><th scope="row">Riktning</th><td>{{ "Inkommen" if h.riktning == "INKOMMEN" else "Upprättad" }}</td></tr>
                 <tr><th scope="row">Process</th><td>{% if h.process_kod %}{{ h.process_kod }} {{ pnamn.get(h.process_kod, "") }}{% else %}–{% endif %} <small><a href="/ihp" target="_blank" rel="noopener">Se planen</a></small></td></tr>
                 <tr><th scope="row">Sekretess</th><td>{% for l in lagrum %}<span class="badge badge-varning">{{ l }}</span> {% else %}Ingen markering{% endfor %}</td></tr>

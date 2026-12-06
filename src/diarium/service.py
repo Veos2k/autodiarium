@@ -81,11 +81,15 @@ def begarda_text(conn, begaran_id, begaran_text, motivering=""):
 LOGG_NAMNFALT = frozenset({"avsandare", "mottagare", "beskrivning", "upprattad_av", "motivering", "sokande",
                            "sokande_kontakt", "rubrik", "namn", "fornamn", "efternamn", "epost", "kontakt", "telefon",
                            "granskad_av", "kontroll_notering", "begaran_text", "svar", "svar_utkast", "skal",
-                           "forlangd_skal", "text", "kommentar", "vad", "titel", "personnummer", "adress"})
+                           "forlangd_skal", "text", "kommentar", "vad", "titel", "personnummer", "adress",
+                           "ombud_namn", "postadress", "notering", "q",
+                           # AI-stödets arbete säger vad en handling handlar om; revisorn ser inget av det (G13).
+                           "sokord", "taggar", "fel"})
 
 
 def logg_utan_namn(conn):
-    """Funktion som gör en rad i loggen redo för exporten: värdena i fälten med namn blir "ändrad", och namn ur
+    """Funktion som gör en rad i loggen redo för exporten: värdena i fälten med namn, fritext eller AI-stödets arbete
+    (alla fält som börjar med ai_) blir "ändrad", och namn ur
     skolans register i annan text blir [namn]. Loggen själv behåller allt (den visar vad som ändrades, och kedjan
     verifieras på den); bara filen som lämnar diariet är utan namn."""
     namn = set()
@@ -109,7 +113,8 @@ def logg_utan_namn(conn):
 
     def varde(v):
         if isinstance(v, dict):
-            return {k: ("ändrad" if k in LOGG_NAMNFALT and x not in (None, "", [], {}) else varde(x)) for k, x in v.items()}
+            return {k: ("ändrad" if (k in LOGG_NAMNFALT or k.startswith("ai_")) and x not in (None, "", [], {}) else varde(x))
+                    for k, x in v.items()}
         if isinstance(v, list):
             return [varde(x) for x in v]
         return text(v)
@@ -434,6 +439,11 @@ def handling_for_diarienummer(conn, text):
     return r[0] if r else None
 
 
+def arbetsdagar_mellan(a, b):
+    """Antalet arbetsdagar efter dagen a till och med dagen b (0 om b inte är senare än a)."""
+    return sum(1 for i in range(1, (b - a).days + 1) if ar_arbetsdag(a + timedelta(days=i)))
+
+
 def tid_kvar(tidsmal, nu):
     """Hur lång tid som är kvar till tidsmålet, för en bricka: (text, nivå, prio).
     Nivå är "ok", "varning" eller "fel". Prio sorterar: 0 försenad, 1 senast i dag, 2 senare.
@@ -442,8 +452,6 @@ def tid_kvar(tidsmal, nu):
     if isinstance(tidsmal, str):
         tidsmal = datetime.fromisoformat(tidsmal)
     tidsmal, nu = (t.astimezone(sthlm) if t.tzinfo else t.replace(tzinfo=sthlm) for t in (tidsmal, nu))
-    def arbetsdagar_mellan(a, b):  # arbetsdagar efter a till och med b
-        return sum(1 for i in range(1, (b - a).days + 1) if ar_arbetsdag(a + timedelta(days=i)))
     if nu > tidsmal:
         n = arbetsdagar_mellan(tidsmal.date(), nu.date())
         return ("Försenad" + (f" {n} {'arbetsdag' if n == 1 else 'arbetsdagar'}" if n else ""), "fel", 0)
@@ -1046,9 +1054,14 @@ def sekretess_forslag_spara(conn, handling_id, lagrum, falt, motivering, aktor, 
 
         if not granskad:
             # Ogranskad: spara direkt som AI-förslag
-            # Bevara beskrivnings-doldning som fanns innan (samma regel som klassa)
-            if "beskrivning" in json.loads(row["sekretess_falt"] or "[]"):
-                falt = sorted(set(falt or []) | {"beskrivning"})
+            # Bevara beskrivnings-doldning som fanns innan (samma regel som klassa). En granskad handling (upprättad
+            # eller automatiskt godkänd) behåller alla sina dolda fält: markeringen döljer mer, aldrig mindre. Svaret
+            # på en begäran ärver till exempel en dold mottagare från begäran (G14, genomgången 2026-12-05).
+            behall = set(json.loads(row["sekretess_falt"] or "[]"))
+            if row["granskad_av"] is None:
+                behall &= {"beskrivning"}
+            if behall:
+                falt = sorted(set(falt or []) | behall)
                 nytt_falt = json.dumps(falt, ensure_ascii=False)
             conn.execute(
                 "UPDATE handling SET sekretess_lagrum = ?, sekretess_falt = ?, "
