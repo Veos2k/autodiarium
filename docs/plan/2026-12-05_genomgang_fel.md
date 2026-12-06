@@ -57,6 +57,7 @@ Besluten nedan är därför "beslut: denna plan", inte beslut av användaren.
 | G47 (rut-sam-U1, U2, U4, U5) | Revisorn: text om Bläddra som inte finns, "Du ser inte innehållet" stämmer inte helt, nytt stickprov vid varje besök, andra nummerformat | Sanna texter; senaste ofärdiga stickprovet öppnas; samma nummer som i Sök |
 | G48 (rita-B4) | Styrelsepaketet: ett styrdokument som skrevs under på papper och skannades blev bara en bild | Paketet har också texten som PDF (`NN_nyckel_text.pdf`), och innehållsförteckningen säger det |
 | G49 (bo-V2, rut-sam-V7) | Tomt glapp över rubriken Att anmäla till huvudman på Idag; kopians namn har tiden i UTC men sidan visar svensk tid | CSS för `.rubrik-rad` överst i ett kort; namnet säger "(tiden i namnet är UTC)" |
+| G50 (fråga 2 i morgonrapporten) | Beslutet om registerutdrag sa "Så överklagar du … kammarrätten". Skolan är en enskild huvudman och inte en myndighet: bara en myndighets beslut om registerutdrag kan överklagas (7 kap. 2 och 5 §§ dataskyddslagen; 2 kap. 3 a § OSL jämställer bara i OSL; prop. 2025/26:191 ändrar inte dataskyddslagen) | Ny mall `besvarshanvisning_gdpr`: kan inte överklagas, klagomål till IMY (art. 77), talan i allmän domstol (art. 79), som art. 12.4 kräver. Registrera överklagande finns inte för ett registerutdrag; begäransidan säger varför. Beslut av användaren 2026-12-06 |
 
 ## Läget
 - 2026-12-05 natt: fyra rättningsagenter i egna worktrees (/tmp/fix/eht, huvudman, revisor, begaran).
@@ -72,3 +73,7 @@ Besluten nedan är därför "beslut: denna plan", inte beslut av användaren.
 - 2026-12-06 08:55: G49 efter en kontroll av alla V-punkter mot rättningarna. Inte ändrat: hugo-V1 (rollen syns bara där
   den är satt i ärendet, data), rita-V5/V6 (demons tre organisationsnamn, inställningar i demon), hugo-V7 (datumformat i
   den automatiska webbläsaren), bo-V5 (panelen minns ditt eget val, M2; den öppnas inte av sig själv efter G27).
+- 2026-12-06 09:40: Användaren godkände (beslut av användaren 2026-12-06): G46/R9, G11 (R3 kvar), G39, G40, G16 (minst en av
+  sju kontroller), G38. G27 godkändes INTE: AI-panelen öppnades av sig själv med avsikt (den ersatte informationsrutorna)
+  och ska säga till när den gör något relevant. Förslag till ändring skickat till användaren, inte byggt än.
+  GDPR: användaren bad om lagens svar och att bygga efter det; det blev G50.

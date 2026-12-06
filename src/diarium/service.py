@@ -4635,7 +4635,9 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     delegation_ref = delegation["delegation_ref"] if delegation and delegation["delegation_ref"] else None
     
     # Bygg besvärshänvisning
-    besvarshanvisning = mallar.get("besvarshanvisning", {}).get("text", "")
+    # G50: ett beslut om registerutdrag kan inte överklagas när skolan är en enskild huvudman (7 kap. 2 § dataskyddslagen
+    # gäller bara myndigheter). Beslutet säger IMY och allmän domstol (artikel 12.4). Beslut av användaren 2026-12-06.
+    besvarshanvisning = mallar.get("besvarshanvisning_gdpr" if gdpr else "besvarshanvisning", {}).get("text", "")
     besvarshanvisning = re.sub(r"^# ", "## ", besvarshanvisning.strip(), flags=re.M)  # underrubrik i beslutet
     besvarshanvisning = besvarshanvisning.replace("{{huvudman}}", huvudman_namn or "[uppgift saknas: huvudman – fyll i under Inställningar]")
     besvarshanvisning = besvarshanvisning.replace("{{postadress}}", huvudman_post or "[uppgift saknas: postadress – fyll i under Inställningar]")

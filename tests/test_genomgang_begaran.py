@@ -320,7 +320,9 @@ def test_g25_delvis_registerutdrag_har_skal_och_besvarshanvisning(env):
     assert r.status_code == 200, r.text
     t = _beslut_pdf(client, r.json()["beslut_id"])
     assert "utom de uppgifter som har maskerats" in t and "23 kap. 2 §" in t and "5 kap. 1 §" in t
-    assert "Så överklagar du" in t and "Integritetsskyddsmyndigheten" in t
+    # Ändrat medvetet (användarens beslut 2026-12-06, G50): ett registerutdrag hos en enskild huvudman kan inte
+    # överklagas (7 kap. 2 § dataskyddslagen). Beslutet säger IMY och allmän domstol; se tests/test_gdpr_overklagande.py.
+    assert "Om du inte är nöjd med beslutet" in t and "Integritetsskyddsmyndigheten" in t
 
 
 def test_g25_begaran_om_allman_handling_far_fortfarande_tf_beslutet(env):

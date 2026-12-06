@@ -19,7 +19,9 @@
     <button type="submit" class="sekundar">Skolan har gjort det domen kräver</button>
 </form>
 {% endif %}
-{% if overk.kan_registrera %}
+{% if overk.orsak == overk.gdpr_orsak %}
+<p><small>{{ overk.orsak }}</small></p>
+{% elif overk.kan_registrera %}
 <p><a class="knapp{{ ' sekundar' if overk.lista }}" href="/begaran/{{ b.id }}/overklaga">Registrera överklagande</a></p>
 <p><small>Har sökanden överklagat beslutet? Ladda upp överklagandet och skriv när det kom in.</small></p>
 {% elif overk.lista and overk.orsak and user.roll == "ADMIN" %}

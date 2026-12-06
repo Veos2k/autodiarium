@@ -1,8 +1,8 @@
 id: dataskyddslagen
 titel: Dataskyddslagen (2018:218)
 grupp: Dataskydd och AI
-lagrum: ["DSL 2:1", "DSL 2:2", "DSL 3:3", "DSL 3:10"]
-kalla_fil: ["docs/lagkallor/utdrag/dataskyddslagen.md"]
+lagrum: ["DSL 2:1", "DSL 2:2", "DSL 3:3", "DSL 3:10", "DSL 7:2"]
+kalla_fil: ["docs/lagkallor/utdrag/dataskyddslagen.md", "docs/lagkallor/gdpr.txt", "docs/lagkallor/osl.txt"]
 kalla_url: https://data.riksdagen.se/dokument/sfs-2018-218.text
 senast_granskad: 
 relaterade: ["gdpr", "osl-21"]
@@ -30,3 +30,8 @@ Paragrafen gäller när en myndighet behandlar känsliga personuppgifter, till e
 Personnummer och samordningsnummer får behandlas utan samtycke bara när det är klart motiverat med hänsyn till ändamålet, vikten av en säker identifiering eller något annat beaktansvärt skäl.
 
 **I systemet:** AI:n skriver aldrig personnummer i diariets beskrivning. Ett personnummer i en handling maskas vid utlämnande om sekretess gäller.
+
+## 7 kap. 2 § – överklagande av beslut om registerutdrag {#p7-2}
+Beslut enligt artiklarna 12.5 och 15–21 i GDPR som en myndighet har fattat får överklagas till allmän förvaltningsdomstol. Andra beslut enligt GDPR får inte överklagas (7 kap. 5 §).
+
+**För oss:** vi jämställs med en myndighet bara när OSL tillämpas (2 kap. 3 a § OSL). Ett beslut om registerutdrag kan därför inte överklagas. Beslutet säger i stället att den som inte är nöjd kan klaga hos IMY (artikel 77) eller väcka talan i allmän domstol (artikel 79), som artikel 12.4 kräver.

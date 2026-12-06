@@ -281,11 +281,21 @@ def beslut_att_overklaga(conn, begaran_id):
     return None
 
 
+# G50 (beslut av användaren 2026-12-06): skolan är en enskild huvudman, inte en myndighet. Bara en myndighets beslut om
+# registerutdrag kan överklagas (7 kap. 2 och 5 §§ dataskyddslagen). Den registrerade kan klaga hos IMY eller gå till
+# allmän domstol (artiklarna 77 och 79), och det står i beslutet.
+GDPR_ORSAK = ("Ett beslut om registerutdrag kan inte överklagas, eftersom skolan inte är en myndighet (7 kap. 2 § "
+              "dataskyddslagen). Den som inte är nöjd kan klaga hos IMY eller gå till allmän domstol. Det står i beslutet.")
+
+
 def kan_registrera(conn, begaran_id):
     """(beslutet, None) om ett överklagande kan registreras, annars (None, orsaken)."""
     beslut = beslut_att_overklaga(conn, begaran_id)
     if not beslut:
         return None, "Det finns inget beslut om avslag eller maskning som går att överklaga."
+    if conn.execute("SELECT 1 FROM begaran b JOIN arende a ON a.id = b.arende_id WHERE b.id = ? AND a.typ = 'BEGARAN_GDPR'",
+                    (begaran_id,)).fetchone():
+        return None, GDPR_ORSAK
     if conn.execute("SELECT 1 FROM overklagande WHERE begaran_id = ? AND status IN ('OVERKLAGAD', 'OVERLAMNAD')",
                     (begaran_id,)).fetchone():
         return None, ("Beslutet är redan överklagat, och överklagandet är inte avgjort. "
@@ -1112,7 +1122,7 @@ def begaran_vy(conn, user, begaran_id):
     beslut, orsak = kan_registrera(conn, begaran_id)
     dom = next((o for o in lista if o["nasta_steg"]), None)
     return {"lista": lista, "kan_registrera": beslut is not None and user["roll"] == "ADMIN", "orsak": orsak,
-            "finns_beslut": beslut_att_overklaga(conn, begaran_id) is not None,
+            "finns_beslut": beslut_att_overklaga(conn, begaran_id) is not None, "gdpr_orsak": GDPR_ORSAK,
             "dom_notis": dom if dom and not dom["dom_atgardad_at"] else None,
             "kan_atgarda": user["roll"] == "ADMIN" or bool(user.get("kan_besluta"))}
 
