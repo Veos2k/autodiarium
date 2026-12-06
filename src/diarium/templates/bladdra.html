@@ -18,7 +18,7 @@
     <p><small>Handlingar med sekretess visas bara maskerade, efter att skolan har prövat dem. Allt annat i diariet kan du begära att få ta del av. Du behöver inte säga vem du är eller varför.</small></p>
     {% else %}
     <p class="ingress">Diariet ordnat efter process, år och ärende.</p>
-    <p><small>Samma uppgifter som i Sök. {% if portal %}Vill du se vad allmänheten ser? <a href="/oppet">Öppet diarium</a>.{% endif %}</small></p>
+    <p><small>Samma handlingar som i Sök, utom makulerade.{% if trad.utan_process %} {{ trad.utan_process }} {{ "handling" if trad.utan_process == 1 else "handlingar" }} har ingen process än och finns bara i Sök.{% endif %} {% if portal %}Vill du se vad allmänheten ser? <a href="/oppet">Öppet diarium</a>.{% endif %}</small></p>
     {% endif %}
     </div>
     <form class="bladdra-sok" method="get" action="{{ bas }}" role="search">

@@ -147,7 +147,11 @@ def trad(conn, publik=False, process=None, ar=None, taggar=(), q=""):
     processer = [dict(r) for r in conn.execute(
         "SELECT p.kod, p.namn, COUNT(h.id) AS antal FROM process p JOIN (SELECT h.id, h.process_kod " + bas + sql
         + ") h ON h.process_kod = p.kod GROUP BY p.kod ORDER BY p.kod", par)]
-    ut = {"processer": processer, "ar": [], "arenden": [], "fria": [], "taggar": [], "antal": 0, "senaste": [], "platt": False}
+    # Totalt: alla handlingar som syns, också de som inte har någon process än (G22, genomgång 2026-12-05: förut bara
+    # summan av processerna, så Bläddra visade färre handlingar än Sök).
+    totalt = conn.execute("SELECT COUNT(*) " + bas + sql, par).fetchone()[0]
+    ut = {"processer": processer, "ar": [], "arenden": [], "fria": [], "taggar": [], "antal": 0, "senaste": [], "platt": False,
+          "totalt": totalt, "utan_process": totalt - sum(p["antal"] for p in processer)}
     if process:
         sql, par = _filter(conn, publik, process=process, taggar=taggar, q=q)
         ut["ar"] = [dict(r) for r in conn.execute(
@@ -162,7 +166,6 @@ def trad(conn, publik=False, process=None, ar=None, taggar=(), q=""):
         f"SELECT tg.slug, tg.namn, COUNT(*) AS antal FROM handling_tagg ht JOIN tagg tg ON tg.id = ht.tagg_id "
         f"WHERE tg.godkand = 1{fac_tagg} AND ht.handling_id IN (SELECT h.id " + bas + sql + ") "
         "GROUP BY tg.id ORDER BY antal DESC, tg.namn LIMIT 20", par)]
-    ut["totalt"] = sum(p["antal"] for p in processer)
     if not ((process and (ar or ut["platt"])) or q or taggar):
         if not process:  # startsidan: de senaste handlingarna, så att sidan inte är tom (2026-10-11)
             sql, par = _filter(conn, publik)

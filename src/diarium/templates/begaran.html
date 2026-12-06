@@ -31,6 +31,7 @@
 {%- endmacro %}
 {% macro markering(t) -%}
 {% for l in t.sekretess_lagrum | fran_json %}<span class="badge badge-varning">{{ l }}</span> {% else %}–{% endfor %}
+{%- if t.allman_status == "FORE_2027" %}<br><span class="badge badge-varning fore-2027">Från före 2027 (inte allmän)</span>{% endif %}
 {%- endmacro %}
 {% from "_steg.html" import stegrad %}
 {% from "_fullmakt.html" import kontrollruta, varning as fullmakt_varning %}
@@ -651,7 +652,8 @@ begäran blir klar och ärendet avslutas.{% if not svar_skicka.epost %} Sedan sk
 </form>
 </details>
 {% endif %}
-{% if b.nu not in ("klar", "makulerad") %}
+{# G26 (genomgång 2026-12-05): när registratorn skickar är begäran borta från beslutsfattarens Väntar på dig (BK3). #}
+{% if b.nu not in ("klar", "makulerad") and not registrator_skickar %}
 <p class="fortsatt-senare hjalptext"><a href="/">Fortsätt senare</a>. Begäran står kvar under Väntar på dig på Idag.</p>
 {% endif %}
 </section>

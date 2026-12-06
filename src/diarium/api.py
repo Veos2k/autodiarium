@@ -1161,6 +1161,9 @@ async def granska_endpoint(request: Request):
             return JSONResponse({"granskade": len(klara), "kvar": len(kvar)}, headers=kvitto(
                 f"Klart. {len(klara)} {'handling är godkänd' if en else 'handlingar är godkända'}. "
                 f"{len(kvar)} står kvar: {oppna}", **{"HX-Refresh": "true"}))
+        if len(klara) > 1:  # G18: kvittot i KLART_API talar om en handling
+            return JSONResponse({"granskade": len(klara)},
+                                headers=kvitto(f"Klart. {len(klara)} handlingar är granskade och godkända."))
         return {"granskade": len(klara)}
     finally:
         conn.close()
@@ -2781,6 +2784,10 @@ async def begaran_beslut(request: Request, id: int):
     typ = body.get("typ")
     if typ not in ("UTLAMNANDE", "DELVIS_AVSLAG", "AVSLAG"):
         raise HTTPException(400, f"ogiltig typ: {typ}")
+    # G24 (genomgång 2026-12-05): ett utlämnande med maskning är ett delvis avslag (6 kap. 7 § OSL). Förut blev det
+    # "lämnas ut i sin helhet" utan lagrum och besvärshänvisning, fast rutorna var svärtade.
+    if typ == "UTLAMNANDE" and maskning_ids:
+        typ = "DELVIS_AVSLAG"
     # F1: endast användare med delegation (kan_besluta) får besluta om maskning, avslag eller förbehåll.
     if med_forbehall and not user.get("kan_besluta"):
         raise HTTPException(403, "Bara den som har delegation får besluta om utlämnande med förbehåll (10 kap. 14 § OSL).")
@@ -2846,6 +2853,13 @@ async def begaran_beslut(request: Request, id: int):
             if any(r[0] not in tillatna for r in conn.execute(
                     f"SELECT fil_id FROM maskning WHERE id IN ({','.join('?' * len(maskning_ids))})", maskning_ids)):
                 raise HTTPException(409, "Listan med handlingar har ändrats. Ladda om sidan och besluta igen.")
+        # G24: AI-stödet tror att en handling som någon lade till inte hör till begäran. Samma villkor som varningen
+        # på beslutssidan (beslutsvy.beslut_data, "invandningar"); kryssrutan kontrolleras också här.
+        if not body.get("ai_invandning_last") and conn.execute(
+                "SELECT 1 FROM begaran_handling WHERE begaran_id = ? AND COALESCE(kalla, '') != 'AI' "
+                "AND ai_passar IN ('NEJ', 'OSAKER')", (id,)).fetchone():
+            raise HTTPException(400, "Kontrollera att handlingen hör till begäran. Kryssa sedan i rutan.",
+                                headers={"X-Fel-Falt": "ai_invandning_last"})
         rutor = [dict(r) for r in conn.execute(
             f"SELECT id, lagrum FROM maskning WHERE id IN ({','.join('?' * len(maskning_ids))})", maskning_ids)] \
             if maskning_ids else []

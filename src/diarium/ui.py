@@ -471,7 +471,8 @@ def svarsmall(conn, mall_id, arende_nr, b, extra=None):
     varden["{{plats}}"] = varden["{{besoksadress}}"]
     varden["{{tider}}"] = varden["{{oppettider}}"]
     varden.update(extra or {})
-    for k, v in varden.items():
+    # Värden som själva har {{…}} (svar_registerutdrag: {{leverans}}) fylls i först, så att deras variabler också fylls.
+    for k, v in sorted(varden.items(), key=lambda kv: "{{" not in kv[1]):
         text = text.replace(k, v)
     text = re.sub(r"^Hej ,", "Hej,", text.strip(), flags=re.M)
     text = re.sub(r"^# ", "", text, count=1)
@@ -2700,7 +2701,7 @@ def register_ui_routes(app):
 
             valda = [dict(r) for r in conn.execute("""
                 SELECT h.id, h.beskrivning, h.avsandare, h.mottagare, h.riktning, h.sekretess_lagrum, h.arende_id,
-                       COALESCE(NULLIF(h.upprattad_at, ''), h.inkom_at) AS datum, a.arende_nr, a.rubrik AS arende_rubrik,
+                       h.allman_status, COALESCE(NULLIF(h.upprattad_at, ''), h.inkom_at) AS datum, a.arende_nr, a.rubrik AS arende_rubrik,
                        bh.status AS provning, bh.lagrum, bh.kalla, bh.skal, bh.tillagd_at, u.namn AS tillagd_namn,
                        bh.ai_granskad_at, bh.ai_passar, bh.ai_kommentar
                 FROM begaran_handling bh JOIN handling h ON h.id = bh.handling_id

@@ -124,7 +124,7 @@ def beslut_data(conn, store, user=None, begaran_id=None):
         b["kommentarer"] = kommentarer[::-1]
         handlingar, nummer = [], 0
         for h in conn.execute(
-                "SELECT h.id, h.beskrivning, bh.status, bh.lagrum, bh.motivering, h.sekretess_lagrum, "
+                "SELECT h.id, h.beskrivning, bh.status, bh.lagrum, bh.motivering, h.sekretess_lagrum, h.allman_status, "
                 "bh.kalla, bh.ai_granskad_at, bh.ai_passar, bh.ai_kommentar "
                 "FROM begaran_handling bh JOIN handling h ON h.id = bh.handling_id "
                 "WHERE bh.begaran_id = ? ORDER BY h.id", (b["id"],)):

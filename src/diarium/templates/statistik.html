@@ -54,7 +54,8 @@
 
 <section class="kort stat-sektion" aria-labelledby="st-handlingar">
     <h2 id="st-handlingar">Handlingar per {{ skala_namn }}</h2>
-    <p class="stat-ingress">{{ m1_summa.inkomna }} inkomna och {{ m1_summa.upprattade }} upprättade handlingar {{ period_text }} (samma period ett år tidigare, {{ jamfor }}: {{ fjol.nya_handlingar }}).</p>
+    <p class="stat-ingress">{{ m1_summa.inkomna }} inkomna och {{ m1_summa.upprattade }} upprättade handlingar {{ period_text }} (samma period ett år tidigare, {{ jamfor }}: {{ fjol.nya_handlingar }}).
+    Räknat på handlingens datum, inte på när den registrerades. Gallrade och makulerade handlingar räknas inte.</p>
     <div class="diagram">{{ d1 | safe }}</div>
     {{ siffror("Handlingar per period", ["Period"] + (m1_serier | map(attribute=0) | list), m1_rader, "siffror-handlingar") }}
 </section>
@@ -75,10 +76,10 @@
 <section class="kort stat-sektion" aria-labelledby="st-begaran">
     <h2 id="st-begaran">Begäranden om allmänna handlingar och personuppgifter</h2>
     <dl class="stat-fakta">
-        <div><dt>Klara inom tidsmålet</dt><dd><strong>{{ m6.pct }} %</strong> <span>{{ m6.inom }} av {{ m6.total }}</span></dd></div>
-        <div><dt>Handläggningstid, median</dt><dd>{% if m7.delar %}<strong>{{ m5.median }}</strong> <span>dagar</span>{% else %}<strong>–</strong>{% endif %}</dd></div>
-        <div><dt>Nio av tio klara inom</dt><dd>{% if m7.delar %}<strong>{{ m5.p90 }}</strong> <span>dagar</span>{% else %}<strong>–</strong>{% endif %}</dd></div>
-        <div><dt>Utfall</dt><dd>{% if m7.delar %}{% for namn, antal in m7.delar %}<span class="stat-utfall">{{ namn }}: <strong>{{ antal }}</strong></span>{% endfor %}{% else %}<span>Inga beslut {{ period_text }}</span>{% endif %}</dd></div>
+        <div><dt>Klara inom tidsmålet</dt><dd>{% if m6.bedomda %}<strong>{{ m6.pct }} %</strong> <span>{{ m6.inom }} av {{ m6.bedomda }} som är klara eller försenade</span>{% else %}<strong>–</strong> <span>ingen är klar eller försenad</span>{% endif %}</dd></div>
+        <div><dt>Handläggningstid, median</dt><dd>{% if m7.delar %}<strong>{{ m5.median }}</strong> <span>{{ "dag" if m5.median == 1 else "dagar" }}</span>{% else %}<strong>–</strong>{% endif %}</dd></div>
+        <div><dt>Nio av tio klara inom</dt><dd>{% if m7.delar %}<strong>{{ m5.p90 }}</strong> <span>{{ "dag" if m5.p90 == 1 else "dagar" }}</span>{% else %}<strong>–</strong>{% endif %}</dd></div>
+        <div><dt>Utfall</dt><dd>{% if m7.delar %}{% for namn, antal in m7.delar %}<span class="stat-utfall">{{ namn }}: <strong>{{ antal }}</strong></span>{% endfor %}{% else %}<span>Ingen begäran är klar {{ period_text }}</span>{% endif %}</dd></div>
     </dl>
     <div class="diagram">{{ d4 | safe }}</div>
     {{ siffror("Begäranden per period", ["Period"] + (m4_serier | map(attribute=0) | list), m4_rader, "siffror-begaran") }}
@@ -95,7 +96,7 @@
     <h2 id="st-sekretess">Sekretess och granskning</h2>
     <dl class="stat-fakta stat-fakta-smal">
         <div><dt>Handlingar med sekretessmarkering</dt><dd><strong>{{ m8.pct }} %</strong> <span>{{ m8.med }} av {{ m8.total }}</span></dd></div>
-        <div><dt>Från intag till granskad, median</dt><dd><strong>{{ m10.median }}</strong> <span>dagar</span></dd></div>
+        <div><dt>Från intag till granskad, median</dt><dd><strong>{{ m10.median }}</strong> <span>{{ "dag" if m10.median == 1 else "dagar" }}</span></dd></div>
     </dl>
     {% if m8.top_lagrum %}
     <h3 class="stat-underrubrik">Vanligaste lagrum</h3>
@@ -107,7 +108,7 @@
 <div class="stat-par">
 <section class="kort stat-sektion" aria-labelledby="st-krankning">
     <h2 id="st-krankning">Handlingar om kränkande behandling</h2>
-    <p class="stat-ingress">{{ m13_summa }} under perioden (ett år tidigare: {{ fjol.krankande }}).</p>
+    <p class="stat-ingress">{{ m13_summa }} under perioden (ett år tidigare: {{ fjol.krankande }}). Handlingar i ärenden om kränkande behandling och handlingar med ämnet Kränkande behandling.</p>
     <div class="diagram">{{ d13 | safe }}</div>
     {{ siffror("Kränkande behandling per period", ["Period", "Handlingar"], m13_rader, "siffror-krankning") }}
 </section>

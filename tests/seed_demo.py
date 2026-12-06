@@ -318,7 +318,10 @@ def seed(katalog, tom=False):
         {"handling_id": ids[14], "status": "OFFENTLIG"},
     ])
     s.begaran_ai_klar(conn, b1, sokord=["styrelseprotokoll januari", "kvalitetsrapport"])
-    s.begaran_ai_klar(conn, 2, sokord=[])
+    # Som AI-stödet gör vid ett registerutdrag: söker på avsändarens adress och namnet i brevet (BV9). Förut sade
+    # demon att AI-stödet inte hade något att söka på, fast mejlet har både namn och adress (G19, genomgång 2026-12-05).
+    s.begaran_ai_klar(conn, 2, sokord=["anders.berg@example.se", "Anders Berg"], sokande="Anders Berg",
+                      ai_sokplatser="diariets uppgifter, dokumentens text och ärendenas deltagare")
     # Karin Svensson begär utredningen om sin dotter. Begäran kommer som ett vanligt mejl; AI:n sammanfattar det.
     karin = ingest(conn, store, _eml(20, HANDLINGAR[0][0], "Utredningen om Elsa",
                    "Hej!\n\nJag begär att få ta del av utredningen om min dotter Elsa i 4B. Det gäller utredningen "
