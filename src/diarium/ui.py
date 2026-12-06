@@ -2372,6 +2372,7 @@ def register_ui_routes(app):
         from .service import ELEVARENDE_TYPER, ARENDE_TYPER, DELTAGAR_ROLLER, deltagar_lista, uppgift_lista
         from .eht_mallar import sammanfattning as _sammanfattning
         from . import skapa as _skapa
+        from . import huvudman_ansvar as _hans
         user = _eht_user(request)
         conn = get_db()
         try:
@@ -2477,9 +2478,14 @@ def register_ui_routes(app):
                     }
                 elif mina_klara or bo_huvudman or klart_kod in ("din-del", "huvudman") or request.query_params.get("huvudman") == "1":
                     senast = max(mina_klara, key=lambda u: str(u.get("klar_at") or ""), default=None)
-                    vad = ("Anmälan till huvudman är skickad."
+                    steg_text = ("Svaret till huvudman är skickat." if senast and senast.get("mall") == "SVAR_HUVUDMAN"
+                                 else f"Steget ”{senast['text']}” är sparat i ärendet." if senast else "")
+                    # Kvittot säger vad som just blev gjort: efter svaret till huvudman stod förut "Anmälan till huvudman
+                    # är skickad" (genomgången 2026-12-05, G12).
+                    vad = (steg_text if klart_kod == "din-del" and senast
+                           else "Anmälan till huvudman är skickad."
                            if (bo_huvudman or klart_kod == "huvudman" or request.query_params.get("huvudman") == "1")
-                           else (f"Steget ”{senast['text']}” är sparat i ärendet." if senast else ""))
+                           else steg_text)
                     rektor_del = {
                         "lage": "klar",
                         "just_klar": klart_kod in ("din-del", "huvudman") or request.query_params.get("huvudman") == "1",
@@ -2523,6 +2529,7 @@ def register_ui_routes(app):
                 "vanlig": _vanlig2.ar_vanlig(conn, id), "vanlig_lage": _vanlig2.lage_text(conn, id),
                 "andra_anm": _vanlig2.andra_anmalningar(conn, id) if a["typ"] == "KRANKNING" else [],
                 "plan": _plan_lage(conn),
+                "personal_utovare_saknas": _hans.personal_utovare_saknas(conn, id),
             }
             if rektor_del and rektor_del.get("just_klar"):
                 ctx_eht["klart_text"] = None

@@ -85,7 +85,9 @@ def utan_klassnamn(conn, varde):
                       if k and len(k.strip()) >= 2}, key=len, reverse=True)
     if not klasser:
         return varde
-    monster = re.compile("|".join(re.escape(k) for k in klasser), re.IGNORECASE)
+    # Bara hela ord: klassen "FA" gjorde "knuffade" till "knuf[klass]de" (genomgången 2026-12-05, G9).
+    monster = re.compile(r"(?<![\wÅÄÖåäö])(?:" + "|".join(re.escape(k) for k in klasser) + r")(?![\wÅÄÖåäö])",
+                         re.IGNORECASE)
 
     def byt(v):
         if isinstance(v, str):
@@ -410,7 +412,7 @@ def arende_alias(conn, arende_ids):
     for r in conn.execute(
             f"SELECT d.arende_id, a.typ, a.nr, d.roll, d.del_roll FROM arende_deltagare d JOIN huvudman_alias a "
             f"ON a.person_id = d.person_id WHERE d.arende_id IN ({','.join('?' * len(ids))}) ORDER BY d.id", ids):
-        al = {**_alias(r["typ"], r["nr"]), "del": _DEL.get(r["del_roll"] or "", "") if r["roll"] == "ELEV" else ""}
+        al = {**_alias(r["typ"], r["nr"]), "del": _DEL.get(r["del_roll"] or "", "") if r["roll"] in ("ELEV", "PERSONAL") else ""}
         if al["kod"] not in [x["kod"] for x in ut[r["arende_id"]]]:
             ut[r["arende_id"]].append(al)
     return ut
