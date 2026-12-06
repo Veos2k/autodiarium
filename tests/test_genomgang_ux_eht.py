@@ -142,4 +142,4 @@ def test_g43_ai_stodet_sager_inte_att_det_fyllde_i_det_jag_sparade(env, monkeypa
     s = _sida(client, f"/eht/arenden/{aid}/uppgifter/{uid}")
     assert s.find("textarea", attrs={"name": "plan"}).get_text() == "Min egen plan."
     jobb = client.get(f"/api/ai/aktivitet?bevaka=eht-u:{aid}:{uid}").json()["jobb"]
-    assert jobb and "Jag ändrade inget" in jobb[0]["text"] and "fyllt i" not in jobb[0]["text"]
+    assert jobb and "formuläret ändrades inte" in jobb[0]["text"] and "fyllt i" not in jobb[0]["text"]

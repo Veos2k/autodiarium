@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% from "_klassval.html" import klass_knappar %}
+{% from "_ikoner.html" import ikon %}
+{% from "_hjalp.html" import hjalp as hjalp_ikon %}
+{% block title %}{% if klar %}Omhändertagande dokumenterat{% else %}Personalingång: omhändertaget föremål{% endif %} - Autodiarium{% endblock %}
+{% block heading %}Personalingång{% endblock %}
+{# Omhändertagande av föremål (5 kap. 22–24 §§ skollagen, OF1–OF5, beslut av användaren 2026-12-06).
+   Less is more: ett enda kort formulär som uppfyller 100 % av lagens krav. Ingen fast text utanför
+   [data-anmal-granska-del] och details#chatt nämner AI (E3). #}
+{% block content %}
+<section class="kort anmal-enkel lamna-in fas-ram {{ 'fas-skicka' if klar else 'fas-in' }}" aria-labelledby="foremal-rubrik">
+{% if not klar %}<p class="anmal-byt"><a href="/lamna-in" id="anmal-byt">{{ ikon("tillbaka") }} Tillbaka till Personalingång</a></p>{% endif %}
+<div class="foremal-rubrik-rad">
+    <h2 id="foremal-rubrik"><span class="del-ikon">{{ ikon("lista_bock") }}</span>{% if klar %}Omhändertagandet är dokumenterat{% else %}Omhändertaget föremål{% endif %}</h2>
+    {% if not klar %}{% call hjalp_ikon("foremal-lag-hjalp", "Regler om omhändertagande av föremål (5 kap. 22–24 §§ skollagen)") %}
+        <p><strong>5 kap. 22 §:</strong> Föremål som stör utbildningen, är kränkande eller utgör en säkerhetsfara får omhändertas.</p>
+        <p><strong>5 kap. 23 §:</strong> Återlämnas senast vid skoldagens slut — eller efter vårdnadshavarkontakt, dock <strong>senast dag 4</strong>. Vanligt snus och nikotin-vapes ska inte kastas. Misstänkt narkotika (t.ex. THC-vape), kniv eller vapen ska rektor skyndsamt polisanmäla.</p>
+        <p><strong>5 kap. 24 §:</strong> Behålls föremålet efter lektionens slut ska åtgärden dokumenteras skriftligt av den som genomförde den.</p>
+    {% endcall %}{% endif %}
+</div>
+
+{% if klar %}
+<div class="notis {{ 'varning' if ar_polis else 'klar' }}" id="foremal-klar" role="status">
+    <p><strong>Dokumentationen är sparad med ärendenummer <span id="foremal-nr">{{ arende_nr }}</span>.</strong></p>
+    <p>Återlämnande / frist: <strong>{{ frist_text }}</strong>.</p>
+    <p>Dokumenterad av: <strong>{{ anmalare_namn }}</strong> ({{ anmalare_epost }}). {% if mejlat %}Kvitto skickat till din e-post.{% endif %}</p>
+    {% if ar_polis %}<p><strong>Viktigt:</strong> Rektorn har fått en brådskande notis om skyndsam polisanmälan (5 kap. 23 § 2 st.). Förvara föremålet säkert tills polisen prövat frågan om beslag.</p>{% endif %}
+</div>
+<p class="knapprad"><a class="knapp" href="/lamna-in">{{ ikon("tillbaka") }} Tillbaka till Personalingång</a></p>
+{% else %}
+<p class="ledtext foremal-led">Dokumentera bara om föremålet inte lämnades tillbaka efter lektionens slut. Dokumenteras av <strong>{{ anmalare_namn }}</strong> ({{ anmalare_epost }}).</p>
+{% if fel %}<p class="fel" id="foremal-fel" role="alert">{{ fel }}</p>{% endif %}
+
+<form method="post" action="/lamna-in/foremal" enctype="multipart/form-data" class="oppet-begar foremal-form" id="foremal-form" novalidate>
+    <input type="hidden" id="foremal-ai-rubrik" name="ai_rubrik" value="{{ v.ai_rubrik or '' }}">
+    <input type="hidden" id="foremal-ai-text" name="ai_text" value="{{ v.ai_text or '' }}">
+
+    <div class="form-row eht-elevval anmal-personval" data-elevval>
+        <label for="anmal-person-q">1. Vilken elev? *</label>
+        <input type="search" id="anmal-person-q" name="q" maxlength="80" placeholder="Sök elev på namn eller välj klass" autocomplete="off"
+               hx-get="{{ personval_url }}" hx-trigger="input changed delay:300ms, search" hx-target="#ny-elevval" hx-sync="this:replace"
+               {% if fel_falt == 'elev' %}aria-invalid="true"{% endif %}>
+        {{ klass_knappar(klasser, personval_url ~ "?klass=", "#ny-elevval") }}
+        <div id="ny-elevval" aria-live="polite"></div>
+        <ul class="valda-elever" id="anmal-valda" aria-label="Vald elev">{% for p in valda %}<li><input type="hidden" name="person_id" value="{{ p.id }}"><span>{{ p.namn }}{% if p.klass %} {{ p.klass }}{% endif %}</span><button type="button" class="ta-bort-elev" aria-label="Ta bort {{ p.namn }}" title="Ta bort">×</button></li>{% endfor %}</ul>
+        <details class="foremal-saknas"{% if v.elev_namn or fel_falt == 'elev' %} open{% endif %}>
+            <summary>Saknas eleven i listan?</summary>
+            <input type="text" id="foremal-elev-namn" name="elev_namn" maxlength="120" value="{{ v.elev_namn or '' }}"
+                   placeholder="Skriv elevens namn och klass"
+                   {% if fel_falt == 'elev' %}aria-invalid="true"{% endif %}>
+        </details>
+    </div>
+
+    <div class="form-row">
+        <label for="foremal-typ">2. Vad omhändertogs och vad hände? *</label>
+        <div class="olycka-chips foremal-chips" aria-label="Snabbval föremål">
+            {% for val in snabbval %}<button type="button" class="chip{% if v.foremal == val %} aktiv{% endif %}" data-foremal-chip="{{ val }}">{{ val }}</button>{% endfor %}
+            <input type="text" id="foremal-typ" name="foremal" maxlength="80" value="{{ v.foremal or '' }}"
+                   placeholder="Föremål, t.ex. Vape eller snusdosa">
+        </div>
+        <span class="formulera-falt flera-rader">
+            <textarea id="foremal-beskrivning" name="beskrivning" rows="4" minlength="10" maxlength="2000" required
+                      placeholder="Skriv kort vad som hände, ungefär när och var, och var föremålet förvaras. T.ex. Efter lunchrasten använde eleven en vape i korridoren. Föremålet förvaras inlåst på expeditionen."
+                      {% if fel_falt == 'beskrivning' %}aria-invalid="true"{% endif %}>{{ v.beskrivning or "" }}</textarea>
+        </span>
+        <div class="anmal-granska-del" data-anmal-granska-del data-bara-js hidden>
+            <div class="knapprad anmal-granska-rad">
+                <button type="button" class="sekundar liten" id="btn-foremal-ai"
+                        data-foremal-ai="/lamna-in/foremal/forslag">Förbered dokumentation (AI)</button>
+                <button type="button" class="lankknapp liten" id="btn-foremal-aterstall" hidden>Återställ min text</button>
+            </div>
+            <small class="hjalp">AI föreslår rätt laglig grund, neutral diarierubrik och saklig rapporttext. Skickar du direkt snyggar AI till rapporten automatiskt.</small>
+            <div id="foremal-ai-svar" class="anmal-granska-svar" role="status" aria-live="polite" hidden></div>
+        </div>
+    </div>
+
+    <fieldset class="anmal-val" id="foremal-grund">
+        <legend>3. Grund (5 kap. 22 §) *</legend>
+        <div class="urval-chips">
+            {% for kod, text in grunder %}<label class="urval-chip"><input type="radio" name="grund" value="{{ kod }}" required{% if (v.grund or 'STORANDE') == kod %} checked{% endif %}> <span>{{ text }}</span></label>{% endfor %}
+        </div>
+    </fieldset>
+
+    <fieldset class="anmal-val" id="foremal-aterlamnande">
+        <legend>4. Hantering och återlämnande (5 kap. 23 §) *</legend>
+        <div class="urval-chips">
+            {% for kod, text in aterlamnanden %}<label class="urval-chip"><input type="radio" name="aterlamnande" value="{{ kod }}" required{% if (v.aterlamnande or 'VARDNADSHAVARE') == kod %} checked{% endif %}> <span>{{ text }}</span></label>{% endfor %}
+        </div>
+        <label class="val foremal-vh"><input type="checkbox" name="vh_informerad" value="1"{% if v.vh_informerad %} checked{% endif %}> Vårdnadshavare har redan informerats</label>
+    </fieldset>
+
+    <details class="anmal-mer" id="foremal-mer"{% if fel_falt in ('datum', 'filer') %} open{% endif %}>
+        <summary>Mer (frivilligt): datum och bifogad bild</summary>
+        <div class="form-row">
+            <label for="foremal-datum">Datum för omhändertagandet</label>
+            <input type="date" id="foremal-datum" name="datum" max="{{ idag }}" value="{{ v.datum or idag }}"{% if fel_falt == 'datum' %} aria-invalid="true"{% endif %}>
+        </div>
+        <div class="form-row">
+            <label for="foremal-filer">Bifoga bild eller fil (högst {{ max_filer }} filer, max {{ max_mb }} MB)</label>
+            <input type="file" id="foremal-filer" name="filer" multiple{% if fel_falt == 'filer' %} aria-invalid="true"{% endif %}>
+        </div>
+    </details>
+
+    <div class="knapprad">
+        <a class="knapp sekundar" href="/lamna-in">Avbryt</a>
+        <button type="submit" id="btn-foremal-skicka">Registrera omhändertagande</button>
+    </div>
+</form>
+{% endif %}
+</section>
+{% if porten %}{% include "_li_fraga.html" %}{% include "_li_porten.html" %}{% endif %}
+{% endblock %}

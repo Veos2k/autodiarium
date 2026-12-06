@@ -88,7 +88,7 @@ ett namn, ser styrelsen aliaset i stället. Handlingen visar att du förde in de
 {% endif %}</li>
 {% endfor %}
 </ol>
-{% if upp.vantar %}<div class="ai-jobb-krok" id="huvudman-svar-vantar" hidden data-ai-jobb='{{ ai_jobb_json({"id": "huvudman-svar:" ~ r.id, "status": "pagar", "tid": "lang", "text": "Jag kontrollerar rektorns svar så att inga personnamn visas. Det tar oftast någon minut — du kan göra annat under tiden, så säger jag till här när du kan skriva din bedömning.", "url": "/huvudman/" ~ r.id ~ "#uppfoljning", "lank_text": "Anmälan"}) }}'></div>
+{% if upp.vantar %}<div class="ai-jobb-krok" id="huvudman-svar-vantar" hidden data-ai-jobb='{{ ai_jobb_json({"id": "huvudman-svar:" ~ r.id, "status": "pagar", "tid": "lang", "text": "Jag kontrollerar rektorns svar i ärende " ~ r.arende_nr ~ " så att inga personnamn visas. Det tar oftast någon minut — du kan göra annat under tiden, så säger jag till här när du kan skriva din bedömning.", "url": "/huvudman/" ~ r.id ~ "#uppfoljning", "lank_text": "Anmälan " ~ r.arende_nr}) }}'></div>
 <noscript><p class="notis info" role="status">AI-stödet kontrollerar rektorns svar innan det visas. När kontrollen är klar kan du skriva din bedömning. Ladda om sidan om någon minut.</p></noscript>{% endif %}
 {% endif %}
 {% if upp.klar %}<p class="notis klar" role="status" id="uppfoljning-klar">Styrelsens uppföljning är klar {{ upp.avslutad_at | dag }}.</p>

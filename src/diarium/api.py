@@ -5389,6 +5389,8 @@ app.add_middleware(RequestCtxMiddleware)
 
 from .klagomal_rutter import registrera_rutter as _klagomal_rutter  # noqa: E402  klagomålens API och /klagomal/lamna (före /klagomal/{arende_id})
 _klagomal_rutter(app)
+from .foremal import registrera_rutter as _foremal_rutter  # noqa: E402  omhändertagande av föremål (5 kap. 22–24 §§ skollagen)
+_foremal_rutter(app)
 from . import eht as _eht  # noqa: E402  EHT version 2: formulär, Elevkort, skolregistret (användaren 2026-10-21)
 _eht.register(app)  # före ui-vägarna, som har en väg som fångar allt annat
 from .styrdokument_rutter import registrera_rutter as _styrdokument_rutter  # noqa: E402  den öppna sidan och kopiorna

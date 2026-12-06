@@ -93,7 +93,7 @@ def registrera_rutter(app, require_user):
         m3_delar = list(m3_delar_map.items())
         d1 = stapel(m1["serier"], m1["labels"], "Handlingar per period", staplad=False, rubrik=False)
         d2 = stapel([("Process", [d[1] for d in m2["delar"]])],
-                    ["Ej satt" if d[0] == "Ej process" else d[0] for d in m2["delar"]],
+                    ["Utan process" if d[0] == "Ej process" else d[0] for d in m2["delar"]],
                     "Handlingar per process", liggande=False, rubrik=False, bredd=380)
         d3 = ring(m3_delar, "Kanal")
         d4 = stapel(m4["serier"], m4["labels"], "Begäranden per period", staplad=False, rubrik=False)

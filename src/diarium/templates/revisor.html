@@ -43,7 +43,7 @@
 {% if verifiering %}
 <div class="notis {{ 'granskad' if verifiering.ok else 'fel' }}" role="status">
 {% if verifiering.ok %}
-<p><strong>Loggen är hel.</strong> Kedjan är obruten för alla {{ verifiering.antal }} rader.</p>
+<p><strong>Loggen är hel.</strong> Kedjan är obruten för alla {{ verifiering.antal }} rader som fanns när du verifierade. Verifieringen sparas själv som en ny rad i loggen.</p>
 {% else %}
 <p><strong>Kedjan är bruten.</strong> {{ verifiering.brott | length }} rad(er) stämmer inte: {{ verifiering.brott | join(", ") }}. Rapportera enligt din handbok.</p>
 {% endif %}

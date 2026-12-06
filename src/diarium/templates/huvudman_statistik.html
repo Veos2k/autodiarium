@@ -153,7 +153,7 @@
 
 {% set anm = s_.anm %}
 <details class="kort fallbar stat-del styr-del amne-uppfoljning" id="st-uppfoljning">
-<summary><span class="del-ikon">{{ ikon("lista_bock") }}</span><span class="sum-rubrik">Styrelsens uppföljning</span><span class="kort-om"><strong class="stat-del-tal">{{ anm.lasta }} av {{ anm.antal }}</strong> anmälningar lästa · {{ anm.begaran }} begäran om redovisning · {{ anm.bedomda }} bedömda</span></summary>
+<summary><span class="del-ikon">{{ ikon("lista_bock") }}</span><span class="sum-rubrik">Styrelsens uppföljning</span><span class="kort-om"><strong class="stat-del-tal">{{ anm.lasta }} av {{ anm.antal }}</strong> anmälningar lästa · {{ anm.begaran }} {{ "begäran" if anm.begaran == 1 else "begäranden" }} om redovisning · {{ anm.bedomda }} {{ "bedömd" if anm.bedomda == 1 else "bedömda" }}</span></summary>
 <div class="diagram">{{ d_upp | safe }}</div>
 {{ siffror("Styrelsens läsning per period", ["Period", "Anmälningar och larm", "Lästa av styrelsen"], tabeller.upp, "siffror-upp") }}
 {{ fakta("uppfoljning-fakta", [("Lästa av styrelsen", anm.lasta ~ " av " ~ anm.antal), ("Dagar till läst (median)", anm.lasa_dagar), ("Begäran om redovisning", anm.begaran), ("Dagar till styrelsens bedömning (median)", anm.bedoma_dagar)], "Styrelsens uppföljning") }}
