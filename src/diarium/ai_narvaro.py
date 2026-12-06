@@ -160,7 +160,7 @@ def jobb_eht_uppgift(conn, aid: int, uid: int, roll: str):
     a = conn.execute("SELECT id, arende_nr, typ FROM arende WHERE id = ?", (aid,)).fetchone()
     if not a or a["typ"] not in ELEVARENDE_TYPER:
         return None
-    u = conn.execute("SELECT id FROM arende_uppgift WHERE id = ? AND arende_id = ?", (uid, aid)).fetchone()
+    u = conn.execute("SELECT id, klar_at FROM arende_uppgift WHERE id = ? AND arende_id = ?", (uid, aid)).fetchone()
     if not u:
         return None
     nr = a["arende_nr"] or f"#{aid}"
@@ -174,6 +174,10 @@ def jobb_eht_uppgift(conn, aid: int, uid: int, roll: str):
     if uid in eht_ai.PAGAR:
         return {**bas, "status": "pagar",
                 "text": f"Jag läser elevärende {nr} och fyller i ett förslag i formuläret. Det tar 1–2 minuter, så fortsätt gärna med annat under tiden — jag säger till här när förslaget är klart."}
+    if u["klar_at"]:
+        # Steget sparades innan AI-stödet blev klart; förslaget skriver inte över det (eva-U6 i genomgången 2026-12-05).
+        return {**bas, "status": "klar",
+                "text": f"AI-stödet är klart med elevärende {nr}. Du hade redan sparat steget, så formuläret ändrades inte."}
     return {**bas, "status": "klar",
             "text": f"Klart! Jag har fyllt i ett förslag i formuläret för elevärende {nr}. Läs igenom det och ändra det som inte stämmer."}
 
@@ -236,15 +240,18 @@ def jobb_huvudman_svar(conn, rid: int, user):
     from . import huvudman_ansvar
     if roll == "HUVUDMAN" and huvudman_ansvar.har_sjalv_jav(conn, user["id"], "ANMALAN", rid):
         return None
-    r = conn.execute("SELECT id FROM huvudman_anmalan WHERE id = ?", (rid,)).fetchone()
+    r = conn.execute("SELECT h.id, a.arende_nr FROM huvudman_anmalan h JOIN arende a ON a.id = h.arende_id "
+                     "WHERE h.id = ?", (rid,)).fetchone()
     if not r:
         return None
+    nr = r["arende_nr"] or f"#{rid}"
     vantar = huvudman_ansvar._vantar_svar(conn, rid)
-    bas = {"id": f"huvudman-svar:{rid}", "tid": "lang", "url": f"/huvudman/{rid}#uppfoljning", "lank_text": "Öppna anmälan"}
+    # app.js skriver "Öppna " framför lank_text (hugo-V8: "Öppna Öppna anmälan").
+    bas = {"id": f"huvudman-svar:{rid}", "tid": "lang", "url": f"/huvudman/{rid}#uppfoljning", "lank_text": f"Anmälan {nr}"}
     if vantar:
         return {**bas, "status": "pagar",
-                "text": "Jag kontrollerar rektorns svar så att inga personnamn visas. Det tar oftast någon minut — du kan göra annat under tiden, så säger jag till här när du kan skriva din bedömning."}
-    return {**bas, "status": "klar", "text": "Klart! Rektorns svar är kontrollerat och redo för din bedömning."}
+                "text": f"Jag kontrollerar rektorns svar i ärende {nr} så att inga personnamn visas. Det tar oftast någon minut — du kan göra annat under tiden, så säger jag till här när du kan skriva din bedömning."}
+    return {**bas, "status": "klar", "text": f"Klart! Rektorns svar i ärende {nr} är kontrollerat och redo för din bedömning."}
 
 
 def jobb_ai_ko(conn, roll: str):

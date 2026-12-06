@@ -140,7 +140,7 @@
         <span id="sidhjalp-tips" class="tips" role="tooltip">Hjälp med den här sidan: vad sidan är till för och vilket steg du är i. Ingen AI, bara fasta texter.</span>
         {% endif %}
         <div class="chatt-inre">
-            {% if bara_status %}<p class="chatt-info">Här säger {{ ai_assistent_namn() }} till när det läser dokument, föreslår uppgifter eller kontrollerar att inga personnamn visas. Meddelandena sparas bara i din webbläsare tills du loggar ut.</p>
+            {% if bara_status %}<p class="chatt-info">Här ser du när {{ ai_assistent_namn() }} läser dokument, föreslår uppgifter eller kontrollerar att inga personnamn visas. Meddelandena sparas bara i din webbläsare tills du loggar ut.</p>
             {% elif eht_chatt %}<p class="chatt-info">AI-stödet kan allt du kan i elevärendena: söka, läsa, matcha namn och skriva. Det frågar dig innan något ändras. Svaren kan vara fel: kontrollera dem. Samtalet sparas bara i din webbläsare tills du loggar ut.</p>
             {% else %}<p class="chatt-info">Svaren kommer från en AI och kan vara fel. Kontrollera alltid källan. Skriv inga namn eller personnummer. Samtalet sparas bara i din webbläsare tills du loggar ut. AI:n minns inget från tidigare inloggningar.</p>{% endif %}
             <div id="chatt-logg" aria-live="polite"></div>

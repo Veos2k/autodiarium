@@ -23,6 +23,7 @@ from . import eht_mallar as M
 VANTA = 240  # sekunder för AI-stödets svar
 BORTTAGET = "[borttaget]"
 KLASS = "[klass]"
+KLASS_VISAS = "klass dold"
 _KLASS = re.compile(r"\b(?:(?:åk|årskurs|klass)\s?)?\d{1,2}\s?[A-ZÅÄÖ]{1,2}\b")
 _EPOST = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _PNR = re.compile(r"\b(?:19|20)?\d{6}[-+]?\d{4}\b")
@@ -379,7 +380,15 @@ def lista(conn, alias=False):
                                             if alias else kopia.get("rubrik", ""))})
         else:
             ovriga.append({**rad, "rubrik": tvatta(r["rubrik"], karta)})
+    for rad in klara + ovriga:
+        rad["rubrik"] = visa_rubrik(rad["rubrik"])
     return klara, ovriga
+
+
+def visa_rubrik(text):
+    """En rubrik på skärmen: "[klass]" såg ut som en mall som inte fyllts i, och visas som "klass dold" (G29 i
+    genomgången 2026-12-05). Det sparade skrivs inte om."""
+    return (text or "").replace(KLASS, KLASS_VISAS)
 
 
 # --- Alias för huvudmannen (användaren 2026-11-12, docs/plan/2026-11-12_huvudmannen_anonymt.md) ----------------------

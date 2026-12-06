@@ -217,7 +217,8 @@ def _eml(i, fran, amne, text):
 def _pdf(text):
     """Texten som PDF. Får den inte plats på en sida fortsätter den på nästa."""
     import pymupdf
-    d, rader = pymupdf.open(), text.split("\n")
+    # Den inbyggda Helvetica har inget tankstreck: det blev "?" i PDF:en (genomgång 2026-12-05, G32).
+    d, rader = pymupdf.open(), text.replace("–", "-").split("\n")
     ruta = pymupdf.Rect(50, 50, 545, 792)
     while rader:
         n = len(rader)

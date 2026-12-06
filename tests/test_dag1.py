@@ -53,10 +53,12 @@ def test_idag_tomma_faser_och_genvag_rad(env):
     s = BeautifulSoup(client.get("/").text, "html.parser")
     assert s.select_one("nav.idag-genvag-rad a[href='/inlamningar']") is not None
     assert s.select_one("nav.idag-genvag-rad a[href='/kalendarium']") is not None
-    # Tomma faser visas kompakt med .kompakt-tom och .kompakt-tom-rubrik.
-    tomma = s.select(".att-gora-fas.kompakt-tom")
-    for t in tomma:
-        assert t.select_one(".kompakt-tom-rubrik") is not None and "Inget just nu" in t.get_text()
+    # Ändrat medvetet (genomgång 2026-12-05, bo-V1/G32): tomma steg syns bara i överblicken (ol.fasflode), inte en
+    # gång till som rader med "Inget just nu".
+    assert not s.select(".att-gora-fas.kompakt-tom") and "Inget just nu" not in s.get_text()
+    tomma = [li for li in s.select("#att-gora ol.fasflode li") if "har" not in (li.get("class") or [])]
+    for li in tomma:
+        assert s.find(id=li["class"][0]) is None, "ett tomt steg står inte en gång till under överblicken"
 
 
 def test_starta_nytt_arende_pa_handlingssidan_och_processfilter_i_js(env):

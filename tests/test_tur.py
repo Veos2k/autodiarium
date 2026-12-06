@@ -92,7 +92,9 @@ def test_motorn_ar_tillganglig():
     for krav in ('role="dialog"', 'aria-modal="true"', "aria-labelledby", "Escape", "ArrowRight", "ArrowLeft",
                  "'Tab'", "inert", "Avsluta rundturen", "Steg ${i + 1} av ${steg.length}", "/api/tur/klar",
                  # 2026-10-24: menyvalet för sidan lyses upp, och det upplysta börjar under menyraden.
-                 "Du är här", 'aria-current="page"', "toppKant()", "rulla(el, r.height > plats * .55 ? 'start' : 'center')"):
+                 # Ändrat medvetet (genomgång 2026-12-05, rita-V1/G32): delen rullas alltid upp under menyraden, inte
+                 # till mitten, så att rutan får plats under den i stället för ovanpå.
+                 "Du är här", 'aria-current="page"', "toppKant()", "rulla(el, 'start')"):
         assert krav in js, krav
     css = open(os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "static", "app.css"), encoding="utf-8").read()
     assert ".tur-ruta" in css and "prefers-reduced-motion" in css[css.find(".tur-ruta"):]

@@ -410,7 +410,7 @@ _SIDOR = [
                                         "i dem och skolregistret med elever och personal. Sök, eller välj en klass."),
     (r"/eht/personer/\d+", "samla", "Kortet visar klass, mentor, vårdnadshavare och elevens elevärenden. Varje visning "
                                     "loggas, utan namn."),
-    (r"/", "in", "Det här är Idag. Överst står det du ska göra, i ordning, med det som är mest bråttom först. "
+    (r"/|/logg/verifiera", "in", "Det här är Idag. Överst står det du ska göra, i ordning, med det som är mest bråttom först. "
                "Under Att granska ligger nya handlingar: öppna en, jämför AI-stödets förslag med filen, rätta det som är fel "
                "och klicka Spara och godkänn."),
     (r"/skapa", "in", "Här lägger du in nya handlingar. Dra in filerna, välj om de kom in utifrån eller om skolan skrev dem, "
@@ -493,9 +493,9 @@ def sidtext(conn, user, sida):
     # Texten följer rollen (UX-svepet 2026-11-13, junioren jr_visuell): Att granska finns bara för registratorn, och
     # revisorn läser men ändrar inget.
     roll = (user or {}).get("roll")
-    if vag == "/" and roll == "REVISOR":
+    if vag in ("/", "/logg/verifiera") and roll == "REVISOR":
         text = ("Det här är din startsida. Här kontrollerar du att loggen är hel och exporterar den. "
-                "Diariet läser du under Sök och Bläddra.")
+                "Diariet läser du under Sök.")
     elif vag == "/" and roll != "ADMIN":
         text = "Det här är Idag. Överst står det du ska göra, i ordning, med det som är mest bråttom först."
     elif roll == "REVISOR" and re.fullmatch(r"/arenden/\d+", vag):

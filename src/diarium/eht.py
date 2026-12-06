@@ -682,17 +682,26 @@ def hitta_personer(conn, text, typer=("ELEV", "PERSONAL", "VARDNADSHAVARE")):
     return [rader[i] for i in sorted(sakra)], oklara
 
 
+def _arskurs_text(conn, klass, enhet=None):
+    """Årskursen i en rubrik ("åk 8"), inte klassen: 8B kan peka ut eleven och blev [klass] i anonymiseringen
+    (K13; G29 i genomgången 2026-12-05). Tom om den inte går att läsa."""
+    from .eht_statistik import arskurs
+    ak = arskurs(klass, enhet, conn) if klass else None
+    return {"F": "förskoleklass", "Förskola": "förskola", "Fritidshem": "fritidshem"}.get(ak, f"åk {ak}" if ak else "")
+
+
 def _klasser(conn, personer):
+    """Årskurserna för eleverna i anmälan, till ärendets rubrik."""
     ids = [p["id"] for p in personer if p["typ"] == "ELEV" and (p.get("del") or "UTSATT") in ("UTSATT", MED)]
-    return sorted({r[0] for r in conn.execute(
-        f"SELECT klass FROM person WHERE klass IS NOT NULL AND id IN ({','.join('?' * len(ids)) or 'NULL'})", ids)})
+    return sorted({_arskurs_text(conn, r[0], r[1]) for r in conn.execute(
+        f"SELECT klass, enhet FROM person WHERE klass IS NOT NULL AND id IN ({','.join('?' * len(ids)) or 'NULL'})", ids)} - {""})
 
 
 def _lagg_deltagare(conn, arende_id, personer, oklara, aktor, rubrik=None):
     """Personerna blir deltagare; namnen som passar flera sparas på ärendet så att en människa väljer rätt person.
     Varje elev får ett eget ärende i samma händelse (service.deltagare_lagg_till, användaren 2026-10-24). Personalen
     läggs till först, så att den följer med till varje elevs ärende; vårdnadshavarna sist, i sitt barns ärende.
-    rubrik: varje ärende i händelsen får rubriken med sin elevs klass. Returnerar ärendena i händelsen (id)."""
+    rubrik: varje ärende i händelsen får rubriken med sin elevs årskurs. Returnerar ärendena i händelsen (id)."""
     from .service import handelse_arenden
     ordning = {"PERSONAL": 0, "ELEV": 1, "VARDNADSHAVARE": 2}
     # Den utsatta eleven först (användaren 2026-11-02): eleverna som utsatte någon eller såg det står med i hennes ärende.
@@ -708,13 +717,14 @@ def _lagg_deltagare(conn, arende_id, personer, oklara, aktor, rubrik=None):
 
 
 def _rubrik_med_klass(conn, ids, rubrik):
-    """Varje ärende i händelsen får rubriken med sin elevs klass ("Anmälan om kränkande behandling, 8B")."""
+    """Varje ärende i händelsen får rubriken med sin elevs årskurs ("Anmälan om kränkande behandling, åk 8")."""
     with conn:
         for aid in ids:
-            kl = conn.execute("SELECT COALESCE(p.klass, d.enhet) FROM arende_deltagare d LEFT JOIN person p ON p.id = d.person_id "
+            kl = conn.execute("SELECT COALESCE(p.klass, d.enhet), p.enhet FROM arende_deltagare d LEFT JOIN person p ON p.id = d.person_id "
                               "WHERE d.arende_id = ? AND d.roll = 'ELEV' AND COALESCE(d.del_roll, 'UTSATT') IN ('UTSATT', 'MED') "
                               "ORDER BY COALESCE(d.del_roll, 'UTSATT') = 'MED', d.id LIMIT 1", (aid,)).fetchone()
-            conn.execute("UPDATE arende SET rubrik = ? WHERE id = ?", (rubrik + (f", {kl[0]}" if kl and kl[0] else ""), aid))
+            ak = _arskurs_text(conn, kl[0], kl[1]) if kl else ""
+            conn.execute("UPDATE arende SET rubrik = ? WHERE id = ?", (rubrik + (f", {ak}" if ak else ""), aid))
 
 
 def anmal_delar_okanda(conn, aid):
@@ -865,7 +875,7 @@ def anmal_koppla_personer(conn, aid, personer, kalla, aktor=("AI", "AI")):
     if not sakra and not oklara:
         return []
     forut = json.loads(conn.execute("SELECT oklara_namn FROM arende WHERE id = ?", (aid,)).fetchone()[0] or "[]")
-    # Rubriken får elevens klass, som när anmälan kom in ("Anmälan om kränkande behandling, 8B").
+    # Rubriken får elevens årskurs, som när anmälan kom in ("Anmälan om kränkande behandling, åk 8").
     nu_rubrik = conn.execute("SELECT rubrik FROM arende WHERE id = ?", (aid,)).fetchone()[0]
     rubrik = max((r for r in set(ANMAL_RUBRIK.values()) if nu_rubrik.startswith(r)), key=len, default=None)
     _lagg_deltagare(conn, aid, list(sakra.values()), forut + oklara, aktor, rubrik=rubrik)
@@ -1572,7 +1582,8 @@ def register(app):
                                        anvandare_id=user["id"] if user["roll"] == "HUVUDMAN" else None)
         finally:
             conn.close()
-        traffar = [r for r in alla if not sort or r["sort"] == sort]
+        from .eht_anonym import visa_rubrik
+        traffar = [{**r, "text": visa_rubrik(r["text"])} for r in alla if not sort or r["sort"] == sort]
         from urllib.parse import urlencode
         # SU1: antalet träffar per sort i toppen, i ämnets färg. Ett tal leder till listan med bara den sorten.
         kort = {"KRANKNING": "Kränkningar", "FRANVARO": "Frånvaro", "LARM": "Larm", "KLAGOMAL": "Klagomål",
@@ -1793,6 +1804,7 @@ def register(app):
             if user["roll"] == "HUVUDMAN":  # alias i stället för bokstäver, bara för huvudmannen (2026-11-12)
                 kopia = eht_anonym.med_alias(conn, id, kopia)
                 personer = eht_anonym.arende_alias(conn, [id])[id]
+            kopia["rubrik"] = eht_anonym.visa_rubrik(kopia.get("rubrik"))
             html = render_template("elevarende_anonymt.html", {"active": "anonyma", "user": user, "a": kopia,
                                                                "v": eht_anonym.visning(kopia), "personer": personer})
             return Response(html, media_type="text/html")
