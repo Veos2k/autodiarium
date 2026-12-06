@@ -1,0 +1,51 @@
+{# Fråga AI: samma fönster och samma skript överallt (G53, G54, beslut av användaren 2026-12-06). chatt_lage: diariet,
+   eht, status (huvudmannen: bara besked om vad AI:n gör) eller porten (Personalingången: utan konto, andra rättigheter).
+   Bara texten om vad AI:n gör och vart frågan skickas skiljer. #}
+{% from "_ikoner.html" import ikon %}
+{% set porten_lage = chatt_lage == "porten" %}
+{% set bara_status = chatt_lage == "status" %}
+{% set eht_chatt = chatt_lage == "eht" %}
+{% set namn_ai = hjalp.namn if porten_lage else ai_assistent_namn() %}
+{% set fraga_ai = namn_ai if bara_status else ("Fråga " ~ (hjalp.knapp if porten_lage else ai_knapp())) %}
+{% set last = (not porten_lage) and minns("chatt-las") %}
+{# Öppet eller stängt: servern minns valet för den som är inloggad (data-minns); i Personalingången minns fliken det. #}
+<details class="chatt{% if eht_chatt %} chatt-eht{% endif %}{% if bara_status %} chatt-status-lage{% endif %}{% if last %} chatt-last{% endif %}" id="chatt"
+    {%- if porten_lage %} data-porten="{{ porten.id }}" data-steg="/lamna-in/chat/steg"{% else %} data-minns="chatt"{% endif %} data-ai-namn="{{ namn_ai }}"
+    {%- if bara_status %} data-bara-status="1"{% endif %}{% if last or ((not porten_lage) and minns("chatt")) %} open{% endif %}>
+    <summary title="{{ fraga_ai }}"><img class="chatt-ansikte" src="{{ statisk('ai-ansikte-eht.svg' if eht_chatt else 'ai-ansikte.svg') }}" alt="" width="40" height="40"><span>{{ fraga_ai }}</span><i class="chatt-aktiv-prick" hidden aria-hidden="true"></i><span class="chatt-minimera" title="Minimera chatten" aria-hidden="true">{{ ikon("minimera") }}</span></summary>
+    {# Knapparna står i rubriken (användaren 2026-11-19), men utanför <summary>: en knapp där skulle också fälla ihop
+       chatten. Låset håller fönstret öppet på varje sida (G53). i visar vad AI:n gör (förut texten överst). #}
+    <div class="chatt-rubrik-knappar">
+        <button type="button" id="chatt-las" class="ikonknapp chatt-rubrik-knapp" aria-pressed="{{ 'true' if last else 'false' }}" title="Håll chatten öppen">{{ ikon("las") }}{{ ikon("las-upp") }}<span class="visually-hidden">Håll chatten öppen</span></button>
+        <button type="button" id="chatt-om-knapp" class="ikonknapp chatt-rubrik-knapp" popovertarget="chatt-om" title="Om {{ fraga_ai }}">i<span class="visually-hidden"> Om {{ fraga_ai }}</span></button>
+        {% if not bara_status and not porten_lage %}
+        <button type="button" id="chatt-sidhjalp" class="ikonknapp chatt-rubrik-knapp" aria-label="Hjälp med den här sidan" aria-describedby="sidhjalp-tips">?</button>
+        <span id="sidhjalp-tips" class="tips" role="tooltip">Hjälp med den här sidan: vad sidan är till för och vilket steg du är i. Ingen AI, bara fasta texter.</span>
+        {% endif %}
+    </div>
+    <div id="chatt-om" class="chatt-om" popover>
+        {% if bara_status %}<p class="chatt-info">Här ser du när {{ namn_ai }} läser dokument, föreslår uppgifter eller kontrollerar att inga personnamn visas. Meddelandena sparas bara i din webbläsare tills du loggar ut.</p>
+        {% elif eht_chatt %}<p class="chatt-info">AI-stödet kan allt du kan i elevärendena: söka, läsa, matcha namn och skriva. Det frågar dig innan något ändras. Svaren kan vara fel: kontrollera dem. Samtalet sparas bara i din webbläsare tills du loggar ut.</p>
+        {% elif porten_lage %}<p class="chatt-info" id="li-fraga-hjalp">Svaren kommer från en AI utifrån Personalingångens hjälpsidor, personalhandbok, lathund och lagwiki, och kan vara fel. Den kan öppna en sida åt dig och skriva ett förslag i ett fält när du svarar Ja; du skickar alltid själv. Den ser inte vad du har skrivit i formuläret. Skriv inga namn. Samtalet sparas bara i den här fliken och tas bort när du byter e-postadress.</p>
+        {% else %}<p class="chatt-info">Svaren kommer från en AI och kan vara fel. Kontrollera alltid källan. Skriv inga namn eller personnummer. Samtalet sparas bara i din webbläsare tills du loggar ut. AI:n minns inget från tidigare inloggningar.</p>{% endif %}
+        <p class="chatt-om-las">Låset {{ ikon("las") }} håller chatten öppen på varje sida tills du låser upp den.</p>
+    </div>
+    <div class="chatt-inre"{% if porten_lage %} id="li-fraga"{% endif %}>
+        <div id="chatt-logg" aria-live="polite"></div>
+        {% if porten_lage %}<p class="chatt-tips" id="li-fraga-exempel">Till exempel: Ska jag lämna in ett mejl från en förälder? Vad är ett tillbud? Hjälp mig fylla i formuläret.</p>{% endif %}
+        {% if not bara_status %}
+        <form id="chatt-form" action="{{ '/lamna-in/chat' if porten_lage else '/api/chat' }}" method="post">
+            <label for="chatt-fraga">Din fråga</label>
+            <textarea id="chatt-fraga" name="fraga" rows="3" maxlength="2000" required enterkeyhint="send"></textarea>
+            <div class="chatt-knappar">
+                <button type="submit">{{ ikon("skicka") }}Skicka</button>
+                <button type="button" id="chatt-rensa" class="fara">Rensa samtalet</button>
+            </div>
+        </form>
+        {% else %}
+        <div class="chatt-knappar">
+            <button type="button" id="chatt-rensa" class="fara">Rensa meddelanden</button>
+        </div>
+        {% endif %}
+    </div>
+</details>

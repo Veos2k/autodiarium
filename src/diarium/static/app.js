@@ -1603,12 +1603,14 @@ document.body.addEventListener('htmx:afterRequest', e => {
 // (beslut av användaren 2026-11-25).
 (() => {
     const inlogg = document.body.dataset.inlogg || '';
+    // Personalingången (G54): samma chatt utan konto. Samtalet finns i fliken och hör till sessionen.
+    const portenId = document.getElementById('chatt')?.dataset.porten || '';
     const FORE = 'diarium-chatt-logg-', FRAGA_FORE = 'diarium-chatt-fraga-',
         PAGAR_FORE = 'diarium-chatt-pagar-', OPPEN_FORE = 'diarium-chatt-oppen-',
         JOBB_FORE = 'diarium-chatt-jobb-', NYTT_FORE = 'diarium-chatt-nytt-';
     const ALLA_FORE = [FORE, FRAGA_FORE, PAGAR_FORE, OPPEN_FORE, JOBB_FORE, NYTT_FORE];
     const lager = inlogg ? localStorage : sessionStorage;
-    const nyckelSuffix = inlogg || 'flik';
+    const nyckelSuffix = inlogg || (portenId ? 'porten-' + portenId : 'flik');
     const LOGG = FORE + nyckelSuffix, FRAGA_KEY = FRAGA_FORE + nyckelSuffix,
         PAGAR_KEY = PAGAR_FORE + nyckelSuffix, OPPEN_KEY = OPPEN_FORE + nyckelSuffix,
         JOBB_KEY = JOBB_FORE + nyckelSuffix, NYTT_KEY = NYTT_FORE + nyckelSuffix;
@@ -1630,6 +1632,18 @@ document.body.addEventListener('htmx:afterRequest', e => {
                 }
             } catch (_) {}
         }
+    } else if (portenId) {
+        // Bara fliken: en inloggning i en annan flik får vara kvar.
+        const rensaPorten = alla => {
+            try {
+                for (const k of Object.keys(sessionStorage)) {
+                    const p = ALLA_FORE.find(x => k.startsWith(x));
+                    if (p && (alla || k !== p + nyckelSuffix)) sessionStorage.removeItem(k);
+                }
+            } catch (_) {}
+        };
+        rensaPorten(false);
+        document.getElementById('li-porten')?.addEventListener('submit', () => rensaPorten(true));
     } else if (location.pathname === '/inlogg') {
         rensaAllt();
     }
@@ -1655,109 +1669,11 @@ document.body.addEventListener('htmx:afterRequest', e => {
         return wrap;
     };
     const form = document.getElementById('chatt-form');
-    // Lämna in (P6): samma fönster, men frågan skickas med htmx till /lamna-in/fraga och samtalet sparas på servern.
-    if (form && form.hasAttribute('data-lamna-in')) {
-        // Lämna in: fönstret är öppet på nästa sida bara om det var öppet (användaren 2026-11-19). Fliken minns det;
-        // byter personen e-postadress glöms det.
-        const d = document.getElementById('chatt'), LI_OPPEN = 'diarium-li-chatt-oppen';
-        if (d) {
-            try { d.open = sessionStorage.getItem(LI_OPPEN) === '1'; } catch (_) {}
-            if (d.open) { const l = document.getElementById('chatt-logg'); if (l) l.scrollTop = l.scrollHeight; }
-            d.addEventListener('toggle', () => { try { sessionStorage.setItem(LI_OPPEN, d.open ? '1' : '0'); } catch (_) {} });
-        }
-        document.getElementById('li-porten')?.addEventListener('submit', () => {
-            try { sessionStorage.removeItem(LI_OPPEN); } catch (_) {}
-        });
-        if (d) {
-            // OF7 (beslut av användaren 2026-12-06): samma Aurora Glass Hairline tänker-indikator som i den inloggade
-            // chatten medan frågan skickas till /lamna-in/fraga, plus Enter-skicka och felåterställning.
-            let liTid = null, senasteFraga = '';
-            const arLiForm = el => !!(el && el.id === 'chatt-form' && el.hasAttribute('data-lamna-in'));
-            const rensaTanker = (aterstall) => {
-                clearTimeout(liTid); liTid = null;
-                const l = d.querySelector('#chatt-logg');
-                if (l) l.querySelectorAll('.li-fraga-skickar, .chatt-tanker').forEach(x => x.remove());
-                const f = d.querySelector('#chatt-form[data-lamna-in]');
-                const btn = f?.querySelector('#li-fraga-skicka');
-                if (btn) { btn.classList.remove('upptagen'); btn.removeAttribute('aria-busy'); }
-                const ta = f?.querySelector('textarea[name=meddelande]');
-                if (ta) {
-                    ta.readOnly = false;
-                    if (aterstall && !ta.value && senasteFraga) ta.value = senasteFraga;
-                }
-                if (aterstall) {
-                    const ex = d.querySelector('#li-fraga-exempel');
-                    if (ex && l && !l.querySelector('.li-fraga-rad')) ex.hidden = false;
-                }
-            };
-            d.addEventListener('keydown', e => {
-                if (e.target?.id !== 'chatt-fraga' || e.key !== 'Enter' || e.shiftKey) return;
-                e.preventDefault();
-                if (!komponerar(e)) e.target.form?.requestSubmit();
-            });
-            d.addEventListener('htmx:beforeRequest', e => {
-                if (!arLiForm(e.target)) return;
-                const f = e.target;
-                const ta = f.querySelector('textarea[name=meddelande]');
-                const txt = (ta?.value || '').trim();
-                senasteFraga = txt;
-                const ex = d.querySelector('#li-fraga-exempel');
-                if (ex) ex.hidden = true;
-                const l = d.querySelector('#chatt-logg');
-                if (l) {
-                    l.querySelectorAll('.li-fraga-skickar, .chatt-tanker').forEach(x => x.remove());
-                    if (txt) {
-                        const rad = document.createElement('div');
-                        rad.className = 'li-fraga-rad chatt-fraga li-fraga-skickar';
-                        rad.textContent = txt;
-                        l.append(rad);
-                    }
-                    const t = document.createElement('div');
-                    t.className = 'chatt-tanker';
-                    t.setAttribute('role', 'status');
-                    const visir = byggAuroraVisir('visir');
-                    const sp = document.createElement('span');
-                    sp.className = 'tanker-text';
-                    sp.textContent = 'Tänker …';
-                    t.append(visir, sp);
-                    l.append(t);
-                    l.scrollTop = l.scrollHeight;
-                    clearTimeout(liTid);
-                    liTid = setTimeout(() => {
-                        if (sp.isConnected) {
-                            sp.textContent = 'Letar i lathunden, hjälpen och lagwikin …';
-                            l.scrollTop = l.scrollHeight;
-                        }
-                    }, 8000);
-                }
-                const btn = f.querySelector('#li-fraga-skicka');
-                if (btn) { btn.classList.add('upptagen'); btn.setAttribute('aria-busy', 'true'); }
-            });
-            d.addEventListener('htmx:beforeSend', e => {
-                if (!arLiForm(e.target)) return;
-                const ta = e.target.querySelector('textarea[name=meddelande]');
-                if (ta) { ta.value = ''; ta.readOnly = true; }
-            });
-            d.addEventListener('htmx:afterSwap', () => {
-                if (!d.querySelector('#li-fraga')) return;
-                clearTimeout(liTid); liTid = null; senasteFraga = '';
-                const l = d.querySelector('#chatt-logg');
-                if (l) l.scrollTop = l.scrollHeight;
-                d.querySelector('#chatt-fraga')?.focus({ preventScroll: true });
-            });
-            for (const ev of ['htmx:responseError', 'htmx:sendError', 'htmx:timeout', 'htmx:swapError']) {
-                d.addEventListener(ev, e => {
-                    if (!arLiForm(e.detail?.elt || e.target)) return;
-                    rensaTanker(true);
-                });
-            }
-        }
-        return;
-    }
     const chattEl = document.getElementById('chatt');
     const logg = document.getElementById('chatt-logg');
     if (!chattEl || !logg) return;
     const KEY = 'diarium-chatt', knapp = form ? form.querySelector('button[type=submit]') : null;
+    const STEG_URL = chattEl.dataset.steg || '/api/chat/steg';
     const aktivPrick = chattEl.querySelector('.chatt-aktiv-prick');
     const las = () => { try { return JSON.parse(lager.getItem(LOGG)) || []; } catch (_) { return []; } };
     const skriv = h => { try { lager.setItem(LOGG, JSON.stringify(h.slice(-40))); } catch (_) {} };
@@ -1795,7 +1711,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
     let sjalvOppnad = false, vantar = false, lugnTid = null, vikTid = null, senastAktiv = 0;
     const stangdaJobb = new Set();
     const sjalvVik = oppen => {
-        if (chattEl.open === oppen) return;
+        if (chattEl.open === oppen || (!oppen && arLast())) return;
         chattEl.dataset.tyst = '1';
         vik(chattEl, oppen);
     };
@@ -1836,19 +1752,43 @@ document.body.addEventListener('htmx:afterRequest', e => {
     });
     // Kvittot överst när ett AI-jobb blir klart och sidan laddas om strax: det visas efter omladdningen.
     const kvitto = text => { if (text) document.cookie = 'klart=' + encodeURIComponent(text) + '; Path=/; SameSite=Strict'; };
+    // Låset (G53, användaren 2026-12-06): låst står chatten öppen på varje sida och fälls inte ihop. Den som är
+    // inloggad: servern minns låset som en öppen del (chatt-las). Personalingången: fliken minns det.
+    const lasKnapp = document.getElementById('chatt-las'), LAS_PORTEN = 'diarium-chatt-las-porten';
+    const arLast = () => lasKnapp?.getAttribute('aria-pressed') === 'true';
+    const synkLas = () => {
+        chattEl.classList.toggle('chatt-last', arLast());
+        if (arLast() && !chattEl.open) { chattEl.dataset.tyst = '1'; chattEl.open = true; }
+    };
+    if (lasKnapp && portenId) {
+        try { if (sessionStorage.getItem(LAS_PORTEN) === '1') lasKnapp.setAttribute('aria-pressed', 'true'); } catch (_) {}
+    }
+    lasKnapp?.addEventListener('click', () => {
+        const pa = !arLast();
+        lasKnapp.setAttribute('aria-pressed', String(pa));
+        if (portenId) { try { sessionStorage.setItem(LAS_PORTEN, pa ? '1' : '0'); } catch (_) {} }
+        else fetch('/api/konto/oppna-delar', {method: 'POST', keepalive: true,
+            body: new URLSearchParams({nyckel: 'chatt-las', oppen: pa ? '1' : '0'}),
+            headers: {'X-CSRF': (document.cookie.match(/(?:^|; )csrf=([^;]+)/) || [])[1] || ''}}).catch(() => {});
+        synkLas();
+    });
+    chattEl.querySelector(':scope > summary')?.addEventListener('click', e => { if (arLast() && chattEl.open) e.preventDefault(); });
     // Spegla öppet/stängt i webbläsaren så snabba sidbyten inte hinner före POST /api/konto/oppna-delar.
     const synkOppen = () => {
         if (!chattEl) return;
         try {
             const v = lager.getItem(OPPEN_KEY);
             if (v === '1' && !chattEl.open) { chattEl.dataset.tyst = '1'; chattEl.open = true; }
-            else if (v === '0' && chattEl.open) { chattEl.dataset.tyst = '1'; chattEl.open = false; }
+            else if (v === '0' && chattEl.open && !arLast()) { chattEl.dataset.tyst = '1'; chattEl.open = false; }
         } catch (_) {}
         synkPrick();
     };
     synkOppen();
+    synkLas();
     chattEl.addEventListener('toggle', () => {
+        if (!chattEl.open && arLast()) { chattEl.dataset.tyst = '1'; chattEl.open = true; return; }  // låst: inget fäller ihop den
         const egetVal = !chattEl.dataset.tyst;  // data-minns tar bort flaggan efter oss
+        if (!chattEl.dataset.minns) delete chattEl.dataset.tyst;  // Personalingången: ingen data-minns
         try {
             if (egetVal) lager.setItem(OPPEN_KEY, chattEl.open ? '1' : '0');
             if (chattEl.open) lager.removeItem(NYTT_KEY);
@@ -2203,7 +2143,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
         clearInterval(stegTimer);
         stegTimer = setInterval(async () => {
             try {
-                const r = await fetch('/api/chat/steg?id=' + encodeURIComponent(id));
+                const r = await fetch(STEG_URL + '?id=' + encodeURIComponent(id));
                 const t = r.ok ? (await r.json()).text : '';
                 if (t && stegText) { stegText.className = 'tanker-text'; stegText.textContent = t; }
             } catch (_) {}
@@ -2515,7 +2455,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
             const cur = lasPagar();
             if (!cur || cur.id !== p.id) { klar(); visa(); return; }
             try {
-                const r = await fetch('/api/chat/steg?id=' + encodeURIComponent(p.id) + '&svar=1');
+                const r = await fetch(STEG_URL + '?id=' + encodeURIComponent(p.id) + '&svar=1');
                 if (!r.ok) return;
                 const d = await r.json();
                 if (d.status === 'klar' && d.html) {
@@ -2644,6 +2584,13 @@ document.body.addEventListener('htmx:afterRequest', e => {
         }
         return svar;
     };
+    // Personalingången (G54): fälten i formuläret på sidan, med namn och etikett men aldrig innehållet, så att AI:n kan
+    // föreslå en text i ett av dem (fyll_i_falt).
+    const faltPaSidan = () => [...document.querySelectorAll('form textarea[name], form input[name]')]
+        .filter(el => !el.closest('#chatt') && !el.disabled && !el.readOnly && el.getClientRects().length
+            && (el.tagName === 'TEXTAREA' || ['text', 'date', 'time', 'number'].includes(el.type)))
+        .slice(0, 30)
+        .map(el => ({namn: el.name, etikett: (el.labels?.[0]?.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 120)}));
     if (form) form.addEventListener('submit', async e => {
         e.preventDefault();
         const fraga = form.fraga.value.trim();
@@ -2654,6 +2601,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
         fd.append('sida', location.pathname + location.search);
         const stegId = window.crypto?.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
         fd.append('steg', stegId);
+        if (portenId) fd.append('falt', JSON.stringify(faltPaSidan()));
         const m = document.cookie.match(/(?:^|; )csrf=([^;]+)/);
         // Spara frågan och pågående-status direkt i webbläsaren så inget försvinner om personen klickar vidare.
         hist.push({roll: 'user', text: fraga, pendingId: stegId});
@@ -2667,7 +2615,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
         folj(stegId);
         try {
             // Svaret strömmas (användaren 2026-11-14): bara svarstexten, aldrig modellens tankar (servern tar bort dem).
-            const r = await fetch('/api/chat', {method: 'POST', body: fd,
+            const r = await fetch(form.getAttribute('action') || '/api/chat', {method: 'POST', body: fd,
                 headers: Object.assign({'Accept': 'text/event-stream'}, m ? {'X-CSRF': m[1]} : {})});
             if (!r.ok) {
                 let d = 'Något gick fel (' + r.status + ').';
@@ -2697,6 +2645,19 @@ document.body.addEventListener('htmx:afterRequest', e => {
         if (nej) spara(nej.closest('form'), 'Du svarade nej. Inget har ändrats.');
     });
     logg.addEventListener('submit', async e => {
+        // Personalingången: Ja skriver förslaget i fältet på sidan. Inget skickas; personen läser och skickar själv.
+        const fy = e.target.closest('form.chatt-fyll');
+        if (fy) {
+            e.preventDefault();
+            const el = [...document.querySelectorAll('form [name]')].find(x => x.name === fy.dataset.falt && !x.closest('#chatt'));
+            if (!el) { spara(fy, 'Fältet finns inte på den här sidan. Inget är ifyllt.'); return; }
+            el.value = fy.querySelector('.chatt-fyll-text')?.textContent || '';
+            el.dispatchEvent(new Event('input', {bubbles: true}));
+            el.dispatchEvent(new Event('change', {bubbles: true}));
+            spara(fy, 'Klart. Texten står i fältet. Läs den och skicka formuläret själv.');
+            rulla(el, 'center');
+            return;
+        }
         const f = e.target.closest('form.chatt-bekrafta');
         if (!f) return;
         e.preventDefault();

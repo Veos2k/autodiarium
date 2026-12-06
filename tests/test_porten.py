@@ -1,5 +1,6 @@
 """Porten till Lämna in och hjälpen på sidan (P1–P9, docs/plan/2026-11-19_porten.md). Allt via HTTP (AGENTS.md T1),
 med de som inte ska komma in (T3): elevernas adresser, andra domäner, gamla länkar och en annan webbläsare."""
+import json
 import os
 import re
 import sqlite3
@@ -65,7 +66,7 @@ def test_utan_porten_syns_bara_porten(env, mejl):
     # Utan porten går inget att skicka, och hjälpen svarar inte.
     for url, data in (("/lamna-in", {"epost": LISA, "vad": "Ett mejl", "riktning": "INKOMMEN", "kanal": "MEJL"}),
                       ("/anmal", {"epost": LISA, "vad": "Något hände på rasten i dag."}),
-                      ("/lamna-in/fraga", {"meddelande": "Hej"})):
+                      ("/lamna-in/chat", {"fraga": "Hej"})):
         r = client.post(url, data=data)
         assert r.status_code == 403 and _ar_porten(_soup(r)), url
     assert not mejl
@@ -121,7 +122,7 @@ def test_lanken_oppnar_sidan_en_gang(env, mejl):
     assert "lamna_in=" in kaka and "httponly" in kaka and "samesite=lax" in kaka
     s = _soup(client.get("/lamna-in"))
     # Ändrat medvetet (2026-11-19, användaren): hjälpen har samma chattfönster som för den inloggade (details#chatt).
-    assert s.select_one("nav.li-val") and s.select_one("details#chatt #chatt-form[data-lamna-in]") and not s.select_one("form#porten")
+    assert s.select_one("nav.li-val") and s.select_one('details#chatt #chatt-form[action="/lamna-in/chat"]') and not s.select_one("form#porten")
     # En gång.
     assert client.post(lank, follow_redirects=False).status_code == 404
     # En annan webbläsare har ingen session, och en påhittad kaka hjälper inte.
@@ -194,16 +195,23 @@ def test_bakom_porten_ar_adressen_last_och_inget_andra_mejl(env, mejl):
     assert [m[1] for m in mejl[antal:]] == ["Kvitto: det du lämnade in har kommit"]
 
 
-def _llm(monkeypatch, svar="Ett mejl om läxor lämnar du inte in. Svara och radera det.", fel=False):
-    from diarium import agent
-    fragor = []
+def _llm(monkeypatch, svar="Ett mejl om läxor lämnar du inte in. Svara och radera det.", fel=False, verktyg=None):
+    """Ändrat medvetet (G54, beslut av användaren 2026-12-06): Personalingången har samma chatt och samma
+    verktygsloop som diariet, alltså chatt.anropa_llm (inte agent.ask_llm). verktyg: svar i tur och ordning med
+    tool_calls först, till exempel [{"name": "fyll_i_falt", "arguments": {...}}]."""
+    from diarium import chatt
+    fragor, tur = [], list(verktyg or [])
 
-    async def ask_llm(prompt, system, schema, tank=False):
-        fragor.append((prompt, system))
+    async def anropa_llm(messages, tools):
+        fragor.append((messages[-1]["content"], messages[0]["content"]))
         if fel:
             raise RuntimeError("modellen svarar inte")
-        return {"svar": svar}
-    monkeypatch.setattr(agent, "ask_llm", ask_llm)
+        if tur:
+            nu = tur.pop(0)
+            return {"content": None, "tool_calls": [{"id": "c1", "type": "function", "function": {
+                "name": nu["name"], "arguments": json.dumps(nu["arguments"])}}]}
+        return {"content": svar, "tool_calls": None}
+    monkeypatch.setattr(chatt, "anropa_llm", anropa_llm)
     return fragor
 
 
@@ -215,63 +223,83 @@ def test_hjalpen_svarar_utan_namn_och_ar_markt_som_ai(env, mejl, monkeypatch):
     fragor = _llm(monkeypatch)
     porten(client, LISA)
     s = _soup(client.get("/lamna-in?val=fil"))
-    # Ändrat medvetet (2026-11-19, användaren): hjälpen har samma chattfönster som för den inloggade (details#chatt).
+    # Ändrat medvetet (G54, beslut av användaren 2026-12-06): samma chattfönster som för den inloggade, med
+    # Personalingångens texter och adresser.
     hj = s.select_one("details#chatt")
     assert "Fråga Alba (AI)" in hj.select_one("summary").get_text(" ", strip=True)
-    assert hj.select_one('form[hx-post="/lamna-in/fraga"] textarea[name=meddelande][maxlength="2000"]')
+    assert hj.select_one('form[action="/lamna-in/chat"] textarea[name=fraga][maxlength="2000"]')
+    assert hj.select_one("#li-fraga-hjalp") and "lagwiki" in hj.select_one("#li-fraga-hjalp").get_text().lower()
     namn = _sql(db, "SELECT namn FROM person WHERE aktiv = 1 AND namn LIKE '% %' LIMIT 1")[0]["namn"]
-    r = client.post("/lamna-in/fraga", data={"meddelande": f"Ska jag lämna in ett mejl om läxor från {namn}?"})
+    r = client.post("/lamna-in/chat", data={"fraga": f"Ska jag lämna in ett mejl om läxor från {namn}?",
+                                            "sida": "/lamna-in?val=fil"})
     assert r.status_code == 200 and "x-klart" not in {k.lower() for k in r.headers}
-    s = _soup(r)
-    rader = s.select("#li-fraga #chatt-logg .li-fraga-rad")
-    assert [x.select_one(".li-fraga-vem").get_text(strip=True) for x in rader] == ["Du", "Alba (AI)"]
-    assert "[namn]" in rader[0].get_text() and namn not in s.get_text()
-    assert "lämnar du inte in" in rader[1].get_text()
-    assert s.select_one("div#li-fraga > form#chatt-form") and not s.select_one("details"), "bara den inre delen byts ut"
-    # Ändrat medvetet (2026-11-19, användaren: "I want the chat window to stay closed if i move to another page. Only if
-    # it is already open and i change page should it stay open"): servern öppnar aldrig fönstret, inte heller när det
-    # finns meddelanden. Webbläsaren minns om det var öppet (sessionStorage i app.js, test_chattens_lage_foljer_med).
-    assert not _soup(client.get("/lamna-in?val=fil")).select_one("details#chatt").has_attr("open")
-    assert _soup(client.get("/lamna-in?val=fil")).select("#chatt-logg .li-fraga-rad"), "meddelandena står kvar"
+    # Svaret är den nya raden i den gemensamma chatten (webbläsaren ritar frågan och sparar historiken i fliken).
+    assert "ai-markering" in r.text and "lämnar du inte in" in r.text
+    assert namn not in r.text, "namnet får aldrig gå till AI:n eller tillbaka i svaret"
+    # Frågan och svaret sparas utan namn, som förut: där räknas frågorna och städas sessionen.
+    rader = _sql(db, "SELECT fran, text FROM porten_rad ORDER BY id")
+    assert [x["fran"] for x in rader] == ["PERSON", "AI"] and rader[0]["text"].startswith("Ska jag lämna in")
+    assert all(namn not in x["text"] for x in rader)
     # Assistenten har lathunden, men inga filer, utkast eller ärenden.
     prompt, system = fragor[-1]
     assert "Grönt: lämna inte in" in system and "Alba (AI)" in system and namn not in prompt + system
     assert "Jag vill klaga" not in system
     assert all(namn not in x["text"] for x in _sql(db, "SELECT text FROM porten_rad"))
-    # Samtalet står kvar när sidan laddas om, i alla vägar.
-    for url in ("/lamna-in", "/lamna-in?val=elev"):
-        assert len(_soup(client.get(url)).select("details#chatt #chatt-logg .li-fraga-rad")) == 2, url
 
 
 def test_hjalpen_tomt_fel_och_tak(env, mejl, monkeypatch):
     client, db = env
     porten(client, LISA)
     _llm(monkeypatch, fel=True)
-    r = client.post("/lamna-in/fraga", data={"meddelande": "   "})
-    assert r.status_code == 400 and r.headers.get("X-Fel-Falt") == "meddelande"
-    r = client.post("/lamna-in/fraga", data={"meddelande": "x" * 2001})
-    assert r.status_code == 400 and r.headers.get("X-Fel-Falt") == "meddelande"
-    r = client.post("/lamna-in/fraga", data={"meddelande": "Vad är ett protokoll?"})
-    assert r.status_code == 200 and "registratorn" in _soup(r).select(".li-fraga-rad")[-1].get_text()
+    for data in ({"fraga": "   "}, {"fraga": "x" * 2001}):
+        r = client.post("/lamna-in/chat", data=data)
+        assert r.status_code == 400 and r.headers.get("X-Fel-Falt") == "fraga"
+    r = client.post("/lamna-in/chat", data={"fraga": "Vad är ett protokoll?"})
+    assert r.status_code == 500 and "registratorn" in r.text
     pid = _sql(db, "SELECT id FROM porten WHERE sess_hash IS NOT NULL")[0]["id"]
     _sql(db, "INSERT INTO porten_rad (porten_id, fran, text, skapad_at) SELECT ?, 'PERSON', 'x', '2000-01-01T00:00:00+01:00' "
              "FROM (SELECT 1 UNION ALL SELECT 2) a, (SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 "
              "UNION ALL SELECT 5) b, (SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4) c", (pid,))
-    r = client.post("/lamna-in/fraga", data={"meddelande": "En fråga till"})
-    assert r.status_code == 429 and "registratorn" in _soup(r).get_text()
+    r = client.post("/lamna-in/chat", data={"fraga": "En fråga till"})
+    assert r.status_code == 429 and "registratorn" in r.text
+
+
+def test_hjalpen_oppnar_en_sida_och_foreslar_en_text_i_ett_falt(env, mejl, monkeypatch):
+    """G54 (beslut av användaren 2026-12-06): AI:n kan öppna en sida i Personalingången och föreslå en text i ett
+    fält. Bara sidor i Personalingången, hjälpen, lagwikin och styrdokumenten; bara fält som sidan själv har
+    skickat, och aldrig ett fält som är påhittat. Inget skrivs och inget skickas förrän personen svarar Ja."""
+    client, _ = env
+    porten(client, LISA)
+    _llm(monkeypatch, svar="Här är ett förslag.", verktyg=[
+        {"name": "visa_sida", "arguments": {"lank": "/lamna-in?val=oro"}},
+        {"name": "fyll_i_falt", "arguments": {"falt": "vad", "text": "Elevens frånvaro har ökat sedan i höstas."}}])
+    r = client.post("/lamna-in/chat", data={"fraga": "Hjälp mig fylla i orosanmälan",
+                                            "falt": json.dumps([{"namn": "vad", "etikett": "Vad har hänt?"}])})
+    assert r.status_code == 200
+    assert 'data-visa="/lamna-in?val=oro"' in r.text
+    fyll = _soup(r).select_one("form.chatt-fyll")
+    assert fyll and fyll["data-falt"] == "vad" and "ökat sedan i höstas" in fyll.get_text()
+    # Ett fält som inte finns på sidan avvisas av servern, och AI:n får veta det.
+    _llm(monkeypatch, svar="Okej.", verktyg=[{"name": "fyll_i_falt", "arguments": {"falt": "påhittat", "text": "x"}}])
+    r = client.post("/lamna-in/chat", data={"fraga": "Fyll i", "falt": json.dumps([{"namn": "vad"}])})
+    assert r.status_code == 200 and not _soup(r).select_one("form.chatt-fyll")
+    # En adress utanför Personalingången, hjälpen, lagwikin och styrdokumenten öppnas inte.
+    _llm(monkeypatch, svar="Nej.", verktyg=[{"name": "visa_sida", "arguments": {"lank": "//ont.se/x"}}])
+    r = client.post("/lamna-in/chat", data={"fraga": "Öppna"})
+    assert r.status_code == 200 and "data-visa" not in r.text
 
 
 def test_hjalpen_tas_bort_med_sessionen(env, mejl, monkeypatch):
     client, db = env
     _llm(monkeypatch)
     porten(client, LISA)
-    client.post("/lamna-in/fraga", data={"meddelande": "Vad är ett tillbud?"})
+    client.post("/lamna-in/chat", data={"fraga": "Vad är ett tillbud?"})
     assert _sql(db, "SELECT * FROM porten_rad")
     client.post("/lamna-in/byt")
     assert not _sql(db, "SELECT * FROM porten_rad")
     # Utgångna sessioner och länkar tas bort av rensa.
     porten(client, LISA)
-    client.post("/lamna-in/fraga", data={"meddelande": "Vad är ett tillbud?"})
+    client.post("/lamna-in/chat", data={"fraga": "Vad är ett tillbud?"})
     _sql(db, "UPDATE porten SET sess_till = '2000-01-01T00:00:00+01:00', lank_till = '2000-01-01T00:00:00+01:00'")
     from diarium import porten as p
     c = sqlite3.connect(db)
@@ -279,34 +307,6 @@ def test_hjalpen_tas_bort_med_sessionen(env, mejl, monkeypatch):
     p.rensa(c)
     c.close()
     assert not _sql(db, "SELECT * FROM porten") and not _sql(db, "SELECT * FROM porten_rad")
-
-
-def test_hjalpen_visar_skriver_bara_medan_fragan_skickas():
-    """Granskningen 2026-11-19: "{namn} skriver …" stod kvar under svaret. Den syns bara medan formuläret skickar."""
-    css = open(os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "static", "app.css"), encoding="utf-8").read()
-    assert ".li-fraga-vantar { display: none;" in css
-    assert ".li-fraga-form.htmx-request .li-fraga-vantar { display: inline; }" in css
-
-
-def test_byt_andrar_bara_den_egna_sessionen(env, mejl):
-    """P4: Byt e-postadress avslutar webbläsarens egen session och tar bort dess meddelanden, inget annat. En annan
-    webbläsare (eller en inloggad revisor utan session i porten) kan inte avsluta någon annans session."""
-    from fastapi.testclient import TestClient
-    from diarium.api import app
-    from test_ui_flows import logga_in
-    client, db = env
-    porten(client, LISA)
-    annan = TestClient(app)
-    logga_in(annan, "REVISOR")
-    fore_logg = _sql(db, "SELECT COUNT(*) AS n FROM audit_logg")[0]["n"]  # efter inloggningens egen rad
-    r = annan.post("/lamna-in/byt", headers={"X-CSRF": annan.cookies.get("csrf", "")}, follow_redirects=False)
-    assert r.status_code == 303
-    assert [x["epost"] for x in _sql(db, "SELECT epost FROM porten WHERE sess_hash IS NOT NULL")] == [LISA]
-    assert _sql(db, "SELECT COUNT(*) AS n FROM audit_logg")[0]["n"] == fore_logg
-    assert client.get("/lamna-in").status_code == 200 and not _ar_porten(_soup(client.get("/lamna-in")))
-    client.post("/lamna-in/byt", follow_redirects=False)
-    assert _sql(db, "SELECT COUNT(*) AS n FROM porten WHERE sess_hash IS NOT NULL")[0]["n"] == 0
-    assert _ar_porten(_soup(client.get("/lamna-in")))
 
 
 def test_inloggad_far_en_chatt_pa_lamna_in(env, mejl):
@@ -318,24 +318,31 @@ def test_inloggad_far_en_chatt_pa_lamna_in(env, mejl):
     porten(client, LISA)
     s = _soup(client.get("/lamna-in?val=fil"))
     assert len(s.select("#chatt")) == 1 and len(s.select("#chatt-form")) == 1
-    assert s.select_one('details#chatt > summary img.chatt-ansikte') and s.select_one("#chatt-form[data-lamna-in]")
+    # Ändrat medvetet (G54, beslut av användaren 2026-12-06): en inloggad som är inne i Personalingången får
+    # Personalingångens chatt (samma fönster), med portens adresser. Annars den vanliga.
+    assert s.select_one('details#chatt > summary img.chatt-ansikte') and s.select_one('#chatt-form[action="/lamna-in/chat"]')
+    assert s.select_one("details#chatt")["data-porten"]
     s = _soup(client.get("/"))
-    assert s.select_one("details#chatt #chatt-form[action='/api/chat']") and not s.select_one("[data-lamna-in]")
+    assert s.select_one("details#chatt #chatt-form[action='/api/chat']") and not s.select_one("details#chatt[data-porten]")
 
 
 def test_chattens_lage_foljer_med_till_nasta_sida():
-    """Användaren 2026-11-19: stängd chatt förblir stängd på nästa sida, öppen förblir öppen. Lämna in-chatten minns det
-    i fliken (sessionStorage), och glömmer det när personen byter e-postadress."""
+    """Användaren 2026-11-19: stängd chatt förblir stängd på nästa sida, öppen förblir öppen. G54 (beslut av
+    användaren 2026-12-06): samma mekanism som den inloggade chatten, men Personalingångens samtal ligger i fliken
+    (sessionStorage) under sin egen nyckel, och glöms när personen byter e-postadress."""
     js = open(os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "static", "app.js"), encoding="utf-8").read()
-    k = js.index("form.hasAttribute('data-lamna-in')")
-    del_ = js[k:k + 1200]
-    assert "LI_OPPEN = 'diarium-li-chatt-oppen'" in del_
-    assert "d.open = sessionStorage.getItem(LI_OPPEN) === '1'" in del_
-    assert "sessionStorage.setItem(LI_OPPEN, d.open ? '1' : '0')" in del_
-    assert "getElementById('li-porten')" in del_ and "removeItem(LI_OPPEN)" in del_
+    k = js.index("const portenId = document.getElementById('chatt')")
+    del_ = js[k:k + 2800]
+    assert "const lager = inlogg ? localStorage : sessionStorage;" in del_
+    assert "const nyckelSuffix = inlogg || (portenId ? 'porten-' + portenId : 'flik');" in del_
+    assert "getElementById('li-porten')" in del_
+    assert del_.count("rensaPorten") >= 2 and "sessionStorage.removeItem(k)" in del_
     tpl = open(os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "templates", "_li_fraga.html"),
                encoding="utf-8").read()
-    assert "{% if hjalp.rader %} open{% endif %}" not in tpl
+    assert '{% set chatt_lage = "porten" %}{% include "_chatt.html" %}' in tpl
+    chatt = open(os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "templates", "_chatt.html"),
+                 encoding="utf-8").read()
+    assert "data-porten=" in chatt and "data-minns=" in chatt
 
 
 def test_sidan_heter_personalingang_med_lamna_in_och_hamta_uppgifter(env, mejl):

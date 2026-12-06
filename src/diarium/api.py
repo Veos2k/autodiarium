@@ -5571,6 +5571,13 @@ def _chatt_html(svar_text, effekt):
                  '<input type="hidden" name="via" value="chatten">'
                  f'<p>{escape(b["fraga"])}</p><button type="submit">Ja</button> '
                  '<button type="button" class="sekundar chatt-nej">Nej</button></form>')
+    # Personalingången (G54): ett förslag till text i ett fält. Webbläsaren skriver texten i fältet först när personen
+    # svarar Ja, och skickar inget.
+    for f in effekt.get("fyll", []):
+        etikett = (f["etikett"] or f["namn"]).rstrip(" ?.!:")
+        html += (f'<form class="chatt-fyll" data-falt="{escape(f["namn"])}"><p>Ska jag skriva det här i fältet '
+                 f'{escape(etikett)}?</p><blockquote class="chatt-fyll-text">{escape(f["text"])}</blockquote>'
+                 '<button type="submit">Ja</button> <button type="button" class="sekundar chatt-nej">Nej</button></form>')
     visa = ""
     if effekt["visa"]:
         # Sidan öppnas direkt (app.js läser data-visa). En länk till samma sida behövs inte i chatten.
@@ -5586,12 +5593,13 @@ TIMEOUT_TEXT = "AI-handläggaren tog för lång tid på sig. Försök med en kor
 NERE_TEXT = "AI-handläggaren svarar inte just nu. Försök igen senare eller läs i hjälpen."
 
 
-def _chatt_strom(user, fraga, historik, sida, steg=None):
+def _chatt_strom(user, fraga, historik, sida, steg=None, svar_html=None):
     """Svaret i bitar medan modellen skriver (text/event-stream). Bara svarstexten strömmas, aldrig tankarna
     (chatt._anropa_llm_strom). Händelser: steg (vad AI-stödet gör), text (en bit av svaret), nollstall (börja om),
     klar (svaret som säker HTML, som byter ut texten) och fel (status och text). En kommentar var 15:e sekund håller
     förbindelsen öppen. När ett steg-id finns får frågan gå klart i minnet även om användaren klickar vidare till en
-    annan sida, så svaret dyker upp i chatten där (beslut 2026-11-25)."""
+    annan sida, så svaret dyker upp i chatten där (beslut 2026-11-25). svar_html(conn): en annan chatt med samma ström
+    (Personalingången, G54)."""
     import asyncio
     from . import chatt as _chatt
     ko = asyncio.Queue()
@@ -5616,9 +5624,13 @@ def _chatt_strom(user, fraga, historik, sida, steg=None):
         _chatt.STROM.set(skicka)
         conn = get_db()
         try:
-            svar_text, verktygsanrop, effekt = await _chatt.svara(conn, user, fraga, historik, sida=sida)
-            _chatt_logg(conn, user, verktygsanrop, effekt)
-            skicka("klar", {"html": _chatt_html(svar_text, effekt)})
+            if svar_html:
+                html = await svar_html(conn)
+            else:
+                svar_text, verktygsanrop, effekt = await _chatt.svara(conn, user, fraga, historik, sida=sida)
+                _chatt_logg(conn, user, verktygsanrop, effekt)
+                html = _chatt_html(svar_text, effekt)
+            skicka("klar", {"html": html})
         except httpx.TimeoutException:
             skicka("fel", {"status": 504, "detail": TIMEOUT_TEXT})
         except httpx.HTTPError:

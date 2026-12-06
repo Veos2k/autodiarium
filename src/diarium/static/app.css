@@ -201,8 +201,8 @@ main h2[id], main h3[id] { scroll-margin-top: 5rem; }
 #chatt-form { display: grid; gap: .4rem; }
 #chatt-form textarea { width: 100%; resize: vertical; }
 .chatt-knappar { display: flex; gap: .5rem; flex-wrap: wrap; }
-.chatt-bekrafta { background: var(--surface-2); border-radius: var(--radie); padding: .6rem .75rem; margin: .5rem 0; }
-.chatt-bekrafta p { margin: 0 0 .5rem; font-weight: 600; }
+.chatt-bekrafta, .chatt-fyll { background: var(--surface-2); border-radius: var(--radie); padding: .6rem .75rem; margin: .5rem 0; }
+.chatt-bekrafta p, .chatt-fyll > p { margin: 0 0 .5rem; font-weight: 600; }
 .chatt-klar { font-style: italic; color: var(--muted); }
 /* Fråga AI ligger över sidan längst ned. Alla sidor får så mycket plats under innehållet att knappen aldrig
    täcker något när man har skrollat ända ned: knappens höjd (cirka 3 rem) och avståndet till kanten, och lite luft. */
@@ -1278,12 +1278,32 @@ dl.uppgifter dd, dl.nyckeltal dd { min-width: 0; overflow-wrap: anywhere; }
 .chatt-knappar > button[type=submit] { order: 2; margin-left: auto; }
 #chatt { --chatt-rubrik: 3.75rem; --chatt-kant: 1rem; }
 #chatt[open] > summary { min-height: var(--chatt-rubrik); box-sizing: border-box; }
-#chatt > .chatt-rubrik-knapp { position: absolute; top: calc((var(--chatt-rubrik) - 1.9rem) / 2); z-index: 1;
-  right: calc(var(--chatt-kant) + 1.9rem + .5rem); width: 1.9rem; height: 1.9rem; min-width: 1.9rem; font-size: .95rem;
+#chatt > .chatt-rubrik-knappar { position: absolute; top: calc((var(--chatt-rubrik) - 1.9rem) / 2); z-index: 1;
+  right: calc(var(--chatt-kant) + 1.9rem + .5rem); display: flex; gap: .4rem; }
+#chatt .chatt-rubrik-knapp { width: 1.9rem; height: 1.9rem; min-width: 1.9rem; padding: 0; font-size: .95rem;
   color: var(--on-primary); background: transparent; border: 1px solid color-mix(in srgb, var(--on-primary) 45%, transparent); }
-#chatt > .chatt-rubrik-knapp:hover, #chatt > .chatt-rubrik-knapp:focus-visible { background: color-mix(in srgb, var(--on-primary) 18%, transparent); }
-#chatt > .chatt-rubrik-knapp:focus-visible { outline: 3px solid var(--on-primary); outline-offset: 2px; }
-#chatt > .tips { top: calc(var(--chatt-rubrik) + .4rem); bottom: auto; left: auto; right: var(--chatt-kant); }
+#chatt .chatt-rubrik-knapp:hover, #chatt .chatt-rubrik-knapp:focus-visible { background: color-mix(in srgb, var(--on-primary) 18%, transparent); }
+#chatt .chatt-rubrik-knapp:focus-visible { outline: 3px solid var(--on-primary); outline-offset: 2px; }
+#chatt .chatt-rubrik-knapp .ikon-svg { width: 1.05rem; height: 1.05rem; }
+#chatt-om-knapp { font-family: Georgia, "Times New Roman", serif; font-style: italic; }
+#chatt .tips { top: calc(var(--chatt-rubrik) + .4rem - (var(--chatt-rubrik) - 1.9rem) / 2); bottom: auto; left: auto; right: 0; }
+/* Låset (G53, användaren 2026-12-06): öppet lås = chatten kan fällas ihop; stängt lås på ljus botten = den står öppen
+   på varje sida. Minimera syns inte medan den är låst. */
+#chatt-las[aria-pressed="false"] .ikon-svg:first-of-type, #chatt-las[aria-pressed="true"] .ikon-svg:nth-of-type(2) { display: none; }
+#chatt #chatt-las[aria-pressed="true"] { background: var(--on-primary); color: var(--primary); }
+#chatt.chatt-last .chatt-minimera { visibility: hidden; }
+#chatt.chatt-last > summary { cursor: default; }
+/* i: vad AI:n gör, i en ruta under knappen (förut en text överst i chatten). */
+#chatt-om { position-anchor: --chatt-om; position-area: block-end span-inline-start; position-try-fallbacks: flip-block;
+  inset: auto; margin: .4rem 0; max-width: min(22rem, calc(100vw - 2rem)); padding: .7rem .85rem; border: 1px solid var(--border);
+  border-radius: calc(var(--radie) * .8); background: var(--surface); color: var(--text); box-shadow: 0 6px 20px rgba(0,0,0,.2); }
+#chatt-om-knapp { anchor-name: --chatt-om; }
+#chatt-om p { margin: 0 0 .5rem; }
+#chatt-om p:last-child { margin-bottom: 0; }
+#chatt-om .chatt-info { color: var(--text); font-size: .9rem; }
+#chatt-om .chatt-om-las { font-size: .85rem; color: var(--muted); }
+#chatt-om .chatt-om-las .ikon-svg { width: 1em; height: 1em; vertical-align: -.1em; }
+@supports not (position-area: block-end) { #chatt-om { inset: auto 1rem 6rem auto; } }
 @media (max-width: 640px) { #chatt { --chatt-rubrik: 3.25rem; --chatt-kant: .8rem; } }
 /* Chattens ansikte (användaren 2026-10-22): ett ansikte i en pratbubbla i stället för bara ikonen. Blått i diariet,
    rosa i EHT. Stängd: bara ansiktet (namnet finns kvar för skärmläsare). Svaren får samma ansikte i kanten. */
@@ -4111,11 +4131,9 @@ dl.kompakt-fakta dd small { font-weight: 400; color: var(--muted); }
 .li-avvisa button { justify-self: start; }
 .li-text { margin-block: .6rem 1rem; }
 
-/* Hjälpen på Lämna in (P6, docs/plan/2026-11-19_porten.md): "skriver …" syns bara medan frågan skickas. */
-.li-fraga-vantar { display: none; color: var(--muted); }
-.li-fraga-form.htmx-request .li-fraga-vantar { display: inline; }
-/* OF7: när Aurora-indikatorn (.chatt-tanker) visas i loggen döljs reservtexten vid knappen. */
-#chatt:has(.chatt-tanker) .li-fraga-vantar { display: none; }
+/* Personalingången (G54): AI:n föreslår en text i ett fält; Ja skriver den där, inget skickas. */
+.chatt-fyll-text { white-space: pre-wrap; margin: .3rem 0 .6rem; padding: .45rem .6rem; border-left: 3px solid var(--border);
+  background: var(--surface-2); }
 
 /* P1-IMP-07: mobilplacering för #chatt så den aldrig täcker innehåll vid 390px. */
 @media (max-width: 640px) {

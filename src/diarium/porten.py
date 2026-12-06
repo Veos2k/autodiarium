@@ -4,7 +4,6 @@ Personen skriver sin e-postadress på jobbet och får en länk (30 minuter, en g
 lamna_in, som gäller i 12 timmar i den webbläsaren. Elevernas adresser (fornamn.efternamn.elev@...) får aldrig en länk.
 Bara hash av koderna sparas. Hjälpen (Fråga {namn} (AI)) svarar på frågor om lathunden och sidan; den ser inga filer,
 utkast eller ärenden. Meddelandena tas bort med sessionen."""
-import asyncio
 import functools
 import hashlib
 import os
@@ -20,7 +19,6 @@ PER_ADRESS, PER_DATOR = 3, 10    # länkar i timmen (P3)
 HJALP_PER_TIMME, HJALP_MAX, MAX_TEXT = 20, 40, 2000   # P7
 AMNE = "Din länk till Personalingång"
 ELEV = "elev@"                   # elevernas adresser slutar alltid på .elev@ (användaren 2026-11-19)
-SCHEMA = {"type": "object", "properties": {"svar": {"type": "string", "maxLength": 1800}}, "required": ["svar"]}
 
 
 def _nu():
@@ -167,9 +165,7 @@ def hjalp_ctx(conn, s, fel=None):
     """Det som rutan Fråga {namn} (AI) behöver."""
     from . import assistent
     namn = assistent.visning(conn)
-    return {"namn": namn, "knapp": assistent.knapp(conn), "fel": fel, "max_text": MAX_TEXT,
-            "rader": [{"vem": namn if r["fran"] == "AI" else "Du", "ai": r["fran"] == "AI", "text": r["text"]}
-                      for r in rader(conn, s["id"])]}
+    return {"namn": namn, "knapp": assistent.knapp(conn), "fel": fel, "max_text": MAX_TEXT}
 
 
 def for_manga_fragor(conn, pid):
@@ -416,12 +412,17 @@ def _system(conn, sida="", wiki_texter="", hjalp_texter=""):
             "alla personalflöden, personalhandboken och hjälpsidorna, skolans lathund samt vad skollagen/OSL/TF säger "
             "enligt utdragen ur systemets publika lagwiki nedan. "
             "Svara konkret, hjälpsamt och tydligt på enkel svenska (vanligen 3–7 meningar; längre bara när frågan har "
-            "flera delar). Hitta inte på egna lagrum eller regler utanför lathunden, hjälpsidorna och lagwikin. Skriv "
-            "ren text utan markdown-tecken (* eller #) och hänvisa gärna till sidans publika adress, t.ex. "
-            "/wiki/skollagen-5 eller /hjalp/externa/klagomal_och_synpunkter. Påminn kort vid svåra gränsfall att du ger vägledning (inte juridiskt "
+            "flera delar). Hitta inte på egna lagrum eller regler utanför lathunden, hjälpsidorna och lagwikin. Du får "
+            "skriva enkel markdown (korta punktlistor, **fetstil**) och länka med [text](/adress) till sidor som står "
+            "i utdragen eller som verktygen ger, t.ex. [skollagen 5 kap.](/wiki/skollagen-5) eller "
+            "[Lämna klagomål](/hjalp/externa/klagomal_och_synpunkter). "
+            "Verktyg: wiki_sok och hjalp_sok letar mer i lagwikin och hjälpen när utdragen inte räcker. visa_sida "
+            "öppnar en sida åt personen när hen ber om det eller vill dit. fyll_i_falt föreslår en text i ett fält i "
+            "formuläret på sidan: personen svarar Ja eller Nej, granskar texten och skickar själv formuläret. Använd "
+            "det när personen ber om hjälp att fylla i, och skriv bara det personen har berättat. Påminn kort vid svåra gränsfall att du ger vägledning (inte juridiskt "
             "beslut) och att rektorn eller registratorn avgör. "
             "Avgränsning: du ser aldrig enskilda elevärenden, handläggning inne i diariet, inskickade filer eller vad "
-            "personen skrivit i formulärfälten, och du kan inte lämna in något åt personen. Frågar personen om ett "
+            "personen redan har skrivit i formulärfälten, och du kan inte skicka eller lämna in något åt personen. Frågar personen om ett "
             "enskilt ärende i diariet eller något utanför Personalingången, förklara vänligt att du bara hjälper med "
             "Personalingången, personalflödena, hjälpen och lagwikin. Skriv inga namn på elever eller andra personer. "
             "Säg inte att du är en människa.\n\nSå fungerar Personalingången: under Registrera uppgifter väljer "
@@ -442,36 +443,3 @@ def _system(conn, sida="", wiki_texter="", hjalp_texter=""):
             + wiki_del
             + "\n\nLathunden:\n\n" + lathund_md())
 
-
-async def fraga(conn, s, text, sida="", llm=None):
-    """Personens fråga och assistentens svar. Namn ur skolans register sparas som [namn] (P7).
-    Får kännedom om generell aktuell sida, personalhandbok/hjälpsidor och den publika lagwikin (OF6/OF6b),
-    aldrig ärenden, filer eller formulärinnehåll."""
-    from . import agent
-    from .eht_komplettera import utan_namn
-    text = utan_namn(conn, text)
-    with conn:
-        conn.execute("INSERT INTO porten_rad (porten_id, fran, text, skapad_at) VALUES (?, 'PERSON', ?, ?)", (s["id"], text, _tid()))
-    senaste_rader = rader(conn, s["id"])[-12:]
-    historik = "\n".join(f"{'Personen' if r['fran'] == 'PERSON' else 'Du'}: {r['text']}" for r in senaste_rader)
-    sida_besk, default_wiki, default_hjalp = _sida_info(sida)
-    sok_texter = [r["text"] for r in senaste_rader[-4:] if r["fran"] == "PERSON"]
-    hjalp_texter = _hjalp_kontext(sok_texter, default_lank=default_hjalp)
-    wiki_texter = _wiki_kontext(sok_texter, default_id=default_wiki)
-    sys_prompt = _system(conn, sida=sida_besk, wiki_texter=wiki_texter, hjalp_texter=hjalp_texter)
-    try:
-        if llm is None:
-            ut = await asyncio.wait_for(
-                agent.ask_llm("Samtalet hittills:\n" + historik + "\n\nSkriv ditt nästa svar.", sys_prompt, SCHEMA, tank=False),
-                timeout=30,
-            )
-        else:
-            ut = await llm("Samtalet hittills:\n" + historik + "\n\nSkriv ditt nästa svar.", sys_prompt, SCHEMA)
-    except Exception as e:  # noqa: BLE001 – personen får ett svar ändå
-        print(f"porten {s['id']}: inget svar: {type(e).__name__}: {e}")
-        ut = {}
-    svar = utan_namn(conn, " ".join(str((ut or {}).get("svar") or "").split()))[:1800]
-    if not svar:
-        svar = "Jag kan inte svara just nu. Försök igen om en stund, eller fråga registratorn."
-    with conn:
-        conn.execute("INSERT INTO porten_rad (porten_id, fran, text, skapad_at) VALUES (?, 'AI', ?, ?)", (s["id"], svar, _tid()))

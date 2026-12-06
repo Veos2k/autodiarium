@@ -8,7 +8,7 @@ from test_ui_flows import env, logga_in, rader  # noqa: F401
 
 # Sekretesskontrollen sparar inget i handlingen: AI-stödets svar visas direkt i formuläret och är kvittot.
 # /api/konto/oppna-delar sparar bara tyst om chatten eller en hopfällbar del är öppen (beslut av användaren 2026-12-03).
-UTAN_KVITTO = {"/api/handlingar/{id}/sekretess-kontroll", "/api/chat", "/api/installningar/tema", "/api/konto/tema",
+UTAN_KVITTO = {"/api/handlingar/{id}/sekretess-kontroll", "/api/chat", "/lamna-in/chat", "/api/installningar/tema", "/api/konto/tema",
                "/api/konto/oppna-delar", "/inlogg", "/inlogg/demo", "/hamta/{token}",
                "/api/formulera", "/api/begaran/{id}/overvaganden",
                "/oppet/begar", "/anmal"}  # öppna sidor: kvittot är sidan med ärendenumret (anmal_klar.html)  # förslaget läggs i fältet; inget sparas

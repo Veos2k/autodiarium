@@ -258,10 +258,10 @@ def test_of2_of4_hela_flodet_vape_4_dagar_och_polis_och_negativ_atkomst(env, mej
 
 
 def test_of6_personalingang_ai_ser_aktuell_sida_och_lagwikin_skollagen_5(env, mejl, monkeypatch):
-    """OF6 (beslut av användaren 2026-12-06):
-    1) Publika lagwikin har /wiki/skollagen-5 (5 kap. 22–24 §§, 6 a kap. 5–10 §§, kroppsvisitation/fickor, vapes).
-    2) Personalingångens AI (/lamna-in/fraga) vet vilken väg personen är på (HX-Current-URL) och får relevanta
-       utdrag ur den publika lagwikin — utan att någonsin se enskilda ärenden, filer eller elevnamn (T3)."""
+    """OF6 (beslut av användaren 2026-12-06), G54: 1) Publika lagwikin har /wiki/skollagen-5 (5 kap. 22–24 §§,
+    6 a kap. 5–10 §§, kroppsvisitation/fickor, vapes). 2) Personalingångens AI (/lamna-in/chat) vet vilken väg
+    personen är på och får relevanta utdrag ur den publika lagwikin — utan att någonsin se enskilda ärenden, filer
+    eller elevnamn (T3)."""
     client, db = env
 
     # 1. Publika lagwikin /wiki/skollagen-5 finns utan inloggning.
@@ -273,22 +273,24 @@ def test_of6_personalingang_ai_ser_aktuell_sida_och_lagwikin_skollagen_5(env, me
     assert "vape" in wtxt or "e-cigarett" in wtxt
 
     # 2. Personalingångens AI får sidkontext + lagwikiutdrag, men aldrig elevnamn eller ärendedata.
+    from diarium import chatt
     porten(client, ANMALAN["epost"])
     sedda = []
 
-    async def falsk_llm(prompt, system, schema, tank=False):
-        sedda.append((prompt, system))
-        return {"svar": "Enligt 5 kap. 22–23 §§ skollagen och lagwikin (/wiki/skollagen-5) får personal inte kroppsvisitera fickor."}
+    async def falsk_llm(messages, tools):
+        sedda.append((messages[-1]["content"], messages[0]["content"]))
+        return {"content": "Enligt 5 kap. 22–23 §§ skollagen och lagwikin (/wiki/skollagen-5) får personal inte "
+                           "kroppsvisitera fickor.", "tool_calls": None}
 
-    monkeypatch.setattr("diarium.agent.ask_llm", falsk_llm)
+    monkeypatch.setattr(chatt, "anropa_llm", falsk_llm)
     c = _db(db)
     elev = c.execute("SELECT namn FROM person WHERE aktiv = 1 AND typ = 'ELEV' AND namn LIKE '% %' LIMIT 1").fetchone()
     c.close()
 
     r = client.post(
-        "/lamna-in/fraga",
-        data={"meddelande": f"Kan jag kräva att {elev['namn']} tömmer fickan på en olaglig vape med för mycket nikotin?"},
-        headers={"HX-Request": "true", "HX-Current-URL": "https://exempel.se/lamna-in?val=foremal"},
+        "/lamna-in/chat",
+        data={"fraga": f"Kan jag kräva att {elev['namn']} tömmer fickan på en olaglig vape med för mycket nikotin?",
+              "sida": "https://exempel.se/lamna-in?val=foremal"},
     )
     assert r.status_code == 200 and sedda
     prompt, system = sedda[-1]
@@ -299,24 +301,26 @@ def test_of6_personalingang_ai_ser_aktuell_sida_och_lagwikin_skollagen_5(env, me
 
 
 def test_of6b_personalingang_ai_har_sidguide_personalfloden_hjalp_och_lagwiki(env, mejl, monkeypatch):
-    """OF6b (beslut av användaren 2026-12-06): Personalingångens AI får även detaljerad sidguide för den
+    """OF6b (beslut av användaren 2026-12-06), G54: Personalingångens AI får även detaljerad sidguide för den
     aktuella vägen, utdrag ur personalhandboken och relevanta hjälpsidor — men aldrig ärenden, filer,
     formulärinnehåll eller elevnamn (T3), och aldrig råa {{...}}-platshållare."""
     client, db = env
+    from diarium import chatt
     porten(client, ANMALAN["epost"])
     sedda = []
 
-    async def falsk_llm(prompt, system, schema, tank=False):
-        sedda.append((prompt, system))
-        return {"svar": "Se personalhandboken (/hjalp/handbok/anstallda) och lagwikin (/wiki/skollagen-5)."}
+    async def falsk_llm(messages, tools):
+        sedda.append((messages[-1]["content"], messages[0]["content"]))
+        return {"content": "Se personalhandboken (/hjalp/handbok/anstallda) och lagwikin (/wiki/skollagen-5).",
+                "tool_calls": None}
 
-    monkeypatch.setattr("diarium.agent.ask_llm", falsk_llm)
+    monkeypatch.setattr(chatt, "anropa_llm", falsk_llm)
 
     # 1. På /lamna-in?val=foremal ser AI:n fält/knappar på sidan, personalhandboken och lagwikin.
     r1 = client.post(
-        "/lamna-in/fraga",
-        data={"meddelande": "Hur fyller jag i sidan för omhändertaget föremål och hur fungerar tjänstebegäran i 7 dagar?"},
-        headers={"HX-Request": "true", "HX-Current-URL": "https://exempel.se/lamna-in?val=foremal"},
+        "/lamna-in/chat",
+        data={"fraga": "Hur fyller jag i sidan för omhändertaget föremål och hur fungerar tjänstebegäran i 7 dagar?",
+              "sida": "https://exempel.se/lamna-in?val=foremal"},
     )
     assert r1.status_code == 200 and sedda
     _, sys1 = sedda[-1]
@@ -329,9 +333,9 @@ def test_of6b_personalingang_ai_har_sidguide_personalfloden_hjalp_och_lagwiki(en
 
     # 2. På /lamna-in?val=klagomal ser AI:n sidguiden för klagomål och klagomålshjälpen.
     r2 = client.post(
-        "/lamna-in/fraga",
-        data={"meddelande": "Hur handläggs ett klagomål mot utbildningen och vart vänder man sig om man fortfarande är missnöjd?"},
-        headers={"HX-Request": "true", "HX-Current-URL": "https://exempel.se/lamna-in?val=klagomal"},
+        "/lamna-in/chat",
+        data={"fraga": "Hur handläggs ett klagomål mot utbildningen och vart vänder man sig om man fortfarande är missnöjd?",
+              "sida": "https://exempel.se/lamna-in?val=klagomal"},
     )
     assert r2.status_code == 200
     _, sys2 = sedda[-1]
@@ -345,33 +349,28 @@ def test_of6b_personalingang_ai_har_sidguide_personalfloden_hjalp_och_lagwiki(en
     assert r_hb.status_code == 200 and "Omhändertaget föremål" in r_hb.text and "Klagomål" in r_hb.text
 
 
-def test_of7_personalingang_chatt_har_aurora_tanker_indikator(env, mejl):
-    """OF7 (beslut av användaren 2026-12-06): Personalingångens chatt visar samma Aurora Glass Hairline
-    tänker-indikator (.chatt-tanker + byggAuroraVisir) medan AI:n tänker, utan att bryta .li-fraga-vantar."""
+def test_of7_personalingang_chatt_ar_diariets_chatt(env, mejl):
+    """OF7, G54 (beslut av användaren 2026-12-06): Personalingångens chatt är samma fönster och samma skript som
+    diariets, med samma Aurora-indikator (.chatt-tanker) medan AI:n tänker. Den gamla htmx-vägen finns inte kvar."""
     client, _ = env
     porten(client, ANMALAN["epost"])
     s = BeautifulSoup(client.get("/lamna-in?val=foremal").text, "html.parser")
-    assert s.select_one("details#chatt #li-fraga #chatt-logg")
-    assert s.select_one("form#chatt-form[data-lamna-in] #li-fraga-skicka")
-    info = s.select_one("#li-fraga-hjalp").get_text(" ", strip=True).lower()
+    chatt = s.select_one("details#chatt")
+    assert chatt["data-porten"]
+    assert chatt.select_one("#chatt-logg") and chatt.select_one("#li-fraga-exempel")
+    assert chatt.select_one('form#chatt-form[action="/lamna-in/chat"]')
+    assert not chatt.select_one("form[hx-post]"), "ingen egen htmx-väg längre"
+    info = chatt.select_one("#li-fraga-hjalp").get_text(" ", strip=True).lower()
     assert "lagwiki" in info and ("hjälp" in info or "handbok" in info)
 
     rot = os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "static")
     js = open(os.path.join(rot, "app.js"), encoding="utf-8").read()
-    css = open(os.path.join(rot, "app.css"), encoding="utf-8").read()
-    # Extrahera data-lamna-in-blocket ur app.js och kontrollera Aurora-indikatorn + felåterställning.
-    start = js.index("if (form && form.hasAttribute('data-lamna-in'))")
-    slut = js.index("const chattEl = document.getElementById('chatt');", start)
-    block = js[start:slut]
-    assert "htmx:beforeRequest" in block
-    assert "byggAuroraVisir" in block
-    assert "chatt-tanker" in block
-    assert "Tänker" in block
-    assert "htmx:afterSwap" in block
-    assert "htmx:responseError" in block
-    # .li-fraga-vantar-reglerna finns kvar (test_porten.py) men dupliceras inte när .chatt-tanker syns.
-    assert ".li-fraga-vantar { display: none;" in css
-    assert ".li-fraga-form.htmx-request .li-fraga-vantar { display: inline; }" in css
-    assert "#chatt:has(.chatt-tanker) .li-fraga-vantar" in css
+    # Samma skript: frågan går till formulärets action, och tänker-indikatorn finns i samma chatt.
+    k = js.index("const chattEl = document.getElementById('chatt')")
+    slut = js.index("document.getElementById('chatt-rensa')", k)
+    block = js[k:slut]
+    assert "byggAuroraVisir" in block and "chatt-tanker" in block and "Tänker" in block
+    assert "form.getAttribute('action') || '/api/chat'" in js
+    assert "const STEG_URL = chattEl.dataset.steg || '/api/chat/steg';" in js
 
 

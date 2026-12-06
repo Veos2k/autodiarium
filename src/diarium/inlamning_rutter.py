@@ -1,6 +1,9 @@
 """Lämna in en handling (/lamna-in) och registratorns sida /inlamningar (docs/plan/2026-11-19_lamna_in.md).
 Logiken finns i inlamning.py."""
+import json
+import logging
 import os
+import re
 import threading
 import time
 from urllib.parse import quote
@@ -187,36 +190,93 @@ def registrera_rutter(app):
         resp.delete_cookie(pt.KAKA, path="/")
         return resp
 
-    def _text(text, status, falt=None):
-        return Response(text, media_type="text/plain; charset=utf-8", status_code=status,
-                        headers={**_UTAN_SPAR, **kvitto(None), **({"X-Fel-Falt": falt} if falt else {})})
-
-    @app.post("/lamna-in/fraga")
-    async def lamna_in_fraga(request: Request):
-        """Hjälpen (P6, P7): personens fråga och assistentens svar. Rutan byts ut på plats; fel är en kort text som
-        sidans skript visar vid fältet."""
+    @app.post("/lamna-in/chat")
+    async def lamna_in_chat(request: Request):
+        """Fråga AI i Personalingången (G54): samma ström och samma svar som POST /api/chat, med porten_chatt:s
+        verktyg och gränser. Fel är JSON med detail, som för /api/chat."""
+        import httpx
+        from . import chatt as _chatt, porten_chatt
+        from .api import _chatt_html, _chatt_strom, TIMEOUT_TEXT, NERE_TEXT
         form = await request.form()
         conn = get_db()
         try:
             s = pt.hitta(conn, request)
             if not s:
-                if request.headers.get("HX-Request"):
-                    return _text("Sidan är stängd. Ladda om sidan och skriv din e-postadress igen.", 403)
+                # Ett anrop från chatten får JSON (som /api/chat); en som öppnar adressen i webbläsaren får porten.
+                if "text/event-stream" in request.headers.get("accept", "") or \
+                        "application/json" in request.headers.get("accept", ""):
+                    raise HTTPException(403, "Sidan är stängd. Ladda om sidan och skriv din e-postadress igen.")
                 return pt.sida(conn, status=403)
-            text = str(form.get("meddelande") or "").strip()
-            if not text:
-                return _text("Skriv en fråga.", 400, "meddelande")
-            if len(text) > pt.MAX_TEXT:
-                return _text(f"Skriv högst {pt.MAX_TEXT} tecken.", 400, "meddelande")
+            fraga = str(form.get("fraga") or "").strip()
+            if not fraga or len(fraga) > pt.MAX_TEXT:
+                raise HTTPException(400, f"Skriv en fråga (högst {pt.MAX_TEXT} tecken).", headers={"X-Fel-Falt": "fraga"})
             if pt.for_manga_fragor(conn, s["id"]):
-                return _text("Du har ställt många frågor. Fråga registratorn, eller försök igen om en timme.", 429)
-            sida = str(form.get("sida") or request.headers.get("HX-Current-URL") or "").strip()
-            await pt.fraga(conn, s, text, sida=sida)
-            html = render_template("_li_fraga.html", {"hjalp": pt.hjalp_ctx(conn, s), "bara_inne": True})
-            return Response(html, media_type="text/html",
-                            headers={**_UTAN_SPAR, **kvitto(None), "X-Ingen-Omladdning": "1"})
+                raise HTTPException(429, "Du har ställt många frågor. Fråga registratorn, eller försök igen om en timme.")
+            falt = porten_chatt.falt_lista(form.get("falt"), conn)
+            s = dict(s)
         finally:
             conn.close()
+        try:
+            historik = json.loads(str(form.get("historik") or "[]"))
+        except ValueError:
+            historik = []
+        sida = str(form.get("sida") or "")[:300]
+        steg = str(form.get("steg", ""))
+        steg = steg if re.fullmatch(r"[A-Za-z0-9-]{8,64}", steg) else None
+        anvandare = {"id": f"porten:{s['id']}", "inlogg": ""}
+
+        async def svar_html(c):
+            text, _n, effekt = await porten_chatt.svara(c, s, fraga, historik, sida=sida, falt=falt)
+            return _chatt_html(text, effekt)
+
+        if "text/event-stream" in request.headers.get("accept", "") and _chatt.strom_pa():
+            return _chatt_strom(anvandare, fraga, historik, sida, steg=steg, svar_html=svar_html)
+        conn = get_db()
+        if steg:
+            _chatt.pagaende_starta(steg, anvandare)
+        steg_token = _chatt.STEG_ID.set((steg, anvandare["id"]) if steg else None)
+        try:
+            try:
+                html = await svar_html(conn)
+            except httpx.TimeoutException:
+                if steg:
+                    _chatt.pagaende_fel(steg, TIMEOUT_TEXT)
+                return JSONResponse({"detail": TIMEOUT_TEXT}, status_code=504)
+            except httpx.HTTPError:
+                if steg:
+                    _chatt.pagaende_fel(steg, NERE_TEXT)
+                return JSONResponse({"detail": NERE_TEXT}, status_code=503)
+            except Exception:
+                logging.getLogger(__name__).exception("personalingangens chatt")
+                svar = "Något gick fel. Försök igen, eller fråga registratorn."
+                if steg:
+                    _chatt.pagaende_fel(steg, svar)
+                return JSONResponse({"detail": svar}, status_code=500)
+            if steg:
+                _chatt.pagaende_klar(steg, html)
+            return Response(html, media_type="text/html", headers=_UTAN_SPAR)
+        finally:
+            _chatt.STEG_ID.reset(steg_token)
+            if steg:
+                _chatt.steg_klar(steg)
+            conn.close()
+
+    @app.get("/lamna-in/chat/steg")
+    async def lamna_in_chat_steg(request: Request):
+        """Som GET /api/chat/steg: svaret efter ett sidbyte, bara för samma session i Personalingången."""
+        from . import chatt as _chatt
+        conn = get_db()
+        try:
+            s = pt.hitta(conn, request)
+        finally:
+            conn.close()
+        sid = str(request.query_params.get("id", ""))
+        if not s:
+            return JSONResponse({"status": "saknas", "text": ""}, headers=_UTAN_SPAR)
+        anvandare = {"id": f"porten:{s['id']}", "inlogg": ""}
+        if request.query_params.get("svar") == "1":
+            return JSONResponse(_chatt.pagaende_las(sid, anvandare), headers=_UTAN_SPAR)
+        return JSONResponse({"text": _chatt.steg_las(sid, anvandare["id"])}, headers=_UTAN_SPAR)
 
     @app.post("/lamna-in")
     async def lamna_in_skicka(request: Request):

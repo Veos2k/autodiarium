@@ -665,7 +665,6 @@ KLART_API = [
     ("POST", r"/lamna-in/porten", "Klart. Öppna länken i mejlet."),
     ("POST", r"/lamna-in/oppna/[\w-]+", "Personalingång är öppen."),
     ("POST", r"/lamna-in/byt", "Klart. Skriv en ny e-postadress."),
-    ("POST", r"/lamna-in/fraga", "Frågan har kommit fram."),
     ("POST", r"/lamna-in/anmal/granska$", "AI-stödet har granskat din anmälan."),
     ("POST", r"/lamna-in/mina/samtal/\d+", "Tack. Svaret är sparat."),
     ("POST", r"/lamna-in/mina/komplettera/\d+", "Tack. Svaret är sparat."),

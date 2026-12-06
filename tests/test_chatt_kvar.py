@@ -84,4 +84,7 @@ def test_app_js_sparar_chatt_direkt_och_rensar_inte_pa_publika_sidor(env):
     assert "aterupptaPagaende" in js
     assert "addEventListener('pageshow'" in js
     assert "location.pathname === '/inlogg'" in js
-    assert "/api/chat/steg?id=" in js and "&svar=1" in js
+    # Ändrat medvetet (G54, beslut av användaren 2026-12-06): samma ström och samma steg för Personalingångens chatt;
+    # adressen kommer från formulärets data-steg, med /api/chat/steg som standard.
+    assert "const STEG_URL = chattEl.dataset.steg || '/api/chat/steg';" in js
+    assert "STEG_URL + '?id='" in js and "&svar=1" in js

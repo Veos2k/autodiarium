@@ -344,7 +344,7 @@ _STEG = {}  # id -> (användarens id, text, tid)
 VERKTYG_TEXT = {
     "sok": "sökt i diariet", "vantar_pa_mig": "kollat vad som väntar", "wiki_sok": "läst i lagtexterna",
     "hjalp_sok": "läst i hjälpen", "las_sida": "läst sidan", "mall_sok": "letat bland mallarna",
-    "visa_sida": "öppnat sidan", "sakerhetskopia_status": "tittat på säkerhetskopian",
+    "visa_sida": "öppnat sidan", "fyll_i_falt": "förberett en text i formuläret", "sakerhetskopia_status": "tittat på säkerhetskopian",
     "sakerhetskopia_starta": "förberett säkerhetskopia", "sakerhetskopia_installning": "förberett ändring av säkerhetskopia",
     "las_installningar": "läst dina inställningar", "andra_installning": "förberett ändringen",
     "hantera_tagg": "förberett taggändringen", "andra_handling": "förberett ändringen",

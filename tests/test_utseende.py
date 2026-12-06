@@ -308,14 +308,16 @@ def test_chattens_knappar_skicka_till_hoger_och_hjalpen_i_rubriken(env):
     rubriken, inte i <summary> (en knapp där skulle också fälla ihop chatten), och inte bland knapparna under rutan."""
     m = re.search(r"\.chatt-knappar > button\[type=submit\]\s*\{([^}]*)\}", CSS)
     assert m and "margin-left: auto" in m.group(1) and "order: 2" in m.group(1)
-    m = re.search(r"#chatt > \.chatt-rubrik-knapp\s*\{([^}]*)\}", CSS)
+    # Ändrat medvetet (G53, användaren 2026-12-06): rubriken har flera ikoner (lås, i och ?), så de ligger i en
+    # grupp i stället för som enskilda knappar direkt i fönstret.
+    m = re.search(r"#chatt > \.chatt-rubrik-knappar\s*\{([^}]*)\}", CSS)
     assert m and "position: absolute" in m.group(1)
     client, _ = env
     for roll in ("ADMIN", "EHT"):
         logga_in(client, roll)
         s = _sida(client, "/" if roll == "ADMIN" else "/eht")
         chatt = s.select_one("details#chatt")
-        hj = chatt.select_one(":scope > button#chatt-sidhjalp.chatt-rubrik-knapp")
+        hj = chatt.select_one(":scope > .chatt-rubrik-knappar > button#chatt-sidhjalp.chatt-rubrik-knapp")
         assert hj and hj["aria-label"] == "Hjälp med den här sidan", roll
         assert not chatt.select_one("summary #chatt-sidhjalp") and not chatt.select_one(".chatt-knappar #chatt-sidhjalp")
         knappar = chatt.select_one(".chatt-knappar")
