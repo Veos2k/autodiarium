@@ -388,24 +388,89 @@ def seed(katalog, tom=False):
     # Skolregistret: den påhittade demoskolan (elever, klasser, mentorer), så att Elevkort går att prova utan Google.
     from diarium import skolregister
     skolregister.demo_seed(conn)
+    conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     conn.close()
     return db_path
+
+
+_MALL_SCHEMA_VER = {}
+_MALL_MANIFEST = {}
+
+
+def _hardlink_eller_kopiera(src, dst):
+    try:
+        os.link(src, dst)
+    except OSError:
+        shutil.copyfile(src, dst)
+
+
+def _mall_manifest(mall):
+    """Cachar mapp- och fillistan för en seedmall en gång per worker så seed_kopia slipper os.scandir/copystat."""
+    m = _MALL_MANIFEST.get(mall)
+    if m is not None:
+        return m
+    obj_dirs, obj_filer, andra_dirs, andra_filer = [], [], [], []
+    for namn in os.listdir(mall):
+        if namn == ".ready":
+            continue
+        src = os.path.join(mall, namn)
+        if namn == "obj" and os.path.isdir(src):
+            obj_dirs.append("obj")
+            for rot, under, filer in os.walk(src, followlinks=True):
+                rel_rot = os.path.relpath(rot, mall)
+                for u in under:
+                    obj_dirs.append(os.path.join(rel_rot, u))
+                for f in filer:
+                    obj_filer.append((os.path.join(rot, f), os.path.join(rel_rot, f)))
+        elif os.path.isdir(src):
+            andra_dirs.append(namn)
+            for rot, under, filer in os.walk(src, followlinks=True):
+                rel_rot = os.path.relpath(rot, mall)
+                for u in under:
+                    andra_dirs.append(os.path.join(rel_rot, u))
+                for f in filer:
+                    andra_filer.append((os.path.join(rot, f), os.path.join(rel_rot, f)))
+        else:
+            andra_filer.append((src, namn))
+    m = (obj_dirs, obj_filer, andra_dirs, andra_filer)
+    _MALL_MANIFEST[mall] = m
+    return m
 
 
 def seed_kopia(katalog, mall):
     """Kopierar en redan seedad katalog (mallen) till en ny katalog och pekar om miljön dit.
 
     Samma resultat som seed(): DIARIUM_DB och DIARIUM_STORE pekar på den nya katalogen, och
-    db-sökvägen returneras. Katalogen kopieras med alla filer (d.db, d.db-wal/-shm om de finns,
-    obj/ med filförrådet), så kopian är likvärdig med en ny seed.
-    Databasen innehåller inga sökvägar till mallen (kontrollerat: noll träffar i alla tabeller),
-    så inget behöver skrivas om.
+    db-sökvägen returneras. Innehållsadresserade filer i obj/ hårdlänkas (de ändras aldrig),
+    d.db kopieras och förregistreras i db._KLARA så att init_db inte körs i onödan per test.
     """
     os.makedirs(katalog, exist_ok=True)
-    shutil.copytree(mall, katalog, dirs_exist_ok=True)
+    obj_dirs, obj_filer, andra_dirs, andra_filer = _mall_manifest(mall)
+    for rel in obj_dirs:
+        os.makedirs(os.path.join(katalog, rel), exist_ok=True)
+    for src, rel in obj_filer:
+        _hardlink_eller_kopiera(src, os.path.join(katalog, rel))
+    for rel in andra_dirs:
+        os.makedirs(os.path.join(katalog, rel), exist_ok=True)
+    for src, rel in andra_filer:
+        shutil.copyfile(src, os.path.join(katalog, rel))
     db_path = os.path.join(katalog, "d.db")
     os.environ["DIARIUM_DB"] = db_path
     os.environ["DIARIUM_STORE"] = os.path.join(katalog, "obj")
+    # Förregistrera den nykopierade databasen i db._KLARA: mallen har redan kört init_db(),
+    # och ändrar ett test schemat senare ökar PRAGMA schema_version så init_db() körs igen.
+    ver = _MALL_SCHEMA_VER.get(mall)
+    if ver is None:
+        import sqlite3 as _sq
+        _c = _sq.connect(f"file:{os.path.join(mall, 'd.db')}?mode=ro", uri=True)
+        try:
+            ver = _c.execute("PRAGMA schema_version").fetchone()[0]
+        finally:
+            _c.close()
+        _MALL_SCHEMA_VER[mall] = ver
+    from diarium import db as _db_mod
+    st = os.stat(db_path)
+    _db_mod._KLARA.add((os.path.realpath(db_path), st.st_ino, ver))
     return db_path
 
 

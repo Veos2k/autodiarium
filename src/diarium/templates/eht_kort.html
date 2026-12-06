@@ -115,7 +115,7 @@ i det öppna diariet utan ett beslut.{% endcall %}</h2>
         <td class="partcell" data-etikett="Kontakt">{% if v.telefon %}<a href="tel:{{ v.telefon | replace(" ", "") }}">{{ v.telefon }}</a>{% endif %}{% if v.telefon and v.epost %}<br>{% endif %}{% if v.epost %}<a href="mailto:{{ v.epost }}">{{ v.epost }}</a>{% endif %}{% if not v.telefon and not v.epost %}–{% endif %}</td>
         <td class="partcell" data-etikett="Källa">{{ {"INFOMENTOR": "InfoMentor", "IMPORT": "Filimport", "MANUELL": "För hand", "DEMO": "Demo"}.get(v.kalla, v.kalla) }}</td>
         <td class="partcell"><form hx-post="/api/eht/personer/{{ p.id }}/vardnadshavare/{{ v.id }}/ta-bort" hx-confirm="Ta bort {{ v.namn }} som vårdnadshavare till {{ p.namn }}?" class="inline">
-            <button type="submit" class="sekundar">Ta bort</button></form></td></tr>
+            <button type="submit" class="fara">Ta bort</button></form></td></tr>
     {% endfor %}
     </tbody>
 </table></div>

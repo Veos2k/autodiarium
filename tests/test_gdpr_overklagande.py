@@ -53,3 +53,19 @@ def test_begaran_om_allman_handling_har_kvar_overklagandet(env):
     assert "Så överklagar du" in t and "ammarrätten" in t and "dataskyddslagen" not in t
     logga_in(client, "ADMIN")
     assert html(client, "/begaran/3").find("a", href="/begaran/3/overklaga")
+
+
+def test_gdpr_tidsmal_manadsslut_och_arsskifte():
+    """GDPR-tidsmål (1 månad) klarar både 31 jan -> 28 feb och 31 dec -> 31 jan nästa år."""
+    import sqlite3
+    from datetime import datetime
+    from diarium import db as dmod, service
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    dmod.init_db(conn)
+    for now, vantat in ((datetime(2027, 1, 31, 10, 0, 0), "2027-02-28"),
+                        (datetime(2027, 12, 31, 10, 0, 0), "2028-01-31")):
+        bid, _ = service.begaran_skapa(conn, text="Test GDPR begäran", kanal="epost", typ="GDPR", now=now)
+        row = conn.execute("SELECT tidsmal_at FROM begaran WHERE id = ?", (bid,)).fetchone()
+        assert row and vantat in row["tidsmal_at"], (now, row["tidsmal_at"])
+    conn.close()

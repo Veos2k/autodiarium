@@ -58,13 +58,18 @@ def test_journalen_har_standardplats_bredvid_databasen(env, monkeypatch):
 
 def test_aterlasning_gor_om_gallringen(env, tmp_path, monkeypatch):
     _, db = env
+    from datetime import datetime, timedelta, timezone
+    from diarium import sakerhetskopia as sk
     from diarium.db import verifiera_kedja
     from diarium.sakerhetskopia import ta_kopia, aterlas, main
     journal = tmp_path / "gallringsjournal.jsonl"
     monkeypatch.setenv("DIARIUM_GALLRINGSJOURNAL", str(journal))
     hid, sha, bid = _forbered(db)
+    # Kopian tas 5 sekunder före gallringen (deterministiskt utan time.sleep)
+    monkeypatch.setattr(sk, "_nu", lambda: datetime.now(timezone.utc) - timedelta(seconds=5))
     mapp, _ = ta_kopia(db, os.environ["DIARIUM_STORE"], str(tmp_path / "kopior"))
-    time.sleep(1.1)
+    monkeypatch.undo()
+    monkeypatch.setenv("DIARIUM_GALLRINGSJOURNAL", str(journal))
     _gallra(db, hid, bid)  # efter kopian
 
     ny_db, ny_store = str(tmp_path / "ny.db"), str(tmp_path / "nyobj")
@@ -95,12 +100,15 @@ def test_aterlasning_gor_om_gallringen(env, tmp_path, monkeypatch):
 def test_gammal_gallring_i_journalen_rors_inte(env, tmp_path, monkeypatch):
     """Poster som är äldre än kopian finns redan i kopian och görs inte om."""
     _, db = env
+    from datetime import datetime, timedelta, timezone
+    from diarium import sakerhetskopia as sk
     from diarium.sakerhetskopia import ta_kopia, aterlas
     journal = tmp_path / "gallringsjournal.jsonl"
     monkeypatch.setenv("DIARIUM_GALLRINGSJOURNAL", str(journal))
     hid, _, bid = _forbered(db)
     _gallra(db, hid, bid)
-    time.sleep(1.1)
+    # Kopian tas 5 sekunder efter gallringen (deterministiskt utan time.sleep)
+    monkeypatch.setattr(sk, "_nu", lambda: datetime.now(timezone.utc) + timedelta(seconds=5))
     mapp, _ = ta_kopia(db, os.environ["DIARIUM_STORE"], str(tmp_path / "kopior"))
     res = aterlas(mapp, str(tmp_path / "ny.db"), str(tmp_path / "nyobj"))
     assert res["gallrat_igen"] == []

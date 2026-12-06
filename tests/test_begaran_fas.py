@@ -50,12 +50,12 @@ FALL = [
 ]
 
 
-@pytest.mark.parametrize("vad,b,vem,fas", FALL, ids=[f[0] for f in FALL])
-def test_reglerna(enhet, vad, b, vem, fas):
+def test_reglerna(enhet):
     """Regel 1-5: status först, sedan svaret inga handlingar, antal, sökintyget och till sist delegationen."""
     conn, admin, bo, utan = enhet
-    user = {"admin": admin, "bo": bo, "utan": utan}.get(vem)
-    assert begaran_fas(conn, user, b) == fas, vad
+    roller = {"admin": admin, "bo": bo, "utan": utan}
+    for vad, b, vem, fas in FALL:
+        assert begaran_fas(conn, roller.get(vem), b) == fas, vad
 
 
 def test_fungerar_pa_en_databasrad(enhet):

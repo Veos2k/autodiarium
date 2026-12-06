@@ -120,3 +120,150 @@ def test_fran_beslut_listar_inte_hela_diariet(env):
         assert not s.select_one("table.traffar"), url
     s = BeautifulSoup(client.get(f"/begaran/{bid}?fran_sida=beslut").text, "html.parser")
     assert s.select_one(f"a[href='/beslut/{bid}']")
+
+
+def test_avslutad_begaran_visar_svaret_och_revisorn_ser_det_inte(env):
+    """Tidigare test_begaran_svaret_finns.py: avslutad begäran visar svarspanelen för ADMIN, men inte för REVISOR (T3)."""
+    client, db = env
+    c = sqlite3.connect(db)
+    bid = c.execute("SELECT b.id FROM begaran b JOIN arende a ON a.id = b.arende_id WHERE a.typ = 'BEGARAN_GDPR' "
+                    "AND b.status = 'NY' AND NOT EXISTS (SELECT 1 FROM begaran_handling bh WHERE bh.begaran_id = b.id) "
+                    "ORDER BY b.id").fetchone()[0]
+    c.close()
+    logga_in(client, "ADMIN")
+    assert _post(client, f"/api/begaran/{bid}/inga-handlingar",
+                 {"sokta": "Diariet", "svar": "Vi har inga personuppgifter om dig."}).status_code == 200
+    assert _post(client, f"/api/begaran/{bid}/skicka", {"text": "Vi har inga personuppgifter om dig."}).status_code == 200
+    hid = rader(db, f"SELECT svar_handling_id FROM begaran WHERE id = {bid}")
+    s = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser")
+    nu = s.select_one("#nu")
+    assert "Begäran är avslutad" in nu.get_text(" ")
+    assert nu.select_one(f'#svaret a[href="/handlingar/{hid}"]').get_text(strip=True) == "öppna svaret"
+    panel = nu.select_one("#skicka-sjalv")
+    assert panel and "Vi har inga personuppgifter om dig." in panel.select_one("textarea").get_text()
+    assert panel.select_one("button[data-kopiera='svar-sjalv']") and panel.select_one("a[href$='/brev.pdf']")
+    assert "Har du redan skickat det på ett annat sätt" in panel.get_text(" ")
+    assert "Svar på begäran om registerutdrag" in BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser").get_text(" ")
+    client.cookies.clear()
+    logga_in(client, "REVISOR")
+    r_rev = client.get(f"/begaran/{bid}")
+    if r_rev.status_code == 200:
+        assert not BeautifulSoup(r_rev.text, "html.parser").select_one("#skicka-sjalv")
+    else:
+        assert r_rev.status_code in (403, 404)
+
+
+def test_tilldelning_och_idag_for_beslutsfattare_och_registrator(env):
+    """Tidigare test_begaran_tilldelning.py + test_idag_beslutsfattare_begaran.py (K5, L6, M3, T3)."""
+    import re
+    client, db = env
+    c = sqlite3.connect(db)
+    bo = c.execute("SELECT id FROM anvandare WHERE roll = 'BESLUTSFATTARE' ORDER BY id LIMIT 1").fetchone()[0]
+    rita = c.execute("SELECT id FROM anvandare WHERE roll = 'ADMIN' ORDER BY id LIMIT 1").fetchone()[0]
+    utan = c.execute("SELECT b.id FROM begaran b WHERE b.status = 'NY' AND b.tilldelad_id IS NULL AND b.ingar_av IS NULL "
+                     "AND b.sokning_intygad_at IS NULL AND NOT EXISTS (SELECT 1 FROM begaran_handling bh "
+                     "WHERE bh.begaran_id = b.id) ORDER BY b.id LIMIT 1").fetchone()[0]
+    med = c.execute("SELECT b.id FROM begaran b WHERE b.status = 'NY' AND b.tilldelad_id IS NULL AND b.ingar_av IS NULL "
+                    "AND b.sokning_intygad_at IS NULL AND EXISTS (SELECT 1 FROM begaran_handling bh "
+                    "WHERE bh.begaran_id = b.id) ORDER BY b.id LIMIT 1").fetchone()[0]
+    c.close()
+
+    def vantar(bid_):
+        ruta = BeautifulSoup(client.get("/").text, "html.parser").select_one("#att-gora")
+        assert ruta is not None
+        return any(re.match(rf"^/(begaran|beslut)/{bid_}(#|$)", a.get("href", "")) for a in ruta.select("a[href]"))
+
+    # L6: ny begäran utan ansvarig väntar bara hos registratorn, inte hos beslutsfattaren.
+    logga_in(client, "BESLUTSFATTARE")
+    assert not vantar(utan) and not vantar(med)
+    logga_in(client, "ADMIN")
+    assert vantar(utan) and vantar(med)
+
+    # K5: flyttad till Rita -> inte hos Bo; flyttad till Bo -> hos Bo; tillbaka till Rita -> bara hos Rita.
+    assert _post(client, f"/api/begaran/{utan}/kommentar", {"text": "Jag tar den här.", "tilldela": str(rita)}).status_code == 200
+    logga_in(client, "BESLUTSFATTARE")
+    assert not vantar(utan)
+    logga_in(client, "ADMIN")
+    assert _post(client, f"/api/begaran/{utan}/kommentar", {"text": "Kan du ta hand om den här?", "tilldela": str(bo)}).status_code == 200
+    logga_in(client, "BESLUTSFATTARE")
+    assert vantar(utan)
+    assert _post(client, f"/api/begaran/{utan}/kommentar", {"text": "Ta tillbaka den.", "tilldela": str(rita)}).status_code == 200
+    assert not vantar(utan)
+    logga_in(client, "ADMIN")
+    assert vantar(utan)
+
+    # M3: offentlig lista intygad för prövning -> registratorn lämnar ut själv, inte beslutsfattaren.
+    assert _post(client, f"/api/begaran/{med}/kommentar", {"text": "Jag samlar listan.", "tilldela": str(rita)}).status_code == 200
+    assert _post(client, f"/api/begaran/{med}/till-provning",
+                 {"sokt_i": "E-post", "sokning_intyg": "1", "beslutsfattare": ""}).status_code == 200
+    logga_in(client, "BESLUTSFATTARE")
+    assert not vantar(med)
+    logga_in(client, "ADMIN")
+    assert vantar(med)
+    # T3: revisorn har inga begäranden i Väntar på dig.
+    logga_in(client, "REVISOR")
+    assert not BeautifulSoup(client.get("/").text, "html.parser").select("#att-gora a[href^='/begaran/'], #att-gora a[href^='/beslut/']")
+
+
+def test_diarieutdrag_i_begaran(env):
+    """Tidigare test_diarieutdrag_begaran.py: hela diariet som utdrag i begäran + AI-sekretesskö."""
+    from diarium.db import logg
+    client, db = env
+    logga_in(client, "ADMIN")
+    bid = rader(db, "SELECT MIN(b.id) FROM begaran b JOIN arende a ON a.id = b.arende_id WHERE b.status = 'NY' AND a.typ != 'BEGARAN_GDPR'")
+    assert "Vill personen ha hela diariet?" in client.get(f"/begaran/{bid}").text
+    r = _post(client, f"/api/begaran/{bid}/diarieutdrag", {})
+    assert r.status_code == 200, r.text
+    hid = r.json()["handling_id"]
+    assert rader(db, f"SELECT COUNT(*) FROM begaran_handling WHERE begaran_id = {bid} AND handling_id = {hid}") == 1
+    assert rader(db, f"SELECT riktning FROM handling WHERE id = {hid}") == "UPPRATTAD"
+    text = rader(db, f"SELECT extraherad_text FROM fil WHERE handling_id = {hid} AND roll = 'ORIGINAL'") or ""
+    dold = rader(db, "SELECT avsandare FROM handling WHERE sekretess_falt LIKE '%avsandare%' AND avsandare != '' "
+                     "AND allman_status != 'EJ_ALLMAN' AND gallrad_at IS NULL LIMIT 1")
+    if dold and text:
+        assert "[sekretess]" in text and dold not in text
+    r2 = _post(client, f"/api/begaran/{bid}/diarieutdrag", {"fran": "2026-01-01"})
+    assert r2.status_code == 200, r2.text
+    assert rader(db, f"SELECT COUNT(*) FROM begaran_handling bh JOIN handling h ON h.id = bh.handling_id "
+                     f"WHERE bh.begaran_id = {bid} AND h.beskrivning LIKE 'Diarieutdrag%'") == 1
+    vantar = rader(db, "SELECT COUNT(*) FROM handling WHERE sekretess_ai_begard_at IS NOT NULL")
+    assert r2.json()["oklar"] == vantar
+    sida = client.get(f"/begaran/{bid}").text
+    assert "Uppdatera diarieutdraget" in sida and "handlingar om barnet" not in sida
+    if vantar:
+        assert f"kontrollerar om fler uppgifter ska döljas i {vantar} handlingar" in sida
+    c = sqlite3.connect(db)
+    c.execute("UPDATE handling SET sekretess_ai_begard_at = NULL")
+    logg(c, "AI", "UPDATE", "handling", 1, efter='{"sekretess_falt": ["avsandare"]}')
+    c.commit()
+    c.close()
+    assert "AI-stödet är klart. Klicka" in client.get(f"/begaran/{bid}").text
+
+
+def test_ingen_begaran(env):
+    """Tidigare test_ingen_begaran.py: felaktig begäran makuleras och handlingen frikopplas."""
+    from diarium.db import connect
+    from diarium.service import begaran_skapa, makulera_hinder
+    client, db = env
+    logga_in(client, "ADMIN")
+    c = connect(db)
+    hid = c.execute("INSERT INTO handling (riktning, allman_status, upprattad_at, beskrivning) VALUES "
+                    "('UPPRATTAD', 'ALLMAN', '2027-02-01T10:00:00+01:00', 'Samtal med vårdnadshavare')").lastrowid
+    c.commit()
+    bid, aid = begaran_skapa(c, kalla_handling_id=hid, text="Tjänsteanteckning", kanal="TELEFON", typ="TF")
+    assert makulera_hinder(c, hid)
+    c.close()
+    assert BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser").select_one(f"a[href='/begaran/{bid}#ingen-begaran']")
+    assert BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser").select_one("details#ingen-begaran form button.fara")
+    assert _post(client, f"/api/begaran/{bid}/ingen-begaran", {"skal": ""}).status_code == 400
+    r = _post(client, f"/api/begaran/{bid}/ingen-begaran", {"skal": "Ett samtal, ingen begäran"})
+    assert r.status_code == 200 and r.headers["HX-Redirect"] == f"/handlingar/{hid}"
+    assert rader(db, f"SELECT status FROM begaran WHERE id = {bid}") == "MAKULERAD"
+    assert rader(db, f"SELECT status FROM arende WHERE id = {aid}") == "AVSLUTAD"
+    assert rader(db, f"SELECT arende_id FROM handling WHERE id = {hid}") is None
+    c2 = connect(db)
+    assert makulera_hinder(c2, hid) is None
+    c2.close()
+    s = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser")
+    assert s.select_one("#ingen-begaran-klar") and not s.select_one("details#ingen-begaran")
+    assert _post(client, f"/api/begaran/{bid}/ingen-begaran", {"skal": "igen igen"}).status_code == 400

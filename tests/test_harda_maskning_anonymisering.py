@@ -25,12 +25,20 @@ def _skannad_pdf(text="HEMLIGT NAMN"):
 
 
 def test_redact_skannad_pdf_krymper_inte_rutan():
-    """På en bildbaserad PDF utan textlager ska hela den ritade maskningsrutan bli svart (inte krympas 40 %)."""
+    """På en bildbaserad PDF utan textlager ska hela den ritade maskningsrutan bli svart (inte krympas 40 %).
+    Verifierar även att produktions-DPI för maskning alltid är 200 dpi."""
+    from diarium import redact
     from diarium.redact import apply_redactions
 
+    assert redact.RASTER_DPI_PRODUKTION == 200
     pdf_bytes = _skannad_pdf()
-    # Ruta från y=80 till y=170 (90 pt hög). Med gamla 20%-krympningen lämnades y=80..98 och y=152..170 vita!
-    ut = apply_redactions(pdf_bytes, [{"sida": 0, "x0": 50, "y0": 80, "x1": 300, "y1": 170, "lagrum": ""}])
+    gammal_dpi = redact.RASTER_DPI
+    try:
+        redact.RASTER_DPI = redact.RASTER_DPI_PRODUKTION
+        # Ruta från y=80 till y=170 (90 pt hög). Med gamla 20%-krympningen lämnades y=80..98 och y=152..170 vita!
+        ut = apply_redactions(pdf_bytes, [{"sida": 0, "x0": 50, "y0": 80, "x1": 300, "y1": 170, "lagrum": ""}])
+    finally:
+        redact.RASTER_DPI = gammal_dpi
     with pymupdf.open(stream=ut) as doc:
         # Kontrollera översta kanten (y=83..88) och nedersta kanten (y=162..167) inuti rutan: ska vara svarta
         for clip in (pymupdf.Rect(60, 83, 250, 88), pymupdf.Rect(60, 162, 250, 167)):

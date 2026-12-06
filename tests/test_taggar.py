@@ -1,151 +1,108 @@
-"""Tests for taggar.json structure and content."""
-import json
+"""Tester för taggar.json, tagg_liknar, databas-seed/migrering, agentens enum-schema och godkännande av taggförslag.
+
+Samlar tidigare test_taggar.py, test_tagg_kalla.py och test_agent_tags.py."""
 import os
 import re
 import sqlite3
-from collections import Counter
 
 import diarium.katalog as katalog
 import diarium.service as service
+from test_ai_forslag import _anteckning, _db, _h
+from test_ui_flows import env, logga_in  # noqa: F401
 
 BASE = os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "content", "taggar.json")
-
-def slug_okay(slug):
-    """Slug måste vara ascii, endast [a-z0-9-]."""
-    return bool(re.fullmatch(r"[a-z0-9][a-z0-9-]*", slug))
-
-def namn_okay(namn):
-    """Namn måste vara läsbart svenska, innehåller minst ett ord."""
-    return bool(namn.strip()) and len(namn.strip()) >= 2
-
-def beskrivning_okay(beskrivning):
-    """Beskrivning måste vara en mening med minst 3 ord."""
-    if not beskrivning or not beskrivning.strip():
-        return False
-    ord = beskrivning.split()
-    return len(ord) >= 3
-
 FACETTER = {"dokumenttyp", "amne", "verksamhet", "process", "atgard", "kanal", "sekretess", "larm", "motpart"}
 
-def test_taggar_json_existerar():
-    assert os.path.exists(BASE), f"taggar.json finns inte: {BASE}"
 
-def test_minsta_antag_taggar():
-    taggar = katalog.ladda_taggar()
-    assert len(taggar) >= 120, f"Endast {len(taggar)} taggar, minst 120 krävs"
+def test_taggar_json_struktur_liknar_och_agent_schema():
+    """Struktur, slugs, namn, beskrivningar, facetter, dubbletter, tagg_liknar och klassa_schema-enum."""
+    from diarium.agent import klassa_schema
 
-def test_unika_slugs():
+    assert os.path.exists(BASE)
     taggar = katalog.ladda_taggar()
+    assert len(taggar) >= 120
     slugs = [t["slug"] for t in taggar]
-    dubbletter = [s for s in slugs if slugs.count(s) > 1]
-    assert not dubbletter, f"Dubbletter i slugs: {dubbletter}"
-
-def test_slugs_ok():
-    taggar = katalog.ladda_taggar()
+    assert len(slugs) == len(set(slugs)), "Dubbletter i slugs"
     for tagg in taggar:
-        assert slug_okay(tagg["slug"]), f"Ogiltig slug: {tagg['slug']} ({tagg.get('namn', '')})"
+        assert re.fullmatch(r"[a-z0-9][a-z0-9-]*", tagg["slug"]), tagg["slug"]
+        assert len(tagg["namn"].strip()) >= 2, tagg["namn"]
+        assert len((tagg.get("beskrivning") or "").split()) >= 3, tagg.get("beskrivning")
+        assert tagg["facett"] in FACETTER, tagg["facett"]
 
-def test_namn_ok():
-    taggar = katalog.ladda_taggar()
-    for tagg in taggar:
-        assert namn_okay(tagg["namn"]), f"Ogiltigt namn: {tagg.get('namn', '')} (slug: {tagg.get('slug', '')})"
+    namn_lower = [t["namn"].lower() for t in taggar if t["facett"] == "verksamhet"]
+    for req in ("förskola", "förskoleklass", "grundskola", "fritidshem", "elevhälsa", "central administration"):
+        assert any(req in n for n in namn_lower), req
 
-def test_beskrivningar_ok():
-    taggar = katalog.ladda_taggar()
-    for tagg in taggar:
-        assert beskrivning_okay(tagg.get("beskrivning", "")), f"Ogiltig beskrivning för {tagg.get('namn', '')}: {tagg.get('beskrivning', '')}"
-
-def test_facetter_ok():
-    taggar = katalog.ladda_taggar()
-    for tagg in taggar:
-        assert tagg["facett"] in FACETTER, f"Ogiltig facett: {tagg['facett']} ({tagg.get('namn', '')})"
-
-def test_verksamhet_facett_tacker_over():
-    """Verksamhetsfacet måste täcka: förskola, förskoleklass, grundskola f-3, 4-6, 7-9, fritidshem, anpassad grundskola, elevhälsa, central administration."""
-    taggar = katalog.ladda_taggar()
-    verksamhet = [t for t in taggar if t["facett"] == "verksamhet"]
-    namn_lower = [t["namn"].lower() for t in verksamhet]
-    
-    # Check that each required verksamhet is covered
-    required = ["förskola", "förskoleklass", "grundskola", "fritidshem", "elevhälsa", "central administration"]
-    for req in required:
-        # Check if any tag name contains the required string
-        found = any(req in n for n in namn_lower)
-        assert found, f"Verksamhet '{req}' täcks inte av verksamhetsfacet"
-
-def test_inga_dubbletter_i_namn():
-    """Inga två taggar får ha nästan samma namn (via service.tagg_liknar)."""
-    taggar = katalog.ladda_taggar()
     namn = [t["namn"] for t in taggar]
-    
     for i in range(len(namn)):
         for j in range(i + 1, len(namn)):
             assert not service.tagg_liknar(namn[i], namn[j]), f"Nästan dubbletter: '{namn[i]}' och '{namn[j]}'"
-
-def test_tagg_liknar_digits():
-    """Tags with different digits are not similar."""
     assert not service.tagg_liknar("Grundskola 4–6", "Grundskola 7–9")
-
-def test_tagg_liknar_similar():
-    """Tags with same digits and similar names are similar."""
     assert service.tagg_liknar("Elevhalsa", "Elevhälsan")
 
-def test_fresh_db_seeded():
-    """Fresh DB seeded with taggar.json has correct row count."""
-    import tempfile
+    # Tidigare test_agent_tags.py.
+    s = klassa_schema(["3.1"], ["anmalan", "krankande-behandling"])
+    assert s["properties"]["taggar"]["items"]["enum"] == ["anmalan", "krankande-behandling"] and "taggar" in s["required"]
+    assert klassa_schema(["3.1"])["properties"]["taggar"]["maxItems"] == 0
+
+
+def test_taggar_db_seed_satt_och_migrering(tmp_path):
+    """Färsk DB seedas med alla taggar, tagg_satt med slug fungerar och äldre DB utan slug uppgraderas."""
     import diarium.db as db
 
-    with tempfile.TemporaryDirectory() as tmpdir:
-        dbpath = os.path.join(tmpdir, "test.db")
-        conn = sqlite3.connect(dbpath)
-        conn.row_factory = sqlite3.Row
-        db.init_db(conn)
+    conn = sqlite3.connect(str(tmp_path / "test.db"))
+    conn.row_factory = sqlite3.Row
+    db.init_db(conn)
+    assert conn.execute("SELECT COUNT(*) FROM tagg").fetchone()[0] == len(katalog.ladda_taggar())
+    conn.execute("INSERT INTO handling (beskrivning) VALUES (?)", ("test",))
+    conn.commit()
+    hid = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+    service.tagg_satt(conn, hid, ["anmalan"])
+    assert conn.execute("SELECT COUNT(*) FROM handling_tagg WHERE handling_id = ?", (hid,)).fetchone()[0] > 0
+    conn.close()
 
-        count = conn.execute("SELECT COUNT(*) FROM tagg").fetchone()[0]
-        expected = len(katalog.ladda_taggar())
-        assert count == expected, f"Expected {expected} tagg rows, got {count}"
-        conn.close()
-
-def test_tagg_satt_by_slug():
-    """tagg_satt accepts slug."""
-    import tempfile
-    import diarium.db as db
-
-    with tempfile.TemporaryDirectory() as tmpdir:
-        dbpath = os.path.join(tmpdir, "test.db")
-        conn = sqlite3.connect(dbpath)
-        conn.row_factory = sqlite3.Row
-        db.init_db(conn)
-
-        # Create a handling
-        conn.execute(
-            "INSERT INTO handling (beskrivning) VALUES (?)",
-            ("test",)
-        )
-        conn.commit()
-        handling_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
-
-        # tagg_satt by slug should work
-        service.tagg_satt(conn, handling_id, ["anmalan"])
-
-        # Check that tag was set
-        rows = conn.execute("SELECT COUNT(*) FROM handling_tagg WHERE handling_id = ?", (handling_id,)).fetchone()
-        assert rows[0] > 0, "tagg_satt by slug did not work"
-        conn.close()
-
-
-def test_gammal_db_far_slug(tmp_path):
-    """En databas från före slug-kolumnen ska uppgraderas utan fel."""
-    import sqlite3
-    from diarium import db, katalog
     p = tmp_path / "gammal.db"
     c = sqlite3.connect(p)
     c.execute("CREATE TABLE tagg (id INTEGER PRIMARY KEY AUTOINCREMENT, namn TEXT UNIQUE NOT NULL, "
               "facett TEXT NOT NULL, beskrivning TEXT, skapad_av TEXT, godkand INTEGER NOT NULL DEFAULT 0)")
     c.execute("INSERT INTO tagg (namn, facett) VALUES ('Förskola', 'x')")
     c.commit(); c.close()
-    conn = db.connect(str(p))
-    db.init_db(conn)
-    r = conn.execute("SELECT slug, facett FROM tagg WHERE namn = 'Förskola'").fetchone()
-    assert tuple(r) == ("forskola", "verksamhet")
-    assert conn.execute("SELECT COUNT(*) FROM tagg").fetchone()[0] == len(katalog.ladda_taggar())
+    conn2 = db.connect(str(p))
+    db.init_db(conn2)
+    assert tuple(conn2.execute("SELECT slug, facett FROM tagg WHERE namn = 'Förskola'").fetchone()) == ("forskola", "verksamhet")
+    assert conn2.execute("SELECT COUNT(*) FROM tagg").fetchone()[0] == len(katalog.ladda_taggar())
+    conn2.close()
+
+
+def test_tagg_kalla_godkann_och_avsla(env):
+    """Tidigare test_tagg_kalla.py: godkänd tagg sätts på källhandlingarna (med T3-rollkontroll); avslagen sätts inte."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    hid, hid2 = _anteckning(client), _anteckning(client)
+    c = _db(db)
+    ny = service.tagg_foresla(c, "Pingisturnering", "amne", "Handlingen gäller skolskjuts.", aktor=("AI", "AI"), handling_id=hid)
+    assert ny["status"] == "created"
+    igen = service.tagg_foresla(c, "pingisturnering", "amne", "Igen.", aktor=("AI", "AI"), handling_id=hid2)
+    assert igen["status"] == "exists" and igen["godkand"] is False
+    idag = client.get("/").text
+    assert f'href="/handlingar/{hid}"' in idag and "Får taggen" in idag
+    logga_in(client, "BESLUTSFATTARE")
+    assert client.post(f"/api/taggar/{ny['id']}/godkann", headers=_h(client)).status_code == 403
+    assert c.execute("SELECT COUNT(*) FROM handling_tagg WHERE tagg_id = ?", (ny["id"],)).fetchone()[0] == 0
+    logga_in(client, "ADMIN")
+    r = client.post(f"/api/taggar/{ny['id']}/godkann", headers=_h(client))
+    assert r.status_code == 200 and r.json()["handlingar"] == 2
+    assert {x[0] for x in c.execute("SELECT handling_id FROM handling_tagg WHERE tagg_id = ?", (ny["id"],))} == {hid, hid2}
+    assert c.execute("SELECT COUNT(*) FROM tagg_kalla WHERE tagg_id = ?", (ny["id"],)).fetchone()[0] == 0
+    logg = c.execute("SELECT aktor_typ, orsak FROM audit_logg WHERE tabell = 'handling' AND rad_id = ? "
+                     "AND efter LIKE '%tagg_tillagd%'", (str(hid),)).fetchone()
+    assert logg["aktor_typ"] == "ANVANDARE" and "AI-stödet föreslog" in logg["orsak"]
+    assert "Pingisturnering" in client.get(f"/handlingar/{hid}").text
+
+    # Avslagen tagg sätts inte på något.
+    hid3 = _anteckning(client)
+    ny_av = service.tagg_foresla(c, "Schackklubb", "amne", "Skolskjuts.", aktor=("AI", "AI"), handling_id=hid3)
+    assert client.post(f"/api/taggar/{ny_av['id']}/avsla", headers=_h(client)).status_code == 200
+    assert c.execute("SELECT COUNT(*) FROM tagg_kalla WHERE tagg_id = ?", (ny_av["id"],)).fetchone()[0] == 0
+    assert not c.execute("SELECT 1 FROM handling_tagg ht JOIN tagg t ON t.id = ht.tagg_id WHERE t.namn = 'Schackklubb'").fetchone()
+    c.close()

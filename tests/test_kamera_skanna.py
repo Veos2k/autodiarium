@@ -81,9 +81,8 @@ const K = ctx.diariumKamera;
 
 
 def _skapa_jpeg(bredd, hojd, farg):
-    """Skapa en äkta baseline RGB-JPEG med PyMuPDF."""
-    pix = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, bredd, hojd), False)
-    pix.set_rect(pix.irect, farg)
+    """Skapa en äkta baseline RGB-JPEG med PyMuPDF (direkt råbuffert i stället för pixel-loop i set_rect)."""
+    pix = pymupdf.Pixmap(pymupdf.csRGB, bredd, hojd, bytes(farg) * (bredd * hojd), False)
     return pix.tobytes("jpeg")
 
 

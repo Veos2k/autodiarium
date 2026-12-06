@@ -197,10 +197,18 @@ def _content_path(name):
     return os.path.join(os.path.dirname(__file__), "content", name)
 
 
+from functools import lru_cache
+
+
+@lru_cache(maxsize=1)
+def _ladda_taggar_cache():
+    with open(_content_path("taggar.json"), "r", encoding="utf-8") as f:
+        return tuple(json.load(f)["taggar"])
+
+
 def ladda_taggar():
-    """Ladda taggar från JSON-fil."""
-    with open(_content_path("taggar.json"), "r") as f:
-        return json.load(f)["taggar"]
+    """Ladda taggar från JSON-fil (cachad läsning, färsk kopia till anroparen)."""
+    return [dict(t) for t in _ladda_taggar_cache()]
 
 
 def las_frontmatter(content):
@@ -212,8 +220,8 @@ def las_frontmatter(content):
     return {k.strip(): v.strip() for k, v in fm.items()}, body.strip()
 
 
-def ladda_mallar():
-    """Ladda alla mallar från content/mallar/*.md."""
+@lru_cache(maxsize=1)
+def _ladda_mallar_cache():
     mallar = {}
     for p in sorted(Path(_content_path("mallar")).glob("*.md")):
         fm, text = las_frontmatter(p.read_text(encoding="utf-8"))
@@ -230,38 +238,48 @@ def ladda_mallar():
     return mallar
 
 
-def ladda_uppdrag():
-    """Ladda alla uppdrag från filer."""
+def ladda_mallar():
+    """Ladda alla mallar från content/mallar/*.md (cachad läsning, färsk kopia)."""
+    return {k: {**v, "taggar": list(v["taggar"]), "variabler": list(v["variabler"])}
+            for k, v in _ladda_mallar_cache().items()}
+
+
+@lru_cache(maxsize=1)
+def _ladda_uppdrag_cache():
     uppdrag_dir = _content_path("uppdrag")
     uppdrag = {}
     for fname in os.listdir(uppdrag_dir):
         if not fname.endswith(".md"):
             continue
         with open(os.path.join(uppdrag_dir, fname), "r", encoding="utf-8") as f:
-            content = f.read()
-        uppdrag[fname[:-3]] = content
+            uppdrag[fname[:-3]] = f.read()
     return uppdrag
+
+
+def ladda_uppdrag():
+    """Ladda alla uppdrag från filer (cachad läsning, färsk kopia)."""
+    return dict(_ladda_uppdrag_cache())
 
 
 # Lagwiki
 WIKI_DIR = os.path.join(CONTENT_DIR, "wiki")
 
 
-def ladda_wiki():
-    """Ladda alla wikisidor. Returnerar dict id -> sida."""
+@lru_cache(maxsize=4)
+def _ladda_wiki_filer(wiki_dir):
     sidor = {}
-    if not os.path.isdir(WIKI_DIR):
+    if not os.path.isdir(wiki_dir):
         return sidor
-    for fn in os.listdir(WIKI_DIR):
+    for fn in os.listdir(wiki_dir):
         if not fn.endswith(".md"):
             continue
-        path = os.path.join(WIKI_DIR, fn)
+        path = os.path.join(wiki_dir, fn)
         with open(path, encoding="utf-8") as f:
             content = f.read()
         fm, text = las_frontmatter(content)
-        lagrum = json.loads(fm.get("lagrum", "[]"))
-        kalla_fil = json.loads(fm.get("kalla_fil", "[]"))
-        relaterade = json.loads(fm.get("relaterade", "[]"))
+        lagrum = tuple(json.loads(fm.get("lagrum", "[]")))
+        kalla_fil = tuple(json.loads(fm.get("kalla_fil", "[]")))
+        relaterade = tuple(json.loads(fm.get("relaterade", "[]")))
         sidor[fm.get("id", fn[:-3])] = {
             "id": fm.get("id", fn[:-3]),
             "titel": fm.get("titel", fn[:-3]),
@@ -273,6 +291,26 @@ def ladda_wiki():
             "relaterade": relaterade,
             "text": text,
         }
+    return sidor
+
+
+@lru_cache(maxsize=4)
+def _lagrum_index(wiki_dir):
+    idx = {}
+    for id_, sida in _ladda_wiki_filer(wiki_dir).items():
+        for lr in sida["lagrum"]:
+            if lr not in idx:
+                paragraf = lr.split(":")[-1].replace(" ", "")
+                idx[lr] = f"/wiki/{id_}#p{paragraf}"
+    return idx
+
+
+def ladda_wiki():
+    """Ladda alla wikisidor. Returnerar dict id -> sida."""
+    sidor = {
+        k: {**v, "lagrum": list(v["lagrum"]), "kalla_fil": list(v["kalla_fil"]), "relaterade": list(v["relaterade"])}
+        for k, v in _ladda_wiki_filer(WIKI_DIR).items()
+    }
     # Sidor som registratorn har uppdaterat efter en lagändring (se lagkallor.py) gäller före programmets sidor.
     for id_, rad in _wiki_uppdateringar().items():
         if id_ in sidor:
@@ -305,14 +343,7 @@ def lagrum_lank(s):
         return None
     # Ta bort " st.N"
     s2 = re.sub(r" st\.\d+$", "", s.strip())
-    sidor = ladda_wiki()
-    for id_, sida in sidor.items():
-        if s2 in sida["lagrum"]:
-            # Ankarlänk: p + paragraf (mellanslag borttagna)
-            paragraf = s2.split(":")[-1]
-            paragraf = paragraf.replace(" ", "")
-            return f"/wiki/{id_}#p{paragraf}"
-    return None
+    return _lagrum_index(WIKI_DIR).get(s2)
 
 
 

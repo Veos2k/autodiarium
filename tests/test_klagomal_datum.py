@@ -1,6 +1,7 @@
-"""Klagomål som kom direkt till en ledamot: originalets datum i ett vidarebefordrat mejl blir klagomålets datum, och
-registratorn kan ändra det (docs/plan/2026-11-15_huvudmannens_ansvar.md, D1–D5, användaren 2026-11-15).
-Via HTTP (AGENTS.md T1), med fel roll (T3)."""
+"""Klagomål: originalets datum i vidarebefordrade mejl (D1–D5) och två sorters klagomål — skola vs huvudman (K7–K11).
+
+Samlar tidigare test_klagomal_datum.py och test_klagomal_skola.py med 100 % bevarade kontroller.
+Via HTTP (AGENTS.md T1, T3, T4)."""
 import email.message
 import email.utils
 import os
@@ -24,6 +25,11 @@ MANAD = ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti
 
 def _h(client):
     return {"HX-Request": "true", "X-CSRF": client.cookies.get("csrf")}
+
+
+def _byt(client, roll):
+    client.cookies.clear()
+    logga_in(client, roll)
 
 
 def _mejl(text, fran="ordforande@skolan.example", amne="VB: Klagomål på undervisningen", bifoga=None, mid="<fwd-1@x>"):
@@ -70,70 +76,8 @@ def _dag(v):
     return datetime.fromisoformat(v).astimezone().date().isoformat()
 
 
-@pytest.mark.parametrize("text", [_outlook(), _gmail()], ids=["outlook-svenska", "gmail-engelska"])
-def test_originalets_datum_i_citerat_huvud(env, text):
-    """D1: originalets datum i ett citerat huvud blir handlingens datum, inte dagen då mejlet vidarebefordrades."""
-    client, db = env
-    logga_in(client, "ADMIN")
-    hid = _ladda_upp(client, _mejl(text))
-    h = _rad(db, "SELECT inkom_at, datum_osaker FROM handling WHERE id = ?", hid)
-    assert _dag(h["inkom_at"]) == ORIGINAL.astimezone().date().isoformat(), h["inkom_at"]
-    assert h["datum_osaker"] == 0
-    # Registratorn ser originalets datum på handlingens sida.
-    s = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser")
-    assert s.select_one("#f-datum")["value"].startswith(ORIGINAL.astimezone().date().isoformat())
-
-
-def test_originalets_datum_i_bifogat_mejl(env):
-    client, db = env
-    logga_in(client, "ADMIN")
-    inre = email.message.EmailMessage()
-    inre["From"], inre["To"], inre["Subject"] = "klagande@example.se", "ordforande@skolan.example", "Klagomål"
-    inre["Date"] = email.utils.format_datetime(ORIGINAL)
-    inre.set_content("Jag vill klaga.")
-    hid = _ladda_upp(client, _mejl("Se bifogat mejl.", bifoga=inre))
-    h = _rad(db, "SELECT inkom_at, datum_osaker FROM handling WHERE id = ?", hid)
-    assert _dag(h["inkom_at"]) == ORIGINAL.astimezone().date().isoformat(), h["inkom_at"]
-    assert h["datum_osaker"] == 0
-
-
-def test_vanligt_mejl_behaller_sitt_datum(env):
-    client, db = env
-    logga_in(client, "ADMIN")
-    hid = _ladda_upp(client, _mejl("Jag vill klaga på undervisningen.", fran="klagande@example.se", amne="Klagomål"))
-    h = _rad(db, "SELECT inkom_at, datum_osaker FROM handling WHERE id = ?", hid)
-    assert _dag(h["inkom_at"]) == NU.astimezone().date().isoformat()
-    assert h["datum_osaker"] == 0
-
-
-def test_olasligt_eller_okand_avsandare_ger_osakert_datum(env):
-    """D2: vidarebefordrat utan läsbart datum, eller från någon utanför skolan: registratorn kontrollerar datumet."""
-    client, db = env
-    logga_in(client, "ADMIN")
-    utan = "Se nedan.\n\nFrån: Klagande <klagande@example.se>\nSkickat: i förrgår på morgonen\n\nJag vill klaga.\n"
-    hid = _ladda_upp(client, _mejl(utan, mid="<fwd-2@x>"))
-    h = _rad(db, "SELECT inkom_at, datum_osaker FROM handling WHERE id = ?", hid)
-    assert h["datum_osaker"] == 1 and _dag(h["inkom_at"]) == NU.astimezone().date().isoformat()
-    s = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser")
-    assert "osäkert datum" in s.get_text(" ")
-    hid2 = _ladda_upp(client, _mejl(_outlook(), fran="nagon@gmail.example", mid="<fwd-3@x>"))
-    h2 = _rad(db, "SELECT inkom_at, datum_osaker FROM handling WHERE id = ?", hid2)
-    assert h2["datum_osaker"] == 1 and _dag(h2["inkom_at"]) == ORIGINAL.astimezone().date().isoformat()
-
-
-def test_framtida_eller_for_gammalt_originaldatum_godtas_inte(env):
-    """D1: ett originaldatum efter vidarebefordran, eller mer än ett år före, är fel i mejlet: det används inte."""
-    client, db = env
-    logga_in(client, "ADMIN")
-    gammal = _gmail().replace(email.utils.format_datetime(ORIGINAL),
-                              email.utils.format_datetime(NU - timedelta(days=400)))
-    hid = _ladda_upp(client, _mejl(gammal, mid="<fwd-4@x>"))
-    h = _rad(db, "SELECT inkom_at, datum_osaker FROM handling WHERE id = ?", hid)
-    assert _dag(h["inkom_at"]) == NU.astimezone().date().isoformat() and h["datum_osaker"] == 1
-
-
-def _klagomal_med_mejl(client, db):
-    hid = _ladda_upp(client, _mejl(_outlook()))
+def _klagomal_med_mejl(client, db, mid="<fwd-km@x>"):
+    hid = _ladda_upp(client, _mejl(_outlook(), mid=mid))
     r = client.post("/api/arenden", data={"rubrik": "Klagomål på undervisningen", "typ": "KLAGOMAL"}, headers=_h(client))
     assert r.status_code == 200, r.text
     aid = r.json()["id"]
@@ -143,29 +87,93 @@ def _klagomal_med_mejl(client, db):
     return aid, hid
 
 
-def test_klagomalet_far_originalets_datum_och_kanal(env):
-    """D3: kopplas mejlet till klagomålet blir klagomålets datum originalets, och kanalen E-post."""
+def _skapa_skola(client, typ="KLAGOMAL_SKOLA", omrade="MALTIDER", rubrik="Klagomål på maten i matsalen"):
+    r = client.post("/api/arenden", data={"rubrik": rubrik, "typ": typ, "omrade": omrade}, headers=_h(client))
+    assert r.status_code == 200, r.text
+    return r.json()["id"]
+
+
+def test_originalets_datum_i_vidarebefordrade_mejl(env):
+    """D1–D2: Outlook/Gmail citerat huvud, bifogat mejl, vanligt mejl, oläsligt/okänd avsändare och för gammalt datum."""
     client, db = env
     logga_in(client, "ADMIN")
+    orig_dag = ORIGINAL.astimezone().date().isoformat()
+    nu_dag = NU.astimezone().date().isoformat()
+
+    # Outlook svenska + Gmail engelska.
+    for i, text in enumerate((_outlook(), _gmail()), 1):
+        hid = _ladda_upp(client, _mejl(text, mid=f"<fwd-c-{i}@x>"))
+        h = _rad(db, "SELECT inkom_at, datum_osaker FROM handling WHERE id = ?", hid)
+        assert _dag(h["inkom_at"]) == orig_dag and h["datum_osaker"] == 0
+        s = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser")
+        assert s.select_one("#f-datum")["value"].startswith(orig_dag)
+
+    # Bifogat mejl.
+    inre = email.message.EmailMessage()
+    inre["From"], inre["To"], inre["Subject"] = "klagande@example.se", "ordforande@skolan.example", "Klagomål"
+    inre["Date"] = email.utils.format_datetime(ORIGINAL)
+    inre.set_content("Jag vill klaga.")
+    hid_bif = _ladda_upp(client, _mejl("Se bifogat mejl.", bifoga=inre, mid="<fwd-bif@x>"))
+    h = _rad(db, "SELECT inkom_at, datum_osaker FROM handling WHERE id = ?", hid_bif)
+    assert _dag(h["inkom_at"]) == orig_dag and h["datum_osaker"] == 0
+
+    # Vanligt mejl behåller sitt datum.
+    hid_van = _ladda_upp(client, _mejl("Jag vill klaga på undervisningen.", fran="klagande@example.se",
+                                       amne="Klagomål", mid="<fwd-van@x>"))
+    h = _rad(db, "SELECT inkom_at, datum_osaker FROM handling WHERE id = ?", hid_van)
+    assert _dag(h["inkom_at"]) == nu_dag and h["datum_osaker"] == 0
+
+    # Oläsligt datum och okänd avsändare ger osäkert datum.
+    utan = "Se nedan.\n\nFrån: Klagande <klagande@example.se>\nSkickat: i förrgår på morgonen\n\nJag vill klaga.\n"
+    hid_ol = _ladda_upp(client, _mejl(utan, mid="<fwd-2@x>"))
+    h = _rad(db, "SELECT inkom_at, datum_osaker FROM handling WHERE id = ?", hid_ol)
+    assert h["datum_osaker"] == 1 and _dag(h["inkom_at"]) == nu_dag
+    assert "osäkert datum" in BeautifulSoup(client.get(f"/handlingar/{hid_ol}").text, "html.parser").get_text(" ")
+    hid_ok = _ladda_upp(client, _mejl(_outlook(), fran="nagon@gmail.example", mid="<fwd-3@x>"))
+    h2 = _rad(db, "SELECT inkom_at, datum_osaker FROM handling WHERE id = ?", hid_ok)
+    assert h2["datum_osaker"] == 1 and _dag(h2["inkom_at"]) == orig_dag
+
+    # Mer än ett år gammalt originaldatum godtas inte.
+    gammal = _gmail().replace(email.utils.format_datetime(ORIGINAL),
+                              email.utils.format_datetime(NU - timedelta(days=400)))
+    hid_g = _ladda_upp(client, _mejl(gammal, mid="<fwd-4@x>"))
+    h3 = _rad(db, "SELECT inkom_at, datum_osaker FROM handling WHERE id = ?", hid_g)
+    assert _dag(h3["inkom_at"]) == nu_dag and h3["datum_osaker"] == 1
+
+
+def test_klagomal_datum_koppling_andring_validering_och_roller(env):
+    """D3–D5: klagomålet får originalets datum/kanal, 400 på framtida/fel datum, roller T3, manuell ändring står kvar, handbok."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    orig_dag = ORIGINAL.astimezone().date().isoformat()
     aid, _ = _klagomal_med_mejl(client, db)
     k = _rad(db, "SELECT inkom_at, kanal FROM klagomal WHERE arende_id = ?", aid)
-    assert _dag(k["inkom_at"]) == ORIGINAL.astimezone().date().isoformat(), k["inkom_at"]
-    assert k["kanal"] == "E-post"
-    s = BeautifulSoup(client.get(f"/arenden/{aid}").text, "html.parser")
-    falt = s.select_one("#k-inkom")
-    assert falt is not None and falt.get("value") == ORIGINAL.astimezone().date().isoformat()
+    assert _dag(k["inkom_at"]) == orig_dag and k["kanal"] == "E-post"
+    falt = BeautifulSoup(client.get(f"/arenden/{aid}").text, "html.parser").select_one("#k-inkom")
+    assert falt is not None and falt.get("value") == orig_dag
 
+    # Datum i framtiden och ogiltigt format ger 400.
+    for fel_dag in ((date.today() + timedelta(days=1)).isoformat(), "igår"):
+        r = client.post(f"/api/klagomal/{aid}/falt", data={"inkom_at": fel_dag}, headers=_h(client))
+        assert r.status_code == 400 and r.headers.get("X-Fel-Falt") == "inkom_at", r.text
 
-def test_registratorn_andrar_datumet_och_det_star_kvar(env):
-    """D4: registratorn sätter datumet för hand. En senare koppling ändrar det inte."""
-    client, db = env
-    logga_in(client, "ADMIN")
-    aid, _ = _klagomal_med_mejl(client, db)
+    # T3: HUVUDMAN och REVISOR ändrar inte datumet; HUVUDMAN ser inte fältet och har avsnittet i handboken (D5).
+    fore = _rad(db, "SELECT inkom_at FROM klagomal WHERE arende_id = ?", aid)[0]
+    for roll in ("HUVUDMAN", "REVISOR"):
+        _byt(client, roll)
+        assert client.post(f"/api/klagomal/{aid}/falt", data={"inkom_at": date.today().isoformat()},
+                           headers=_h(client)).status_code == 403
+        assert _rad(db, "SELECT inkom_at FROM klagomal WHERE arende_id = ?", aid)[0] == fore
+        if roll == "HUVUDMAN":
+            assert BeautifulSoup(client.get(f"/klagomal/{aid}").text, "html.parser").select_one("#k-inkom") is None
+            hb = BeautifulSoup(client.get("/hjalp/handbok/huvudman").text, "html.parser").get_text(" ")
+            assert "Kom ett klagomål direkt till dig?" in hb and "vidarebefordra" in hb.lower() and "samma dag" in hb
+
+    # D4: registratorn sätter datumet för hand; ett tidigare mejl som kopplas senare ändrar det inte.
+    _byt(client, "ADMIN")
     dag = (date.today() - timedelta(days=2)).isoformat()
-    r = client.post(f"/api/klagomal/{aid}/falt", data={"inkom_at": dag}, headers=_h(client))
-    assert r.status_code == 200, r.text
+    assert client.post(f"/api/klagomal/{aid}/falt", data={"inkom_at": dag}, headers=_h(client)).status_code == 200
     assert (_rad(db, "SELECT inkom_at FROM klagomal WHERE arende_id = ?", aid)[0] or "")[:10] == dag
-    # Ett tidigare mejl kopplas senare: datumet som registratorn satte står kvar.
     nr = _rad(db, "SELECT arende_nr FROM arende WHERE id = ?", aid)[0]
     hid2 = _ladda_upp(client, _mejl(_gmail().replace(email.utils.format_datetime(ORIGINAL),
                                                      email.utils.format_datetime(NU - timedelta(days=9))),
@@ -173,48 +181,82 @@ def test_registratorn_andrar_datumet_och_det_star_kvar(env):
     assert client.post(f"/api/handlingar/{hid2}/arende", data={"arende_nr": nr},
                        headers=_h(client)).status_code in (200, 303)
     assert (_rad(db, "SELECT inkom_at FROM klagomal WHERE arende_id = ?", aid)[0] or "")[:10] == dag
-    s = BeautifulSoup(client.get(f"/arenden/{aid}").text, "html.parser")
-    assert s.select_one("#k-inkom").get("value") == dag
-    # I loggen: ändringen, utan namn.
+    assert BeautifulSoup(client.get(f"/arenden/{aid}").text, "html.parser").select_one("#k-inkom").get("value") == dag
     rad = _rad(db, "SELECT efter FROM audit_logg WHERE tabell = 'klagomal' AND rad_id = ? AND efter LIKE '%inkom_at%' "
                    "ORDER BY id DESC", str(aid))
     assert rad and dag in rad[0] and "Registrator" not in rad[0]
 
 
-def test_datum_i_framtiden_ger_400(env):
+def test_klagomal_till_skolan_flode_omrade_lyft_och_handbocker(env):
+    """Tidigare test_klagomal_skola.py (K7–K11): två namn, skola-klagomål till rektor, fel område, lyft, statistik, handböcker."""
     client, db = env
     logga_in(client, "ADMIN")
-    aid, _ = _klagomal_med_mejl(client, db)
-    r = client.post(f"/api/klagomal/{aid}/falt", data={"inkom_at": (date.today() + timedelta(days=1)).isoformat()},
-                    headers=_h(client))
-    assert r.status_code == 400 and r.headers.get("X-Fel-Falt") == "inkom_at", r.text
-    r = client.post(f"/api/klagomal/{aid}/falt", data={"inkom_at": "igår"}, headers=_h(client))
-    assert r.status_code == 400 and r.headers.get("X-Fel-Falt") == "inkom_at", r.text
+
+    # K7, K8: två namn och vägledning på /skapa + handboken för admin.
+    s = BeautifulSoup(client.get("/skapa").text, "html.parser")
+    val = [o.get_text(strip=True) for o in s.select("#nytt-arende-typ option")]
+    assert "Klagomål till huvudman" in val and "Klagomål till skolan" in val and "Klagomål" not in val, val
+    rad = s.select_one("#nytt-arende-klagomal")
+    assert rad and "maten" in rad.get_text() and "rektorn" in rad.get_text()
+    assert [o["value"] for o in s.select("#nytt-arende-omrade option") if o.get("value")][:2] == ["UNDERVISNING", "BEMOTANDE"]
+    t_admin = BeautifulSoup(client.get("/hjalp/handbok/admin").text, "html.parser").get_text(" ")
+    assert "Klagomål till skolan" in t_admin and "Klagomål till huvudman" in t_admin
+
+    # Fel område ger 400.
+    r_fel = client.post("/api/arenden", data={"rubrik": "Klagomål på skolan", "typ": "KLAGOMAL_SKOLA", "omrade": "PARKERING"},
+                        headers=_h(client))
+    assert r_fel.status_code == 400 and r_fel.headers.get("X-Fel-Falt") == "omrade"
+
+    # K7, K9: klagomål till skolan går till rektorn (inte styrelsen).
+    aid1 = _skapa_skola(client)
+    c = sqlite3.connect(db)
+    c.row_factory = sqlite3.Row
+    a = c.execute("SELECT * FROM arende WHERE id = ?", (aid1,)).fetchone()
+    rektor = c.execute("SELECT id FROM anvandare WHERE roll = 'BESLUTSFATTARE' AND aktiv = 1 ORDER BY id").fetchone()[0]
+    uppg = [dict(r) for r in c.execute("SELECT text, ansvarig, mall FROM arende_uppgift WHERE arende_id = ? ORDER BY id", (aid1,))]
+    finns = c.execute("SELECT 1 FROM klagomal WHERE arende_id = ?", (aid1,)).fetchone()
+    nr1 = a["arende_nr"]
+    c.close()
+    assert a["typ"] == "KLAGOMAL_SKOLA" and a["omrade"] == "MALTIDER" and a["tilldelad_id"] == rektor
+    assert [u["mall"] for u in uppg] == ["SKOLA_BEKRAFTA", "SKOLA_SVARA"] and all(u["ansvarig"] == rektor for u in uppg)
+    assert finns is None
+    sida1 = BeautifulSoup(client.get(f"/arenden/{aid1}").text, "html.parser")
+    assert "Klagomål till skolan" in sida1.get_text(" ") and sida1.find(id="klagomal") is None
+
+    # K11: ändra område + fel område 400.
+    aid3 = _skapa_skola(client, omrade="")
+    r_omr = client.post(f"/api/arenden/{aid3}/uppgifter", data={"rubrik": "Klagomål på maten i matsalen",
+                                                                "typ": "KLAGOMAL_SKOLA", "omrade": "MALTIDER"}, headers=_h(client))
+    assert r_omr.status_code == 200 and "omrade" in r_omr.json()["andrade_falt"]
+    r_omr_fel = client.post(f"/api/arenden/{aid3}/uppgifter", data={"rubrik": "Klagomål på maten i matsalen",
+                                                                    "typ": "KLAGOMAL_SKOLA", "omrade": "FEL"}, headers=_h(client))
+    assert r_omr_fel.status_code == 400 and r_omr_fel.headers.get("X-Fel-Falt") == "omrade"
+
+    # K10: skapa ärende för lyft till huvudmannen.
+    aid2 = _skapa_skola(client, omrade="UNDERVISNING", rubrik="Klagomål på undervisningen i matematik")
+    _byt(client, "BESLUTSFATTARE")
+    assert "Bekräfta till den som klagade" in BeautifulSoup(client.get("/").text, "html.parser").find(id="att-gora").get_text(" ")
+    assert BeautifulSoup(client.get(f"/arenden/{aid2}").text, "html.parser").select_one("#a-omrade option[selected]")["value"] == "UNDERVISNING"
+    assert client.post(f"/api/arenden/{aid2}/uppgifter", data={"rubrik": "Klagomål på undervisningen i matematik",
+                                                               "typ": "KLAGOMAL", "omrade": "UNDERVISNING"}, headers=_h(client)).status_code == 200
+    assert _rad(db, "SELECT 1 FROM klagomal WHERE arende_id = ?", aid2)
+
+    # HUVUDMAN: ser INTE skola-klagomålet, ser lyfta aid2, ser antal i statistiken utan rubrik, och handboken.
+    _byt(client, "HUVUDMAN")
+    for sida_ in ("/klagomal", "/huvudman", "/huvudman/sok?q=maten"):
+        r = client.get(sida_)
+        assert r.status_code == 200 and nr1 not in r.text and "maten i matsalen" not in r.text, sida_
+    assert client.get(f"/klagomal/{aid1}").status_code == 404
+    assert client.get(f"/klagomal/{aid2}").status_code == 200
+    stat = BeautifulSoup(client.get("/huvudman/statistik").text, "html.parser")
+    rad_m = next(tr for tr in stat.select("#klagomal-omrade tbody tr") if tr.th.get_text(strip=True) == "Måltider")
+    assert int(rad_m.find_all("td")[1].get_text(strip=True)) >= 1
+    assert "maten i matsalen" not in stat.get_text(" ")
+    assert "Klagomål till skolan" in BeautifulSoup(client.get("/hjalp/handbok/huvudman").text, "html.parser").get_text(" ")
 
 
-@pytest.mark.parametrize("roll", ["HUVUDMAN", "REVISOR"])
-def test_styrelsen_och_revisorn_andrar_inte_datumet(env, roll):
-    """D4, T3: styrelsen och revisorn ändrar inte datumet, och ser inte fältet."""
-    client, db = env
-    logga_in(client, "ADMIN")
-    aid, _ = _klagomal_med_mejl(client, db)
-    fore = _rad(db, "SELECT inkom_at FROM klagomal WHERE arende_id = ?", aid)[0]
-    client.cookies.clear()
-    logga_in(client, roll)
-    r = client.post(f"/api/klagomal/{aid}/falt", data={"inkom_at": date.today().isoformat()}, headers=_h(client))
-    assert r.status_code == 403, r.text
-    assert _rad(db, "SELECT inkom_at FROM klagomal WHERE arende_id = ?", aid)[0] == fore
-    if roll == "HUVUDMAN":
-        s = BeautifulSoup(client.get(f"/klagomal/{aid}").text, "html.parser")
-        assert s.select_one("#k-inkom") is None
-
-
-def test_handboken_for_styrelsen_sager_hur(env):
-    """D5: avsnittet i styrelsens handbok, som styrelsen läser i appen."""
-    client, _ = env
-    logga_in(client, "HUVUDMAN")
-    r = client.get("/hjalp/handbok/huvudman")
-    assert r.status_code == 200, r.status_code
-    t = BeautifulSoup(r.text, "html.parser").get_text(" ")
-    assert "Kom ett klagomål direkt till dig?" in t
-    assert "vidarebefordra" in t.lower() and "samma dag" in t
+def test_klagomal_publik_rubrik():
+    """Klagomålet till skolan har samma skydd som klagomålet till huvudmannen (OSL 23:2)."""
+    from diarium.bladdra import publik_rubrik
+    assert publik_rubrik("KLAGOMAL_SKOLA", "Klagomål från en förälder") == "Klagomål till skolan"
+    assert publik_rubrik("KLAGOMAL", "Klagomål från en förälder") == "Klagomål till huvudman"

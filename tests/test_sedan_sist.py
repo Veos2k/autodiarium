@@ -33,6 +33,12 @@ def test_andras_handelser_visar_bara_andra_personers_atgarder(conn):
     conn.commit()
     h = andras_handelser(conn, rita, FORR)
     assert [(x["skal"], x["lank"]) for x in h] == [(f"Rolf ändrade handling {_dnr(conn)}: Faktura – läromedel", "/handlingar/1")]
+    # Återöppnat ärende får texten "öppnade igen" och överklagande slår upp via _overklagande (handelser.py).
+    conn.execute("INSERT INTO arende (id, arende_nr, rubrik, status, oppnad_at) VALUES (99, '2027-0099', 'Skolskjuts', 'OPPEN', '2027-02-01T10:00:00+01:00')")
+    logg(conn, "ANVANDARE", "UPDATE", "arende", 99, efter=json.dumps({"status": "OPPEN"}), aktor_id=str(rolf["id"]))
+    logg(conn, "ANVANDARE", "UPDATE", "overklagande", 999, efter=json.dumps({"status": "OVERKLAGAD"}), aktor_id=str(rolf["id"]))
+    conn.commit()
+    assert any("öppnade igen" in x["skal"] for x in andras_handelser(conn, rita, FORR))
     # Bara det som hänt efter förra inloggningen.
     assert andras_handelser(conn, rita, "2999-01-01T00:00:00+00:00") == []
 

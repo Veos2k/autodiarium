@@ -192,3 +192,52 @@ def test_personalens_namn_maskas_inte():
     (args,), = [sparade]
     texter = sorted(t["text"] for t in redact.visa(_pdf(), args["rutor"])["traffar"])
     assert texter == ["Liv"]
+
+
+def test_bara_exakta_citat_och_skalet_nar_inget_maskas():
+    """Tidigare test_maskning_citat.py: bara exakta citat föreslås, och skälet returneras när inget maskas."""
+    dok = "Hej! Jag begär utredningen om min dotter Elsa i 4B.\nVänliga hälsningar\nKarin Svensson"
+
+    def kor(svar, sokande=""):
+        foreslagna, skal, prompt = [], [], []
+
+        async def call_tool(namn, args):
+            if namn == "handling_hamta":
+                return {"filer": [{"id": 31, "roll": "PDF", "mime": "application/pdf", "extraherad_text": dok}]}
+            foreslagna.append(args["rutor"][0]["text"])
+            return {"ok": True}
+
+        async def llm(p, s, schema):
+            prompt.append(p)
+            assert "skal" in schema["required"]
+            return svar
+        antal = asyncio.run(agent.foresla_maskning(call_tool, llm, "elevärenden", 17, "OSL 23:2 st.2", sokande, skal))
+        return antal, foreslagna, skal, prompt[0]
+
+    antal, foreslagna, _, prompt = kor({"rutor": [{"text": "Elsa"}, {"text": "Karin  Svensson"}, {"text": "elsa"},
+                                                  {"text": "Inga texter behöver maskeras eftersom ..."}], "skal": "x"})
+    assert foreslagna == ["Elsa", "Karin  Svensson"] and antal == 2
+    assert "okänd" in prompt and "INTE den som begär" in prompt
+
+    antal2, foreslagna2, skal2, prompt2 = kor({"rutor": [], "skal": "Inga personuppgifter."}, sokande="Karin Svensson")
+    assert antal2 == 0 and not foreslagna2 and skal2 == ["Inga personuppgifter."]
+    assert "Den som begär handlingen nu: Karin Svensson" in prompt2
+
+
+def test_maskning_tar_inte_med_raden_under():
+    """Tidigare test_redact_grannrad.py (2026-10-10): en maskningsruta får inte radera text på raden under."""
+    import pymupdf
+    doc = pymupdf.open()
+    p = doc.new_page()
+    p.insert_text((50, 60), "Från: Karin Svensson", fontsize=11)
+    p.insert_text((50, 72), "Till: arkiv@skolan.example", fontsize=11)
+    rc = p.search_for("Karin Svensson")[0]
+    rad2 = pymupdf.Rect(40, 64, 300, 76)
+
+    def morkt(pdf):
+        pix = pymupdf.open(stream=pdf)[0].get_pixmap(dpi=100, clip=rad2, colorspace=pymupdf.csGRAY)
+        return sum(1 for b in pix.samples if b < 128)
+    fore = morkt(doc.tobytes())
+    ut = redact.apply_redactions(doc.tobytes(), [{"sida": 0, "x0": rc.x0, "y0": rc.y0 - 1, "x1": rc.x1, "y1": rc.y1 + 1,
+                                                  "lagrum": ""}])
+    assert morkt(ut) >= fore * 0.9, "raden under ska stå kvar"

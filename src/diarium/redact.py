@@ -7,15 +7,21 @@ import unicodedata
 import pymupdf
 
 
+RASTER_DPI_PRODUKTION = 200
+RASTER_DPI = RASTER_DPI_PRODUKTION
+
+
 def _text_inuti(page, rc):
     """Texten vars tecken har sin mittpunkt i rutan, med ett mellanslag mellan orden."""
+    rx0, ry0, rx1, ry1 = rc.x0, rc.y0, rc.x1, rc.y1
     tecken = []
     for block in page.get_text("rawdict")["blocks"]:
         for line in block.get("lines", []):
             for span in line["spans"]:
                 for ch in span["chars"]:
                     x0, y0, x1, y1 = ch["bbox"]
-                    if rc.contains(pymupdf.Point((x0 + x1) / 2, (y0 + y1) / 2)):
+                    mx, my = (x0 + x1) * 0.5, (y0 + y1) * 0.5
+                    if rx0 <= mx <= rx1 and ry0 <= my <= ry1:
                         tecken.append(ch["c"])
                     elif tecken and tecken[-1] != " ":
                         tecken.append(" ")
@@ -170,18 +176,13 @@ def apply_redactions(pdf_bytes, rutor):
                     doc[s].insert_textbox(rc, ruta["lagrum"], fontsize=min(9, max(4, rc.height * 0.6)),
                                           color=(1, 1, 1), align=1)
 
-        # Rastrera varje sida till 200 dpi
+        # Rastrera varje sida (200 dpi i drift; pixmap direkt utan omväg via PNG-kodning/-avkodning)
         out = pymupdf.open()
+        mat = pymupdf.Matrix(RASTER_DPI / 72, RASTER_DPI / 72)
         for page in doc:
-            # Rendera sida som bild 200 dpi
-            mat = pymupdf.Matrix(200 / 72, 200 / 72)
             pix = page.get_pixmap(matrix=mat)
-            img_bytes = pix.tobytes("png")
-
-            # Skapa ny sida med samma storlek
             out_page = out.new_page(width=page.rect.width, height=page.rect.height)
-            # Sätt bilden
-            out_page.insert_image(page.rect, stream=img_bytes)
+            out_page.insert_image(page.rect, pixmap=pix)
 
         # Rensa metadata
         out.set_metadata({})

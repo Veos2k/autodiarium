@@ -40,11 +40,15 @@ def test_varje_roll_far_sina_steg_och_malen_finns(env):
         assert d["roll"] == roll and d["steg"][0]["rubrik"] == "Välkommen till Autodiarium"
         assert tur.ROLL_NAMN[roll] in d["steg"][0]["text"]
         sida_nu = {"EHT": "/eht", "HUVUDMAN": "/huvudman"}.get(roll, "/")
+        sidor_cache = {}
         for st in d["steg"]:
             sida_nu = st["sida"] or sida_nu
             assert st["rubrik"] and st["text"] and len(st["text"]) < 420, (roll, st["rubrik"])
             if st["mal"]:
-                s = BeautifulSoup(client.get(sida_nu).text, "html.parser")
+                s = sidor_cache.get(sida_nu)
+                if s is None:
+                    s = BeautifulSoup(client.get(sida_nu).text, "html.parser")
+                    sidor_cache[sida_nu] = s
                 assert s.select_one(st["mal"]), (roll, sida_nu, st["mal"])
 
 

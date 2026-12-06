@@ -2,6 +2,7 @@
 import json
 import sqlite3
 
+import pytest
 from bs4 import BeautifulSoup
 
 from test_ui_flows import env, logga_in  # noqa: F401
@@ -184,3 +185,97 @@ def test_maskerad_pdf_ar_liten_och_utan_text():
     ut = apply_redactions(d.tobytes(), [{"sida": 0, "x0": 70, "y0": 60, "x1": 140, "y1": 76, "lagrum": "OSL 23:2"}])
     assert len(ut) < 500_000, "rastrerad sida ska komprimeras"
     assert "Noah" not in pymupdf.open(stream=ut)[0].get_text()
+
+
+@pytest.mark.parametrize("roller", [("REVISOR", "EHT", "BESLUTSFATTARE"), ("ADMIN", "SYSADMIN")])
+def test_ingen_synlig_knapp_ger_403(env, roller):
+    """Varje synlig hx-post/hx-delete/form-post-knapp för en roll får inte ge 403 (behörighet prövas före indata)."""
+    from lxml import html as lxml_html
+    from test_ui_flows import rader
+    hoppa = ("/api/logga-ut", "/api/logout", "/logga-ut", "/api/visa-som")
+    client, db = env
+
+    def _f(sql):
+        try:
+            return rader(db, sql)
+        except Exception:
+            return None
+
+    pid = _f("SELECT MIN(id) FROM person WHERE typ = 'ELEV'")
+    sidor = ["/", "/sok", "/bladdra", "/skapa", "/installningar", "/kalendarium", "/statistik", "/mitt-konto", "/eht",
+             "/eht/personer", "/sakerhetskopia", "/styrdokument", "/logg", "/delegation",
+             f"/handlingar/{_f('SELECT MIN(id) FROM handling')}", f"/begaran/{_f('SELECT MIN(id) FROM begaran')}",
+             f"/arenden/{_f('SELECT MIN(id) FROM arende')}", f"/eht/personer/{pid}"]
+    fel = []
+    for roll in roller:
+        logga_in(client, roll)
+        for url in sidor:
+            r = client.get(url, headers={"Accept": "text/html"}, follow_redirects=False)
+            if r.status_code != 200:
+                continue
+            doc = lxml_html.fromstring(r.text)
+            knappar = set()
+            for attr, metod in (("hx-post", "POST"), ("hx-delete", "DELETE"), ("hx-put", "PUT")):
+                for el in doc.xpath(f"//*[@{attr}]"):
+                    vag = el.attrib[attr]
+                    knappar.add((metod, vag, el.tag + ("#" + el.attrib["id"] if el.attrib.get("id") else "")))
+            for f in doc.xpath("//form[@action and (translate(@method,'POST','post')='post')]"):
+                knappar.add(("POST", f.attrib["action"], "form" + ("#" + f.attrib["id"] if f.attrib.get("id") else "")))
+            for metod, vag, el in sorted(k for k in knappar if k[1].startswith("/") and "{" not in k[1] and not k[1].startswith(hoppa)):
+                csrf = client.cookies.get("csrf") or ""
+                svar = client.request(metod, vag, data={}, headers={"HX-Request": "true", "X-CSRF": csrf, "X-CSRF-Token": csrf})
+                if svar.status_code == 403:
+                    fel.append(f"{roll} {url} {el} {metod} {vag}: {svar.text[:120]}")
+    assert not fel, "\n".join(fel)
+
+
+def test_gdpr_och_tf_inga_handlingar_registrerar_svaret_som_skickat(env, monkeypatch):
+    """Inga handlingar med SMTP aktivt: både GDPR (ADMIN sparar + skickar) och TF (beslut + skicka) sätter EXPEDIERAD + svar_epost_at."""
+    from diarium import epost
+    client, db = env
+    skickade = []
+    monkeypatch.setattr(epost, "installd", lambda: True)
+    monkeypatch.setattr(epost, "skicka", lambda till, amne, text, **k: skickade.append((till, amne, text)))
+
+    c = sqlite3.connect(db)
+    bid_gdpr = c.execute("SELECT b.id FROM begaran b JOIN arende a ON a.id = b.arende_id WHERE a.typ = 'BEGARAN_GDPR' "
+                         "AND b.status = 'NY' AND NOT EXISTS (SELECT 1 FROM begaran_handling bh WHERE bh.begaran_id = b.id) ORDER BY b.id").fetchone()[0]
+    bid_tf = c.execute("SELECT b.id FROM begaran b JOIN arende a ON a.id = b.arende_id WHERE a.typ = 'BEGARAN_TF' "
+                       "AND b.status = 'NY' ORDER BY b.id DESC").fetchone()[0]
+    c.execute("DELETE FROM begaran_handling WHERE begaran_id = ?", (bid_tf,))
+    c.commit()
+
+    # 1. GDPR: ADMIN sparar svaret och skickar det direkt i samma formulär (regel M1).
+    logga_in(client, "ADMIN")
+    h = lambda: {"HX-Request": "true", "X-CSRF": client.cookies.get("csrf")}
+    assert client.post(f"/api/begaran/{bid_gdpr}/inga-handlingar",
+                       data={"sokta": "Diariet och elevregistret", "svar": "Vi har inga personuppgifter om dig."},
+                       headers=h(), follow_redirects=False).status_code == 200
+    nu_g = BeautifulSoup(client.get(f"/begaran/{bid_gdpr}").text, "html.parser").select_one("section#nu")
+    assert nu_g.select_one("details#inga-handlingar button[data-skicka-svar]")
+    assert nu_g.select_one("textarea#inga-svar").get_text().strip() == "Vi har inga personuppgifter om dig."
+    assert client.post(f"/api/begaran/{bid_gdpr}/inga-handlingar", data={"svar": "Vi har inga personuppgifter om dig.", "skicka": "1"},
+                       headers=h(), follow_redirects=False).status_code == 200
+    assert skickade
+    st_g, at_g = c.execute("SELECT status, svar_epost_at FROM begaran WHERE id = ?", (bid_gdpr,)).fetchone()
+    assert st_g == "EXPEDIERAD" and at_g
+    nu_g2 = BeautifulSoup(client.get(f"/begaran/{bid_gdpr}").text, "html.parser").select_one("section#nu").get_text()
+    assert "Inga personuppgifter fanns" in nu_g2 and "Svaret skickades till personen" in nu_g2
+
+    # 2. TF: ADMIN sparar svaret, BESLUTSFATTARE fattar beslut om avslag och skickar svaret.
+    skickade.clear()
+    assert client.post(f"/api/begaran/{bid_tf}/inga-handlingar",
+                       data={"sokta": "Diariet och elevregistret", "svar": "Vi hittar inte handlingen."},
+                       headers=h(), follow_redirects=False).status_code == 200
+    logga_in(client, "BESLUTSFATTARE")
+    assert client.post(f"/api/begaran/{bid_tf}/inga-handlingar",
+                       data={"beslut": "1", "step_up": "beslutsfattare-token", "sokta": "Diariet och elevregistret"},
+                       headers=h(), follow_redirects=False).status_code == 200
+    assert c.execute("SELECT status FROM begaran WHERE id = ?", (bid_tf,)).fetchone()[0] == "BESLUTAD"
+    text_tf = BeautifulSoup(client.get(f"/begaran/{bid_tf}").text, "html.parser").select_one("section#nu").find(
+        "form", attrs={"hx-post": f"/api/begaran/{bid_tf}/skicka"}).find("textarea", attrs={"name": "text"}).get_text().strip()
+    assert "överklag" in text_tf
+    assert client.post(f"/api/begaran/{bid_tf}/skicka", data={"text": text_tf}, headers=h(), follow_redirects=False).status_code == 200
+    st_t, at_t = c.execute("SELECT status, svar_epost_at FROM begaran WHERE id = ?", (bid_tf,)).fetchone()
+    c.close()
+    assert skickade and st_t == "EXPEDIERAD" and at_t and "Svaret skickades" in BeautifulSoup(client.get(f"/begaran/{bid_tf}").text, "html.parser").select_one("section#nu").get_text()

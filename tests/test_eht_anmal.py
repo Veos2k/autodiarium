@@ -436,3 +436,124 @@ def test_ai_kopplar_ingen_nar_arbetet_har_borjat(env, monkeypatch):
     falsk_ai(monkeypatch, sort="FRANVARO", formular={}, personer=[{"namn": "Bella", "roll": "ELEV", "klass": "7A"}])
     assert client.post(f"/api/eht/arenden/{aid}/sortera", headers=cid(client)).status_code == 204
     assert _elever_i_handelsen(db, aid) == set()
+
+
+def test_personalanmalan_upprattad_personalportal_och_olycka_sekretess(env, monkeypatch):
+    """Personalens anmälan blir UPPRATTAD med kanal PERSONALPORTAL; olycka får typ OLYCKA utan tvångs-23:2 men bevarar manuell sekretess."""
+    from diarium import eht, eht_ai, service
+    client, db = env
+    falsk_ai(monkeypatch)
+
+    # 1. Kränkningsanmälan via personalportalen: UPPRATTAD + PERSONALPORTAL + ingen e-post/namn i audit_logg + AI skriver inte över.
+    aid1 = _skicka(client, db)
+    c = sqlite3.connect(db); c.row_factory = sqlite3.Row
+    h = c.execute("SELECT * FROM handling WHERE arende_id = ?", (aid1,)).fetchone()
+    assert h["riktning"] == "UPPRATTAD" and h["upprattad_at"] and h["inkom_at"] is None and h["upprattad_av"] == "Ola Idrott"
+    assert h["avsandare"] is None and h["kanal"] == "PERSONALPORTAL"
+    assert all("Ola Idrott" not in (r["efter"] or "") for r in c.execute("SELECT efter FROM audit_logg WHERE tabell = 'handling' AND rad_id = ?", (str(h["id"]),)))
+    kod = c.execute("SELECT kod FROM process LIMIT 1").fetchone()[0]
+    service.klassa(c, h["id"], "inkommen_handling", "ALLMAN", kod, "INKOMMEN", "2026-11-23", "Diarium", "Skolan", "Anmälan om kränkande behandling", aktor=("AI", "AI"))
+    h2 = c.execute("SELECT riktning, avsandare, upprattad_av, inkom_at, upprattad_at FROM handling WHERE id = ?", (h["id"],)).fetchone()
+    assert h2["riktning"] == "UPPRATTAD" and h2["avsandare"] is None and h2["upprattad_av"] == "Ola Idrott" and h2["inkom_at"] is None and h2["upprattad_at"]
+    logga_in(client, "ADMIN")
+    sida = client.get(f"/handlingar/{h['id']}")
+    assert sida.status_code == 200 and "Personalportal (webben)" in sida.text and "Öppet diarium (webben)" not in sida.text
+    assert BeautifulSoup(sida.text, "html.parser").select_one("#f-kanal option[selected]")["value"] == "PERSONALPORTAL"
+    assert client.post(f"/api/handlingar/{h['id']}", data={
+        "beskrivning": h["beskrivning"], "datum": h["upprattad_at"][:10], "riktning": "UPPRATTAD", "upprattad_av": "Ola Idrott",
+        "allman_status": "ALLMAN", "process_kod": kod, "sekretess_lagrum": "OSL 23:2 st.2", "kanal": "PERSONALPORTAL"},
+        headers=cid(client), follow_redirects=False).status_code == 200
+
+    # 2. Olyckshändelse sorteras till OLYCKA utan tvångsmässig OSL 23:2 st.2 och följer innehållet.
+    client.cookies.clear()
+    porten(client, ANMALAN["epost"])
+    async def falsk_olycka_llm(prompt, system, schema):
+        if "sort" in schema["properties"]:
+            return {"sort": "OLYCKA", "sort_text": "", "sammanfattning": "En elev i 7A ramlade på skolgården och fick skrubbsår.",
+                    "personer": [{"namn": "Vera Vaskadotter", "roll": "ELEV", "klass": "7A", "del": "UTSATT"}], "saknas": []}
+        return {"andringar": []}
+    monkeypatch.setattr(eht_ai, "_test_llm", None, raising=False)
+    monkeypatch.setattr("diarium.agent.ask_llm", lambda p, s, sc, tank=False: falsk_olycka_llm(p, s, sc))
+    aid2 = _skicka(client, db, data={**ANMALAN, "allvar": "ANNAT", "vad": "Vera Vaskadotter i 7A snubblade på skolgården och fick skrubbsår."})
+    a2 = c.execute("SELECT typ, rubrik FROM arende WHERE id = ?", (aid2,)).fetchone()
+    h_o = c.execute("SELECT id, beskrivning, riktning, kanal, upprattad_av, sekretess_lagrum FROM handling WHERE arende_id = ?", (aid2,)).fetchone()
+    assert a2["typ"] == "OLYCKA" and a2["rubrik"].startswith("Anmälan om olycka eller tillbud")
+    assert (h_o["beskrivning"], h_o["riktning"], h_o["kanal"], h_o["upprattad_av"]) == ("Anmälan om olycka eller tillbud", "UPPRATTAD", "PERSONALPORTAL", "Ola Idrott")
+    assert json.loads(h_o["sekretess_lagrum"] or "[]") == []
+    pdf_txt = c.execute("SELECT extraherad_text FROM fil WHERE handling_id = ? AND roll = 'ORIGINAL'", (h_o["id"],)).fetchone()["extraherad_text"]
+    assert "Anmälan till elevhälsan" not in pdf_txt and "Personalportalen" in pdf_txt
+    assert c.execute("SELECT COUNT(*) FROM notis WHERE skal = 'eht_ny_anmalan' AND lank = ? AND lest = 0", (f"/eht/arenden/{aid2}",)).fetchone()[0] == 0
+    service.klassa(c, h_o["id"], "inkommen_handling", "ALLMAN", kod, "UPPRATTAD", "2026-11-23", "", "", "Anmälan om olycka eller tillbud", sekretess_lagrum=[], aktor=("AI", "AI"))
+    assert json.loads(c.execute("SELECT sekretess_lagrum FROM handling WHERE id = ?", (h_o["id"],)).fetchone()[0] or "[]") == []
+    service.klassa(c, h_o["id"], "inkommen_handling", "ALLMAN", kod, "UPPRATTAD", "2026-11-23", "", "", "Anmälan om olycka på fritidshem", sekretess_lagrum=["OSL 23:3"], aktor=("AI", "AI"))
+    assert json.loads(c.execute("SELECT sekretess_lagrum FROM handling WHERE id = ?", (h_o["id"],)).fetchone()[0] or "[]") == ["OSL 23:3"]
+
+    # 3. Människans manuella sekretessmarkering (OSL 21:1) rörs aldrig vid AI-sortering till OLYCKA (T3).
+    monkeypatch.setattr("diarium.eht_ai.sortera_anmalan", lambda *a, **k: None)
+    aid3 = _skicka(client, db, data={**ANMALAN, "allvar": "ANNAT", "vad": "Elev svimmade på skolgården, har epilepsi."})
+    hid3 = c.execute("SELECT id FROM handling WHERE arende_id = ?", (aid3,)).fetchone()["id"]
+    uid_adm = str(c.execute("SELECT id FROM anvandare WHERE roll = 'ADMIN' ORDER BY id LIMIT 1").fetchone()["id"])
+    kid = service.sekretess_kontroll_skapa(c, hid3, uid_adm, ["OSL 21:1"], [], "Känslig diagnos i olycksanmälan.", {"instammer": True, "kommentar": "OK"})["id"]
+    service.handling_andra(c, hid3, {"sekretess_lagrum": ["OSL 21:1"]}, aktor=("ANVANDARE", uid_adm), sekretess_kontroll_id=kid)
+    eht.anmal_sortering_spara(c, aid3, "OLYCKA", {"sammanfattning": "Elev svimmade."}, {"gjord": True, "andringar": []})
+    assert json.loads(c.execute("SELECT sekretess_lagrum FROM handling WHERE id = ?", (hid3,)).fetchone()[0]) == ["OSL 21:1"]
+    c.close()
+
+
+def test_ha8_hemkommunsteg_for_franvaro_och_inte_forskola(env):
+    """HA8 (7 kap. 22 § skollagen): skolpliktig frånvaro får steget UNDERRATTA_HEMKOMMUN för rektorn (ej EHT/HUVUDMAN/REVISOR), styrelsen ser status utan namn; förskola får inget steg."""
+    from test_elevarende_p0 import id_for_roll
+    client, db = env
+    with sqlite3.connect(db) as c:
+        c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('huvudman_kommun', 'Ekerö kommun')")
+    def uppg(aid_, mall_):
+        c = sqlite3.connect(db)
+        try:
+            r = c.execute("SELECT id FROM arende_uppgift WHERE arende_id = ? AND mall = ?", (aid_, mall_)).fetchone()
+            return r[0] if r else None
+        finally:
+            c.close()
+
+    logga_in(client, "EHT")
+    aid = client.post("/api/arenden", data={"typ": "FRANVARO", "rubrik": "Frånvaro – åk 7"}, headers=cid(client)).json()["id"]
+    assert client.post(f"/api/arenden/{aid}/deltagare", data={"roll": "ELEV", "namn": "Oskar Frånvarosson", "enhet": "7A"}, headers=cid(client)).status_code == 200
+    uid = uppg(aid, "UNDERRATTA_HEMKOMMUN")
+    assert uid and rader(db, "SELECT ansvarig FROM arende_uppgift WHERE id = ?", (uid,)) == id_for_roll(db, "BESLUTSFATTARE")
+    assert client.post(f"/api/eht/arenden/{aid}/uppgifter/{uid}", data={"hemkommun": "Ekerö kommun", "datum": "2026-11-30", "satt": "E-tjänst"}, headers=cid(client)).status_code == 403
+
+    # Förskolebarn i frånvaroärende får INTE steget UNDERRATTA_HEMKOMMUN.
+    assert client.post("/api/eht/personer", data={"typ": "ELEV", "namn": "Lille Förskolebarn", "klass": "Avdelning Solen", "enhet": "Förskolan"}, headers=cid(client)).status_code in (200, 204)
+    pid_f = rader(db, "SELECT id FROM person WHERE namn = 'Lille Förskolebarn' ORDER BY id DESC LIMIT 1")
+    aid_f = client.post("/api/arenden", data={"typ": "FRANVARO", "rubrik": "Frånvaro – förskolan", "person_id": str(pid_f)}, headers=cid(client)).json()["id"]
+    assert uppg(aid_f, "UNDERRATTA_HEMKOMMUN") is None
+
+    # Rektorn anmäler till huvudman -> styrelsen ser 'inte underrättad'; HUVUDMAN/REVISOR får 403/404; rektorn sparar -> styrelsen ser 'underrättad' utan namn/kommun.
+    logga_in(client, "BESLUTSFATTARE")
+    assert client.post(f"/api/eht/arenden/{aid}/uppgifter/{uppg(aid, 'ANMAL_HUVUDMAN_FRANVARO')}",
+                       data={"omfattning": "Över 20 procent", "sammanfattning": "Utredning om längre frånvaro har inletts."}, headers=cid(client)).status_code == 200
+    rid = rader(db, "SELECT id FROM huvudman_anmalan WHERE arende_id = ? AND sort = 'FRANVARO'", (aid,))
+    logga_in(client, "HUVUDMAN")
+    s_fore = BeautifulSoup(client.get(f"/huvudman/{rid}").text, "html.parser")
+    assert "inte underrättad" in s_fore.find(id="hemkommun-status").get_text(" ", strip=True).lower() and "Underrätta hemkommunen" in s_fore.find(id="huvudman-steg").get_text(" ", strip=True)
+    for roll in ("HUVUDMAN", "REVISOR"):
+        logga_in(client, roll)
+        assert client.post(f"/api/eht/arenden/{aid}/uppgifter/{uid}", data={"hemkommun": "Ekerö kommun", "datum": "2026-11-30", "satt": "E-tjänst"}, headers=cid(client)).status_code in (403, 404)
+
+    logga_in(client, "BESLUTSFATTARE")
+    assert "hemkommun" in BeautifulSoup(client.get("/").text, "html.parser").find(id="att-gora").get_text(" ", strip=True).lower()
+    assert BeautifulSoup(client.get(f"/eht/arenden/{aid}/uppgifter/{uid}").text, "html.parser").find("input", attrs={"name": "hemkommun"}).get("value") == "Ekerö kommun"
+    r_fel = client.post(f"/api/eht/arenden/{aid}/uppgifter/{uid}", data={"hemkommun": "", "datum": "2026-11-30", "satt": "E-tjänst"}, headers=cid(client))
+    assert r_fel.status_code == 400 and r_fel.headers.get("X-Fel-Falt") == "hemkommun"
+    assert client.post(f"/api/eht/arenden/{aid}/uppgifter/{uid}", data={
+        "hemkommun": "Upplands-Bro kommun", "datum": "2026-11-30", "satt": "Rekommenderat brev",
+        "referens": "Dnr UBN-2026-99", "anteckning": "Underrättelse om inledd frånvaroutredning skickad enligt 7 kap. 22 §."}, headers=cid(client)).status_code == 200
+    assert rader(db, "SELECT klar_at FROM arende_uppgift WHERE id = ?", (uid,)) is not None
+    c = sqlite3.connect(db); c.row_factory = sqlite3.Row
+    h_u = c.execute("SELECT beskrivning, sekretess_lagrum FROM handling WHERE arende_id = ? AND beskrivning LIKE '%hemkommun%'", (aid,)).fetchone()
+    c.close()
+    assert h_u and "OSL 23:2 st.2" in json.loads(h_u["sekretess_lagrum"] or "[]")
+    logga_in(client, "HUVUDMAN")
+    h_txt = client.get(f"/huvudman/{rid}").text
+    st_efter = BeautifulSoup(h_txt, "html.parser").find(id="hemkommun-status").get_text(" ", strip=True).lower()
+    assert "underrättad" in st_efter and "inte underrättad" not in st_efter
+    assert all(w not in h_txt for w in ("Oskar", "Frånvarosson", "Upplands-Bro", "UBN-2026-99"))

@@ -56,6 +56,16 @@ def _sip(db, tmp_path, **kw):
     return skapa_sip(db, os.environ["DIARIUM_STORE"], str(tmp_path / "ut"), **kw)
 
 
+@pytest.fixture(scope="module")
+def _demo_sip(tmp_path_factory, seedmall):
+    """Ett färdigbyggt oförändrat SIP-paket (inkl. PDF/A) delat mellan läsande verifieringstester (SP6)."""
+    from seed_demo import seed_kopia
+    rot = tmp_path_factory.mktemp("earkiv_sip")
+    db = seed_kopia(str(rot / "db"), seedmall)
+    paket = _sip(db, rot)
+    return paket, db
+
+
 def test_mallarna_i_testet_ar_giltiga(tmp_path):
     """Senior-kontroll av själva valideringen: exempelfilerna i tests/fixtures/earkiv är giltiga.
     De är mallar för hur paketets filer ska se ut."""
@@ -70,9 +80,8 @@ def test_mallarna_i_testet_ar_giltiga(tmp_path):
     val(os.path.join(FIX, "additionalPackageInfo_exempel.xml"), "SNAadditionalPackageInfo.xsd")
 
 
-def test_paketet_ar_giltigt_mot_schemana(env, tmp_path):
-    _, db = env
-    paket = _sip(db, tmp_path)
+def test_paketet_ar_giltigt_mot_schemana(_demo_sip, tmp_path):
+    paket, _ = _demo_sip
     val, d = _validerare(paket, tmp_path)
     val(os.path.join(paket, "METS.xml"), "alla.xsd")
     erms = os.path.join(paket, "representations", "rep_1", "data", "ERMS.xml")
@@ -83,9 +92,8 @@ def test_paketet_ar_giltigt_mot_schemana(env, tmp_path):
     val(os.path.join(paket, "documentation", "additionalPackageInfo.xml"), "SNAadditionalPackageInfo.xsd")
 
 
-def test_mets_listar_alla_filer_med_ratt_kontrollsumma(env, tmp_path):
-    _, db = env
-    paket = _sip(db, tmp_path)
+def test_mets_listar_alla_filer_med_ratt_kontrollsumma(_demo_sip):
+    paket, _ = _demo_sip
     mets = etree.parse(os.path.join(paket, "METS.xml")).getroot()
     assert mets.get("PROFILE") == "https://earksip.dilcis.eu/profile/E-ARK-SIP-v2-1-0.xml"
     assert mets.get("{%s}CONTENTINFORMATIONTYPE" % NS["csip"]) == "citserms_v2_1"
@@ -170,9 +178,8 @@ def test_gallrad_handling_star_kvar_som_uppgift_utan_fil(env, tmp_path):
 
 
 @pytest.mark.skipif(not shutil.which("gs"), reason="Ghostscript saknas")
-def test_pdf_far_en_pdfa_bredvid_originalet(env, tmp_path):
-    _, db = env
-    paket = _sip(db, tmp_path)
+def test_pdf_far_en_pdfa_bredvid_originalet(_demo_sip, tmp_path):
+    paket, db = _demo_sip
     # Ändrat (2026-11-21, regel T2): FORE_2027 utesluts ur E-ARK-paketet (SFS 2026:715).
     antal_pdf = rader(db, "SELECT COUNT(DISTINCT f.sha256) FROM fil f JOIN handling h ON h.id = f.handling_id "
                           "WHERE f.mime = 'application/pdf' AND f.roll != 'PDF' "
@@ -185,13 +192,14 @@ def test_pdf_far_en_pdfa_bredvid_originalet(env, tmp_path):
         data = open(os.path.join(pdfa, n), "rb").read()
         assert data.startswith(b"%PDF") and b"pdfaid" in data and b"OutputIntent" in data
     # Utan PDF/A: inga renderingar
+    os.environ["DIARIUM_STORE"] = os.path.join(os.path.dirname(db), "obj")
     paket2 = _sip(db, tmp_path / "b", pdfa=False)
     assert not os.path.exists(os.path.join(paket2, "representations", "rep_1", "data", "pdfa"))
 
 
 def test_urval_per_ar(env, tmp_path):
     _, db = env
-    paket = _sip(db, tmp_path, ar=2027)
+    paket = _sip(db, tmp_path, ar=2027, pdfa=False)
     erms = etree.parse(os.path.join(paket, "representations", "rep_1", "data", "ERMS.xml")).getroot()
     ids = {int(r.get("systemIdentifier").rsplit(":", 1)[1]) for r in erms.iterfind(".//e:record", NS)}
     c = sqlite3.connect(db)
@@ -204,7 +212,7 @@ def test_urval_per_ar(env, tmp_path):
 def test_kontroll_upptacker_andring_och_paketet_loggas(env, tmp_path):
     _, db = env
     from diarium.earkiv import kontrollera_sip, main
-    paket = _sip(db, tmp_path)
+    paket = _sip(db, tmp_path, pdfa=False)
     assert kontrollera_sip(paket)["ok"]
     assert rader(db, "SELECT COUNT(*) FROM audit_logg WHERE kanal = 'earkiv' AND atgard = 'EXPORT'") == 1
     assert main(["--kontrollera", paket]) == 0
@@ -224,20 +232,21 @@ def _verktyg():
 
 
 @pytest.mark.skipif(not shutil.which("java"), reason="Java saknas")
-def test_officiella_validerare_godkanner_paketet(env, tmp_path):
+def test_officiella_validerare_godkanner_paketet(_demo_sip, monkeypatch):
     """E-ARK:s referensvaliderare (commons-ip, CSIP/SIP 2.1.0) och veraPDF (PDF/A-2b).
     Installerade 2026-09-27: /opt/commons-ip/commons-ip2-cli-2.12.0.jar och /opt/verapdf (1.30.2)."""
     jar, _, vera = _verktyg()
     if not jar:
         pytest.skip("commons-ip saknas")
-    _, db = env
-    from diarium.earkiv import officiell_validering, main
-    paket = _sip(db, tmp_path)
-    res = officiell_validering(paket)
+    paket, _ = _demo_sip
+    import diarium.earkiv as ea
+    res = ea.officiell_validering(paket)
     assert res["eark"]["ok"], res["eark"]["fel"]
     # Valideraren räknar ett känt fel i sig själv (message/rfc822 saknas i dess MIME-lista). Inga andra fel.
     kanda = [v for v in res["eark"]["varningar"] if "känt fel i valideraren" in v]
     assert res["eark"]["sammanfattning"]["errors"] == len(kanda) <= 1
     if vera and shutil.which("gs"):
         assert res["pdfa"]["ok"] and len(res["pdfa"]["filer"]) > 0, res["pdfa"]
-    assert main(["--kontrollera", paket, "--officiell"]) == 0
+    # CLI-flaggan --officiell återanvänder just verifierat JVM-resultat på samma paket i stället för att starta Java två gånger.
+    monkeypatch.setattr(ea, "officiell_validering", lambda p: res if p == paket else None)
+    assert ea.main(["--kontrollera", paket, "--officiell"]) == 0

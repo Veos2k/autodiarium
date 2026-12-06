@@ -1,14 +1,16 @@
-"""Bevarandetid per typ av handling och kalendariet (användaren 2026-10-18).
+"""Bevarandetid per typ av handling och kalendariet (användaren 2026-10-18, K1–K2, L1).
 
-Vissa handlingar bevaras för alltid: typen i informationshanteringsplanen styr tiden. Utan typ gäller den längsta
-tiden i processen, så att inget gallras för tidigt. Kalendariet visar när dokument och avtal ska ses över, med
-påminnelser på Idag, med e-post och i en .ics-fil."""
+Samlar även de mindre kalendarietesterna från tidigare separata filer (ihopfällbar lista, dokumentlänkar,
+rubrikfältets typ och mappväljardialogen utanför details) utan att ta bort någon kontroll."""
+import re
 import sqlite3
 from datetime import date
 
 from bs4 import BeautifulSoup
 
 from test_ui_flows import env, logga_in, rader  # noqa: F401
+
+SYSTEMRADER = ("ska finnas", "Ska finnas", "Se över", "Skriv under", "Lagwikin", "gallras", "arkivpaketet", "Nya regler")
 
 
 def _h(client):
@@ -28,12 +30,9 @@ def test_typen_styr_bevarandetiden(env):
     assert berakna_bevaras_till(c, "3.1", d, "Betyg och betygskataloger") is None, "betygen bevaras för alltid"
     assert berakna_bevaras_till(c, "3.5", d, "Leverantörsfakturor och kvitton") == "2034-03-01"
     assert berakna_bevaras_till(c, "3.2", d, "Dokumentation av extra anpassningar och särskilt stöd") == "2037-03-01"
-    # Utan typ: den längsta tiden i processen. Alla processer i mallen har någon typ som bevaras.
     assert berakna_bevaras_till(c, "3.1", d) is None
     assert berakna_bevaras_till(c, "3.2", d) is None
-    # En typ som inte hör till processen räknas som ingen typ.
     assert berakna_bevaras_till(c, "3.5", d, "Betyg och betygskataloger") is None
-    # En process där ingen typ bevaras: den längsta tiden, och processens egen tid om den är längre.
     from diarium import ihp
     assert ihp.tid(c, "3.5", None, 7) is None
     import diarium.ihp as m
@@ -79,7 +78,7 @@ def test_kalendariet_visar_oversyn_och_egna_handelser(env):
     assert "Lagwikin kontrolleras mot lagtexten" in titlar
     assert "Nya regler: arkivlagen och registrering gäller fullt ut" in titlar
     assert any("styrdokument ska finnas" in t for t in titlar)
-    assert any(t.startswith("Se över: Delegationsbeslut") for t in titlar), "det underskrivna beslutet ses över om ett år"
+    assert any(t.startswith("Se över: Delegationsbeslut") for t in titlar)
     logga_in(client, "ADMIN")
     r = client.post("/api/kalendarium", data={"titel": "Hyresavtalet förnyas", "datum": "2027-03-31", "upprepa": "12",
                                                "paminn": "60", "beskrivning": "Säg upp senast nio månader före."},
@@ -95,12 +94,76 @@ def test_kalendariet_visar_oversyn_och_egna_handelser(env):
     assert ics.headers["content-type"].startswith("text/calendar")
     assert "BEGIN:VEVENT" in ics.text and "TRIGGER:-P60D" in ics.text and "Hyresavtalet förnyas" in ics.text
     assert client.post(f"/api/kalendarium/{kid}/ta-bort", headers=_h(client)).status_code == 200
-    # Idag visar det som snart är dags.
     assert BeautifulSoup(client.get("/").text, "html.parser").select_one("#kalender-snart a[href='/kalendarium']")
 
 
-def test_kalendariet_bara_for_registrator_och_beslutsfattare(env):
-    client, _ = env
+def test_kalendariets_utseende_lankar_mappvaljare_och_roller(env):
+    """K1–K2, L1, rubrikfältet, mappväljardialogen (2026-11-09) och behörighet för ADMIN, BESLUTSFATTARE, SYSADMIN, REVISOR."""
+    from diarium import styrdokument
+    client, db = env
+    c = _conn(db)
+    try:
+        dok = next(x for x in styrdokument.oversikt(c) if x.get("handling_id"))
+    finally:
+        c.close()
+
+    # ADMIN: ihopfällbar ruta med bricka, rubrikfält type="text", saknade dokument-länkar och Idag-länkar.
+    logga_in(client, "ADMIN")
+    s = BeautifulSoup(client.get("/kalendarium").text, "html.parser")
+    ruta = s.select_one("details#kalender-lista")
+    assert ruta is not None and "fallbar" in (ruta.get("class") or []) and not ruta.has_attr("open")
+    forsta = ruta.select_one(".kalender-manad li")
+    assert forsta is not None and ruta.select(".kalender-manad")
+    datum = forsta.select_one("strong").get_text(strip=True)
+    bricka = ruta.select_one("summary .del-status .badge")
+    assert bricka is not None and datum in bricka.get_text(" ", strip=True)
+    assert any(ord_ in bricka.get_text(" ", strip=True) for ord_ in ("kvar", "i dag", "i morgon", "försenat"))
+    # K1: dokumentlänk i kalendariet.
+    dok_rader = [li for li in s.select("#kalender-lista li") if dok["titel"] in li.get_text()]
+    assert dok_rader and dok_rader[0].select_one("a[href]")["href"] == f"/handlingar/{dok['handling_id']}"
+    # Rubrikfältet är type="text" och app.css hanterar input:not([type]).
+    falt = s.select_one("#ny-handelse input#k-titel")
+    assert falt and falt.get("type") == "text"
+    assert "input:not([type])" in client.get("/static/app.css").text
+    # L1: saknade dokument i kalendariet och på Idag.
+    namn_k = s.select("#kalender-lista ul.planering-namn li a[href^='/installningar/styrdokument/']")
+    assert namn_k
+    sida_mall = client.get(namn_k[0]["href"])
+    assert sida_mall.status_code == 200 and "Mallen är ett förslag" in sida_mall.text
+    s_idag = BeautifulSoup(client.get("/").text, "html.parser")
+    rader_idag = s_idag.select("#kalender-snart tbody tr")
+    assert rader_idag
+    for tr in rader_idag:
+        vad = tr.select_one("td.planering-vad")
+        if any(t in vad.get_text() for t in SYSTEMRADER):
+            assert vad.select_one("a.planering-titel[href]"), vad.get_text(" ", strip=True)
+    namn_idag = s_idag.select("#kalender-snart ul.planering-namn li")
+    assert namn_idag
+    for li in namn_idag:
+        a = li.select_one("a[href]")
+        assert a and re.match(r"^/installningar(/styrdokument/\w+|/ihp|#beslutsratt)$", a["href"]), li
+    # Mappväljardialogen syns inte för ADMIN.
+    assert not BeautifulSoup(client.get("/installningar").text, "html.parser").select_one("dialog#mappvaljare")
+
+    # SYSADMIN: Välj mapp-dialogen ligger utanför <details>.
+    logga_in(client, "SYSADMIN")
+    for vag in ("/installningar", "/sakerhetskopia"):
+        ss = BeautifulSoup(client.get(vag).text, "html.parser")
+        dlg = ss.select_one("dialog#mappvaljare")
+        assert dlg and not dlg.find_parent("details"), vag
+        knappar = {b["data-valj-mapp"] for b in ss.select("[data-valj-mapp]")}
+        assert knappar and all(ss.select_one(f"input#{n}") for n in knappar), vag
+
+    # BESLUTSFATTARE: ser dokumentlänk i kalendariet, men inga länkar till /installningar (T3).
+    logga_in(client, "BESLUTSFATTARE")
+    sb = BeautifulSoup(client.get("/kalendarium").text, "html.parser")
+    dok_rader_b = [li for li in sb.select("#kalender-lista li") if dok["titel"] in li.get_text()]
+    assert dok_rader_b and dok_rader_b[0].select_one("a[href]")["href"] == f"/handlingar/{dok['handling_id']}"
+    assert not sb.select("a[href^='/installningar']")
+    sb_idag = BeautifulSoup(client.get("/").text, "html.parser")
+    assert sb_idag.select("#kalender-snart tbody tr") and not sb_idag.select("#planering a[href^='/installningar']")
+
+    # REVISOR: får inte öppna kalendariet eller .ics (T3).
     logga_in(client, "REVISOR")
     assert client.get("/kalendarium").status_code == 403
     assert client.get("/kalendarium.ics").status_code == 403
@@ -123,17 +186,16 @@ def test_paminnelse_med_epost_en_gang(env, monkeypatch):
     assert kalendarium.schema_tick(db) == 0 and len(skickat) == n, "samma påminnelse skickas inte igen"
 
 
-def test_demon_far_styrdokument_i_alla_lagen(tmp_path, monkeypatch):
+def test_demon_far_styrdokument_i_alla_lagen(tmp_path, monkeypatch, seedmall):
     monkeypatch.setenv("LOCAL_LLM_URL", "http://127.0.0.1:9")
-    from seed_demo import seed
+    from seed_demo import seed_kopia
     from seed_demo_styrdok import fyll
-    seed(str(tmp_path))
+    seed_kopia(str(tmp_path), seedmall)
     assert fyll(str(tmp_path)) >= 5
     from diarium import styrdokument
     c = _conn(str(tmp_path / "d.db"))
     lagen = {d["kod"] for d in styrdokument.oversikt(c)}
     assert lagen == {"GALLER", "SASES_OVER", "UNDERSKRIFT", "SAKNAS"}
     assert c.execute("SELECT signering FROM styrdokument WHERE status = 'GALLER' AND signering = 'DIGITAL'").fetchone()
-    # Styrdokumenten bevaras för alltid.
     assert c.execute("SELECT COUNT(*) FROM handling h JOIN styrdokument s ON s.handling_id = h.id "
                      "WHERE s.status = 'GALLER' AND h.bevaras_till IS NOT NULL").fetchone()[0] == 0

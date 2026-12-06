@@ -156,3 +156,77 @@ def test_anmalan_med_de_frivilliga_fragorna(env, monkeypatch):
     logga_in(client, "EHT")
     s = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser")
     assert s.select_one("#anmal-original").get_text() == anm["original"]
+
+
+def test_sent_ai_svar_skriver_inte_over_manniska_och_knappen_vantar(env, monkeypatch):
+    """Tidigare test_eht_ai_sent_svar.py (2026-11-02): sena AI-svar skriver aldrig över utkast eller inskickat formulär,
+    knappen ger 409 medan förslag pågår och ADMIN nekas (T3)."""
+    import sqlite3
+    from diarium import eht_ai
+    ai_text = "AI-stödets text om något helt annat."
+
+    async def tyst_fyll(*a, **kw):
+        return 0
+    monkeypatch.setattr(eht_ai, "fyll_arende", tyst_fyll)
+
+    def _data(db_, uid_):
+        c = sqlite3.connect(db_)
+        try:
+            r = c.execute("SELECT data, klar_at FROM arende_uppgift WHERE id = ?", (uid_,)).fetchone()
+            return json.loads(r[0] or "{}"), r[1]
+        finally:
+            c.close()
+
+    def _llm_mellan(gor):
+        async def llm(prompt, system, schema):
+            if "pastaenden" in schema["properties"]:
+                return {"pastaenden": [], "andringar": []}
+            gor()
+            return {k: ai_text if k in ("vad", "direkt") else v for k, v in INFORMERA.items() if k in schema["properties"]}
+        return llm
+
+    client, db = env
+    logga_in(client, "EHT")
+    os.environ["DIARIUM_DB"] = db
+
+    # 1. Sent svar skriver inte över människans utkast (varken bakgrund eller knapp).
+    aid1 = nytt_krankningsarende(client)
+    uid1 = uppgift(db, aid1, "INFORMERA_REKTOR")
+    eget = {**INFORMERA, "utkast": "1"}
+    for ifyllt in (None, {}):
+        eget["vad"] = f"Det här skrev jag själv medan AI-stödet tänkte ({ifyllt})."
+        assert asyncio.run(eht_ai.fyll_uppgift(uid1, _llm_mellan(
+            lambda: client.post(f"/api/eht/arenden/{aid1}/uppgifter/{uid1}", data=eget, headers=cid(client))
+        ), ifyllt=ifyllt)) is False
+        d1, k1 = _data(db, uid1)
+        assert not k1 and d1["utkast_av"] == "ANVANDARE" and d1["utkast"]["vad"] == eget["vad"]
+
+    # 2. Sent svar skriver inte över ett inskickat formulär.
+    assert asyncio.run(eht_ai.fyll_uppgift(uid1, _llm_mellan(
+        lambda: skicka(client, aid1, uid1, INFORMERA)
+    ), ifyllt={})) is False
+    d2, k2 = _data(db, uid1)
+    assert k2 and d2["varden"]["vad"] == INFORMERA["vad"] and d2.get("handling_id") and d2.get("utkast_av") != "AI"
+    s1 = sida(client, aid1, uid1)
+    assert INFORMERA["vad"] in s1.select_one("#eht-formular").get_text() and ai_text not in s1.get_text()
+
+    # 3. Knappen ger 409 medan förslag redan pågår, kör annars, och nekar ADMIN (T3).
+    aid2 = nytt_krankningsarende(client)
+    uid2 = uppgift(db, aid2, "INFORMERA_REKTOR")
+    fragat = []
+
+    async def fake_fyll(*a, **kw):
+        fragat.append(a)
+        return True
+    monkeypatch.setattr(eht_ai, "fyll_uppgift", fake_fyll)
+    eht_ai.PAGAR.add(uid2)
+    try:
+        r409 = client.post(f"/api/eht/arenden/{aid2}/uppgifter/{uid2}/ai", data={}, headers=cid(client))
+        assert r409.status_code == 409 and "fyller redan i" in r409.text and not fragat
+    finally:
+        eht_ai.PAGAR.discard(uid2)
+    assert client.post(f"/api/eht/arenden/{aid2}/uppgifter/{uid2}/ai", data={}, headers=cid(client)).status_code == 204
+    assert len(fragat) == 1 and uid2 not in eht_ai.PAGAR
+    logga_in(client, "ADMIN")
+    assert client.post(f"/api/eht/arenden/{aid2}/uppgifter/{uid2}/ai", data={}, headers=cid(client)).status_code in (403, 404)
+    assert len(fragat) == 1

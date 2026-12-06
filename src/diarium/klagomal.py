@@ -1156,7 +1156,7 @@ async def analysera_filer(bilagor, huvudman=False):
     prompt = "Läs filerna nedan och föreslå värden för klagomålsformuläret:\n\n" + "\n\n".join(texter)[:12000]
 
     try:
-        kvar = max(1.0, sluttid - _time.monotonic())
+        kvar = max(min(1.0, ANALYS_TIMEOUT), sluttid - _time.monotonic())
         svar = await asyncio.wait_for(
             agent.ask_llm(prompt, system_prompt=system, schema=schema, tank=False),
             timeout=kvar,

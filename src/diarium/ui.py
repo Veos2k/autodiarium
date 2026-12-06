@@ -3,6 +3,7 @@ import os
 import re
 import json
 import hashlib
+import functools
 import contextvars
 from collections import Counter
 
@@ -930,6 +931,7 @@ def _lucka_fore_listor(text):
     return "\n".join(ut)
 
 
+@functools.lru_cache(maxsize=512)
 def render_markdown(text, attr_list=False, bara_interna_lankar=False):
     """Markdown till HTML. Rå HTML stoppas. bara_interna_lankar: för text från AI:n."""
     # Stoppa rå HTML men behåll ">" så att citatblock fungerar.

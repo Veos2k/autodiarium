@@ -1015,6 +1015,8 @@ def db_sokvag():
 # anslutning, ungefär 350 frågor, och en sida öppnar flera anslutningar (mätningen 2026-10-23: 1 700-3 000 frågor per
 # sidvisning). schema_version ändras när schemat ändras, så en återställd eller utbytt databas får schemat igen.
 _KLARA = set()
+# Sätts till True enbart i tests/conftest.py för snabbare temporära testdatabaser (aldrig i drift).
+FAST_TEST_DB = False
 # Systemadministratören som ser Autodiarium som en annan användare i den här förfrågan (auth.visa_som_grind), eller None.
 VISA_SOM_AV = contextvars.ContextVar("visa_som_av", default=None)
 
@@ -1035,7 +1037,12 @@ def connect(path):
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA busy_timeout=10000")
     conn.execute("PRAGMA foreign_keys=ON")
-    conn.execute("PRAGMA journal_mode=WAL")
+    if FAST_TEST_DB:
+        conn.execute("PRAGMA journal_mode=MEMORY")
+        conn.execute("PRAGMA synchronous=OFF")
+        conn.execute("PRAGMA temp_store=MEMORY")
+    else:
+        conn.execute("PRAGMA journal_mode=WAL")
     if _schema_nyckel(conn, path) not in _KLARA:
         init_db(conn)
         nyckel = _schema_nyckel(conn, path)

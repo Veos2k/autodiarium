@@ -234,3 +234,36 @@ def test_gjort_steg_utan_fragor_visar_ingen_tom_utokad_utredning(env):
     assert r.status_code == 200, r.text[:300]
     s = sida(client, aid, uid)
     assert s.select_one("#eht-formular") and not s.select_one("#utokad"), "ingen tom sektion"
+
+
+def test_knappen_anmal_skickar_direkt_och_heter_huvudman_aven_i_gamla_steg(env, mejl):
+    """Anmäl-knappen i uppgiftstabellen skickar anmälan direkt (ej för EHT), och äldre 'huvudmannen'-steg visas som 'huvudman'."""
+    import sqlite3
+    from test_eht import byt
+    client, db = env
+    logga_in(client, "EHT")
+    aid = nytt_krankningsarende(client)
+    assert skicka(client, aid, uppgift(db, aid, "INFORMERA_REKTOR"), INFORMERA).status_code == 200
+    with sqlite3.connect(db) as c:
+        c.execute("UPDATE arende_uppgift SET text = 'Anmäl till huvudmannen (skollagen 6 kap. 10 §, rektorn gör det)' "
+                  "WHERE arende_id = ? AND mall = 'ANMAL_HUVUDMAN'", (aid,))
+
+    steget = lambda s: next(tr for tr in s.select("tbody tr") if "skollagen 6 kap. 10 §" in tr.get_text(" "))
+    assert not steget(html(client, f"/eht/arenden/{aid}")).select(f'[hx-post="/api/eht/arenden/{aid}/huvudman"]')
+
+    byt(client, "BESLUTSFATTARE")
+    sida_fore = html(client, f"/eht/arenden/{aid}")
+    rad = steget(sida_fore)
+    assert "Anmäl till huvudman (skollagen 6 kap. 10 §, rektorn gör det)" in rad.get_text(" ") and "huvudmannen" not in rad.get_text(" ")
+    assert "Anmälan till huvudman" in sida_fore.select_one("#huvudman-ruta-rubrik").get_text(" ")
+    idag = html(client, "/")
+    assert "Att anmäla till huvudman" in idag.select_one("#huvudman-kort-rubrik").get_text(" ") and "till huvudmannen" not in idag.select_one("#huvudman-kort").get_text(" ")
+    assert "Anmäl 1 kränkning till huvudman" in idag.select_one("#fas-eht").get_text(" ") and "Anmäl till huvudmannen" not in idag.get_text(" ")
+
+    assert not rad.select('a[href="#huvudman-ruta"]') and not rad.select(f'a[href^="/eht/arenden/{aid}/uppgifter/"]')
+    knapp = rad.select_one(f'button[hx-post="/api/eht/arenden/{aid}/huvudman"]')
+    assert knapp and knapp.get_text(strip=True) == "Anmäl" and knapp.get("hx-disabled-elt")
+    assert client.post(knapp["hx-post"], headers=cid(client)).status_code == 200
+    sida_efter = html(client, f"/eht/arenden/{aid}")
+    assert "Rektorn anmälde kränkningen till huvudman" in sida_efter.select_one("#huvudman-ruta").get_text(" ")
+    assert not steget(sida_efter).select("button")

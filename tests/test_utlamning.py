@@ -279,3 +279,61 @@ def test_ensam_pdf_hamtas_direkt_utan_zip(env):
     assert "Ladda ner (PDF)" in sida.get_text()
     r = client.post(f"/hamta/{token}")
     assert r.status_code == 200 and r.headers["content-type"] == "application/pdf" and r.content.startswith(b"%PDF")
+
+
+def test_hamtlankar_sida_forlang_ateraktivera_revisor_och_antal_handlingar(env):
+    """Sidan /hamtlankar: visning, förlängning, återaktivering, bara en aktiv länk, T3 för revisor, och lika antal i Sök & Beslut."""
+    from test_ui_flows import beslut_url
+    client, db = env
+    # 1. Handlingar räknas lika i Sök (ärenden) och på sidan Beslut.
+    logga_in(client, "BESLUTSFATTARE")
+    url_b = beslut_url(db)
+    nr_b = rader(db, f"SELECT a.arende_nr FROM begaran b JOIN arende a ON a.id = b.arende_id WHERE b.id = {int(url_b.rsplit('/', 1)[1])}")
+    meta = BeautifulSoup(client.get(url_b).text, "html.parser").select_one(".beslut-huvud").get_text(" ", strip=True)
+    rad_s = [tr for tr in BeautifulSoup(client.get(f"/sok?visa=arenden&q={nr_b}").text, "html.parser").select("table tr") if nr_b in tr.get_text()][0]
+    antal = int(rad_s.select_one("td.sekrcell").get_text(strip=True))
+    assert antal >= 2 and f"{antal} handlingar i ärendet" in meta
+
+    # 2. Revisorn ser inte /hamtlankar (T3).
+    logga_in(client, "REVISOR")
+    assert client.get("/hamtlankar", follow_redirects=False).status_code in (303, 403)
+
+    # 3. Skapa hämtlänk -> hämta -> inaktiv -> förläng -> spärra >10 -> återkalla -> aktivera igen -> ny länk.
+    bid = _beslutad(client, db)
+    _satt(db, "UPDATE begaran SET onskad_form = 'EPOST', sokande_kontakt = 'Lisa Holm <lisa@example.se>' WHERE id = ?", bid)
+    logga_in(client, "ADMIN")
+    text = _soup(client, f"/begaran/{bid}").select_one("section#nu").find("form", attrs={"hx-post": f"/api/begaran/{bid}/skicka"}).find("textarea", attrs={"name": "text"}).get_text()
+    r_sk = _post(client, f"/api/begaran/{bid}/skicka", {"text": text, "max_antal": "1"})
+    assert r_sk.status_code == 200
+    lid, lank = rader(db, f"SELECT MAX(id) FROM utlamning_lank WHERE begaran_id = {bid}"), r_sk.json()["lank"]
+
+    kort = _soup(client, "/hamtlankar").select_one(f"#lank-{lid}")
+    assert kort and all(w in kort.get_text(" ", strip=True) for w in ("0 av 1", "Aktiv", "dagar kvar", "beslutet"))
+    assert kort.find("details") and kort.select_one("summary") and kort.select_one(f"a[href='/begaran/{bid}#lankar']") and kort.select("a[href^='/handlingar/']")
+    assert kort.select_one(f"form[hx-post='/api/hamtlankar/{lid}/forlang']")
+    client.cookies.clear()
+    assert client.post("/hamta/" + lank.rsplit("/", 1)[1], follow_redirects=False).status_code == 200
+    logga_in(client, "ADMIN")
+    t_in = _soup(client, "/hamtlankar").select_one(f"#lank-{lid}").get_text(" ", strip=True)
+    assert "1 av 1" in t_in and "Inaktiv" in t_in and "Alla hämtningar använda" in t_in
+    assert _post(client, f"/api/hamtlankar/{lid}/forlang", {"dagar": "7"}).status_code == 400
+    fore = rader(db, f"SELECT giltig_till FROM utlamning_lank WHERE id = {lid}")
+    assert _post(client, f"/api/hamtlankar/{lid}/forlang", {"dagar": "7", "fler": "2"}).status_code == 200
+    assert rader(db, f"SELECT max_antal FROM utlamning_lank WHERE id = {lid}") == 3 and rader(db, f"SELECT giltig_till FROM utlamning_lank WHERE id = {lid}") > fore
+    assert rader(db, "SELECT COUNT(*) FROM audit_logg WHERE tabell = 'utlamning_lank' AND orsak = 'Hämtlänken förlängd'") == 1
+    assert "Aktiv" in _soup(client, "/hamtlankar").select_one(f"#lank-{lid} summary").get_text()
+    assert _post(client, f"/api/hamtlankar/{lid}/forlang", {}).status_code == 400 and _post(client, f"/api/hamtlankar/{lid}/forlang", {"dagar": "365"}).status_code == 400
+    assert _post(client, f"/api/hamtlankar/{lid}/forlang", {"fler": "3"}).status_code == 200 and _post(client, f"/api/hamtlankar/{lid}/forlang", {"fler": "3"}).status_code == 200
+    assert _post(client, f"/api/hamtlankar/{lid}/forlang", {"fler": "3"}).status_code == 400 and _post(client, "/api/hamtlankar/99999/forlang", {"dagar": "7"}).status_code == 404
+    assert _soup(client, "/").select_one("a[href='/hamtlankar']")
+    assert _post(client, f"/api/begaran/{bid}/aterkalla").status_code == 200
+    s_st = _soup(client, "/hamtlankar")
+    assert "Inaktiv" in s_st.select_one(f"#lank-{lid} summary").get_text() and "inaktiva" in s_st.select_one(".lank-statistik").get_text()
+    assert s_st.select_one(f"#lank-{lid} button[type=submit]").get_text(strip=True) == "Aktivera igen"
+    assert _post(client, f"/api/hamtlankar/{lid}/forlang", {"dagar": "7"}).status_code == 200 and rader(db, f"SELECT aterkallad_at FROM utlamning_lank WHERE id = {lid}") is None
+    assert rader(db, "SELECT COUNT(*) FROM audit_logg WHERE orsak = 'Hämtlänken aktiverad igen'") == 1
+    assert _post(client, f"/api/begaran/{bid}/ny-lank", {"max_antal": "1"}).status_code == 200
+    assert rader(db, f"SELECT COUNT(*) FROM utlamning_lank WHERE begaran_id = {bid} AND aterkallad_at IS NULL") == 1
+    assert _soup(client, "/hamtlankar").select_one(f"#lank-{lid} form")["hx-confirm"]
+    assert _post(client, f"/api/hamtlankar/{lid}/forlang", {"dagar": "7"}).status_code == 200
+    assert rader(db, f"SELECT id FROM utlamning_lank WHERE begaran_id = {bid} AND aterkallad_at IS NULL") == lid

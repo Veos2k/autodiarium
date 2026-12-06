@@ -12,10 +12,14 @@ import pytest
 from test_ui_flows import env, rader  # noqa: F401
 
 
-def test_kopia_och_kontroll(env, tmp_path):
+def test_kopia_och_kontroll(env, tmp_path, monkeypatch):
     _, db = env
+    from datetime import datetime, timedelta, timezone
+    from diarium import sakerhetskopia as sk
     from diarium.sakerhetskopia import ta_kopia, kontrollera, main
     store = os.environ["DIARIUM_STORE"]
+    nu = datetime.now(timezone.utc)
+    monkeypatch.setattr(sk, "_nu", lambda: nu)
     mapp, res = ta_kopia(db, store, str(tmp_path))
     assert res["ok"], res
     assert res["antal_filer"] == rader(db, "SELECT COUNT(DISTINCT sha256) FROM fil") > 0
@@ -25,8 +29,7 @@ def test_kopia_och_kontroll(env, tmp_path):
     c.close()
 
     # En andra kopia återanvänder filerna (hårda länkar) och är också hel.
-    import time
-    time.sleep(1.1)
+    monkeypatch.setattr(sk, "_nu", lambda: nu + timedelta(seconds=5))
     mapp2, res2 = ta_kopia(db, store, str(tmp_path))
     assert mapp2 != mapp and res2["ok"]
 

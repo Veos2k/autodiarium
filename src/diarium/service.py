@@ -4223,6 +4223,80 @@ def get_avgift(conn, sidor):
 
 
 LUCKA = re.compile(r"\s")
+_PDF_FONTER = {}
+_PDF_TECKENBREDD = {}
+
+
+def _pdf_font(namn):
+    """Cachad PyMuPDF-font och per-tecken-bredd vid storlek 1.0 (linjär skalning för helv/hebo)."""
+    font = _PDF_FONTER.get(namn)
+    if font is None:
+        import pymupdf
+        font = pymupdf.Font(namn)
+        _PDF_FONTER[namn] = font
+        _PDF_TECKENBREDD[namn] = {}
+    return font, _PDF_TECKENBREDD[namn]
+
+
+def _radbryt(text, font_namn, storlek, max_bredd):
+    """O(N)-radbrytning med cachade glyfbredder (exakt samma bredder som PyMuPDF fill_textbox, utan O(N²)-skanning)."""
+    font, bredder = _pdf_font(font_namn)
+
+    def tb(ch):
+        w = bredder.get(ch)
+        if w is None:
+            lst = font.char_lengths(ch, fontsize=1.0)
+            w = lst[0] if lst else 0.0
+            bredder[ch] = w
+        return w
+
+    def str_bredd(s):
+        return sum(bredder[c] if c in bredder else tb(c) for c in s) * storlek
+
+    mellanslag = tb(" ") * storlek
+    rader = []
+    for rad in text.splitlines():
+        if rad in ("", " "):
+            rader.append(rad)
+            continue
+        if str_bredd(rad) <= max_bredd:
+            rader.append(rad)
+            continue
+        # Dela bara ord som själva är bredare än hela raden (t.ex. långa URL:er eller strängar utan mellanslag).
+        ord_lista = []
+        ord_bredd = []
+        for w in rad.split(" "):
+            wb = str_bredd(w)
+            if wb <= max_bredd:
+                ord_lista.append(w)
+                ord_bredd.append(wb)
+            else:
+                bit, cur_w = [], 0.0
+                for ch in w:
+                    cw = (bredder[ch] if ch in bredder else tb(ch)) * storlek
+                    if bit and cur_w + cw > max_bredd:
+                        ord_lista.append("".join(bit))
+                        ord_bredd.append(cur_w)
+                        bit, cur_w = [ch], cw
+                    else:
+                        bit.append(ch)
+                        cur_w += cw
+                if bit:
+                    ord_lista.append("".join(bit))
+                    ord_bredd.append(cur_w)
+        cur, cur_w = [], 0.0
+        for w, wb in zip(ord_lista, ord_bredd):
+            if not cur:
+                cur, cur_w = [w], wb
+            elif cur_w + mellanslag + wb <= max_bredd:
+                cur.append(w)
+                cur_w += mellanslag + wb
+            else:
+                rader.append(" ".join(cur))
+                cur, cur_w = [w], wb
+        if cur:
+            rader.append(" ".join(cur))
+    return rader
 
 
 def pdf_fran_markdown(text, sidfot=None):
@@ -4231,10 +4305,12 @@ def pdf_fran_markdown(text, sidfot=None):
     sidfot (t.ex. "Delegationsbeslut · Kontrollkod D5-A1B2C3") skrivs med "· Sida X av Y" längst ned på varje sida, i liten grå
     text. Platsen för den dras av från sidans kapacitet, så brödtexten når aldrig fram till den."""
     import pymupdf
-    vanlig, fet = pymupdf.Font("helv"), pymupdf.Font("hebo")
+    vanlig, _ = _pdf_font("helv")
+    fet, _ = _pdf_font("hebo")
     doc = pymupdf.open()
     marg, bredd, hojd = 60, *pymupdf.paper_size("a4")
     botten = hojd - marg - (10 if sidfot else 0)  # nederkant för brödtexten
+    rect_bredd = bredd - 2 * marg
     block = []
     for b in re.split(r"\n\s*\n", text.replace("**", "")):
         rad1, _, rest = b.strip().partition("\n")
@@ -4242,62 +4318,35 @@ def pdf_fran_markdown(text, sidfot=None):
             block += [rad1, rest.strip()]
         elif b.strip():
             block.append(b.strip())
-    def stil(b):  # (typsnitt, storlek, avstånd före, text)
+
+    def stil(b):  # (font, font_namn, storlek, avstånd före, rader)
         if b.startswith("## "):
-            return fet, 13, 12, b[3:]
-        if b.startswith("# "):
-            return fet, 16, 0, b[2:]
-        return vanlig, 11, 6, b
-
-    def fyll(rect, text, font, storlek, skriv=None):
-        """Lägg ut text i rutan: (texten som inte fick plats, y för sista raden). Med skriv skrivs den dit, annars mäts den
-        bara på en skrapsida. fill_textbox bryter rader i en tid som växer snabbt med textens längd (ett stycke på 20 000
-        tecken tog 12 s), så en lång text ges bara så mycket som kan få plats. Det som blir över följer med som rest, och
-        radbrytningen blir densamma som för hela texten, eftersom bara den sista raden hänger ihop med resten."""
-        rest = sep = ""
-        klar = None  # skrapsidan och det som blev över när en avkortad text redan har lagts ut där
-        if len(text) > 1500:
-            prov = text[:3000]
-            tecken_per_rad = (rect.width - 2) / max(font.text_length(prov, fontsize=storlek) / len(prov), 0.1)
-            n = int((rect.height / (storlek * 1.35) + 3) * tecken_per_rad * 1.1) + 50
-            while n < len(text):
-                m = LUCKA.search(text, n)
-                if not m:
-                    break
-                t = pymupdf.TextWriter(pymupdf.Rect(0, 0, bredd, hojd))
-                over = t.fill_textbox(rect, text[:m.start()], font=font, fontsize=storlek, lineheight=1.35)
-                if over:  # rutan är full: resten behövs inte nu
-                    rest, sep, text, klar = text[m.end():], m.group(), text[:m.start()], (t, over)
-                    break
-                n = int(n * 1.5)
-        if klar and not skriv:
-            t, over = klar
+            f, fn, sz, fore, t = fet, "hebo", 13, 12, b[3:]
+        elif b.startswith("# "):
+            f, fn, sz, fore, t = fet, "hebo", 16, 0, b[2:]
         else:
-            t = skriv or pymupdf.TextWriter(pymupdf.Rect(0, 0, bredd, hojd))
-            over = t.fill_textbox(rect, text, font=font, fontsize=storlek, lineheight=1.35)
-        kvar = "\n".join(x for x, _ in over)
-        return (kvar + sep + rest if over and rest else kvar), t.last_point.y
-
-    minne = {}
+            f, fn, sz, fore, t = vanlig, "helv", 11, 6, b
+        rader = _radbryt(t, fn, sz, rect_bredd - sz * 0.2)
+        return f, fn, sz, fore, rader
 
     def prova(blk, y, fore):
-        """Mät blocket på en skrapsida: (y efter blocket, ryms hela blocket mellan y och sidans nederkant).
-        Ett block som inte ens ryms överst på en ny sida ryms inte heller längre ned, så det mäts bara en gång."""
-        font, storlek, _, text = blk
+        """Mät hur långt ned blocket når från y: (y efter blocket, ryms hela blocket på sidan)."""
+        font, _, storlek, _, rader = blk
         if y + fore + storlek * 1.5 > botten:
             return y, False
-        nyckel = (storlek, text, y, fore)
-        if nyckel not in minne:
-            if (y, fore) != (marg, 0) and not prova(blk, marg, 0)[1]:
-                minne[nyckel] = (y, False)
-            else:
-                rest, slut = fyll(pymupdf.Rect(marg, y + fore, bredd - marg, botten), text, font, storlek)
-                minne[nyckel] = (slut + storlek * 0.6, not rest)
-        return minne[nyckel]
+        if not rader:
+            return y + fore + storlek * 0.6, True
+        y0 = y + fore + storlek * font.ascender
+        radsteg = storlek * 1.35
+        max_rader = int((botten - y0) / radsteg) + 1
+        if max_rader < len(rader):
+            return y, False
+        slut = y0 + (len(rader) - 1) * radsteg
+        return slut + storlek * 0.6, True
 
     def ryms(sek, y, forsta_fore=None):
         for i, blk in enumerate(sek):
-            y, ok = prova(blk, y, forsta_fore if i == 0 and forsta_fore is not None else blk[2])
+            y, ok = prova(blk, y, forsta_fore if i == 0 and forsta_fore is not None else blk[3])
             if not ok:
                 return False
         return True
@@ -4308,15 +4357,15 @@ def pdf_fran_markdown(text, sidfot=None):
         rub = sek[0]
         if len(sek) == 1:
             return ryms(sek, y)
-        y1, ok = prova(rub, y, rub[2])
+        y1, ok = prova(rub, y, rub[3])
         if not ok:
             return False
         forsta = sek[1]
-        if prova(forsta, y1, forsta[2])[1]:
+        if prova(forsta, y1, forsta[3])[1]:
             return True
         if prova(forsta, marg, 0)[1]:  # ryms på en ny sida: då flyttas det, och rubriken med
             return False
-        return y1 + forsta[2] + forsta[1] * 1.5 <= botten
+        return y1 + forsta[3] + forsta[2] * 1.5 <= botten
 
     # Avsnitt: en rubrik med de block som följer fram till nästa rubrik (rubrik utan text hänger ihop med nästa).
     avsnitt = []
@@ -4342,18 +4391,28 @@ def pdf_fran_markdown(text, sidfot=None):
             # annars åtminstone rubriken tillsammans med sitt första block.
             if ryms(sek, marg, 0) or not borjan_ok(sek, y):
                 ny_sida()
-        for font, storlek, fore, rest in sek:
-            if sida is not None and y > marg and not prova((font, storlek, fore, rest), y, fore)[1] \
-                    and prova((font, storlek, 0, rest), marg, 0)[1]:
+        for blk in sek:
+            font, _, storlek, fore, rader = blk
+            if sida is not None and y > marg and not prova(blk, y, fore)[1] and prova(blk, marg, 0)[1]:
                 ny_sida()  # ett block som ryms på en ny sida delas inte
             fore = 0 if y <= marg else fore
-            while rest:
+            radsteg = storlek * 1.35
+            x0 = marg + storlek * 0.2
+            kvar = rader
+            while kvar:
                 if sida is None or y + fore + storlek * 1.5 > botten:
                     ny_sida()
                     fore = 0
-                rest, slut = fyll(pymupdf.Rect(marg, y + fore, bredd - marg, botten), rest, font, storlek, tw)
+                y0 = y + fore + storlek * font.ascender
+                max_rader = max(1, int((botten - y0) / radsteg) + 1)
+                bit = kvar[:max_rader]
+                for i, rad in enumerate(bit):
+                    if rad.strip():
+                        tw.append((x0, y0 + i * radsteg), rad, font=font, fontsize=storlek)
+                slut = y0 + (len(bit) - 1) * radsteg
                 y = slut + storlek * 0.6
-                if rest:
+                kvar = kvar[max_rader:]
+                if kvar:
                     y = hojd
     if tw:
         tw.write_text(sida)

@@ -1,6 +1,6 @@
 """Hämta huvudmannens uppgifter (användaren 2026-10-23). Skolverkets API och webben ersätts med påhittade svar."""
-# Ändrat medvetet (2026-11-18, användaren: "it should say huvudman everywhere"): testerna läser "huvudman" i stället för "huvudmannen".
 import os
+import sqlite3
 import sys
 
 from bs4 import BeautifulSoup
@@ -42,85 +42,67 @@ def _falska(monkeypatch, sida="Expedition. Telefontid måndag–fredag 8.00–16
     return hamtat
 
 
-def test_hamta_huvudmannen_och_skolan(env, monkeypatch):
-    client, db = env
-    hamtat = _falska(monkeypatch)
-    logga_in(client, "ADMIN")
-    s = BeautifulSoup(client.get("/installningar").text, "html.parser")
-    assert s.select_one('form.hamta-huvudman[hx-get="/api/installningar/huvudman/hamta"] input[name=orgnr]')
-    r = client.get("/api/installningar/huvudman/hamta", params={"orgnr": "212000-0142"})
-    f = BeautifulSoup(r.text, "html.parser")
-    # Skolan väljs först: ingen tabell med rutor än (2026-10-24: att välja skola sedan bockade i allt igen).
-    assert not f.select("[data-hamta-falt]")
-    assert [o.get_text() for o in f.select("#hamta-skolenhet option")] == [
-        "Askskolan", "Björkskolan", "Ingen skola: bara huvudmans uppgifter"]
-    assert f.select_one("form.hamta-skola input[name=hela][value='1']")
-    r = client.get("/api/installningar/huvudman/hamta", params={"orgnr": "212000-0142", "hela": "1", "skolenhet": ""})
-    f = BeautifulSoup(r.text, "html.parser")
-    val = {c["data-hamta-falt"]: c["value"] for c in f.select("[data-hamta-falt]")}
-    assert val["huvudman_namn"] == "Provstads kommun" and val["huvudman_orgnr"] == "212000-0142"
-    assert val["huvudman_postadress"] == "105 35 Provstad" and val["huvudman_epost"] == "registrator@prov.se"
-    assert not f.select("#hamta-skolenhet"), "valet av skola visas inte bredvid tabellen"
-    r = client.get("/api/installningar/huvudman/hamta", params={"orgnr": "212000-0142", "skolenhet": "11112222"})
-    f = BeautifulSoup(r.text, "html.parser")
-    val = {c["data-hamta-falt"]: c["value"] for c in f.select("[data-hamta-falt]")}
-    assert val["huvudman_besoksadress"] == "Skolvägen 1, 163 67 Spånga" and val["huvudman_telefon"] == "08-50803800"
-    assert val["huvudman_oppettider"] == "Telefontid måndag–fredag 8.00–16.00"
-    assert "https://bjork.prov.se" in hamtat
-    # Inget är sparat: förslagen fylls i av människan.
-    import sqlite3
-    assert sqlite3.connect(db).execute("SELECT varde FROM installning WHERE nyckel = 'huvudman_besoksadress'").fetchone() != \
-        ("Skolvägen 1, 163 67 Spånga",)
-
-
-def test_ai_stodet_far_inte_hitta_pa_tider(env, monkeypatch):
-    client, db = env
-    _falska(monkeypatch, sida="Välkommen till Björkskolan. Här finns inga tider.")
-    logga_in(client, "ADMIN")
-    r = client.get("/api/installningar/huvudman/hamta", params={"orgnr": "11112222"})
-    assert "huvudman_oppettider" not in r.text, "siffrorna står inte på sidan"
-    assert "Öppettiderna hittades inte" in r.text
-
-
-def test_fel_nummer_och_fel_roll(env, monkeypatch):
-    client, db = env
-    _falska(monkeypatch)
-    logga_in(client, "ADMIN")
-    r = client.get("/api/installningar/huvudman/hamta", params={"orgnr": "abc"})
-    assert "tio siffror" in BeautifulSoup(r.text, "html.parser").select_one("p.fel").get_text()
-    r = client.get("/api/installningar/huvudman/hamta", params={"orgnr": "5560000000"})
-    assert "ingen skolhuvudman" in r.text
-    for roll in ("REVISOR", "BESLUTSFATTARE", "EHT"):
-        logga_in(client, roll)
-        assert client.get("/api/installningar/huvudman/hamta", params={"orgnr": "2120000142"}).status_code == 403
-
-
-def test_bara_publika_adresser():
+def test_bara_publika_adresser_och_app_js_fyll_i():
+    """SSRF-skydd (_publik) och att app.js bara fyller ibockade fält och sparar en gång."""
     from diarium.huvudman_hamta import _publik
     assert not _publik("http://127.0.0.1:8099/") and not _publik("http://localhost/") and not _publik("file:///etc/passwd")
     assert not _publik("http://192.168.1.1/")
-
-
-def test_brave_nyckel_bara_systemadmin_och_aldrig_i_klartext(env, monkeypatch):
-    """P2-SLIM-05 (T2): Webbsökning (Brave Search UI) är borttaget från Inställningar och HTTP-API:t; env-reserv finns kvar."""
-    client, db = env
-    from diarium import huvudman_hamta as H
-    import sqlite3
-    for roll in ("ADMIN", "SYSADMIN"):
-        logga_in(client, roll)
-        assert 'id="brave"' not in client.get("/installningar").text
-        r = client.post("/api/installningar/brave", data={"brave_api_key": "BSA_abcdefghijk"}, headers=cid(client))
-        assert r.status_code in (404, 405)
-    monkeypatch.setenv("BRAVE_API_KEY", "BSA_envfallback1234")
-    with sqlite3.connect(db) as c2:
-        assert H.brave_nyckel(c2) == "BSA_envfallback1234"
-
-
-def test_fyll_i_fyller_bara_de_ibockade_och_sparar_en_gang():
-    """Motorn i app.js: alla fält fylls först, och formuläret sparar en gång (2026-10-24: en sparning per fält kunde
-    skicka gamla värden för fälten som inte var ifyllda än, och komma fram sist)."""
     src = open(os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "static", "app.js"), encoding="utf-8").read()
     i = src.find("e.target.closest('[data-hamta-fyll]')")
     js = src[i:src.find("\n});", i)]
     assert "[data-hamta-falt]:checked" in js
     assert js.count("dispatchEvent") == 1 and "sista.dispatchEvent(new Event('change'" in js
+
+
+def test_hamta_huvudman_skola_tider_fel_roller_och_brave(env, monkeypatch):
+    """Hämta huvudman + skola, avvisa påhittade tider, fel nummer/roll (T3) och borttagen Brave-UI med env-reserv."""
+    from diarium import huvudman_hamta as H
+    client, db = env
+    hamtat = _falska(monkeypatch)
+    logga_in(client, "ADMIN")
+
+    s = BeautifulSoup(client.get("/installningar").text, "html.parser")
+    assert s.select_one('form.hamta-huvudman[hx-get="/api/installningar/huvudman/hamta"] input[name=orgnr]')
+    f = BeautifulSoup(client.get("/api/installningar/huvudman/hamta", params={"orgnr": "212000-0142"}).text, "html.parser")
+    assert not f.select("[data-hamta-falt]")
+    assert [o.get_text() for o in f.select("#hamta-skolenhet option")] == [
+        "Askskolan", "Björkskolan", "Ingen skola: bara huvudmans uppgifter"]
+    assert f.select_one("form.hamta-skola input[name=hela][value='1']")
+
+    f = BeautifulSoup(client.get("/api/installningar/huvudman/hamta", params={"orgnr": "212000-0142", "hela": "1", "skolenhet": ""}).text, "html.parser")
+    val = {c["data-hamta-falt"]: c["value"] for c in f.select("[data-hamta-falt]")}
+    assert val["huvudman_namn"] == "Provstads kommun" and val["huvudman_orgnr"] == "212000-0142"
+    assert val["huvudman_postadress"] == "105 35 Provstad" and val["huvudman_epost"] == "registrator@prov.se"
+    assert not f.select("#hamta-skolenhet")
+
+    f = BeautifulSoup(client.get("/api/installningar/huvudman/hamta", params={"orgnr": "212000-0142", "skolenhet": "11112222"}).text, "html.parser")
+    val = {c["data-hamta-falt"]: c["value"] for c in f.select("[data-hamta-falt]")}
+    assert val["huvudman_besoksadress"] == "Skolvägen 1, 163 67 Spånga" and val["huvudman_telefon"] == "08-50803800"
+    assert val["huvudman_oppettider"] == "Telefontid måndag–fredag 8.00–16.00"
+    assert "https://bjork.prov.se" in hamtat
+    assert sqlite3.connect(db).execute("SELECT varde FROM installning WHERE nyckel = 'huvudman_besoksadress'").fetchone() != \
+        ("Skolvägen 1, 163 67 Spånga",)
+
+    # Fel nummer.
+    r_abc = client.get("/api/installningar/huvudman/hamta", params={"orgnr": "abc"})
+    assert "tio siffror" in BeautifulSoup(r_abc.text, "html.parser").select_one("p.fel").get_text()
+    assert "ingen skolhuvudman" in client.get("/api/installningar/huvudman/hamta", params={"orgnr": "5560000000"}).text
+
+    # AI-stödet får inte hitta på tider som inte står på sidan.
+    _falska(monkeypatch, sida="Välkommen till Björkskolan. Här finns inga tider.")
+    r_tid = client.get("/api/installningar/huvudman/hamta", params={"orgnr": "11112222"})
+    assert "huvudman_oppettider" not in r_tid.text and "Öppettiderna hittades inte" in r_tid.text
+
+    # P2-SLIM-05: Brave Search UI borttagen för ADMIN & SYSADMIN, env-reserv finns kvar.
+    for roll in ("ADMIN", "SYSADMIN"):
+        logga_in(client, roll)
+        assert 'id="brave"' not in client.get("/installningar").text
+        assert client.post("/api/installningar/brave", data={"brave_api_key": "BSA_abcdefghijk"}, headers=cid(client)).status_code in (404, 405)
+    monkeypatch.setenv("BRAVE_API_KEY", "BSA_envfallback1234")
+    with sqlite3.connect(db) as c2:
+        assert H.brave_nyckel(c2) == "BSA_envfallback1234"
+
+    # T3: andra roller får 403.
+    for roll in ("REVISOR", "BESLUTSFATTARE", "EHT"):
+        logga_in(client, roll)
+        assert client.get("/api/installningar/huvudman/hamta", params={"orgnr": "2120000142"}).status_code == 403

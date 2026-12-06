@@ -85,11 +85,16 @@ def norm_epost(epost):
     return unicodedata.normalize("NFC", (epost or "").strip().lower())
 
 
+SCRYPT_N_PRODUKTION = 2**15
+SCRYPT_N = SCRYPT_N_PRODUKTION
+
+
 def losen_hash(losenord):
     """Saltat scrypt ur standardbiblioteket. Parametrar följer med strängen så att de går att verifiera."""
     salt = secrets.token_bytes(16)
-    kraft = hashlib.scrypt(losenord.encode(), salt=salt, n=2**15, r=8, p=1, maxmem=64 * 1024 * 1024)
-    return f"scrypt${2**15}${8}${1}${salt.hex()}${kraft.hex()}"
+    n = SCRYPT_N
+    kraft = hashlib.scrypt(losenord.encode(), salt=salt, n=n, r=8, p=1, maxmem=64 * 1024 * 1024)
+    return f"scrypt${n}${8}${1}${salt.hex()}${kraft.hex()}"
 
 
 def stammer_losenord(losenord, sparad_hash):

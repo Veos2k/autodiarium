@@ -45,4 +45,5 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-n 8 --dist worksteal"
+addopts = "-n 16 --dist worksteal"
+tmp_path_retention_policy = "failed"

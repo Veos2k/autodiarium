@@ -59,12 +59,15 @@ def test_trasig_kopia_ger_misslyckad_provlasning(env, tmp_path):
     assert main(["--provlas", mapp]) == 1
 
 
-def test_provlasning_av_senaste_kopian(env, tmp_path):
+def test_provlasning_av_senaste_kopian(env, tmp_path, monkeypatch):
     _, db = env
+    from diarium import sakerhetskopia as sk
     from diarium.sakerhetskopia import ta_kopia, main
     mal = tmp_path / "kopior"
+    nu = datetime.now(timezone.utc)
+    monkeypatch.setattr(sk, "_nu", lambda: nu - timedelta(seconds=5))
     ta_kopia(db, os.environ["DIARIUM_STORE"], str(mal))
-    time.sleep(1.1)
+    monkeypatch.setattr(sk, "_nu", lambda: nu)
     ny, _ = ta_kopia(db, os.environ["DIARIUM_STORE"], str(mal))
     (mal / "annat").mkdir()
     assert main(["--provlas-senaste", str(mal)]) == 0

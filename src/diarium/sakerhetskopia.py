@@ -121,11 +121,15 @@ def _logga(db_path, vad, uppgifter):
     _logga_atgard(db_path, "EXPORT", vad, uppgifter)
 
 
+def _nu():
+    return datetime.now(timezone.utc)
+
+
 def ta_kopia(db_path, store, mal):
     """Gör en ny kopia i en ny undermapp till `mal`. Returnerar (mapp, resultat av kontrollen)."""
     # Namnet har sekunder. Två kopior samma sekund får vänta på nästa sekund i stället för att krocka.
     while True:
-        tid = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H%M%S")
+        tid = _nu().strftime("%Y-%m-%dT%H%M%S")
         mapp = os.path.join(mal, f"diarium-{tid}")
         if not os.path.exists(mapp):
             break
