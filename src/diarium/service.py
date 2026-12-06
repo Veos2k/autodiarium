@@ -1090,15 +1090,33 @@ def sekretess_forslag_spara(conn, handling_id, lagrum, falt, motivering, aktor, 
                 "sekretess_ai_at = ?, sekretess_ai_begard_at = NULL WHERE id = ?",
                 (nytt_lagrum, nytt_falt, nu, handling_id))
             # Färgen följer markeringen (användaren 2026-10-09: en grön handling med "ingen känslig uppgift" fick
-            # ändå OSL 25:1). En markering är aldrig grön, och en osäker prövning är röd.
+            # ändå OSL 25:1). En markering är aldrig grön på vanliga handlingar, och en osäker prövning är röd.
+            # K9 (beslut av användaren 2026-12-06, Alternativ 1): på en standardblankett från Personalingången där
+            # steg 2 bara bekräftar blankettens fastställda standardgolv utan osäkerhet eller namn i beskrivningen
+            # bevaras GRON.
             gammal_niva = row["ai_sakerhet"] or "GRON"
             gamla_skal = [s for s in json.loads(row["ai_sakerhet_skal"] or "[]") if not s.startswith("AI-stödet var säkert")]
-            ny_niva = "ROD" if (motivering or "").startswith(("AI:n är osäker", "Osäkert")) else "GUL"
-            if SAKERHET_ORDNING.get(gammal_niva, 0) > SAKERHET_ORDNING[ny_niva]:
+            osaker_sekr = (motivering or "").startswith(("AI:n är osäker", "Osäkert"))
+            bekraftad_blankett = (
+                not osaker_sekr
+                and lagrum_samma
+                and falt_samma
+                and _standardblankett_med_fast_sekretess(conn, row, lagrum)
+            )
+            if bekraftad_blankett:
                 ny_niva = gammal_niva
-            skal_text = klipp_vid_mening(f"Sekretessprövningen föreslår en markering ({', '.join(lagrum)}): " + (motivering or ""), 600)
+                skal_text = klipp_vid_mening(f"Sekretessprövningen bekräftar markeringen ({', '.join(lagrum)}): " + (motivering or ""), 600)
+            else:
+                ny_niva = "ROD" if osaker_sekr else "GUL"
+                if SAKERHET_ORDNING.get(gammal_niva, 0) > SAKERHET_ORDNING[ny_niva]:
+                    ny_niva = gammal_niva
+                skal_text = klipp_vid_mening(f"Sekretessprövningen föreslår en markering ({', '.join(lagrum)}): " + (motivering or ""), 600)
             # Ta bort tidigare sekretessprövning-förslag och gammal tveksam-varning (PT2) så att bara nuvarande gäller.
-            skal_utan_sekr = [s for s in gamla_skal if not s.startswith("Sekretessprövningen föreslår") and s != TVEKSAM_MARKERING]
+            skal_utan_sekr = [
+                s for s in gamla_skal
+                if not s.startswith(("Sekretessprövningen föreslår", "Sekretessprövningen bekräftar"))
+                and s != TVEKSAM_MARKERING
+            ]
             conn.execute("UPDATE handling SET ai_sakerhet = ?, ai_sakerhet_skal = ? WHERE id = ?",
                          (ny_niva, json.dumps(skal_utan_sekr + [skal_text], ensure_ascii=False), handling_id))
             logg(conn, aktor[0], "UPDATE", "handling", handling_id,
@@ -1138,6 +1156,29 @@ SAKERHET_FORKLARING = {"GRON": "AI-stödet var säkert. En snabb kontroll räcke
                        "ROD": "Granska noga. AI-stödet var osäkert, eller handlingen är känslig."}
 
 
+PORTAL_STANDARD_LAGRUM = frozenset({"OSL 23:2 st.2", "OSL 23:1"})
+
+
+def _standardblankett_med_fast_sekretess(conn, row, sekretess_lagrum, allman_status=None):
+    """K9 (beslut av användaren 2026-12-06, Alternativ 1): upprättad standardblankett från Personalingången med
+    klar handlingstyp, neutral beskrivning utan deltagarnamn och enbart blankettens kända sekretessgolv."""
+    if not row or row["kanal"] != "PERSONALPORTAL" or row["riktning"] != "UPPRATTAD":
+        return False
+    status = allman_status if allman_status is not None else row["allman_status"]
+    if status in ("EJ_ALLMAN", "RINGA_BETYDELSE"):
+        return False
+    if not sekretess_lagrum or not (set(sekretess_lagrum) <= PORTAL_STANDARD_LAGRUM):
+        return False
+    if not (row["handlingstyp"] or "").strip() or not (row["beskrivning"] or "").strip():
+        return False
+    dolda = json.loads(row["sekretess_falt"] or "[]")
+    if "beskrivning" in dolda:
+        return False
+    if namnvakt(conn, row["arende_id"], row["beskrivning"]):
+        return False
+    return True
+
+
 def ai_sakerhet(conn, handling_id, allman_status, sekretess_lagrum, larm, fran_agenten=None):
     """Färgen och skälen för AI-stödets förslag. fran_agenten: {"niva", "skal": [...]} från agentens genomgångar."""
     niva, skal = "GRON", []
@@ -1155,16 +1196,22 @@ def ai_sakerhet(conn, handling_id, allman_status, sekretess_lagrum, larm, fran_a
         agent_skal = [agent_skal]
     for text in agent_skal[:8]:
         hoj(agent.get("niva") if agent.get("niva") in SAKERHET_ORDNING else "GUL", str(text)[:300])
+    h = conn.execute(
+        "SELECT datum_osaker, kanal, riktning, arende_id, beskrivning, handlingstyp, sekretess_falt, allman_status "
+        "FROM handling WHERE id = ?", (handling_id,),
+    ).fetchone()
+    if h and namnvakt(conn, h["arende_id"], h["beskrivning"]):
+        hoj("ROD", "Beskrivningen verkar innehålla ett deltagarnamn. Byt ut namnet innan du godkänner.")
     # Ett larm gör inte förslaget osäkrare: larmet går till rektorn som en notis (agent.py) och kränkning blir ett
     # elevärende. Registratorn sköter diariet och har inget att göra med larmet (användaren 2026-10-23).
-    if sekretess_lagrum:
+    portal_fast_sekr = _standardblankett_med_fast_sekretess(conn, h, sekretess_lagrum, allman_status=allman_status)
+    if sekretess_lagrum and not portal_fast_sekr:
         hoj("GUL", f"Handlingen har en sekretessmarkering ({', '.join(sekretess_lagrum)}). Kontrollera markeringen och "
                    "vad som döljs i diariet.")
     if allman_status in ("EJ_ALLMAN", "RINGA_BETYDELSE"):
         hoj("GUL", "AI-stödet föreslår att handlingen " + ("inte är allmän." if allman_status == "EJ_ALLMAN"
                                                             else "är av ringa betydelse."))
-    h = conn.execute("SELECT datum_osaker FROM handling WHERE id = ?", (handling_id,)).fetchone()
-    if h and h[0]:
+    if h and h["datum_osaker"]:
         hoj("GUL", "Datumet då handlingen kom in är osäkert.")
     text = "".join(r[0] or "" for r in conn.execute(
         "SELECT extraherad_text FROM fil WHERE handling_id = ? AND roll IN ('ORIGINAL', 'BILAGA')", (handling_id,)))
@@ -1175,7 +1222,13 @@ def ai_sakerhet(conn, handling_id, allman_status, sekretess_lagrum, larm, fran_a
     elif not text.strip():
         hoj("ROD", "AI-stödet kunde inte läsa någon text i filen. Förslaget bygger bara på filnamn och avsändare.")
     if not skal:
-        skal.append("AI-stödet var säkert: ingen känslig uppgift, och alla kontroller kom fram till samma sak.")
+        if portal_fast_sekr:
+            skal.append(
+                f"AI-stödet var säkert: standardblankett från Personalingången med fastställd sekretessmarkering "
+                f"({', '.join(sekretess_lagrum)}). En snabb kontroll räcker."
+            )
+        else:
+            skal.append("AI-stödet var säkert: ingen känslig uppgift, och alla kontroller kom fram till samma sak.")
     return niva, skal
 
 

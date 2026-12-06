@@ -82,6 +82,10 @@ Behåll dagens koder (`3.1`–`3.5`, `9.9`) bakåtkompatibla och lägg till tre 
 - `service.py` (`sekretess_att_prova`): automatisk sekretessprövning (steg 2) väntar tills steg 1 (`klassa`) har kört på ogranskade handlingar (`granskad_av IS NOT NULL OR (process_kod IS NOT NULL AND ai_vantar = 0)`).
 - `templates/handling.html`: byt det tvetydiga *"Inte granskad än"* mot *"Inte godkänd av registrator än"*, och visa *"AI-stödets sekretessbedömning."* i stället för *"AI-stödets säkerhet vid intaget."* om bara sekretessprövningen (inte intagsklassningen) har kört.
 
+### K9 — Stramare `osakerheter` och `GRON` på entydiga standardblanketter från Personalingången (beslut av användaren 2026-12-06, Alternativ 1)
+- `agent.py`: strama åt prompten för `osakerheter` (ta bort *"Hellre en osäkerhet för mycket"*) så att modellen lämnar `[]` för tydliga standardblanketter med klar träff i IHP:n och bara flaggar verklig tvetydighet.
+- `service.py` (`_standardblankett_med_fast_sekretess`, `ai_sakerhet`, `sekretess_forslag_spara`): en upprättad standardblankett från `PERSONALPORTAL` som har fastställd handlingstyp, neutral beskrivning utan deltagarnamn (`namnvakt`), läsbar text, inga modellosäkerheter och endast det förbestämda standardgolvet (`OSL 23:2 st.2` eller `OSL 23:1`) som bekräftas av sekretessprövningen får **`GRON`** (*"En snabb kontroll räcker"*). Vanliga inkommande handlingar, avvikande/tyngre sekretesslagrum (t.ex. `OSL 25:1`, `OSL 21:1`), osäker prövning och namn i beskrivningen ger fortsatt `GUL`/`ROD`.
+
 ## Status
 
 | Del | Status | Notering |
@@ -92,3 +96,4 @@ Behåll dagens koder (`3.1`–`3.5`, `9.9`) bakåtkompatibla och lägg till tre 
 | K4 — Fråga AI (`chatt.py`, `chatt.md`) | Klar | Ser IHP-handlingstyper + `handlingstyp`/`bevaras_till`, kan ändra `handlingstyp` via `andra_handling`, tydlig regel att taggar aldrig styr bevarandetid |
 | K5–K7 — Alla ogranskade handlingar AI-klassas + fixa `'1.4'` + ärlig UI-status | Klar | Full testsvit grön (`2 458 passed`), committad, pushad och driftsatt på demon |
 | K8 — Direkt omköning av äldre portalrader + stegordning + tydlig statusrad | Klar | Full testsvit grön (`2 459 passed`), committad, pushad och driftsatt på demon |
+| K9 — Stramare `osakerheter` + `GRON` på entydiga standardblanketter (`PERSONALPORTAL`) | Klar | Full testsvit grön (`2 466 passed`), driftsatt och verifierad mot lokal modell |

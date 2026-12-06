@@ -90,3 +90,113 @@ def test_listan_visar_farg_och_bara_grona_ar_forvalda(env):
     sida = BeautifulSoup(client.get(f"/handlingar/{andra}").text, "html.parser")
     assert "Larm." in sida.select_one(".sakerhet-ruta").get_text()
     assert "AI-stödets träffsäkerhet" in client.get("/installningar").text
+
+
+def _ny_portal(c, beskrivning="Omhändertagande av e-cigarett – åk 9A", arende_id=None,
+               text="Dokumentation av omhändertaget föremål. Elev: Melvin Mattsson (9A)."):
+    hid = c.execute(
+        "INSERT INTO handling (arende_id, riktning, allman_status, kanal, upprattad_at, beskrivning, "
+        "sekretess_lagrum, ai_vantar) VALUES (?, 'UPPRATTAD', 'ALLMAN', 'PERSONALPORTAL', "
+        "'2027-02-01T10:00:00+01:00', ?, ?, 1)",
+        (arende_id, beskrivning, json.dumps(["OSL 23:2 st.2"])),
+    ).lastrowid
+    c.execute(
+        "INSERT INTO fil (handling_id, sha256, mime, storlek, ursprungsnamn, roll, extraherad_text, skapad_at) "
+        "VALUES (?, ?, 'application/pdf', 100, 'omhandertagande.pdf', 'ORIGINAL', ?, '2027-02-01')",
+        (hid, "1" * 64, text),
+    )
+    c.commit()
+    return hid
+
+
+def test_k9_standardblankett_personalportal_blir_gron_nar_entydig(conn):
+    """K9 (beslut av användaren 2026-12-06, Alternativ 1): standardblankett från Personalingången med fastställd
+    sekretess (OSL 23:2 st.2), klar handlingstyp och utan modellosäkerhet blir GRON – även efter bekräftande steg 2."""
+    from diarium.service import klassa, sekretess_forslag_spara
+
+    hid = _ny_portal(conn)
+    klassa(
+        conn, hid, "inkommen_handling", "ALLMAN", "3.2", "UPPRATTAD", "2027-02-01T10:00",
+        "", "", "Omhändertagande av e-cigarett – åk 9A", ["OSL 23:2 st.2"], [], "Disciplinär åtgärd.",
+        aktor=("AI", "AI"), sakerhet={"niva": "GRON", "skal": []},
+        handlingstyp="Omhändertagande av föremål och enklare ordningsåtgärder (5 kap. skollagen)",
+    )
+    rad1 = conn.execute("SELECT ai_sakerhet, ai_sakerhet_skal FROM handling WHERE id = ?", (hid,)).fetchone()
+    assert rad1["ai_sakerhet"] == "GRON"
+    assert any("OSL 23:2 st.2" in s for s in json.loads(rad1["ai_sakerhet_skal"]))
+
+    # Steg 2 bekräftar exakt samma standardgolv -> förblir GRON
+    status = sekretess_forslag_spara(
+        conn, hid, ["OSL 23:2 st.2"], [],
+        "Disciplinär åtgärd för identifierbar elev omfattas av OSL 23:2 st.2.",
+        aktor=("AI", "AI"),
+    )
+    assert status == "satt"
+    rad2 = conn.execute("SELECT ai_sakerhet, ai_sakerhet_skal FROM handling WHERE id = ?", (hid,)).fetchone()
+    assert rad2["ai_sakerhet"] == "GRON"
+    assert any("OSL 23:2 st.2" in s for s in json.loads(rad2["ai_sakerhet_skal"]))
+
+
+def test_k9_personalportal_med_avvikelse_extra_lagrum_eller_namn_blir_inte_gron(conn):
+    """K9 säkerhetsräcken: extra/tyngre lagrum, osäkerhet eller elevnamn i beskrivningen ger fortsatt GUL/ROD."""
+    from diarium.service import arende_skapa, deltagare_lagg_till, klassa, sekretess_forslag_spara
+
+    # 1. Extra tyngre sekretess (OSL 25:1) i steg 2 -> GUL
+    h1 = _ny_portal(conn)
+    klassa(
+        conn, h1, "inkommen_handling", "ALLMAN", "3.2", "UPPRATTAD", "2027-02-01T10:00",
+        "", "", "Omhändertagande av e-cigarett – åk 9A", ["OSL 23:2 st.2"], [], "ok",
+        aktor=("AI", "AI"), sakerhet={"niva": "GRON", "skal": []},
+        handlingstyp="Omhändertagande av föremål och enklare ordningsåtgärder (5 kap. skollagen)",
+    )
+    sekretess_forslag_spara(
+        conn, h1, ["OSL 23:2 st.2", "OSL 25:1"], [],
+        "Innehåller även medicinska uppgifter.", aktor=("AI", "AI"),
+    )
+    assert conn.execute("SELECT ai_sakerhet FROM handling WHERE id = ?", (h1,)).fetchone()[0] == "GUL"
+
+    # 2. Osäker sekretessprövning i steg 2 -> ROD
+    h2 = _ny_portal(conn)
+    klassa(
+        conn, h2, "inkommen_handling", "ALLMAN", "3.2", "UPPRATTAD", "2027-02-01T10:00",
+        "", "", "Omhändertagande av e-cigarett – åk 9A", ["OSL 23:2 st.2"], [], "ok",
+        aktor=("AI", "AI"), sakerhet={"niva": "GRON", "skal": []},
+        handlingstyp="Omhändertagande av föremål och enklare ordningsåtgärder (5 kap. skollagen)",
+    )
+    sekretess_forslag_spara(
+        conn, h2, ["OSL 23:2 st.2"], [],
+        "Osäkert om sekretess gäller i detta fall.", aktor=("AI", "AI"),
+    )
+    assert conn.execute("SELECT ai_sakerhet FROM handling WHERE id = ?", (h2,)).fetchone()[0] == "ROD"
+
+    # 3. Modellen själv rapporterar osäkerhet -> GUL
+    h3 = _ny_portal(conn)
+    klassa(
+        conn, h3, "inkommen_handling", "ALLMAN", "3.2", "UPPRATTAD", "2027-02-01T10:00",
+        "", "", "Omhändertagande av e-cigarett – åk 9A", ["OSL 23:2 st.2"], [], "ok",
+        aktor=("AI", "AI"), sakerhet={"niva": "GUL", "skal": ["AI-stödet är osäkert på processen."]},
+        handlingstyp="Omhändertagande av föremål och enklare ordningsåtgärder (5 kap. skollagen)",
+    )
+    assert conn.execute("SELECT ai_sakerhet FROM handling WHERE id = ?", (h3,)).fetchone()[0] == "GUL"
+
+    # 4. Deltagarnamn i beskrivningen (namnvakt) -> ROD (aldrig Grön!)
+    aid = arende_skapa(conn, "Omhändertaget föremål – åk 9A", typ="OMHANDERTAGANDE")
+    deltagare_lagg_till(conn, aid, "ELEV", "Melvin Mattsson", "9A")
+    h4 = _ny_portal(conn, beskrivning="Omhändertagande av föremål – Melvin Mattsson", arende_id=aid)
+    klassa(
+        conn, h4, "inkommen_handling", "ALLMAN", "3.2", "UPPRATTAD", "2027-02-01T10:00",
+        "", "", "Omhändertagande av föremål – Melvin Mattsson", ["OSL 23:2 st.2"], [], "ok",
+        aktor=("AI", "AI"), sakerhet={"niva": "GRON", "skal": []},
+        handlingstyp="Omhändertagande av föremål och enklare ordningsåtgärder (5 kap. skollagen)",
+    )
+    assert conn.execute("SELECT ai_sakerhet FROM handling WHERE id = ?", (h4,)).fetchone()[0] == "ROD"
+
+
+def test_k9_prompt_uppmanar_inte_till_onodiga_osakerheter():
+    """K9: klassningsprompten uppmanar inte modellen att gissa fram osäkerheter på glasklara standardblanketter."""
+    from diarium.agent import bygg_systemprompt
+
+    sp = bygg_systemprompt("", "{}", "")
+    assert "Hellre en osäkerhet för mycket" not in sp
+    assert "standardblankett" in sp.lower()
+

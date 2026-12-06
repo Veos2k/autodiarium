@@ -85,8 +85,10 @@ Prioritera hot, vald, krankning, oro och skyddad_identitet om handlingen gäller
 oro bara när handlingen själv är en ny signal om att ett barn far illa, som skolan kan behöva anmäla. Inte när
 socialtjänsten, polisen, BUP eller en annan myndighet skriver om sitt eget ärende: de vet redan, och larmet ger rektorn
 inget att göra (användaren 2026-10-23).
-osakerheter: lista det du inte är helt säker på (ALLMAN_STATUS, PROCESS, AVSANDARE_MOTTAGARE, DATUM,
-BESKRIVNING). Var ärlig. Hellre en osäkerhet för mycket: registratorn granskar då den handlingen noggrannare.
+osakerheter: lista bara fält där handlingen verkligen är tvetydig, motsägelsefull eller ofullständig (ALLMAN_STATUS,
+PROCESS, AVSANDARE_MOTTAGARE, DATUM, BESKRIVNING). Lämna tom lista [] när handlingen är tydlig, till exempel en
+standardblankett från Personalingången eller ett dokument som direkt matchar en process och handlingstyp i IHP:n.
+Lägg inte till osäkerheter av gammal vana.
 taggar: 1–8 slugs ur listan Taggar ovan. Aldrig namn eller känsliga ord.
 nya_taggar: lämna oftast tom lista []. Föreslå bara en ny tagg (högst 1) om handlingen hör till ett tydligt, återkommande tema eller en nisch på skolan där ingen befintlig tagg ovan passar (facett: amne, dokumenttyp, verksamhet eller motpart). Aldrig namn på elever, vårdnadshavare, personal eller klasser, och aldrig datum eller engångshändelser.
 
