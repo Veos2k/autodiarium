@@ -62,10 +62,18 @@ class SpendTracker:
     def add_usage(self, usage: Any) -> None:
         if not usage:
             return
-        self.input_tokens += int(getattr(usage, "total_input_tokens", 0) or 0)
-        self.cached_tokens += int(getattr(usage, "total_cached_tokens", 0) or 0)
-        self.output_tokens += int(getattr(usage, "total_output_tokens", 0) or 0)
-        self.thought_tokens += int(getattr(usage, "total_thought_tokens", 0) or 0)
+        self.input_tokens += int(
+            getattr(usage, "prompt_token_count", None) or getattr(usage, "total_input_tokens", 0) or 0
+        )
+        self.cached_tokens += int(
+            getattr(usage, "cached_content_token_count", None) or getattr(usage, "total_cached_tokens", 0) or 0
+        )
+        self.output_tokens += int(
+            getattr(usage, "candidates_token_count", None) or getattr(usage, "total_output_tokens", 0) or 0
+        )
+        self.thought_tokens += int(
+            getattr(usage, "thoughts_token_count", None) or getattr(usage, "total_thought_tokens", 0) or 0
+        )
 
     @property
     def usd(self) -> float:
@@ -166,53 +174,42 @@ def local_demo_server() -> Iterator[Tuple[str, str]]:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-def computer_use_tools() -> List[Dict[str, Any]]:
-    return [
-        {
-            "type": "computer_use",
-            "environment": "browser",
-            "enable_prompt_injection_detection": True,
-            "disabled_safety_policies": ["data_modification", "sensitive_data_modification"],
-        }
-    ]
+def build_generate_config(thinking_level: str, use_computer_use: bool = True) -> Any:
+    """Bygger GenerateContentConfig för Gemini Computer Use (med implicit cache på historiken)."""
+    from google.genai import types
+
+    tools = []
+    if use_computer_use:
+        tools.append(
+            types.Tool(
+                computer_use=types.ComputerUse(
+                    environment=types.Environment.ENVIRONMENT_BROWSER,
+                    enable_prompt_injection_detection=True,
+                )
+            )
+        )
+    return types.GenerateContentConfig(
+        system_instruction=SYSTEM_INSTRUCTION,
+        tools=tools or None,
+        thinking_config=types.ThinkingConfig(thinking_level=thinking_level.upper()),
+    )
 
 
-def build_initial_request(
-    model: str,
-    prompt_text: str,
-    screenshot_b64: str,
-    thinking_level: str,
-) -> Dict[str, Any]:
-    return {
-        "model": model,
-        "system_instruction": SYSTEM_INSTRUCTION,
-        "input": [
-            {"type": "text", "text": prompt_text},
-            {"type": "image", "mime_type": "image/png", "data": screenshot_b64},
-        ],
-        "tools": computer_use_tools(),
-        "generation_config": {"thinking_level": thinking_level},
-    }
+def extract_function_calls(response: Any) -> List[Any]:
+    cands = getattr(response, "candidates", None) or []
+    if not cands or not getattr(cands[0], "content", None):
+        return []
+    parts = getattr(cands[0].content, "parts", None) or []
+    return [p.function_call for p in parts if getattr(p, "function_call", None)]
 
 
-def build_followup_request(
-    model: str,
-    previous_interaction_id: str,
-    function_results: List[Dict[str, Any]],
-    thinking_level: str,
-) -> Dict[str, Any]:
-    return {
-        "model": model,
-        "previous_interaction_id": previous_interaction_id,
-        "input": function_results,
-        "tools": computer_use_tools(),
-        "generation_config": {"thinking_level": thinking_level},
-    }
-
-
-def extract_function_calls(interaction: Any) -> List[Any]:
-    steps = getattr(interaction, "steps", None) or []
-    return [s for s in steps if getattr(s, "type", None) == "function_call"]
+def extract_response_text(response: Any) -> str:
+    cands = getattr(response, "candidates", None) or []
+    if not cands or not getattr(cands[0], "content", None):
+        return (getattr(response, "text", None) or "").strip()
+    parts = getattr(cands[0].content, "parts", None) or []
+    texts = [p.text for p in parts if getattr(p, "text", None) and not getattr(p, "thought", False)]
+    return "\n".join(texts).strip()
 
 
 def run_persona(
@@ -232,6 +229,8 @@ def run_persona(
     save_all_screenshots: bool,
     dry_run: bool,
 ) -> Dict[str, Any]:
+    from google.genai import types
+
     shot_dir = os.path.join(out_dir, persona.id)
     started = time.time()
     actions_log: List[Dict[str, Any]] = []
@@ -266,33 +265,33 @@ def run_persona(
             bs.demo_login(persona.demo_knapp)
         bs.goto(persona.start_path)
         bs.check_layout()
-        init_b64 = bs.screenshot_b64("step_00_start", force_save=save_all_screenshots)
+        init_png = bs.screenshot_bytes("step_00_start", force_save=save_all_screenshots)
 
         prompt_text = bygg_uppdrag_prompt(persona, base_url, max_steps)
-        req1 = build_initial_request(model, prompt_text, init_b64, thinking_level)
+        cfg = build_generate_config(thinking_level, use_computer_use=True)
+        contents: List[Any] = [
+            types.Content(
+                role="user",
+                parts=[
+                    types.Part(text=prompt_text),
+                    types.Part.from_bytes(data=init_png, mime_type="image/png"),
+                ],
+            )
+        ]
 
         if dry_run:
-            # Validera payloaden skarpt mot google-genai:s egna Pydantic-modeller (0 API-anrop).
-            from google.genai._gaos.types.interactions.createmodelinteraction import CreateModelInteraction
-
-            CreateModelInteraction.model_validate(req1)
-            fake_followup = build_followup_request(
-                model,
-                "dry_run_id",
-                [
-                    {
-                        "type": "function_result",
-                        "name": "click_at",
-                        "call_id": "dry_call_1",
-                        "result": [
-                            {"type": "text", "text": json.dumps({"url": bs.page.url, "status": "ok"})},
-                            {"type": "image", "mime_type": "image/png", "data": init_b64},
-                        ],
-                    }
-                ],
-                thinking_level,
+            # Validera GenerateContentConfig och FunctionResponse-delar mot SDK:ts Pydantic-modeller (0 API-anrop).
+            _ = types.Part(
+                function_response=types.FunctionResponse(
+                    name="click_at",
+                    response={"url": bs.page.url, "status": "ok"},
+                    parts=[
+                        types.FunctionResponsePart(
+                            inline_data=types.FunctionResponseBlob(mime_type="image/png", data=init_png)
+                        )
+                    ],
+                )
             )
-            CreateModelInteraction.model_validate(fake_followup)
             stop_reason = "dry_run_ok"
             report_md = f"Dry-run OK på `{bs.page.url}` (SDK-payload validerad, 0 API-anrop)."
         else:
@@ -300,87 +299,109 @@ def run_persona(
                 stop_reason = "budget_cap"
                 report_md = f"Stoppad före start: kostnadstaket (${max_usd:.2f}) nått."
             else:
-                interaction = client.interactions.create(**req1)
-                spend.add_usage(getattr(interaction, "usage", None))
+                try:
+                    resp = client.models.generate_content(model=model, contents=contents, config=cfg)
+                    spend.add_usage(getattr(resp, "usage_metadata", None))
 
-                for step_nr in range(1, max_steps + 1):
-                    calls = extract_function_calls(interaction)
-                    if not calls:
-                        report_md = (getattr(interaction, "output_text", None) or "").strip()
-                        stop_reason = "completed"
-                        break
+                    for step_nr in range(1, max_steps + 1):
+                        model_content = resp.candidates[0].content if getattr(resp, "candidates", None) else None
+                        if model_content:
+                            contents.append(model_content)
+                        calls = extract_function_calls(resp)
+                        if not calls:
+                            report_md = extract_response_text(resp)
+                            stop_reason = "completed"
+                            break
 
-                    if spend.usd >= max_usd:
-                        stop_reason = "budget_cap"
-                        report_md = (getattr(interaction, "output_text", None) or "").strip() or (
-                            f"Avbruten vid steg {step_nr}: kostnadstaket (${max_usd:.2f}) nått."
-                        )
-                        break
+                        if spend.usd >= max_usd:
+                            stop_reason = "budget_cap"
+                            report_md = extract_response_text(resp) or (
+                                f"Avbruten vid steg {step_nr}: kostnadstaket (${max_usd:.2f}) nått."
+                            )
+                            break
 
-                    fn_results: List[Dict[str, Any]] = []
-                    for idx, call in enumerate(calls):
-                        cname = getattr(call, "name", "")
-                        cargs = dict(getattr(call, "arguments", None) or {})
-                        cid = getattr(call, "id", f"call_{step_nr}_{idx}")
-                        res = bs.execute_action(cname, cargs)
-                        has_issue = bool(
-                            res.get("status") != "ok"
-                            or res.get("new_console_errors")
-                            or res.get("new_page_errors")
-                            or res.get("new_http_5xx")
-                            or res.get("new_layout_issues")
-                        )
-                        shot_b64 = bs.screenshot_b64(f"step_{step_nr:02d}_{cname}", force_save=has_issue)
-                        actions_log.append(
-                            {
-                                "step": step_nr,
-                                "action": cname,
-                                "intent": cargs.get("intent", ""),
-                                "url": res.get("url", ""),
-                                "status": res.get("status", "ok"),
-                            }
-                        )
-                        fn_results.append(
-                            {
-                                "type": "function_result",
+                        fr_parts: List[Any] = []
+                        for call in calls:
+                            cname = getattr(call, "name", "")
+                            cargs = dict(getattr(call, "args", None) or {})
+                            cid = getattr(call, "id", None)
+                            res = bs.execute_action(cname, cargs)
+                            has_issue = bool(
+                                res.get("status") != "ok"
+                                or res.get("new_console_errors")
+                                or res.get("new_page_errors")
+                                or res.get("new_http_5xx")
+                                or res.get("new_layout_issues")
+                            )
+                            shot_png = bs.screenshot_bytes(f"step_{step_nr:02d}_{cname}", force_save=has_issue)
+                            actions_log.append(
+                                {
+                                    "step": step_nr,
+                                    "action": cname,
+                                    "args": {k: str(v)[:80] for k, v in cargs.items() if k != "intent"},
+                                    "intent": cargs.get("intent", ""),
+                                    "url": res.get("url", ""),
+                                    "status": res.get("status", "ok"),
+                                }
+                            )
+                            fr_kwargs: Dict[str, Any] = {
                                 "name": cname,
-                                "call_id": cid,
-                                "result": [
-                                    {"type": "text", "text": json.dumps(res, ensure_ascii=False)},
-                                    {"type": "image", "mime_type": "image/png", "data": shot_b64},
+                                "response": res,
+                                "parts": [
+                                    types.FunctionResponsePart(
+                                        inline_data=types.FunctionResponseBlob(mime_type="image/png", data=shot_png)
+                                    )
                                 ],
                             }
-                        )
+                            if cid:
+                                fr_kwargs["id"] = cid
+                            fr_parts.append(types.Part(function_response=types.FunctionResponse(**fr_kwargs)))
 
-                    req_next = build_followup_request(model, interaction.id, fn_results, thinking_level)
-                    interaction = client.interactions.create(**req_next)
-                    spend.add_usage(getattr(interaction, "usage", None))
-                else:
-                    report_md = (getattr(interaction, "output_text", None) or "").strip()
-                    stop_reason = "max_steps"
-                    if not report_md and spend.usd < max_usd:
-                        # Be om slutrapporten utan fler klick.
-                        final_int = client.interactions.create(
-                            model=model,
-                            previous_interaction_id=interaction.id,
-                            input=(
-                                "Steggränsen är nådd. Gör inga fler klick. Skriv nu din koncisa "
-                                "buggrapport i Markdown utifrån det du sett."
-                            ),
-                            generation_config={"thinking_level": thinking_level},
-                        )
-                        spend.add_usage(getattr(final_int, "usage", None))
-                        report_md = (getattr(final_int, "output_text", None) or "").strip()
+                        contents.append(types.Content(role="user", parts=fr_parts))
+                        resp = client.models.generate_content(model=model, contents=contents, config=cfg)
+                        spend.add_usage(getattr(resp, "usage_metadata", None))
+                    else:
+                        model_content = resp.candidates[0].content if getattr(resp, "candidates", None) else None
+                        if model_content:
+                            contents.append(model_content)
+                        report_md = extract_response_text(resp)
+                        stop_reason = "max_steps"
+                        if not report_md and spend.usd < max_usd:
+                            # Be om slutrapporten utan fler klick.
+                            contents.append(
+                                types.Content(
+                                    role="user",
+                                    parts=[
+                                        types.Part(
+                                            text=(
+                                                "Steggränsen är nådd. Gör inga fler klick. Skriv nu din koncisa "
+                                                "buggrapport i Markdown utifrån det du sett."
+                                            )
+                                        )
+                                    ],
+                                )
+                            )
+                            final_resp = client.models.generate_content(
+                                model=model,
+                                contents=contents,
+                                config=build_generate_config(thinking_level, use_computer_use=False),
+                            )
+                            spend.add_usage(getattr(final_resp, "usage_metadata", None))
+                            report_md = extract_response_text(final_resp)
+                except Exception as e:  # noqa: BLE001
+                    stop_reason = f"api_error: {type(e).__name__}"
+                    bs.screenshot_bytes("api_error", force_save=True)
+                    report_md = f"Avbröts p.g.a. API-fel på `{bs.page.url}`: `{e}`"
 
         hard_issues = bool(bs.fel.console_errors or bs.fel.page_errors or bs.fel.http_5xx or bs.fel.layout_issues)
         if hard_issues and not bs.sparade_skarmbilder:
-            bs.screenshot_b64("final_issue", force_save=True)
+            bs.screenshot_bytes("final_issue", force_save=True)
 
         return {
             "persona": persona.id,
             "namn": persona.namn,
             "roll": persona.roll,
-            "status": "issues" if hard_issues else "ok",
+            "status": "issues" if (hard_issues or stop_reason.startswith("api_error")) else "ok",
             "stop_reason": stop_reason,
             "steps": len(actions_log),
             "seconds": round(time.time() - started, 1),

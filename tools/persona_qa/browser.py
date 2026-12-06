@@ -43,8 +43,11 @@ _KEY_MAP = {
 }
 
 
-def map_key_combo(keys: str) -> str:
-    delar = [k.strip() for k in str(keys or "").replace(" ", "+").split("+") if k.strip()]
+def map_key_combo(keys: Any) -> str:
+    if isinstance(keys, (list, tuple)):
+        delar = [str(k).strip() for k in keys if str(k).strip()]
+    else:
+        delar = [k.strip() for k in str(keys or "").replace(" ", "+").split("+") if k.strip()]
     return "+".join(_KEY_MAP.get(d.lower(), d) for d in delar)
 
 
@@ -54,6 +57,15 @@ def denormalize(val: Any, size: int) -> int:
     except (TypeError, ValueError):
         return 0
     return max(0, min(size - 1, round(v * size / 1000.0)))
+
+
+def _extract_xy(args: Dict[str, Any], width: int, height: int) -> Optional[Tuple[int, int]]:
+    if "x" in args and "y" in args and args["x"] is not None and args["y"] is not None:
+        return denormalize(args["x"], width), denormalize(args["y"], height)
+    coord = args.get("coordinate") or args.get("point")
+    if isinstance(coord, (list, tuple)) and len(coord) >= 2:
+        return denormalize(coord[0], width), denormalize(coord[1], height)
+    return None
 
 
 def same_origin(url: str, base_url: str) -> bool:
@@ -129,10 +141,7 @@ class BrowserSession:
 
         self.page.on(
             "console",
-            lambda m: self.fel.console_errors.append(
-                {"url": self.page.url, "src": (m.location or {}).get("url", ""), "text": m.text}
-            )
-            if m.type == "error" else None,
+            lambda m: self._on_console_error(m) if m.type == "error" else None,
         )
         self.page.on(
             "pageerror",
@@ -155,6 +164,17 @@ class BrowserSession:
             finally:
                 if self._pw:
                     self._pw.stop()
+
+    def _on_console_error(self, msg) -> None:
+        txt = msg.text or ""
+        # 400/403-svar från avsiktliga validerings- och behörighetstester loggas i http_4xx, inte som JS-krasch.
+        if "Failed to load resource: the server responded with a status of 400" in txt or (
+            "Failed to load resource: the server responded with a status of 403" in txt
+        ):
+            return
+        self.fel.console_errors.append(
+            {"url": self.page.url, "src": (msg.location or {}).get("url", ""), "text": txt}
+        )
 
     def _on_response(self, resp) -> None:
         status = resp.status
@@ -226,7 +246,7 @@ class BrowserSession:
                 found.append(entry)
         return found
 
-    def screenshot_b64(self, tag: str = "", force_save: bool = False) -> str:
+    def screenshot_bytes(self, tag: str = "", force_save: bool = False) -> bytes:
         assert self.page is not None
         raw = self.page.screenshot(type="png")
         if self.screenshot_dir and (self.save_all_screenshots or force_save):
@@ -235,7 +255,10 @@ class BrowserSession:
             with open(fname, "wb") as f:
                 f.write(raw)
             self.sparade_skarmbilder.append(fname)
-        return base64.b64encode(raw).decode("ascii")
+        return raw
+
+    def screenshot_b64(self, tag: str = "", force_save: bool = False) -> str:
+        return base64.b64encode(self.screenshot_bytes(tag=tag, force_save=force_save)).decode("ascii")
 
     def execute_action(self, name: str, args: Dict[str, Any]) -> Dict[str, Any]:
         """Utför ett Gemini Computer Use-anrop i Playwright och returnerar statusdict."""
@@ -246,7 +269,7 @@ class BrowserSession:
         error_msg = ""
 
         try:
-            if name == "open_web_browser":
+            if name in ("open_web_browser", "screenshot"):
                 pass
             elif name == "navigate":
                 url = str(args.get("url") or "").strip()
@@ -257,21 +280,47 @@ class BrowserSession:
                 self.goto(url)
             elif name == "search":
                 self.goto("/sok")
-            elif name == "click_at":
-                x = denormalize(args.get("x"), self.width)
-                y = denormalize(args.get("y"), self.height)
-                self.page.mouse.click(x, y)
-            elif name == "hover_at":
-                x = denormalize(args.get("x"), self.width)
-                y = denormalize(args.get("y"), self.height)
-                self.page.mouse.move(x, y)
-            elif name == "type_text_at":
-                x = denormalize(args.get("x"), self.width)
-                y = denormalize(args.get("y"), self.height)
+            elif name in ("click_at", "click", "left_click"):
+                pt = _extract_xy(args, self.width, self.height)
+                if pt:
+                    self.page.mouse.click(pt[0], pt[1])
+            elif name == "double_click":
+                pt = _extract_xy(args, self.width, self.height)
+                if pt:
+                    self.page.mouse.dblclick(pt[0], pt[1])
+            elif name == "triple_click":
+                pt = _extract_xy(args, self.width, self.height)
+                if pt:
+                    self.page.mouse.click(pt[0], pt[1], click_count=3)
+            elif name == "right_click":
+                pt = _extract_xy(args, self.width, self.height)
+                if pt:
+                    self.page.mouse.click(pt[0], pt[1], button="right")
+            elif name == "middle_click":
+                pt = _extract_xy(args, self.width, self.height)
+                if pt:
+                    self.page.mouse.click(pt[0], pt[1], button="middle")
+            elif name in ("hover_at", "hover", "mouse_move"):
+                pt = _extract_xy(args, self.width, self.height)
+                if pt:
+                    self.page.mouse.move(pt[0], pt[1])
+            elif name in ("mouse_down", "press_mouse_button"):
+                pt = _extract_xy(args, self.width, self.height)
+                if pt:
+                    self.page.mouse.move(pt[0], pt[1])
+                self.page.mouse.down(button=str(args.get("button") or "left"))
+            elif name in ("mouse_up", "release_mouse_button"):
+                pt = _extract_xy(args, self.width, self.height)
+                if pt:
+                    self.page.mouse.move(pt[0], pt[1])
+                self.page.mouse.up(button=str(args.get("button") or "left"))
+            elif name in ("type_text_at", "type_text", "type"):
+                pt = _extract_xy(args, self.width, self.height)
                 text = str(args.get("text") or "")
-                press_enter = bool(args.get("press_enter", True))
-                clear_before = bool(args.get("clear_before_typing", True))
-                self.page.mouse.click(x, y)
+                press_enter = bool(args.get("press_enter", name == "type_text_at"))
+                clear_before = bool(args.get("clear_before_typing", name == "type_text_at"))
+                if pt:
+                    self.page.mouse.click(pt[0], pt[1])
                 if clear_before:
                     self.page.keyboard.press("Control+A")
                     self.page.keyboard.press("Backspace")
@@ -279,42 +328,58 @@ class BrowserSession:
                     self.page.keyboard.type(text, delay=15)
                 if press_enter:
                     self.page.keyboard.press("Enter")
-            elif name == "key_combination":
+            elif name in ("key_combination", "press_key", "shortcut", "press_key_combination"):
                 combo = map_key_combo(args.get("keys") or args.get("key") or "")
                 if combo:
                     self.page.keyboard.press(combo)
-            elif name == "scroll_document":
-                direction = str(args.get("direction") or "down").lower()
-                mag = int(args.get("magnitude") or 600)
-                dx, dy = {"down": (0, mag), "up": (0, -mag), "right": (mag, 0), "left": (-mag, 0)}.get(
-                    direction, (0, mag)
-                )
+            elif name == "key_down":
+                combo = map_key_combo(args.get("key") or args.get("keys") or "")
+                if combo:
+                    self.page.keyboard.down(combo)
+            elif name in ("key_up", "release_key"):
+                combo = map_key_combo(args.get("key") or args.get("keys") or "")
+                if combo:
+                    self.page.keyboard.up(combo)
+            elif name in ("scroll", "scroll_document", "scroll_at"):
+                pt = _extract_xy(args, self.width, self.height)
+                if pt:
+                    self.page.mouse.move(pt[0], pt[1])
+                if "delta_x" in args or "delta_y" in args:
+                    dx = int(args.get("delta_x") or 0)
+                    dy = int(args.get("delta_y") or 0)
+                else:
+                    direction = str(args.get("direction") or "down").lower()
+                    mag = int(
+                        args.get("magnitude_in_pixels")
+                        or args.get("magnitude")
+                        or args.get("amount")
+                        or (int(args.get("clicks") or 5) * 100)
+                    )
+                    dx, dy = {"down": (0, mag), "up": (0, -mag), "right": (mag, 0), "left": (-mag, 0)}.get(
+                        direction, (0, mag)
+                    )
                 self.page.mouse.wheel(dx, dy)
-            elif name == "scroll_at":
-                x = denormalize(args.get("x"), self.width)
-                y = denormalize(args.get("y"), self.height)
-                direction = str(args.get("direction") or "down").lower()
-                mag = int(args.get("magnitude") or 500)
-                self.page.mouse.move(x, y)
-                dx, dy = {"down": (0, mag), "up": (0, -mag), "right": (mag, 0), "left": (-mag, 0)}.get(
-                    direction, (0, mag)
-                )
-                self.page.mouse.wheel(dx, dy)
-            elif name == "drag_and_drop":
-                sx = denormalize(args.get("x"), self.width)
-                sy = denormalize(args.get("y"), self.height)
-                dx = denormalize(args.get("destination_x"), self.width)
-                dy = denormalize(args.get("destination_y"), self.height)
+            elif name in ("drag_and_drop", "drag"):
+                path = args.get("path")
+                if isinstance(path, list) and len(path) >= 2:
+                    sx, sy = denormalize(path[0][0], self.width), denormalize(path[0][1], self.height)
+                    dx, dy = denormalize(path[-1][0], self.width), denormalize(path[-1][1], self.height)
+                else:
+                    sx = denormalize(args.get("start_x", args.get("x")), self.width)
+                    sy = denormalize(args.get("start_y", args.get("y")), self.height)
+                    dx = denormalize(args.get("end_x", args.get("destination_x")), self.width)
+                    dy = denormalize(args.get("end_y", args.get("destination_y")), self.height)
                 self.page.mouse.move(sx, sy)
                 self.page.mouse.down()
                 self.page.mouse.move(dx, dy, steps=8)
                 self.page.mouse.up()
-            elif name == "go_back":
+            elif name in ("go_back", "back"):
                 self.page.go_back(wait_until="domcontentloaded")
-            elif name == "go_forward":
+            elif name in ("go_forward", "forward"):
                 self.page.go_forward(wait_until="domcontentloaded")
-            elif name == "wait_5_seconds":
-                time.sleep(2.5)  # snabbare väntan lokalt än 5 s
+            elif name in ("wait_5_seconds", "wait", "pause"):
+                secs = min(5.0, max(0.5, float(args.get("seconds") or args.get("duration") or 2.0)))
+                time.sleep(secs)
             else:
                 status = "unsupported_action"
                 error_msg = f"Okänd åtgärd: {name}"
