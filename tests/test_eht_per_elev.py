@@ -51,7 +51,10 @@ def test_anmalan_om_tva_elever_blir_tva_arenden(env, monkeypatch):
     for i in ids:
         rubrik, anm = c.execute("SELECT rubrik, anmalan_data FROM arende WHERE id = ?", (i,)).fetchone()
         klass = c.execute("SELECT enhet FROM arende_deltagare WHERE arende_id = ? AND roll = 'ELEV'", (i,)).fetchone()[0]
-        assert rubrik == f"Anmälan om kränkande behandling, {klass}", rubrik
+        # Ändrat medvetet (genomgång 2026-12-05, G29): rubriken har elevens årskurs, inte klassen. Varje ärende har
+        # fortfarande sin egen elevs årskurs.
+        from diarium.eht_statistik import arskurs
+        assert rubrik == f"Anmälan om kränkande behandling, åk {arskurs(klass)}", (rubrik, klass)
         assert json.loads(anm)["vad"].startswith("Hanna Holm knuffade"), "det som anmälan sa förifyller båda"
         assert c.execute("SELECT COUNT(*) FROM arende_deltagare WHERE arende_id = ? AND namn = 'Ola Idrott'", (i,)).fetchone()[0] == 1, \
             "personalen som anmälde är med i båda"
