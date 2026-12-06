@@ -57,6 +57,8 @@ def forifyll(conn, arende, uppgift):
         if falt:
             ids = [str(d["id"]) for d in inblandade_lista(conn, arende["id"], arende.get("typ"))]
             varden = {**varden, **{f: ids for f in falt}}
+        if uppgift["mall"] == "ANMAL_HUVUDMAN" and allvar_omprovad(arende):
+            varden = {**varden, "allvar": allvar_omprovad(arende)["allvar"]}
         if uppgift["mall"] == "UNDERRATTA_HEMKOMMUN" and not varden.get("hemkommun"):
             from .skolregister import installning
             kommun = installning(conn, "huvudman_kommun")
@@ -203,8 +205,11 @@ LAG_ALLVAR = ("Allvarlig kränkning", "Upprepad kränkning", "Kränkning av någ
 
 def arende_allvar(conn, a):
     """Vad kränkningen gäller (ett val i eht_mallar.ALLVAR): det inskickade steget Dokumentera, valet vid
-    registreringen, ett sparat utkast, anmälan på webben. Tom sträng när ingen har sagt det."""
+    registreringen, ett sparat utkast, anmälan på webben. Tom sträng när ingen har sagt det. En omprövning
+    (omprova_allvar) går före allt annat."""
     a = dict(a)
+    if allvar_omprovad(a):
+        return allvar_omprovad(a)["allvar"]
     inskickat, utkast = "", ""
     for r in conn.execute("SELECT data FROM arende_uppgift WHERE arende_id = ? AND mall = 'INFORMERA_REKTOR' "
                           "AND data IS NOT NULL ORDER BY id", (a["id"],)):
@@ -220,6 +225,41 @@ def arende_allvar(conn, a):
         if v in M.ALLVAR:
             return v
     return ""
+
+
+def allvar_omprovad(a):
+    """Omprövningen av vad kränkningen gäller ({allvar, skal, at}), eller None."""
+    return json.loads(a["allvar_omprovad"]) if a.get("allvar_omprovad") else None
+
+
+def omprova_allvar(conn, user, aid, allvar, skal):
+    """Utredningen visar att kränkningen är allvarlig, upprepad eller gjord av personal fast steget Dokumentera sa
+    något annat (genomgång 2026-12-05, G3). Rektorn eller ärendets ansvariga anger det med ett kort skäl; då följer
+    lagen (folj_lagen): rektorns notis och steget Anmäl till huvudman (skollagen 6 kap. 10 § andra–fjärde st.)."""
+    from .db import logg
+    a = _arende(conn, aid)
+    if a["typ"] != "KRANKNING":
+        raise HTTPException(400, "Bara en kränkning anmäls till huvudman här.")
+    if user["roll"] != "BESLUTSFATTARE" and a["tilldelad_id"] != user["id"]:
+        raise HTTPException(403, "Bara rektorn och den som ansvarar för ärendet kan ändra det här.")
+    if lagen_kraver(conn, aid) is not False:
+        raise HTTPException(409, "Lagen kräver redan anmälan, eller så står det inte än vad kränkningen gäller.")
+    if allvar not in LAG_ALLVAR:
+        raise HTTPException(400, "Välj vad kränkningen gäller.", headers={"X-Fel-Falt": "allvar"})
+    skal = " ".join(str(skal or "").split())
+    if not skal:
+        raise HTTPException(400, "Skriv kort varför.", headers={"X-Fel-Falt": "skal"})
+    if len(skal) > 500:
+        raise HTTPException(400, "Skälet är för långt (högst 500 tecken).", headers={"X-Fel-Falt": "skal"})
+    with conn:
+        conn.execute("UPDATE arende SET allvar_omprovad = ? WHERE id = ?",
+                     (json.dumps({"allvar": allvar, "skal": skal, "at": _nu().isoformat(timespec="seconds")},
+                                 ensure_ascii=False), aid))
+        # Skälet är fritext och kan ha namn: det står i ärendet, inte i loggen.
+        logg(conn, "ANVANDARE", "UPDATE", "arende", aid, efter=json.dumps({"allvar_omprovad": allvar}, ensure_ascii=False),
+             orsak="Vad kränkningen gäller är omprövat", aktor_id=str(user["id"]))
+    folj_lagen(conn, aid, utom=user["id"])
+    return "Steget Anmäl till huvudman är tillagt. Rektorn anmäler kränkningen till huvudman."
 
 
 def larm_rader(conn, aid):
@@ -388,6 +428,8 @@ def _krankningens_varden(conn, arende):
         for n in ("datum", "allvar"):
             if k.get(n) and not varden.get(n):
                 varden[n] = k[n]
+    if allvar_omprovad(arende):
+        varden["allvar"] = allvar_omprovad(arende)["allvar"]
     if varden.get("allvar") not in M.ALLVAR:
         varden["allvar"] = ""
     varden["utredning_startad"] = "Ja" if arende.get("tilldelad_id") else "Nej"
@@ -475,6 +517,23 @@ def _likt(a, b):
     return norm(a or {}) == norm(b or {})
 
 
+def _atgard_ansvarig(conn, namn, typ):
+    """Användaren som namnet i åtgärdens fält Ansvarig betyder: en aktiv användare med precis det namnet som får arbeta
+    i ärendet (service._kan_ansvara). None när ingen eller flera passar."""
+    from .service import _kan_ansvara
+    namn = " ".join(str(namn or "").split()).casefold()
+    if not namn:
+        return None
+    traffar = [r["id"] for r in conn.execute("SELECT id, namn FROM anvandare WHERE aktiv = 1")
+               if " ".join(r["namn"].split()).casefold() == namn]
+    if len(traffar) != 1:
+        return None
+    try:
+        return _kan_ansvara(conn, traffar[0], typ=typ)
+    except ValueError:
+        return None
+
+
 def verkan(conn, user, arende, uppgift, data):
     """Det som knappen gör utöver att spara. Returnerar en kort text om vad som hände (visas för användaren)."""
     from .service import arbetsdagar_fram, uppgift_lagg_till
@@ -497,17 +556,26 @@ def verkan(conn, user, arende, uppgift, data):
                                                         handling_id=uppgift.get("handling_id"))[1]
     if sort == "atgarder":
         from .service import uppgift_klar
-        gjorda = 0
+        gjorda, utan_konto = 0, 0
+        agare = arende["tilldelad_id"] or user["id"]
         for r in data.get("atgarder", []):
-            uid = uppgift_lagg_till(conn, aid, M.atgard_text(r)[:200], arende["tilldelad_id"] or user["id"], r["senast"],
+            # Ansvarig blir uppgiftens ansvariga när namnet är en användare som får arbeta i ärendet (genomgång
+            # 2026-12-05, G4). Annars står uppgiften på ärendets ansvariga, och namnet står kvar i texten.
+            vald = _atgard_ansvarig(conn, r.get("vem"), arende["typ"])
+            utan_konto += bool(r.get("vem")) and not vald
+            uid = uppgift_lagg_till(conn, aid, M.atgard_text(r)[:200], vald or agare, r["senast"],
                                     aktor=("ANVANDARE", str(user["id"])))
             if r.get("gjord") == "Redan gjord":  # gjord vid händelsen: en klar uppgift, aldrig försenad (2026-10-26)
-                uppgift_klar(conn, aid, uid, aktor=("ANVANDARE", str(user["id"])))
+                # Gjord den dag som står i formuläret, inte i dag (genomgång 2026-12-05, G5).
+                uppgift_klar(conn, aid, uid, aktor=("ANVANDARE", str(user["id"])), klar_at=r["senast"])
                 gjorda += 1
         n = len(data.get("atgarder", [])) - gjorda
         delar = ([f"{n} {'åtgärd blev en uppgift' if n == 1 else 'åtgärder blev uppgifter'}."] if n else []) + \
             ([f"{gjorda} {'åtgärd var' if gjorda == 1 else 'åtgärder var'} redan {'gjord' if gjorda == 1 else 'gjorda'}."]
-             if gjorda else [])
+             if gjorda else []) + \
+            (["En ansvarig som inte kan få uppgifter i elevärenden står i texten; uppgiften står på ärendets ansvariga."
+              if utan_konto == 1 else f"{utan_konto} ansvariga kan inte få uppgifter i elevärenden; de står i texten, "
+              "och uppgifterna står på ärendets ansvariga."] if utan_konto else [])
         return " ".join(delar) or "Inga åtgärder."
     if sort == "folj_upp" and data.get("nasta") == "Nya åtgärder behövs":
         ny = {"FOLJ_UPP": "ATGARDER", "FOLJ_UPP_SKADA": "ATGARDER_SKADA",
@@ -713,6 +781,8 @@ def handelse_inblandade(conn, aid):
             sett[nyckel]["ids"].append(d["id"])
             continue
         rad = {**dict(d), "ids": [d["id"]]}
+        if d["roll"] == "ELEV" and d["arende_id"] != aid:
+            rad["del_roll"] = MED  # delen gäller i elevens eget ärende, inte här (genomgång 2026-12-05, G7)
         sett[nyckel] = rad
         ut.append(rad)
     ordning = {"UTSATT": 0, "MED": 0, "UTOVARE": 1, "ANNAN": 2}
@@ -1392,6 +1462,19 @@ def register(app):
             else:
                 mal = f"/eht/arenden/{id}?huvudman=1#huvudman-ruta"
             return JSONResponse({"ok": True, "text": text}, headers={"HX-Redirect": mal})
+        finally:
+            conn.close()
+
+    @app.post("/api/eht/arenden/{id}/allvar")
+    async def eht_allvar_omprova(request: Request, id: int):
+        """Kränkningen är allvarlig, upprepad eller av personal fast Dokumentera sa annat (G3): steget Anmäl till
+        huvudman läggs till. Rektorn och ärendets ansvariga."""
+        user = require_role(request, "BESLUTSFATTARE", "EHT")
+        form = await request.form()
+        conn = get_db()
+        try:
+            text = omprova_allvar(conn, user, id, str(form.get("allvar", "")), str(form.get("skal", "")))
+            return JSONResponse({"ok": True, "text": text}, headers={"HX-Redirect": f"/eht/arenden/{id}#huvudman-ruta"})
         finally:
             conn.close()
 

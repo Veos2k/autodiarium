@@ -468,7 +468,7 @@ för appar på <code>myaccount.google.com/apppasswords</code>. Skriv <code>smtp.
 </details>
 {% else %}<p class="mapplista-tom"><em>Ingen inlämningsmapp än.</em></p>{% endfor %}
 </div>
-<form hx-post="/api/installningar/inlamningsmappar" hx-disabled-elt="find button[type=submit]" class="mappkort ny-mapp" data-kraver-inmatning>
+<form hx-post="/api/installningar/inlamningsmappar" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" class="mappkort ny-mapp" data-kraver-inmatning>
     <h4>Lägg till en mapp</h4>
     <div class="form-row"><label for="mapp-sokvag">Mapp</label>
         <span class="falt-med-knapp"><input type="text" id="mapp-sokvag" name="sokvag" required autocomplete="off" spellcheck="false" placeholder="/srv/diarium/inlamning">
@@ -785,7 +785,7 @@ Siv Sandberg;Fritidspedagog;siv@exempelskolan.se;Fritidshem;Fritidshemmet</code>
 </details>
 <details class="sokande" id="skolregister-manuell-ny">
 <summary>Lägg till barn, elev eller personal för hand</summary>
-<form hx-post="/api/installningar/skolregister/person" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
+<form hx-post="/api/installningar/skolregister/person" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" data-kraver-inmatning>
     <div class="tvakol">
         <div class="form-row"><label for="sr-typ">Roll</label>
             <select id="sr-typ" name="typ">

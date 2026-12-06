@@ -54,7 +54,7 @@ i det öppna diariet utan ett beslut.{% endcall %}</h2>
 <details class="lagg-till-del">
 <summary>Nytt elevärende för {{ p.namn }}</summary>
 <p class="ledtext">{{ "Barnet blir deltagare i ärendet direkt." if ar_forskola_person else "Eleven blir deltagare i ärendet direkt." }}</p>
-<form hx-post="/api/arenden" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
+<form hx-post="/api/arenden" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" data-kraver-inmatning>
     <input type="hidden" name="person_id" value="{{ p.id }}">
     <div class="tvakol">
         <div class="form-row"><label for="ny-typ">Vad gäller det?</label>
@@ -72,7 +72,7 @@ i det öppna diariet utan ett beslut.{% endcall %}</h2>
 {% if p.kalla in ("MANUELL", "IMPORT") and p.typ in ("ELEV", "PERSONAL") %}
 <details class="lagg-till-del" id="kort-andra">
 <summary>Ändra uppgifter eller status</summary>
-<form hx-post="/api/eht/personer/{{ p.id }}/andra" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
+<form hx-post="/api/eht/personer/{{ p.id }}/andra" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" data-kraver-inmatning>
     <div class="tvakol">
         {% if p.typ == "ELEV" %}
         <div class="form-row"><label for="andra-klass">{{ "Avdelning" if ar_forskola_person else "Klass eller avdelning" }}</label>
@@ -124,7 +124,7 @@ i det öppna diariet utan ett beslut.{% endcall %}</h2>
 {% endif %}
 <details class="lagg-till-del">
 <summary>Lägg till en vårdnadshavare</summary>
-<form hx-post="/api/eht/personer/{{ p.id }}/vardnadshavare" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
+<form hx-post="/api/eht/personer/{{ p.id }}/vardnadshavare" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" data-kraver-inmatning>
     <div class="tvakol">
         <div class="form-row"><label for="vh-fornamn">Förnamn</label><input type="text" id="vh-fornamn" name="fornamn" maxlength="100" autocomplete="off" required></div>
         <div class="form-row"><label for="vh-efternamn">Efternamn</label><input type="text" id="vh-efternamn" name="efternamn" maxlength="100" autocomplete="off" required></div>

@@ -74,11 +74,24 @@
 Larmet skickades {{ (l.skickad_at | datum).split(" ")[0] }}: {{ l.skal }}. Rektorn och huvudman fick en notis.
 {% if l.sedd_at %}Huvudman läste larmet {{ (l.sedd_at | datum).split(" ")[0] }}.{% else %}Huvudman har inte läst larmet än.{% endif %}</p>{% endfor %}
 {% if arende.typ == "KRANKNING" %}
+{% if omprovad %}<p id="allvar-omprovad">Omprövat {{ omprovad.at | dag }}: {{ omprovad.allvar }}. Skäl: {{ omprovad.skal }}</p>{% endif %}
 {% if huvudman_anm %}
 <p class="notis klar" role="status" id="huvudman-gjord">Rektorn anmälde kränkningen till huvudman {{ (huvudman_anm.skickad_at | datum).split(" ")[0] }}.
 {% if huvudman_anm.sedd_at %}Huvudman läste anmälan {{ (huvudman_anm.sedd_at | datum).split(" ")[0] }}.{% else %}Huvudman har inte läst den än.{% endif %}</p>
 {% elif lagkrav is sameas false %}
-<p id="huvudman-behovs-inte">Ingen anmälan behövs. Lagen kräver den bara när kränkningen är allvarlig, upprepad eller gjord av någon i personalen. Ändras det, skriv det i steget Dokumentera vad som hände.</p>
+<p id="huvudman-behovs-inte">Ingen anmälan behövs. Lagen kräver den bara när kränkningen är allvarlig, upprepad eller gjord av någon i personalen.</p>
+{# Utredningen kan visa något annat än steget Dokumentera sa (genomgång 2026-12-05, G3). #}
+{% if oppet and (user.roll == "BESLUTSFATTARE" or arende.tilldelad_id == user.id) %}
+<details id="allvar-omprova"><summary>Visar utredningen att den är allvarlig, upprepad eller gjord av personal?</summary>
+<form hx-post="/api/eht/arenden/{{ arende.id }}/allvar" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt">
+<label for="omprova-allvar">Vad gäller det?</label>
+<select id="omprova-allvar" name="allvar" required><option value="">Välj</option>{% for v in lag_allvar %}<option>{{ v }}</option>{% endfor %}</select>
+<label for="omprova-skal">Varför? Skriv kort, utan namn.</label>
+<textarea id="omprova-skal" name="skal" rows="2" maxlength="500" required></textarea>
+<button type="submit">Lägg till steget Anmäl till huvudman</button>
+</form>
+</details>
+{% endif %}
 {% elif lagkrav is none %}
 <p id="huvudman-oklart">Det står inte än vad kränkningen gäller. Fyll i Vad gäller det? i steget Dokumentera vad som hände. Är kränkningen allvarlig, upprepad eller gjord av någon i personalen anmäler rektorn den till huvudman.</p>
 {% elif user.roll == "BESLUTSFATTARE" and oppet %}
@@ -239,7 +252,7 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
 {% if arende.tilldelad_id or uppgifter %}
 <details class="lagg-till-del" id="lagg-till-uppgift">
 <summary><span class="rad-ikon">{{ ikon("plus") }}</span>Lägg till en uppgift</summary>
-<form hx-post="/api/arenden/{{ arende.id }}/uppgift" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
+<form hx-post="/api/arenden/{{ arende.id }}/uppgift" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" data-kraver-inmatning>
     <div class="form-row"><label for="upp-text">Vad ska göras?</label>
         <input type="text" id="upp-text" name="text" maxlength="200" autocomplete="off" required></div>
     <div class="tvakol">
@@ -257,7 +270,7 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
 {% endif %}
 <details class="lagg-till-del" id="ansvarig">
 <summary><span class="rad-ikon">{{ ikon("person") }}</span>Byt ansvarig eller sätt ett tidsmål</summary>
-<form hx-post="/api/arenden/{{ arende.id }}/tilldela" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
+<form hx-post="/api/arenden/{{ arende.id }}/tilldela" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" data-kraver-inmatning>
     <div class="tvakol">
         <div class="form-row"><label for="ansv-tilldelad">Vem ansvarar?</label>
             <select id="ansv-tilldelad" name="tilldelad_id">
@@ -293,7 +306,7 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
         <td class="datumcell nowrap">{{ (d.tillagd_at | datum).split(" ")[0] }}</td>
         {% if oppet %}<td class="partcell" data-etikett="Åtgärd">{% if d.namn %}
             <details class="inline-andra"><summary>Ändra</summary>
-            <form hx-post="/api/arenden/{{ arende.id }}/deltagare/{{ d.id }}/andra" hx-disabled-elt="find button[type=submit]">
+            <form hx-post="/api/arenden/{{ arende.id }}/deltagare/{{ d.id }}/andra" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt">
                 <select name="roll" aria-label="Roll">{% for k, t in deltagar_roller.items() %}<option value="{{ k }}"{% if d.roll == k %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
                 <input type="text" name="namn" value="{{ d.namn or '' }}" maxlength="100" aria-label="Namn" required>
                 <input type="text" name="enhet" value="{{ d.enhet or '' }}" maxlength="100" aria-label="Enhet eller klass" placeholder="Enhet eller klass">
@@ -362,7 +375,7 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
 </details>
 <details class="lagg-till-del">
 <summary><span class="rad-ikon">{{ ikon("personer") }}</span>Lägg till en deltagare för hand (vårdnadshavare, någon utanför skolan)</summary>
-<form hx-post="/api/arenden/{{ arende.id }}/deltagare" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
+<form hx-post="/api/arenden/{{ arende.id }}/deltagare" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" data-kraver-inmatning>
     <div class="tvakol">
         <div class="form-row"><label for="del-roll">Vem är det?</label>
             <select id="del-roll" name="roll" required>

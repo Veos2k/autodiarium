@@ -1357,6 +1357,7 @@ def _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor, ansvarig=None, stod_steg
         mallar = UPPGIFTSMALLAR_FORSKOLA_ELEVHALSA
     else:
         mallar = UPPGIFTSMALLAR.get(typ, ())
+    tidigare = []
     for text, dagar, mall, vem in mallar:
         # Anmälan på webben (användaren 2026-10-26): har kränkningen upphört enligt anmälaren behövs ingen uppföljning;
         # annars är Följ upp klar senast den dag anmälaren valde.
@@ -1372,7 +1373,9 @@ def _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor, ansvarig=None, stod_steg
             continue
         dag = arbetsdagar_fram(nu, dagar).strftime("%Y-%m-%d")
         if mall.startswith("FOLJ_UPP") and anm.get("uppfoljning"):
-            dag = anm["uppfoljning"]
+            # Aldrig före stegen innan, till exempel Åtgärder (genomgång 2026-12-05, G2).
+            dag = max([anm["uppfoljning"], *tidigare])
+        tidigare.append(dag)
         gor = (rektor_id(conn) or ansvarig) if vem == "rektor" else ansvarig
         cur = conn.execute(
             "INSERT INTO arende_uppgift (arende_id, text, ansvarig, tidsmal_at, skapad_av, skapad_at, mall) "
@@ -5448,10 +5451,11 @@ class StegIOrdning(ValueError):
     """Ett steg före är inte gjort (uppgift_vantar_pa); vägarna svarar 409."""
 
 
-def uppgift_klar(conn, arende_id, uppgift_id, aktor=("SYSTEM", None)):
+def uppgift_klar(conn, arende_id, uppgift_id, aktor=("SYSTEM", None), klar_at=None):
     """Markera en uppgift i ärendet som gjord: när (klar_at) och vem (klar_av). Uppgiften ska höra till
     ärendet, och en uppgift som redan är gjord går inte att markera igen (beslut: docs/plan/2026-10-21_elevarende.md, P0.6).
-    Typens fasta steg görs i ordning (uppgift_vantar_pa, användaren 2026-11-02)."""
+    Typens fasta steg görs i ordning (uppgift_vantar_pa, användaren 2026-11-02).
+    klar_at: dagen (ÅÅÅÅ-MM-DD) då något som redan var gjort gjordes; annars nu."""
     u = conn.execute("SELECT id, arende_id, klar_at FROM arende_uppgift WHERE id = ?", (uppgift_id,)).fetchone()
     if not u or str(u["arende_id"]) != str(arende_id):
         raise LookupError("uppgift")
@@ -5461,7 +5465,7 @@ def uppgift_klar(conn, arende_id, uppgift_id, aktor=("SYSTEM", None)):
     if vantar:
         raise StegIOrdning(steg_text(vantar))
     _oppet_arende(conn, arende_id)
-    nu = stockholm_now().isoformat()
+    nu = klar_at or stockholm_now().isoformat()
     klar_av = int(aktor[1]) if str(aktor[1] or "").isdigit() else None
     with conn:
         conn.execute("UPDATE arende_uppgift SET klar_at = ?, klar_av = ? WHERE id = ?", (nu, klar_av, uppgift_id))

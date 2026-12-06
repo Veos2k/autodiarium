@@ -54,7 +54,7 @@
 <details class="lagg-till-del" id="eht-ny-person">
 <summary>Lägg till barn, elev eller personal för hand</summary>
 <p class="ledtext">Rader som läggs till här rörs aldrig av Google-hämtningen. E-post är frivilligt (t.ex. för förskolebarn).</p>
-<form hx-post="/api/eht/personer" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
+<form hx-post="/api/eht/personer" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" data-kraver-inmatning>
     <div class="tvakol">
         <div class="form-row"><label for="ep-typ">Roll</label>
             <select id="ep-typ" name="typ">

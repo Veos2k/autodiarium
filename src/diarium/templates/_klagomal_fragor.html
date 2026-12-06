@@ -13,7 +13,7 @@
 {% for f in k.fragor %}
     <li><div class="fraga-huvud"><span class="fraga-nr" aria-hidden="true">{{ f.nr }}</span><span class="fraga-text"><span class="visually-hidden">{{ f.nr }}. </span>{{ f.text }}</span>{% if f.svar %}<span class="badge badge-ok">Besvarad</span>{% endif %}</div>
         {% if far_rektor %}
-        <form hx-post="/api/klagomal/{{ arende_id }}/fraga/{{ f.id }}/svar" hx-disabled-elt="find button[type=submit]" class="klagomal-svar">
+        <form hx-post="/api/klagomal/{{ arende_id }}/fraga/{{ f.id }}/svar" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" class="klagomal-svar">
             <label for="sv-{{ f.id }}">{{ "Ditt svar" if user.roll == "BESLUTSFATTARE" else "Rektorns svar" }}</label>
             <textarea id="sv-{{ f.id }}" name="svar" rows="2" maxlength="2000">{{ f.svar or "" }}</textarea>
             {# Spara och Ta bort på samma rad (skärmbilden 2026-11-13). #}
@@ -29,7 +29,7 @@
 {% elif not far_styrelse %}<p><em>Styrelsen har inte ställt några frågor.</em></p>
 {% endif %}
 {% if far_styrelse %}
-<form hx-post="/api/klagomal/{{ arende_id }}/fraga" hx-disabled-elt="find button[type=submit]" class="klagomal-jav-form">
+<form hx-post="/api/klagomal/{{ arende_id }}/fraga" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" class="klagomal-jav-form">
     <div class="form-row"><label for="fr-text">Ny fråga</label>
         <input type="text" id="fr-text" name="text" maxlength="1000" required placeholder="Till exempel: Vilken undervisningstid gäller?"></div>
     <p class="knapprad"><button type="submit"{% if nu_steg not in ("kvittera", "beredare", "jav", "yttrande") %} class="sekundar"{% endif %}>Lägg till frågan</button></p>

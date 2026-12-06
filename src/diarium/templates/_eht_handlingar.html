@@ -36,7 +36,7 @@
 {% if oppet %}
 <details class="lagg-till-del">
 <summary><span class="rad-ikon">{{ ikon("anteckning") }}</span>Skriv en anteckning (samtal, möte, besök)</summary>
-<form hx-post="/api/eht/arenden/{{ arende.id }}/anteckning" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
+<form hx-post="/api/eht/arenden/{{ arende.id }}/anteckning" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" data-kraver-inmatning>
     <div class="tvakol">
         <div class="form-row"><label for="ant-typ">Vad gäller den?</label>
             <select id="ant-typ" name="typ" required>
@@ -56,7 +56,7 @@
 </details>
 <details class="lagg-till-del">
 <summary><span class="rad-ikon">{{ ikon("ladda_upp") }}</span>Lägg till en fil</summary>
-<form hx-post="/api/eht/arenden/{{ arende.id }}/fil" hx-encoding="multipart/form-data" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
+<form hx-post="/api/eht/arenden/{{ arende.id }}/fil" hx-encoding="multipart/form-data" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" data-kraver-inmatning>
     <label class="slapp" for="eht-fil">
         <span class="slapp-ikon">{{ ikon("ladda_upp") }}</span>
         <strong>Dra filen hit</strong> eller klicka och välj den.<br>

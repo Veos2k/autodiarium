@@ -148,7 +148,7 @@ def _bygg_hitta(conn, r):
                       "nr_lista": nummer(conn, r["arende_id"]),
                       # En enstaka kränkning som anmälaren hanterar själv (eht_vanlig, användaren 2026-11-01).
                       "vanlig": eht_vanlig.ar_vanlig(conn, r["arende_id"]),
-                      "andra": len(eht_vanlig.andra_anmalningar(conn, r["arende_id"])) if r["sort"] == "UPPREPAD" else 0}
+                      "andra": len(eht_vanlig.andra_anmalningar(conn, r["arende_id"], hela_handelsen=True)) if r["sort"] == "UPPREPAD" else 0}
 
 
 def hitta(conn, token):

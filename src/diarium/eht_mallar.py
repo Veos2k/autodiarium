@@ -495,6 +495,11 @@ VERKAN = {"ANMAL_HUVUDMAN_FRANVARO": "anmal_huvudman", "ATGARDER": "atgarder", "
           "FOLJ_UPP_FRANVARO": "folj_upp", "FOLJ_UPP_STOD": "folj_upp", "SVAR_HUVUDMAN": "svar_huvudman"}
 
 
+def _idag():
+    from .service import stockholm_now
+    return stockholm_now().date().isoformat()
+
+
 def _datum(v):
     v = str(v or "").strip()
     if not v:
@@ -636,6 +641,8 @@ def las_formular(mall, form, forskola=False, sparade_varden=None):
             if not r.get("senast"):
                 fel[f"atgarder-{i}-senast"] = ("Ange när åtgärden gjordes." if r.get("gjord") == "Redan gjord"
                                                else "Ange när åtgärden ska vara klar.")
+            elif r.get("gjord") == "Redan gjord" and r["senast"] > _idag():
+                fel[f"atgarder-{i}-senast"] = "En åtgärd som redan är gjord kan inte ha ett datum framåt."
         if not data["atgarder"] and not data["inga"]:
             fel["inga"] = "Lägg till minst en åtgärd, eller skriv varför inga behövs."
     return data, fel

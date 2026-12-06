@@ -101,7 +101,10 @@ def anteckning(conn, store, user, rubrik, text, datum, typ="TELEFON", med_vem=""
     if process_kod and not conn.execute("SELECT 1 FROM process WHERE kod = ?", (process_kod,)).fetchone():
         raise ValueError("Välj en giltig process.")
     datum = datum or _nu().strftime("%Y-%m-%d")
-    bevaras_till = berakna_bevaras_till(conn, process_kod, datum + "T12:00:00") if process_kod else None
+    # I dag: klockslaget nu, så att anteckningen får rätt tid i Sök. En annan dag har inget klockslag: mitt på dagen
+    # (genomgång 2026-12-05, G8).
+    nar = _nu().isoformat(timespec="seconds") if datum == _nu().strftime("%Y-%m-%d") else datum + "T12:00:00"
+    bevaras_till = berakna_bevaras_till(conn, process_kod, nar) if process_kod else None
     md = (f"# {rubrik}\n\nTjänsteanteckning: {ANTECKNINGAR[typ].lower()}\n\nDatum: {datum}\n\n"
           f"Antecknad av: {user['namn']}\n\n" + (f"Med: {' '.join(med_vem.split())}\n\n" if med_vem.strip() else "")
           + "## Anteckning\n\n" + text)
@@ -114,7 +117,7 @@ def anteckning(conn, store, user, rubrik, text, datum, typ="TELEFON", med_vem=""
         conn.execute("UPDATE handling SET riktning = 'UPPRATTAD', upprattad_at = ?, inkom_at = NULL, kanal = ?, "
                      "beskrivning = ?, avsandare = NULL, mottagare = NULL, upprattad_av = ?, datum_osaker = 0, "
                      "process_kod = COALESCE(?, process_kod), bevaras_till = COALESCE(?, bevaras_till) WHERE id = ?",
-                     (datum + "T12:00:00", "TELEFON" if typ == "TELEFON" else ("BESOK" if typ == "BESOK" else "EGEN"),
+                     (nar, "TELEFON" if typ == "TELEFON" else ("BESOK" if typ == "BESOK" else "EGEN"),
                       rubrik, user["namn"], process_kod, bevaras_till, hid))
         fts_uppdatera(conn, hid, rubrik)
         # Den som skrev anteckningen i diariet har upprättat den (användaren 2026-10-10).

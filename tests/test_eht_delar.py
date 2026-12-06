@@ -165,8 +165,11 @@ def test_den_utsatta_far_arendet_och_de_andra_star_med(env, mejl, monkeypatch):
     eget = r.json()["arende_id"]
     uid = rader(db, "SELECT id FROM arende_uppgift WHERE arende_id = ? AND mall = 'INFORMERA_REKTOR'", (eget,))
     inbl = BeautifulSoup(client.get(f"/eht/arenden/{eget}/uppgifter/{uid}").text, "html.parser").find(id="inblandade-inblandade")
-    assert sorted(x.get_text() for x in inbl.select(".del-bricka")) == sorted(["Utsatt", "Utsatt", "Utsatte någon",
-                                                                           "Såg det eller var med"])
+    # Ändrat medvetet (genomgång 2026-12-05, G7 i docs/plan/2026-12-05_genomgang_fel.md): delen gäller per ärende.
+    # Eleverna från det andra ärendet står med i listan, men utan sin del där ("Utsatt" där är inte "Utsatt" här).
+    assert sorted(x.get_text() for x in inbl.select(".inblandad-namn")) == sorted(
+        rader(db, "SELECT namn FROM person WHERE id = ?", (p,)) for p in (a, b, c, d))
+    assert [x.get_text() for x in inbl.select(".del-bricka")] == ["Utsatt"]
 
 
 def test_delen_andras_pa_arendets_sida(env, mejl, monkeypatch):

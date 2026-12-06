@@ -116,7 +116,7 @@
 <details class="lagg-till-del" id="ansvarig">
 <summary><span class="rad-ikon">{{ ikon("person") }}</span>Ansvarig och tidsmål</summary>
 <p>Bestäm vem som ansvarar för ärendet, och senast vilken dag det ska vara klart. Välj Ingen för att ta bort ansvarigen.</p>
-<form hx-post="/api/arenden/{{ arende.id }}/tilldela" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
+<form hx-post="/api/arenden/{{ arende.id }}/tilldela" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" data-kraver-inmatning>
     <div class="tvakol">
         <div class="form-row"><label for="ansv-tilldelad">Vem ansvarar?</label>
             <select id="ansv-tilldelad" name="tilldelad_id">
@@ -135,7 +135,7 @@
 {# I ett klagomål är klagomålets steg arbetet: Nya filer är stängt där, så att stegen syns utan att man rullar (U11). #}
 <details class="lagg-till-del"{% if not lt_sokt and not klagomal %} open{% endif %}>
 <summary><span class="rad-ikon">{{ ikon("ladda_upp") }}</span>Nya filer</summary>
-<form hx-post="/api/skapa/filer" hx-encoding="multipart/form-data" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
+<form hx-post="/api/skapa/filer" hx-encoding="multipart/form-data" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" data-kraver-inmatning>
     <input type="hidden" name="arende_id" value="{{ arende.id }}">
     <label class="slapp" for="skapa-filer" id="slapp">
         <span class="slapp-ikon">{{ ikon("ladda_upp") }}</span>
@@ -170,7 +170,7 @@
 </details>
 <details class="lagg-till-del">
 <summary><span class="rad-ikon">{{ ikon("anteckning") }}</span>Tjänsteanteckning (telefonsamtal, möte, besök)</summary>
-<form hx-post="/api/skapa/anteckning" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
+<form hx-post="/api/skapa/anteckning" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" data-kraver-inmatning>
     <input type="hidden" name="arende_id" value="{{ arende.id }}">
     <div class="form-row"><label for="ant-typ">Vad gäller det?</label>
         <select id="ant-typ" name="typ">{% for k, t in anteckningar.items() %}<option value="{{ k }}">{{ t }}</option>{% endfor %}</select></div>
@@ -236,7 +236,7 @@
 <summary><span class="rad-ikon">{{ ikon("personer") }}</span>Deltagare i ärendet</summary>
 <p>Här står de som hör ärendet till. Namnen syns bara för dem som arbetar i diariet, inte i rubriken eller i beskrivningarna.</p>
 {% if kan_lagga_till %}
-<form hx-post="/api/arenden/{{ arende.id }}/deltagare" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
+<form hx-post="/api/arenden/{{ arende.id }}/deltagare" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" data-kraver-inmatning>
     <div class="tvakol">
         <div class="form-row"><label for="del-roll">Vem är det?</label>
             <select id="del-roll" name="roll" required>
@@ -262,7 +262,7 @@
         <td class="datumcell">{{ d.tillagd_at | datum }}</td>
         {% if kan_lagga_till %}<td>{% if d.namn %}
             <details class="inline-andra"><summary>Ändra</summary>
-            <form hx-post="/api/arenden/{{ arende.id }}/deltagare/{{ d.id }}/andra" hx-disabled-elt="find button[type=submit]">
+            <form hx-post="/api/arenden/{{ arende.id }}/deltagare/{{ d.id }}/andra" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt">
                 <select name="roll" aria-label="Roll">{% for k, t in deltagar_roller.items() %}<option value="{{ k }}"{% if d.roll == k %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
                 <input type="text" name="namn" value="{{ d.namn or '' }}" maxlength="100" aria-label="Namn" required>
                 <input type="text" name="enhet" value="{{ d.enhet or '' }}" maxlength="100" aria-label="Enhet" placeholder="Enhet eller klass">
@@ -284,7 +284,7 @@
 <details class="lagg-till-del" id="uppgifter-lista">
 <summary><span class="rad-ikon">{{ ikon("lista_bock") }}</span>Uppgifter i ärendet (vem gör vad, och till vilken dag)</summary>
 {% if kan_lagga_till %}
-<form hx-post="/api/arenden/{{ arende.id }}/uppgift" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
+<form hx-post="/api/arenden/{{ arende.id }}/uppgift" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" data-kraver-inmatning>
     <div class="form-row"><label for="upp-text">Vad ska göras?</label>
         <input type="text" id="upp-text" name="text" maxlength="200" autocomplete="off" required></div>
     <div class="tvakol">

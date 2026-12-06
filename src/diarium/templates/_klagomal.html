@@ -69,7 +69,7 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
 </dl>
 <p><small>Rektorn eller registratorn för in uppgifterna. Hur klaganden nås står bara hos skolan.</small></p>
 {% if far_styrelse %}
-<form hx-post="/api/klagomal/{{ arende_id }}/falt" hx-disabled-elt="find button[type=submit]">
+<form hx-post="/api/klagomal/{{ arende_id }}/falt" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt">
     <div class="form-row"><label for="k-beredare">Den som bereder ärendet</label>
         <select id="k-beredare" name="beredare_id"><option value="">Ingen vald</option>
         {% for a in ansvariga %}<option value="{{ a.id }}"{% if k.beredare_id == a.id %} selected{% endif %}>{{ a.namn }}</option>{% endfor %}
@@ -81,7 +81,7 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
 {% else %}
 <details class="installning" id="klagomal-uppgifter"{% if not k.vad %} open{% endif %}>
 <summary><span class="del-ikon">{{ ikon("dokument") }}</span><h3>Uppgifterna om klagomålet</h3><span class="kort-om">{{ k.vad or "Inte ifyllt än" }}</span></summary>
-<form hx-post="/api/klagomal/{{ arende_id }}/falt" hx-disabled-elt="find button[type=submit]" data-kraver-inmatning>
+<form hx-post="/api/klagomal/{{ arende_id }}/falt" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" data-kraver-inmatning>
     <div class="form-row"><label for="k-vad">Vad gäller klagomålet?</label>
         <input type="text" id="k-vad" name="vad" value="{{ k.vad }}" maxlength="200" required
                placeholder="Till exempel undervisning och bedömning i hem- och konsumentkunskap">
@@ -134,7 +134,7 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
 {% elif not far_styrelse %}<p><em>{{ "Ingen ledamot har anmält jäv." if k.jav_kontrollerat_at else "Styrelsen har inte kontrollerat jäv än." }}</em></p>
 {% endif %}
 {% if far_styrelse %}
-<form hx-post="/api/klagomal/{{ arende_id }}/jav" hx-disabled-elt="find button[type=submit]" class="klagomal-jav-form">
+<form hx-post="/api/klagomal/{{ arende_id }}/jav" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" class="klagomal-jav-form">
     <div class="form-row"><label for="jv-namn">Ledamot</label><input type="text" id="jv-namn" name="namn" maxlength="120" required></div>
     <div class="form-row"><label for="jv-skal">Varför deltar hen inte?</label>
         <input type="text" id="jv-skal" name="skal" maxlength="300" placeholder="Till exempel barn i årskurs 8"></div>
@@ -158,12 +158,12 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
 {% for b in bilagor %}<li>{% if user.roll == "HUVUDMAN" %}{% if b.fil_id %}<a href="/klagomal/{{ arende_id }}/fil/{{ b.fil_id }}">{{ b.diarienr }} {{ b.beskrivning or "Handling" }}</a>{% else %}{{ b.diarienr }} {{ b.beskrivning or "Handling" }}{% endif %}{% else %}<a href="/handlingar/{{ b.id }}">{{ b.diarienr }} {{ b.beskrivning or "Handling" }}</a>{% endif %}</li>{% endfor %}
 </ul>
 {% else %}<p class="tom-text tom-ruta">Inga handlingar i ärendet än.</p>{% endif %}
-<form hx-post="/api/arenden/{{ arende_id }}/bilaga" hx-encoding="multipart/form-data" hx-disabled-elt="find button[type=submit]" class="klagomal-jav-form">
+<form hx-post="/api/arenden/{{ arende_id }}/bilaga" hx-encoding="multipart/form-data" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" class="klagomal-jav-form">
     <div class="form-row"><label for="bl-fil">Ladda upp en fil</label><input type="file" id="bl-fil" name="file" required></div>
     <p class="knapprad"><button type="submit">Lägg filen i ärendet</button></p>
 </form>
 {% if user.roll in ("ADMIN", "BESLUTSFATTARE") %}
-<form hx-post="/api/arenden/{{ arende_id }}/koppla-handling" hx-disabled-elt="find button[type=submit]" class="klagomal-jav-form">
+<form hx-post="/api/arenden/{{ arende_id }}/koppla-handling" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" class="klagomal-jav-form">
     <div class="form-row"><label for="bl-nr">Lägg en handling som redan finns i ärendet</label>
         <input type="text" id="bl-nr" name="handling" maxlength="40" required placeholder="Diarienummer, till exempel 2026-0031-00099">
         <small>Handlingens diarienummer. Ligger den i ett annat ärende flyttas den hit.</small></div>
@@ -183,7 +183,7 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
             hx-disabled-elt="this" hx-confirm="Ta bort raden ur kronologin?">Ta bort</button>{% endif %}</td></tr>{% endfor %}</tbody>
 </table>
 {% endif %}
-<form hx-post="/api/klagomal/{{ arende_id }}/handelse" hx-disabled-elt="find button[type=submit]" class="klagomal-jav-form">
+<form hx-post="/api/klagomal/{{ arende_id }}/handelse" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" class="klagomal-jav-form">
     <div class="form-row"><label for="hd-datum">Datum</label><input type="date" id="hd-datum" name="datum" value="{{ idag }}"></div>
     <div class="form-row"><label for="hd-text">Vad hände?</label><input type="text" id="hd-text" name="text" maxlength="500" required></div>
     <p class="knapprad"><button type="submit">Lägg till i kronologin</button></p>
@@ -249,7 +249,7 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
 {% else %}{# Ett senare steg är stängt tills det är dess tur (S3b, docs/plan/2026-11-13_sex_beslut.md). #}
 <details class="installning" id="klagomal-beslut-steg"{% if nu_steg == "beslut" %} open{% endif %}><summary><span class="del-ikon">{{ ikon("klubba") }}</span><h3>Steg {{ steg_nr.beslut }}: Styrelsens beslut</h3></summary>
 {% if nu_steg != "beslut" %}<p class="steg-efter">Efter steg {{ steg_nr.beslut - 1 }}, underlaget till styrelsen. Har styrelsen redan beslutat på ett annat underlag? Då kan du registrera beslutet här.</p>{% endif %}{% endif %}
-<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button[type=submit]" class="klagomal-beslut"
+<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" class="klagomal-beslut"
       hx-confirm="Spara styrelsens beslut i klagomålet?">
     <input type="hidden" name="steg" value="beslut">
     <fieldset class="form-row"><legend>Styrelsens beslut i klagomålet</legend>
@@ -291,7 +291,7 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
 {% endif %}
 {# Rektorn återrapporterar, eller registratorn åt rektorn; aldrig styrelsen (KR2, användaren 2026-11-21). #}
 {% if k.beslut_typ == "BRIST" and not k.atgardad_at and klagomal.far_aterrapport %}
-<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button[type=submit]" class="klagomal-atgard-form" id="klagomal-atgard">
+<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" class="klagomal-atgard-form" id="klagomal-atgard">
     <input type="hidden" name="steg" value="atgardad">
     <div class="form-row"><label for="at-text">{{ "Din återrapport" if user.roll == "BESLUTSFATTARE" else "Rektorns återrapport" }}</label>
         <textarea id="at-text" name="atgard_text" rows="4" maxlength="5000" required>{{ k.atgard_text or "" }}</textarea>
@@ -303,7 +303,7 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
 <section id="klagomal-aterrapport"><h3>Rektorns återrapport</h3><p class="fritext">{{ k.atgard_text }}</p></section>
 {% endif %}
 {% if kan_redigera and k.beslut_typ == "BRIST" and k.atgardad_at and not k.atgard_bedomd_at and far_styrelse %}
-<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button[type=submit]" id="klagomal-atgard-bedomd">
+<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" id="klagomal-atgard-bedomd">
     <input type="hidden" name="steg" value="atgard_bedomd">
     <fieldset class="form-row"><legend>Räcker åtgärden?</legend>
         {% for kod, namn in klagomal.atgard_bedomningar.items() %}
@@ -318,7 +318,7 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
 {# Styrelsen avslutar klagomålet (KR3, användaren 2026-11-21). #}
 {% if kan_redigera and far_styrelse and not klagomal.avslut_hinder %}
 <p class="klagomal-fas">6. Avslut</p>
-<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button[type=submit]" id="klagomal-avsluta"
+<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" id="klagomal-avsluta"
       hx-confirm="Klagomål {{ arende_nr }} är klart och avslutas. Fortsätt?">
     <input type="hidden" name="steg" value="avsluta">
     <p>Allt i klagomålet är gjort. Avsluta det när styrelsen är klar. Ärendet arkiveras, och det går inte att lägga till fler handlingar.</p>

@@ -71,16 +71,19 @@ def ar_vanlig(conn, aid):
         json.loads(a["anmalan_data"] or "{}").get("spar") == ANMALAREN
 
 
-def andra_anmalningar(conn, aid):
-    """Andra ärenden om kränkning samma läsår där någon av eleverna i ärendet är med (inte samma händelse). Det är
+def andra_anmalningar(conn, aid, hela_handelsen=False):
+    """Andra ärenden om kränkning samma läsår där eleven i ärendet är med (inte samma händelse). Det är
     varningen om upprepning (användaren 2026-11-01: "upptäcka och flagga/varna när en elev utsätts för upprepade
-    kränkningar automatiskt, även om en anmälare inte själv nämner det"). Rader: id, arende_nr, oppnad_at, status."""
+    kränkningar automatiskt, även om en anmälare inte själv nämner det"). Rader: id, arende_nr, oppnad_at, status.
+    Bara ärendets egna elever (genomgång 2026-12-05, G1): en annan elev i samma händelse har ett eget ärende.
+    hela_handelsen: alla elever i händelsen, för frågan till anmälaren (en anmälan gäller hela händelsen)."""
     a = conn.execute("SELECT oppnad_at, COALESCE(handelse_id, id) AS h FROM arende WHERE id = ?", (aid,)).fetchone()
     if not a:
         return []
+    egna = "COALESCE(x.handelse_id, x.id) = ?" if hela_handelsen else "x.id = ?"
     pids = [r[0] for r in conn.execute("SELECT DISTINCT d.person_id FROM arende_deltagare d JOIN arende x ON x.id = d.arende_id "
-                                       "WHERE COALESCE(x.handelse_id, x.id) = ? AND d.roll = 'ELEV' AND d.person_id IS NOT NULL",
-                                       (a["h"],))]
+                                       f"WHERE {egna} AND d.roll = 'ELEV' AND d.person_id IS NOT NULL",
+                                       (a["h"] if hela_handelsen else aid,))]
     if not pids:
         return []
     d = date.fromisoformat(str(a["oppnad_at"])[:10])
@@ -243,7 +246,7 @@ def kontrollera(conn, aid):
     if any(k["status"] == "VANTAR" and k["sort"] in ("KOMPLETTERING", "UPPREPAD") for k in rader):
         return None
     if not anm.get("upprepning"):
-        andra = andra_anmalningar(conn, aid)
+        andra = andra_anmalningar(conn, aid, hela_handelsen=True)
         if andra:
             if fraga_upprepning(conn, aid, len(andra)):
                 return till_elevhalsan(conn, aid, "Frågan om upprepning kunde inte mejlas till anmälaren")

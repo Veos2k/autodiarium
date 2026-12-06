@@ -82,6 +82,7 @@ A case. Requests have their own case.
 | `tilldelad_id` | The user the case is assigned to |
 | `tidsmal_at` | The target time for the case (ISO time) |
 | `allvar` | For a kränkning: what it concerns (`eht_mallar.ALLVAR`), chosen when the case was created (2026-10-25). Decides, with the step Dokumentera vad som hände and the AI sorting, whether the law requires a notice to the principal and a report to the governing body (`eht.lagen_kraver`) |
+| `allvar_omprovad` | For a kränkning: what it concerns after a review, when the investigation shows it is allvarlig, upprepad or by staff although the step Dokumentera said otherwise (JSON `allvar`, `skal`, `at`; `eht.omprova_allvar`, G3 in [plan](../plan/2026-12-05_genomgang_fel.md)). Comes before every other source in `eht.arende_allvar` |
 | `omrade` | For a klagomål (`KLAGOMAL` or `KLAGOMAL_SKOLA`): what it concerns, a key in `service.OMRADEN` (K11, [plan](../plan/2026-11-16_styrelsens_sidor.md)). The board's statistics count klagomål per area |
 | `anonym`, `anonymiserad_at` | The anonymized copy of a closed student case (JSON, `eht_anonym.py`) and when it was made. The governing body and the auditor read only this copy. Cleared when the case is opened again |
 | `avslut_anteckning` | What was investigated and done, written when the case was closed. A new closing adds its note after the old one. For a student case the text is not copied into the audit log |

@@ -31,7 +31,7 @@ för sitt arbete, och inte mer. Uppgifter från elevhälsan lämnas bara ut om d
 {# Urvalet (TJ15): AI-stödets förslag är ikryssat. Varje ändring sparas direkt (hx-post på rutan), så att sidan är som
    man lämnade den. Lämna ut de valda skickar de ikryssade (TJ17). #}
 <h3 id="tjanst-urval-rubrik">Det här lämnas ut</h3>
-<form hx-post="/api/tjanst/{{ t.id }}/beslut" hx-disabled-elt="find button[type=submit]" id="tjanst-lamna" aria-labelledby="tjanst-urval-rubrik">
+<form hx-post="/api/tjanst/{{ t.id }}/beslut" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" id="tjanst-lamna" aria-labelledby="tjanst-urval-rubrik">
 <input type="hidden" name="atgard" value="lamna">
 <div id="tjanst-urval">
 {% if not ai %}<p class="notis" id="tjanst-ai-inget">AI-stödet har inte gått igenom begäran än. Sök själv nedan, eller kom tillbaka om en stund.</p>

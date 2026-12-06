@@ -259,7 +259,7 @@
 <details class="aterstall" id="ladda-upp-export">
 <summary>Ladda upp en export</summary>
 <p>Till exempel vid en flytt till en ny server. Välj filen som <strong>Ladda ner</strong> gav (<code>export-….tar.gz</code>), en zip-fil med mappen <code>export-…</code>, eller en krypterad export. Exporten kontrolleras mot sina kontrollsummor och hamnar i listan. Där läser du in den.</p>
-<form hx-post="/api/sakerhetskopia/ladda-upp-export" hx-encoding="multipart/form-data" hx-disabled-elt="find button[type=submit]">
+<form hx-post="/api/sakerhetskopia/ladda-upp-export" hx-encoding="multipart/form-data" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt">
 <label for="export-fil">Exporten</label>
 <input type="file" id="export-fil" name="fil" required accept=".gz,.tgz,.zip,.gpg">
 <button type="submit">Ladda upp</button>

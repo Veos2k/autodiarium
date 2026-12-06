@@ -21,7 +21,9 @@ from test_eht_anmal import ANMALAN, _skicka, falsk_ai, nollstall  # noqa: E402,F
 from test_eht_formular import stegen_fore_gjorda  # noqa: E402
 from anmal_hjalp import skicka_anmalan  # noqa: E402
 
-DAG = (date.today() + timedelta(days=10)).isoformat()
+# Ändrat medvetet (genomgång 2026-12-05, G2): Följ upp är aldrig före Åtgärder (10 arbetsdagar), så anmälarens dag
+# ligger efter den. Förut 10 dagar, som nu flyttas till Åtgärdernas dag.
+DAG = (date.today() + timedelta(days=30)).isoformat()
 
 
 @pytest.fixture

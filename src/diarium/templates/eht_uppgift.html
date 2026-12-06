@@ -109,7 +109,7 @@
 <datalist id="lista-deltagare">{% for d in deltagare %}<option value="{{ d.namn }}">{% endfor %}<option value="Vårdnadshavare"><option value="Mentor"><option value="Klassen"></datalist>
 <datalist id="lista-personal">{% for p in personal %}<option value="{{ p }}">{% endfor %}</datalist>
 
-<form id="eht-formular" hx-post="/api/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}" hx-disabled-elt="find button[type=submit]">
+<form id="eht-formular" hx-post="/api/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt">
 {# Användaren 2026-10-24 kväll: i ett gjort steg utan frågor var Utökad utredning tom när man fällde ut den. Då syns
    den inte alls. #}
 {% set dolj_fragor = gjord and not ((varden.get("fragor") or []) | selectattr("fraga") | list) %}
@@ -184,7 +184,7 @@
 {% if oppet and not gjord %}
 <div class="knapprad">
     <button type="submit"{% if vantar %} disabled aria-describedby="steg-vantar"{% endif %}>{{ mall.knapp }}</button>
-    <button type="button" class="sekundar" hx-post="/api/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}" hx-include="#eht-formular" hx-vals='{"utkast": "1"}'>Spara utkast</button>
+    <button type="button" class="sekundar" hx-post="/api/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}" hx-include="#eht-formular" hx-vals='{"utkast": "1"}' hx-disabled-elt="this">Spara utkast</button>
 </div>
 {% endif %}
 </form>
