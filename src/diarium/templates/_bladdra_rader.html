@@ -4,7 +4,7 @@
 <li><a href="{{ ('/oppet/handlingar/' if publik else '/handlingar/') ~ h.id }}">
     <span class="dok-ikon">{{ ikon("dokument") }}</span>
     <span class="dok-text"><span class="dok-rubrik">{{ h.beskrivning or "Handling" }}</span>
-        <small>{{ h.lopnr }}{% if h.arende_nr %} · ärende {{ h.arende_nr }}{% endif %}</small></span>
+        <small>{{ h | diarienr }}</small></span>
     <span class="dok-meta"><span class="dok-datum">{{ h.datum | dag }}</span>
         <span class="riktning {{ 'in' if h.riktning == 'INKOMMEN' else 'upp' }}">{{ "Inkommen" if h.riktning == "INKOMMEN" else "Upprättad" }}</span>
         {% if h.markerad %}<span class="badge badge-varning">{{ "Maskerad" if publik else "Sekretessmarkerad" }}</span>{% endif %}</span>

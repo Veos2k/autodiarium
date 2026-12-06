@@ -107,7 +107,7 @@ def handlingar_per_period(conn, fran, till, skala, verksamhet=None):
     vsql, vpar = _verk_sql(verksamhet, "handling")
     r = conn.execute(
         "SELECT riktning, COALESCE(inkom_at, upprattad_at) AS datum FROM handling "
-        f"WHERE gallrad_at IS NULL AND COALESCE(inkom_at, upprattad_at) >= ? AND COALESCE(inkom_at, upprattad_at) <= ?{vsql} "
+        f"WHERE gallrad_at IS NULL AND makulerad_at IS NULL AND COALESCE(inkom_at, upprattad_at) >= ? AND COALESCE(inkom_at, upprattad_at) <= ?{vsql} "
         "ORDER BY datum",
         (fran, dagens_slut(till), *vpar))
     rader = [dict(row) for row in r.fetchall()]
@@ -130,7 +130,7 @@ def handlingar_per_process(conn, fran, till, verksamhet=None):
     vsql, vpar = _verk_sql(verksamhet, "handling")
     r = conn.execute(
         "SELECT process_kod, COUNT(*) AS antal FROM handling "
-        f"WHERE gallrad_at IS NULL AND COALESCE(inkom_at, upprattad_at) >= ? AND COALESCE(inkom_at, upprattad_at) <= ?{vsql} "
+        f"WHERE gallrad_at IS NULL AND makulerad_at IS NULL AND COALESCE(inkom_at, upprattad_at) >= ? AND COALESCE(inkom_at, upprattad_at) <= ?{vsql} "
         "GROUP BY process_kod ORDER BY antal DESC",
         (fran, dagens_slut(till), *vpar))
     rows = [dict(row) for row in r.fetchall()]
@@ -147,7 +147,7 @@ def kanal_fordelning(conn, fran, till, verksamhet=None):
     vsql, vpar = _verk_sql(verksamhet, "handling")
     r = conn.execute(
         "SELECT kanal, COUNT(*) AS antal FROM handling "
-        f"WHERE gallrad_at IS NULL AND COALESCE(inkom_at, upprattad_at) >= ? AND COALESCE(inkom_at, upprattad_at) <= ?{vsql} "
+        f"WHERE gallrad_at IS NULL AND makulerad_at IS NULL AND COALESCE(inkom_at, upprattad_at) >= ? AND COALESCE(inkom_at, upprattad_at) <= ?{vsql} "
         "GROUP BY kanal ORDER BY antal DESC",
         (fran, dagens_slut(till), *vpar))
     rows = [dict(row) for row in r.fetchall()]
@@ -240,7 +240,7 @@ def sekretess_andel(conn, fran, till, verksamhet=None):
     r = conn.execute(
         "SELECT COUNT(*) AS total, "
         "SUM(CASE WHEN COALESCE(sekretess_lagrum, '[]') != '[]' THEN 1 ELSE 0 END) AS med "
-        "FROM handling WHERE gallrad_at IS NULL "
+        "FROM handling WHERE gallrad_at IS NULL AND makulerad_at IS NULL "
         f"AND COALESCE(inkom_at, upprattad_at) >= ? AND COALESCE(inkom_at, upprattad_at) <= ?{vsql}",
         (fran, dagens_slut(till), *vpar))
     row = r.fetchone()
@@ -251,7 +251,7 @@ def sekretess_andel(conn, fran, till, verksamhet=None):
     r2 = conn.execute(
         "SELECT j.value AS lagrum, COUNT(*) AS antal FROM handling "
         "JOIN json_each(COALESCE(sekretess_lagrum, '[]')) j ON 1=1 "
-        "WHERE gallrad_at IS NULL AND COALESCE(sekretess_lagrum, '[]') != '[]' "
+        "WHERE gallrad_at IS NULL AND makulerad_at IS NULL AND COALESCE(sekretess_lagrum, '[]') != '[]' "
         f"AND COALESCE(inkom_at, upprattad_at) >= ? AND COALESCE(inkom_at, upprattad_at) <= ?{vsql} "
         "GROUP BY j.value ORDER BY antal DESC LIMIT 5",
         (fran, dagens_slut(till), *vpar))
@@ -311,15 +311,17 @@ def gallring_per_period(conn, fran, till, skala, verksamhet=None):
 
 
 def krankande_per_period(conn, fran, till, skala, verksamhet=None):
-    """Mått 13: Kränkande behandling-anmälningar per period."""
-    # Process 3.3 or tag
-    # En handling räknas en gång, också med flera taggar (förut räknades den en gång per tagg, 2026-10-25).
+    """Mått 13: Handlingar om kränkande behandling per period: i ett ärende om kränkande behandling, eller med ämnet
+    Kränkande behandling eller Larm kränkning. En handling räknas en gång, också med flera taggar (2026-10-25).
+    G22 (genomgång 2026-12-05): förut räknades hela process 3.3 (Elevhälsa, också frånvaro) med, och larmtaggen
+    var felstavad."""
     vsql, vpar = _verk_sql(verksamhet, "h")
     r = conn.execute(
         "SELECT COALESCE(h.inkom_at, h.upprattad_at) AS datum FROM handling h "
-        "WHERE (h.process_kod = '3.3' OR EXISTS (SELECT 1 FROM handling_tagg ht JOIN tagg t ON t.id = ht.tagg_id "
-        "WHERE ht.handling_id = h.id AND t.slug IN ('krankande-behandling', 'larm-kranking'))) "
-        "AND gallrad_at IS NULL "
+        "WHERE (h.arende_id IN (SELECT id FROM arende WHERE typ = 'KRANKNING') "
+        "OR EXISTS (SELECT 1 FROM handling_tagg ht JOIN tagg t ON t.id = ht.tagg_id "
+        "WHERE ht.handling_id = h.id AND t.slug IN ('krankande-behandling', 'larm-krankning'))) "
+        "AND gallrad_at IS NULL AND makulerad_at IS NULL "
         f"AND COALESCE(h.inkom_at, h.upprattad_at) >= ? AND COALESCE(h.inkom_at, h.upprattad_at) <= ?{vsql}",
         (fran, dagens_slut(till), *vpar))
     rader = [(row[0], 1) for row in r.fetchall()]

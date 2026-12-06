@@ -112,7 +112,7 @@ def registrera_rutter(app, require_user):
 
         kpi = [
             {"tal": sum(m1["serier"][0][1]) + sum(m1["serier"][1][1]), "etikett": "Nya handlingar",
-             "text": f"under perioden · ett år tidigare: {fjol['nya_handlingar']}"},
+             "text": f"med datum under perioden · ett år tidigare: {fjol['nya_handlingar']}"},
             {"tal": m6["total"], "etikett": "Begäranden",
              "text": (f"{m6['pct']} % klara inom tidsmålet" if m6["bedomda"] else "ingen klar än")
              + f" · ett år tidigare: {fjol['begaran_total']}"},
@@ -156,7 +156,8 @@ def registrera_rutter(app, require_user):
             [(k["etikett"], k["tal"], k["text"]) for k in c["kpi"]],
             [R.del_(f"Handlingar per {c['skala_namn']}",
                     f"{c['m1_summa']['inkomna']} inkomna och {c['m1_summa']['upprattade']} upprättade handlingar "
-                    f"{c['period_text']} (samma period ett år tidigare, {c['jamfor']}: {c['fjol']['nya_handlingar']}).",
+                    f"{c['period_text']} (samma period ett år tidigare, {c['jamfor']}: {c['fjol']['nya_handlingar']}). "
+                    "Räknat på handlingens datum, inte på när den registrerades. Gallrade och makulerade handlingar räknas inte.",
                     c["d1"], [T("Handlingar per period", ["Period"] + [n for n, _ in c["m1_serier"]], c["m1_rader"])]),
              R.del_("Per process", None, c["d2"], [T("Handlingar per process", ["Process", "Antal"], c["m2_delar"])]),
              R.del_("Hur handlingarna kom in", None, c["d3"], [T("Kanal", ["Kanal", "Antal"], c["m3_delar"])]),
@@ -175,7 +176,8 @@ def registrera_rutter(app, require_user):
                     [("Handlingar med sekretessmarkering", f"{c['m8']['pct']} % ({c['m8']['med']} av {c['m8']['total']})"),
                      ("Från intag till granskad, median (dagar)", c["m10"]["median"])]),
              R.del_("Handlingar om kränkande behandling",
-                    f"{c['m13_summa']} under perioden (ett år tidigare: {c['fjol']['krankande']}).", c["d13"],
+                    f"{c['m13_summa']} under perioden (ett år tidigare: {c['fjol']['krankande']}). Handlingar i ärenden om "
+                    "kränkande behandling och handlingar med ämnet Kränkande behandling.", c["d13"],
                     [T("Kränkande behandling per period", ["Period", "Handlingar"], c["m13_rader"])]),
              R.del_("Gallrade handlingar",
                     f"{c['m12_summa']} under perioden (ett år tidigare: {c['fjol']['gallrade']}).", c["d12"],

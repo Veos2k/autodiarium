@@ -54,7 +54,8 @@
 
 <section class="kort stat-sektion" aria-labelledby="st-handlingar">
     <h2 id="st-handlingar">Handlingar per {{ skala_namn }}</h2>
-    <p class="stat-ingress">{{ m1_summa.inkomna }} inkomna och {{ m1_summa.upprattade }} upprättade handlingar {{ period_text }} (samma period ett år tidigare, {{ jamfor }}: {{ fjol.nya_handlingar }}).</p>
+    <p class="stat-ingress">{{ m1_summa.inkomna }} inkomna och {{ m1_summa.upprattade }} upprättade handlingar {{ period_text }} (samma period ett år tidigare, {{ jamfor }}: {{ fjol.nya_handlingar }}).
+    Räknat på handlingens datum, inte på när den registrerades. Gallrade och makulerade handlingar räknas inte.</p>
     <div class="diagram">{{ d1 | safe }}</div>
     {{ siffror("Handlingar per period", ["Period"] + (m1_serier | map(attribute=0) | list), m1_rader, "siffror-handlingar") }}
 </section>
@@ -107,7 +108,7 @@
 <div class="stat-par">
 <section class="kort stat-sektion" aria-labelledby="st-krankning">
     <h2 id="st-krankning">Handlingar om kränkande behandling</h2>
-    <p class="stat-ingress">{{ m13_summa }} under perioden (ett år tidigare: {{ fjol.krankande }}).</p>
+    <p class="stat-ingress">{{ m13_summa }} under perioden (ett år tidigare: {{ fjol.krankande }}). Handlingar i ärenden om kränkande behandling och handlingar med ämnet Kränkande behandling.</p>
     <div class="diagram">{{ d13 | safe }}</div>
     {{ siffror("Kränkande behandling per period", ["Period", "Handlingar"], m13_rader, "siffror-krankning") }}
 </section>

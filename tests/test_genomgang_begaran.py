@@ -147,3 +147,52 @@ def test_g21_fore_2027_syns_pa_begaran_och_beslut(env):
     assert "Handlingen är från före 2027 och är inte allmän." in rad.select_one(".fore-2027").get_text(" ")
     b = html(client, "/begaran/1")
     assert "Från före 2027 (inte allmän)" in b.select_one("table.kortlista").get_text(" ")
+
+
+# --- G22: Sök, Bläddra och Statistik räknar samma handlingar, eller säger vad de räknar -----------------------------
+def _sok_antal(client):
+    import re as _re
+    return int(_re.search(r"(\d+)", html(client, "/sok").select_one("#sok-antal, .sok-antal").get_text()).group(1))
+
+
+def test_g22_bladdra_raknar_handlingar_utan_process_och_visar_diarienumret(env):
+    """G22 (bo-B10): Bläddra räknade bara handlingar med process och visade löpnumret i stället för diarienumret."""
+    client, db = env
+    import sqlite3
+    c = sqlite3.connect(db)
+    synliga = c.execute("SELECT COUNT(*) FROM handling WHERE gallrad_at IS NULL AND makulerad_at IS NULL").fetchone()[0]
+    logga_in(client, "ADMIN")
+    # En ny handling har ingen process förrän AI-stödet eller registratorn sätter en (rita: "saknar process").
+    r = client.post("/api/upload", files={"file": ("brev.txt", "Hej, en fråga om skolskjutsen.".encode(), "text/plain")},
+                    headers={"X-CSRF": client.cookies.get("csrf", "")})
+    assert r.status_code == 200, r.text
+    synliga += 1
+    utan = sqlite3.connect(db).execute("SELECT COUNT(*) FROM handling WHERE gallrad_at IS NULL AND makulerad_at IS NULL "
+                                      "AND process_kod IS NULL").fetchone()[0]
+    assert utan
+    s = html(client, "/bladdra")
+    fakta = s.select_one(".bladdra-fakta").get_text(" ", strip=True)
+    assert fakta.startswith(f"{synliga} handlingar"), fakta
+    assert f"{utan} handling" in s.select_one(".bladdra-hero-text").get_text(" ") and "finns bara i Sök" in s.text
+    rad = s.select_one(".bladdra-handlingar small").get_text(strip=True)
+    import re as _re
+    assert _re.fullmatch(r"\d{4}-\d{4}-\d{5}|\d{4}-\d{5}", rad), rad
+
+
+def test_g22_statistik_kranking_raknar_inte_hela_elevhalsan(env):
+    """G22: Statistik räknade alla handlingar i process 3.3 Elevhälsa som kränkande behandling."""
+    client, db = env
+    import sqlite3
+    from diarium.statistik import krankande_per_period
+    c = sqlite3.connect(db)
+    c.row_factory = sqlite3.Row
+    hid = c.execute("SELECT id FROM handling WHERE gallrad_at IS NULL AND arende_id IS NULL ORDER BY id").fetchone()[0]
+    fore = sum(krankande_per_period(c, "2000-01-01", "2100-01-01", "ar")["values"])
+    logga_in(client, "ADMIN")
+    assert _post(client, f"/api/handlingar/{hid}", {"process_kod": "3.3"}).status_code == 200
+    c2 = sqlite3.connect(db)
+    c2.row_factory = sqlite3.Row
+    assert c2.execute("SELECT process_kod FROM handling WHERE id = ?", (hid,)).fetchone()[0] == "3.3"
+    assert sum(krankande_per_period(c2, "2000-01-01", "2100-01-01", "ar")["values"]) == fore
+    sek = html(client, "/statistik").select_one("section[aria-labelledby='st-krankning']")
+    assert "Handlingar i ärenden om kränkande behandling" in sek.get_text(" ")
