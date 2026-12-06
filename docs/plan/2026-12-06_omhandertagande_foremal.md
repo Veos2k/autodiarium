@@ -47,6 +47,16 @@ Beslut av användaren 2026-12-06: lägg till en ren, minimalistisk (*less is mor
   - `docs/reference/http-api.md` och `docs/reference/code-map.md`.
   - Medvetna testuppdateringar i `tests/test_personalingang_registrera.py` och `tests/test_en_sida.py`.
 
+- **OF6 Personalingångens AI får sidkontext + personalflöden + hjälpsidor/handbok + publik lagwiki samt ny wikisida `skollagen-5.md` (beslut av användaren 2026-12-06).**
+  - Ny publik wikisida `src/diarium/content/wiki/skollagen-5.md` som sammanfattar **5 kap. 22–24 §§ skollagen** (omhändertagande av föremål, 4-dagarsfrist, förverkande/polisanmälan, skriftlig dokumentation), **6 a kap. 5–10 §§ skollagen** (väskundersökning vs absolut förbud mot kroppsvisitation/fickor, anmälan vid misstanke om brott) samt hantering av vapes/snus (inkl. olagliga engångsvapes > 2 ml / > 20 mg/ml nikotin).
+  - `POST /lamna-in/fraga` läser `HX-Current-URL` (eller `sida`) så att `porten.fraga()` vet exakt vilken generell väg på Personalingången personen arbetar på (inkl. vilka fält och steg sidan innehåller — men aldrig vad användaren skrivit i formuläret, inga filer och inga ärenden!), alla 6 registreringsvägar + 2 hämtningsvägar, relevanta utdrag ur personalhandboken och hjälpsidorna (`content/handbok/anstallda.md`, `content/externa/klagomal_och_synpunkter.md`, `begara_handlingar.md`, `vardnadshavare.md`) samt relevanta utdrag ur den publika lagwikin (`katalog.ladda_wiki()`).
+  - `content/handbok/anstallda.md` uppdateras med punkt 8 för *Klagomål* och *Omhändertaget föremål* på Personalingången.
+  - Hjälpen avgränsas tydligt till allt som rör Personalingången, personalflödena, hjälpen och lagwikin; elevnamn maskas alltid (`utan_namn`) och inga ärenden/filer exponeras.
+
+- **OF7 Tydlig "tänker"-indikator (Aurora Glass Hairline) i Personalingångens chatt (beslut av användaren 2026-12-06).**
+  - `app.js` återanvänder `byggAuroraVisir` även för `form#chatt-form[data-lamna-in]` via delegerade HTMX-lyssnare på `#chatt`: direkt vid `htmx:beforeRequest` visas användarens fråga och `.chatt-tanker` (Aurora Glass Hairline + `"Tänker …"`, som efter 8 s växlar till `"Letar i lathunden, hjälpen och lagwikin …"`) i `#chatt-logg`, `#li-fraga-skicka` får `.upptagen` (`aria-busy="true"`), och fältet töms i `htmx:beforeSend` samt återställs vid fel. Enter (utan Shift) skickar frågan precis som i den inloggade chatten.
+  - Befintlig `.li-fraga-vantar`-fallback i `app.css` bevaras för no-JS och `test_porten.py`, men döljs med `#chatt:has(.chatt-tanker) .li-fraga-vantar { display: none; }` när Aurora-indikatorn visas.
+
 ## Läget
 
 | Steg | Status |
@@ -55,4 +65,6 @@ Beslut av användaren 2026-12-06: lägg till en ren, minimalistisk (*less is mor
 | Röda tester (`tests/test_foremal.py`) | klar (3 tester, röda före implementation) |
 | Implementation (`foremal.py`, `formulera.py`, `service.py`, `inlamning_rutter.py`, `api.py`, `guide.py`, mall, JS, CSS, docs) | klar |
 | Fokuserade tester + visuell Firefox-E2E mot live-AI | klar (`59 passed`, Firefox 6-kort 3×2 + 859 px kompakt formulär + live Strata AI + PDF + Bo Idag, 0 JS-fel) |
-| Full testsvit, commit, push, deploy och live-kontroll | klar |
+| Full testsvit, commit, push, deploy och live-kontroll | klar (`8cb5549`) |
+| OF6: Lagwikisida `skollagen-5.md` + sidkontext, personalflöden, hjälpsidor/handbok & lagwiki i Personalingångens AI | klar (`skollagen-5.md`, `porten.py`, `inlamning_rutter.py`, `anstallda.md`, `_li_fraga.html`, `http-api.md`, `test_foremal.py`) |
+| OF7: Aurora Glass Hairline "tänker"-indikator i Personalingångens chatt | klar (`app.js`, `app.css`, Firefox visuell E2E mot live-AI grön med 0 JS-fel, full svit `2 439 passed`) |

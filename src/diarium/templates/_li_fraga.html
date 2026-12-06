@@ -5,8 +5,7 @@
 {% from "_ikoner.html" import ikon %}
 {% macro inne() %}
 <div class="chatt-inre" id="li-fraga">
-<p class="chatt-info" id="li-fraga-hjalp">Svaren kommer från en AI och kan vara fel. Är du osäker, lämna in: registratorn
-bedömer. Skriv inga namn. Det du skriver tas bort när du byter e-postadress, och senast efter 12 timmar.</p>
+<p class="chatt-info" id="li-fraga-hjalp">Svaren kommer från en AI utifrån Personalingångens hjälpsidor, personalhandbok, lathund och lagwiki, och kan vara fel. Skriv inga namn. Det du skriver tas bort när du byter e-postadress, och senast efter 12 timmar.</p>
 <div id="chatt-logg" aria-live="polite">{% for m in hjalp.rader %}<div class="li-fraga-rad {{ 'chatt-svar' if m.ai else 'chatt-fraga' }}"><span class="li-fraga-vem visually-hidden">{{ m.vem }}</span><span class="visually-hidden">: </span>{{ m.text }}</div>{% endfor %}</div>
 {% if not hjalp.rader %}<p class="chatt-tips" id="li-fraga-exempel">Till exempel: Ska jag lämna in ett mejl från en förälder? Vad är ett tillbud?</p>{% endif %}
 <form id="chatt-form" class="li-fraga-form" data-lamna-in hx-post="/lamna-in/fraga" hx-target="#li-fraga" hx-swap="outerHTML" hx-disabled-elt="find button">

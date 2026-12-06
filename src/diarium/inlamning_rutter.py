@@ -210,7 +210,8 @@ def registrera_rutter(app):
                 return _text(f"Skriv högst {pt.MAX_TEXT} tecken.", 400, "meddelande")
             if pt.for_manga_fragor(conn, s["id"]):
                 return _text("Du har ställt många frågor. Fråga registratorn, eller försök igen om en timme.", 429)
-            await pt.fraga(conn, s, text)
+            sida = str(form.get("sida") or request.headers.get("HX-Current-URL") or "").strip()
+            await pt.fraga(conn, s, text, sida=sida)
             html = render_template("_li_fraga.html", {"hjalp": pt.hjalp_ctx(conn, s), "bara_inne": True})
             return Response(html, media_type="text/html",
                             headers={**_UTAN_SPAR, **kvitto(None), "X-Ingen-Omladdning": "1"})

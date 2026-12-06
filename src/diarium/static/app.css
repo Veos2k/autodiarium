@@ -4111,6 +4111,8 @@ dl.kompakt-fakta dd small { font-weight: 400; color: var(--muted); }
 /* Hjälpen på Lämna in (P6, docs/plan/2026-11-19_porten.md): "skriver …" syns bara medan frågan skickas. */
 .li-fraga-vantar { display: none; color: var(--muted); }
 .li-fraga-form.htmx-request .li-fraga-vantar { display: inline; }
+/* OF7: när Aurora-indikatorn (.chatt-tanker) visas i loggen döljs reservtexten vid knappen. */
+#chatt:has(.chatt-tanker) .li-fraga-vantar { display: none; }
 
 /* P1-IMP-07: mobilplacering för #chatt så den aldrig täcker innehåll vid 390px. */
 @media (max-width: 640px) {

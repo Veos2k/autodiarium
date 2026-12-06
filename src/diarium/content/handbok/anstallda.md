@@ -20,6 +20,7 @@ Formatet spelar ingen roll. Ett sms kan vara en allmän handling, lika väl som 
 5. **Privata meddelanden:** håll dem utanför tjänstens kanaler. Använd inte tjänstemejlen för privata ärenden.
 6. **Filer, och mejl med känsliga uppgifter:** lämna in dem på [Personalingång](/lamna-in), under **Handling**. Skicka aldrig känsliga uppgifter vidare till arkiv@ med e-post. Du kan dra in mejl sparade som `.eml` direkt, eller spara som PDF / ta en skärmbild. Du behöver inte logga in. Första gången skriver du din e-postadress på jobbet och öppnar sidan med länken i mejlet. Sedan är sidan öppen i 12 timmar i den webbläsaren. På sidan finns den fullständiga lathunden (Grönt/Gult/Rött för förskola, fritidshem och skola), snabbkollen ("Ska detta lämnas in?") och AI-assistenten. Under **Dina begäranden och inlämningar** ser du status på inlämnade filer, öppna frågor och dina tjänstebegäranden.
 7. **Kränkning, oro eller olycksfall:** välj **Kränkning**, **Oro för barn eller elev** eller **Olycksfall** på [Personalingång](/lamna-in). Du kan bifoga skärmbilder och mejl (`.eml` eller PDF).
+8. **Klagomål eller omhändertaget föremål:** välj **Klagomål** (från verifierad personal till rektorn eller huvudmannen) eller **Omhändertaget föremål** (skriftlig dokumentation enligt 5 kap. 22–24 §§ skollagen när ett föremål inte återlämnas efter lektionens slut) på [Personalingång](/lamna-in).
 
 Diariet gör resten: AI-stödet föreslår en beskrivning och klassning, och en registrator granskar förslaget.
 

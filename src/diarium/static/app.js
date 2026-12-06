@@ -1637,6 +1637,23 @@ document.body.addEventListener('htmx:afterRequest', e => {
     document.querySelectorAll('[hx-post="/api/konto/loggut-overallt"]').forEach(el => {
         el.addEventListener('click', rensaAllt);
     });
+    // Horisontell tänk-indikator i chatten: Aurora Glass Hairline i aktuellt temas färger (beslut av användaren 2026-12-03).
+    const byggAuroraVisir = (extraKlass = '') => {
+        const wrap = document.createElement('div');
+        wrap.className = 'ai-aurora-wrap' + (extraKlass ? ' ' + extraKlass : '');
+        wrap.setAttribute('aria-hidden', 'true');
+        const glow = document.createElement('div');
+        glow.className = 'ai-aurora-glow';
+        const bar = document.createElement('div');
+        bar.className = 'ai-aurora-bar';
+        const plasma = document.createElement('div');
+        plasma.className = 'ai-aurora-plasma';
+        const flare = document.createElement('div');
+        flare.className = 'ai-aurora-flare';
+        bar.append(plasma, flare);
+        wrap.append(glow, bar);
+        return wrap;
+    };
     const form = document.getElementById('chatt-form');
     // Lämna in (P6): samma fönster, men frågan skickas med htmx till /lamna-in/fraga och samtalet sparas på servern.
     if (form && form.hasAttribute('data-lamna-in')) {
@@ -1651,6 +1668,90 @@ document.body.addEventListener('htmx:afterRequest', e => {
         document.getElementById('li-porten')?.addEventListener('submit', () => {
             try { sessionStorage.removeItem(LI_OPPEN); } catch (_) {}
         });
+        if (d) {
+            // OF7 (beslut av användaren 2026-12-06): samma Aurora Glass Hairline tänker-indikator som i den inloggade
+            // chatten medan frågan skickas till /lamna-in/fraga, plus Enter-skicka och felåterställning.
+            let liTid = null, senasteFraga = '';
+            const arLiForm = el => !!(el && el.id === 'chatt-form' && el.hasAttribute('data-lamna-in'));
+            const rensaTanker = (aterstall) => {
+                clearTimeout(liTid); liTid = null;
+                const l = d.querySelector('#chatt-logg');
+                if (l) l.querySelectorAll('.li-fraga-skickar, .chatt-tanker').forEach(x => x.remove());
+                const f = d.querySelector('#chatt-form[data-lamna-in]');
+                const btn = f?.querySelector('#li-fraga-skicka');
+                if (btn) { btn.classList.remove('upptagen'); btn.removeAttribute('aria-busy'); }
+                const ta = f?.querySelector('textarea[name=meddelande]');
+                if (ta) {
+                    ta.readOnly = false;
+                    if (aterstall && !ta.value && senasteFraga) ta.value = senasteFraga;
+                }
+                if (aterstall) {
+                    const ex = d.querySelector('#li-fraga-exempel');
+                    if (ex && l && !l.querySelector('.li-fraga-rad')) ex.hidden = false;
+                }
+            };
+            d.addEventListener('keydown', e => {
+                if (e.target?.id !== 'chatt-fraga' || e.key !== 'Enter' || e.shiftKey) return;
+                e.preventDefault();
+                if (!komponerar(e)) e.target.form?.requestSubmit();
+            });
+            d.addEventListener('htmx:beforeRequest', e => {
+                if (!arLiForm(e.target)) return;
+                const f = e.target;
+                const ta = f.querySelector('textarea[name=meddelande]');
+                const txt = (ta?.value || '').trim();
+                senasteFraga = txt;
+                const ex = d.querySelector('#li-fraga-exempel');
+                if (ex) ex.hidden = true;
+                const l = d.querySelector('#chatt-logg');
+                if (l) {
+                    l.querySelectorAll('.li-fraga-skickar, .chatt-tanker').forEach(x => x.remove());
+                    if (txt) {
+                        const rad = document.createElement('div');
+                        rad.className = 'li-fraga-rad chatt-fraga li-fraga-skickar';
+                        rad.textContent = txt;
+                        l.append(rad);
+                    }
+                    const t = document.createElement('div');
+                    t.className = 'chatt-tanker';
+                    t.setAttribute('role', 'status');
+                    const visir = byggAuroraVisir('visir');
+                    const sp = document.createElement('span');
+                    sp.className = 'tanker-text';
+                    sp.textContent = 'Tänker …';
+                    t.append(visir, sp);
+                    l.append(t);
+                    l.scrollTop = l.scrollHeight;
+                    clearTimeout(liTid);
+                    liTid = setTimeout(() => {
+                        if (sp.isConnected) {
+                            sp.textContent = 'Letar i lathunden, hjälpen och lagwikin …';
+                            l.scrollTop = l.scrollHeight;
+                        }
+                    }, 8000);
+                }
+                const btn = f.querySelector('#li-fraga-skicka');
+                if (btn) { btn.classList.add('upptagen'); btn.setAttribute('aria-busy', 'true'); }
+            });
+            d.addEventListener('htmx:beforeSend', e => {
+                if (!arLiForm(e.target)) return;
+                const ta = e.target.querySelector('textarea[name=meddelande]');
+                if (ta) { ta.value = ''; ta.readOnly = true; }
+            });
+            d.addEventListener('htmx:afterSwap', () => {
+                if (!d.querySelector('#li-fraga')) return;
+                clearTimeout(liTid); liTid = null; senasteFraga = '';
+                const l = d.querySelector('#chatt-logg');
+                if (l) l.scrollTop = l.scrollHeight;
+                d.querySelector('#chatt-fraga')?.focus({ preventScroll: true });
+            });
+            for (const ev of ['htmx:responseError', 'htmx:sendError', 'htmx:timeout', 'htmx:swapError']) {
+                d.addEventListener(ev, e => {
+                    if (!arLiForm(e.detail?.elt || e.target)) return;
+                    rensaTanker(true);
+                });
+            }
+        }
         return;
     }
     const chattEl = document.getElementById('chatt');
@@ -1751,23 +1852,6 @@ document.body.addEventListener('htmx:afterRequest', e => {
         (a.url || '') === (b.url || '') &&
         (a.lankText || '') === (b.lankText || '') &&
         !!a.visaKnapp === !!b.visaKnapp);
-    // Horisontell tänk-indikator i chatten: Aurora Glass Hairline i aktuellt temas färger (beslut av användaren 2026-12-03).
-    const byggAuroraVisir = (extraKlass = '') => {
-        const wrap = document.createElement('div');
-        wrap.className = 'ai-aurora-wrap' + (extraKlass ? ' ' + extraKlass : '');
-        wrap.setAttribute('aria-hidden', 'true');
-        const glow = document.createElement('div');
-        glow.className = 'ai-aurora-glow';
-        const bar = document.createElement('div');
-        bar.className = 'ai-aurora-bar';
-        const plasma = document.createElement('div');
-        plasma.className = 'ai-aurora-plasma';
-        const flare = document.createElement('div');
-        flare.className = 'ai-aurora-flare';
-        bar.append(plasma, flare);
-        wrap.append(glow, bar);
-        return wrap;
-    };
     const uppdateraStatusNod = (d, t) => {
         d.className = 'chatt-svar chatt-status chatt-status-' + (t.status || 'klar');
         if (t.jobbId) d.dataset.jobbId = t.jobbId;

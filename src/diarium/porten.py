@@ -5,8 +5,10 @@ lamna_in, som gäller i 12 timmar i den webbläsaren. Elevernas adresser (fornam
 Bara hash av koderna sparas. Hjälpen (Fråga {namn} (AI)) svarar på frågor om lathunden och sidan; den ser inga filer,
 utkast eller ärenden. Meddelandena tas bort med sessionen."""
 import asyncio
+import functools
 import hashlib
 import os
+import re
 import secrets
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -18,7 +20,7 @@ PER_ADRESS, PER_DATOR = 3, 10    # länkar i timmen (P3)
 HJALP_PER_TIMME, HJALP_MAX, MAX_TEXT = 20, 40, 2000   # P7
 AMNE = "Din länk till Personalingång"
 ELEV = "elev@"                   # elevernas adresser slutar alltid på .elev@ (användaren 2026-11-19)
-SCHEMA = {"type": "object", "properties": {"svar": {"type": "string", "maxLength": 1200}}, "required": ["svar"]}
+SCHEMA = {"type": "object", "properties": {"svar": {"type": "string", "maxLength": 1800}}, "required": ["svar"]}
 
 
 def _nu():
@@ -178,49 +180,297 @@ def for_manga_fragor(conn, pid):
     return n_t >= HJALP_PER_TIMME or n >= HJALP_MAX
 
 
-def _system(conn):
+_SIDA_VAL = {
+    "elev": (
+        "Kränkning (/lamna-in?val=elev) – stegvis anmälan enligt 6 kap. 10 § skollagen. Steg 1 visar när anmälan krävs, "
+        "låter dig välja inblandade personer ur skolans lista (eller skriva namn), beskriva händelsen och klicka på "
+        "AI-granskning för kontroll av datum, plats och saklighet. Steg 2 låter dig bifoga mejl/skärmbilder och skicka "
+        "in till rektorn och elevhälsan.",
+        "skollagen-6",
+        "",
+    ),
+    "oro": (
+        "Oro för barn eller elev (/lamna-in?val=oro) – anmälan om oro till elevhälsan och rektorn. Påminner även om "
+        "den personliga skyldigheten att genast göra orosanmälan till socialtjänsten vid misstanke om att ett barn far "
+        "illa (19 kap. 1 § socialtjänstlagen, 29 kap. 13 § skollagen).",
+        "skollagen-29",
+        "",
+    ),
+    "olycka": (
+        "Olycksfall (/lamna-in?val=olycka) – rapport om olycka eller tillbud i verksamheten, med snabbval för plats, "
+        "händelsebeskrivning och möjlighet att bifoga bilder eller mejl.",
+        "osl-23",
+        "",
+    ),
+    "fil": (
+        "Handling (/lamna-in?val=fil) – lämna in mejl (.eml), PDF, Office-filer eller skärmbilder till diariet utan att "
+        "skicka känsliga uppgifter via vanlig e-post. På sidan finns även lathunden (Grönt/Gult/Rött) och snabbkollen.",
+        "tf-2-kap",
+        "",
+    ),
+    "klagomal": (
+        "Klagomål (/lamna-in?val=klagomal) – klagomål från verifierad personal till rektorn eller huvudmannen "
+        "(styrelsen). Din verifierade jobbmejl från Porten följer med så mottagaren vet vem som lämnar klagomålet. "
+        "Du väljer mottagare, beskriver vad klagomålet gäller, kan ange skolenhet och bifoga filer.",
+        "osl-23",
+        "/hjalp/externa/klagomal_och_synpunkter",
+    ),
+    "foremal": (
+        "Omhändertaget föremål (/lamna-in?val=foremal) – skriftlig dokumentation enligt 5 kap. 22–24 §§ skollagen när "
+        "ett föremål inte återlämnats efter lektionens slut. På sidan väljer du elev (sök i skolans lista eller skriv "
+        "namn), klickar snabbchips (Vape, Snus, Mobiltelefon, Annat) och beskriver händelsen, kan klicka "
+        "'Förbered dokumentation (AI)' för förslag på grund, återlämnande och renskriven text, väljer laglig grund "
+        "(Störande för utbildningen, Kränkande eller Fara för säkerheten) samt hantering/återlämnande (Skoldagens slut, "
+        "Efter vårdnadshavarkontakt max 4 dagar, eller Misstänkt olagligt/farligt — rektor prövar polisanmälan), "
+        "markerar om vårdnadshavare informerats och kan ange tidpunkt eller bifoga bild.",
+        "skollagen-5",
+        "",
+    ),
+    "tjanst": (
+        "Uppgifter ur diariet för ditt arbete (/lamna-in?val=tjanst) – begär handlingar som du behöver för ditt arbete "
+        "inom skolan. Du anger vad du behöver, ditt uppdrag och syfte. Registratorn, rektorn eller elevhälsan prövar "
+        "och svaret visas i 7 dagar under Dina begäranden utan nedladdning (gäller inte skolsköterskans eller "
+        "skolläkarens journaler).",
+        "osl-23",
+        "",
+    ),
+}
+
+_HJALP_KALLOR = (
+    ("handbok/anstallda.md", "Handbok för alla anställda", ""),
+    ("externa/klagomal_och_synpunkter.md", "Lämna klagomål eller synpunkter", "/hjalp/externa/klagomal_och_synpunkter"),
+    ("externa/begara_handlingar.md", "Så begär du att få ta del av handlingar", "/hjalp/externa/begara_handlingar"),
+    ("externa/vardnadshavare.md", "Information till vårdnadshavare", "/hjalp/externa/vardnadshavare"),
+)
+
+_HJALP_ERSATT = (
+    ("{{huvudman}}", "skolan/huvudmannen"),
+    ("{{avgift_text}}", "enligt skolans avgiftstaxa"),
+    ("{{mal_utan}}", "snabbt enligt skolans tidsmål"),
+    ("{{mal_med}}", "enligt skolans tidsmål efter sekretessprövning"),
+    ("{{kammarratt}}", "behörig kammarrätt"),
+    ("{{kontakt_epost}}", "skolans kontaktadress på sidan Hjälp"),
+    ("{{kontakt_telefon}}", "skolans telefonnummer på sidan Hjälp"),
+    ("{{postadress}}", "skolans postadress på sidan Hjälp"),
+    ("{{besoksadress}}", "skolans besöksadress"),
+    ("{{oppettider}}", "skolans öppettider"),
+)
+
+
+def _sida_info(sida_url):
+    """Identifiera vilken generell väg i Personalingången personen står på (utan formulärinnehåll eller ärenden)."""
+    from urllib.parse import parse_qs, urlparse
+    if not sida_url:
+        return "", "", ""
+    u = urlparse(str(sida_url))
+    path = (u.path or "").rstrip("/")
+    val = (parse_qs(u.query).get("val") or [""])[0]
+    if path == "/lamna-in" and val in _SIDA_VAL:
+        return _SIDA_VAL[val]
+    if path == "/lamna-in/mina" or path.startswith("/lamna-in/mina/"):
+        return (
+            "Dina begäranden och inlämningar (/lamna-in/mina) – här ser du status på inlämnade filer, öppna frågor "
+            "och dina tjänstebegäranden (visas i 7 dagar).",
+            "",
+            "",
+        )
+    if path == "/lamna-in":
+        return (
+            "Startsidan för Personalingång (/lamna-in) – här väljer du under Registrera uppgifter (Kränkning, Oro för "
+            "barn eller elev, Olycksfall, Handling, Klagomål, Omhändertaget föremål) eller Hämta uppgifter (Uppgifter "
+            "ur diariet för ditt arbete, Dina begäranden och inlämningar), samt hittar lathunden och snabbkollen.",
+            "",
+            "",
+        )
+    if path.startswith("/anmal"):
+        return _SIDA_VAL["elev"]
+    return "", "", ""
+
+
+def _sokord(texter):
+    samlat = " ".join(str(t or "") for t in texter).lower()
+    return list(dict.fromkeys(
+        w for w in re.findall(r"[a-zåäö0-9-]{3,}", samlat)
+        if len(w) >= 4 or w in ("thc", "osl", "sol", "snus", "vape", "gdpr", "kniv", "lag", "brott", "oro", "mejl")
+    ))
+
+
+@functools.lru_cache(maxsize=1)
+def _hjalp_sektioner():
+    """Läs och dela upp statiska personal-/hjälptexter i avsnitt (endast läsning av publika hjälpsidor)."""
+    from .katalog import CONTENT_DIR
+    sektioner = []
+    for rel, titel, lank in _HJALP_KALLOR:
+        sokvag = os.path.join(CONTENT_DIR, rel)
+        if not os.path.exists(sokvag):
+            continue
+        with open(sokvag, encoding="utf-8") as f:
+            raw = f.read()
+        for gammal, ny in _HJALP_ERSATT:
+            raw = raw.replace(gammal, ny)
+        raw = re.sub(r"\{\{[^}]+\}\}", "", raw)
+        rader_ren = [r for r in raw.splitlines() if not r.startswith("Kontakta oss:")]
+        rubrik, buf = "Översikt", []
+        for rad in rader_ren:
+            if rad.startswith("# "):
+                continue
+            if rad.startswith("## "):
+                kropp = "\n".join(buf).strip()
+                if kropp:
+                    sektioner.append((titel, rubrik, lank, kropp))
+                rubrik, buf = rad[3:].strip(), []
+            else:
+                buf.append(rad)
+        kropp = "\n".join(buf).strip()
+        if kropp:
+            sektioner.append((titel, rubrik, lank, kropp))
+    return tuple(sektioner)
+
+
+def _hjalp_kontext(texter, default_lank="", max_tecken=2600):
+    """Hämta relevanta avsnitt ur personalhandboken och Personalingångens hjälpsidor (OF6b, beslut av användaren 2026-12-06)."""
+    sektioner = _hjalp_sektioner()
+    if not sektioner:
+        return ""
+    ord_lista = _sokord(texter)
+    poang = []
+    for idx, (titel, rubrik, lank, kropp) in enumerate(sektioner):
+        hay = (titel + "\n" + rubrik + "\n" + kropp).lower()
+        p = sum(2 if w in (titel + " " + rubrik).lower() else 1 for w in ord_lista if w in hay)
+        ar_default = (lank == default_lank) if default_lank else (titel == "Handbok för alla anställda")
+        if ar_default and (p > 0 or rubrik in ("Det här gör du", "Så handläggs ditt klagomål", "Översikt")):
+            p += 3
+        if p > 0:
+            poang.append((p, -idx, titel, rubrik, lank, kropp))
+    poang.sort(reverse=True)
+    delar, total = [], 0
+    for _p, _idx, titel, rubrik, lank, kropp in poang[:4]:
+        lank_del = f" (länk: {lank})" if lank else ""
+        bit = f"--- {titel}: {rubrik}{lank_del} ---\n{kropp}"
+        kvar = max_tecken - total
+        if kvar < 240:
+            break
+        if len(bit) > kvar:
+            bit = bit[:kvar].rsplit("\n", 1)[0] + "\n…"
+        delar.append(bit)
+        total += len(bit) + 2
+    return "\n\n".join(delar)
+
+
+def _wiki_kontext(texter, default_id="", max_tecken=4600):
+    """Hämta relevanta utdrag ur systemets egen publika lagwiki (OF6, beslut av användaren 2026-12-06).
+    Läser bara publik lagwiki (content/wiki/*.md) — aldrig ärenden, filer eller elevuppgifter."""
+    from .katalog import ladda_wiki
+    sidor = ladda_wiki()
+    if not sidor:
+        return ""
+    ord_lista = _sokord(texter)
+    poang = []
+    for wid, sida in sidor.items():
+        hay = (sida["titel"] + "\n" + sida["text"]).lower()
+        p = sum(2 if w in sida["titel"].lower() else 1 for w in ord_lista if w in hay)
+        if wid == default_id:
+            p += 6
+        if p > 0:
+            poang.append((p, wid, sida))
+    poang.sort(key=lambda x: (-x[0], x[1]))
+    valda = poang[:3]
+    if not valda:
+        return ""
+    delar, total = [], 0
+    for _p, wid, sida in valda:
+        rader_ren = [
+            r for r in sida["text"].splitlines()
+            if not r.startswith("> Den här sidan sammanfattar")
+        ]
+        kropp = re.sub(r"\s*\{#[^}]*\}", "", "\n".join(rader_ren)).strip()
+        bit = f"--- {sida['titel']} (länk: /wiki/{wid}) ---\n{kropp}"
+        kvar = max_tecken - total
+        if kvar < 300:
+            break
+        if len(bit) > kvar:
+            bit = bit[:kvar].rsplit("\n", 1)[0] + "\n…"
+        delar.append(bit)
+        total += len(bit) + 2
+    return "\n\n".join(delar)
+
+
+def _system(conn, sida="", wiki_texter="", hjalp_texter=""):
     from . import assistent
     from .inlamning import lathund_md
     namn = assistent.visning(conn)
-    return (f"Du är {namn}, AI-assistenten på skolans sida Personalingång. Du pratar med en anställd på skolan. Hjälp personen "
-            "att förstå vad som ska lämnas in till skolans diarium och hur sidan fungerar. Var vänlig och skriv kort på enkel "
-            "svenska: högst fyra meningar. Följ lathunden nedan och hitta inte på egna regler. Är du osäker, säg att "
-            "personen kan lämna in för bedömning: registratorn bedömer. Du ser inga filer, anmälningar eller ärenden och "
-            "kan inte lämna in något åt personen. Skriv inga namn på elever eller andra personer. Säg inte att du är en "
-            "människa.\n\nSå fungerar sidan: under Registrera uppgifter väljer personen Kränkning (allvarlig eller upprepad "
-            "kränkande behandling eller personal mot elev — enklare, enstaka kränkningar som löses på plats behöver inte "
-            "registreras), Oro för barn eller elev (frånvaro, psykisk ohälsa, hemsituation, behov av stöd eller annan oro "
-            "till elevhälsan; även bitskador eller liknande mellan barn kan behöva bedömas som oro/tillbud/olycksfall), "
-            "Olycksfall (olycka eller tillbud, till exempel en skada på gården eller i verksamheten) eller Handling (mejl, "
-            "brev, beslut, avtal eller protokoll till diariet). Under Hämta uppgifter ber personen om uppgifter ur diariet "
-            "för sitt arbete; registratorn, rektorn eller elevhälsan prövar, och svaret finns under Dina begäranden. "
-            "Stödda format är PDF, Word/Excel/PowerPoint, JPG/PNG, skärmbilder (även av SMS) och sparade mejl (.eml). "
-            "Outlook-mejl (.msg) och iPhone-bilder (.heic) bör sparas som .eml/PDF respektive JPG/PNG före inlämning. "
-            "För filer drar personen filerna till rutan, skriver kort vad det är, väljer om det kom in till skolan eller "
-            "skrevs här, hur det kom in och datumet. Sedan kontrollerar personen och lämnar in, och får ett kvitto med "
-            "e-post.\n\nLathunden:\n\n" + lathund_md())
+    sida_rad = f"\n\nAktuell sida som personen arbetar på just nu: {sida}" if sida else ""
+    hjalp_del = (
+        "\n\nUtdrag ur personalhandboken och de publika hjälpsidorna (hänvisa bara till länkar som står angivna här, "
+        "t.ex. /hjalp/externa/...):\n\n"
+        + hjalp_texter
+        if hjalp_texter else ""
+    )
+    wiki_del = (
+        "\n\nUtdrag ur systemets publika lagwiki (använd gärna dessa och hänvisa till sidans /wiki/...-adress):\n\n"
+        + wiki_texter
+        if wiki_texter else ""
+    )
+    return (f"Du är {namn}, AI-assistenten på skolans sida Personalingång. Du pratar med en anställd på skolan. "
+            "Du hjälper med allt som rör Personalingången: sidan som personen arbetar på just nu och hur den fylls i, "
+            "alla personalflöden, personalhandboken och hjälpsidorna, skolans lathund samt vad skollagen/OSL/TF säger "
+            "enligt utdragen ur systemets publika lagwiki nedan. "
+            "Svara konkret, hjälpsamt och tydligt på enkel svenska (vanligen 3–7 meningar; längre bara när frågan har "
+            "flera delar). Hitta inte på egna lagrum eller regler utanför lathunden, hjälpsidorna och lagwikin. Skriv "
+            "ren text utan markdown-tecken (* eller #) och hänvisa gärna till sidans publika adress, t.ex. "
+            "/wiki/skollagen-5 eller /hjalp/externa/klagomal_och_synpunkter. Påminn kort vid svåra gränsfall att du ger vägledning (inte juridiskt "
+            "beslut) och att rektorn eller registratorn avgör. "
+            "Avgränsning: du ser aldrig enskilda elevärenden, handläggning inne i diariet, inskickade filer eller vad "
+            "personen skrivit i formulärfälten, och du kan inte lämna in något åt personen. Frågar personen om ett "
+            "enskilt ärende i diariet eller något utanför Personalingången, förklara vänligt att du bara hjälper med "
+            "Personalingången, personalflödena, hjälpen och lagwikin. Skriv inga namn på elever eller andra personer. "
+            "Säg inte att du är en människa.\n\nSå fungerar Personalingången: under Registrera uppgifter väljer "
+            "personen Kränkning (allvarlig eller upprepad kränkande behandling eller personal mot elev — enklare, "
+            "enstaka kränkningar som löses på plats behöver inte registreras), Oro för barn eller elev (frånvaro, "
+            "psykisk ohälsa, hemsituation, behov av stöd eller annan oro till elevhälsan; även bitskador eller liknande "
+            "mellan barn kan behöva bedömas som oro/tillbud/olycksfall), Olycksfall (olycka eller tillbud, till exempel "
+            "en skada på gården eller i verksamheten), Handling (mejl, brev, beslut, avtal eller protokoll till "
+            "diariet), Klagomål (klagomål från verifierad personal till rektorn eller huvudmannen) eller Omhändertaget "
+            "föremål (skriftlig dokumentation enligt 5 kap. 22–24 §§ skollagen när ett föremål inte lämnats tillbaka "
+            "efter lektionens slut). Under Hämta uppgifter ber personen om uppgifter ur diariet för sitt arbete; "
+            "registratorn, rektorn eller elevhälsan prövar, och svaret finns under Dina begäranden och inlämningar "
+            "(/lamna-in/mina, visas i 7 dagar). Stödda filformat är PDF, Word/Excel/PowerPoint, JPG/PNG, skärmbilder "
+            "(även av SMS) och sparade mejl (.eml). Outlook-mejl (.msg) och iPhone-bilder (.heic) bör sparas som "
+            ".eml/PDF respektive JPG/PNG före inlämning."
+            + sida_rad
+            + hjalp_del
+            + wiki_del
+            + "\n\nLathunden:\n\n" + lathund_md())
 
 
-async def fraga(conn, s, text, llm=None):
-    """Personens fråga och assistentens svar. Namn ur skolans register sparas som [namn] (P7)."""
+async def fraga(conn, s, text, sida="", llm=None):
+    """Personens fråga och assistentens svar. Namn ur skolans register sparas som [namn] (P7).
+    Får kännedom om generell aktuell sida, personalhandbok/hjälpsidor och den publika lagwikin (OF6/OF6b),
+    aldrig ärenden, filer eller formulärinnehåll."""
     from . import agent
     from .eht_komplettera import utan_namn
     text = utan_namn(conn, text)
     with conn:
         conn.execute("INSERT INTO porten_rad (porten_id, fran, text, skapad_at) VALUES (?, 'PERSON', ?, ?)", (s["id"], text, _tid()))
-    historik = "\n".join(f"{'Personen' if r['fran'] == 'PERSON' else 'Du'}: {r['text']}" for r in rader(conn, s["id"])[-12:])
+    senaste_rader = rader(conn, s["id"])[-12:]
+    historik = "\n".join(f"{'Personen' if r['fran'] == 'PERSON' else 'Du'}: {r['text']}" for r in senaste_rader)
+    sida_besk, default_wiki, default_hjalp = _sida_info(sida)
+    sok_texter = [r["text"] for r in senaste_rader[-4:] if r["fran"] == "PERSON"]
+    hjalp_texter = _hjalp_kontext(sok_texter, default_lank=default_hjalp)
+    wiki_texter = _wiki_kontext(sok_texter, default_id=default_wiki)
+    sys_prompt = _system(conn, sida=sida_besk, wiki_texter=wiki_texter, hjalp_texter=hjalp_texter)
     try:
         if llm is None:
             ut = await asyncio.wait_for(
-                agent.ask_llm("Samtalet hittills:\n" + historik + "\n\nSkriv ditt nästa svar.", _system(conn), SCHEMA, tank=False),
-                timeout=25,
+                agent.ask_llm("Samtalet hittills:\n" + historik + "\n\nSkriv ditt nästa svar.", sys_prompt, SCHEMA, tank=False),
+                timeout=30,
             )
         else:
-            ut = await llm("Samtalet hittills:\n" + historik + "\n\nSkriv ditt nästa svar.", _system(conn), SCHEMA)
+            ut = await llm("Samtalet hittills:\n" + historik + "\n\nSkriv ditt nästa svar.", sys_prompt, SCHEMA)
     except Exception as e:  # noqa: BLE001 – personen får ett svar ändå
         print(f"porten {s['id']}: inget svar: {type(e).__name__}: {e}")
         ut = {}
-    svar = utan_namn(conn, " ".join(str((ut or {}).get("svar") or "").split()))[:1200]
+    svar = utan_namn(conn, " ".join(str((ut or {}).get("svar") or "").split()))[:1800]
     if not svar:
         svar = "Jag kan inte svara just nu. Försök igen om en stund, eller fråga registratorn."
     with conn:
