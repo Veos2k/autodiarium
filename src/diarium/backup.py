@@ -11,7 +11,7 @@ NYCKLAR = {
     "backup_pa":        (None, "1", "Ta en kopia varje natt"),
     "backup_tid":       (None, "02:00", "Klockslag för kopian"),
     "backup_dagar":     ("DIARIUM_BACKUP_DAGAR", "90", "Hur många dagar kopiorna sparas"),
-    "backup_skicka":    (None, "1", "Skicka en krypterad kopia utanför huset"),
+    "backup_skicka":    (None, "0", "Skicka en krypterad kopia utanför huset"),
     "backup_fjarr":     ("DIARIUM_BACKUP_FJARR", "", "Molntjänst (rclone-mål)"),
     "backup_mottagare": ("DIARIUM_BACKUP_MOTTAGARE", "", "Nyckel att kryptera till"),
     "provlas_pa":       (None, "1", "Provläs varje vecka"),
@@ -45,6 +45,10 @@ def installningar(conn):
                 ut[nyckel] = {"varde": standard, "kalla": "standard"}
         else:
             ut[nyckel] = {"varde": standard, "kalla": "standard"}
+    # Utan eget val skickas kopian ut när molntjänst och nyckel finns. Rutan är inte ikryssad när inget är inställt
+    # (G40, rut-sam-U13).
+    if ut["backup_skicka"]["kalla"] == "standard" and ut["backup_fjarr"]["varde"] and ut["backup_mottagare"]["varde"]:
+        ut["backup_skicka"]["varde"] = "1"
     return ut
 
 
@@ -1305,7 +1309,9 @@ def oversikt(conn, nu=None):
         varningar = [v for v in varningar if "uppladdning" not in v.lower()]
 
     # Skickas ut?
-    if backup_skicka == "1" and (not fjarr or not mottagare):
+    # Varna också när ingen har valt något än (rutan är då av, G40); inte när någon har stängt av det själv.
+    eget_val = installningar(conn2)["backup_skicka"]["kalla"] != "standard"
+    if (backup_skicka == "1" or not eget_val) and (not fjarr or not mottagare):
         varningar.append("Ingen kopia skickas utanför huset: välj molntjänst och nyckel.")
 
     # Senaste jobbet misslyckades?

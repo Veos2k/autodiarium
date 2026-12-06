@@ -65,7 +65,8 @@ def test_spara_utan_beslut_lar_begaran_sta_kvar(env):
     # Ändrat medvetet (beslut av användaren 2026-11-12, regel M1 i docs/plan/2026-11-12_rektorn_bara_nar_det_behovs.md): förut "Tack. En annan kontrollerar och skickar svaret." Nu skickar den som sparade själv.
     nu = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser").select_one("section#nu")
     knapp = nu.select_one("details#inga-handlingar button[data-skicka-svar]")
-    assert knapp and knapp.get_text(strip=True) == "Skicka svaret"
+    # Ändrat medvetet (G36, docs/plan/2026-12-05_genomgang_fel.md): utan e-post skickar knappen inget. Förut "Skicka svaret".
+    assert knapp and knapp.get_text(strip=True) == "Spara svaret och avsluta"
     assert nu.select_one("textarea#inga-svar").get_text() == "Vi har inga personuppgifter om dig."
 
 

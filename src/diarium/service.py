@@ -598,8 +598,9 @@ def arv_fran_arendet(conn, handling_id, arende_id, aktor=("SYSTEM", None)):
     k = conn.execute("SELECT process_kod, allman_status, sekretess_lagrum FROM handling WHERE arende_id = ? AND id <> ? "
                      "AND process_kod IS NOT NULL AND makulerad_at IS NULL ORDER BY id LIMIT 1",
                      (arende_id, handling_id)).fetchone()
-    a = conn.execute("SELECT process_kod FROM arende WHERE id = ?", (arende_id,)).fetchone()
-    process = (k and k["process_kod"]) or (a and a["process_kod"])
+    a = conn.execute("SELECT process_kod, typ FROM arende WHERE id = ?", (arende_id,)).fetchone()
+    # Ett elevärende hör till process 3.3 Elevhälsa i informationshanteringsplanen (G38, genomgången 2026-12-05).
+    process = (k and k["process_kod"]) or (a and a["process_kod"]) or ("3.3" if a and a["typ"] in ELEVARENDE_TYPER else None)
     h = conn.execute("SELECT * FROM handling WHERE id = ?", (handling_id,)).fetchone()
     if not h:
         return
@@ -2313,8 +2314,9 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
         kontroll = conn.execute("SELECT * FROM sekretess_kontroll WHERE id = ?",
                                 (sekretess_kontroll_id,)).fetchone() if sekretess_kontroll_id else None
         if kontroll is None:
-            raise ValueError("Skriv varför du ändrar sekretessen och låt AI-stödet kontrollera. "
-                             "Klicka på Spara ändringen och försök igen.")
+            # Knapparna i den ordning de syns (G34, rita-U2): Spara ändringen finns först i AI-stödets svar.
+            raise ValueError("Skriv varför du ändrar sekretessen och klicka Låt AI-stödet kontrollera. "
+                             "Spara sedan med knappen Spara ändringen i AI-stödets svar.")
         k_efter = json.loads(kontroll["efter"])
         if (kontroll["handling_id"] != handling_id or str(kontroll["anvandare_id"]) != str(aktor[1])
                 or sorted(k_efter["sekretess_lagrum"]) != sorted(efter["sekretess_lagrum"])
@@ -3952,6 +3954,20 @@ def tagg_ta_bort(conn, tagg_id, user, rensa_handlingar=False):
                  fore=json.dumps({"namn": row["namn"], "slug": row["slug"], "rensade_handlingar": rensade}, ensure_ascii=False),
                  kanal="tagg_ta_bort")
     return {"id": tagg_id, "namn": row["namn"], "atgard": atgard, "rensade_handlingar": rensade}
+
+
+def tagg_forslag(conn):
+    """Föreslagna taggar som registratorn ska godkänna eller avslå, med handlingarna som får taggen (kallor).
+    Ett förslag som ingen handling får visas inte: det finns inget att granska det mot (G35, rita-U4)."""
+    ut = []
+    for t in conn.execute("SELECT id, namn, facett, beskrivning FROM tagg WHERE godkand = 0 ORDER BY id").fetchall():
+        kallor = [dict(k) for k in conn.execute(
+            "SELECT h.id, h.beskrivning, h.lopnr, h.arende_id, a.arende_nr FROM tagg_kalla k "
+            "JOIN handling h ON h.id = k.handling_id LEFT JOIN arende a ON a.id = h.arende_id WHERE k.tagg_id = ? "
+            "AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL ORDER BY h.id", (t["id"],))]
+        if kallor:
+            ut.append(dict(t, kallor=kallor))
+    return ut
 
 
 def tagg_godkann(conn, tagg_id, user):

@@ -123,6 +123,14 @@ def lank_url(bas, token):
     return f"{bas}/hamta/{token}"
 
 
+def mejlas(b):
+    """Skickar diariet svaret med e-post? Personen vill ha e-post och har en adress, och e-posten är inställd. Annars sparas
+    svaret och man skickar det själv: då säger knappen inte "Skicka" (G36 i genomgången 2026-12-05)."""
+    from . import epost
+    b = dict(b)
+    return bool(b.get("onskad_form") == "EPOST" and _epost_adress(b.get("sokande_kontakt") or "") and epost.installd())
+
+
 def senaste_beslut(conn, begaran_id):
     b = conn.execute("SELECT arende_id FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
     if not b:
@@ -448,7 +456,7 @@ def skicka(conn, store, begaran_id, user, text, bas, max_antal=3, hall_oppet=Fal
     rubrik, _, _ = diariet.partition("\n")
     till = _epost_adress(b.get("sokande_kontakt") or "")
     amne = amne_med_ref("Svar på din begäran", b.get("arende_nr"))
-    ska_mejla = (b.get("onskad_form") == "EPOST") and till and epost_mod.installd()
+    ska_mejla = mejlas(b)
     try:
         # Svaret som handling i ärendet.
         pdf = pdf_fran_markdown(f"# {amne}\n\n{diariet}")
@@ -559,7 +567,7 @@ def skicka_rattelse(conn, store, begaran_id, user, text, ny_avgift=None, epost=N
     user_id = str(user["id"])
     till = _epost_adress(b.get("sokande_kontakt") or "")
     amne = "Rättelse till svaret på din begäran" + (f" ({b['arende_nr']})" if b["arende_nr"] else "")
-    ska_mejla = b.get("onskad_form") == "EPOST" and till and epost_mod.installd()
+    ska_mejla = mejlas(b)
     try:
         pdf = pdf_fran_markdown(f"# {amne}\n\n{text}")
         sha = store.write(pdf)

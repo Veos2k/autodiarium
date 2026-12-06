@@ -260,7 +260,7 @@ Du kan fylla i uppgifterna själv genom att öppna handlingen.</p>
     <tr>
         <td><strong>{{ t.namn }}</strong></td>
         <td data-etikett="AI:ns motivering">{{ t.beskrivning or "" }}</td>
-        <td class="tagg-kallor" data-etikett="Får taggen">{% for k in t.kallor[:3] %}<a href="/handlingar/{{ k.id }}">{{ k.beskrivning or ("Handling " ~ k.id) }}</a>{% if not loop.last %}<br>{% endif %}{% else %}<span class="tom-text">Ingen handling</span>{% endfor %}{% if t.kallor | length > 3 %}<br><small>och {{ t.kallor | length - 3 }} till</small>{% endif %}</td>
+        <td class="tagg-kallor" data-etikett="Får taggen">{% for k in t.kallor[:3] %}<a href="/handlingar/{{ k.id }}"><span class="nowrap">{{ k | diarienr }}</span> {{ k.beskrivning or "" }}</a>{% if not loop.last %}<br>{% endif %}{% endfor %}{% if t.kallor | length > 3 %}<br><small>och {{ t.kallor | length - 3 }} till</small>{% endif %}</td>
         <td class="knapprad">
             <div class="tagg-knappar">
                 <button type="button" hx-post="/api/taggar/{{ t.id }}/godkann" hx-disabled-elt="this">Godkänn</button>

@@ -268,7 +268,8 @@ i {{ b.ai_sokplatser or "diariets uppgifter och i dokumentens text" }}.{% else %
 {% for h in b.ai_begransade %}<a href="/handlingar/{{ h.id }}">{{ h.beskrivning or ("Handling " ~ h.id) }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.</p>
 {% endif %}
 <p class="hjalptext">{% if ai_valda and kan_samla %}Kontrollera förslagen i listan. Ta bort det som inte hör hit.{% elif kan_samla %}Sök själv också.{% if b.ai_sokord %} Klicka på ett sökord för att se träffarna, eller skriv egna sökord nedan.{% else %} Skriv sökord nedan.{% endif %}{% endif %}
-Sökningarna kommer med i svaret till personen.</p>
+{# En sann text (G37, rita-U9): platserna står i svaret, sökorden inte (användaren 2026-11-14, utan_sokord). #}
+Var AI-stödet sökte står i svaret till personen. Sökorden står inte där.</p>
 </div>
 {% endif %}
 {% if b.kod == "NY" and ai_aktiv and b.ogranskade %}
@@ -537,7 +538,8 @@ begäran blir klar och ärendet avslutas.{% if not svar_skicka.epost %} Sedan sk
         <label for="inga-svar">Svar till personen</label>
         <textarea id="inga-svar" name="svar" rows="8" required data-svar-linje="Vi har sökt efter personuppgifter om dig i:">{{ (b.svar_utkast | utan_sokord) or svar_finns_ej }}</textarea>
     </div>
-    <p class="knapprad"><button type="submit" name="skicka" value="1" data-skicka-svar>Skicka svaret</button>
+    <p class="knapprad">{# Knappen säger Skicka bara när diariet mejlar svaret (G36, 2026-12-05). #}
+    <button type="submit" name="skicka" value="1" data-skicka-svar>{{ "Skicka svaret" if svar_mejlas else "Spara svaret och avsluta" }}</button>
     <button type="submit" class="sekundar">Spara svaret</button></p>
 </form>
 </details>
@@ -578,7 +580,8 @@ begäran blir klar och ärendet avslutas.{% if not svar_skicka.epost %} Sedan sk
         <label for="inga-svar-tf">Svar till personen</label>
         <textarea id="inga-svar-tf" name="svar" rows="8" required data-svar-linje="Vi har sökt i:">{{ (b.svar_utkast | utan_sokord) or svar_finns_ej }}</textarea>
     </div>
-    <p class="knapprad"><button type="submit" name="skicka" value="1" data-skicka-svar>Skicka svaret</button>
+    <p class="knapprad">{# Knappen säger Skicka bara när diariet mejlar svaret (G36, 2026-12-05). #}
+    <button type="submit" name="skicka" value="1" data-skicka-svar>{{ "Skicka svaret" if svar_mejlas else "Spara svaret och avsluta" }}</button>
     <button type="submit" class="sekundar">Spara svaret</button></p>
 </form>
 <h3>Vill personen ha ett beslut som går att överklaga?</h3>

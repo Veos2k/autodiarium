@@ -3304,7 +3304,9 @@ document.addEventListener('submit', e => {
             const bar = b.name !== 'sekretess_kontroll_id';
             const last = (!rad.hidden && (bar || !kontrollerad)) || (bar && sparLast);
             slappKnapp(b, last);
-            b.title = !rad.hidden && last ? (bar ? 'Spara ändringen först' : 'Låt AI-stödet kontrollera först') : '';
+            // G34 (rita-U2): Spara ändringen finns först när AI-stödet har svarat.
+            b.title = !rad.hidden && last ? (bar && kontrollerad ? 'Klicka Spara ändringen i AI-stödets svar först'
+                : 'Låt AI-stödet kontrollera först') : '';
         });
     };
     form.addEventListener('change', e => {
@@ -3314,6 +3316,13 @@ document.addEventListener('submit', e => {
         svar.hidden = true; svar.replaceChildren(); knapp.hidden = false; knapp.disabled = false;
         kontrollerad = false; lasSpara();
     });
+    // Svaret visas vid formuläret, också om Ändra uppgifter har stängts medan AI-stödet arbetade (G34, rita-U2).
+    const visaSvar = () => {
+        svar.hidden = false;
+        const ruta = form.closest('details');
+        if (ruta) ruta.open = true;
+        if (svar.scrollIntoView) svar.scrollIntoView({block: 'nearest'});
+    };
     const kontrollera = async () => {
         if (!skal.value.trim()) {
             // Servern svarar "Skriv varför du ändrar sekretessen." (api.py), men förfrågan skickas inte med tom
@@ -3349,20 +3358,20 @@ document.addEventListener('submit', e => {
             }
             const htmlSvar = await r.text();
             svar.innerHTML = htmlSvar;
-            klar(); svar.hidden = false;
+            klar(); visaSvar();
             knapp.hidden = true;
             kontrollerad = true; lasSpara();
             if (chatt) {
                 const forsta = svar.querySelector('p')?.textContent?.trim() || 'Kontrollen är klar.';
-                chatt.klar(jid, forsta + ' Fältet är upplåst igen — klicka Spara ändringen i formuläret om du vill spara.');
+                chatt.klar(jid, forsta + ' Svaret står under anledningen i formuläret. Klicka Spara ändringen där om du vill spara.');
             }
         } catch (err) {
-            klar(); svar.hidden = false;
+            klar(); visaSvar();
             svar.replaceChildren();
             const felText = err.message || 'Något gick fel. Försök igen.';
             const p = document.createElement('p'); p.className = 'fel'; p.textContent = felText;
             svar.appendChild(p);
-            if (chatt) chatt.fel(jid, 'Jag kunde inte kontrollera ändringen just nu: ' + felText + ' Fältet är upplåst igen.');
+            if (chatt) chatt.fel(jid, 'Jag kunde inte kontrollera ändringen just nu: ' + felText + ' Felet står också under anledningen i formuläret. Fältet är upplåst igen.');
             knapp.disabled = false;
         }
     };
@@ -5966,7 +5975,16 @@ document.addEventListener('change', e => {
         if (valda === 0) btn.title = tomTitel; else btn.removeAttribute('title');
         if (vaxlaSekundar) btn.classList.toggle('sekundar', valda === 0);
     };
+    // G33 (rita-U1, 2026-12-05): en grön rad som man kryssade ur ska vara urkryssad också efter en omladdning.
+    // Servern kryssar i de gröna; de som man kryssade ur sparas i sessionStorage och kryssas ur igen.
+    const URKRYSSADE = 'granska-urkryssade';
+    const urkryssade = () => {
+        try { return new Set(JSON.parse(sessionStorage.getItem(URKRYSSADE) || '[]')); } catch (e) { return new Set(); }
+    };
+    const spara = (s) => { try { sessionStorage.setItem(URKRYSSADE, JSON.stringify([...s])); } catch (e) { /* privat läge */ } };
     const uppdatera = () => {
+        const ur = urkryssade();
+        document.querySelectorAll('#granska-form input.granska-check').forEach(el => { if (ur.has(el.value)) el.checked = false; });
         synkaKnapp('granska-form', 'btn-godkann-markerade', 'input.granska-check',
             'Godkänn markerade', 'Kryssa i minst en handling i listan ovan', false);
         synkaKnapp('tjanst-lamna', 'btn-tjanst-lamna', '#tjanst-urval input[type=checkbox][name=handling_id]',
@@ -5974,6 +5992,11 @@ document.addEventListener('change', e => {
     };
     document.addEventListener('change', ev => {
         const t = ev.target;
+        if (t && t.matches && t.matches('input.granska-check')) {
+            const ur = urkryssade();
+            if (t.checked) ur.delete(t.value); else ur.add(t.value);
+            spara(ur);
+        }
         if (t && t.matches && (t.matches('input.granska-check') || t.matches('#tjanst-urval input[type=checkbox][name=handling_id]'))) {
             uppdatera();
         }

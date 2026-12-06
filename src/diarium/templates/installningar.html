@@ -326,6 +326,9 @@ En uppgift som står i en miljövariabel på servern går inte att ändra här: 
 <p><small><strong>Google (Gmail eller Workspace):</strong> slå på tvåstegsverifiering för kontot och gör ett lösenord
 för appar på <code>myaccount.google.com/apppasswords</code>. Skriv <code>smtp.gmail.com</code> som server,
 <code>587</code> som port och hela adressen som användarnamn. Lösenordet är det där lösenordet för appar.</small></p>
+<p><small><strong>Microsoft 365:</strong> skriv <code>smtp.office365.com</code> som server, <code>587</code> som port och hela
+adressen som användarnamn. Fråga den som sköter Microsoft 365 om kontot får skicka mejl på det här sättet (SMTP).</small></p>
+<p><small>Den grå texten i rutorna är bara exempel. Rutorna är tomma tills du skriver i dem.</small></p>
 <form hx-post="/api/installningar/epost" hx-target="#sparat-epost" hx-disabled-elt="button" data-kraver-inmatning>
     <span id="sparat-epost" class="sparat" role="status" aria-live="polite"></span>
     <div class="form-row">
@@ -334,7 +337,7 @@ för appar på <code>myaccount.google.com/apppasswords</code>. Skriv <code>smtp.
         <input type="text" id="smtp_host" name="smtp_host" value="{{ epost.smtp_host }}" readonly>
         <small>(satt på servern)</small>
         {% else %}
-        <input type="text" id="smtp_host" name="smtp_host" value="{{ epost.smtp_host }}" placeholder="smtp.gmail.com">
+        <input type="text" id="smtp_host" name="smtp_host" value="{{ epost.smtp_host }}" placeholder="till exempel smtp.gmail.com">
         {% endif %}
     </div>
     <div class="form-row">
@@ -343,7 +346,7 @@ för appar på <code>myaccount.google.com/apppasswords</code>. Skriv <code>smtp.
         <input type="text" id="smtp_port" name="smtp_port" value="{{ epost.smtp_port }}" readonly>
         <small>(satt på servern)</small>
         {% else %}
-        <input type="text" id="smtp_port" name="smtp_port" value="{{ epost.smtp_port }}" placeholder="587">
+        <input type="text" id="smtp_port" name="smtp_port" value="{{ epost.smtp_port }}" placeholder="till exempel 587">
         {% endif %}
     </div>
     <div class="form-row">
@@ -352,7 +355,7 @@ för appar på <code>myaccount.google.com/apppasswords</code>. Skriv <code>smtp.
         <input type="text" id="smtp_user" name="smtp_user" value="{{ epost.smtp_user }}" readonly>
         <small>(satt på servern)</small>
         {% else %}
-        <input type="text" id="smtp_user" name="smtp_user" value="{{ epost.smtp_user }}" placeholder="diarium@skolan.se">
+        <input type="text" id="smtp_user" name="smtp_user" value="{{ epost.smtp_user }}" placeholder="till exempel diarium@skolan.se">
         {% endif %}
     </div>
     <div class="form-row">
@@ -386,7 +389,7 @@ för appar på <code>myaccount.google.com/apppasswords</code>. Skriv <code>smtp.
         <input type="text" id="publik_url" name="publik_url" value="{{ epost.publik_url }}" readonly>
         <small>(satt på servern)</small>
         {% else %}
-        <input type="text" id="publik_url" name="publik_url" value="{{ epost.publik_url }}" placeholder="https://diarium.skolan.se">
+        <input type="text" id="publik_url" name="publik_url" value="{{ epost.publik_url }}" placeholder="till exempel https://diarium.skolan.se">
         {% endif %}
         <small>Utåt ska adressen börja på https. Bara den egna datorn får vara http.</small>
     </div>
@@ -399,7 +402,7 @@ för appar på <code>myaccount.google.com/apppasswords</code>. Skriv <code>smtp.
     </div>
     <div class="form-row">
         <label for="imap_host">IMAP-server</label>
-        <input type="text" id="imap_host" name="imap_host" value="{{ imap_host }}" placeholder="imap.gmail.com">
+        <input type="text" id="imap_host" name="imap_host" value="{{ imap_host }}" placeholder="till exempel imap.gmail.com">
         <small>Lämna tom om SMTP-servern är smtp.gmail.com. Annars: imap.<em>din-server</em></small>
     </div>
     {% if imap_lage.ansluten %}

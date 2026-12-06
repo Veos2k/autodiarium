@@ -231,7 +231,8 @@ def test_ai_fyller_i_inom_formularet(env):
     assert s.find("select", attrs={"name": "samtal-0-satt"}).find("option", selected=True).get_text() == "Samtal"
     assert s.find("input", attrs={"name": "fragor-0-fraga"}).get("value") in ("", None), "frågorna bara under Utökad utredning"
     tabell = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser").find(id="eht-uppgifter")
-    assert tabell.find("a", string="Granska och skicka"), "Ärendesidan visar att förslaget väntar på granskning"
+    # Ändrat medvetet (G36, eva-U4 i genomgången 2026-12-05): utredningen sparas, den skickas inte. Förut "Granska och skicka".
+    assert tabell.find("a", string="Granska och spara"), "Ärendesidan visar att förslaget väntar på granskning"
     assert rader(db, "SELECT aktor_typ FROM audit_logg WHERE tabell = 'arende_uppgift' AND rad_id = ? AND kanal = 'eht_ai'",
                  (str(uid),)) == "AI"
 
