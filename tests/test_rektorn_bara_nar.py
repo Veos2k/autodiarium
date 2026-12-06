@@ -55,7 +55,9 @@ def test_m1_registratorn_skickar_svaret_inget_finns_sjalv(env):
         bid = _tom(client, db, typ)
         s = _soup(client, f"/begaran/{bid}")
         knapp = s.select_one("details#inga-handlingar button[data-skicka-svar]")
-        assert knapp and knapp.get_text(strip=True) == "Skicka svaret", typ
+        # Ändrat medvetet (G36, docs/plan/2026-12-05_genomgang_fel.md): utan e-post skickar knappen inget, och då säger
+        # den det. Förut "Skicka svaret" också här.
+        assert knapp and knapp.get_text(strip=True) == "Spara svaret och avsluta", typ
         assert "en annan kontrollerar" not in s.select_one("details#inga-handlingar").get_text().lower()
         r = client.post(f"/api/begaran/{bid}/inga-handlingar",
                         data={"sokta": "Diariet och e-posten", "svar": "Vi har inte hittat något.", "skicka": "1"},

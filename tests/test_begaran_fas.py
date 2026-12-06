@@ -204,7 +204,8 @@ def test_ingar_av_gor_begaran_till_skicka(env):
     s = _sidhjalp(client, bid)
     assert s["fas"] == "skicka"
     # Ändrat medvetet (beslut av användaren 2026-11-12, regel M1 i docs/plan/2026-11-12_rektorn_bara_nar_det_behovs.md): förut "Någon med rätt att besluta kontrollerar det och skickar svaret."
-    assert s["text"] == "Svaret att inga handlingar finns är sparat. Läs det en gång till och klicka Skicka svaret."
+    # Ändrat medvetet (G36, docs/plan/2026-12-05_genomgang_fel.md): samma ord som knappen, som utan e-post inte skickar.
+    assert s["text"] == "Svaret att inga handlingar finns är sparat. Läs det en gång till och klicka Spara svaret och avsluta."
     assert _idag(client, bid) == "skicka"
     assert _steg(client, bid) == "Skicka"
     nu = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser").select_one("section#nu")

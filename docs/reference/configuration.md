@@ -131,7 +131,7 @@ Changed in the browser by a registrar, unless the table says otherwise. Every ch
 | `fyra_ogon` | Inställningar → Vem får besluta? | `1`: the person who added a masking may not decide on it. |
 | `tema` | Inställningar → Utseende | The default theme for users who have not chosen one. |
 | `lagwiki_intervall` | Inställningar → Lagwikin | `AR` (January, default), `HALVAR` (January and July) or `AV`. |
-| `backup_*`, `provlas_*`, `export_mapp`, `gallringsjournal` | Säkerhetskopia → Inställningar | The backup settings in the table above, plus the times: `backup_pa`, `backup_tid` (`02:00`), `backup_skicka`, `provlas_pa`, `provlas_dag` (`6` = Sunday), `provlas_tid` (`03:30`). |
+| `backup_*`, `provlas_*`, `export_mapp`, `gallringsjournal` | Säkerhetskopia → Inställningar | The backup settings in the table above, plus the times: `backup_pa`, `backup_tid` (`02:00`), `backup_skicka` (without a choice: on only when the cloud target and the key are set), `provlas_pa`, `provlas_dag` (`6` = Sunday), `provlas_tid` (`03:30`). |
 | `huvudman_storlek` | API only | `STOR` (default) or `MINDRE`. See below. |
 | `llm_modell` | API only | The language model's name, written in the audit log for each AI action. Default `okand`. |
 | `kontaktperson` | API only | Who the chat names as the contact for questions. |

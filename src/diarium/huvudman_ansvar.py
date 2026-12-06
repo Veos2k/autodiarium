@@ -68,7 +68,7 @@ def _handling(conn, user, arende, rubrik, md):
     """En upprättad handling (PDF) i ärendet, med ärendets sekretess (handling_koppla, sekretess_golv). Rubriken har inga
     namn. Också i ett avslutat ärende (R6)."""
     from .intake import ingest
-    from .service import pdf_fran_markdown, fts_uppdatera, handling_koppla
+    from .service import pdf_fran_markdown, fts_uppdatera, handling_koppla, arv_fran_arendet
     from .db import logg
     from .api import get_store
     nu = _nu()
@@ -86,6 +86,7 @@ def _handling(conn, user, arende, rubrik, md):
         logg(conn, "ANVANDARE", "UPDATE", "handling", hid, efter=json.dumps({"riktning": "UPPRATTAD", "beskrivning": rubrik},
              ensure_ascii=False), orsak="Huvudmans uppföljning", aktor_id=str(user["id"]))
     handling_koppla(conn, hid, arende["id"], aktor=("ANVANDARE", str(user["id"])))
+    arv_fran_arendet(conn, hid, arende["id"])  # ärendets process: inte "saknar process" i Att granska (G38)
     return hid
 
 
@@ -527,6 +528,18 @@ def vantar_pa_rektorn(conn, anvandare_id=None):
         ut.append({"arende_nr": s["arende_nr"], "senast": s["senast"], "skickad": s["skapad_at"],
                    "forsenad": (s["senast"] or "9999") < idag, "lank": f"/huvudman/{s['rid']}#uppfoljning"})
     return ut
+
+
+def styrdokument_att_skriva_under(conn, roll):
+    """Styrdokument som väntar på styrelsens underskrift (G39, rita-U13). Registratorn får länken till dokumentets sida,
+    där hon för in det underskrivna dokumentet. Styrelsen får styrelsepaketet: där finns utkasten att skriva under."""
+    from . import styrdokument
+    if roll not in ("ADMIN", "HUVUDMAN"):  # systemadministratören når varken sidan eller paketet
+        return []
+    return [{"sort": "Skriva under", "text": f"{d['titel']}: väntar på styrelsens underskrift", "arende_nr": None,
+             "lank": d["lank"] if roll == "ADMIN" else "/styrdokument/styrelsepaket.zip", "sedan": d.get("datum"),
+             "amne": "amne-uppfoljning"}
+            for d in styrdokument.oversikt(conn) if d["kod"] == "UNDERSKRIFT" and d["beslutas_av"] == "Styrelsen"]
 
 
 # --- Personuppgiftsincidenter (HA7): huvudmannen är personuppgiftsansvarig (GDPR art. 5.2, 24, 33) ----------------

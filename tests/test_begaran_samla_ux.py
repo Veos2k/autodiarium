@@ -86,7 +86,7 @@ def test_ai_stodets_sokning_star_en_gang_i_en_markt_ruta(tom_begaran):
     assert ruta.find_parent(id="valda"), "rutan står vid listan"
     assert ruta.select_one(".ai-etikett").get_text(strip=True) == "AI-stödet"
     text = ruta.get_text(" ", strip=True)
-    assert "Hittade inga handlingar." in text and "AI-stödet sökte på" in text and "Sökningarna kommer med i svaret" in text
+    assert "Hittade inga handlingar." in text and "AI-stödet sökte på" in text and "Sökorden står inte där" in text  # G37: sökorden står inte i svaret
     assert ruta.select("a[href*='?q=']"), "sökorden går att klicka på"
     hela = s.select_one("main").get_text(" ", strip=True)
     assert "AI-stödet har letat" not in hela, "samma sak sägs inte två gånger"

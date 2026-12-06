@@ -41,5 +41,7 @@ def test_avslagen_tagg_satts_inte_pa_nagot(env):
     c = _db(db)
     ny = tagg_foresla(c, "Pingisturnering", "amne", "Skolskjuts.", aktor=("AI", "AI"), handling_id=hid)
     assert client.post(f"/api/taggar/{ny['id']}/avsla", headers=_h(client)).status_code == 200
-    assert c.execute("SELECT COUNT(*) FROM tagg_kalla").fetchone()[0] == 0
+    # Ändrat medvetet (G35, docs/plan/2026-12-05_genomgang_fel.md): demon har nu taggförslag med handlingar, så
+    # tagg_kalla är inte tom från början. Testet gäller den avslagna taggens rader.
+    assert c.execute("SELECT COUNT(*) FROM tagg_kalla WHERE tagg_id = ?", (ny["id"],)).fetchone()[0] == 0
     assert not c.execute("SELECT 1 FROM handling_tagg ht JOIN tagg t ON t.id = ht.tagg_id WHERE t.namn = 'Pingisturnering'").fetchone()

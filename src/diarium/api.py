@@ -713,7 +713,7 @@ async def installningar_epost_prov_post(request: Request):
     from . import epost
     user = require_role(request, "ADMIN", "SYSADMIN")
     if not epost.installd():
-        raise HTTPException(409, "Ingen e-postserver inställd.")
+        raise HTTPException(409, "Ingen e-postserver inställd. Fyll i E-postserver ovan och klicka Bekräfta ändringarna först.")
     conn = get_db()
     try:
         rad = conn.execute("SELECT epost FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
@@ -1630,7 +1630,7 @@ async def handling_spara(request: Request, id: int):
             return Response(content=json.dumps({"andrade_falt": sorted(andrat)}), media_type="application/json",
                             headers=kvitto("Uppgifterna är sparade, men handlingen är inte godkänd: AI-stödet har larmat "
                                            "och sekretessen är inte prövad än. Pröva sekretessen, eller klicka Jag har "
-                                           "prövat sekretessen själv.", **{"HX-Redirect": tillbaka}))
+                                           "prövat sekretessen – godkänn.", **{"HX-Redirect": tillbaka}))
         if varna_process and request.headers.get("HX-Request"):
             from .guide import nasta_ogranskad
             skapa = str(form.get("skapa", ""))

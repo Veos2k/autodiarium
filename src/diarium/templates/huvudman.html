@@ -27,7 +27,7 @@
 {% if not styrelsen %}<p class="ledtext" id="for-in-styrelsen">Har styrelsen beslutat på ett sammanträde? Öppna raden och för in det styrelsen beslutade. Handlingen visar att du förde in det.</p>{% endif %}
 {% if att_gora %}
 <ul class="att-gora" id="huvudman-att-gora">
-{% for p in att_gora %}<li class="{{ p.amne or 'amne-uppfoljning' }}"><span class="badge amne-etikett">{{ p.sort }}</span> <a href="{{ p.lank }}">{{ p.text }}</a> <span class="att-gora-nr">ärende {{ p.arende_nr }}</span></li>{% endfor %}
+{% for p in att_gora %}<li class="{{ p.amne or 'amne-uppfoljning' }}"><span class="badge amne-etikett">{{ p.sort }}</span> <a href="{{ p.lank }}">{{ p.text }}</a>{% if p.arende_nr %} <span class="att-gora-nr">ärende {{ p.arende_nr }}</span>{% endif %}</li>{% endfor %}
 </ul>
 {% else %}<p class="tom-text">{{ "Inget väntar på dig just nu." if styrelsen else "Inget väntar på styrelsen just nu." }}</p>{% endif %}
 </section>

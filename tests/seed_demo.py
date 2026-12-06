@@ -364,8 +364,10 @@ def seed(katalog, tom=False):
             for (mid,) in conn.execute("SELECT id FROM maskning WHERE fil_id = ? AND status = 'FORSLAG'", (anm_pdf[0],)).fetchall():
                 conn.execute("UPDATE maskning SET status = 'GODKAND' WHERE id = ?", (mid,))
                 logg(conn, "ANVANDARE", "UPDATE", "maskning", mid, efter=json.dumps({"status": "GODKAND"}), aktor_id=str(bo))
+    # Förslag utan handling visas inte för registratorn (G35, rita-U4). Simundervisning ligger kvar som ett sådant.
     s.tagg_foresla(conn, "Simundervisning", "amne", "Flera handlingar om simskola saknar ämnestagg.")
-    s.tagg_foresla(conn, "Läxhjälp", "amne", "Återkommande frågor om läxhjälp.")
+    s.tagg_foresla(conn, "Läxhjälp", "amne", "Vårdnadshavaren frågar om läxor medan eleven är sjuk.", handling_id=ids[3])
+    s.tagg_foresla(conn, "Kursplaner", "amne", "Information om ändrade kursplaner saknar ämnestagg.", handling_id=ids[11])
     # Ärenden: anmälan + utredning, och frånvaron (för rättelseflödet på ärendesidan).
     a1 = s.arende_skapa(conn, "Kränkande behandling – åk 4B", process_kod="3.3")
     for hid in (ids[0], ids[13]):

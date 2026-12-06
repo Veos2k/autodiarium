@@ -389,7 +389,8 @@ def att_gora(conn, user, now=None):
         n = conn.execute("SELECT COUNT(*) FROM rattelse WHERE status = 'FORSLAG'").fetchone()[0]
         if n:
             ut.append(("in", f"Godkänn eller avslå {n} {'rättelse' if n == 1 else 'rättelser'}", "/#rattelser", "", 3, "rattelser"))
-        n = conn.execute("SELECT COUNT(*) FROM tagg WHERE godkand = 0").fetchone()[0]
+        from .service import tagg_forslag
+        n = len(tagg_forslag(conn))
         if n:
             ut.append(("in", f"Godkänn eller avslå {n} {'ny tagg' if n == 1 else 'nya taggar'}", "/#taggar", "", 4, "taggar"))
     from .overklagande import att_gora_punkter  # överklaganden som väntar på skolan
@@ -463,7 +464,9 @@ def sidtext(conn, user, sida):
                 text = "Det här var ingen begäran. Inget mer att göra."
             elif fas == "skicka" and b["status"] == "NY" and b["ingar_av"] is not None:
                 # Svaret "inga handlingar" är sparat; den som skrev det skickar det själv (regel M1, 2026-11-12).
-                text = "Svaret att inga handlingar finns är sparat. Läs det en gång till och klicka Skicka svaret."
+                from .utlamning import mejlas
+                knapp = "Skicka svaret" if mejlas(b) else "Spara svaret och avsluta"  # samma ord som knappen (G36)
+                text = f"Svaret att inga handlingar finns är sparat. Läs det en gång till och klicka {knapp}."
             elif fas == "skicka":
                 # Samma ord som knapparna i steget (UX-svepet 2026-11-13): Markera som expedierad finns bara under Annat sätt.
                 if registrator_skickar_begaran(conn, user, b):

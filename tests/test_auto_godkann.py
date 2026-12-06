@@ -74,7 +74,9 @@ def test_pa_godkanner_direkt_men_inte_for_oppna_diariet(env):
     assert client.get(f"/oppet/handlingar/{hid}").status_code == 404
     # Handlingssidan visar det, och registratorn godkänner som vanligt.
     sida = client.get(f"/handlingar/{hid}").text
-    assert "Godkänd automatiskt av AI-stödet" in sida and "syns inte i det öppna diariet" in sida
+    # Ändrat medvetet (G36, rita-U17): förut "Godkänd automatiskt av AI-stödet" bredvid "Ingen människa har granskat".
+    assert "Sparad av AI-stödet" in sida and "väntar på granskning" in sida and "syns inte i det öppna diariet" in sida
+    assert "Godkänd automatiskt" not in sida
     laddad = c.execute("SELECT strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '+1 minute')").fetchone()[0]
     r = client.post(f"/api/handlingar/{hid}?godkann=1", data={"laddad": laddad}, headers=_h(client))
     assert r.status_code == 200, r.text

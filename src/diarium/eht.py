@@ -132,7 +132,7 @@ def _forifyll(conn, arende, uppgift):
 def _spara_handling(conn, user, arende, mall, data):
     """Det ifyllda formuläret blir en upprättad handling (PDF) i ärendet. Rubriken är mallens dokumentnamn: inga namn."""
     from .intake import ingest
-    from .service import pdf_fran_markdown, fts_uppdatera, handling_koppla, deltagar_lista
+    from .service import pdf_fran_markdown, fts_uppdatera, handling_koppla, deltagar_lista, arv_fran_arendet
     from .db import logg
     from .api import get_store
     namn = {str(d["id"]): d["namn"] for d in deltagar_lista(conn, arende["id"])}
@@ -154,6 +154,7 @@ def _spara_handling(conn, user, arende, mall, data):
         logg(conn, "ANVANDARE", "UPDATE", "handling", hid, efter=json.dumps({"riktning": "UPPRATTAD", "beskrivning": rubrik},
              ensure_ascii=False), orsak="Formulär i elevärende", aktor_id=str(user["id"]))
     handling_koppla(conn, hid, arende["id"], aktor=("ANVANDARE", str(user["id"])))
+    arv_fran_arendet(conn, hid, arende["id"])  # ärendets process: inte "saknar process" i Att granska (G38)
     return hid
 
 
@@ -1527,7 +1528,8 @@ def register(app):
                 kl.append(krad)
             html = render_template("huvudman.html", {"active": "huvudman", "user": user, "rader": rader,
                                                      "att_gora": huvudman_ansvar.att_gora(
-                                                         conn, anvandare_id=user["id"] if user["roll"] == "HUVUDMAN" else None),
+                                                         conn, anvandare_id=user["id"] if user["roll"] == "HUVUDMAN" else None)
+                                                     + huvudman_ansvar.styrdokument_att_skriva_under(conn, user["roll"]),
                                                      "vantar_rektorn": huvudman_ansvar.vantar_pa_rektorn(
                                                          conn, anvandare_id=user["id"] if user["roll"] == "HUVUDMAN" else None),
                                                      "incidenter": huvudman_ansvar.incidenter(conn),

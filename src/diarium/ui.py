@@ -1263,13 +1263,11 @@ def register_ui_routes(app):
                 FROM rattelse r JOIN handling h ON h.id = r.handling_id
                 WHERE r.status = 'FORSLAG' ORDER BY r.id
             """).fetchall()
-            taggforslag = conn.execute(
-                "SELECT id, namn, facett, beskrivning FROM tagg WHERE godkand = 0 ORDER BY id").fetchall()
 
             from .guide import ai_aktivitet, ai_ko, ai_puls_minuter, att_gora
             from .eht import att_anmala_huvudman
             from .tjanst import att_gora as tjanst_att_gora
-            from .service import notiser_sedan_sist, auto_godkann_pa as _auto_godkann_pa, godkann_hinder as _godkann_hinder
+            from .service import notiser_sedan_sist, auto_godkann_pa as _auto_godkann_pa, godkann_hinder as _godkann_hinder, tagg_forslag
             from .idag import pagaende_processer
             from . import semesterlage as _semesterlage
             dag1 = _dag1_checklista(conn, user) if user["roll"] == "ADMIN" else None
@@ -1293,10 +1291,7 @@ def register_ui_routes(app):
                 "ai_ko": ai_ko(conn),
                 "ai_puls_min": ai_puls_minuter(conn),
                 "ai_aktivitet": ai_aktivitet(conn),
-                "taggforslag": [dict(r, kallor=[dict(k) for k in conn.execute(
-                    "SELECT h.id, h.beskrivning FROM tagg_kalla k JOIN handling h ON h.id = k.handling_id WHERE k.tagg_id = ? "
-                    "AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL ORDER BY h.id", (r["id"],))])
-                                 for r in taggforslag],
+                "taggforslag": tagg_forslag(conn) if user["roll"] == "ADMIN" else [],
                 "sedan_sist": notiser_sedan_sist(conn, user),
                 "att_gora": att_gora(conn, user),
                 "huvudman_lista": att_anmala_huvudman(conn) if user["roll"] == "BESLUTSFATTARE" else None,
@@ -2431,7 +2426,7 @@ def register_ui_routes(app):
             # Rektorns steg (anmälan till huvudmannen) är aldrig nästa för någon annan (användaren 2026-10-24).
             # BK1 (beslut av användaren 2026-12-03): när BESLUTSFATTARE öppnar ett ärende som någon annan (EHT) äger
             # markeras bara hens egna redo uppgifter som Nästa — aldrig EHT:s steg.
-            from .eht_mallar import bara_rektorn
+            from .eht_mallar import bara_rektorn, MALLAR
             ar_agare = (a.get("tilldelad_id") == user["id"])
             for u in uppgifter:
                 u["vantar"] = [] if u["klar_at"] else uppgift_vantar_pa(conn, id, u["id"])
@@ -2447,6 +2442,8 @@ def register_ui_routes(app):
                 u["kvar"] = None if u["klar_at"] else _dag_kvar(u["tidsmal_at"])
                 d = json.loads(u["data"]) if u.get("data") else {}
                 u["resultat"], u["ai_utkast"] = huvudman_ord(d.get("resultat")), d.get("utkast_av") == "AI"
+                # Knappen säger Skicka bara om steget skickar något (G36, eva-U4): annars sparas det.
+                u["skickar"] = MALLAR.get(u["mall"] or "", {}).get("knapp", "").startswith("Skicka")
                 u["_av"] = d.get("av")
             # Anmälarens svar kom efter att steget gjordes (användaren 2026-11-03): steget står kvar som gjort, och
             # människan ser över det.
@@ -2872,8 +2869,7 @@ def register_ui_routes(app):
                     svar_skicka["avgift"] = utlamning.avgift_nu(conn, b, senaste)
                     svar_skicka["avgift_beslut"] = b.get("avgift_kr")
                     svar_skicka["till"] = utlamning._epost_adress(b.get("sokande_kontakt") or "")
-                    svar_skicka["epost"] = bool(b.get("onskad_form") == "EPOST" and svar_skicka["till"]
-                                                and epost.installd())
+                    svar_skicka["epost"] = utlamning.mejlas(b)
                 if far_skicka and b.get("svar_handling_id"):
                     # Rättelse till ett skickat svar, med förslag om avgiften har sänkts (användaren 2026-10-09).
                     rattelse = utlamning.rattelse_forslag(conn, b, senaste) or {"text": utlamning.rattelse_ram(conn, b),
@@ -2954,6 +2950,7 @@ def register_ui_routes(app):
             "kan_skicka_inga": kan_skicka_inga, "skydd": skydd,
             "namn_varning": namn_varning,
             "svar_finns_ej": svar_finns_ej, "demo_kod": demo_kod_, "svar_skicka": svar_skicka,
+            "svar_mejlas": utlamning.mejlas(b),
             "avgift_visa": bool((b.get("avgift_kr") or 0) > 0 or (svar_skicka and (svar_skicka.get("avgift") or 0) > 0)),
             "sokta_prefill": sokta_prefill,
             "skicka_sjalv": skicka_sjalv, "lankar": lankar_, "ny_lank_hinder": ny_lank_hinder, "far_skicka": far_skicka,
