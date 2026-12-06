@@ -278,7 +278,8 @@ def att_gora(conn, user, now=None):
     huvudman, huvudman_typer, skola_klagomal = [], set(), set()
     for u in conn.execute(f"SELECT u.id, u.arende_id, u.text, u.tidsmal_at, u.mall, u.ansvarig, a.arende_nr, a.typ FROM arende_uppgift u "
                           f"JOIN arende a ON a.id = u.arende_id WHERE u.ansvarig IN ({ph_mina}) AND u.klar_at IS NULL "
-                          "AND a.status = 'OPPEN' ORDER BY u.tidsmal_at", tuple(mina_ids)):
+                          # Huvudmans begäran besvaras också i ett avslutat ärende (G46).
+                          "AND (a.status = 'OPPEN' OR u.mall = 'SVAR_HUVUDMAN') ORDER BY u.tidsmal_at", tuple(mina_ids)):
         if u["ansvarig"] != uid:
             if u["typ"] in ELEVARENDE_TYPER and roll not in ("EHT", "BESLUTSFATTARE"):
                 continue

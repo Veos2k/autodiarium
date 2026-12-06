@@ -148,7 +148,8 @@ def test_bedomning_efter_att_arendet_ar_avslutat(env, klagomal_ai):
     byt(client, "HUVUDMAN")
     att = html(client, "/huvudman").find(id="att-gora").get_text(" ", strip=True)
     assert "skriv din bedömning" in att.lower()
-    assert begar(client, rid).status_code == 409  # ingen uppgift i ett avslutat ärende
+    # Ändrat medvetet (G46, beslut: docs/plan/2026-12-05_genomgang_fel.md): en begäran går nu också i ett avslutat
+    # ärende, utan att det öppnas. Det prövas i tests/test_genomgang_ux_eht.py; här bedömer styrelsen direkt.
     r = bedom(client, rid, bedomning="RACKER", beslutsform="SAMMANTRADE", protokoll="2026-11-20 § 3")
     assert r.status_code == 200, r.text[:300]
     assert "Huvudmans bedömning" in handlingar(db, aid)

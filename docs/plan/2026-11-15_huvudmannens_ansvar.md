@@ -38,6 +38,12 @@ docs/plan/2026-11-12_huvudmannen_anonymt.md (H1–H9) gäller oförändrade.
   Ändrat i genomgången 2026-11-15 (H10, förslag, inte beslutat av användaren): är bedömningen Räcker inte eller Brist,
   öppnas ärendet igen och rektorn får uppgiften Svara huvudmannen med datumet (datumet krävs då). Förut fick rektorn bara
   en notis och kunde inte göra något i det avslutade ärendet. Bedömningen Räcker ändrar inget.
+- **R9** (G46, beslut: docs/plan/2026-12-05_genomgang_fel.md) En uppföljning per ärende: larmet och anmälan i samma
+  ärende delar begäran, rektorns svar och bedömningen (`huvudman_steg` läses per ärende). Räcker gör uppföljningen klar
+  för båda. En begäran går alltid, också i ett avslutat ärende och efter Räcker. Ärendet öppnas inte: rektorn svarar i
+  uppgiften Svara huvudman i det avslutade ärendet (`eht.I_AVSLUTAT`, `service.uppgift_klar`), och uppföljningen pågår
+  igen tills styrelsen har bedömt svaret. Styrelsens Idag har listan Väntar på rektorns svar (ärendet och datumet, inga
+  namn).
 
 ## Val som nattjobbet gjorde (omdöme, inte beslutat av användaren)
 

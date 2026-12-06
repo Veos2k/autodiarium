@@ -14,6 +14,7 @@
     "Det som väntar på " ~ ("dig" if styrelsen else "styrelsen") ~ ", och det som skolan har anmält. Klicka på ett tal för att komma dit.",
     "inkorg", [
     {"n": att_gora | length, "text": "Att göra", "href": "#att-gora", "amne": "amne-uppfoljning"},
+    {"n": vantar_rektorn | length, "text": "Väntar på rektorns svar", "href": "#vantar-rektorn" if vantar_rektorn else "", "amne": "amne-uppfoljning"},
     {"n": olasta_n, "text": "Olästa anmälningar och larm", "href": "#anmalningar", "amne": "amne-blandat"},
     {"n": kl_oppna, "text": "Klagomål som pågår", "href": "#klagomal-idag", "amne": "amne-klagomal"},
     {"n": inc_oppna, "text": "Personuppgiftsincidenter som pågår", "href": "#incidenter", "amne": "amne-incident"}]) }}
@@ -30,6 +31,15 @@
 </ul>
 {% else %}<p class="tom-text">{{ "Inget väntar på dig just nu." if styrelsen else "Inget väntar på styrelsen just nu." }}</p>{% endif %}
 </section>
+{# Det styrelsen har begärt och väntar på (G46, hugo-U6): ärendet och datumet, inga namn. #}
+{% if vantar_rektorn %}
+<section class="kort styr-del amne-uppfoljning" id="vantar-rektorn" aria-labelledby="vantar-rektorn-rubrik">
+<h2 id="vantar-rektorn-rubrik"><span class="del-ikon">{{ ikon("klubba") }}</span>Väntar på rektorns svar</h2>
+<ul class="att-gora">
+{% for v in vantar_rektorn %}<li><a href="{{ v.lank }}">Ärende {{ v.arende_nr }}</a>: svar senast {{ v.senast | dag }}{% if v.forsenad %} <span class="badge badge-varning">Försenat</span>{% endif %} <span class="att-gora-nr">begärt {{ v.skickad | dag }}</span></li>{% endfor %}
+</ul>
+</section>
+{% endif %}
 {# Huvudmannens sida (användaren 2026-10-24 kväll). Bara det huvudmannen behöver för sitt ansvar (skollagen 6 kap.
    10 §, 7 kap. 19 a §): vad, när och var utredningen står. Namn och vad som har hänt står bara i elevärendet. #}
 <section class="kort styr-del amne-blandat" aria-labelledby="huvudman-rubrik" id="anmalningar">

@@ -5237,9 +5237,10 @@ def deltagare_del_satt(conn, arende_id, deltagare_id, del_roll, aktor=("SYSTEM",
         raise LookupError("Deltagaren finns inte i ärendet.")
     if d["roll"] not in ("ELEV", "PERSONAL"):
         raise ValueError("Bara elever och personal har en del i det som hände.")
-    # Delarna gäller det som hände i en kränkning; i frånvaro och elevhälsa är eleven den det gäller (G41).
-    if typ != "KRANKNING":
-        raise ValueError("Delen i det som hände finns bara i ärenden om kränkande behandling.")
+    # Delarna gäller en händelse; i ett frånvaroärende är eleven den det gäller (G41). Ett elevhälsoärende från en
+    # anmälan kan gälla en händelse, och AI-stödet sätter delarna där (tests/test_eht_delar.py).
+    if typ == "FRANVARO":
+        raise ValueError("Ett frånvaroärende har ingen del i en händelse.")
     # Personal kan alltid få tillbaka Ingen del (tomt), men är aldrig den utsatta i ett elevärende (G41).
     if d["roll"] == "PERSONAL" and not del_roll:
         del_roll = None
@@ -5531,7 +5532,7 @@ def uppgift_klar(conn, arende_id, uppgift_id, aktor=("SYSTEM", None), klar_at=No
     ärendet, och en uppgift som redan är gjord går inte att markera igen (beslut: docs/plan/2026-10-21_elevarende.md, P0.6).
     Typens fasta steg görs i ordning (uppgift_vantar_pa, användaren 2026-11-02).
     klar_at: dagen (ÅÅÅÅ-MM-DD) då något som redan var gjort gjordes; annars nu."""
-    u = conn.execute("SELECT id, arende_id, klar_at FROM arende_uppgift WHERE id = ?", (uppgift_id,)).fetchone()
+    u = conn.execute("SELECT id, arende_id, klar_at, mall FROM arende_uppgift WHERE id = ?", (uppgift_id,)).fetchone()
     if not u or str(u["arende_id"]) != str(arende_id):
         raise LookupError("uppgift")
     if u["klar_at"]:
@@ -5539,7 +5540,8 @@ def uppgift_klar(conn, arende_id, uppgift_id, aktor=("SYSTEM", None), klar_at=No
     vantar = uppgift_vantar_pa(conn, arende_id, uppgift_id)
     if vantar:
         raise StegIOrdning(steg_text(vantar))
-    _oppet_arende(conn, arende_id)
+    if u["mall"] != "SVAR_HUVUDMAN":  # huvudmans begäran besvaras också i ett avslutat ärende (G46)
+        _oppet_arende(conn, arende_id)
     nu = klar_at or stockholm_now().isoformat()
     klar_av = int(aktor[1]) if str(aktor[1] or "").isdigit() else None
     with conn:

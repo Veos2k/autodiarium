@@ -33,6 +33,17 @@ def _arende(conn, id, oppet=True):
     return dict(a)
 
 
+# Huvudmans begäran besvaras också i ett avslutat ärende (G46). Ärendet öppnas inte för det.
+I_AVSLUTAT = {"SVAR_HUVUDMAN"}
+
+
+def _arende_och_uppgift(conn, id, uid):
+    arende, u = _arende(conn, id, oppet=False), _uppgift(conn, id, uid)
+    if arende["status"] == "AVSLUTAD" and u["mall"] not in I_AVSLUTAT:
+        raise HTTPException(409, "Ärendet är avslutat.")
+    return arende, u
+
+
 def _uppgift(conn, arende_id, uid):
     u = conn.execute("SELECT * FROM arende_uppgift WHERE id = ? AND arende_id = ?", (uid, arende_id)).fetchone()
     if not u or not u["mall"] or u["mall"] not in M.MALLAR:
@@ -1517,6 +1528,8 @@ def register(app):
             html = render_template("huvudman.html", {"active": "huvudman", "user": user, "rader": rader,
                                                      "att_gora": huvudman_ansvar.att_gora(
                                                          conn, anvandare_id=user["id"] if user["roll"] == "HUVUDMAN" else None),
+                                                     "vantar_rektorn": huvudman_ansvar.vantar_pa_rektorn(
+                                                         conn, anvandare_id=user["id"] if user["roll"] == "HUVUDMAN" else None),
                                                      "incidenter": huvudman_ansvar.incidenter(conn),
                                                      "klagomal_rader": kl, "beslut_typer": _kl.BESLUT})
             return Response(html, media_type="text/html",
@@ -1887,7 +1900,7 @@ def register(app):
                 "pagar": uid in eht_ai.PAGAR,
                 "fragor_falt": [f for f in mall_def["falt"] if f["namn"] == "fragor"], "rader_max": M.RADER_MAX,
                 "deltagare": deltagare, "personal": personal,
-                "oppet": arende["status"] == "OPPEN", "utkast_at": u["data_"].get("utkast_at"),
+                "oppet": arende["status"] == "OPPEN" or u["mall"] in I_AVSLUTAT, "utkast_at": u["data_"].get("utkast_at"),
                 "idag": _nu().strftime("%Y-%m-%d"),
                 "ai_falt": [f for f in mall_def["falt"] if f["namn"] in grund_namn],
                 "svar_falt": [f for f in mall_def["falt"] if f["namn"] in svar_namn],
@@ -1910,8 +1923,7 @@ def register(app):
         user = user_for(request)
         conn = get_db()
         try:
-            _arende(conn, id)
-            u = _uppgift(conn, id, uid)
+            _a, u = _arende_och_uppgift(conn, id, uid)
             if u["klar_at"]:
                 raise HTTPException(409, "Uppgiften är redan gjord.")
             if M.bara_rektorn(u["mall"], user):
@@ -1928,7 +1940,7 @@ def register(app):
         utkast = str(form.get("utkast") or "") == "1"
         conn = get_db()
         try:
-            arende = _arende(conn, id)
+            arende = _arende_och_uppgift(conn, id, uid)[0]
             # Sparades det som stod ifyllt (AI-stödets förslag eller anmälan) utan ändring, har steget inget nytt att
             # lägga till: då fyller AI-stödet inte i nästa steg igen (användaren 2026-10-26: "kaka på kaka").
             visat, kalla = forifyll(conn, arende, u)
@@ -2024,8 +2036,7 @@ def register(app):
         user = user_for(request)
         conn = get_db()
         try:
-            _arende(conn, id)
-            u = _uppgift(conn, id, uid)
+            _a, u = _arende_och_uppgift(conn, id, uid)
             if u["klar_at"]:
                 raise HTTPException(409, "Uppgiften är redan gjord.")
             if M.bara_rektorn(u["mall"], user):

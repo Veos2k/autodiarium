@@ -118,9 +118,12 @@ def _till_styrelsen(conn, rid, skal, amne):
                "Till huvudman")
 
 
+# En uppföljning per ärende (G46, hugo-U2): ett larm och en anmälan i samma ärende delar begäran, svar och bedömning.
+_ARENDETS_STEG = "SELECT * FROM huvudman_steg WHERE arende_id = (SELECT arende_id FROM huvudman_anmalan WHERE id = ?) "
+
+
 def _oppen_begaran(conn, rid):
-    return conn.execute("SELECT * FROM huvudman_steg WHERE anmalan_id = ? AND sort = 'BEGARAN' AND svar_at IS NULL",
-                        (rid,)).fetchone()
+    return conn.execute(_ARENDETS_STEG + "AND sort = 'BEGARAN' AND svar_at IS NULL", (rid,)).fetchone()
 
 
 def _datum(v, falt="senast"):
@@ -153,10 +156,8 @@ def begara(conn, user, rid, text, senast, rubrik="Huvudmans begäran om redovisn
     a = anmalan(conn, rid)
     text, senast = _text(text), _datum(senast)
     arende = _arende(conn, a["arende_id"])
-    if arende["status"] != "OPPEN":
-        raise HTTPException(409, "Ärendet är avslutat. Skriv din bedömning i stället.")
-    if a.get("avslutad_at"):
-        raise HTTPException(409, "Din uppföljning av ärendet är redan klar.")
+    # En begäran går också i ett avslutat ärende och efter Räcker (G46, hugo-U3/U4): ärendet öppnas inte, och
+    # uppföljningen pågår igen tills styrelsen har läst svaret och bedömt det.
     if _oppen_begaran(conn, rid):  # en begäran åt gången (C3, genomgången 2026-11-15): annars två likadana uppgifter hos rektorn
         raise HTTPException(409, "Rektorn har inte svarat på den förra begäran än.")
     rektor = rektor_id(conn)
@@ -182,6 +183,11 @@ def begara(conn, user, rid, text, senast, rubrik="Huvudmans begäran om redovisn
         _logga(conn, user, sid, "BEGARAN", anmalan_id=rid, arende_id=arende["id"], senast=senast, uppgift_id=uid)
         if not a.get("sedd_at"):  # den som begär något har läst anmälan
             conn.execute("UPDATE huvudman_anmalan SET sedd_at = ?, sedd_av = ? WHERE id = ?", (nu, user["id"], rid))
+        for k in conn.execute("SELECT id FROM huvudman_anmalan WHERE arende_id = ? AND avslutad_at IS NOT NULL",
+                              (arende["id"],)).fetchall():
+            conn.execute("UPDATE huvudman_anmalan SET avslutad_at = NULL, avslutad_av = NULL WHERE id = ?", (k["id"],))
+            logg(conn, "ANVANDARE", "UPDATE", "huvudman_anmalan", k["id"], efter=json.dumps({"avslutad": False}),
+                 kanal="huvudman", aktor_id=str(user["id"]))
     _till_rektorn(conn, arende["id"], "huvudman_begaran", f"/eht/arenden/{arende['id']}/uppgifter/{uid}",
                   "Huvudman begär en redovisning")
     return f"Rektorn har fått en uppgift att svara senast {senast}. Begäran är sparad som en handling i ärendet."
@@ -257,11 +263,14 @@ def bedoma(conn, user, rid, form):
         # Den som bedömer har läst anmälan (förut stod den som Inte läst efter Räcker inte, genomgången 2026-11-15).
         conn.execute("UPDATE huvudman_anmalan SET sedd_at = COALESCE(sedd_at, ?), sedd_av = COALESCE(sedd_av, ?) "
                      "WHERE id = ?", (nu, user["id"], rid))
-        if bed == "RACKER":
-            conn.execute("UPDATE huvudman_anmalan SET avslutad_at = ?, avslutad_av = ? WHERE id = ?", (nu, user["id"], rid))
+        if bed == "RACKER":  # uppföljningen av ärendet är klar, för larmet och anmälan (G46)
             from .db import logg
-            logg(conn, "ANVANDARE", "UPDATE", "huvudman_anmalan", rid, efter=json.dumps({"avslutad": True}),
-                 kanal="huvudman", aktor_id=str(user["id"]))
+            for k in conn.execute("SELECT id FROM huvudman_anmalan WHERE arende_id = ? AND avslutad_at IS NULL",
+                                  (arende["id"],)).fetchall():
+                conn.execute("UPDATE huvudman_anmalan SET avslutad_at = ?, avslutad_av = ? WHERE id = ?",
+                             (nu, user["id"], k["id"]))
+                logg(conn, "ANVANDARE", "UPDATE", "huvudman_anmalan", k["id"], efter=json.dumps({"avslutad": True}),
+                     kanal="huvudman", aktor_id=str(user["id"]))
     if senast:
         begara(conn, user, rid, beg_prefix + text, senast, rubrik="Huvudmans begäran om åtgärder",
                sort_text="Svara huvudman: åtgärda och återrapportera")
@@ -297,9 +306,8 @@ def tvattat(conn, s):
 
 
 def _vantar_svar(conn, rid):
-    return [s["id"] for s in conn.execute(
-        "SELECT * FROM huvudman_steg WHERE anmalan_id = ? AND sort = 'BEGARAN' AND svar_at IS NOT NULL ORDER BY id",
-        (rid,)).fetchall() if tvattat(conn, s)[1]]
+    return [s["id"] for s in conn.execute(_ARENDETS_STEG + "AND sort = 'BEGARAN' AND svar_at IS NOT NULL ORDER BY id",
+                                          (rid,)).fetchall() if tvattat(conn, s)[1]]
 
 
 def _tvatta_svar_task(sids):
@@ -359,7 +367,7 @@ def uppfoljning(conn, rid):
     a = anmalan(conn, rid)
     arende = conn.execute("SELECT status FROM arende WHERE id = ?", (a["arende_id"],)).fetchone()
     steg, vantar = [], []
-    for s in conn.execute("SELECT * FROM huvudman_steg WHERE anmalan_id = ? ORDER BY id", (rid,)).fetchall():
+    for s in conn.execute(_ARENDETS_STEG + "ORDER BY id", (rid,)).fetchall():
         d = {k: s[k] for k in s.keys() if k != "anonym"}
         if s["sort"] == "BEGARAN" and s["svar_at"]:
             tv, v = tvattat(conn, s)
@@ -375,7 +383,7 @@ def uppfoljning(conn, rid):
     oppen = _oppen_begaran(conn, rid)
     oppet = bool(arende) and arende["status"] == "OPPEN"
     return {"steg": steg, "vantar": vantar, "klar": bool(a.get("avslutad_at")), "avslutad_at": a.get("avslutad_at"),
-            "oppen_begaran": bool(oppen), "kan_begara": oppet and not oppen and not a.get("avslutad_at"),
+            "oppen_begaran": bool(oppen), "kan_begara": not oppen,
             "kan_bedoma": not oppen and not a.get("avslutad_at") and not vantar, "oppet": oppet,
             "forslag_senast": _forslag_senast()}
 
@@ -456,26 +464,29 @@ def att_gora(conn, anvandare_id=None):
     """HA4: det som väntar på styrelsen, äldst först. [{"sort", "text", "lank", "arende_nr", "sedan"}]."""
     from . import klagomal
     jav = sjalv_jav_set(conn, anvandare_id) if anvandare_id else {"KLAGOMAL": set(), "ANMALAN": set()}
-    ut = []
+    ut, arenden = [], set()
     idag = _nu().strftime("%Y-%m-%d")
     for a in conn.execute("SELECT h.*, a.arende_nr, a.status FROM huvudman_anmalan h JOIN arende a ON a.id = h.arende_id "
                           "WHERE h.avslutad_at IS NULL ORDER BY h.id").fetchall():
         if a["id"] in jav["ANMALAN"]:
             continue
         lank = f"/huvudman/{a['id']}"
-        sista = conn.execute("SELECT * FROM huvudman_steg WHERE anmalan_id = ? ORDER BY id DESC LIMIT 1", (a["id"],)).fetchone()
+        # Larmet och anmälan i samma ärende har en uppföljning (G46): raden om rektorns svar står en gång.
+        forsta = a["arende_id"] not in arenden
+        arenden.add(a["arende_id"])
+        sista = conn.execute(_ARENDETS_STEG + "ORDER BY id DESC LIMIT 1", (a["id"],)).fetchone()
         n = len(ut)
-        if sista and sista["sort"] == "BEGARAN" and sista["svar_at"]:
+        if forsta and sista and sista["sort"] == "BEGARAN" and sista["svar_at"]:
             # Svaret syns först när AI-stödet har tagit bort namnen (hugo-U8 i genomgången 2026-12-05).
             text = ("Rektorn har svarat. AI-stödet tar bort namnen ur svaret innan du kan läsa det. Det tar oftast "
                     "några minuter." if tvattat(conn, sista)[1] else "Rektorn har svarat: läs svaret och skriv din bedömning")
             ut.append({"sort": "Bedöma", "text": text, "lank": lank + "#uppfoljning",
                        "arende_nr": a["arende_nr"], "sedan": sista["svar_at"], "amne": amne(a["sort"])})
-        elif sista and sista["sort"] == "BEGARAN" and (sista["senast"] or "9999") < idag:
+        elif forsta and sista and sista["sort"] == "BEGARAN" and (sista["senast"] or "9999") < idag:
             ut.append({"sort": "Försenat", "text": f"Rektorn har inte svarat. Svaret skulle komma senast {sista['senast']}",
                        "lank": lank + "#uppfoljning", "arende_nr": a["arende_nr"], "sedan": sista["senast"],
                        "amne": amne(a["sort"])})
-        elif (a["status"] == "AVSLUTAD" and a["sort"] in BEDOMA_SORTER and not sista):
+        elif forsta and a["status"] == "AVSLUTAD" and a["sort"] in BEDOMA_SORTER and not sista:
             # Bara tills styrelsen har gjort något: efter en bedömning (Räcker inte i ett avslutat ärende) stod raden
             # kvar (genomgången 2026-11-15).
             ut.append({"sort": "Bedöma", "text": "Ärendet är avslutat: skriv din bedömning", "lank": lank + "#uppfoljning",
@@ -500,6 +511,21 @@ def att_gora(conn, anvandare_id=None):
         if vem == "HUVUDMAN" and text:
             ut.append({"sort": "Klagomål", "text": text, "lank": f"/klagomal/{k['id']}", "arende_nr": k["arende_nr"],
                        "sedan": k["oppnad_at"], "amne": amne("KLAGOMAL")})
+    return ut
+
+
+def vantar_pa_rektorn(conn, anvandare_id=None):
+    """Begäran som rektorn inte har svarat på, för styrelsens Idag (G46, hugo-U6): ärendet, datumet, länken. Inga namn."""
+    jav = sjalv_jav_set(conn, anvandare_id)["ANMALAN"] if anvandare_id else set()
+    idag = _nu().strftime("%Y-%m-%d")
+    ut = []
+    for s in conn.execute("SELECT s.senast, s.skapad_at, s.anmalan_id AS rid, a.arende_nr FROM huvudman_steg s "
+                          "JOIN arende a ON a.id = s.arende_id "
+                          "WHERE s.sort = 'BEGARAN' AND s.svar_at IS NULL ORDER BY s.senast, s.id").fetchall():
+        if s["rid"] in jav:
+            continue
+        ut.append({"arende_nr": s["arende_nr"], "senast": s["senast"], "skickad": s["skapad_at"],
+                   "forsenad": (s["senast"] or "9999") < idag, "lank": f"/huvudman/{s['rid']}#uppfoljning"})
     return ut
 
 

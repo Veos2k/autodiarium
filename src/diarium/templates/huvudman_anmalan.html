@@ -93,11 +93,12 @@ ett namn, ser styrelsen aliaset i stället. Handlingen visar att du förde in de
 {% if upp.vantar %}<div class="ai-jobb-krok" id="huvudman-svar-vantar" hidden data-ai-jobb='{{ ai_jobb_json({"id": "huvudman-svar:" ~ r.id, "status": "pagar", "tid": "lang", "text": "Jag kontrollerar rektorns svar i ärende " ~ r.arende_nr ~ " så att inga personnamn visas. Det tar oftast någon minut — du kan göra annat under tiden, så säger jag till här när du kan skriva din bedömning.", "url": "/huvudman/" ~ r.id ~ "#uppfoljning", "lank_text": "Anmälan " ~ r.arende_nr}) }}'></div>
 <p class="notis info" role="status" id="huvudman-svar-kontrolleras">AI-stödet tar bort namnen ur rektorns svar innan det visas. Det tar oftast några minuter. Sedan kan du skriva din bedömning här.</p>{% endif %}
 {% endif %}
-{% if upp.klar %}<p class="notis klar" role="status" id="uppfoljning-klar">Styrelsens uppföljning är klar {{ upp.avslutad_at | dag }}.</p>
-{% else %}
+{% if upp.klar %}<p class="notis klar" role="status" id="uppfoljning-klar">Styrelsens uppföljning är klar {{ upp.avslutad_at | dag }}.</p>{% endif %}
+{# En begäran går alltid: också i ett avslutat ärende och efter Räcker (G46). Ärendet öppnas inte av den. #}
 {% if upp.kan_begara %}
 <form id="huvudman-begaran" hx-post="/api/huvudman/{{ r.id }}/begaran" hx-disabled-elt="find button">
 <h3>Begär en redovisning av rektorn</h3>
+{% if not upp.oppet or upp.klar %}<p class="ledtext">Du kan fråga rektorn också nu. Ärendet öppnas inte. När svaret har kommit läser du det och skriver din bedömning igen.</p>{% endif %}
 <div class="form-row"><label for="begaran-text">Vad ska rektorn svara på?</label>
 <textarea id="begaran-text" name="text" rows="4" maxlength="2000" required></textarea></div>
 <div class="form-row"><label for="begaran-senast">Svar senast</label>
@@ -124,7 +125,6 @@ ett namn, ser styrelsen aliaset i stället. Handlingen visar att du förde in de
 <input type="text" id="bedomning-protokoll" name="protokoll" maxlength="100" autocomplete="off"></div>
 <button type="submit">Spara bedömningen</button>
 </form>
-{% endif %}
 {% endif %}
 </section>
 {% endif %}

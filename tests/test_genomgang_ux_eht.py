@@ -5,6 +5,7 @@ Allt via HTTP (AGENTS.md T1), med fel roll (T3), avgränsat till sin del av sida
 """
 import json
 import os
+import sqlite3
 import sys
 
 import pytest
@@ -203,3 +204,112 @@ def test_g45_att_gora_sager_att_svaret_kontrolleras(env, klagomal_ai, monkeypatc
     html(client, f"/huvudman/{rid}")  # sidan ber AI-stödet ta bort namnen igen
     att = html(client, "/huvudman").find(id="att-gora").get_text(" ", strip=True)
     assert "läs svaret och skriv din bedömning" in att, att
+
+
+# --- G46 (styrelsens uppföljning) ------------------------------------------------------------------------------------
+def _larm_och_anmalan(client, db):
+    """Ett ärende som elevhälsan larmade om vid registreringen och som rektorn sedan anmälde: två sidor för styrelsen."""
+    from test_eht import byt
+    from test_eht_formular import INFORMERA, skicka, uppgift
+    byt(client, "EHT")
+    r = client.post("/api/arenden", data={"typ": "KRANKNING", "rubrik": "Kränkande behandling, åk 7",
+                                          "allvar": "Upprepad kränkning", "larm": "Annat allvarligt"}, headers=cid(client))
+    assert r.status_code == 200, r.text[:200]
+    aid = r.json()["id"]
+    r = client.post(DELTAGARE_VAG.format(aid=aid), data={"roll": "ELEV", "namn": "Vera Vaskadotter", "enhet": "7A"},
+                    headers=cid(client))
+    assert r.status_code == 200, r.text[:200]
+    assert skicka(client, aid, uppgift(db, aid, "INFORMERA_REKTOR"), INFORMERA).status_code == 200
+    byt(client, "BESLUTSFATTARE")
+    assert client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client)).status_code == 200
+    rid = rader(db, "SELECT id FROM huvudman_anmalan WHERE arende_id = ? AND sort = 'KRANKNING'", (aid,))
+    larm = rader(db, "SELECT id FROM huvudman_anmalan WHERE arende_id = ? AND sort = 'LARM'", (aid,))
+    assert rid and larm
+    return aid, rid, larm
+
+
+def test_g46_larmet_och_anmalan_har_en_uppfoljning(env, klagomal_ai):
+    """hugo-U2: begäran från larmets sida syntes inte på anmälans sida, som erbjöd formuläret igen."""
+    from test_huvudman_ansvar import begar, html
+    client, db = env
+    aid, rid, larm = _larm_och_anmalan(client, db)
+    logga_in(client, "HUVUDMAN")
+    assert begar(client, larm, text="Hur går utredningen?").status_code == 200
+    upp = html(client, f"/huvudman/{rid}").select_one("#uppfoljning")
+    assert "Hur går utredningen?" in upp.get_text() and "Väntar på rektorns svar" in upp.get_text()
+    assert not upp.select_one("form#huvudman-begaran"), "en begäran åt gången, också från den andra sidan"
+    r = begar(client, rid)
+    assert r.status_code == 409 and "inte svarat" in r.json()["detail"]
+    from test_genomgang_huvudman import _rektorn_svarar
+    _rektorn_svarar(client, db, aid, "Rektorn har pratat med eleverna.")
+    logga_in(client, "HUVUDMAN")
+    html(client, f"/huvudman/{rid}")
+    att = html(client, "/huvudman").find(id="att-gora").get_text(" ", strip=True)
+    assert att.count("läs svaret och skriv din bedömning") == 1, att
+    from test_huvudman_ansvar import bedom
+    assert bedom(client, rid, bedomning="RACKER", beslutsform="DELEGATION").status_code == 200
+    larm_sida = html(client, f"/huvudman/{larm}").select_one("#uppfoljning")
+    assert larm_sida.select_one("#uppfoljning-klar") and not larm_sida.select_one("form#huvudman-bedomning")
+
+
+def test_g46_begaran_efter_racker_och_i_avslutat_arende(env, klagomal_ai):
+    """hugo-U3, U4: efter Räcker, och i ett avslutat ärende, gick det inte att begära en redovisning. Nu går det, utan
+    att ärendet öppnas, och rektorn kan svara."""
+    from test_genomgang_huvudman import _rektorn_svarar
+    from test_huvudman_ansvar import begar, bedom, html
+    client, db = env
+    aid, rid = anmalt_arende_avslutat(client, db)
+    logga_in(client, "HUVUDMAN")
+    assert bedom(client, rid, bedomning="RACKER", beslutsform="DELEGATION").status_code == 200
+    s = html(client, f"/huvudman/{rid}")
+    assert s.select_one("#uppfoljning-klar") and s.select_one("form#huvudman-begaran"), "formuläret står kvar efter Räcker"
+    r = begar(client, rid, text="Varför kom redovisningen fem veckor sent?")
+    assert r.status_code == 200, r.text[:300]
+    assert rader(db, "SELECT status FROM arende WHERE id = ?", (aid,)) == "AVSLUTAD", "ärendet öppnas inte"
+    # Rektorn ser uppgiften i Väntar på dig och kan svara i det avslutade ärendet.
+    logga_in(client, "BESLUTSFATTARE")
+    vantar = html(client, "/").find(id="att-gora").get_text(" ", strip=True)
+    assert "Svara huvudman" in vantar, vantar
+    from test_eht_formular import uppgift
+    uid = uppgift(db, aid, "SVAR_HUVUDMAN")
+    sida = html(client, f"/eht/arenden/{aid}/uppgifter/{uid}")
+    assert sida.select_one(f'form[hx-post="/api/eht/arenden/{aid}/uppgifter/{uid}"] textarea[name="svar"]'), "rektorn kan svara"
+    _rektorn_svarar(client, db, aid, "Personalen var sjuk. Vi har en ny rutin.")
+    assert rader(db, "SELECT status FROM arende WHERE id = ?", (aid,)) == "AVSLUTAD"
+    logga_in(client, "HUVUDMAN")
+    html(client, f"/huvudman/{rid}")
+    upp = html(client, f"/huvudman/{rid}").select_one("#uppfoljning").get_text(" ", strip=True)
+    assert "Personalen var sjuk" in upp, upp
+    # Andra steg i det avslutade ärendet går fortfarande inte att spara.
+    logga_in(client, "EHT")
+    annan = rader(db, "SELECT id FROM arende_uppgift WHERE arende_id = ? AND mall <> 'SVAR_HUVUDMAN' ORDER BY id LIMIT 1", (aid,))
+    r = client.post(f"/api/eht/arenden/{aid}/uppgifter/{annan}", data={"utkast": "1"}, headers=cid(client))
+    assert r.status_code == 409
+
+
+def anmalt_arende_avslutat(client, db):
+    from test_huvudman_ansvar import anmalt_arende
+    aid, rid = anmalt_arende(client, db)
+    c = sqlite3.connect(db)
+    with c:  # stegen i utredningen är gjorda (de prövas i test_eht_formular), som i test_huvudman_ansvar
+        c.execute("UPDATE arende_uppgift SET klar_at = '2026-10-21T08:00:00' WHERE arende_id = ? AND klar_at IS NULL", (aid,))
+    c.close()
+    logga_in(client, "BESLUTSFATTARE")
+    r = client.post(f"/api/arenden/{aid}/avsluta", data={"anteckning": "Utrett och åtgärdat, uppföljt."}, headers=cid(client))
+    assert r.status_code == 200, r.text[:200]
+    return aid, rid
+
+
+def test_g46_vantar_pa_rektorns_svar_pa_startsidan(env, klagomal_ai):
+    """hugo-U6: styrelsen såg inte sina obesvarade begäran på startsidan."""
+    from test_huvudman_ansvar import SENAST, begar, html
+    client, db = env
+    aid, rid = _larm_och_anmalan(client, db)[:2]
+    logga_in(client, "HUVUDMAN")
+    assert not html(client, "/huvudman").find(id="vantar-rektorn")
+    assert begar(client, rid).status_code == 200
+    v = html(client, "/huvudman").find(id="vantar-rektorn")
+    nr = rader(db, "SELECT arende_nr FROM arende WHERE id = ?", (aid,))
+    assert v and nr in v.get_text() and v.select_one(f'a[href="/huvudman/{rid}#uppfoljning"]')
+    assert len(v.select("li")) == 1, "en rad per begäran, inte per sida"
+    assert "svar senast" in v.get_text() and "Vaskadotter" not in v.get_text()
