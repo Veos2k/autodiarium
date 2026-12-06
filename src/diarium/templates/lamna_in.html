@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{% if lage == "skickat" %}Kolla din e-post{% elif lage == "ogiltig" %}Länken gäller inte{% elif lage == "tack" %}Tack, filen har kommit in{% else %}Personalingång{% endif %} - Autodiarium{% endblock %}
+{% block title %}{% if lage == "skickat" %}Kolla din e-post{% elif lage == "ogiltig" %}Länken gäller inte{% elif lage == "tack" %}Tack, filen har kommit in{% else %}Personalingång{% endif %}{% endblock %}
 {% block heading %}{% if lage == "skickat" %}Kolla din e-post{% elif lage == "ogiltig" %}Länken gäller inte{% elif lage == "tack" %}Tack, {{ "filen har" if antal == 1 else "filerna har" }} kommit in{% elif lage == "bekrafta" %}Lämna in {{ "filen" if filer|length == 1 else "filerna" }}{% else %}Personalingång{% endif %}{% endblock %}
 {# Lämna in utan konto (inlamning.py, docs/plan/2026-11-19_lamna_in.md). Ett vanligt formulär: fungerar utan JavaScript.
    Lathunden är en utfällbar del och en PDF, så att den inte tar fokus (L9). En sida för allt som lämnas in (E1,

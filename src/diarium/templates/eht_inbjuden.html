@@ -2,7 +2,7 @@
 {% from "_tillbaka.html" import tillbaka_lank %}
 {# Ett ärende i diariet som rektorn har bjudit in någon i elevhälsan till (användaren 2026-11-03). Den inbjudna läser
    handlingarna och lägger till anteckningar och filer. Ärendet sköts i diariet: inga uppgifter, deltagare eller avslut här. #}
-{% block title %}Ärende {{ arende.arende_nr }} - Autodiarium{% endblock %}
+{% block title %}Ärende {{ arende.arende_nr }}{% endblock %}
 {% block heading %}Ärende {{ arende.arende_nr }}{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/eht", "Till elevärendena") }}{% endblock %}
 {% block content %}

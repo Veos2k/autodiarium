@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_tillbaka.html" import tillbaka_lank %}
-{% block title %}Handling {{ handling | diarienr }} är makulerad - Autodiarium{% endblock %}
+{% block title %}Handling {{ handling | diarienr }} är makulerad{% endblock %}
 {% block heading %}Handling {{ handling | diarienr }} är makulerad{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/", "Till Idag") }}{% endblock %}
 {% block content %}

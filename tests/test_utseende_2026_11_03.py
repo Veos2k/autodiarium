@@ -90,7 +90,8 @@ def test_arendet_i_eht_heter_arende_och_inte_elevarende(env):
     assert r.status_code == 200
     s = BeautifulSoup(r.text, "html.parser")
     nr = client.get(f"/api/arenden/{aid}").json()["arende_nr"]
-    assert s.title.get_text().startswith(f"Ärende {nr}")
+    # Ändrat medvetet (beslut av användaren 2026-12-06, G52): fliken börjar alltid med Autodiarium, sedan sidans namn.
+    assert s.title.get_text().startswith(f"Autodiarium - Ärende {nr}")
     assert s.select_one("h1").get_text(" ", strip=True) == f"Ärende {nr}"
     typ = s.select_one("dl.uppgifter")
     assert "Frånvaro" in typ.get_text(" ", strip=True)

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_tillbaka.html" import tillbaka_lank %}
 {% from "_ikoner.html" import ikon %}
-{% block title %}{{ d.titel }} - Autodiarium{% endblock %}
+{% block title %}{{ d.titel }}{% endblock %}
 {% block heading %}{{ d.titel }}{% endblock %}
 {# Ett gällande styrdokument på den öppna sidan: texten som skrevs under och det underskrivna dokumentet. #}
 {% block tillbaka %}{{ tillbaka_lank("/styrdokument", "Till Styrdokument") }}{% endblock %}

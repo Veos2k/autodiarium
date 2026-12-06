@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_ikoner.html" import ikon %}
-{% block title %}{{ r.sort_text }} {{ r.arende_nr }} - Autodiarium{% endblock %}
+{% block title %}{{ r.sort_text }} {{ r.arende_nr }}{% endblock %}
 {% block heading %}{% if r.sort == "LARM" %}Larm om ett allvarligt elevärende{% elif r.sort == "FRANVARO" %}Anmälan om en elevs frånvaro{% else %}Anmälan om kränkande behandling{% endif %}{% endblock %}
 {% from "_alias.html" import alias_lankar %}
 {% from "_lage.html" import lage_ruta %}

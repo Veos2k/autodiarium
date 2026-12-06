@@ -3,7 +3,7 @@
 {% from "_tillbaka.html" import tillbaka_lank %}
 {% from "_alias.html" import alias_lankar %}
 {% from "_lage.html" import lage_ruta %}
-{% block title %}Ärende {{ a.arende_nr }} - Autodiarium{% endblock %}
+{% block title %}Ärende {{ a.arende_nr }}{% endblock %}
 {% block heading %}Ärende {{ a.arende_nr }}{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/elevarenden", "Till elevärendena") }}{% endblock %}
 {# Svaren i en del: korta i rutor, långa som text, numrerade rader i en ruta var (eht_anonym.visning, U13). #}

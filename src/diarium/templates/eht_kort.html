@@ -2,7 +2,7 @@
 {% from "_ikoner.html" import ikon %}
 {% from "_tillbaka.html" import tillbaka_lank %}
 {% from "_hjalp.html" import hjalp %}
-{% block title %}{{ p.namn }} - Autodiarium{% endblock %}
+{% block title %}{{ p.namn }}{% endblock %}
 {% block heading %}{{ p.namn }}{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/eht/sok" ~ ("?klass=" ~ (p.klass | urlencode) if p.klass else ""), "Till Sök") }}{% endblock %}
 {# Elevkortet och personalkortet. Bara uppgifter ur skolregistret och elevärendena här; aldrig journaler från

@@ -4,7 +4,7 @@
 {% from "_ikoner.html" import tabort_knapp, ikon %}
 {% from "_hjalp.html" import hjalp %}
 {# Ärendets nummer, inte begärans interna nummer (användaren 2026-10-09: en begäran är ett ärende av typen Begäran). #}
-{% block title %}Begäran {{ b.arende_nr or b.id }} - Autodiarium{% endblock %}
+{% block title %}Begäran {{ b.arende_nr or b.id }}{% endblock %}
 {% block heading %}Begäran {{ b.arende_nr or b.id }}{% endblock %}
 {# Instruktionerna bakom ?-ikonen vid rubriken, inte som en rad över sidan (regel N1, docs/plan/2026-11-12_begaran_i_niva.md). #}
 {% set instruktion_ikon = true %}

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_tillbaka.html" import tillbaka_lank %}
 {% from "_hjalp.html" import hjalp %}
-{% block title %}{{ mall.titel }} – {{ arende.arende_nr }} - Autodiarium{% endblock %}
+{% block title %}{{ mall.titel }} – {{ arende.arende_nr }}{% endblock %}
 {% block heading %}{{ mall.titel }}{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/eht/arenden/" ~ arende.id ~ "#uppgifter", "Till elevärende " ~ arende.arende_nr) }}{% endblock %}
 {# Formuläret för en uppgift i ett elevärende (eht.py, eht_mallar.py). AI-stödet fyller i ett utkast; människan granskar

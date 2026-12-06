@@ -3,7 +3,7 @@
 {% from "_sokfilter.html" import sokfilter %}
 {% from "_hjalp.html" import hjalp %}
 {% from "_ikoner.html" import ikon %}
-{% block title %}Sök{% if q %}: {{ q }}{% endif %} - Autodiarium{% endblock %}
+{% block title %}Sök{% if q %}: {{ q }}{% endif %}{% endblock %}
 {% block heading %}{{ "Sök ärenden" if visa == "arenden" else "Sök handlingar" }}{% endblock %}
 {% block content %}
 {% macro th(kol, text) %}<th scope="col"{% if res.sort == kol %} aria-sort="{{ 'ascending' if res.ordning == 'stigande' else 'descending' }}"{% endif %}><a class="sortera" href="{{ sortlank(kol) }}">{{ text }}{% if res.sort == kol %} <span aria-hidden="true">{{ "▲" if res.ordning == "stigande" else "▼" }}</span>{% endif %}</a></th>{% endmacro %}

@@ -2,7 +2,7 @@
 {% from "_tillbaka.html" import tillbaka_lank %}
 {% from "_ikoner.html" import ikon %}
 {% set vm = varumarke() %}
-{% block title %}{{ heading }} - {{ vm.namn }}{% endblock %}
+{% block title %}{{ heading }}{% endblock %}
 {% block heading %}{{ heading }}{% endblock %}
 {# Elevhälsan och huvudmannen har bara sin egen handbok: tillbaka till startsidan, inte till /hjalp (S5c). #}
 {% block tillbaka %}{% if eht_anv %}{{ tillbaka_lank("/eht", "Till Elevärenden") }}{% elif huvudman_anv %}{{ tillbaka_lank("/huvudman", "Till Anmälningar och larm") }}{% elif not utan_tillbaka %}{% set tb = tillbaka("/hjalp", "Till hjälpen") %}{{ tillbaka_lank(tb[0], tb[1]) }}{% endif %}{% endblock %}

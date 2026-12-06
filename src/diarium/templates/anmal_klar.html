@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_ikoner.html" import ikon %}
-{% block title %}{% if verifiera %}Bekräfta din e-postadress{% elif ogiltig %}Länken gäller inte{% else %}Anmälan skickad{% endif %} - Autodiarium{% endblock %}
+{% block title %}{% if verifiera %}Bekräfta din e-postadress{% elif ogiltig %}Länken gäller inte{% else %}Anmälan skickad{% endif %}{% endblock %}
 {% block heading %}{% if verifiera %}Nästan klart: bekräfta din e-postadress{% elif ogiltig %}Länken gäller inte{% else %}Tack, anmälan har kommit in{% endif %}{% endblock %}
 {% block content %}
 {% if verifiera %}

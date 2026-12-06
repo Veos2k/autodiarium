@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_tillbaka.html" import tillbaka_lank %}
-{% block title %}E-post: {{ epost.amne or fil.ursprungsnamn }} - Autodiarium{% endblock %}
+{% block title %}E-post: {{ epost.amne or fil.ursprungsnamn }}{% endblock %}
 {% block heading %}E-post{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/handlingar/" ~ fil.handling_id, "Till handlingen") }}{% endblock %}
 {% block content %}

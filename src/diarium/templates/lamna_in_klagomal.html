@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_ikoner.html" import ikon %}
-{% block title %}{% if klar %}Klagomål skickat{% else %}Personalingång: klagomål{% endif %} - Autodiarium{% endblock %}
+{% block title %}{% if klar %}Klagomål skickat{% else %}Personalingång: klagomål{% endif %}{% endblock %}
 {% block heading %}Personalingång{% endblock %}
 {# Klagomål enbart för verifierad personal bakom Porten (KP1–KP3, beslut av användaren 2026-12-04).
    Ingen anonym inlämning: mottagaren (rektorn eller huvudmannen) vet alltid vem i personalen som klagar.

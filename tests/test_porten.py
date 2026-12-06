@@ -351,7 +351,8 @@ def test_sidan_heter_personalingang_med_lamna_in_och_hamta_uppgifter(env, mejl):
     assert s.select_one("#porten-oppna").get_text(strip=True) == "Öppna Personalingång"
     client.post(lank)
     s = _soup(client.get("/lamna-in"))
-    assert s.title.get_text().startswith("Personalingång")
+    # Ändrat medvetet (beslut av användaren 2026-12-06, G52): fliken börjar alltid med Autodiarium, sedan sidans namn.
+    assert s.title.get_text().startswith("Autodiarium - Personalingång")
     assert s.select_one("h1").get_text(strip=True) == "Personalingång"
     lamna, hamta = s.select_one("#li-lamna"), s.select_one("#li-hamta")
     # Ändrat medvetet (beslut av användaren 2026-11-23): Registrera uppgifter (Kränkning, Olycksfall, Handling) och Hämta uppgifter.

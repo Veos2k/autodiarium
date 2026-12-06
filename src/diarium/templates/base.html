@@ -4,11 +4,13 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="{{ 'dark' if tema_mork else 'light' }}">
-    <title>{% block title %}{{ vm.namn }}{% endblock %}</title>
-    {% if vm.har_logga %}<link rel="icon" href="{{ vm.logga_url }}">
-    {% else %}<link rel="icon" href="{{ statisk('favicon.svg') }}" type="image/svg+xml">
+    {# Fliken börjar alltid med Autodiarium och har alltid Autodiariums ikon, också när skolan har eget namn och egen
+       logga: personen hittar fliken bland många (G52, beslut av användaren 2026-12-06). Sidan ger bara sitt namn. #}
+    {% set sidtitel %}{% block title %}{% endblock %}{% endset %}
+    <title>Autodiarium{% if sidtitel | trim %} - {{ sidtitel | trim }}{% endif %}</title>
+    <link rel="icon" href="{{ statisk('favicon.svg') }}" type="image/svg+xml">
     <link rel="icon" href="{{ statisk('favicon-32.png') }}" sizes="32x32" type="image/png">
-    <link rel="apple-touch-icon" href="{{ statisk('apple-touch-icon.png') }}">{% endif %}
+    <link rel="apple-touch-icon" href="{{ statisk('apple-touch-icon.png') }}">
     <link rel="stylesheet" href="{{ statisk('app.css') }}">
     <link id="tema-css" rel="stylesheet" href="/tema.css{% if tema_forhand %}?tema={{ tema_forhand }}{% endif %}">
     <script src="{{ statisk('htmx.min.js') }}" defer></script>

@@ -6,7 +6,7 @@
 {% from "_tillbaka.html" import tillbaka_lank %}
 {% from "_steg.html" import stegrad %}
 {% from "_zoom.html" import zoom_bar %}
-{% block title %}Beslut i ärende {{ begaraner[0].arende_nr or begaraner[0].id }} - Autodiarium{% endblock %}
+{% block title %}Beslut i ärende {{ begaraner[0].arende_nr or begaraner[0].id }}{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/", "Till Idag") }}{% endblock %}
 {% block heading %}Beslut i ärende {{ begaraner[0].arende_nr or begaraner[0].id }}{% endblock %}
 {% block content %}

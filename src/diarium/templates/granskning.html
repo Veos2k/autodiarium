@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_ikoner.html" import ikon %}
-{% block title %}Granskning - Autodiarium{% endblock %}
+{% block title %}Granskning{% endblock %}
 {% block heading %}Granskning{% endblock %}
 {% block content %}
 {% set pnamn = {} %}{% for p in processer %}{% set _ = pnamn.update({p.kod: p.namn}) %}{% endfor %}

@@ -6,11 +6,10 @@
     <meta name="color-scheme" content="{{ 'dark' if tema_mork else 'light' }}">
     <meta name="robots" content="noindex, nofollow">
     <meta name="referrer" content="no-referrer">
-    <title>Bekräfta e-post - {{ vm.namn }}</title>
-    {% if vm.har_logga %}<link rel="icon" href="{{ vm.logga_url }}">
-    {% else %}<link rel="icon" href="{{ statisk('favicon.svg') }}" type="image/svg+xml">
+    <title>Autodiarium - Bekräfta e-post</title>
+    <link rel="icon" href="{{ statisk('favicon.svg') }}" type="image/svg+xml">
     <link rel="icon" href="{{ statisk('favicon-32.png') }}" sizes="32x32" type="image/png">
-    <link rel="apple-touch-icon" href="{{ statisk('apple-touch-icon.png') }}">{% endif %}
+    <link rel="apple-touch-icon" href="{{ statisk('apple-touch-icon.png') }}">
     <link rel="stylesheet" href="{{ statisk('app.css') }}">
     <link rel="stylesheet" href="/tema.css">
     <script src="{{ statisk('skicka.js') }}" defer></script>

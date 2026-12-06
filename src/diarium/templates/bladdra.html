@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_ikoner.html" import ikon %}
-{% block title %}{{ "Öppet diarium" if publik else "Bläddra" }} - Autodiarium{% endblock %}
+{% block title %}{{ "Öppet diarium" if publik else "Bläddra" }}{% endblock %}
 {% block heading %}{{ "Öppet diarium" if publik else "Bläddra i diariet" }}{% endblock %}
 {% block content %}
 {% if not publik and user and user.roll == "REVISOR" %}

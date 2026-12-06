@@ -5,7 +5,7 @@
 {% from "_hjalp.html" import hjalp %}
 {% from "_ikoner.html" import ikon %}
 {% from "_zoom.html" import zoom_bar %}
-{% block title %}Handling {{ handling | diarienr }} - Autodiarium{% endblock %}
+{% block title %}Handling {{ handling | diarienr }}{% endblock %}
 {% block heading %}Handling {{ handling | diarienr }}{% endblock %}
 {% block tillbaka %}{% if skapa_lista %}{{ tillbaka_lank("/skapa?nya=" ~ skapa_lista ~ "#steg2", "Till listan på Skapa") }}{% elif arende_tillbaka %}{{ tillbaka_lank("/arenden/" ~ arende_tillbaka ~ "#handlingar", "Till ärendet") }}{% else %}{% set tb = tillbaka("/", "Till Idag") %}{{ tillbaka_lank(tb[0], tb[1]) }}{% endif %}{% endblock %}
 {% block content %}
