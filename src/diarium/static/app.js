@@ -3297,7 +3297,7 @@ document.addEventListener('submit', e => {
         svar.hidden = false;
         const ruta = form.closest('details');
         if (ruta) ruta.open = true;
-        if (svar.scrollIntoView) svar.scrollIntoView({block: 'nearest'});
+        rulla(svar, 'nearest');
     };
     const kontrollera = async () => {
         if (!skal.value.trim()) {

@@ -116,7 +116,8 @@ def test_g34_svaret_visas_vid_formularet_och_knapparna_sager_ratt(env):
     const lagrum = {{ name: 'sekretess_lagrum', value: 'OSL 23:1', checked: false }};
     const spara = {{ name: '', type: 'submit', disabled: false, title: '', dataset: {{}} }};
     const svar = {{ hidden: true, innerHTML: '', sett: false, replaceChildren() {{ this.innerHTML = ''; }},
-                    querySelector: () => ({{ textContent: 'AI-stödet instämmer.' }}), scrollIntoView() {{ this.sett = true; }} }};
+                    querySelector: () => ({{ textContent: 'AI-stödet instämmer.' }}), }};
+    global.rulla = el => {{ el.sett = true; }};
     const rad = {{ hidden: true }};
     const knapp = ls({{ hidden: false, disabled: false }});
     const skal = ls({{ value: '', readOnly: false, closest: () => null, focus() {{}}, setAttribute() {{}}, removeAttribute() {{}} }});
