@@ -610,3 +610,73 @@ def test_k7_arlig_statusrad_och_migrering_av_ogiltig_14(env, monkeypatch):
         assert c.execute("SELECT process_kod FROM handling WHERE id = ?", (h_gr,)).fetchone()[0] == "3.2"
     finally:
         c.close()
+
+
+def test_k8_ingen_motsagelsefull_status_och_aldre_portalrader_koas_direkt(env):
+    """K8 (användaren 2026-12-06):
+    1) Äldre ogranskade portal-/webbhandlingar utan AI-klassning (t.ex. före K5 med process 3.1 och handlingstyp NULL)
+       köas automatiskt till AI-klassaren vid init_db().
+    2) En ogranskad handling som har ai_sakerhet från sekretessprövning men inte AI-klassning visar aldrig den
+       motsägelsefulla kombinationen 'Inte granskad än' + 'AI-stödets säkerhet vid intaget'.
+    3) Automatisk sekretessprövning (sekretess_att_prova) väntar tills steg 1 (AI-klassning) har kört."""
+    from datetime import datetime
+    from diarium import service
+    from diarium.db import init_db
+
+    client, db = env
+    c = _db(db)
+    try:
+        # 1) Simulera en för-K5-handling från Personalingången (process 3.1, ingen typ, bara sekretess_natt körd).
+        with c:
+            c.execute(
+                "INSERT INTO handling (riktning, allman_status, kanal, upprattad_at, beskrivning, process_kod, "
+                "handlingstyp, ai_sakerhet, ai_sakerhet_skal, sekretess_lagrum, sekretess_ai_at) "
+                "VALUES ('UPPRATTAD', 'ALLMAN', 'PERSONALPORTAL', '2026-12-06T17:22:00+01:00', "
+                "'Omhändertagande av e-cigarett – åk 8A', '3.1', NULL, 'GUL', "
+                "'[\"Sekretessprövningen föreslår en markering (OSL 23:2 st.2).\"]', '[\"OSL 23:2 st.2\"]', "
+                "'2026-12-06T17:22:56+01:00')"
+            )
+            h_gammal = c.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+            # 2) En annan ogranskad handling utan AI-klassning (t.ex. från annat håll med bara sekretessbedömning).
+            c.execute(
+                "INSERT INTO handling (riktning, allman_status, kanal, inkom_at, beskrivning, process_kod, "
+                "handlingstyp, ai_sakerhet, ai_sakerhet_skal, sekretess_lagrum, sekretess_ai_at) "
+                "VALUES ('INKOMMEN', 'ALLMAN', 'MEJL', '2027-03-01T10:00:00+01:00', "
+                "'Test utan AI-klassning', '3.2', 'Övriga löpande verksamhetshandlingar', 'GUL', "
+                "'[\"Sekretessprövningen föreslår en markering.\"]', '[\"OSL 23:2 st.2\"]', '2027-03-01T10:01:00+01:00')"
+            )
+            h_sekr_bara = c.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+            # 3) En helt ny ogranskad handling som väntar på AI-klassning (process_kod NULL) med text i fil.
+            c.execute(
+                "INSERT INTO handling (riktning, allman_status, kanal, upprattad_at, beskrivning, process_kod) "
+                "VALUES ('UPPRATTAD', 'ALLMAN', 'PERSONALPORTAL', '2027-03-02T10:00:00+01:00', 'Ny väntande', NULL)"
+            )
+            h_ny = c.execute("SELECT last_insert_rowid()").fetchone()[0]
+            c.execute(
+                "INSERT INTO fil (handling_id, sha256, mime, storlek, ursprungsnamn, roll, extraherad_text, skapad_at) "
+                "VALUES (?, ?, 'application/pdf', 20, 'ny.pdf', 'ORIGINAL', 'Text i ny handling.', '2027-03-02T10:00:00+01:00')",
+                (h_ny, "a" * 64),
+            )
+
+        # Sekretessprövningen (automatisk) ska inte springa före steg 1 (AI-klassning) på h_ny.
+        att_prova = service.sekretess_att_prova(c, datetime(2027, 3, 2, 12))
+        assert h_ny not in att_prova
+
+        # Simulera uppgradering från för-K8-databas -> init_db() ska automatiskt köa h_gammal till AI-klassaren!
+        with c:
+            c.execute("DELETE FROM installning WHERE nyckel = 'k8_portal_ko_v1'")
+        init_db(c)
+        assert c.execute("SELECT process_kod, ai_vantar FROM handling WHERE id = ?", (h_gammal,)).fetchone()[:] == (None, 1)
+        assert h_gammal in {r["id"] for r in service.inkorg_lista(c)}
+    finally:
+        c.close()
+
+    # UI på h_sekr_bara: aldrig motsägelsefullt "Inte granskad än" ihop med "AI-stödets säkerhet vid intaget".
+    logga_in(client, "ADMIN")
+    html = client.get(f"/handlingar/{h_sekr_bara}").text
+    assert "Inte granskad än" not in html
+    assert "AI-stödets säkerhet vid intaget" not in html
+    assert "Inte godkänd av registrator än" in html
+    assert "AI-stödets sekretessbedömning" in html

@@ -77,6 +77,11 @@ Behåll dagens koder (`3.1`–`3.5`, `9.9`) bakåtkompatibla och lägg till tre 
 - `ui.py` (`handling_detail`) och `chatt.py` (`handling_text`) kontrollerar om AI-klassaren faktiskt har klassat handlingen (`audit_logg`: `aktor_typ = 'AI'`, `atgard = 'UPDATE'`, `efter LIKE '%"process"%'`).
 - `templates/handling.html` visar *"AI:ns förslag – ingen människa har godkänt än"* **bara** när AI-klassaren faktiskt har klassat handlingen (aldrig på grund av hårdkodad/ärvd `process_kod`). Innan AI-klassningen är klar visas *"Väntar på AI-klassning – inte granskad än"* eller *"Inte granskad än"*.
 
+### K8 — Ingen motsägelsefull statusrad och direkt omköning av äldre portalhandlingar (beslut av användaren 2026-12-06)
+- `db.py`: migrera äldre ogranskade `PERSONALPORTAL`/`WEBB`-handlingar som saknar `handlingstyp` och AI-klassning (`process_kod = NULL, ai_vantar = 1`) så bakgrunds-AI:n klassar dem direkt vid uppstart.
+- `service.py` (`sekretess_att_prova`): automatisk sekretessprövning (steg 2) väntar tills steg 1 (`klassa`) har kört på ogranskade handlingar (`granskad_av IS NOT NULL OR (process_kod IS NOT NULL AND ai_vantar = 0)`).
+- `templates/handling.html`: byt det tvetydiga *"Inte granskad än"* mot *"Inte godkänd av registrator än"*, och visa *"AI-stödets sekretessbedömning."* i stället för *"AI-stödets säkerhet vid intaget."* om bara sekretessprövningen (inte intagsklassningen) har kört.
+
 ## Status
 
 | Del | Status | Notering |
@@ -86,3 +91,4 @@ Behåll dagens koder (`3.1`–`3.5`, `9.9`) bakåtkompatibla och lägg till tre 
 | K3 — AI-klassning (`agent.py`, `katalog.py`, `klassning.md`) | Klar | Uppsamlingstyp för rutinhandlingar + uppdaterade processregler (`1.1`, `1.2`, `2.1`, `3.2`, `3.3`) |
 | K4 — Fråga AI (`chatt.py`, `chatt.md`) | Klar | Ser IHP-handlingstyper + `handlingstyp`/`bevaras_till`, kan ändra `handlingstyp` via `andra_handling`, tydlig regel att taggar aldrig styr bevarandetid |
 | K5–K7 — Alla ogranskade handlingar AI-klassas + fixa `'1.4'` + ärlig UI-status | Klar | Full testsvit grön (`2 458 passed`), committad, pushad och driftsatt på demon |
+| K8 — Direkt omköning av äldre portalrader + stegordning + tydlig statusrad | Klar | Full testsvit grön (`2 459 passed`), committad, pushad och driftsatt på demon |

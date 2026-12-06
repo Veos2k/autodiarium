@@ -984,6 +984,9 @@ def sekretess_att_prova(conn, nu=None, max_antal=10) -> list:
             "SELECT h.id FROM handling h WHERE h.sekretess_ai_at IS NULL "
             "AND h.sekretess_ai_begard_at IS NULL "
             "AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+            # K8 (2026-12-06): låt steg 1 (AI-klassning) bli klar före automatisk steg 2 (sekretessprövning) på
+            # ogranskade handlingar så inte ai_sakerhet sätts innan AI-klassaren ens tittat på handlingen.
+            "AND (h.granskad_av IS NOT NULL OR (h.process_kod IS NOT NULL AND COALESCE(h.ai_vantar, 0) = 0)) "
             "AND EXISTS (SELECT 1 FROM fil f WHERE f.handling_id = h.id "
             # Beslut (BESLUT) och maskinläst text (OCR) också: annars prövades egna beslut och skannade rutiner
             # aldrig av sig själva (användaren 2026-10-22).

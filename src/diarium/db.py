@@ -1480,6 +1480,21 @@ def init_db(conn):
     conn.execute(
         "UPDATE handling SET process_kod = '3.2' WHERE process_kod = '1.4' AND granskad_av IS NOT NULL"
     )
+    # K8 (beslut av användaren 2026-12-06): engångsmigrering som köar äldre ogranskade för-K5 portal-/webbhandlingar
+    # utan AI-klassning eller mänsklig ändring (t.ex. hårdkodad 3.1 och handlingstyp NULL) så bakgrunds-AI:n klassar dem direkt.
+    k8_done = conn.execute("SELECT varde FROM installning WHERE nyckel = 'k8_portal_ko_v1'").fetchone()
+    if not k8_done:
+        conn.execute(
+            "UPDATE handling SET process_kod = NULL, ai_vantar = 1 "
+            "WHERE granskad_av IS NULL AND gallrad_at IS NULL AND makulerad_at IS NULL "
+            "AND kanal IN ('PERSONALPORTAL', 'WEBB') AND handlingstyp IS NULL "
+            "AND NOT EXISTS ("
+            "    SELECT 1 FROM audit_logg l WHERE l.tabell = 'handling' "
+            "    AND l.rad_id = CAST(handling.id AS TEXT) AND l.atgard = 'UPDATE' "
+            "    AND (l.aktor_typ = 'ANVANDARE' OR (l.aktor_typ = 'AI' AND l.efter LIKE '%\"process\"%'))"
+            ")"
+        )
+        conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('k8_portal_ko_v1', '1')")
     
     # Seed tagg-tabellen från taggar.json (slug är stabilt id; namn/facett/beskrivning följer filen)
     for tagg in ladda_taggar():
