@@ -92,7 +92,7 @@ TURER = {
     "REVISOR": [
         _valkommen("REVISOR", 2),
         _s("/", ".nav[aria-label=Huvudmeny]", "Menyn",
-           "Som revisor kan du läsa men inte ändra. Sök och Bläddra: diariet. Statistik: hur arbetet går. "
+           "Som revisor kan du läsa men inte ändra. Sök: diariet. Statistik: hur arbetet går. "
            "Granskning: stickprov av handlingar. Elevärenden: avslutade elevärenden, utan namn."),
         _s("/sok", "#sok-q", "Sök",
            "Sök på ord, namn eller diarienummer. Du ser diariets uppgifter. Innehållet i handlingarna är dolt för dig."),

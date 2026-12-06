@@ -75,12 +75,11 @@
     {% endfor %}
     </ul>
 </div>
-{% else %}
-<div class="att-gora-fas fas-yta fas-{{ k }} tom kompakt-tom" id="fas-{{ k }}">
-    <h3 class="kompakt-tom-rubrik"><span class="fas-nr" aria-hidden="true">{{ loop.index }}</span> <span class="fas fas-{{ k }}">{{ namn }}</span> <span class="tom-text">Inget just nu</span></h3>
-</div>
 {% endif %}
 {% endfor %}
+{# Tomma steg syns bara i överblicken ovanför. Förut stod de en gång till som rader med "Inget just nu" (bo-V1, G32 i
+   genomgången 2026-12-05). #}
+{% if not att_gora | selectattr("fas", "in", ["in", "samla", "prova", "skicka"]) | list %}<p class="tom-text" id="fas-tomma">Inget väntar i diariets fyra steg just nu.</p>{% endif %}
 {# Personal som ber om uppgifter för sitt arbete: inte en TF-begäran, står i en egen tydlig ruta (användaren 2026-11-21). #}
 {{ tjanst_kort(tjanst, "fas-tjanst", "fas-tjanst-rubrik") }}
 {# Elevärendena är inte diariets fyra steg (användaren 2026-10-24 kväll). De står för sig och leder till EHT. #}

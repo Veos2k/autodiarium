@@ -92,11 +92,13 @@ def test_att_gora_per_roll_och_i_arbetets_ordning(env):
     steg = [li.select_one(".fasflode-namn").get_text(strip=True) for li in soup.select("#att-gora ol.fasflode li")]
     assert steg == ["Ta emot", "Samla handlingar", "Pröva och besluta", "Skicka"]
     assert not soup.select("#att-gora ol.fasflode .fasflode-antal"), "inga stora antal i överblicken"
-    # Alla fyra listorna finns; de tomma är tonade (klassen tom) så att de inte tar fokus.
+    # Ändrat medvetet (genomgång 2026-12-05, bo-V1/G32): förut stod alla fyra listorna under överblicken, de tomma
+    # med "Inget just nu", så att stegen syntes två gånger. Nu står bara listorna där något väntar, i stegens ordning.
     rubriker = [h.select_one(".fas").get_text(strip=True) for h in soup.select("#att-gora .att-gora-fas h3")]
-    assert rubriker == ["Ta emot", "Samla handlingar", "Pröva och besluta", "Skicka"]
+    har = [li.select_one(".fasflode-namn").get_text(strip=True) for li in soup.select("#att-gora ol.fasflode li.har")]
+    assert rubriker == har
     for d in soup.select("#att-gora .att-gora-fas"):
-        assert ("tom" in d["class"]) == (d.select_one("ul.att-gora") is None)
+        assert d.select_one("ul.att-gora") is not None
     for li in soup.select("#att-gora ol.fasflode li.har"):
         assert soup.select_one(li.a["href"]) is not None, "steget leder till sin lista"
 

@@ -201,6 +201,15 @@ def till_xlsx(rapp):
     return buf.getvalue()
 
 
+# PDF:ens inbyggda Helvetica har bara Latin-1. Tecken utöver det ritades som en punkt: "1·5 dec" i stället för
+# "1–5 dec" (hugo-V4, G32 i genomgången 2026-12-05).
+_LATIN = str.maketrans({"–": "-", "—": "-", "…": "...", "−": "-", "’": "'", "“": '"', "”": '"'})
+
+
+def _latin(t):
+    return str(t).translate(_LATIN)
+
+
 def till_pdf(rapp):
     import pymupdf
     doc = pymupdf.open()
@@ -222,7 +231,7 @@ def till_pdf(rapp):
         nonlocal y
         font = "hebo" if fet else "helv"
         bredd = bredd or (B - 2 * M)
-        ord_, rad = str(t).split(), ""
+        ord_, rad = _latin(t).split(), ""
         rader = []
         for o in ord_:
             prov = (rad + " " + o).strip()
@@ -234,35 +243,57 @@ def till_pdf(rapp):
         rader.append(rad)
         for r in rader:
             plats(storlek * 1.5)
-            sida.insert_text((x, y + storlek), r, fontname=font, fontsize=storlek)
+            sida.insert_text((x, y + storlek), _latin(r), fontname=font, fontsize=storlek)
             y += storlek * 1.45
 
     def kort(t, bredd, font="helv", storlek=9):
-        t = str(t)
-        while t and pymupdf.get_text_length(t, fontname=font, fontsize=storlek) > bredd - 4:
-            t = t[:-2] + "…" if len(t) > 2 else ""
+        t = _latin(t)
+        while t and pymupdf.get_text_length(t, fontname=font, fontsize=storlek) > bredd - 8:
+            t = t[:-4] + "..." if len(t) > 4 else ""
         return t
+
+    def langd(t, font="helv"):
+        return pymupdf.get_text_length(_latin(t), fontname=font, fontsize=9)
+
+    def tva_rader(t):
+        """Delar en lång kolumnrubrik vid mellanslaget närmast mitten, så att den inte tar plats från kolumnen före."""
+        t = str(t)
+        mellan = [k for k, ch in enumerate(t) if ch == " "]
+        if not mellan:
+            return [t]
+        k = min(mellan, key=lambda k: abs(k - len(t) / 2))
+        return [t[:k], t[k + 1:]]
 
     def rita_tabell(t):
         nonlocal y
         n = len(t["kolumner"])
-        # Bredden efter det längsta i varje kolumn (minst 50 pt), så att rubrikerna får plats.
-        behov = [max([pymupdf.get_text_length(str(t["kolumner"][j]), fontname="hebo", fontsize=9)]
-                     + [pymupdf.get_text_length(str(r[j]), fontname="helv", fontsize=9) for r in t["rader"] if j < len(r)]) + 10
-                 for j in range(n)]
-        behov = [max(50, b) for b in behov]
+        # Bredden efter det längsta i varje kolumn (minst 50 pt). En rubrik som är längre än värdena under den står på
+        # två rader. Förut tog de långa periodrubrikerna så mycket plats att etiketten i första kolumnen gick in i
+        # värdet bredvid (hugo-V4, G32 i genomgången 2026-12-05).
+        huvud, behov = [], []
+        for j in range(n):
+            data = max([langd(r[j]) for r in t["rader"] if j < len(r)] or [0])
+            h_ = [str(t["kolumner"][j])]
+            if langd(h_[0], "hebo") > max(data, 80):
+                h_ = tva_rader(h_[0])
+            huvud.append(h_)
+            behov.append(max(50, data, *(langd(x, "hebo") for x in h_)) + 16)
         skala = (B - 2 * M) / sum(behov)
         bredder = [b * skala for b in behov] if skala < 1 else behov[:-1] + [behov[-1] + (B - 2 * M) - sum(behov)]
         xs = [M + sum(bredder[:j]) for j in range(n)]
         if t["rubrik"]:
             text(t["rubrik"], 10, True)
-        for i, r in enumerate([t["kolumner"]] + t["rader"]):
+        hrader = max(len(h_) for h_ in huvud)
+        plats(15 + 11 * hrader)
+        sida.draw_rect(pymupdf.Rect(M, y - 2, B - M, y + 1 + 11 * hrader), color=None, fill=(0.9, 0.91, 0.93))
+        for x, b, h_ in zip(xs, bredder, huvud):
+            for k, rad in enumerate(h_):
+                sida.insert_text((x + 2, y + 9 + 11 * k), kort(rad, b, "hebo"), fontname="hebo", fontsize=9)
+        y += 3 + 11 * hrader
+        for r in t["rader"]:
             plats(15)
-            if i == 0:
-                sida.draw_rect(pymupdf.Rect(M, y - 2, B - M, y + 12), color=None, fill=(0.9, 0.91, 0.93))
             for x, b, c in zip(xs, bredder, r):
-                sida.insert_text((x + 2, y + 9), kort(c, b, "hebo" if i == 0 else "helv"),
-                                 fontname="hebo" if i == 0 else "helv", fontsize=9)
+                sida.insert_text((x + 2, y + 9), kort(c, b), fontname="helv", fontsize=9)
             y += 14
         y += 8
 

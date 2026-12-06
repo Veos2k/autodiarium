@@ -67,7 +67,8 @@ def test_utan_ai_svar_bara_i_listan_med_nummer_och_rubrik(env):
     s = html(client, "/elevarenden")
     rad = s.select_one("#ovriga-lista tbody tr")
     nr = rader(db, "SELECT arende_nr FROM arende WHERE id = ?", (aid,))
-    assert nr in rad.get_text() and "[klass]" in rad.get_text() and "7A" not in rad.get_text()
+    # Ändrat medvetet (genomgång 2026-12-05, G29): "[klass]" i en rubrik visas som "klass dold".
+    assert nr in rad.get_text() and "klass dold" in rad.get_text() and "7A" not in rad.get_text()
     assert not rad.select("a"), "inget att klicka på innan ärendet är anonymiserat"
     assert not s.select_one("#anonyma-lista")
     assert client.get(f"/elevarenden/{aid}").status_code == 404

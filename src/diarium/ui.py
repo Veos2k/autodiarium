@@ -1048,27 +1048,16 @@ def fran_json_filter(s):
 jinja_env.filters["fran_json"] = fran_json_filter
 
 
-def _aktiv_fran_referer(request, default="sok"):
-    """Bestäm aktiv meny-post från referer. Samma host krävs."""
+def _aktiv_fran_referer(request):
+    """Menyvalet som är markerat på ett ärende eller en handling: Sök, Bläddra eller Skapa om personen kom därifrån, annars
+    Idag, samma som länken Tillbaka (förut Sök utan Referer: G30 i genomgången 2026-12-05). Samma webbplats krävs."""
     from urllib.parse import urlparse
-    referer = request.headers.get("referer", "")
-    if not referer:
-        return default
-    try:
-        parsed = urlparse(referer)
-        # Kolla att det är samma host
-        if parsed.netloc != request.url.netloc:
-            return default
-        path = parsed.path
-        if not path or path == "/":
-            return "idag"
-        if path.startswith("/begaran") or path.startswith("/beslut"):
-            return "idag"  # Begäran och Beslut nås från Idag
-        if path.startswith("/skapa"):
-            return "skapa"
-    except Exception:
-        pass
-    return default
+    ref = urlparse(request.headers.get("referer", ""))
+    if ref.netloc == request.url.netloc:
+        for borjan, aktiv in (("/sok", "sok"), ("/bladdra", "bladdra"), ("/skapa", "skapa")):
+            if ref.path.startswith(borjan):
+                return aktiv
+    return "idag"
 
 _BEGAR_SENASTE = {}  # ip -> tidpunkter i minnet (högst 5 begäranden per timme via /oppet/begar)
 

@@ -444,6 +444,8 @@ details.ny-kod form { display: grid; gap: .35rem; margin-top: .4rem; min-width: 
 #taggforslag .tagg-knappar { display: inline-flex; flex-wrap: nowrap; gap: .4rem; align-items: center; }
 #taggforslag .tagg-knappar button { margin: 0; white-space: nowrap; padding: .35rem .75rem; min-height: 2.1rem; }
 
+table.kontroll-val .val-text { display: none; }
+
 /* Staplade tabeller på mobil: varje rad blir ett kort, varje cell får sin rubrik */
 @media (max-width: 640px) {
   main table.staplad { display: block; overflow: visible; }
@@ -454,6 +456,11 @@ details.ny-kod form { display: grid; gap: .35rem; margin-top: .4rem; min-width: 
   table.staplad td.s-namn { font-weight: 600; }
   table.staplad td[data-etikett]::before { content: attr(data-etikett) ": "; color: var(--muted); font-size: .85rem; }
   table.staplad td.knapprad::before { content: none; }
+  /* Granskning: OK, Avvikelse och Ej relevant under varje kontroll (G31 i genomgången 2026-12-05). */
+  table.kontroll-val th[scope="row"] { display: block; padding: 0 0 .2rem; border: 0; }
+  .granskning-checklista table.kontroll-val td { display: inline-block; width: auto; margin-right: 1rem; text-align: left; }
+  table.kontroll-val label { display: inline-flex; align-items: center; gap: .35rem; min-height: 2.75rem; font-weight: normal; white-space: nowrap; }
+  table.kontroll-val .val-text { display: inline; }
   #taggforslag th, #taggforslag td, #taggforslag td.tagg-kallor { width: auto; min-width: 0; white-space: normal; }
 }
 
@@ -675,10 +682,9 @@ section.nu h2 {
 body { background: var(--bild) no-repeat right top / auto 400px, var(--bg); background-color: var(--bg); }
 @media (max-width: 720px) { body { background-size: auto 220px; } }
 
-/* Menyn: nästan tät, så att bilden anas. Ingen backdrop-filter (2026-10-24): suddningen ritas om vid varje
-   scrollning och kostar grafikminne, och när grafikkortet är fullt tappar webbläsaren rutor på sidan (flimret). */
-.topp { background: color-mix(in srgb, var(--nav-bg) 94%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
-        box-shadow: none; }
+/* Menyn: tät bakgrund. Halvgenomskinlig gav text från sidan under menyn (G28 i genomgången 2026-12-05). Ingen
+   backdrop-filter (2026-10-24): suddningen ritas om vid varje scrollning och kostar grafikminne (flimret). */
+.topp { background: var(--nav-bg); border-bottom: 1px solid var(--border); box-shadow: none; }
 .topp-inre { padding: .6rem var(--mellan); }
 .marke::before { width: 1.6rem; height: 1.6rem; border-radius: .55rem; box-shadow: 0 4px 14px color-mix(in srgb, var(--primary) 40%, transparent); }
 .nav a { font-weight: 500; }
@@ -1299,6 +1305,8 @@ dl.uppgifter dd, dl.nyckeltal dd { min-width: 0; overflow-wrap: anywhere; }
   background: var(--ok); border: 2px solid var(--surface); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 30%, transparent);
   animation: chatt-prick 2.2s ease-in-out infinite; pointer-events: none; }
 .chatt-aktiv-prick[hidden], #chatt[open] .chatt-aktiv-prick { display: none; }
+/* Ett nytt meddelande väntar: fast blå prick, chatten öppnas inte av sig själv (G27). */
+.chatt-aktiv-prick.nytt { background: var(--primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 30%, transparent); animation: none; }
 @keyframes chatt-prick { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.18); opacity: .78; } }
 @media (prefers-reduced-motion: reduce) {
   #chatt:not([open]) .chatt-ansikte { transition: none; }
@@ -1617,7 +1625,7 @@ details.forbehall-val[open] { padding: .75rem 1rem; border: 1px solid var(--bord
 .anmal-granska-forslag { margin: .45rem 0; padding: .5rem .7rem; background: var(--surface); border-radius: 6px; border: 1px solid var(--border); white-space: pre-wrap; }
 .anmal-granska-svar.inaktuell { opacity: .65; }
 .anmal-andrad-notis { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin: .45rem 0 .2rem; font-size: .92rem; }
-.anmal-andrad-notis[hidden], .anmal-steg-fraga[hidden] { display: none; }
+.anmal-andrad-notis[hidden], .anmal-steg-fraga[hidden], .anmal-granska-rad button[hidden] { display: none; }
 .anmal-steg-fraga { margin: .55rem 0 .2rem; }
 .anmal-steg-fraga p { margin: 0 0 .45rem; }
 .anmal-matchade { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: .45rem 0; }
@@ -1625,6 +1633,17 @@ details.anmal-person-ruta { margin: .75rem 0; padding: .55rem .85rem; border: 1p
 details.anmal-person-ruta > summary { cursor: pointer; font-weight: 600; color: var(--primary); }
 details.anmal-person-ruta[open] > summary { margin-bottom: .6rem; }
 .valda-elever .infoga-namn { margin-left: .25rem; font-size: .82rem; padding: .1rem .35rem; }
+.foremal-rubrik-rad { display: flex; align-items: center; gap: .45rem; padding-bottom: .5rem; margin-bottom: .75rem; border-bottom: 1px solid var(--border); }
+.foremal-rubrik-rad h2 { margin: 0; padding: 0; border: 0; }
+.foremal-led { margin: 0 0 .85rem; }
+.foremal-chips { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: .2rem 0 .45rem; }
+.foremal-chips .chip.aktiv { background: var(--primary); color: #fff; border-color: var(--primary); }
+.foremal-chips #foremal-typ { flex: 1 1 13rem; min-width: 12rem; max-width: 20rem; margin: 0; }
+.foremal-saknas { margin-top: .25rem; }
+.foremal-saknas > summary { cursor: pointer; font-size: .88rem; color: var(--muted); }
+.foremal-saknas[open] > summary { margin-bottom: .35rem; }
+.foremal-vh { display: inline-flex; align-items: center; gap: .45rem; margin-top: .55rem; font-weight: 500; }
+.foremal-ai-rubrik { margin: .35rem 0 .25rem; }
 details.maska-mer > summary { cursor: pointer; font-weight: 600; color: var(--primary); }
 /* Pröva handling i Beslut (beslut av användaren 2026-11-23): bedömning och maskningsverktyg först i två kolumner,
    därefter dokumentet i full bredd under för bästa läsbarhet. */
@@ -3427,9 +3446,11 @@ ul#huvudman-att-gora > li a { font-weight: 600; }
 .marke-skola-namn { font-size: .86rem; font-weight: 500; color: color-mix(in srgb, var(--nav-text) 78%, transparent);
   white-space: nowrap; max-width: 11.5rem; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
 @media (max-width: 1120px) { .marke-skola-namn { max-width: 8.5rem; } }
+/* Mobil: märke, ikoner och namn på en rad; skolans namn står i title (G28 i genomgången 2026-12-05). */
 @media (max-width: 640px) {
-  .marke-grupp { flex-wrap: wrap; row-gap: .25rem; }
-  .marke-skola-namn { max-width: 11rem; }
+  .marke-skola-namn { display: none; }
+  .marke-app { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .topp-inre { padding: .4rem var(--mellan); }
 }
 .marke-logga.egen-logga { width: auto; max-width: 7.5rem; height: 1.9rem; object-fit: contain;
   border-radius: .35rem; box-shadow: none; background: transparent; }
@@ -4144,8 +4165,6 @@ details.begar-myndighet[open] > summary { margin-bottom: .75rem; }
 .dag1-steg-text small { color: var(--muted); }
 .dag1-dolj { margin-top: .6rem; }
 
-.att-gora-fas.kompakt-tom { padding: .35rem .8rem; margin: .3rem 0; }
-.att-gora-fas.kompakt-tom .kompakt-tom-rubrik { margin: 0; font-size: .95rem; font-weight: 500; display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
 .idag-genvag-rad { display: flex; flex-wrap: wrap; gap: .5rem; margin: -.5rem 0 1.25rem; }
 
 .ihp-huvudman-kort { margin: .5rem 0 1rem; }
@@ -4162,8 +4181,9 @@ details.begar-myndighet[open] > summary { margin-bottom: .75rem; }
 .backup-export-2029 { margin-top: 1rem; }
 .backup-export-inre { display: grid; gap: 1rem; padding-top: .75rem; }
 
+/* Mobil: menyvalen på en rad som rullar i sidled, inte på flera rader (G28 i genomgången 2026-12-05). */
 @media (max-width: 640px) {
-  .topp-inre .nav:not(.ikoner) { flex-wrap: wrap; overflow-x: visible; mask-image: none; -webkit-mask-image: none; gap: .2rem; }
+  .topp-inre .nav:not(.ikoner) { gap: .2rem; }
   .topp-inre .nav:not(.ikoner) a { padding: .3rem .5rem; font-size: .88rem; }
 }
 

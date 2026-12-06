@@ -421,3 +421,55 @@ def test_pt7_inaktuellt_forslag_och_infoga_namn_i_app_js(env):
     assert "anmal-steg-fraga" in js and "btn-anmal-fraga-vidare" in js
     assert "infoga-namn" in js and "matchade_personer" in js
 
+
+def test_pt2b_granska_sekretessandring_kontrollerar_indirekt_identifierbarhet_begaran_och_motstridiga_skal(env):
+    """PT2b (beslut av användaren 2026-12-06 efter fynd på handling 17):
+    1) JSON-schemat tvingar faktautdrag (identifierande uppgifter, känsligt innehåll, skäl stämmer) FÖRE instammer.
+    2) Systemprompten täcker indirekt identifierbarhet (förnamn + klass / vårdnadshavare), att även en begäran som
+       själv avslöjar en kränkningsutredning omfattas av OSL 23:2 st.2, samt 5 kap. 2 § OSL för avsändare.
+    3) Deterministisk skyddsspärr: om AI:n själv konstaterar identifierbar person + känsligt innehåll + falskt skäl
+       när all sekretess tas bort kan instammer aldrig bli True."""
+    from diarium import agent
+
+    sys_low = agent.SEKRETESS_ANDRING_SYSTEM.lower()
+    assert "vårdnadshavare" in sys_low or "förälder" in sys_low
+    assert "begäran" in sys_low
+    assert "5 kap. 2" in sys_low
+
+    sedda = []
+
+    async def falsk_llm_motstridig(prompt, system, schema):
+        sedda.append((prompt, system, schema))
+        # Simulera ett inkonsekvent LLM-svar som råkar sätta instammer=True trots att fakta motbevisar skälet.
+        return {
+            "identifierande_uppgifter": "Elsa i 4B, dotter till Karin Svensson <karin.s@example.se>",
+            "identifierbar_person": True,
+            "kansligt_innehall": "Utredning om kränkande behandling (knuffad på rasterna).",
+            "har_kansligt_innehall": True,
+            "skal_stammer_med_handlingen": False,
+            "instammer": True,
+            "kommentar": "Elsa i 4B kan identifieras via Karin Svensson och mejlet avslöjar en kränkningsutredning.",
+        }
+
+    handling_17_text = (
+        "Beskrivning: Begäran om allmän handling – utredning kränkande behandling – åk 4B\n"
+        "Avsändare: Karin Svensson <karin.s@example.se>\n"
+        "Dokumentets text:\n"
+        "Jag begär att få ta del av utredningen om min dotter Elsa i 4B efter min anmälan om att hon blev knuffad på rasterna."
+    )
+    res = asyncio.run(agent._granska_sekretessandring_riktig(
+        handling_17_text,
+        {"sekretess_lagrum": ["OSL 23:2 st.2"], "sekretess_falt": ["avsandare"]},
+        {"sekretess_lagrum": [], "sekretess_falt": []},
+        "man vet inte vilken elsa det gäller",
+        "- OSL 23:2 st.2 (rakt skaderekvisit): kränkande behandling och särskilt elevstöd.",
+        llm=falsk_llm_motstridig,
+    ))
+    assert sedda
+    props = list(sedda[0][2]["properties"].keys())
+    # Faktautdraget måste ligga FÖRE instammer i JSON-schemat så modellen analyserar före omdöme.
+    for f in ("identifierande_uppgifter", "identifierbar_person", "kansligt_innehall", "har_kansligt_innehall", "skal_stammer_med_handlingen"):
+        assert f in props and props.index(f) < props.index("instammer"), (f, props)
+    assert res["instammer"] is False, "Deterministisk spärr ska hindra instammer=True när fakta motbevisar borttagning av sekretess"
+
+

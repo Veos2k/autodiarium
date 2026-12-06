@@ -1558,14 +1558,14 @@ document.body.addEventListener('htmx:afterRequest', e => {
                 try {
                     const lista = JSON.parse(jobbHdr);
                     window.diariumAiChatt.bevaka(lista, true);
-                    if (Array.isArray(lista) && lista.some(j => j && j.tyst_kvitto)) glomKvitto();
                 } catch (_) {}
             }
-            if (aiKnappCfg) {
+            // Ett jobb som bevakas är inte klart när svaret kommer: det körs vidare på servern, och bevakningen
+            // säger till när det är klart. Annars kom "Klart!" två gånger, och för tidigt (eva-V3 i genomgången 2026-12-05).
+            if (aiKnappCfg && !aiKnappCfg.bevaka) {
                 window.diariumAiChatt.klar(aiKnappCfg.id, aiKnappCfg.klar_text || 'Klart!', {
                     url: aiKnappCfg.url, lankText: aiKnappCfg.lank_text
                 });
-                glomKvitto();
             }
         }
         // En GET (till exempel jobbet som frågar efter sitt läge var 2:a sekund) byter bara ut sin del av sidan.
@@ -1605,13 +1605,13 @@ document.body.addEventListener('htmx:afterRequest', e => {
     const inlogg = document.body.dataset.inlogg || '';
     const FORE = 'diarium-chatt-logg-', FRAGA_FORE = 'diarium-chatt-fraga-',
         PAGAR_FORE = 'diarium-chatt-pagar-', OPPEN_FORE = 'diarium-chatt-oppen-',
-        JOBB_FORE = 'diarium-chatt-jobb-', DOLD_FORE = 'diarium-chatt-dold-';
-    const ALLA_FORE = [FORE, FRAGA_FORE, PAGAR_FORE, OPPEN_FORE, JOBB_FORE, DOLD_FORE];
+        JOBB_FORE = 'diarium-chatt-jobb-', NYTT_FORE = 'diarium-chatt-nytt-';
+    const ALLA_FORE = [FORE, FRAGA_FORE, PAGAR_FORE, OPPEN_FORE, JOBB_FORE, NYTT_FORE];
     const lager = inlogg ? localStorage : sessionStorage;
     const nyckelSuffix = inlogg || 'flik';
     const LOGG = FORE + nyckelSuffix, FRAGA_KEY = FRAGA_FORE + nyckelSuffix,
         PAGAR_KEY = PAGAR_FORE + nyckelSuffix, OPPEN_KEY = OPPEN_FORE + nyckelSuffix,
-        JOBB_KEY = JOBB_FORE + nyckelSuffix, DOLD_KEY = DOLD_FORE + nyckelSuffix;
+        JOBB_KEY = JOBB_FORE + nyckelSuffix, NYTT_KEY = NYTT_FORE + nyckelSuffix;
     const rensaAllt = () => {
         for (const st of [localStorage, sessionStorage]) {
             try {
@@ -1664,24 +1664,31 @@ document.body.addEventListener('htmx:afterRequest', e => {
     const skrivPagar = p => { try { if (p) lager.setItem(PAGAR_KEY, JSON.stringify(p)); else lager.removeItem(PAGAR_KEY); } catch (_) {} };
     const lasJobb = () => { try { return JSON.parse(lager.getItem(JOBB_KEY) || '{}') || {}; } catch (_) { return {}; } };
     const skrivJobb = j => { try { if (j && Object.keys(j).length) lager.setItem(JOBB_KEY, JSON.stringify(j)); else lager.removeItem(JOBB_KEY); } catch (_) {} };
-    const lasDold = () => { try { return JSON.parse(lager.getItem(DOLD_KEY) || '{}') || {}; } catch (_) { return {}; } };
-    const skrivDold = d => { try { if (d && Object.keys(d).length) lager.setItem(DOLD_KEY, JSON.stringify(d)); else lager.removeItem(DOLD_KEY); } catch (_) {} };
+    const harNytt = () => { try { return lager.getItem(NYTT_KEY) === '1'; } catch (_) { return false; } };
     const lokalaAktiva = new Set();  // snabba klientjobb på aktuell sida (t.ex. formulera, sekretess-kontroll)
     const harAktivtArbete = () => lokalaAktiva.size > 0 || !!lasPagar() || Object.values(lasJobb()).some(j => j && j.status === 'pagar');
+    // Pricken på den stängda chattknappen: grön och lugnt pulserande medan AI-stödet arbetar, fast när ett nytt
+    // meddelande väntar. Chatten öppnas aldrig av sig själv, bara av personen (beslut: docs/plan/2026-12-05_genomgang_fel.md, G27).
+    const summaryTitel = chattEl.querySelector(':scope > summary')?.title || '';
     const synkPrick = () => {
         if (!aktivPrick) return;
-        const aktiv = harAktivtArbete();
-        aktivPrick.hidden = !aktiv || chattEl.open;
+        const aktiv = harAktivtArbete(), nytt = harNytt() && !chattEl.open;
+        aktivPrick.hidden = !(aktiv || nytt) || chattEl.open;
+        aktivPrick.classList.toggle('nytt', nytt && !aktiv);
         chattEl.classList.toggle('chatt-arbetar', aktiv);
+        const s = chattEl.querySelector(':scope > summary');
+        if (s) s.title = summaryTitel + (nytt ? ' – nytt meddelande' : '');
     };
-    const oppnaChatt = () => {
-        if (!chattEl.open) {
-            chattEl.dataset.tyst = '1';
-            if (typeof vik === 'function') vik(chattEl, true);
-            else chattEl.open = true;
-        }
-        try { lager.setItem(OPPEN_KEY, '1'); } catch (_) {}
+    const markeraNytt = () => {
+        if (chattEl.open) return;
+        try { lager.setItem(NYTT_KEY, '1'); } catch (_) {}
         synkPrick();
+    };
+    // Kvittot överst när ett AI-jobb blir klart och chatten är stängd. Laddas sidan om strax, visas det efter omladdningen.
+    const kvitto = (text, typ, laddasOm) => {
+        if (chattEl.open || !text) return;
+        if (laddasOm) document.cookie = 'klart=' + encodeURIComponent(text) + '; Path=/; SameSite=Strict';
+        else meddela(text, typ);
     };
     // Spegla öppet/stängt i webbläsaren så snabba sidbyten inte hinner före POST /api/konto/oppna-delar.
     const synkOppen = () => {
@@ -1695,18 +1702,10 @@ document.body.addEventListener('htmx:afterRequest', e => {
     };
     synkOppen();
     chattEl.addEventListener('toggle', () => {
-        try { lager.setItem(OPPEN_KEY, chattEl.open ? '1' : '0'); } catch (_) {}
-        // Om användaren själv minimerar under pågående arbete: respektera valet och visa aktiv-prick i stället.
-        if (!chattEl.open && !chattEl.dataset.tyst) {
-            const dold = lasDold();
-            dold._minimerad = 1;
-            for (const [id, j] of Object.entries(lasJobb())) if (j && j.status === 'pagar') dold[id] = 1;
-            for (const id of lokalaAktiva) dold[id] = 1;
-            skrivDold(dold);
-        } else if (chattEl.open && !chattEl.dataset.tyst) {
-            const dold = lasDold();
-            if (dold._minimerad) { delete dold._minimerad; skrivDold(dold); }
-        }
+        try {
+            lager.setItem(OPPEN_KEY, chattEl.open ? '1' : '0');
+            if (chattEl.open) lager.removeItem(NYTT_KEY);
+        } catch (_) {}
         synkPrick();
     });
     // Spara frågan i textfältet så att den finns kvar vid omladdning och sidbyte under hela inloggningen.
@@ -1733,7 +1732,6 @@ document.body.addEventListener('htmx:afterRequest', e => {
         return true;
     };
     const laddaOmUtanKlart = () => {
-        sessionStorage.setItem(KEY + '-oppen', '1');
         const u = new URL(location.href); u.searchParams.delete('klart');
         if (u.pathname + u.search === location.pathname + location.search) location.reload();
         else location.replace(u.toString());
@@ -1878,7 +1876,8 @@ document.body.addEventListener('htmx:afterRequest', e => {
         }
         synkPrick();
     };
-    const sattStatus = (jobbId, falt, oppnaOmInteDold = true) => {
+    // nytt: ett klart jobb eller ett fel som personen inte har sett; stängd chatt får pricken (G27).
+    const sattStatus = (jobbId, falt, nytt = false) => {
         const hist = las();
         const idx = hist.findIndex(t => t.typ === 'status' && t.jobbId === jobbId);
         const ny = Object.assign({}, idx >= 0 ? hist[idx] : {roll: 'assistant', fast: true, typ: 'status', jobbId}, falt);
@@ -1886,7 +1885,6 @@ document.body.addEventListener('htmx:afterRequest', e => {
         if (idx >= 0 && statusLika(hist[idx], ny)) {
             if (!bef) visa();
             else synkPrick();
-            if (oppnaOmInteDold && !lasDold()[jobbId] && !lasDold()._minimerad) oppnaChatt();
             return;
         }
         if (idx >= 0 && hist[idx].status === 'pagar' && ny.status === 'pagar') {
@@ -1900,7 +1898,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
             skriv(hist);
             visa();
         }
-        if (oppnaOmInteDold && !lasDold()[jobbId] && !lasDold()._minimerad) oppnaChatt();
+        if (nytt && (ny.status === 'klar' || ny.status === 'fel')) markeraNytt();
     };
     const kontrolleraJobb = async () => {
         const jobb = lasJobb();
@@ -1919,7 +1917,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
             const data = await r.json();
             const nyJobb = lasJobb();
             const hittade = new Set();
-            const laddaOmJobb = [];
+            const laddaOmJobb = [], klara = [];
             for (const j of (data.jobb || [])) {
                 hittade.add(j.id);
                 const fore = nyJobb[j.id];
@@ -1928,14 +1926,14 @@ document.body.addEventListener('htmx:afterRequest', e => {
                 if (j.status === 'pagar') {
                     const stegBytt = fore && fore.steg === 1 && j.steg === 2;
                     nyJobb[j.id] = j;
-                    sattStatus(j.id, {status: 'pagar', text: j.text, url: j.url, lankText: j.lank_text, koNotis, visaKnapp: false}, stegBytt);
+                    sattStatus(j.id, {status: 'pagar', text: j.text, url: j.url, lankText: j.lank_text, koNotis, visaKnapp: false});
                     if (stegBytt && sammaSida(j.url)) {
                         const f = j.form ? document.querySelector('form#' + j.form) : null;
                         if (!f || !f.dataset.andrad) laddaOmJobb.push(j.id);
                     }
                 } else {
                     delete nyJobb[j.id];
-                    const dold = lasDold(); delete dold[j.id]; delete dold._minimerad; skrivDold(dold);
+                    klara.push(j);
                     let visaKnapp = false;
                     if (j.status === 'klar' && sammaSida(j.url)) {
                         const f = j.form ? document.querySelector('form#' + j.form) : null;
@@ -1958,7 +1956,10 @@ document.body.addEventListener('htmx:afterRequest', e => {
                 clearInterval(jobbTimer); jobbTimer = null;
             }
             synkPrick();
-            if (laddaOmJobb.length && !navigerar && farLaddaOm(laddaOmJobb)) laddaOmUtanKlart();
+            const laddasOm = laddaOmJobb.length && !navigerar && farLaddaOm(laddaOmJobb);
+            const sist = klara[klara.length - 1];
+            if (sist) kvitto(sist.text, sist.status === 'fel' ? 'fel' : 'ok', laddasOm && sist.status !== 'fel');
+            if (laddasOm) laddaOmUtanKlart();
         } catch (_) {}
     };
     const startaJobbPoll = () => {
@@ -1971,7 +1972,6 @@ document.body.addEventListener('htmx:afterRequest', e => {
     const aiChatt = {
         starta(cfg) {
             if (!cfg || !cfg.id) return;
-            const dold = lasDold(); delete dold[cfg.id]; delete dold._minimerad; skrivDold(dold);
             lokalaAktiva.add(cfg.id);
             sattStatus(cfg.id, {
                 status: 'pagar',
@@ -1980,13 +1980,12 @@ document.body.addEventListener('htmx:afterRequest', e => {
                 lankText: cfg.lank_text || cfg.lankText || '',
                 koNotis: '',
                 visaKnapp: false,
-            }, true);
+            });
         },
         klar(id, text, opts = {}) {
             if (!id) return;
             lokalaAktiva.delete(id);
             const nyJobb = lasJobb(); if (nyJobb[id]) { delete nyJobb[id]; skrivJobb(nyJobb); }
-            const dold = lasDold(); delete dold[id]; delete dold._minimerad; skrivDold(dold);
             sattStatus(id, {
                 status: 'klar',
                 text: text || 'Klart!',
@@ -1994,14 +1993,13 @@ document.body.addEventListener('htmx:afterRequest', e => {
                 lankText: opts.lankText || opts.lank_text || '',
                 koNotis: '',
                 visaKnapp: !!opts.visaKnapp,
-            }, opts.oppna !== false);
+            }, true);
             startaJobbPoll();
         },
         fel(id, text, opts = {}) {
             if (!id) return;
             lokalaAktiva.delete(id);
             const nyJobb = lasJobb(); if (nyJobb[id]) { delete nyJobb[id]; skrivJobb(nyJobb); }
-            const dold = lasDold(); delete dold[id]; delete dold._minimerad; skrivDold(dold);
             sattStatus(id, {
                 status: 'fel',
                 text: text || 'Något gick fel. Försök gärna igen.',
@@ -2015,27 +2013,22 @@ document.body.addEventListener('htmx:afterRequest', e => {
         bevaka(lista, nyssStartad = false) {
             if (!Array.isArray(lista) || !lista.length) return;
             const jobb = lasJobb();
-            const dold = lasDold();
             let andrat = false;
-            if (nyssStartad && dold._minimerad) { delete dold._minimerad; skrivDold(dold); }
             for (const j of lista) {
                 if (!j || !j.id) continue;
                 if (j.status === 'pagar') {
-                    const ny = !jobb[j.id];
                     jobb[j.id] = j;
                     andrat = true;
-                    if (nyssStartad) { delete dold[j.id]; skrivDold(dold); }
-                    const skaOppna = nyssStartad || (!j.passiv && ny && !dold[j.id] && !dold._minimerad);
                     sattStatus(j.id, {
                         status: 'pagar', text: j.text, url: j.url, lankText: j.lank_text, koNotis: '', visaKnapp: false
-                    }, skaOppna);
+                    });
                 } else if (j.status === 'av') {
                     // Samla alla "AI är inte igång"-notiser i en enda bubbla så att bläddring mellan handlingar
                     // inte skapar dubbletter eller öppnar chatten av sig själv.
                     const avId = 'ai:av';
                     const finns = las().some(t => t.typ === 'status' && t.jobbId === avId && t.status === 'av');
                     if (nyssStartad || !finns) {
-                        sattStatus(avId, {status: 'av', text: j.text, url: j.url, lankText: j.lank_text}, nyssStartad);
+                        sattStatus(avId, {status: 'av', text: j.text, url: j.url, lankText: j.lank_text});
                     }
                 } else if (j.status === 'fel' && nyssStartad) {
                     sattStatus(j.id, {status: 'fel', text: j.text, url: j.url, lankText: j.lank_text}, true);
@@ -2593,7 +2586,6 @@ document.body.addEventListener('htmx:afterRequest', e => {
     document.getElementById('chatt-rensa')?.addEventListener('click', () => {
         lager.removeItem(LOGG);
         skrivPagar(null);
-        skrivDold({});
         klar();
         visa();
     });
@@ -2793,11 +2785,10 @@ document.body.addEventListener('htmx:afterRequest', e => {
                 id: jid, tid: "kort",
                 text: "Jag läser filerna du lade till och föreslår uppgifter i formuläret. Jag låser textfälten en kort stund medan jag arbetar — vänta några sekunder…"
             });
-            if (aiStatus) aiStatus.hidden = true;
-        } else {
-            if (aiStatus) { aiStatus.hidden = false; aiStatus.classList.add("pagar"); }
-            if (aiText) aiText.textContent = "AI-stödet läser filerna och föreslår uppgifter…";
         }
+        // Beskedet står också på sidan: chatten öppnas inte av sig själv (G27).
+        if (aiStatus) { aiStatus.hidden = false; aiStatus.classList.add("pagar"); }
+        if (aiText) aiText.textContent = "AI-stödet läser filerna och föreslår uppgifter…";
         if (aiKnapp) { aiKnapp.hidden = true; aiKnapp.disabled = true; }
         var fd = new FormData();
         valda.forEach(function (f) { fd.append("filer", f); });
@@ -2813,26 +2804,16 @@ document.body.addEventListener('htmx:afterRequest', e => {
                 if (aiStatus) aiStatus.classList.remove("pagar");
                 if (!res.ok) {
                     var felMsg = (res.data && res.data.detail) || "Kunde inte läsa filerna. Fälten är upplåsta igen — fyll i dem själv.";
-                    if (chatt) {
-                        chatt.fel(jid, felMsg);
-                        if (aiStatus) aiStatus.hidden = false;
-                        if (aiText) aiText.textContent = "";
-                    } else if (aiText) {
-                        aiText.textContent = felMsg;
-                    }
+                    if (chatt) chatt.fel(jid, felMsg);
+                    if (aiText) aiText.textContent = felMsg;
                     if (aiKnapp) { aiKnapp.hidden = false; aiKnapp.disabled = false; }
                     return;
                 }
                 var forslag = (res.data && res.data.forslag) || {};
                 Object.keys(aiFalt).forEach(function (k) { fyllFalt(aiFalt[k], forslag[k], skrivOver); });
                 var klarMsg = (res.data && res.data.meddelande) || "Klart! Jag har fyllt i förslag utifrån filerna och låst upp textfälten. Kontrollera och ändra det som inte stämmer.";
-                if (chatt) {
-                    chatt.klar(jid, klarMsg);
-                    if (aiStatus) aiStatus.hidden = false;
-                    if (aiText) aiText.textContent = "";
-                } else if (aiText) {
-                    aiText.textContent = klarMsg;
-                }
+                if (chatt) chatt.klar(jid, klarMsg);
+                if (aiText) aiText.textContent = klarMsg;
                 if (aiKnapp) { aiKnapp.hidden = false; aiKnapp.disabled = false; }
             })
             .catch(function (err) {
@@ -2840,13 +2821,8 @@ document.body.addEventListener('htmx:afterRequest', e => {
                 if (err && err.name === "AbortError") return;
                 if (aiStatus) aiStatus.classList.remove("pagar");
                 var felMsg = "Jag fick inget svar just nu. Fälten är upplåsta igen — fyll i själv eller försök igen.";
-                if (chatt) {
-                    chatt.fel(jid, felMsg);
-                    if (aiStatus) aiStatus.hidden = false;
-                    if (aiText) aiText.textContent = "";
-                } else if (aiText) {
-                    aiText.textContent = felMsg;
-                }
+                if (chatt) chatt.fel(jid, felMsg);
+                if (aiText) aiText.textContent = felMsg;
                 if (aiKnapp) { aiKnapp.hidden = false; aiKnapp.disabled = false; }
             });
     }
@@ -3726,11 +3702,16 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
     }, true);
 
     // Låst medan AI-stödet skriver: ingen kan skriva i fältet samtidigt.
+    const ARBETAR = 'AI-stödet arbetar med fältet. Vänta några sekunder.';
     function las(f, ram, pa) {
         ram.classList.toggle('arbetar', pa);
         vantaPaAi(f.form);
+        // Beskedet vid fältet medan AI-stödet arbetar: chatten öppnas inte av sig själv (G27, bo-U2 i genomgången 2026-12-05).
         const n = notisFor(ram);
-        if (n && n.classList.contains('formulera-notis')) n.hidden = pa;
+        if (n && n.classList.contains('formulera-notis')) {
+            if (pa) n.textContent = ARBETAR;
+            else if (n.textContent === ARBETAR) n.textContent = '';
+        }
         if (pa) { if (!f.readOnly) f.dataset.lastAvAi = '1'; f.readOnly = true; f.setAttribute('aria-busy', 'true'); }
         else { if (f.dataset.lastAvAi) { f.readOnly = false; delete f.dataset.lastAvAi; } f.removeAttribute('aria-busy'); }
     }
@@ -3767,15 +3748,11 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
         // Etiketten säger vad knappen gör. Då ingen aria-pressed: "tryckt" på en etikett som byts blir fel (motion).
         knapp.setAttribute('aria-label', etikett); knapp.title = etikett;
         knapp.dataset.lage = lage;  // för CSS: pilen och notisen
-        // När Fråga AI finns tar den över beskedet; annars visas reservnotisen vid fältet (beslut 2026-12-02).
-        if (window.diariumAiChatt) {
-            notis.textContent = '';
-        } else {
-            notis.textContent = lage === 'ai' && !f.dataset.egenText ? 'Förslag från AI-stödet. Läs och ändra det innan du fattar beslutet. AI-ikonen i fältet tömmer fältet.'
-                              : lage === 'ai' ? 'AI-stödet har formulerat om din text. Pilen i fältet tar tillbaka din egen.'
-                                              : f.dataset.egenText ? 'Din egen text. Pilen i fältet visar AI-stödets formulering igen.'
-                                              : 'AI-ikonen i fältet visar AI-stödets förslag igen.';
-        }
+        // Beskedet står vid fältet; chatten öppnas inte av sig själv (G27).
+        notis.textContent = lage === 'ai' && !f.dataset.egenText ? 'Förslag från AI-stödet. Läs och ändra det innan du fattar beslutet. AI-ikonen i fältet tömmer fältet.'
+                          : lage === 'ai' ? 'AI-stödet har formulerat om din text. Pilen i fältet tar tillbaka din egen.'
+                                          : f.dataset.egenText ? 'Din egen text. Pilen i fältet visar AI-stödets formulering igen.'
+                                          : 'AI-ikonen i fältet visar AI-stödets förslag igen.';
     }
 
     // Pilen (användaren 2026-10-09): orörd AI-text -> din egen text, orörd egen text -> AI-texten igen.
@@ -3793,7 +3770,7 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
             : f.dataset.lage === 'ai' ? 'Byt tillbaka till din egen text' : 'Använd AI-stödets formulering';
         knapp.setAttribute('aria-label', etikett); knapp.title = etikett;
         knapp.classList.toggle('nytt', nytt);
-        if (nytt) notis.textContent = window.diariumAiChatt ? '' : 'Du har ändrat texten. Pilen i fältet låter AI-stödet formulera om den.';
+        if (nytt) notis.textContent = 'Du har ändrat texten. Pilen i fältet låter AI-stödet formulera om den.';
         else visa(f, f.dataset.lage);
     }
 
@@ -3824,8 +3801,8 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
         const {ram, notis} = delar(f);
         const nr = (Number(f.dataset.arbetar) || 0) + 1;
         f.dataset.arbetar = nr;
-        las(f, ram, true);
         if (!f.dataset.lage) notis.textContent = '';
+        las(f, ram, true);
         const chatt = window.diariumAiChatt;
         const namn = faltNamn(f);
         const jid = jobbIdFor('formulera', f);
@@ -3857,12 +3834,9 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
         las(f, ram, false);
         if (f.value !== start) { if (!f.dataset.lage) notis.textContent = ''; return; }  // texten har bytts under tiden
         if (!ny) {
-            if (f.dataset.lage) {
-                f.dataset.egenText = start; visa(f, 'egen');
-                if (!chatt) notis.textContent = 'AI-stödet kunde inte formulera om texten. Din text står kvar.';
-            } else {
-                notis.textContent = '';
-            }
+            if (f.dataset.lage) { f.dataset.egenText = start; visa(f, 'egen'); }
+            notis.textContent = gickBra ? 'AI-stödet ändrade inget: texten ser redan bra ut.'
+                                        : 'AI-stödet kunde inte formulera om texten. Din text står kvar.';
             if (chatt) {
                 if (gickBra) chatt.klar(jid, 'Klart! Jag har låst upp ”' + namn + '” — din egen text ser redan bra ut, så jag lämnade den som den är.');
                 else chatt.fel(jid, 'Jag kunde inte formulera om texten i ”' + namn + '” just nu. Fältet är upplåst igen och din egen text står kvar.');
@@ -3899,7 +3873,8 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
         } catch (e) { ny = null; }
         delete f.dataset.arbetar; las(f, ram, false);
         if (!ny || f.value.trim()) {
-            if (!f.dataset.lage) notis.textContent = '';
+            if (!f.dataset.lage) notis.textContent = gickBra ? 'Allt lämnas ut, så det behövs ingen särskild motivering.'
+                                                             : 'AI-stödet kunde inte skriva ett förslag just nu.';
             if (chatt) {
                 if (gickBra) chatt.klar(jid, 'Fältet ”' + namn + '” är upplåst igen. Allt lämnas ut, så det behövdes ingen särskild motivering.');
                 else chatt.fel(jid, 'Jag kunde inte skriva ett förslag till ”' + namn + '” just nu. Fältet är upplåst igen.');
@@ -3955,8 +3930,7 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
         k.addEventListener('click', async () => {
             if (f.dataset.arbetar) return;
             if (f.value.trim().length < 3) {
-                if (window.diariumAiChatt) window.diariumAiChatt.klar(jobbIdFor('formulera', f), 'Skriv något i ”' + faltNamn(f) + '” först, så formulerar jag om det åt dig.');
-                else notis.textContent = 'Skriv något först, så formulerar AI-stödet om det.';
+                notis.textContent = 'Skriv något först, så formulerar AI-stödet om det.';
                 return;
             }
             k.disabled = true;
@@ -3987,7 +3961,7 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
                 const namn = faltNamn(f);
                 const jid = jobbIdFor('mall', f);
                 m.disabled = true;
-                f.dataset.arbetar = '1'; las(f, ram, true); notis.textContent = '';
+                notis.textContent = ''; f.dataset.arbetar = '1'; las(f, ram, true);
                 if (chatt) {
                     chatt.starta({
                         id: jid, tid: 'kort',
@@ -4008,7 +3982,8 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
                     else chatt.klar(jid, text
                         ? ('Jag fick inget svar just nu, så jag lade in den vanliga mallen i ”' + namn + '” i stället. Fältet är upplåst.')
                         : ('Jag fick inget svar just nu. Fältet ”' + namn + '” är upplåst så att du kan skriva direkt.'));
-                } else if (!(svar && svar.ai)) {
+                }
+                if (!(svar && svar.ai)) {
                     notis.textContent = text ? 'AI-stödet svarade inte, så här är den vanliga mallen.'
                                              : 'AI-stödet svarade inte. Skriv direkt i fältet.';
                 }
@@ -4831,6 +4806,186 @@ document.addEventListener('keydown', e => {
     }
 })();
 
+// Omhändertagande av föremål (5 kap. 22–24 §§ skollagen, OF2–OF3, beslut av användaren 2026-12-06):
+// snabbchips, lokal AI-förberedelse av rubrik/rapporttext/laglig grund samt spärr mot inaktuella förslag.
+(() => {
+    const form = document.getElementById('foremal-form');
+    if (!form) return;
+    form.querySelectorAll('[data-bara-js]').forEach(e => { e.hidden = false; });
+    const typ = document.getElementById('foremal-typ');
+    const besk = document.getElementById('foremal-beskrivning');
+    const aiBtn = document.getElementById('btn-foremal-ai');
+    const aterstall = document.getElementById('btn-foremal-aterstall');
+    const svar = document.getElementById('foremal-ai-svar');
+    const doldRubrik = document.getElementById('foremal-ai-rubrik');
+    const doldText = document.getElementById('foremal-ai-text');
+    const chips = [...form.querySelectorAll('[data-foremal-chip]')];
+    const grundText = aiBtn ? aiBtn.textContent : '';
+    let internAndring = false;
+
+    const valjRadio = (namn, varde) => {
+        const r = form.querySelector('input[name="' + namn + '"][value="' + CSS.escape(varde) + '"]');
+        if (r) r.checked = true;
+    };
+
+    chips.forEach(c => {
+        c.addEventListener('click', () => {
+            const val = c.dataset.foremalChip || '';
+            chips.forEach(x => x.classList.toggle('aktiv', x === c));
+            if (typ) {
+                typ.value = val === 'Annat' ? '' : val;
+                if (val === 'Annat') typ.focus();
+            }
+            if (val === 'Vape' || val === 'Snus') valjRadio('aterlamnande', 'VARDNADSHAVARE');
+            else if (val === 'Mobiltelefon') valjRadio('aterlamnande', 'SKOLDAGENS_SLUT');
+            if (val !== 'Annat' && besk && !besk.value.trim()) besk.focus();
+        });
+    });
+
+    if (besk) {
+        besk.addEventListener('input', () => {
+            if (internAndring) return;
+            if (doldRubrik) doldRubrik.value = '';
+            if (doldText) doldText.value = '';
+            if (svar && !svar.hidden) {
+                svar.classList.add('inaktuell');
+                const anv = svar.querySelector('[data-anvand-foremal-ai]');
+                if (anv) {
+                    anv.disabled = true;
+                    anv.title = 'Texten har ändrats — klicka Förbered dokumentation (AI) igen.';
+                }
+            }
+        });
+    }
+
+    if (aterstall && besk) {
+        aterstall.addEventListener('click', () => {
+            if (typeof besk.dataset.egenText === 'string') {
+                besk.value = besk.dataset.egenText;
+                delete besk.dataset.egenText;
+                if (doldRubrik) doldRubrik.value = '';
+                if (doldText) doldText.value = '';
+                besk.dispatchEvent(new Event('input', {bubbles: true}));
+                besk.focus();
+            }
+            aterstall.hidden = true;
+        });
+    }
+
+    if (!aiBtn || !besk || !svar) return;
+    const visaFel = msg => {
+        svar.className = 'anmal-granska-svar notis fel';
+        svar.replaceChildren();
+        const p = document.createElement('p');
+        p.textContent = msg;
+        svar.appendChild(p);
+        svar.hidden = false;
+    };
+
+    aiBtn.addEventListener('click', async () => {
+        if (besk.value.trim().length < 10) {
+            visaFel('Skriv minst 10 tecken om vad som hände innan du förbereder dokumentationen.');
+            besk.focus();
+            return;
+        }
+        aiBtn.disabled = true;
+        aiBtn.textContent = 'Förbereder dokumentation…';
+        const yta = besk.closest('.formulera-falt');
+        const klar = () => {
+            if (yta) yta.classList.remove('arbetar');
+            besk.readOnly = false;
+            besk.removeAttribute('aria-busy');
+            aiBtn.disabled = false;
+            aiBtn.textContent = grundText;
+        };
+        if (yta) yta.classList.add('arbetar');
+        besk.readOnly = true;
+        besk.setAttribute('aria-busy', 'true');
+        svar.hidden = true;
+        svar.classList.remove('inaktuell');
+        svar.replaceChildren();
+
+        const fd = new FormData();
+        fd.append('beskrivning', besk.value);
+        if (typ && typ.value.trim()) fd.append('foremal', typ.value.trim());
+        const elevF = document.getElementById('foremal-elev-namn');
+        if (elevF && elevF.value.trim()) fd.append('elev_namn', elevF.value.trim());
+        form.querySelectorAll('input[name="person_id"]').forEach(inp => {
+            if (inp.value) fd.append('person_id', inp.value);
+        });
+
+        try {
+            const r = await fetch(aiBtn.dataset.foremalAi, {method: 'POST', body: fd});
+            if (!r.ok) {
+                let d = 'Kunde inte förbereda dokumentationen just nu (' + r.status + ').';
+                try { d = (await r.json()).detail || d; } catch (_) {}
+                throw new Error(d);
+            }
+            const data = await r.json();
+            klar();
+            const harVarning = Array.isArray(data.varningar) && data.varningar.length > 0;
+            svar.className = 'anmal-granska-svar notis ' + (data.aterlamnande === 'POLIS' ? 'varning' : 'info');
+            const rubP = document.createElement('p');
+            const st = document.createElement('strong');
+            st.textContent = data.ai_svarade ? 'AI-förslag till dokumentation' : 'Automatisk lagkontroll';
+            rubP.appendChild(st);
+            svar.appendChild(rubP);
+
+            if (harVarning) {
+                const ul = document.createElement('ul');
+                data.varningar.forEach(w => {
+                    const li = document.createElement('li');
+                    li.textContent = w;
+                    ul.appendChild(li);
+                });
+                svar.appendChild(ul);
+            }
+            if (data.kommentar) {
+                const kp = document.createElement('p');
+                kp.textContent = data.kommentar;
+                svar.appendChild(kp);
+            }
+            if (data.rubrik) {
+                const dp = document.createElement('p');
+                dp.className = 'foremal-ai-rubrik';
+                const s1 = document.createElement('strong');
+                s1.textContent = 'Diarierubrik (neutral): ';
+                dp.append(s1, document.createTextNode(data.rubrik));
+                svar.appendChild(dp);
+            }
+            if (data.text) {
+                const fp = document.createElement('p');
+                fp.className = 'anmal-granska-forslag';
+                fp.textContent = data.text;
+                svar.appendChild(fp);
+            }
+            const anvand = document.createElement('button');
+            anvand.type = 'button';
+            anvand.className = 'sekundar liten';
+            anvand.dataset.anvandForemalAi = '1';
+            anvand.textContent = 'Använd AI:ns förslag';
+            anvand.addEventListener('click', () => {
+                if (svar.classList.contains('inaktuell')) return;
+                internAndring = true;
+                if (typeof besk.dataset.egenText !== 'string') besk.dataset.egenText = besk.value;
+                if (data.text) besk.value = data.text;
+                if (doldRubrik) doldRubrik.value = data.rubrik || '';
+                if (doldText) doldText.value = data.text || '';
+                if (data.grund) valjRadio('grund', data.grund);
+                if (data.aterlamnande) valjRadio('aterlamnande', data.aterlamnande);
+                if (aterstall) aterstall.hidden = false;
+                internAndring = false;
+                besk.focus();
+            });
+            svar.appendChild(anvand);
+            svar.hidden = false;
+        } catch (err) {
+            klar();
+            visaFel(err.message || 'Kunde inte nå AI-stödet just nu — du kan registrera direkt ändå.');
+        }
+    });
+})();
+
 // Bekräftelseruta som skickar användaren vidare till startsidan efter några sekunder (beslut av användaren 2026-11-23).
 (() => {
     const el = document.querySelector('[data-vidare-till]');
@@ -5185,7 +5340,9 @@ document.addEventListener('click', e => {
             if (vh - r.bottom > h + 24) top = r.bottom + 12;
             else if (r.top - toppKant() > h + 24) top = r.top - 12 - h;
             else top = Math.max(16, vh - h - 16);
-            const left = Math.max(16, Math.min(r.left, vw - b - 16));
+            // Får rutan inte plats över eller under, står den till höger: rubriker och tal står till vänster.
+            const left = top === r.bottom + 12 || top === r.top - 12 - h ? Math.max(16, Math.min(r.left, vw - b - 16))
+                : Math.max(16, vw - b - 16);
             d.ruta.dataset.lage = 'vid';
             Object.assign(d.ruta.style, {top: top + 'px', left: left + 'px'});
         } else {
@@ -5194,10 +5351,10 @@ document.addEventListener('click', e => {
         }
     }
     const folj = () => { cancelAnimationFrame(ram); ram = requestAnimationFrame(() => placera(false)); };
-    // En hög del (en lång lista) rullas så att rubriken står överst under menyraden; en låg del hamnar mitt på skärmen.
+    // Delen rullas så att rubriken står överst under menyraden. Då får rutan plats under den. Mitt på skärmen
+    // hamnade rutan ofta ovanpå delen den förklarar (rita-V1, G32 i genomgången 2026-12-05).
     function visaDel(el) {
-        const r = el.getBoundingClientRect(), plats = innerHeight - toppKant();
-        rulla(el, r.height > plats * .55 ? 'start' : 'center');
+        rulla(el, 'start');
     }
     function visa(i) {
         const s = steg[i];
@@ -5215,10 +5372,11 @@ document.addEventListener('click', e => {
         d.text.replaceChildren(...s.text.split('\n').map(t => { const p = document.createElement('p'); p.textContent = t; return p; }));
         d.tillbaka.hidden = i === 0;
         d.nasta.textContent = i === steg.length - 1 ? 'Klart' : (i === 0 ? 'Börja' : 'Nästa');
+        stangUtfallda();
         mal = s.mal ? document.querySelector(s.mal) : null;
         if (mal && !synlig(mal)) {
             const fall = mal.closest('details:not([open])');  // delen ligger i en hopfälld del: fäll ut den
-            if (fall && fall !== mal) fall.open = true;
+            if (fall && fall !== mal) { fall.dataset.tyst = '1'; fall.open = true; utfallda.push(fall); }
             if (!synlig(mal)) mal = null;
         }
         d.ruta.classList.remove('syns'); void d.ruta.offsetWidth; d.ruta.classList.add('syns');
@@ -5234,8 +5392,13 @@ document.addEventListener('click', e => {
         if (i >= steg.length) { avsluta(); return; }
         visa(i);
     }
+    // Det rundturen fällde ut fälls ihop igen, så att till exempel Fråga AI inte står öppen efteråt (G27).
+    let utfallda = [];
+    // tyst: rundturen öppnar och stänger, inte personen, så servern minns inget (data-minns, G27).
+    const stangUtfallda = () => { for (const f of utfallda) if (f.open) { f.dataset.tyst = '1'; f.open = false; } utfallda = []; };
     function avsluta() {
         spara(null);
+        stangUtfallda();
         cancelAnimationFrame(tween);
         if (d) { d.o.remove(); d = null; }
         nuHal = {};

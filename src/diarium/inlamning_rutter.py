@@ -86,6 +86,14 @@ def registrera_rutter(app):
                     return pt.sida(conn, val="klagomal")
                 from .klagomal_rutter import personal_klagomal_sida
                 return personal_klagomal_sida(conn, s)
+            if val == "foremal":
+                # Omhändertagande av föremål 5 kap. 22–24 §§ skollagen bakom porten (OF1–OF4, beslut 2026-12-06).
+                _pa(conn)
+                s = pt.hitta(conn, request)
+                if not s:
+                    return pt.sida(conn, val="foremal")
+                from .foremal import foremal_sida
+                return foremal_sida(conn, s)
             elev, fil = eht.anmal_pa(conn), li.pa(conn)
             if val in ("elev", "olycka", "oro") or (elev and not fil and val != "fil"):
                 if not elev:
@@ -118,7 +126,7 @@ def registrera_rutter(app):
             if not (li.pa(conn) or eht.anmal_pa(conn)):
                 raise HTTPException(404, "Personalingången är inte påslagen. Kontakta registratorn.")
             val = str(form.get("val") or "")
-            val = val if val in ("elev", "olycka", "oro", "fil", "klagomal", "lathund", "tjanst", "mina") else ""
+            val = val if val in ("elev", "olycka", "oro", "fil", "klagomal", "foremal", "lathund", "tjanst", "mina") else ""
             a, fel = pt.prova(conn, form.get("epost"))
             if fel:
                 return pt.sida(conn, fel=fel, epost=a, val=val, status=400, falt="epost")
@@ -161,8 +169,8 @@ def registrera_rutter(app):
             conn.close()
         sess, val = res
         dit = "/lamna-in" + {"elev": "?val=elev", "olycka": "?val=olycka", "oro": "?val=oro", "fil": "?val=fil",
-                             "klagomal": "?val=klagomal", "lathund": "?lathund=1", "tjanst": "?val=tjanst",
-                             "mina": "/mina"}.get(val, "")
+                             "klagomal": "?val=klagomal", "foremal": "?val=foremal", "lathund": "?lathund=1",
+                             "tjanst": "?val=tjanst", "mina": "/mina"}.get(val, "")
         resp = Response(status_code=303, headers={"Location": dit, **_UTAN_SPAR, **kvitto(None)})
         pt.satt_kaka(resp, sess)
         return resp

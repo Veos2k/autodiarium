@@ -105,7 +105,8 @@ def _x_axel(svg, labels_raw, x_for, slot, y0):
         rader = _rader(t, slot - 4)
         x = x_for(i)
         rubrik = f"<title>{escape(t)}</title>" if len(rader) > 1 or rader[0] != t else ""
-        tspans = "".join(f'<tspan x="{x:.1f}" dy="{0 if j == 0 else 13}">{escape(r)}</tspan>' for j, r in enumerate(rader))
+        # Mellanslag mellan raderna: annars blir texten "Utanprocess" när den läses upp eller kopieras (G32).
+        tspans = " ".join(f'<tspan x="{x:.1f}" dy="{0 if j == 0 else 13}">{escape(r)}</tspan>' for j, r in enumerate(rader))
         svg.append(f'<text x="{x:.1f}" y="{y0 + 14}" text-anchor="middle" font-size="{FONT}">{rubrik}{tspans}</text>')
 
 

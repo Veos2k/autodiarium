@@ -72,7 +72,9 @@ def test_rektorn_anmaler_med_ett_klick_och_mejlet_har_bara_lanken(env, mejl):
     assert idag.select_one("#huvudman-att-anmala a")["href"] == f"/eht/arenden/{aid}#huvudman-ruta"
     # Ändrat medvetet (användaren 2026-11-18): "It should be 'Anmäl till huvudman' not ...mannen".
     assert "Anmäl 1 kränkning till huvudman" in idag.select_one("#fas-eht").get_text()
-    assert "huvudman" not in idag.select_one("#fas-samla").get_text().lower()
+    # Ändrat medvetet (genomgång 2026-12-05, bo-V1/G32): ett tomt steg har ingen egen lista längre, så kontrollen
+    # gäller hela diariets fyra steg (inget av dem nämner huvudman).
+    assert not any("huvudman" in d.get_text().lower() for d in idag.select("#att-gora .att-gora-fas:not(.att-gora-eht)"))
     mejl.clear()
     r = client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client))
     assert r.status_code == 200 and "Huvudman har fått ett mejl" in r.json()["text"]

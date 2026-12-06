@@ -71,7 +71,8 @@ def test_k13_klassnamn_ur_registret_syns_inte_for_styrelsen_i_klagomalets_rubrik
         assert KLASS not in text and "Ekorren" not in text, (vag, text[:600])
     rad = next(tr for tr in _main(client, "/huvudman/sok").select("#sok-traffar tbody tr")
                if tr.find("a", href=f"/klagomal/{kid}"))
-    assert "[klass]" in rad.get_text(" "), rad.get_text(" ")
+    # Ändrat medvetet (genomgång 2026-12-05, G29): "[klass]" i en rubrik visas som "klass dold".
+    assert "klass dold" in rad.get_text(" "), rad.get_text(" ")
     # Att söka på klassnamnet ger ingen träff.
     s = _main(client, "/huvudman/sok", {"q": KLASS})
     assert not s.select(f'#sok-traffar a[href="/klagomal/{kid}"]'), s.get_text(" ")[:600]
@@ -93,7 +94,8 @@ def test_k13_klassnamn_ur_registret_syns_inte_i_det_anonymiserade_elevarendet(en
     for roll in ("REVISOR", "HUVUDMAN"):
         _byt(client, roll)
         rad = _main(client, "/elevarenden").select_one("#ovriga-lista tbody tr")
-        assert "[klass]" in rad.get_text(" ") and "Ekorren" not in rad.get_text(" "), (roll, rad.get_text(" "))
+        # Ändrat medvetet (genomgång 2026-12-05, G29): "[klass]" i en rubrik visas som "klass dold".
+        assert "klass dold" in rad.get_text(" ") and "Ekorren" not in rad.get_text(" "), (roll, rad.get_text(" "))
     _byt(client, "EHT")
     r = client.post(f"/api/arenden/{aid}/avsluta", data={"anteckning": AVSLUT}, headers=cid(client))
     assert r.status_code == 200, r.text[:200]
@@ -225,7 +227,8 @@ def test_k13_en_tvatt_fran_fore_k13_doljs_inte_och_klassen_byts_utan_ai(env, mon
     assert KLASS not in text and "kontrolleras" not in text, text[:600]
     rad = next(tr for tr in _main(client, "/huvudman/sok").select("#sok-traffar tbody tr")
                if tr.find("a", href=f"/klagomal/{kid}"))
-    assert "Klagomål om bemötandet i [klass]" in rad.get_text(" "), rad.get_text(" ")
+    # Ändrat medvetet (genomgång 2026-12-05, G29): "[klass]" i en rubrik visas som "klass dold".
+    assert "Klagomål om bemötandet i klass dold" in rad.get_text(" "), rad.get_text(" ")
 
 
 def test_k13_ett_anonymiserat_elevarende_fran_fore_k13_visar_inte_klassnamnet(env):
@@ -251,4 +254,5 @@ def test_k13_ett_anonymiserat_elevarende_fran_fore_k13_visar_inte_klassnamnet(en
         for vag in ("/elevarenden", f"/elevarenden/{aid}"):
             text = _main(client, vag).get_text(" ")
             assert KLASS not in text and "Ekorren" not in text, (roll, vag, text[:400])
-        assert "Elevärende, [klass]" in _main(client, "/elevarenden").get_text(" ")
+        # Ändrat medvetet (genomgång 2026-12-05, G29): "[klass]" i en rubrik visas som "klass dold".
+        assert "Elevärende, klass dold" in _main(client, "/elevarenden").get_text(" ")

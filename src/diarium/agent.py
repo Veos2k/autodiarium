@@ -537,11 +537,15 @@ att identifiera (ja eller kanske):
 Detta är INTE känsligt (lista det inte, om inget ovan också står där): betyg, provresultat och frågor om betyg,
 vilken klass en elev går i, en vanlig sjukanmälan utan diagnos ("sjuk i dag"), ledighet, vem som hämtar ett barn,
 modersmål och språk, klagomål på maten, skjutsen eller lokalerna utan uppgift om någons hälsa, fakturor, avtal,
-offerter, beslut om statsbidrag, protokoll, information från myndigheter, inbjudningar, namninsamlingar, en begäran
-om allmän handling eller registerutdrag som inte själv berättar något känsligt.
+offerter, beslut om statsbidrag, protokoll, information från myndigheter, inbjudningar, namninsamlingar, eller en
+begäran om allmän handling/registerutdrag som inte själv berättar något känsligt.
+VIKTIGT: En begäran eller ett mejl som SJÄLV avslöjar känsliga uppgifter om en identifierbar elev (t.ex. att eleven
+blivit knuffad/kränkt eller är föremål för en kränkningsutredning, elevhälsa eller disciplinärende) ÄR känslig och
+ska markeras (t.ex. KRANKNING_DISCIPLIN_ELEVSTOD) — inte lämnas omarkerad bara för att handlingen är en begäran.
 
-En uppgift om en person som inte går att identifiera är i regel inte känslig. En elev går att identifiera genom
-namnet, eller genom klass och händelse, eller genom förälderns namn.
+En uppgift om en person som inte går att identifiera är i regel inte känslig. En elev går att identifiera direkt eller
+indirekt genom fullständigt namn, förnamn + klass (t.ex. "Elsa i 4B"), förnamn + vårdnadshavarens namn eller
+e-postadress (t.ex. "min dotter Elsa" från en namngiven förälder), eller klass och utpekande händelse.
 Är du osäker om en uppgift hör till en kategori: lista den ändå, och säg varför i skal. Är du osäker om personen
 går att identifiera: svara kanske, och säg varför i skal.
 Svara med tom lista om handlingen inte innehåller något känsligt.""" + "\n\n" + DATA_REGEL
@@ -562,16 +566,31 @@ def lagrum_for_kategorier(kategorier):
 SEKRETESS_ANDRING_SYSTEM = (
     "Du kontrollerar en registrators ändring av sekretessmarkering på en enskild handling i ett svenskt skoldiarium.\n"
     "Grundregler i offentlighets- och sekretesslagen (OSL):\n"
-    "1. Läs alltid 'Dokumentets text' nedan — bedöm ALDRIG bara på beskrivningen eller ärendetypen.\n"
-    "2. Sekretess för elev- eller personuppgifter (OSL 23:1, 23:2, 23:2 st.2, 23:3, 25:1, 21:1) gäller BARA uppgifter om en "
-    "enskild person som går att identifiera i själva handlingen (namn, personnummer, klass ihop med utpekande detaljer osv.), "
-    "aldrig ett ämne i sig. Om dokumentets text bara nämner t.ex. 'två elever' eller 'andra elever' utan namn, klass eller "
-    "andra uppgifter som gör att en viss elev kan identifieras, är handlingen offentlig och det är RÄTT att ta bort markeringen "
-    "(instammer = true). Hitta aldrig på att omständigheter pekar ut någon om det inte faktiskt står i dokumentet.\n"
-    "3. Skilj på skaderekvisit: rakt skaderekvisit (bl.a. OSL 23:2 st.2) innebär att offentlighet är huvudregeln och sekretess "
-    "bara gäller om det kan antas att en identifierbar enskild eller närstående lider men. Omvänt skaderekvisit (bl.a. "
-    "OSL 23:2 st.1, 25:1) innebär att sekretess är huvudregeln, men fortfarande bara för en identifierbar enskild.\n"
-    "4. Skriv 2–3 korta, fullständiga meningar på klar svenska. Du beslutar inget."
+    "1. Läs ALLA delar av handlingen: 'Beskrivning', 'Avsändare', 'Mottagare' och 'Dokumentets text'. "
+    "Även en begäran om allmän handling eller ett vanligt mejl omfattas av sekretess (t.ex. OSL 23:2 st.2) om själva "
+    "texten avslöjar känsliga personliga förhållanden — exempelvis att en elev blivit knuffad, utsatt för kränkning/"
+    "mobbning, att en kränkningsutredning gjorts eller pågår, elevhälsa, särskilt stöd eller disciplinärende. "
+    "Avfärda ALDRIG sekretess med att handlingen 'bara är en begäran' om texten själv avslöjar vad utredningen gäller.\n"
+    "2. Identifierbarhet (direkt OCH indirekt): En elev går att identifiera så snart texten och/eller avsändare/mottagare "
+    "innehåller fullständigt namn, personnummer, förnamn + klass (t.ex. 'Elsa i 4B'), eller förnamn + vårdnadshavarens "
+    "namn/e-postadress (t.ex. 'min dotter Elsa' från 'Karin Svensson <karin.s@example.se>'). "
+    "Sekretess saknar däremot grund när det helt saknas uppgifter som kan kopplas till en viss elev (t.ex. enbart "
+    "'två elever i korridoren' utan elevnamn, klass eller vårdnadshavare) — hitta aldrig på kopplingar som inte står "
+    "i handlingen. Saknas identifierbar elev, eller gäller mejlet bara vardagliga saker utan känsligt innehåll (t.ex. "
+    "kvarglömd gympapåse, vanlig sjukanmälan utan diagnos, faktura), är handlingen offentlig och det är rätt att ta "
+    "bort markeringen (instammer = true).\n"
+    "3. Pröva personens skäl kritiskt mot fakta i handlingen: ta ALDRIG personens påstående för gott. Om personen t.ex. "
+    "skriver 'man vet inte vilken elev det gäller' trots att förnamn + klass och/eller vårdnadshavarens namn/e-post "
+    "faktiskt står i handlingen, stämmer inte skälet (skal_stammer_med_handlingen = false) och du ska invända "
+    "(instammer = false) och konkret peka på uppgifterna.\n"
+    "4. Diariets fält (5 kap. 2 § OSL) och skaderekvisit: Rakt skaderekvisit (bl.a. OSL 23:2 st.2) innebär att "
+    "offentlighet är huvudregeln men sekretess gäller när det kan antas medföra men för en identifierbar elev — vilket "
+    "normalt gäller uppgifter om att en namngiven/identifierbar elev varit utsatt för kränkning/knuffar eller föremål för "
+    "utredning. Omvänt skaderekvisit (OSL 23:2 st.1, 25:1) innebär att sekretess är huvudregeln. Står en vårdnadshavare "
+    "eller elev som Avsändare/Mottagare bredvid en känslig beskrivning i diariet (t.ex. kränkningsutredning) ska det "
+    "fältet döljas i diariet enligt 5 kap. 2 § OSL; tas avsandare/mottagare bort från dolda fält utan grund ska du invända.\n"
+    "5. Fyll först i faktautdragen ärligt utifrån handlingen och avgör därefter instammer. Skriv 2–3 korta, fullständiga "
+    "meningar i kommentar på klar svenska med konkreta uppgifter ur handlingen. Du beslutar inget."
 ) + "\n\n" + DATA_REGEL
 
 
@@ -617,10 +636,23 @@ async def granska_sekretessandring(handling_text, fore, efter, skal, sekretess_t
     schema = {
         "type": "object",
         "properties": {
+            "identifierande_uppgifter": {"type": "string", "maxLength": 300},
+            "identifierbar_person": {"type": "boolean"},
+            "kansligt_innehall": {"type": "string", "maxLength": 300},
+            "har_kansligt_innehall": {"type": "boolean"},
+            "skal_stammer_med_handlingen": {"type": "boolean"},
             "instammer": {"type": ["boolean", "null"]},
             "kommentar": {"type": "string", "maxLength": 900},
         },
-        "required": ["instammer", "kommentar"],
+        "required": [
+            "identifierande_uppgifter",
+            "identifierbar_person",
+            "kansligt_innehall",
+            "har_kansligt_innehall",
+            "skal_stammer_med_handlingen",
+            "instammer",
+            "kommentar",
+        ],
     }
     fore_lagrum = fore.get("sekretess_lagrum", [])
     fore_falt = fore.get("sekretess_falt", [])
@@ -631,18 +663,35 @@ async def granska_sekretessandring(handling_text, fore, efter, skal, sekretess_t
              "Före: lagrum=" + str(fore_lagrum) + ", dolda fält=" + str(fore_falt),
              "Efter: lagrum=" + str(efter_lagrum) + ", dolda fält=" + str(efter_falt),
              "Personens skäl: " + skal, "",
-             "Kontrollera ändringen mot dokumentets faktiska text, katalogen och 5 kap. 2 § OSL. "
-             "Instämmer du? Svara i högst 2–3 korta, fullständiga meningar. Du beslutar inget."]
+             "1) Ange vilka identifierande uppgifter (namn, förnamn, klass, vårdnadshavare, e-post) som faktiskt finns i handlingen och metadata.\n"
+             "2) Ange om handlingen själv avslöjar känsliga uppgifter (t.ex. kränkning, knuffar, utredning, elevhälsa, disciplin) — även om handlingen är en begäran.\n"
+             "3) Kontrollera om personens angivna skäl faktiskt stämmer med handlingen, och kontrollera 5 kap. 2 § OSL för dolda fält.\n"
+             "4) Avgör därefter om du instämmer och skriv 2–3 korta, fullständiga meningar i kommentar. Du beslutar inget."]
     prompt = "\n".join(delar)
     try:
         if raw_llm is None:
-            svar = await asyncio.wait_for(ask_llm(prompt, SEKRETESS_ANDRING_SYSTEM, schema, tank=False), timeout=20)
+            svar = await asyncio.wait_for(ask_llm(prompt, SEKRETESS_ANDRING_SYSTEM, schema, tank=False), timeout=30)
         else:
             svar = await raw_llm(prompt, SEKRETESS_ANDRING_SYSTEM, schema)
         instammer = svar.get("instammer")
         if instammer is not None:
             instammer = bool(instammer)
-        return {"instammer": instammer, "kommentar": (svar.get("kommentar") or "").strip()}
+        kommentar = (svar.get("kommentar") or "").strip()
+        # PT2b skyddsspärr: när modellen själv konstaterat identifierbar person + känsligt innehåll och att
+        # personens skäl inte stämmer med handlingen, får borttagning av all sekretess aldrig godkännas.
+        if (fore_lagrum and not efter_lagrum and instammer is True
+                and svar.get("identifierbar_person") is True
+                and svar.get("har_kansligt_innehall") is True
+                and svar.get("skal_stammer_med_handlingen") is False):
+            instammer = False
+            id_txt = (svar.get("identifierande_uppgifter") or "").strip()
+            kans_txt = (svar.get("kansligt_innehall") or "").strip()
+            if not kommentar or "kan tas bort" in kommentar.lower() or "bör tas bort" in kommentar.lower():
+                kommentar = (
+                    f"Handlingen innehåller uppgifter som identifierar en elev ({id_txt}) tillsammans med känsligt "
+                    f"innehåll ({kans_txt}). Sekretessmarkeringen bör inte tas bort på det angivna skälet."
+                )[:900]
+        return {"instammer": instammer, "kommentar": kommentar}
     except Exception as e:
         print("granska_sekretessandring misslyckades: " + str(e))
         return {"instammer": None, "kommentar": "AI-stödet kunde inte kontrollera ändringen just nu."}
