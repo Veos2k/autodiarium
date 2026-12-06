@@ -114,18 +114,18 @@ def _free_port() -> int:
 
 
 @contextmanager
-def local_demo_server() -> Iterator[Tuple[str, str]]:
+def local_demo_server(log_path: Optional[str] = None) -> Iterator[Tuple[str, str]]:
     """Startar en tillfällig DIARIUM_DEMO=1-instans med nysådd DB och en färdig Porten-session."""
     tmp = tempfile.mkdtemp(prefix="autodiarium_qa_")
     db_path = os.path.join(tmp, "d.db")
-    files_dir = os.path.join(tmp, "filer")
-    os.makedirs(files_dir, exist_ok=True)
+    store_dir = os.path.join(tmp, "obj")
+    os.makedirs(store_dir, exist_ok=True)
     port = _free_port()
     base_url = f"http://127.0.0.1:{port}"
 
     env = os.environ.copy()
     env["DIARIUM_DB"] = db_path
-    env["DIARIUM_FILES"] = files_dir
+    env["DIARIUM_STORE"] = store_dir
     env["DIARIUM_DEMO"] = "1"
     env.setdefault("DIARIUM_LLM_URL", "http://127.0.0.1:8080/v1")
 
@@ -145,12 +145,13 @@ def local_demo_server() -> Iterator[Tuple[str, str]]:
     )
     sess = subprocess.check_output([app_py, "-c", seed_code], cwd=REPO_ROOT, env=env, text=True).strip().splitlines()[-1]
 
+    err_fh = open(log_path, "wb") if log_path else None
     srv = subprocess.Popen(
         [app_uvicorn, "diarium.api:app", "--host", "127.0.0.1", "--port", str(port), "--log-level", "warning"],
         cwd=REPO_ROOT,
         env=env,
         stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
+        stderr=err_fh if err_fh else subprocess.PIPE,
     )
     try:
         ready = False
@@ -162,7 +163,11 @@ def local_demo_server() -> Iterator[Tuple[str, str]]:
             except Exception:
                 time.sleep(0.15)
         if not ready:
-            err = (srv.stderr.read() or b"").decode("utf-8", errors="replace") if srv.stderr else ""
+            err = ""
+            if log_path and os.path.exists(log_path):
+                err = open(log_path, encoding="utf-8", errors="replace").read()
+            elif srv.stderr:
+                err = (srv.stderr.read() or b"").decode("utf-8", errors="replace")
             raise RuntimeError(f"Lokal demoserver svarade inte på {base_url}/halsa:\n{err[:600]}")
         yield base_url, sess
     finally:
@@ -171,6 +176,8 @@ def local_demo_server() -> Iterator[Tuple[str, str]]:
             srv.wait(timeout=5)
         except subprocess.TimeoutExpired:
             srv.kill()
+        if err_fh:
+            err_fh.close()
         shutil.rmtree(tmp, ignore_errors=True)
 
 
@@ -553,7 +560,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if args.url:
             yield args.url.rstrip("/"), (args.porten_cookie or None)
         else:
-            with local_demo_server() as pair:
+            with local_demo_server(log_path=os.path.join(out_dir, "server.log")) as pair:
                 yield pair
 
     results: List[Dict[str, Any]] = []
