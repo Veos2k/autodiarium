@@ -142,4 +142,64 @@ def test_g43_ai_stodet_sager_inte_att_det_fyllde_i_det_jag_sparade(env, monkeypa
     s = _sida(client, f"/eht/arenden/{aid}/uppgifter/{uid}")
     assert s.find("textarea", attrs={"name": "plan"}).get_text() == "Min egen plan."
     jobb = client.get(f"/api/ai/aktivitet?bevaka=eht-u:{aid}:{uid}").json()["jobb"]
-    assert jobb and "formuläret ändrades inte" in jobb[0]["text"] and "fyllt i" not in jobb[0]["text"]
+    assert jobb and "så det ändrades inte" in jobb[0]["text"] and "fyllt i" not in jobb[0]["text"]
+
+
+def test_g44_kvitto_efter_jag_tar_arendet_och_spara_utkast(env):
+    """G44 (eva-U5): kvittot finns på svaret och i kakan som visar det efter omladdningen (app.js). I genomgången
+    syntes det inte; Fråga AI öppnades då av sig själv över det (rättat i fix-visual). Kontrollerat på demon 2026-12-06."""
+    from urllib.parse import unquote
+    from test_eht_formular import nytt_krankningsarende
+    client, db = env
+    logga_in(client, "EHT")
+    kr = nytt_krankningsarende(client)
+    r = client.post(f"/api/eht/arenden/{kr}/ta", headers=cid(client))
+    assert r.status_code == 200, r.text
+    assert unquote(client.cookies.get("klart", "")) == "Klart. Du ansvarar nu för ärendet och har fått dess uppgifter."
+    aid, uid = _franvaro_utred(client, db)
+    r = client.post(f"/api/eht/arenden/{aid}/uppgifter/{uid}", headers=cid(client), data={"utkast": "1", "plan": "Ring hem."})
+    assert r.status_code == 204, r.text
+    assert unquote(r.headers["X-Klart"]) == "Klart. Det är sparat i ärendet."
+
+
+# --- G45 (huvudmannens sidor) ----------------------------------------------------------------------------------------
+def test_g45_visa_namnet_byter_ut_formularet(env, klagomal_ai):
+    """hugo-U1: efter "Visa namnet" stod formuläret kvar under namnet, och ett andra klick loggade en visning till."""
+    from test_genomgang_huvudman import _personal_med_del
+    from test_huvudman_ansvar import anmalt_arende, html
+    client, db = env
+    aid, rid = anmalt_arende(client, db)
+    _personal_med_del(client, db, aid)
+    logga_in(client, "HUVUDMAN")
+    s = html(client, f"/huvudman/{rid}")
+    form = s.select_one("#personal-namn > form#visa-personal")
+    assert form and form["hx-target"] == "#personal-namn", "svaret byter ut formuläret, inte läggs under det"
+    r = client.post(f"/api/huvudman/{rid}/visa-personal", data={"skal": "Styrelsen är arbetsgivare."}, headers=cid(client))
+    assert r.status_code == 200 and "personal-lista" in r.text and "<form" not in r.text
+
+
+def test_g45_att_gora_sager_att_svaret_kontrolleras(env, klagomal_ai, monkeypatch):
+    """hugo-U8: Att göra sa "läs svaret och skriv din bedömning" medan sidan bara visade "Texten kontrolleras innan den
+    visas." och inget formulär. Nu säger båda att AI-stödet tar bort namnen först, och hur länge det brukar ta."""
+    from diarium import huvudman_ansvar
+    from test_genomgang_huvudman import _rektorn_svarar
+    from test_huvudman_ansvar import anmalt_arende, begar, html
+    client, db = env
+    aid, rid = anmalt_arende(client, db)
+    logga_in(client, "HUVUDMAN")
+    assert begar(client, rid).status_code == 200
+    riktig = huvudman_ansvar.anonymisera
+
+    async def svarar_inte(conn, sid, llm=None):
+        return False
+    monkeypatch.setattr(huvudman_ansvar, "anonymisera", svarar_inte)
+    _rektorn_svarar(client, db, aid, "Rektorn har pratat med eleverna.")
+    logga_in(client, "HUVUDMAN")
+    att = html(client, "/huvudman").find(id="att-gora").get_text(" ", strip=True)
+    assert "tar bort namnen ur svaret" in att and "läs svaret" not in att, att
+    upp = html(client, f"/huvudman/{rid}").select_one("#uppfoljning")
+    assert "Det tar oftast några minuter" in upp.get_text() and not upp.select_one("form#huvudman-bedomning")
+    monkeypatch.setattr(huvudman_ansvar, "anonymisera", riktig)
+    html(client, f"/huvudman/{rid}")  # sidan ber AI-stödet ta bort namnen igen
+    att = html(client, "/huvudman").find(id="att-gora").get_text(" ", strip=True)
+    assert "läs svaret och skriv din bedömning" in att, att

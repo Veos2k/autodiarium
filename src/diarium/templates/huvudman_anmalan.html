@@ -48,6 +48,8 @@ anonymiserat kan du läsa hela det under Elevärenden. Behöver du veta mer nu: 
 {% if har_personal %}
 {# HB3: styrelsen kan se personalens namn, aldrig elevernas. Skälet loggas. #}
 <details id="visa-personal-ruta"><summary>Visa namnet på personalen</summary>
+{# Svaret byter ut formuläret: en gång räcker, och ett andra klick skulle logga en visning till (hugo-U1). #}
+<div id="personal-namn" aria-live="polite">
 <form id="visa-personal" hx-post="/api/huvudman/{{ r.id }}/visa-personal" hx-target="#personal-namn" hx-disabled-elt="find button">
 <p><small>Någon i personalen är med i ärendet. Styrelsen kan behöva veta vem, till exempel för att vidta åtgärder som
 arbetsgivare. Elevernas namn visas aldrig. Det loggas att du såg namnet, och varför.</small></p>
@@ -55,7 +57,7 @@ arbetsgivare. Elevernas namn visas aldrig. Det loggas att du såg namnet, och va
 <textarea id="visa-personal-skal" name="skal" rows="2" maxlength="500" required></textarea></div>
 <button type="submit">Visa namnet</button>
 </form>
-<div id="personal-namn" aria-live="polite"></div>
+</div>
 </details>
 {% endif %}
 {% if not styrelsen %}{% elif r.sedd_at %}<p class="notis klar" role="status" id="huvudman-last">Du läste {{ "larmet" if r.sort == "LARM" else "anmälan" }} {{ r.sedd_at | datum }}. Rektorn ser det i ärendet.</p>
@@ -89,7 +91,7 @@ ett namn, ser styrelsen aliaset i stället. Handlingen visar att du förde in de
 {% endfor %}
 </ol>
 {% if upp.vantar %}<div class="ai-jobb-krok" id="huvudman-svar-vantar" hidden data-ai-jobb='{{ ai_jobb_json({"id": "huvudman-svar:" ~ r.id, "status": "pagar", "tid": "lang", "text": "Jag kontrollerar rektorns svar i ärende " ~ r.arende_nr ~ " så att inga personnamn visas. Det tar oftast någon minut — du kan göra annat under tiden, så säger jag till här när du kan skriva din bedömning.", "url": "/huvudman/" ~ r.id ~ "#uppfoljning", "lank_text": "Anmälan " ~ r.arende_nr}) }}'></div>
-<noscript><p class="notis info" role="status">AI-stödet kontrollerar rektorns svar innan det visas. När kontrollen är klar kan du skriva din bedömning. Ladda om sidan om någon minut.</p></noscript>{% endif %}
+<p class="notis info" role="status" id="huvudman-svar-kontrolleras">AI-stödet tar bort namnen ur rektorns svar innan det visas. Det tar oftast några minuter. Sedan kan du skriva din bedömning här.</p>{% endif %}
 {% endif %}
 {% if upp.klar %}<p class="notis klar" role="status" id="uppfoljning-klar">Styrelsens uppföljning är klar {{ upp.avslutad_at | dag }}.</p>
 {% else %}

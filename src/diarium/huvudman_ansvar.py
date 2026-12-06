@@ -24,7 +24,7 @@ STYRELSEN = ("HUVUDMAN", "ADMIN", "SYSADMIN")  # får föra in styrelsens steg (
 BEDOMA_SORTER = ("KRANKNING",)  # huvudmannen ska själv utreda: skollagen 6 kap. 10 a § (HB1)
 BEGARAN_DAGAR = 10  # förslag i formuläret; lagen säger "skyndsamt" (val (c) i planen)
 TEXT_MAX = 2000
-VANTAR = "Texten kontrolleras innan den visas."
+VANTAR = "AI-stödet tar bort namnen ur texten innan den visas. Det tar oftast några minuter."
 
 
 def _nu():
@@ -466,7 +466,10 @@ def att_gora(conn, anvandare_id=None):
         sista = conn.execute("SELECT * FROM huvudman_steg WHERE anmalan_id = ? ORDER BY id DESC LIMIT 1", (a["id"],)).fetchone()
         n = len(ut)
         if sista and sista["sort"] == "BEGARAN" and sista["svar_at"]:
-            ut.append({"sort": "Bedöma", "text": "Rektorn har svarat: läs svaret och skriv din bedömning", "lank": lank + "#uppfoljning",
+            # Svaret syns först när AI-stödet har tagit bort namnen (hugo-U8 i genomgången 2026-12-05).
+            text = ("Rektorn har svarat. AI-stödet tar bort namnen ur svaret innan du kan läsa det. Det tar oftast "
+                    "några minuter." if tvattat(conn, sista)[1] else "Rektorn har svarat: läs svaret och skriv din bedömning")
+            ut.append({"sort": "Bedöma", "text": text, "lank": lank + "#uppfoljning",
                        "arende_nr": a["arende_nr"], "sedan": sista["svar_at"], "amne": amne(a["sort"])})
         elif sista and sista["sort"] == "BEGARAN" and (sista["senast"] or "9999") < idag:
             ut.append({"sort": "Försenat", "text": f"Rektorn har inte svarat. Svaret skulle komma senast {sista['senast']}",
