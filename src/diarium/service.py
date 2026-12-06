@@ -5227,15 +5227,21 @@ def deltagare_del_satt(conn, arende_id, deltagare_id, del_roll, aktor=("SYSTEM",
     """Ändra en elevs eller en personals del i händelsen (DEL_ROLLER), till exempel när anmälaren valde fel (användaren
     2026-11-02: "hur ändrar man den om den inte stämmer"). Eleverna flyttas inte mellan ärendena: blir två elever
     utsatta i samma ärende visar ärendet knappen Dela upp."""
-    _oppet_arende(conn, arende_id)
-    if del_roll not in DEL_ROLLER:
-        raise ValueError("Välj vad personen har för del i det som hände.")
+    typ = _oppet_arende(conn, arende_id)
     d = conn.execute("SELECT id, roll, del_roll FROM arende_deltagare WHERE id = ? AND arende_id = ?",
                      (deltagare_id, arende_id)).fetchone()
     if not d:
         raise LookupError("Deltagaren finns inte i ärendet.")
     if d["roll"] not in ("ELEV", "PERSONAL"):
         raise ValueError("Bara elever och personal har en del i det som hände.")
+    # Delarna gäller det som hände i en kränkning; i frånvaro och elevhälsa är eleven den det gäller (G41).
+    if typ != "KRANKNING":
+        raise ValueError("Delen i det som hände finns bara i ärenden om kränkande behandling.")
+    # Personal kan alltid få tillbaka Ingen del (tomt), men är aldrig den utsatta i ett elevärende (G41).
+    if d["roll"] == "PERSONAL" and not del_roll:
+        del_roll = None
+    elif del_roll not in DEL_ROLLER or (d["roll"] == "PERSONAL" and del_roll == "UTSATT"):
+        raise ValueError("Välj vad personen har för del i det som hände.")
     with conn:
         conn.execute("UPDATE arende_deltagare SET del_roll = ? WHERE id = ?", (del_roll, deltagare_id))
         logg(conn, aktor[0], "UPDATE", "arende_deltagare", deltagare_id, fore=json.dumps({"del_roll": d["del_roll"]}),

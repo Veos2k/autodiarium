@@ -174,6 +174,12 @@ def jobb_eht_uppgift(conn, aid: int, uid: int, roll: str):
     if uid in eht_ai.PAGAR:
         return {**bas, "status": "pagar",
                 "text": f"Jag läser elevärende {nr} och fyller i ett förslag i formuläret. Det tar 1–2 minuter, så fortsätt gärna med annat under tiden — jag säger till här när förslaget är klart."}
+    # Sparade människan formuläret medan AI-stödet arbetade, skrev AI-stödet inget: säg inte att det fyllde i (G43).
+    rad = conn.execute("SELECT klar_at, data FROM arende_uppgift WHERE id = ?", (uid,)).fetchone()
+    d = json.loads(rad["data"]) if rad["data"] else {}
+    if rad["klar_at"] or d.get("varden") or d.get("utkast_av") != "AI":
+        return {**bas, "status": "klar",
+                "text": f"Jag ändrade inget i formuläret för elevärende {nr}. Det som är sparat där står kvar."}
     return {**bas, "status": "klar",
             "text": f"Klart! Jag har fyllt i ett förslag i formuläret för elevärende {nr}. Läs igenom det och ändra det som inte stämmer."}
 

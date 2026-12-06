@@ -659,6 +659,9 @@ async def sortera_alla(llm=None, max_antal=10):
 
 
 PAGAR = set()  # uppgifterna som AI-stödet fyller i i bakgrunden just nu (sidan säger det)
+# Det människan hade skrivit när hon klickade på en AI-knapp, medan AI-stödet arbetar: sidan visar det i stället för det
+# som var sparat förut, så att hennes arbete inte ser borttappat ut (G43, genomgången 2026-12-05).
+PAGAR_IFYLLT = {}
 
 
 async def fyll_arende(arende_id, llm=None, max_antal=4, bara_tomma=False):

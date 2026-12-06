@@ -1850,6 +1850,8 @@ def register(app):
                 from fastapi.responses import RedirectResponse
                 return RedirectResponse(f"/eht/arenden/{id}#huvudman-ruta", status_code=303)
             varden, kalla = forifyll(conn, arende, u)
+            if uid in eht_ai.PAGAR_IFYLLT:  # AI-stödet arbetar: det du skrev står kvar på sidan (G43)
+                varden = {**varden, **{k: v for k, v in eht_ai.PAGAR_IFYLLT[uid].items() if not eht_ai._tom(v)}}
             personal = [r[0] for r in conn.execute(
                 "SELECT namn FROM person WHERE typ = 'PERSONAL' AND aktiv = 1 UNION SELECT namn FROM anvandare "
                 "WHERE aktiv = 1 AND roll IN ('EHT', 'BESLUTSFATTARE') ORDER BY 1")]
@@ -2041,11 +2043,22 @@ def register(app):
         if uid in eht_ai.PAGAR:
             raise HTTPException(409, "AI-stödet fyller redan i formuläret. Sidan visar förslaget när det är klart.")
         eht_ai.PAGAR.add(uid)
+        eht_ai.PAGAR_IFYLLT[uid] = ifyllt
         try:
             ok = await eht_ai.fyll_uppgift(uid, ifyllt=ifyllt, steg=steg)
         finally:
             eht_ai.PAGAR.discard(uid)
+            eht_ai.PAGAR_IFYLLT.pop(uid, None)
         if not ok:
+            conn = get_db()
+            try:
+                nu = _uppgift(conn, id, uid)["data_"]
+            finally:
+                conn.close()
+            # Människan sparade medan AI-stödet arbetade: då skriver AI-stödet inget, och säger det (G43).
+            if nu.get("varden") or (nu.get("utkast_av") == "ANVANDARE" and nu.get("utkast_at") != gammal.get("utkast_at")):
+                raise HTTPException(409, "Du sparade formuläret medan AI-stödet arbetade. Det du sparade står kvar, "
+                                         "och AI-stödet ändrade inget.")
             raise HTTPException(503, "AI-stödet svarade inte. Fyll i själv, eller försök igen om en stund.")
         return Response(status_code=204, headers={"HX-Refresh": "true"})
 

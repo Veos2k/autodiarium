@@ -300,9 +300,9 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
     <tr><td class="beskrcell">{% if d.person_id and d.namn %}<a href="/eht/personer/{{ d.person_id }}">{{ d.namn }}</a>{% else %}{{ d.namn or "[gallrad]" }}{% endif %}{% if d.skydd %} <span class="skydd-markor" title="Skyddade personuppgifter">{{ ikon("skold") }}<span class="dold">Skyddade personuppgifter</span></span>{% endif %}</td>
         <td class="partcell nowrap" data-etikett="Roll">{{ deltagar_roller.get(d.roll, d.roll) }}
         {# Delen i det som hände (användaren 2026-11-02), och den går att ändra här. #}
-        {% if d.roll in ("ELEV", "PERSONAL") %}{% if oppet %}<form hx-post="/api/eht/arenden/{{ arende.id }}/deltagare/{{ d.id }}/del" hx-trigger="change" class="del-andra">
+        {% if d.roll in ("ELEV", "PERSONAL") %}{% if oppet and arende.typ == "KRANKNING" %}<form hx-post="/api/eht/arenden/{{ arende.id }}/deltagare/{{ d.id }}/del" hx-trigger="change" class="del-andra">
             <select name="del_roll" aria-label="Vad hade {{ d.namn }} för del i det som hände?">
-            {% if d.roll == "PERSONAL" and not d.del_roll %}<option value="" selected disabled>Ingen del</option>{% endif %}
+            {% if d.roll == "PERSONAL" %}<option value=""{% if not d.del_roll %} selected{% endif %}>Ingen del</option>{% endif %}
             {% if d.del_roll == "MED" %}<option value="MED" selected disabled>Inte känd än</option>{% endif %}
             {% for k, t in (del_val_personal if d.roll == "PERSONAL" else del_val_elev) %}<option value="{{ k }}"{% if (d.del_roll or ("UTSATT" if d.roll == "ELEV" else "")) == k %} selected{% endif %}>{{ t }}</option>{% endfor %}
             </select></form>{% elif d.del_roll != "MED" and (d.del_roll or d.roll == "ELEV") %}<br><span class="del-bricka del-{{ (d.del_roll or "UTSATT") | lower }}">{{ (del_val_elev if d.roll == "ELEV" else del_val_personal) | selectattr(0, "equalto", d.del_roll or "UTSATT") | map(attribute=1) | first }}</span>{% endif %}{% endif %}</td>

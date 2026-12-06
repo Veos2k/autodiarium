@@ -95,8 +95,15 @@ def uppgift_rad(text, mall):
     är resten av uppgiftens text (det efter kolon, eller lagrummet inom parentes). None när den inte säger mer."""
     import re
     sort, etikett = SORT.get(mall or "", ANNAN_SORT)
-    rubrik = MALLAR[mall]["titel"] if mall in MALLAR else text
     text = (text or "").strip()
+    if mall not in MALLAR:
+        # En fri uppgift står en gång (G42: "Åtgärd: Samtal …" stod förut också utan "Åtgärd:" under). Ett ord före
+        # kolon blir märket.
+        huvud, kolon, rest = text.partition(":")
+        if kolon and rest.strip() and " " not in huvud.strip():
+            return sort, huvud.strip(), rest.strip()[:1].upper() + rest.strip()[1:], None
+        return sort, etikett, text, None
+    rubrik = MALLAR[mall]["titel"]
     utan_lag = re.sub(r"\s*\([^)]*\)\s*$", "", text)
     if ":" in text:
         rest = text.split(":", 1)[1].strip()
