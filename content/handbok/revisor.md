@@ -34,7 +34,11 @@ För varje handling i stickprovet bedömer du enligt checklisten:
 - Maskningen täcker det som ska döljas
 - Gallring enligt IHP
 
-Dina bedömningar sparas i revisionsloggen. Du kan exportera en granskningsrapport som CSV.
+Välj OK, Avvikelse eller Ej relevant för minst en kontroll innan du sparar. "Registrerad" visar hur många
+arbetsdagar det tog från att handlingen kom in eller upprättades tills den registrerades.
+
+Dina bedömningar sparas i revisionsloggen. Du kan exportera en granskningsrapport som CSV. Bedömer du samma handling
+igen i samma stickprov, gäller den nya bedömningen. Rapporten visar bara den.
 
 ## Statistik
 

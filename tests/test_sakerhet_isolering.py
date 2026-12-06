@@ -45,7 +45,9 @@ def test_revisor_granskning_utestanger_elevarenden_dolda_falt_och_csv_formler(en
     hid = rader(db, "SELECT id FROM handling WHERE arende_id IS NULL ORDER BY id LIMIT 1")
     assert client.post(
         "/granskning/spara",
-        data={"handling_id": str(hid), "check_ok": "1", "kommentar": "=cmd|calc", "seed": "42"},
+        # Ändrat medvetet (genomgång 2026-12-05): "check_ok" är ingen kontroll i formuläret, och en bedömning utan
+        # något val sparas inte längre (G16). Testet gäller formelinjektionen, så det väljer OK för den första kontrollen.
+        data={"handling_id": str(hid), "check_1": "OK", "kommentar": "=cmd|calc", "seed": "42"},
         headers=_h(client),
         follow_redirects=False,
     ).status_code in (200, 303)

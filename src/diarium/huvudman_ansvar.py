@@ -593,18 +593,31 @@ def sok(conn, roll, q="", sort="", ar="", lage="", anvandare_id=None):
 
 
 # --- Personalens namn för styrelsen (HB3, användaren 2026-11-15) ----------------------------------------------------
+PERSONAL_DEL = {"UTOVARE": "Utsatte en elev", "ANNAN": "Såg det eller var med"}
+
+
 def personal(conn, rid):
-    """Personalen i ärendet för en anmälan om kränkning: [{"namn", "enhet", "alias"}]. Tom lista för andra ärenden.
-    Bara personalen: styrelsens ledamöter är föräldrar i skolan, så elevers och vårdnadshavares namn visas aldrig (R7)."""
+    """Personalen i ärendet för en anmälan om kränkning: [{"namn", "enhet", "alias", "del"}]. Tom lista för andra ärenden.
+    Bara personalen: styrelsens ledamöter är föräldrar i skolan, så elevers och vårdnadshavares namn visas aldrig (R7).
+    Delen i det som hände står med, så att styrelsen ser vem som utsatte eleven (genomgången 2026-12-05, G10)."""
     a = anmalan(conn, rid)
     arende = _arende(conn, a["arende_id"])
     if arende["typ"] != "KRANKNING":
         return []
     from . import eht_anonym
     karta = eht_anonym.alias_karta(conn, arende["id"])
-    return [{"namn": d["namn"], "enhet": d["enhet"], "alias": karta.get(d["namn"])} for d in conn.execute(
-        "SELECT namn, enhet FROM arende_deltagare WHERE arende_id = ? AND roll = 'PERSONAL' AND namn IS NOT NULL "
+    return [{"namn": d["namn"], "enhet": d["enhet"], "alias": karta.get(d["namn"]),
+             "del": PERSONAL_DEL.get(d["del_roll"], "Ingen del angiven")} for d in conn.execute(
+        "SELECT namn, enhet, del_roll FROM arende_deltagare WHERE arende_id = ? AND roll = 'PERSONAL' AND namn IS NOT NULL "
         "AND TRIM(namn) != '' ORDER BY id", (arende["id"],))]
+
+
+def personal_utovare_saknas(conn, aid):
+    """En kränkning av någon i personalen där ingen i personalen står som den som utsatte eleven (G10)."""
+    from .eht import arende_allvar
+    a = _arende(conn, aid)
+    return a["typ"] == "KRANKNING" and arende_allvar(conn, a) == "Kränkning av någon i personalen" and not conn.execute(
+        "SELECT 1 FROM arende_deltagare WHERE arende_id = ? AND roll = 'PERSONAL' AND del_roll = 'UTOVARE'", (aid,)).fetchone()
 
 
 def visa_personal(conn, user, rid, skal):
@@ -680,12 +693,15 @@ def register(app):
             if har_sjalv_jav(conn, user["id"], "ANMALAN", rid):
                 raise HTTPException(403, "Du har anmält eget jäv i den här anmälan.")
             lista = visa_personal(conn, user, rid, form.get("skal"))
+            saknas = personal_utovare_saknas(conn, anmalan(conn, rid)["arende_id"])
         finally:
             conn.close()
         rader = "".join(f"<li>{escape(p['alias'] + ': ') if p['alias'] else ''}<strong>{escape(p['namn'])}</strong>"
-                        f"{escape(', ' + p['enhet']) if p['enhet'] else ''}</li>" for p in lista)
+                        f"{escape(', ' + p['enhet']) if p['enhet'] else ''}. {escape(p['del'])}.</li>" for p in lista)
+        saknas = ('<p class="notis varning">Kränkningen gäller någon i personalen, men skolan har inte angett vem i personalen '
+                  "som utsatte eleven.</p>") if saknas else ""
         # Svaret visas på sidan: utan X-Ingen-Omladdning laddar app.js om sidan, och namnet syns aldrig (genomgången 2026-11-15).
-        return HTMLResponse(f'<ul id="personal-lista">{rader}</ul><p><small>Det är loggat att du såg namnet, och varför.'
+        return HTMLResponse(f'<ul id="personal-lista">{rader}</ul>{saknas}<p><small>Det är loggat att du såg namnet, och varför.'
                             "</small></p>", headers={"X-Ingen-Omladdning": "1", "Cache-Control": "no-store"})
 
     @app.post("/api/huvudman/{rid}/sjalv-jav")
