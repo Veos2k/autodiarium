@@ -1463,6 +1463,11 @@ def init_db(conn):
             "VALUES (?, ?, ?, ?)",
             (kod, info["namn"], info["hantering"], info["bevarandetid_ar"])
         )
+    # Förtydligat standardnamn för 3.2 (K1, beslut av användaren 2026-12-06); rör inte egna namn.
+    conn.execute(
+        "UPDATE process SET namn = ? WHERE kod = '3.2' AND namn = 'Växande och lärande'",
+        (IHP["3.2"]["namn"],),
+    )
     
     # Seed tagg-tabellen från taggar.json (slug är stabilt id; namn/facett/beskrivning följer filen)
     for tagg in ladda_taggar():

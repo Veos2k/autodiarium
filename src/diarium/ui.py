@@ -4639,7 +4639,7 @@ def register_ui_routes(app):
         conn = get_db()
         try:
             g = ihp.gallande(conn)
-            plan = json.loads(g["plan_json"]) if g else ihp.mall(conn)
+            plan = ihp._komplettera(json.loads(g["plan_json"])) if g else ihp.mall(conn)
         finally:
             conn.close()
         md = ihp.som_markdown(plan, g or {})
@@ -4663,7 +4663,7 @@ def register_ui_routes(app):
             # Finns en gällande plan och inget utkast, visas den gällande. Ett utkast skapas först när man sparar
             # en ändring (annars stod det "Du arbetar i ett utkast" direkt efter Fastställ).
             u = ihp.utkast(conn, skapa=not g, user=user) or g
-            plan = ihp.synka_huvudman(conn, json.loads(u["plan_json"]))
+            plan = ihp.synka_huvudman(conn, ihp._komplettera(json.loads(u["plan_json"])))
             huvudman_synk = ihp._huvudman_fran_installningar(conn)
             jobb = conn.execute("SELECT * FROM ihp_ai ORDER BY id DESC LIMIT 1").fetchone()
             jobb = dict(jobb) if jobb else None

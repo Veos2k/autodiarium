@@ -56,8 +56,10 @@ Returnera JSON med: avsikt, allman_status, process_kod, handlingstyp, riktning, 
 avsandare, mottagare, upprattad_av, beskrivning, larm.
 
 handlingstyp: den typ i processens lista "typer" (informationshanteringsplanen ovan) som passar handlingen bäst.
-Typen styr hur länge handlingen bevaras och när den får gallras. Välj bara en typ från den valda processen. Passar
-ingen typ, eller är du osäker, skriv en tom sträng: då bevaras handlingen så länge som processens längsta tid.
+Typen styr hur länge handlingen bevaras och när den får gallras. Välj bara en typ från den valda processen.
+Om en vanlig rutin- eller driftshandling inte passar en specialiserad typ: välj processens uppsamlingstyp
+("Övriga löpande …"), så att den får ändlig bevarandetid i stället för att bevaras för alltid av misstag.
+Skriv en tom sträng bara om du är osäker på om handlingen har varaktigt arkivvärde (Bevaras) så att registratorn granskar den.
 
 Beskrivningen döljs aldrig: skriv den alltid neutral, utan namn och känsliga uppgifter. Går det inte, skriv en mer allmän beskrivning.
 

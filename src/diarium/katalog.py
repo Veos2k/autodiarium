@@ -81,17 +81,38 @@ LAGRUM = {
     "OSL 19:1": {"skyddar": "huvudmans affärs- eller driftförhållanden (undantag enligt 19:1 a: antagning i avslutade ärenden, anställning, lön, antal elever, grupper, betyg/resultat, lärartäthet, enskilda elever/vårdnadshavare)", "skaderekvit": "rakt", "galler_inte": "Gäller huvudmans affärs- och driftförhållanden. Undantagen i 19:1 a är offentliga: antagning i avslutade ärenden, anställning, lön, antal elever, grupper, betyg och resultat, lärartäthet."},
 }
 
-# Informationshanteringsplan: processer med bevarandetider (år)
+# Informationshanteringsplan: processer enligt SKR KlaSSa med bevarandetider (år).
+# Beslut av användaren 2026-12-06 (docs/plan/2026-12-06_komplett_ihp_klassa.md): 9 processer (1.1, 1.2, 2.1 nya;
+# 3.1–3.5 och 9.9 bakåtkompatibla).
 IHP = {
+    "1.1": {"namn": "Ledning och styrning", "hantering": "REGISTRERAS", "bevarandetid_ar": 7,
+            "beskrivning": "Huvudmannens och skolans ledning och styrning: styrelseprotokoll och styrelsebeslut, "
+                           "styrdokument och policyer, delegationsordning, systematiskt kvalitetsarbete, tillsyn "
+                           "(Skolinspektionen m.fl.), arkivbeskrivning och informationshanteringsplan.",
+            "exempel": ["styrelseprotokoll", "delegationsbeslut", "tillsynsbeslut från Skolinspektionen",
+                        "kvalitetsrapport", "informationshanteringsplan"]},
+    "1.2": {"namn": "Offentlighet och dataskydd", "hantering": "REGISTRERAS", "bevarandetid_ar": 7,
+            "beskrivning": "Begäran om allmän handling, utlämnande-, masknings- och avslagsbeslut, överklaganden "
+                           "till kammarrätten, registerutdrag och begäranden enligt GDPR, personuppgiftsincidenter "
+                           "(IMY) och personuppgiftsbiträdesavtal (PUB).",
+            "exempel": ["begäran om allmän handling", "överklagande av avslagsbeslut",
+                        "begäran om registerutdrag enligt GDPR", "personuppgiftsincident", "PUB-avtal"]},
+    "2.1": {"namn": "Lokaler och service", "hantering": "ORDNAS", "bevarandetid_ar": 7,
+            "beskrivning": "Skolans lokaler, fastighet, IT och service: hyresavtal, ritningar, brandskydd (SBA), "
+                           "felanmälningar och underhåll, IT-system, behörigheter och drift samt skolskjuts och skolmåltider.",
+            "exempel": ["service eller felanmälan i lokalerna", "brandskyddskontroll (SBA)",
+                        "IT-behörigheter och drift", "skolskjuts", "specialkost och skolmåltider"]},
     "3.1": {"namn": "Undervisning", "hantering": "REGISTRERAS", "bevarandetid_ar": 7,
             "beskrivning": "Undervisningen och elevernas studier: kursplaner, betyg och bedömning, prov, närvaro och "
-                           "frånvaro, läromedel i undervisningen, kvalitetsarbete om undervisningen.",
-            "exempel": ["frånvaroanmälan", "information om nya kursplaner", "kvalitetsrapport", "betygsfrågor"]},
-    "3.2": {"namn": "Växande och lärande", "hantering": "REGISTRERAS", "bevarandetid_ar": 7,
-            "beskrivning": "Barnens och elevernas vardag och miljö utanför lektionerna: förskola, fritidshem, raster, "
-                           "utflykter, tillbud och olyckor, klagomål på verksamheten och tillsyn av den.",
-            "exempel": ["tillbudsrapport från förskolegården", "klagomål som Skolinspektionen vill ha yttrande om",
-                        "information om fritidshemmet"]},
+                           "frånvaro, ledighetsansökningar, modersmål, prao och läromedel.",
+            "exempel": ["frånvaroanmälan", "ledighetsansökan", "information om kursplaner", "betygsfrågor", "modersmål"]},
+    "3.2": {"namn": "Trygghet och elevmiljö", "hantering": "REGISTRERAS", "bevarandetid_ar": 7,
+            "beskrivning": "Trygghet, studiero och vardagsmiljö: disciplinära åtgärder och omhändertagande av föremål "
+                           "(5 kap. skollagen), klagomål mot utbildningen (4 kap. 8 §), tillbud och olycksfall i skola, "
+                           "förskola och fritidshem, förskole- och fritidshemsplacering, utflykter och pedagogisk dokumentation.",
+            "exempel": ["omhändertagande av föremål (5 kap. skollagen)", "skriftlig varning eller avstängning",
+                        "klagomål mot utbildningen (4 kap. 8 §)", "tillbudsrapport i skola eller förskola",
+                        "plats på förskola eller fritidshem"]},
     "3.3": {"namn": "Elevhälsa", "hantering": "REGISTRERAS", "bevarandetid_ar": 10,
             "beskrivning": "Skydd och stöd för en enskild elev: kränkande behandling och trakasserier (6 kap. skollagen), "
                            "elevhälsans insatser och journaler, remisser, särskilt stöd och åtgärdsprogram, oro för "
@@ -99,26 +120,28 @@ IHP = {
             "exempel": ["anmälan om kränkande behandling", "utredning om kränkande behandling", "remiss till BUP",
                         "begäran om uppgifter från socialtjänsten om en elev", "åtgärdsprogram"]},
     "3.4": {"namn": "Personal", "hantering": "REGISTRERAS", "bevarandetid_ar": 7,
-            "beskrivning": "Anställda: rekrytering, anställning, lön, sjukfrånvaro och rehabilitering, arbetsmiljö för "
-                           "personalen och förhandlingar med facket (MBL).",
-            "exempel": ["begäran om MBL-förhandling", "ansökan till en tjänst", "anställningsavtal"]},
+            "beskrivning": "Anställda: rekrytering och ansökningar, anställning, lön, sjukfrånvaro och rehabilitering, "
+                           "arbetsmiljö, APT och förhandlingar med facket (MBL).",
+            "exempel": ["begäran om MBL-förhandling", "ansökan till en tjänst", "anställningsavtal", "APT-anteckningar"]},
     "3.5": {"namn": "Ekonomi", "hantering": "REGISTRERAS", "bevarandetid_ar": 10,
-            "beskrivning": "Pengar och avtal: fakturor, avtal med leverantörer, inköp och upphandling, budget, "
-                           "bokföring och skolpeng.",
-            "exempel": ["faktura för läromedel", "avtal med hyresvärd", "offert"]},
+            "beskrivning": "Pengar, inköp och avtal: bokföring, budget och bokslut, fakturor, skolpeng och statsbidrag, "
+                           "upphandling, anbud och leverantörsavtal.",
+            "exempel": ["faktura för läromedel", "upphandling och anbud", "leverantörsavtal", "beslut om statsbidrag"]},
     "9.9": {"namn": "Övrigt", "hantering": "ORDNAS", "bevarandetid_ar": 7,
-            "beskrivning": "Det som inte hör till någon annan process: ledning och styrelse, lokaler och fastighet, "
-                           "skolskjuts, begäran om allmän handling eller registerutdrag, information för kännedom.",
-            "exempel": ["styrelseprotokoll", "information om service i lokalerna", "klagomål på skolskjutsen",
-                        "begäran om allmän handling", "begäran om registerutdrag enligt GDPR"]},
+            "beskrivning": "Endast det som inte hör till någon annan process: allmän korrespondens, fotografier av "
+                           "betydelse och handlingar av ringa betydelse.",
+            "exempel": ["allmän korrespondens för kännedom", "inbjudan av tillfällig betydelse", "reklam (ringa betydelse)"]},
 }
 
 # Så väljer AI:n och chatten process. Visas för AI-agenten (manual://ihp) och i chatten.
 PROCESS_REGLER = [
     "Välj processen efter vad handlingen handlar om, inte efter vem som skickade den eller hur den kom in.",
+    "Styrelse, styrdokument, delegation, kvalitetsarbete och tillsyn (Skolinspektionen m.fl.) hör till 1.1 Ledning och styrning.",
+    "En begäran om allmän handling, ett överklagande och en begäran enligt GDPR hör till 1.2 Offentlighet och dataskydd. Den begärda handlingen behåller sin egen process.",
+    "Lokaler, fastighet, brandskydd, IT-drift, skolskjuts och skolmåltider hör till 2.1 Lokaler och service.",
+    "Disciplinära åtgärder och omhändertagande av föremål (5 kap. skollagen), klagomål mot utbildningen (4 kap. 8 §) samt tillbud och olycksfall hör till 3.2 Trygghet och elevmiljö.",
     "Kränkande behandling, trakasserier och oro för en enskild elev hör alltid till 3.3 Elevhälsa, "
     "också anmälan, utredning och åtgärder.",
-    "En begäran om allmän handling hör till 9.9 Övrigt. Den begärda handlingen behåller sin egen process.",
     "Passar två processer: välj den med längst bevarandetid, eller den som skyddar eleven bäst.",
     "Bevarandetiderna följer er informationshanteringsplan. Justera dem där.",
 ]

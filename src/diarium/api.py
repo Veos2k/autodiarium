@@ -2035,7 +2035,7 @@ async def ihp_utkast(request: Request):
     try:
         u = ihp.utkast(conn, user=user)
         try:
-            plan = ihp.tolka_formular(form, json.loads(u["plan_json"]))
+            plan = ihp.tolka_formular(form, ihp._komplettera(json.loads(u["plan_json"])))
         except ValueError as e:
             raise HTTPException(400, str(e))
         vid = ihp.spara_utkast(conn, plan, user)

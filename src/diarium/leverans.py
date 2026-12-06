@@ -14,8 +14,8 @@ import re
 from datetime import date
 
 from .db import logg
-from .service import (BegaranLast, ONSKAD_FORMER, arende_avsluta, diarieutdrag_i_begaran, fts_uppdatera,
-                      handling_koppla, stockholm_now)
+from .service import (BegaranLast, ONSKAD_FORMER, arende_avsluta, berakna_bevaras_till, diarieutdrag_i_begaran,
+                      fts_uppdatera, handling_koppla, stockholm_now)
 
 # Så här får sekretessbelagda uppgifter lämnas ut. Läsa på plats kräver legitimationskontroll när uppgifterna är sekretessbelagda.
 SAKRA_FORMER = ("REKOMMENDERAT", "HAMTAS", "PA_STALLET")
@@ -180,9 +180,14 @@ def _spara_bilaga(conn, store, b, data, namn, mime, user, beskrivning, avsandare
     from .skapa import registrera_fil
     hid, dubl = registrera_fil(conn, store, data, namn, mime, user, "INKOMMEN", None, "UPLOAD")
     if hid:
+        bilaga_proc = "1.2"
+        bilaga_typ = "Begäran om allmän handling – bifall och rutinutlämnande"
+        bilaga_bev = berakna_bevaras_till(conn, bilaga_proc, stockholm_now().isoformat(), bilaga_typ)
         with conn:
-            conn.execute("UPDATE handling SET beskrivning = ?, avsandare = ?, process_kod = '9.9' WHERE id = ?",
-                         (beskrivning, avsandare, hid))
+            conn.execute(
+                "UPDATE handling SET beskrivning = ?, avsandare = ?, process_kod = ?, handlingstyp = ?, bevaras_till = ? WHERE id = ?",
+                (beskrivning, avsandare, bilaga_proc, bilaga_typ, bilaga_bev, hid),
+            )
             fts_uppdatera(conn, hid, beskrivning)
     else:
         hid = dubl

@@ -565,6 +565,24 @@
    "beskrivning": "Handlingen hör till en process där handlingarna hålls ordnade i stället för registrerade."
   },
   {
+   "slug": "ihp-1-1-ledning-och-styrning",
+   "namn": "IHP 1.1 Ledning och styrning",
+   "facett": "process",
+   "beskrivning": "Handlingen hör till processen Ledning och styrning i informationshanteringsplanen."
+  },
+  {
+   "slug": "ihp-1-2-offentlighet-arkiv-och-dataskydd",
+   "namn": "IHP 1.2 Offentlighet och dataskydd",
+   "facett": "process",
+   "beskrivning": "Handlingen hör till processen Offentlighet och dataskydd i informationshanteringsplanen."
+  },
+  {
+   "slug": "ihp-2-1-lokaler-fastighet-och-it",
+   "namn": "IHP 2.1 Lokaler och service",
+   "facett": "process",
+   "beskrivning": "Handlingen hör till processen Lokaler och service i informationshanteringsplanen."
+  },
+  {
    "slug": "ihp-3-1-undervisning",
    "namn": "IHP 3.1 Undervisning",
    "facett": "process",
@@ -572,9 +590,9 @@
   },
   {
    "slug": "ihp-3-2-vaxande-och-larande",
-   "namn": "IHP 3.2 Växande och lärande",
+   "namn": "IHP 3.2 Trygghet och elevmiljö",
    "facett": "process",
-   "beskrivning": "Handlingen hör till processen Växande och lärande i informationshanteringsplanen."
+   "beskrivning": "Handlingen hör till processen Trygghet och elevmiljö i informationshanteringsplanen."
   },
   {
    "slug": "ihp-3-3-elevhalsa",

@@ -263,7 +263,9 @@ def test_registrera_aterkallelse(env):
     assert rader(db, "SELECT COUNT(*) FROM delegation WHERE typ = 'DELEGATION' AND status = 'GALLER'") == 1
     assert rader(db, "SELECT id FROM delegation WHERE typ = 'DELEGATION' AND status = 'GALLER'") == gallande
     # En fri handling, inget ärende (användaren 2026-10-08).
-    assert rader(db, f"SELECT riktning || avsandare || process_kod FROM handling WHERE id = {hid}") == "UPPRATTADStyrelsen9.9"
+    # Ändrat medvetet (K2, beslut av användaren 2026-12-06, docs/plan/2026-12-06_komplett_ihp_klassa.md):
+    # Delegationsbeslut hör nu till KlaSSa-process 1.1 Ledning och styrning i stället för 9.9 Övrigt.
+    assert rader(db, f"SELECT riktning || avsandare || process_kod FROM handling WHERE id = {hid}") == "UPPRATTADStyrelsen1.1"
     assert rader(db, f"SELECT beskrivning FROM handling WHERE id = {hid}") == "Beslut om återkallelse av delegation – maskning och avslag"
     assert rader(db, f"SELECT arende_id FROM handling WHERE id = {hid}") is None
     # Loggen och notiserna.

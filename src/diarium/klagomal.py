@@ -439,7 +439,8 @@ def beslut_handling(conn, store, arende_id, user):
         md += ["", f"Införd av {av['namn']} för styrelsen."]
     data = pdf_fran_markdown("\n".join(md), sidfot=f"Styrelsens beslut · {a['arende_nr']}")
     hid = _upprattad(conn, store, user, arende_id, data, f"beslut_styrelsen_{a['arende_nr']}.pdf",
-                     f"Styrelsens beslut i klagomål {a['arende_nr']}")
+                     f"Styrelsens beslut i klagomål {a['arende_nr']}",
+                     process_kod="1.1", handlingstyp="Protokoll och beslut (styrelse, utskott, arbetsgrupper)")
     with conn:
         conn.execute("UPDATE klagomal SET beslut_handling_id = ? WHERE arende_id = ?", (hid, arende_id))
         logg(conn, "ANVANDARE", "UPDATE", "klagomal", arende_id, efter=json.dumps({"beslut_handling_id": hid}),
@@ -980,12 +981,14 @@ def skapa_underlag(conn, store, arende_id, user):
     a = conn.execute("SELECT arende_nr FROM arende WHERE id = ?", (arende_id,)).fetchone()
     data = pdf_fran_markdown(text, sidfot=f"Underlag till styrelsen · {a['arende_nr']}")
     hid = _upprattad(conn, store, user, arende_id, data, f"underlag_styrelsen_{a['arende_nr']}.pdf",
-                     f"Underlag till styrelsen – {a['arende_nr']}")
+                     f"Underlag till styrelsen – {a['arende_nr']}",
+                     process_kod="1.1", handlingstyp="Underlag och rapporter till styrelsen")
     with conn:
         conn.execute("UPDATE klagomal SET underlag_handling_id = ?, underlag_anonymt = 1 WHERE arende_id = ?",
                      (hid, arende_id))
         logg(conn, "ANVANDARE", "UPDATE", "handling", hid, efter=json.dumps(
-            {"riktning": "UPPRATTAD", "process_kod": "9.9", "granskad": True}), orsak="Underlag till styrelsen",
+            {"riktning": "UPPRATTAD", "process_kod": "1.1", "handlingstyp": "Underlag och rapporter till styrelsen", "granskad": True},
+            ensure_ascii=False), orsak="Underlag till styrelsen",
             aktor_id=str(user["id"]))
         logg(conn, "ANVANDARE", "UPDATE", "klagomal", arende_id, efter=json.dumps({"underlag_handling_id": hid}),
              orsak="Underlag till styrelsen skapat", aktor_id=str(user["id"]))

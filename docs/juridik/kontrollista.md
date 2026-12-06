@@ -115,6 +115,7 @@ De här hänvisningarna finns i lagen men är inte med i listan över kända lag
 - `beslutsfattare.md: 12 kap. 1 §` (samma)
 - `beslutsfattare.md: 12 kap. 3 §`
 - `huvudman.md: 4 kap. 8 §` (skollagen: ta emot, bekräfta, utreda och återkoppla klagomål; kontrollerad mot docs/lagkallor/skollag.txt 2026-11-13)
+- `klassning.md: 4 kap. 8 §` (samma: skollagen, klagomål mot utbildningen, K3 2026-12-06)
 - `huvudman.md: 4 kap. 7 §` (skollagen: huvudmannen ser till att brister åtgärdas; kontrollerad mot docs/lagkallor/skollag.txt 2026-11-13)
 - `overgang_2029.md: 2 kap. 15 §`
 - `overgang_2029.md: 2 kap. 6 §`

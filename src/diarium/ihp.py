@@ -17,8 +17,11 @@ from .db import logg
 
 # Vanliga sekretessregler per process: förslag i mallen. Registratorn ändrar dem.
 SEKRETESS = {
+    "1.1": "Oftast ingen sekretess. Uppgifter om enskilda elever i tillsynsärenden kan omfattas av OSL 23 kap. 2 §.",
+    "1.2": "Oftast ingen sekretess. Sökandens uppgifter eller begärans innehåll kan omfattas av OSL 23 kap. 2 § eller 21 kap. 3 och 7 §§.",
+    "2.1": "Oftast ingen sekretess. Säkerhets- och driftuppgifter kan omfattas av OSL 18 kap. 8 §; enskilda elever i skolskjuts eller specialkost av OSL 23 kap. 2 §.",
     "3.1": "Oftast ingen sekretess. Uppgifter om en enskild elevs förhållanden kan omfattas av OSL 23 kap. 2 § andra stycket.",
-    "3.2": "OSL 23 kap. 2 § andra stycket (särskilt elevstöd, tillrättaförande), OSL 23 kap. 1 § (förskola), OSL 23 kap. 3 § (fritidshem).",
+    "3.2": "OSL 23 kap. 2 § andra stycket (särskilt elevstöd, disciplinära åtgärder, klagomål), OSL 23 kap. 1 § (förskola), OSL 23 kap. 3 § (fritidshem).",
     "3.3": "OSL 23 kap. 2 § första stycket (elevhälsans psykologiska, psykosociala och specialpedagogiska insatser), OSL 25 kap. 1 § (elevhälsans medicinska insats).",
     "3.4": "OSL 39 kap. 1–3 §§ (personalsocial verksamhet, hälsotillstånd, personliga förhållanden).",
     "3.5": "OSL 19 kap. 1 § (huvudmans affärs- och driftförhållanden).",
@@ -98,13 +101,17 @@ MIN_AR = 7  # 29 kap. 16 f § skollagen
 
 
 def typer(conn, kod):
-    """Typerna av handlingar i en process: ur den gällande planen, annars ur mallen."""
+    """Typerna av handlingar i en process: ur den gällande planen, annars ur mallen.
+    Har en ny standardprocess (t.ex. 1.1, 1.2, 2.1) tillkommit efter att planen fastställdes används mallens typer
+    för just den processen tills planen uppdaterats (K1, 2026-12-06)."""
     g = gallande(conn)
     if g:
-        for p in _komplettera(json.loads(g["plan_json"])).get("processer", []):
+        for p in json.loads(g["plan_json"]).get("processer", []):
             if p.get("kod") == kod:
-                return p.get("typer") or []
-        return []
+                if "typer" in p:
+                    return p.get("typer") or []
+                return [] if p.get("handlingstyper") and kod not in _typer_mall() else _typer_mall().get(kod, [])
+        return _typer_mall().get(kod, [])
     return _typer_mall().get(kod, [])
 
 
@@ -259,11 +266,25 @@ def utkast(conn, skapa=True, user=None):
 
 
 def _komplettera(plan):
-    """En plan från före 2026-10-18 saknar raderna per typ av handling och de nya rutinerna: de tas från mallen."""
+    """Komplettera äldre planer med rader per typ av handling, nya standardprocesser (1.1, 1.2, 2.1) och rutiner.
+    Befintliga processers egna typer i en sparad eller fastställd plan rörs aldrig."""
+    from .katalog import IHP
     typer = _typer_mall()
+    befintliga = set()
     for p in plan.get("processer", []):
+        befintliga.add(p.get("kod"))
         if "typer" not in p:
             p["typer"] = [] if p.get("handlingstyper") and p["kod"] not in typer else typer.get(p["kod"], [])
+    for kod, k in IHP.items():
+        if kod not in befintliga:
+            plan.setdefault("processer", []).append({
+                "kod": kod, "namn": k["namn"], "beskrivning": k.get("beskrivning", ""),
+                "handlingstyper": ", ".join(k.get("exempel", [])), "hantering": k.get("hantering", "REGISTRERAS"),
+                "bevarandetid_ar": k.get("bevarandetid_ar"), "gallringsbeslut_ref": "",
+                "sekretess": SEKRETESS.get(kod, ""), "anmarkning": "", "typer": typer.get(kod, []),
+            })
+    if plan.get("processer"):
+        plan["processer"].sort(key=lambda x: str(x.get("kod") or ""))
     for k, _, text in RUTINER:
         plan.setdefault("rutiner", {}).setdefault(k, text)
     return plan

@@ -20,11 +20,15 @@ Vid varje inkommande handling via e-post, brev, skanning eller uppladdning i UI.
 - Koppla till ärende (befintligt, nytt eller samlingsärende)
 - Process: processerna finns i informationshanteringsplanen (`manual://ihp`), med en beskrivning och exempel för varje process.
   - Välj processen efter vad handlingen handlar om, inte efter vem som skickade den eller hur den kom in.
+  - Styrelse, styrdokument, delegation, kvalitetsarbete och tillsyn (Skolinspektionen m.fl.) hör till 1.1 Ledning och styrning.
+  - En begäran om allmän handling, ett överklagande och en begäran enligt GDPR hör till 1.2 Offentlighet och dataskydd. Den begärda handlingen behåller sin egen process.
+  - Lokaler, fastighet, brandskydd (SBA), IT-drift, skolskjuts och skolmåltider hör till 2.1 Lokaler och service.
+  - Disciplinära åtgärder och omhändertagande av föremål (5 kap. skollagen), klagomål mot utbildningen (4 kap. 8 §) samt tillbud och olycksfall hör till 3.2 Trygghet och elevmiljö.
   - Kränkande behandling, trakasserier och oro för en enskild elev hör alltid till 3.3 Elevhälsa, också anmälan, utredning och åtgärder.
-  - En begäran om allmän handling hör till 9.9 Övrigt. Den begärda handlingen behåller sin egen process.
   - En myndighet (socialtjänsten, polisen, Försäkringskassan) som begär uppgifter om en enskild elev: 3.3 Elevhälsa.
     Gäller det en anställd: 3.4 Personal.
   - Passar två processer: välj den med längst bevarandetid, eller den som skyddar eleven bäst.
+  - Välj en handlingstyp ur processens lista i IHP:n; för vanliga rutinhandlingar utan specialtyp, välj processens uppsamlingstyp ("Övriga löpande …") så att handlingen inte bevaras för alltid av misstag.
   - Skriv i `motivering` en mening om varför du valde processen.
 
 ## Specialfall

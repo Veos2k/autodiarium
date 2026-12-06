@@ -1,4 +1,270 @@
 {
+ "1.1": [
+  {
+   "namn": "Protokoll och beslut (styrelse, utskott, arbetsgrupper)",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": "Styrelseprotokoll och huvudmannens formella beslut bevaras för all framtid."
+  },
+  {
+   "namn": "Underlag och rapporter till styrelsen",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": "Beslutsunderlag som hör till styrelseprotokoll bevaras tillsammans med besluten."
+  },
+  {
+   "namn": "Styrdokument, policyer, reglementen och arbetsordningar",
+   "hantering": "ORDNAD",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "NEJ",
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": ""
+  },
+  {
+   "namn": "Delegationsordning och delegationsbeslut",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": "Behövs för att i efterhand kunna visa vem som hade rätt att fatta beslut."
+  },
+  {
+   "namn": "Arkivbeskrivningar, arkivförteckningar och informationshanteringsplan",
+   "hantering": "ORDNAD",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "NEJ",
+   "bevarande": "Bevaras",
+   "stod": "Arkivlagen 6 § och SKR gallringsråd",
+   "anmarkning": "Omfattar även gallringsbeslut och gallringsjournal."
+  },
+  {
+   "namn": "Systematiskt kvalitetsarbete – årsrapporter och sammanställningar",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "NEJ",
+   "bevarande": "Bevaras",
+   "stod": "4 kap. 3–6 §§ skollagen och SKR gallringsråd",
+   "anmarkning": ""
+  },
+  {
+   "namn": "Systematiskt kvalitetsarbete – löpande underlag och enkäter",
+   "hantering": "ORDNAD",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "29 kap. 16 f § skollagen och SKR gallringsråd",
+   "anmarkning": "SKR:s råd är 2–3 år efter sammanställning. Kortare än sju år kräver kommunens gallringsbeslut."
+  },
+  {
+   "namn": "Tillsynsärenden och tillsynsbeslut (Skolinspektionen m.fl.)",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": "Gäller tillsynsbeslut, förelägganden och huvudmannens yttranden. Enskilda elevuppgifter i bilagor prövas enligt 23 kap. 2 § OSL."
+  },
+  {
+   "namn": "Föredragningslistor och kallelser",
+   "hantering": "ORDNAD",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "29 kap. 16 f § skollagen och SKR gallringsråd",
+   "anmarkning": "SKR:s råd är två år. Kortare än sju år kräver kommunens gallringsbeslut."
+  },
+  {
+   "namn": "Interna mötesanteckningar och verksamhetsplanering",
+   "hantering": "ORDNAD",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "29 kap. 16 f § skollagen och SKR gallringsråd",
+   "anmarkning": "SKR:s råd är vid inaktualitet eller två år. Kortare än sju år kräver kommunens gallringsbeslut."
+  },
+  {
+   "namn": "Övriga löpande ledningshandlingar",
+   "hantering": "ORDNAD",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "29 kap. 16 f § skollagen",
+   "anmarkning": "Löpande styrnings- och kanslihandlingar utan varaktigt arkivvärde. Kan gallras tidigare med kommunens gallringsbeslut."
+  }
+ ],
+ "1.2": [
+  {
+   "namn": "Begäran om allmän handling – bifall och rutinutlämnande",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "29 kap. 16 f § skollagen och SKR gallringsråd",
+   "anmarkning": "SKR:s råd är vid inaktualitet eller 1–2 år. Kortare än sju år kräver kommunens gallringsbeslut."
+  },
+  {
+   "namn": "Avslag, maskningsbeslut och överklaganden (begäran om allmän handling)",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": "Formella avslags- och förbehållsbeslut, överklaganden, yttranden och kammarrättsdomar bevaras av rättssäkerhetsskäl."
+  },
+  {
+   "namn": "Registerutdrag och begäranden enligt GDPR",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "21 kap. 7 § OSL",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "29 kap. 16 f § skollagen och SKR gallringsråd",
+   "anmarkning": "SKR:s råd är 2–3 år. Kortare än sju år kräver kommunens gallringsbeslut."
+  },
+  {
+   "namn": "Personuppgiftsincidenter – allvarliga (anmälan till IMY)",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": "Bevaras",
+   "stod": "GDPR art. 33 och SKR gallringsråd",
+   "anmarkning": "Allvarliga incidenter som anmäls till Integritetsskyddsmyndigheten (IMY) bevaras."
+  },
+  {
+   "namn": "Personuppgiftsincidenter – mindre och interna loggar",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "GDPR art. 33.5 och 29 kap. 16 f § skollagen",
+   "anmarkning": "Intern dokumentation av mindre incidenter som inte anmälts till IMY."
+  },
+  {
+   "namn": "Registerförteckning över personuppgiftsbehandling (art. 30 GDPR)",
+   "hantering": "ORDNAD",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "NEJ",
+   "bevarande": "Bevaras",
+   "stod": "GDPR art. 30 och SKR gallringsråd",
+   "anmarkning": ""
+  },
+  {
+   "namn": "Personuppgiftsbiträdesavtal (PUB) och dataskyddsavtal",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "NEJ",
+   "bevarande": 10,
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": "Gallras tio år efter att avtalet upphört."
+  },
+  {
+   "namn": "Övriga löpande offentlighets-, arkiv- och dataskyddshandlingar",
+   "hantering": "ORDNAD",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "29 kap. 16 f § skollagen",
+   "anmarkning": "Löpande frågor och korrespondens om offentlighet, arkiv eller GDPR utan varaktigt värde."
+  }
+ ],
+ "2.1": [
+  {
+   "namn": "Ritningar och ombyggnadsunderlag av bestående värde",
+   "hantering": "ORDNAD",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "NEJ",
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": ""
+  },
+  {
+   "namn": "Hyres-, fastighets- och lokalavtal",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "NEJ",
+   "bevarande": 10,
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": "Gallras tio år efter att avtalet upphört."
+  },
+  {
+   "namn": "Systematiskt brandskyddsarbete (SBA) och skyddsronder lokaler",
+   "hantering": "ORDNAD",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "NEJ",
+   "bevarande": 7,
+   "stod": "LSO och 29 kap. 16 f § skollagen",
+   "anmarkning": "SKR:s råd är 2–5 år. Kortare än sju år kräver kommunens gallringsbeslut."
+  },
+  {
+   "namn": "Felanmälningar, drift och löpande lokalunderhåll",
+   "hantering": "ORDNAD",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "NEJ",
+   "bevarande": 7,
+   "stod": "29 kap. 16 f § skollagen och SKR gallringsråd",
+   "anmarkning": "SKR:s råd är vid inaktualitet eller två år. Kortare än sju år kräver kommunens gallringsbeslut."
+  },
+  {
+   "namn": "IT-system, behörigheter, drift och säkerhetsloggar",
+   "hantering": "ORDNAD",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "29 kap. 16 f § skollagen och SKR gallringsråd",
+   "anmarkning": "Säkerhetskritiska driftuppgifter kan omfattas av 18 kap. 8 § OSL. Kortare tid kräver kommunens gallringsbeslut."
+  },
+  {
+   "namn": "Skolskjuts och skolmåltider (ansökningar, specialkost och drift)",
+   "hantering": "ORDNAD",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "29 kap. 16 f § skollagen och SKR gallringsråd",
+   "anmarkning": "Specialkostintyg om en enskild elev kan omfattas av 23 kap. 2 § OSL. SKR:s råd är 1–2 år; kortare än sju år kräver kommunens gallringsbeslut."
+  },
+  {
+   "namn": "Övriga löpande lokal-, IT- och servicehandlingar",
+   "hantering": "ORDNAD",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "NEJ",
+   "bevarande": 7,
+   "stod": "29 kap. 16 f § skollagen",
+   "anmarkning": "Löpande drift- och servicehandlingar utan varaktigt värde. Kan gallras tidigare med kommunens gallringsbeslut."
+  }
+ ],
  "3.1": [
   {
    "namn": "Betyg och betygskataloger",
@@ -51,6 +317,26 @@
    "anmarkning": "Kortare tid kräver kommunens gallringsbeslut."
   },
   {
+   "namn": "Ledighetsansökningar och ledighetsbeslut (elev)",
+   "hantering": "ORDNAD",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "7 kap. 18 § och 29 kap. 16 f § skollagen",
+   "anmarkning": "SKR:s råd är två år. Kortare än sju år kräver kommunens gallringsbeslut."
+  },
+  {
+   "namn": "Modersmål, studiehandledning och prao",
+   "hantering": "ORDNAD",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "29 kap. 16 f § skollagen och SKR gallringsråd",
+   "anmarkning": "SKR:s råd är två år efter avslutad insats. Kortare än sju år kräver kommunens gallringsbeslut."
+  },
+  {
    "namn": "Lektionsplanering och undervisningsplanering",
    "hantering": "ORDNAD",
    "forvaring": "Lärplattformen",
@@ -79,9 +365,89 @@
    "bevarande": 7,
    "stod": "SKR gallringsråd (praxis)",
    "anmarkning": "Kortare tid kräver kommunens gallringsbeslut."
+  },
+  {
+   "namn": "Övriga löpande undervisningshandlingar",
+   "hantering": "ORDNAD",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "29 kap. 16 f § skollagen",
+   "anmarkning": "Löpande korrespondens och undervisningshandlingar utan varaktigt arkivvärde. Kan gallras tidigare med kommunens gallringsbeslut."
   }
  ],
  "3.2": [
+  {
+   "namn": "Omhändertagande av föremål och enklare ordningsåtgärder (5 kap. skollagen)",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "23 kap. 2 § OSL",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "5 kap. 22–24 §§ och 29 kap. 16 f § skollagen",
+   "anmarkning": "Enklare ordningsåtgärder utan fortsatt allvarlig disciplinåtgärd. Många kommuner gallrar efter 1–3 år; kortare än sju år kräver kommunens gallringsbeslut."
+  },
+  {
+   "namn": "Grövre disciplinära åtgärder (skriftlig varning, omplacering, avstängning, 5 kap. skollagen)",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "23 kap. 2 § OSL",
+   "personuppgifter": "KANSLIGA",
+   "bevarande": "Bevaras",
+   "stod": "5 kap. 9–21 §§ skollagen och SKR gallringsråd",
+   "anmarkning": "Utredningar och beslut om skriftlig varning, tillfällig omplacering, avstängning eller kvarsittning med beslut."
+  },
+  {
+   "namn": "Klagomål mot utbildningen – allvarliga eller principiella (4 kap. 8 §)",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "23 kap. 2 § OSL",
+   "personuppgifter": "JA",
+   "bevarande": "Bevaras",
+   "stod": "4 kap. 8 § skollagen och SKR gallringsråd",
+   "anmarkning": "Klagomål som leder till utredning, styrelsebeslut eller åtgärder av principiell betydelse."
+  },
+  {
+   "namn": "Klagomål och synpunkter – rutinmässiga (4 kap. 8 §)",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "4 kap. 8 § och 29 kap. 16 f § skollagen",
+   "anmarkning": "Enklare vardagsklagomål och synpunkter utan principiell betydelse. SKR:s råd är 2–3 år; kortare än sju år kräver kommunens gallringsbeslut."
+  },
+  {
+   "namn": "Tillbuds- och olycksfallsrapporter i skola och fritidshem – enklare",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "23 kap. 2 § OSL",
+   "personuppgifter": "KANSLIGA",
+   "bevarande": 7,
+   "stod": "29 kap. 16 f § skollagen och SKR gallringsråd",
+   "anmarkning": "Mindre tillbud och olyckor utan allvarlig personskada eller anmälan till Arbetsmiljöverket."
+  },
+  {
+   "namn": "Allvarliga olycksfall och tillbud (anmälan till Arbetsmiljöverket)",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "23 kap. 2 § OSL",
+   "personuppgifter": "KANSLIGA",
+   "bevarande": "Bevaras",
+   "stod": "Arbetsmiljölagen och SKR gallringsråd",
+   "anmarkning": "Allvarliga olycksfall och tillbud som anmäls till Arbetsmiljöverket eller försäkringsbolag."
+  },
+  {
+   "namn": "Tillbudsrapport i förskola",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "23 kap. 1 § OSL",
+   "personuppgifter": "KANSLIGA",
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": "Används särskilt för allvarligare tillbud i förskolan."
+  },
   {
    "namn": "Pedagogisk dokumentation (kontinuerlig)",
    "hantering": "ORDNAD",
@@ -153,6 +519,16 @@
    "anmarkning": ""
   },
   {
+   "namn": "Beslut om plats i fritidshem",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Elevregistret",
+   "sekretess": "23 kap. 3 § OSL",
+   "personuppgifter": "JA",
+   "bevarande": 10,
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": ""
+  },
+  {
    "namn": "Avgift / maxtaxa i förskola",
    "hantering": "ORDNAD",
    "forvaring": "Ekonomisystemet",
@@ -163,17 +539,27 @@
    "anmarkning": ""
   },
   {
-   "namn": "Tillbudsrapport i förskola",
-   "hantering": "REGISTRERAS",
+   "namn": "Övriga löpande verksamhetshandlingar",
+   "hantering": "ORDNAD",
    "forvaring": "Diariet",
-   "sekretess": "23 kap. 1 § OSL",
-   "personuppgifter": "KANSLIGA",
-   "bevarande": "Bevaras",
-   "stod": "SKR gallringsråd (praxis)",
-   "anmarkning": ""
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "29 kap. 16 f § skollagen",
+   "anmarkning": "Löpande korrespondens om raster, utflykter, elevråd, förskola eller fritidshem utan varaktigt värde. Kan gallras tidigare med kommunens gallringsbeslut."
   }
  ],
  "3.3": [
+  {
+   "namn": "Kränkande behandling och trakasserier – anmälan, utredning och åtgärder (6 kap. skollagen)",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "23 kap. 2 § OSL",
+   "personuppgifter": "KANSLIGA",
+   "bevarande": "Bevaras",
+   "stod": "6 kap. 10 § skollagen och SKR gallringsråd",
+   "anmarkning": "Bevaras för rättssäkerhet och huvudmannens bevisbörda vid skadeståndsanspråk eller BEO-granskning."
+  },
   {
    "namn": "Patientjournaler (medicinsk elevhälsa)",
    "hantering": "REGISTRERAS",
@@ -215,16 +601,6 @@
    "anmarkning": ""
   },
   {
-   "namn": "Olycksfalls- och incidentrapporter",
-   "hantering": "REGISTRERAS",
-   "forvaring": "Diariet",
-   "sekretess": "21 kap. 1 § OSL",
-   "personuppgifter": "KANSLIGA",
-   "bevarande": "Bevaras",
-   "stod": "SKR gallringsråd (praxis)",
-   "anmarkning": ""
-  },
-  {
    "namn": "Skolpsykolog- och kuratorjournaler samt utredningar",
    "hantering": "REGISTRERAS",
    "forvaring": "Elevhälsans journalsystem",
@@ -235,17 +611,47 @@
    "anmarkning": ""
   },
   {
-   "namn": "Övrig elevhälsa",
+   "namn": "Övriga löpande elevhälsohandlingar utan journalvärde",
    "hantering": "REGISTRERAS",
    "forvaring": "Diariet",
    "sekretess": "23 kap. 2 § OSL",
    "personuppgifter": "JA",
-   "bevarande": "Bevaras",
-   "stod": "SKR gallringsråd (praxis)",
-   "anmarkning": ""
+   "bevarande": 10,
+   "stod": "29 kap. 16 f § skollagen och SKR gallringsråd",
+   "anmarkning": "Löpande administrativ korrespondens och kallelser inom elevhälsan som inte är journal, åtgärdsprogram, orosanmälan eller kränkningsutredning."
   }
  ],
  "3.4": [
+  {
+   "namn": "Anställningsavtal",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Personalakten",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": "Behövs för pension och intyg. Som regel offentligt (skyddade personuppgifter kan dock omfattas av 21 kap. 3 § eller 39 kap. 3 § OSL)."
+  },
+  {
+   "namn": "MBL-protokoll och kollektivavtal",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": ""
+  },
+  {
+   "namn": "Arbetsskador och allvarliga tillbud för personal (Arbetsmiljöverket)",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "39 kap. 2 § OSL",
+   "personuppgifter": "KANSLIGA",
+   "bevarande": "Bevaras",
+   "stod": "Arbetsmiljölagen och SKR gallringsråd",
+   "anmarkning": ""
+  },
   {
    "namn": "Personalakter",
    "hantering": "REGISTRERAS",
@@ -257,14 +663,14 @@
    "anmarkning": "39 kap. 2 § OSL gäller uppgifter om den anställdas hälsa och personliga förhållanden (t.ex. rehabilitering). Anställningsbeslut och tjänstgöringsuppgifter är som regel offentliga."
   },
   {
-   "namn": "Anställningsavtal",
-   "hantering": "REGISTRERAS",
-   "forvaring": "Personalakten",
+   "namn": "Rekrytering och ansökningar",
+   "hantering": "ORDNAD",
+   "forvaring": "Diariet",
    "sekretess": "",
    "personuppgifter": "JA",
-   "bevarande": "Bevaras",
-   "stod": "SKR gallringsråd (praxis)",
-   "anmarkning": "Behövs för pension och intyg. Som regel offentligt (skyddade personuppgifter kan dock omfattas av 21 kap. 3 § eller 39 kap. 3 § OSL)."
+   "bevarande": 7,
+   "stod": "29 kap. 16 f § skollagen och SKR gallringsråd",
+   "anmarkning": "SKR:s råd är två år efter att tjänsten tillsatts (diskrimineringslagen). Kortare än sju år kräver kommunens gallringsbeslut."
   },
   {
    "namn": "Löneuppgifter",
@@ -315,26 +721,36 @@
    "bevarande": 7,
    "stod": "SKR gallringsråd (praxis)",
    "anmarkning": "Själva utdraget lämnas tillbaka. Spara bara att det har visats (som regel en offentlig uppgift)."
+  },
+  {
+   "namn": "APT, samverkan och löpande arbetsmiljöarbete",
+   "hantering": "ORDNAD",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "29 kap. 16 f § skollagen och SKR gallringsråd",
+   "anmarkning": "SKR:s råd är 2–5 år. Kortare än sju år kräver kommunens gallringsbeslut."
+  },
+  {
+   "namn": "Övriga löpande personalhandlingar",
+   "hantering": "ORDNAD",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "29 kap. 16 f § skollagen",
+   "anmarkning": "Löpande HR- och personalfrågor utan varaktigt värde. Kan gallras tidigare med kommunens gallringsbeslut."
   }
  ],
  "3.5": [
   {
-   "namn": "Räkenskapshandlingar (bokföring)",
-   "hantering": "ORDNAD",
-   "forvaring": "Ekonomisystemet",
+   "namn": "Budget, bokslut och årsredovisning",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
    "sekretess": "",
-   "personuppgifter": "JA",
-   "bevarande": 7,
-   "stod": "Bokföringslagen 7 kap. 2 §",
-   "anmarkning": ""
-  },
-  {
-   "namn": "Underlag för bidrag från kommunen (skolpeng)",
-   "hantering": "ORDNAD",
-   "forvaring": "Ekonomisystemet",
-   "sekretess": "",
-   "personuppgifter": "JA",
-   "bevarande": 10,
+   "personuppgifter": "NEJ",
+   "bevarande": "Bevaras",
    "stod": "SKR gallringsråd (praxis)",
    "anmarkning": ""
   },
@@ -359,6 +775,36 @@
    "anmarkning": ""
   },
   {
+   "namn": "Upphandling, anbud och leverantörsavtal",
+   "hantering": "REGISTRERAS",
+   "forvaring": "Diariet",
+   "sekretess": "19 kap. 1 § OSL",
+   "personuppgifter": "JA",
+   "bevarande": 10,
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": "Gallras tio år efter avtalsslut (ej antagna anbud kan gallras tidigare med kommunens gallringsbeslut)."
+  },
+  {
+   "namn": "Underlag för bidrag från kommunen (skolpeng)",
+   "hantering": "ORDNAD",
+   "forvaring": "Ekonomisystemet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 10,
+   "stod": "SKR gallringsråd (praxis)",
+   "anmarkning": ""
+  },
+  {
+   "namn": "Räkenskapshandlingar (bokföring)",
+   "hantering": "ORDNAD",
+   "forvaring": "Ekonomisystemet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "Bokföringslagen 7 kap. 2 §",
+   "anmarkning": ""
+  },
+  {
    "namn": "Löpande statsbidragsansökningar och rekvisitioner",
    "hantering": "ORDNAD",
    "forvaring": "Ekonomisystemet",
@@ -377,68 +823,38 @@
    "bevarande": 7,
    "stod": "Bokföringslagen 7 kap. 2 §",
    "anmarkning": ""
+  },
+  {
+   "namn": "Övriga löpande ekonomihandlingar",
+   "hantering": "ORDNAD",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "29 kap. 16 f § skollagen",
+   "anmarkning": "Löpande ekonomi-, offert- och beställningshandlingar utan varaktigt arkivvärde."
   }
  ],
  "9.9": [
   {
-   "namn": "Protokoll (styrelse, utskott, arbetsgrupper)",
+   "namn": "Avtal och överenskommelser (övriga)",
    "hantering": "REGISTRERAS",
    "forvaring": "Diariet",
    "sekretess": "",
    "personuppgifter": "JA",
    "bevarande": "Bevaras",
    "stod": "SKR gallringsråd (praxis)",
-   "anmarkning": ""
+   "anmarkning": "Övergripande samverkansavtal som inte hör till lokaler (2.1), dataskydd (1.2) eller inköp (3.5)."
   },
   {
-   "namn": "Styrdokument, policyer, reglementen och arbetsordningar",
+   "namn": "Korrespondens av varaktig betydelse",
    "hantering": "ORDNAD",
-   "forvaring": "Diariet",
-   "sekretess": "",
-   "personuppgifter": "NEJ",
-   "bevarande": "Bevaras",
-   "stod": "SKR gallringsråd (praxis)",
-   "anmarkning": ""
-  },
-  {
-   "namn": "Avtal och överenskommelser",
-   "hantering": "REGISTRERAS",
    "forvaring": "Diariet",
    "sekretess": "",
    "personuppgifter": "JA",
    "bevarande": "Bevaras",
    "stod": "SKR gallringsråd (praxis)",
    "anmarkning": ""
-  },
-  {
-   "namn": "Arkivbeskrivningar, arkivförteckningar och informationshanteringsplan",
-   "hantering": "ORDNAD",
-   "forvaring": "Diariet",
-   "sekretess": "",
-   "personuppgifter": "NEJ",
-   "bevarande": "Bevaras",
-   "stod": "SKR gallringsråd (praxis)",
-   "anmarkning": ""
-  },
-  {
-   "namn": "Föredragningslistor och kallelser",
-   "hantering": "ORDNAD",
-   "forvaring": "Diariet",
-   "sekretess": "",
-   "personuppgifter": "JA",
-   "bevarande": 7,
-   "stod": "SKR gallringsråd (praxis)",
-   "anmarkning": "SKR:s råd är två år. Kortare än sju år kräver kommunens gallringsbeslut."
-  },
-  {
-   "namn": "Korrespondens av tillfällig betydelse",
-   "hantering": "RINGA",
-   "forvaring": "Diariet",
-   "sekretess": "",
-   "personuppgifter": "JA",
-   "bevarande": 7,
-   "stod": "29 kap. 16 e–16 f §§ skollagen",
-   "anmarkning": "Behöver inte hållas ordnad. Kan gallras tidigare om kommunens gallringsbeslut tillåter det."
   },
   {
    "namn": "Fotografier, film och ljud av betydelse",
@@ -451,6 +867,16 @@
    "anmarkning": ""
   },
   {
+   "namn": "Korrespondens av tillfällig betydelse",
+   "hantering": "RINGA",
+   "forvaring": "Diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "29 kap. 16 e–16 f §§ skollagen",
+   "anmarkning": "Behöver inte hållas ordnad. Kan gallras tidigare om kommunens gallringsbeslut tillåter det."
+  },
+  {
    "namn": "Handlingar av ringa betydelse",
    "hantering": "RINGA",
    "forvaring": "Diariet",
@@ -461,14 +887,14 @@
    "anmarkning": "Till exempel reklam och kallelser till interna möten. Kan gallras tidigare om kommunens gallringsbeslut tillåter det."
   },
   {
-   "namn": "Korrespondens av varaktig betydelse",
+   "namn": "Övriga löpande handlingar som inte passar annan process",
    "hantering": "ORDNAD",
    "forvaring": "Diariet",
    "sekretess": "",
    "personuppgifter": "JA",
-   "bevarande": "Bevaras",
-   "stod": "SKR gallringsråd (praxis)",
-   "anmarkning": ""
+   "bevarande": 7,
+   "stod": "29 kap. 16 f § skollagen",
+   "anmarkning": "Uppsamling för övriga rutinhandlingar utan varaktigt värde. Kan gallras tidigare med kommunens gallringsbeslut."
   }
  ]
 }

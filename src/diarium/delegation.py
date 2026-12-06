@@ -15,8 +15,9 @@ from datetime import date, datetime
 from .db import logg
 from .service import stockholm_now, berakna_bevaras_till, fts_uppdatera, pdf_fran_markdown
 
-# Typen i informationshanteringsplanen: styrdokument bevaras för alltid.
-STYRTYP = "Styrdokument, policyer, reglementen och arbetsordningar"
+# Process och typ i informationshanteringsplanen: delegationsbeslut bevaras för alltid (K2, 2026-12-06).
+DELEGATION_PROC = "1.1"
+STYRTYP = "Delegationsordning och delegationsbeslut"
 
 ROLLER_MED_BESLUTSRATT = ("SYSADMIN", "ADMIN", "BESLUTSFATTARE")
 ROLLNAMN = {"SYSADMIN": "systemadmin", "ADMIN": "registrator", "BESLUTSFATTARE": "beslutsfattare"}
@@ -251,9 +252,10 @@ def _ta_emot(conn, store, d, data, filnamn, mime, user, bekraftar, beskrivning, 
     hid = ingest(conn, store, data, filnamn or standardnamn, mime, aktor=aktor)
     with conn:
         conn.execute("""UPDATE handling SET riktning = 'UPPRATTAD', allman_status = 'ALLMAN', kanal = 'EGEN',
-            inkom_at = NULL, upprattad_at = ?, avsandare = 'Styrelsen', beskrivning = ?, process_kod = '9.9',
+            inkom_at = NULL, upprattad_at = ?, avsandare = 'Styrelsen', beskrivning = ?, process_kod = ?,
             handlingstyp = ?, bevaras_till = ?, granskad_av = ?, granskad_at = ? WHERE id = ?""",
-            (nu.isoformat(), beskrivning, STYRTYP, berakna_bevaras_till(conn, "9.9", nu.isoformat(), STYRTYP),
+            (nu.isoformat(), beskrivning, DELEGATION_PROC, STYRTYP,
+             berakna_bevaras_till(conn, DELEGATION_PROC, nu.isoformat(), STYRTYP),
              user["namn"], nu.isoformat(), hid))
         fts_uppdatera(conn, hid, beskrivning)
     return hid, nu

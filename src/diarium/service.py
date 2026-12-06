@@ -4709,14 +4709,23 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
 
     # Skapa handling för beslutsdokumentet. Ärver sekretess från begärans källhandling om den
     # skyddar sökandens identitet eller begärans innehåll (så att beslutet inte röjer namn i /sok eller diarieutdrag).
+    # Process 1.2 + handlingstyp efter utfall (K2, beslut av användaren 2026-12-06): bifall/GDPR 7 år, avslag/maskning Bevaras.
     kalla_lagrum, kalla_falt = begaran_kalla_sekretess(conn, beg["kalla_handling_id"], fallback_lagrum=lagrum)
+    beslut_proc = "1.2"
+    if gdpr:
+        beslut_ihp_typ = "Registerutdrag och begäranden enligt GDPR"
+    elif typ in ("DELVIS_AVSLAG", "AVSLAG", "FORBEHALL"):
+        beslut_ihp_typ = "Avslag, maskningsbeslut och överklaganden (begäran om allmän handling)"
+    else:
+        beslut_ihp_typ = "Begäran om allmän handling – bifall och rutinutlämnande"
+    beslut_bevaras = berakna_bevaras_till(conn, beslut_proc, now.isoformat(), beslut_ihp_typ)
     conn.execute("""
         INSERT INTO handling (riktning, allman_status, upprattad_at, beskrivning,
-            arende_id, process_kod, bevaras_till, avsandare, sekretess_lagrum, sekretess_falt,
+            arende_id, process_kod, handlingstyp, bevaras_till, avsandare, sekretess_lagrum, sekretess_falt,
             granskad_av, granskad_at)
-        VALUES ('UPPRATTAD', 'ALLMAN', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    """, (now.isoformat(), beslut_rubrik, beg["arende_id"], "9.9",
-          plus_ar(now, 7).strftime("%Y-%m-%d"),
+        VALUES ('UPPRATTAD', 'ALLMAN', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (now.isoformat(), beslut_rubrik, beg["arende_id"], beslut_proc, beslut_ihp_typ,
+          beslut_bevaras,
           # Skolan skrev beslutet själv, och beslutsfattaren har granskat det: det ska inte vänta i Att granska.
           # granskad_av är namnet, inte numret (X21, 2026-11-13; db.py rättar gamla rader).
           f"{huvudman_namn or 'Skolan'} ({user['namn']})", kalla_lagrum, kalla_falt,

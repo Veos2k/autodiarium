@@ -106,8 +106,11 @@ def fyll(katalog):
         antal += 1
         hids.append(hid)
     # Typer av handlingar på några av demons handlingar: de styr bevarandetiden.
-    for proc, typ, ord_ in (("3.5", "Leverantörsfakturor och kvitton", "%faktura%"),
-                            ("3.3", "Övrig elevhälsa", "%kränk%"), ("3.1", "Närvaro- och frånvarouppgifter", "%rånvaro%")):
+    for proc, typ, ord_ in (
+        ("3.5", "Leverantörsfakturor och kvitton", "%faktura%"),
+        ("3.3", "Kränkande behandling och trakasserier – anmälan, utredning och åtgärder (6 kap. skollagen)", "%kränk%"),
+        ("3.1", "Närvaro- och frånvarouppgifter", "%rånvaro%"),
+    ):
         for r in conn.execute("SELECT id, COALESCE(inkom_at, upprattad_at) AS d FROM handling WHERE process_kod = ? "
                               "AND lower(beskrivning) LIKE ? AND handlingstyp IS NULL", (proc, ord_)).fetchall():
             conn.execute("UPDATE handling SET handlingstyp = ?, bevaras_till = ? WHERE id = ?",

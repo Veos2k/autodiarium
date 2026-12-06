@@ -347,17 +347,19 @@ def registrera(conn, store, sid, data, filnamn, mime, user, bekraftar, fardigt=F
     nu = _nu()
     beskr = f"{NAMN[nyckel]} – fastställd {nu.date().isoformat()}"
     hid = ingest(conn, store, data, filnamn or f"{nyckel}.pdf", mime, aktor=("ANVANDARE", str(user["id"])))
-    # Typen i planen: styrdokument, planen och arkivhandlingarna bevaras för alltid.
-    typ = ("Arkivbeskrivningar, arkivförteckningar och informationshanteringsplan"
-           if nyckel in ("ihp", "arkivbeskrivning", "arkivforteckning") else
-           "Avtal och överenskommelser" if nyckel == "personuppgiftsbitradesavtal" else
-           "Styrdokument, policyer, reglementen och arbetsordningar")
+    # Process och typ i planen (K2, 2026-12-06): styrdokument och arkiv i 1.1 (Bevaras), PUB-avtal i 1.2 (10 år).
+    if nyckel in ("ihp", "arkivbeskrivning", "arkivforteckning"):
+        proc, typ = "1.1", "Arkivbeskrivningar, arkivförteckningar och informationshanteringsplan"
+    elif nyckel == "personuppgiftsbitradesavtal":
+        proc, typ = "1.2", "Personuppgiftsbiträdesavtal (PUB) och dataskyddsavtal"
+    else:
+        proc, typ = "1.1", "Styrdokument, policyer, reglementen och arbetsordningar"
     tidigare = gallande(conn, nyckel)
     with conn:
         conn.execute("""UPDATE handling SET riktning = 'UPPRATTAD', allman_status = 'ALLMAN', kanal = 'EGEN',
-            inkom_at = NULL, upprattad_at = ?, avsandare = 'Styrelsen', beskrivning = ?, process_kod = '9.9',
+            inkom_at = NULL, upprattad_at = ?, avsandare = 'Styrelsen', beskrivning = ?, process_kod = ?,
             handlingstyp = ?, bevaras_till = ?, granskad_av = ?, granskad_at = ? WHERE id = ?""",
-            (nu.isoformat(), beskr, typ, berakna_bevaras_till(conn, "9.9", nu.isoformat(), typ), user["namn"], nu.isoformat(), hid))
+            (nu.isoformat(), beskr, proc, typ, berakna_bevaras_till(conn, proc, nu.isoformat(), typ), user["namn"], nu.isoformat(), hid))
         fts_uppdatera(conn, hid, beskr)
         if tidigare:
             conn.execute("UPDATE styrdokument SET status = 'ERSATT' WHERE id = ?", (tidigare["id"],))

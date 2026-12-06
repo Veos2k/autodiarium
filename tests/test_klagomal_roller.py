@@ -311,8 +311,11 @@ def test_underlaget_lovar_inte_mer_an_det_haller(env):
     md = underlag_markdown(c, aid)
     assert "inga namn" not in md and "Kontrollera" in md
     h = c.execute("SELECT * FROM handling WHERE id = ?", (hid,)).fetchone()
-    assert h["riktning"] == "UPPRATTAD" and h["process_kod"] == "9.9" and h["upprattad_at"] and h["arende_id"] == aid
-    assert h["bevaras_till"] == berakna_bevaras_till(c, "9.9", h["upprattad_at"])
+    # Ändrat medvetet (K2, beslut av användaren 2026-12-06, docs/plan/2026-12-06_komplett_ihp_klassa.md):
+    # Underlag till styrelsen hör nu till KlaSSa-process 1.1 Ledning och styrning i stället för 9.9 Övrigt.
+    assert h["riktning"] == "UPPRATTAD" and h["process_kod"] == "1.1" and h["upprattad_at"] and h["arende_id"] == aid
+    assert h["handlingstyp"] == "Underlag och rapporter till styrelsen"
+    assert h["bevaras_till"] == berakna_bevaras_till(c, "1.1", h["upprattad_at"], h["handlingstyp"])
     assert c.execute("SELECT COUNT(*) FROM audit_logg WHERE tabell = 'handling' AND rad_id = ? AND aktor_typ = 'ANVANDARE'",
                      (str(hid),)).fetchone()[0] >= 2, "registreringen och uppgifterna ska stå i loggen"
     c.close()

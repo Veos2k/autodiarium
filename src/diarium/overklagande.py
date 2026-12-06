@@ -224,7 +224,12 @@ def _kontrollera_fil(data, filnamn, mime):
     return ext
 
 
-def _upprattad(conn, store, user, arende_id, pdf, filnamn, beskrivning, mottagare=None, mime="application/pdf"):
+OVERKLAGANDE_PROC = "1.2"
+OVERKLAGANDE_TYP = "Avslag, maskningsbeslut och överklaganden (begäran om allmän handling)"
+
+
+def _upprattad(conn, store, user, arende_id, pdf, filnamn, beskrivning, mottagare=None, mime="application/pdf",
+               process_kod=OVERKLAGANDE_PROC, handlingstyp=OVERKLAGANDE_TYP):
     """Spara en fil (oftast PDF) som skolan har skrivit som en upprättad handling i ärendet. Returnerar handlingens id."""
     from .intake import ingest
     nu = stockholm_now()
@@ -233,11 +238,12 @@ def _upprattad(conn, store, user, arende_id, pdf, filnamn, beskrivning, mottagar
     handling_koppla(conn, hid, arende_id, aktor=aktor)
     with conn:
         conn.execute("""UPDATE handling SET riktning = 'UPPRATTAD', allman_status = 'ALLMAN', kanal = 'EGEN', inkom_at = NULL,
-            upprattad_at = ?, avsandare = ?, mottagare = ?, beskrivning = ?, process_kod = '9.9', bevaras_till = ?,
-            granskad_av = ?, granskad_at = ?, datum_osaker = 0 WHERE id = ?""",
+            upprattad_at = ?, avsandare = ?, mottagare = ?, beskrivning = ?, process_kod = ?, handlingstyp = ?,
+            bevaras_till = ?, granskad_av = ?, granskad_at = ?, datum_osaker = 0 WHERE id = ?""",
                      # Avsändaren är huvudmannen. Den som skrev handlingen står i Granskad av och i loggen (T21).
-                     (nu.isoformat(), _inst(conn, 'huvudman_namn', 'Skolan'), mottagare, beskrivning,
-                      berakna_bevaras_till(conn, "9.9", nu.isoformat()), user["namn"], nu.isoformat(), hid))
+                     (nu.isoformat(), _inst(conn, 'huvudman_namn', 'Skolan'), mottagare, beskrivning, process_kod,
+                      handlingstyp, berakna_bevaras_till(conn, process_kod, nu.isoformat(), handlingstyp),
+                      user["namn"], nu.isoformat(), hid))
         fts_uppdatera(conn, hid, beskrivning)
     return hid
 
@@ -346,12 +352,13 @@ def registrera(conn, store, begaran_id, user, data, filnamn, mime, kom_in, fick_
                  kanal=None if ext == ".eml" else kanal, inkom=inkom.isoformat() + "T12:00:00")
     if hid <= fore:
         raise ValueError(f"Det här e-postmeddelandet finns redan i diariet (handling {hid}).")
-    aid = arende_skapa(conn, rubrik, process_kod="9.9", aktor=aktor)
+    aid = arende_skapa(conn, rubrik, process_kod=OVERKLAGANDE_PROC, aktor=aktor)
     handling_koppla(conn, hid, aid, aktor=aktor)
     with conn:
-        conn.execute("""UPDATE handling SET beskrivning = ?, process_kod = '9.9', allman_status = 'ALLMAN',
+        conn.execute("""UPDATE handling SET beskrivning = ?, process_kod = ?, handlingstyp = ?, allman_status = 'ALLMAN',
             avsandare = COALESCE(avsandare, ?), bevaras_till = ?, granskad_av = ?, granskad_at = ? WHERE id = ?""",
-                     (rubrik, beg["sokande"] or "Sökanden", berakna_bevaras_till(conn, "9.9", nu.isoformat()), user["namn"],
+                     (rubrik, OVERKLAGANDE_PROC, OVERKLAGANDE_TYP, beg["sokande"] or "Sökanden",
+                      berakna_bevaras_till(conn, OVERKLAGANDE_PROC, nu.isoformat(), OVERKLAGANDE_TYP), user["namn"],
                       nu.isoformat(), hid))
         fts_uppdatera(conn, hid, rubrik)
         lid = conn.execute("INSERT INTO arende_lank (from_id, till_id, typ, skapad_at, skapad_av) "
@@ -1067,9 +1074,10 @@ def registrera_dom(conn, store, ov_id, user, data, filnamn, mime, utfall, datum,
     handling_koppla(conn, hid, ov["arende_id"], aktor=aktor)
     beskrivning = f"Dom från kammarrätten – överklagande, ärende {nr_beslut}"
     with conn:
-        conn.execute("""UPDATE handling SET beskrivning = ?, process_kod = '9.9', allman_status = 'ALLMAN',
+        conn.execute("""UPDATE handling SET beskrivning = ?, process_kod = ?, handlingstyp = ?, allman_status = 'ALLMAN',
             avsandare = ?, bevaras_till = ?, granskad_av = ?, granskad_at = ? WHERE id = ?""",
-                     (beskrivning, ov["kammarratt"] or "Kammarrätten", berakna_bevaras_till(conn, "9.9", nu.isoformat()), user["namn"],
+                     (beskrivning, OVERKLAGANDE_PROC, OVERKLAGANDE_TYP, ov["kammarratt"] or "Kammarrätten",
+                      berakna_bevaras_till(conn, OVERKLAGANDE_PROC, nu.isoformat(), OVERKLAGANDE_TYP), user["namn"],
                       nu.isoformat(), hid))
         fts_uppdatera(conn, hid, beskrivning)
         conn.execute("UPDATE overklagande SET status = 'AVGJORD', dom_handling_id = ?, dom_utfall = ?, dom_at = ?, "
