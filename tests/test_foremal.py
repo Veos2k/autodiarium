@@ -374,3 +374,25 @@ def test_of7_personalingang_chatt_ar_diariets_chatt(env, mejl):
     assert "const STEG_URL = chattEl.dataset.steg || '/api/chat/steg';" in js
 
 
+def test_of8_foremal_och_anmal_ai_knappar_anmaler_status_till_chatten():
+    """OF8 (buggrapport 2026-12-06): När man klickar AI-knappen på Omhändertaget föremål (#btn-foremal-ai)
+    eller Kränkning/Oro/Olycksfall (#btn-anmal-granska) ska window.diariumAiChatt.starta/klar/fel anropas så att
+    Fråga AI öppnas (G51) och visar att AI:n arbetar med texten."""
+    js = open(os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "static", "app.js"), encoding="utf-8").read()
+
+    # 1. Omhändertaget föremål (#btn-foremal-ai)
+    f_start = js.index("const form = document.getElementById('foremal-form');")
+    f_slut = js.index("// Bekräftelseruta", f_start)
+    f_block = js[f_start:f_slut]
+    assert "window.diariumAiChatt" in f_block
+    assert ".starta(" in f_block and ".klar(" in f_block and ".fel(" in f_block
+
+    # 2. Kränkning/Oro/Olycksfall (#btn-anmal-granska)
+    a_start = js.index("const knapp = document.getElementById('btn-anmal-granska');")
+    a_slut = js.index("// Omhändertagande av föremål", a_start)
+    a_block = js[a_start:a_slut]
+    assert "window.diariumAiChatt" in a_block
+    assert ".starta(" in a_block and ".klar(" in a_block and ".fel(" in a_block
+
+
+

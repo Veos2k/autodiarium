@@ -1734,7 +1734,11 @@ document.body.addEventListener('htmx:afterRequest', e => {
         }, Math.max(50, LUGN_MS - (Date.now() - senastAktiv)));
     };
     const sagTill = jobbId => {
-        if (chattEl.open || stangdaJobb.has(jobbId) || vantar) return;
+        if (chattEl.open) {
+            if (sjalvOppnad) { clearTimeout(vikTid); vikTid = setTimeout(fallIhop, VISAS_MS); }
+            return;
+        }
+        if (stangdaJobb.has(jobbId) || vantar) return;
         vantar = true;
         oppnaNarLugnt();
     };
@@ -4791,6 +4795,14 @@ document.addEventListener('keydown', e => {
         vad.setAttribute('aria-busy', 'true');
         svar.hidden = true;
         svar.replaceChildren();
+        const chatt = window.diariumAiChatt;
+        const jid = 'anmal:granska';
+        if (chatt) {
+            chatt.starta({
+                id: jid, tid: 'kort',
+                text: 'Jag låser beskrivningen en kort stund medan jag granskar texten och tar fram ett sakligt förslag — vänta några sekunder…',
+            });
+        }
 
         const granskadNyckel = aktuellNyckel();
         const fd = new FormData();
@@ -4912,9 +4924,19 @@ document.addEventListener('keydown', e => {
             svar.appendChild(fot);
             svar.hidden = false;
             uppdateraInaktuell();
+            if (chatt) {
+                chatt.klar(
+                    jid,
+                    data.ok
+                        ? 'Klart! Jag har låst upp beskrivningen — texten ser saklig och tydlig ut.'
+                        : 'Klart! Jag har låst upp beskrivningen och lagt in tips och förslag under textfältet.',
+                );
+            }
         } catch (err) {
             klar();
-            visaFel(err.message || 'Kunde inte kontrollera texten just nu. Du kan ändå fortsätta.');
+            const felText = err.message || 'Kunde inte kontrollera texten just nu. Du kan ändå fortsätta.';
+            visaFel(felText);
+            if (chatt) chatt.fel(jid, felText);
         }
     };
 
@@ -5030,6 +5052,14 @@ document.addEventListener('keydown', e => {
         svar.hidden = true;
         svar.classList.remove('inaktuell');
         svar.replaceChildren();
+        const chatt = window.diariumAiChatt;
+        const jid = 'foremal:ai';
+        if (chatt) {
+            chatt.starta({
+                id: jid, tid: 'kort',
+                text: 'Jag låser beskrivningen en kort stund medan jag förbereder neutral diarierubrik, saklig rapporttext och laglig grund — vänta några sekunder…',
+            });
+        }
 
         const fd = new FormData();
         fd.append('beskrivning', besk.value);
@@ -5105,9 +5135,19 @@ document.addEventListener('keydown', e => {
             });
             svar.appendChild(anvand);
             svar.hidden = false;
+            if (chatt) {
+                chatt.klar(
+                    jid,
+                    data.ai_svarade
+                        ? 'Klart! Jag har låst upp beskrivningen och lagt in förslag på neutral diarierubrik, saklig rapporttext och laglig grund under rutan. Klicka ”Använd AI:ns förslag” om det ser bra ut.'
+                        : 'Automatisk lagkontroll är klar och beskrivningen är upplåst. AI-stödet svarade inte just nu — kontrollera lagpåminnelserna under rutan.',
+                );
+            }
         } catch (err) {
             klar();
-            visaFel(err.message || 'Kunde inte nå AI-stödet just nu — du kan registrera direkt ändå.');
+            const felText = err.message || 'Kunde inte nå AI-stödet just nu — du kan registrera direkt ändå.';
+            visaFel(felText);
+            if (chatt) chatt.fel(jid, felText);
         }
     });
 })();

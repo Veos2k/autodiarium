@@ -67,4 +67,5 @@ Beslut av användaren 2026-12-06: lägg till en ren, minimalistisk (*less is mor
 | Fokuserade tester + visuell Firefox-E2E mot live-AI | klar (`59 passed`, Firefox 6-kort 3×2 + 859 px kompakt formulär + live Strata AI + PDF + Bo Idag, 0 JS-fel) |
 | Full testsvit, commit, push, deploy och live-kontroll | klar (`8cb5549`) |
 | OF6: Lagwikisida `skollagen-5.md` + sidkontext, personalflöden, hjälpsidor/handbok & lagwiki i Personalingångens AI | klar (`skollagen-5.md`, `porten.py`, `inlamning_rutter.py`, `anstallda.md`, `_li_fraga.html`, `http-api.md`, `test_foremal.py`) |
-| OF7: Aurora Glass Hairline "tänker"-indikator i Personalingångens chatt | klar (`app.js`, `app.css`, Firefox visuell E2E mot live-AI grön med 0 JS-fel, full svit `2 439 passed`) |
+| OF7: Aurora Glass Hairline "tänker"-indikator i Personalingångens chatt | klar (`app.js`, `app.css`, Firefox visuell E2E mot live-AI grön med 0 JS-fel, full svit `2 439 passed`, sedan förenad med diariets chatt i G54) |
+| OF8: `#btn-foremal-ai` och `#btn-anmal-granska` rapporterar arbete/klart/fel till `window.diariumAiChatt` (G51) | klar (`app.js`, `test_foremal.py`, Chromium visuell E2E mot live-AI grön, full svit `2 450 passed`) |
