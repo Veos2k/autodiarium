@@ -125,7 +125,11 @@ def test_klagomal_lamna_skola_och_huvudman_noll_pii_och_triage(env):
         "FROM handling WHERE arende_id = ?", (a["id"],)
     ).fetchone()
     assert h["allman_status"] == "ALLMAN"
-    assert h["process_kod"] == "1.4"
+    # Ändrat medvetet (K5, beslut av användaren 2026-12-06, docs/plan/2026-12-06_komplett_ihp_klassa.md):
+    # '1.4' var en ogiltig processkod som inte fanns i IHP och smet förbi AI-klassaren; nu NULL -> inkorg_lista().
+    assert h["process_kod"] is None
+    from diarium.service import inkorg_lista
+    assert h["id"] in {r["id"] for r in inkorg_lista(c)}
     assert h["riktning"] == "INKOMMEN"
     assert h["kanal"] == "WEBB"
     assert h["granskad_av"] is None

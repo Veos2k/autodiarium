@@ -618,7 +618,10 @@ def arv_fran_arendet(conn, handling_id, arende_id, aktor=("SYSTEM", None)):
     bevaras = berakna_bevaras_till(conn, andrat["process_kod"], h["inkom_at"] or h["upprattad_at"]) \
         if andrat["process_kod"] else h["bevaras_till"]
     with conn:
-        conn.execute("UPDATE handling SET process_kod = ?, allman_status = ?, sekretess_lagrum = ?, bevaras_till = ? "
+        # K5 (beslut av användaren 2026-12-06): ärvd process sätts direkt (G38), men ogranskad handling får ai_vantar = 1
+        # så bakgrunds-AI:n fortfarande klassar handlingstyp, taggar, larm och ai_sakerhet.
+        conn.execute("UPDATE handling SET process_kod = ?, allman_status = ?, sekretess_lagrum = ?, bevaras_till = ?, "
+                     "ai_vantar = CASE WHEN granskad_av IS NULL THEN 1 ELSE ai_vantar END "
                      "WHERE id = ?", (andrat["process_kod"], status, json.dumps(lagrum) if lagrum else None, bevaras,
                                       handling_id))
         logg(conn, aktor[0], "UPDATE", "handling", handling_id, efter=json.dumps(andrat, ensure_ascii=False),
@@ -709,14 +712,28 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
         mottagare = row["mottagare"]
     if "beskrivning" in person and row["beskrivning"]:
         beskrivning = row["beskrivning"]
+    elif row["kanal"] in ("PERSONALPORTAL", "WEBB") and (row["beskrivning"] or "").strip():
+        # K5 (2026-12-06): verifierat PII-fri rubrik från Personalingång/webbformulär får aldrig skrivas över av AI.
+        beskrivning = row["beskrivning"]
     if "process_kod" in person and row["process_kod"]:
         process_kod = row["process_kod"]
+    bef_lagrum = json.loads(row["sekretess_lagrum"] or "[]")
+    bef_falt = json.loads(row["sekretess_falt"] or "[]")
     if "sekretess_lagrum" in person:
-        sekretess_lagrum = json.loads(row["sekretess_lagrum"] or "[]")
+        sekretess_lagrum = bef_lagrum
+    elif row["kanal"] in ("PERSONALPORTAL", "WEBB") and bef_lagrum:
+        # K5: AI-klassningen vid intag får aldrig sänka eller ta bort portal-/webbformulärets sekretessgolv (t.ex. OSL 23:2 st.2).
+        sekretess_lagrum = sorted(set(sekretess_lagrum or []) | set(bef_lagrum))
     if "sekretess_falt" in person:
-        sekretess_falt = json.loads(row["sekretess_falt"] or "[]")
+        sekretess_falt = bef_falt
+    elif row["kanal"] in ("PERSONALPORTAL", "WEBB") and bef_falt:
+        # K5: redan dolda fält från webbformulär (t.ex. avsändare i webbklagomål) får aldrig avdöljas vid AI-klassning.
+        sekretess_falt = sorted(set(sekretess_falt or []) | set(bef_falt))
     if "allman_status" in person:
         allman_status = row["allman_status"]
+    elif row["kanal"] in ("PERSONALPORTAL", "WEBB") and row["allman_status"] == "ALLMAN":
+        # K5: inskickad anmälan/klagomål/omhändertagande får inte sänkas till EJ_ALLMAN av AI (före-2027-regeln gäller nedan).
+        allman_status = "ALLMAN"
     if "datum" in person:
         datum = row["inkom_at"] or row["upprattad_at"] or datum
     upprattad_av = utan_roll(" ".join(str(upprattad_av or "").split())[:120]) or None
@@ -783,7 +800,8 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
                 upprattad_at = ?,
                 bevaras_till = ?,
                 upprattad_av = ?,
-                handlingstyp = ?
+                handlingstyp = ?,
+                ai_vantar = 0
             WHERE id = ?
         """, (
             allman_status, process_kod, riktning, avsandare, mottagare,
@@ -2490,11 +2508,14 @@ def rattelse_godkann(conn, handling_id, falt, nytt_varde, orsak,
 
 
 def inkorg_lista(conn):
-    """Listar obearbetade intag (process_kod NULL)."""
+    """Listar obearbetade intag: ogranskade handlingar utan process_kod eller med ai_vantar = 1 (K5, 2026-12-06)."""
     rows = conn.execute("""
         SELECT h.id, h.inkom_at, h.beskrivning, h.avsandare
         FROM handling h
-        WHERE h.process_kod IS NULL AND h.granskad_av IS NULL AND h.gallrad_at IS NULL
+        WHERE (h.process_kod IS NULL OR h.ai_vantar = 1)
+          AND h.granskad_av IS NULL
+          AND h.gallrad_at IS NULL
+          AND h.makulerad_at IS NULL
         ORDER BY h.id DESC
     """).fetchall()
     return [dict(r) for r in rows]

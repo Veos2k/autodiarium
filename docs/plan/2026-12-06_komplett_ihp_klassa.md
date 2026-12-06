@@ -60,12 +60,29 @@ Behåll dagens koder (`3.1`–`3.5`, `9.9`) bakåtkompatibla och lägg till tre 
 - `andra_handling` får parametern `handlingstyp` (och `CHATT_FALT` utökas med `"handlingstyp"`), så Fråga AI kan föreslå ändring av både `process_kod` och `handlingstyp` med Ja/Nej-bekräftelse (inkl. omräknat `bevaras_till`).
 - `content/chatt.md` får uttrycklig regel: *Taggar (även facett `dokumenttyp` som `rapport`) är bara sökord och styr aldrig `Typ av handling` (`handlingstyp`) eller bevarandetid/gallring — det styrs enbart av handlingstypen i informationshanteringsplanen.*
 
+### K5 — Alla ogranskade handlingar klassas av AI-klassaren (beslut av användaren 2026-12-06)
+- **Princip:** Ingen ogranskad handling från e-post, skanning, uppladdning, Personalingången (omhändertagande, klagomål, anmälningar, bilagor, kompletteringar, uppföljningar) eller tjänsteanteckning får smita förbi `inkorg_lista()`. Endast systemgenererade, redan färdiggranskade (`granskad_av IS NOT NULL`) styrdokument och beslut hoppar över AI-klassningen.
+- `foremal.py`: lämna `process_kod = NULL`, `handlingstyp = NULL`, `bevaras_till = NULL` på PDF och bilagor (behåll `allman_status = 'ALLMAN'`, `riktning = 'UPPRATTAD'`, `kanal = 'PERSONALPORTAL'`, `upprattad_av`, neutral `beskrivning`, `sekretess_lagrum = '["OSL 23:2 st.2"]'`). Då plockar `inkorg_lista()` upp handlingen och bakgrunds-AI:n klassar process, handlingstyp, taggar, larm och säkerhet på riktigt.
+- `klagomal_rutter.py`: ta bort den ogiltiga hårdkodade `process_kod = '1.4'` (som inte finns i IHP/databasen) på `/klagomal/lamna` och `/lamna-in/klagomal` (inkl. bilagor) och lämna `process_kod = NULL` så AI-klassaren klassar klagomålet på riktigt.
+- `db.py`: lägg till kolumnen `ai_vantar INTEGER NOT NULL DEFAULT 0` på `handling` (via `SCHEMA` och `_nya_kolumner`), och migrera ev. historiska rader med ogiltig `process_kod = '1.4'` (`process_kod = NULL` om ogranskad, annars `'3.2'`).
+- `service.py`:
+  - `inkorg_lista(conn)` returnerar ogranskade, ej gallrade/makulerade handlingar där `process_kod IS NULL OR ai_vantar = 1`.
+  - `arv_fran_arendet()` (EHT-formulär, bilagor, kompletteringar, uppföljningar, huvudmansuppföljning) och `skapa.anteckning()` med förvald process sätter `ai_vantar = 1` så att de fortfarande får sin ärvda/valda process direkt (G38), men ändå köas till AI-klassaren för `handlingstyp`, taggar, larm, `ai_sakerhet` och (för EHT-formulär) automatiskt godkännande.
+  - `klassa()` nollar `ai_vantar = 0` och **skyddar redan satta skyddsgolv**: tar aldrig bort befintliga `sekretess_lagrum` eller `sekretess_falt` (t.ex. `OSL 23:2 st.2` på föremål eller dold `avsandare` på webbklagomål), skriver inte över en garanterat neutral `beskrivning` på `PERSONALPORTAL`/`WEBB`, och sänker inte `allman_status = 'ALLMAN'` på inskickade portal-/webbhandlingar (utöver 2027-regeln).
+
+### K6 — Korrekt AI-kö och jobbstatus i `guide.py` och `ai_narvaro.py`
+- `guide.ai_ko()`, `guide.ai_lage()` och `ai_narvaro.jobb_handling()` räknar även `ai_vantar = 1` som steg 1 (väntar på AI-klassning).
+
+### K7 — Ärlig statusrad i gränssnittet och Fråga AI
+- `ui.py` (`handling_detail`) och `chatt.py` (`handling_text`) kontrollerar om AI-klassaren faktiskt har klassat handlingen (`audit_logg`: `aktor_typ = 'AI'`, `atgard = 'UPDATE'`, `efter LIKE '%"process"%'`).
+- `templates/handling.html` visar *"AI:ns förslag – ingen människa har godkänt än"* **bara** när AI-klassaren faktiskt har klassat handlingen (aldrig på grund av hårdkodad/ärvd `process_kod`). Innan AI-klassningen är klar visas *"Väntar på AI-klassning – inte granskad än"* eller *"Inte granskad än"*.
+
 ## Status
 
 | Del | Status | Notering |
 |---|---|---|
 | K1 — 9 KlaSSa-processer + `ihp_handlingstyper.json` + migrering | Klar | 9 processer (kommafria namn), 88 handlingstyper inkl. ändlig uppsamlingstyp per process, migrering i `db.py` + `ihp.py` |
-| K2 — Inbyggda flöden (`foremal`, `delegation`, `styrdokument`, `overklagande`, `klagomal`, `leverans`, `service`) | Klar | Alla sätter rätt KlaSSa-process, `handlingstyp` och `bevaras_till` |
+| K2 — Inbyggda flöden (`foremal`, `delegation`, `styrdokument`, `overklagande`, `klagomal`, `leverans`, `service`) | Klar | Färdiggranskade beslut/styrdokument sätter `1.1`/`1.2` + typ; ogranskade portaler flyttas till K5 |
 | K3 — AI-klassning (`agent.py`, `katalog.py`, `klassning.md`) | Klar | Uppsamlingstyp för rutinhandlingar + uppdaterade processregler (`1.1`, `1.2`, `2.1`, `3.2`, `3.3`) |
 | K4 — Fråga AI (`chatt.py`, `chatt.md`) | Klar | Ser IHP-handlingstyper + `handlingstyp`/`bevaras_till`, kan ändra `handlingstyp` via `andra_handling`, tydlig regel att taggar aldrig styr bevarandetid |
-| Tester + dokumentation (`http-api.md`, `kontrollista.md`) + full svit + demo | Klar | Full testsvit grön (`2 455 passed`), committad, pushad och driftsatt på demon |
+| K5–K7 — Alla ogranskade handlingar AI-klassas + fixa `'1.4'` + ärlig UI-status | Klar | Full testsvit grön (`2 458 passed`), committad, pushad och driftsatt på demon |

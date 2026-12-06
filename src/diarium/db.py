@@ -55,7 +55,8 @@ CREATE TABLE IF NOT EXISTS handling (
     gallrad_at TEXT,
     fts TEXT,
     embedding TEXT,
-    datum_osaker INTEGER DEFAULT 0
+    datum_osaker INTEGER DEFAULT 0,
+    ai_vantar INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS fil (
@@ -1216,6 +1217,10 @@ def _nya_kolumner(conn):
     # En upprättad handling har ingen avsändare: det här fältet visas i stället.
     if h_cols and "upprattad_av" not in h_cols:
         conn.execute("ALTER TABLE handling ADD COLUMN upprattad_av TEXT")
+    # K5 (beslut av användaren 2026-12-06): 1 när en ogranskad handling redan har en ärvd/förvald process_kod
+    # men ändå väntar på AI-klassning (handlingstyp, taggar, larm, ai_sakerhet).
+    if h_cols and "ai_vantar" not in h_cols:
+        conn.execute("ALTER TABLE handling ADD COLUMN ai_vantar INTEGER NOT NULL DEFAULT 0")
     # Dolda/borttagna taggar (TG2, 2026-12-03): aktiv = 0 döljer taggen i väljare och AI utan att radera historik
     # eller låta inbyggda taggar i taggar.json återuppstå vid omstart.
     tagg_cols = [r[1] for r in conn.execute("PRAGMA table_info(tagg)")]
@@ -1467,6 +1472,13 @@ def init_db(conn):
     conn.execute(
         "UPDATE process SET namn = ? WHERE kod = '3.2' AND namn = 'Växande och lärande'",
         (IHP["3.2"]["namn"],),
+    )
+    # Migrera ev. historiska rader med den ogiltiga hårdkodade klagomålskoden '1.4' (K5, 2026-12-06).
+    conn.execute(
+        "UPDATE handling SET process_kod = NULL, ai_vantar = 1 WHERE process_kod = '1.4' AND granskad_av IS NULL"
+    )
+    conn.execute(
+        "UPDATE handling SET process_kod = '3.2' WHERE process_kod = '1.4' AND granskad_av IS NOT NULL"
     )
     
     # Seed tagg-tabellen från taggar.json (slug är stabilt id; namn/facett/beskrivning följer filen)

@@ -4093,6 +4093,10 @@ def register_ui_routes(app):
                 "SELECT DISTINCT a.namn FROM audit_logg l JOIN anvandare a ON CAST(a.id AS TEXT) = l.aktor_id "
                 "WHERE l.tabell = 'handling' AND l.rad_id = ? AND l.aktor_typ = 'ANVANDARE' AND l.atgard = 'UPDATE' "
                 "AND l.efter NOT LIKE '%granskad_av%' ORDER BY a.namn", (str(id),))]
+            # K7 (beslut av användaren 2026-12-06): har AI-klassaren faktiskt klassat handlingen?
+            handling["ai_klassad"] = bool(conn.execute(
+                "SELECT 1 FROM audit_logg WHERE tabell = 'handling' AND rad_id = ? AND aktor_typ = 'AI' "
+                "AND atgard = 'UPDATE' AND efter LIKE '%\"process\"%' LIMIT 1", (str(id),)).fetchone())
 
             # Get tags
             tags = conn.execute("""

@@ -116,9 +116,10 @@ def anteckning(conn, store, user, rubrik, text, datum, typ="TELEFON", med_vem=""
     with conn:
         conn.execute("UPDATE handling SET riktning = 'UPPRATTAD', upprattad_at = ?, inkom_at = NULL, kanal = ?, "
                      "beskrivning = ?, avsandare = NULL, mottagare = NULL, upprattad_av = ?, datum_osaker = 0, "
-                     "process_kod = COALESCE(?, process_kod), bevaras_till = COALESCE(?, bevaras_till) WHERE id = ?",
+                     "process_kod = COALESCE(?, process_kod), bevaras_till = COALESCE(?, bevaras_till), "
+                     "ai_vantar = CASE WHEN ? IS NOT NULL THEN 1 ELSE ai_vantar END WHERE id = ?",
                      (nar, "TELEFON" if typ == "TELEFON" else ("BESOK" if typ == "BESOK" else "EGEN"),
-                      rubrik, user["namn"], process_kod, bevaras_till, hid))
+                      rubrik, user["namn"], process_kod, bevaras_till, process_kod, hid))
         fts_uppdatera(conn, hid, rubrik)
         # Den som skrev anteckningen i diariet har upprättat den (användaren 2026-10-10).
         fakta = {"riktning": "UPPRATTAD", "beskrivning": rubrik, "datum": datum, "avsandare": "", "mottagare": "",

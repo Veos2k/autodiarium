@@ -136,7 +136,7 @@ def registrera_rutter(app):
         from .eht import _notis
         from .intake import ingest
         from .service import (
-            arbetsdagar_fram, arende_skapa, berakna_bevaras_till, fts_uppdatera,
+            arbetsdagar_fram, arende_skapa, fts_uppdatera,
             handling_koppla, pdf_fran_markdown, rektor_id, stockholm_now,
         )
 
@@ -302,16 +302,15 @@ def registrera_rutter(app):
                 aktor=aktor, kanal="PERSONALPORTAL",
             )
             lagrum_json = json.dumps(["OSL 23:2 st.2"], ensure_ascii=False)
-            foremal_proc = "3.2"
-            foremal_typ = "Omhändertagande av föremål och enklare ordningsåtgärder (5 kap. skollagen)"
-            bevaras_till = berakna_bevaras_till(conn, foremal_proc, nu_iso, foremal_typ)
+            # K5 (beslut av användaren 2026-12-06): process_kod lämnas NULL så bakgrunds-AI:n faktiskt klassar
+            # handlingen och bilagorna (process, handlingstyp, taggar, larm, ai_sakerhet) med OSL 23:2 st.2 som golv.
             with conn:
                 conn.execute(
-                    "UPDATE handling SET allman_status = 'ALLMAN', process_kod = ?, handlingstyp = ?, bevaras_till = ?, "
-                    "riktning = 'UPPRATTAD', upprattad_at = ?, inkom_at = NULL, kanal = 'PERSONALPORTAL', "
-                    "avsandare = NULL, upprattad_av = ?, beskrivning = ?, sekretess_lagrum = ?, sekretess_falt = NULL, "
-                    "granskad_av = NULL, datum_osaker = 0 WHERE id = ?",
-                    (foremal_proc, foremal_typ, bevaras_till, nu_iso, upprattad_av, rubrik, lagrum_json, hid),
+                    "UPDATE handling SET allman_status = 'ALLMAN', process_kod = NULL, handlingstyp = NULL, "
+                    "bevaras_till = NULL, riktning = 'UPPRATTAD', upprattad_at = ?, inkom_at = NULL, "
+                    "kanal = 'PERSONALPORTAL', avsandare = NULL, upprattad_av = ?, beskrivning = ?, "
+                    "sekretess_lagrum = ?, sekretess_falt = NULL, granskad_av = NULL, datum_osaker = 0 WHERE id = ?",
+                    (nu_iso, upprattad_av, rubrik, lagrum_json, hid),
                 )
                 fts_uppdatera(conn, hid, rubrik)
             handling_koppla(conn, hid, aid, aktor=aktor)
@@ -321,11 +320,11 @@ def registrera_rutter(app):
                 besk = "Fil bifogad till omhändertagande av föremål"
                 with conn:
                     conn.execute(
-                        "UPDATE handling SET allman_status = 'ALLMAN', process_kod = ?, handlingstyp = ?, bevaras_till = ?, "
-                        "riktning = 'UPPRATTAD', upprattad_at = ?, inkom_at = NULL, kanal = 'PERSONALPORTAL', "
-                        "avsandare = NULL, upprattad_av = ?, beskrivning = ?, sekretess_lagrum = ?, "
-                        "granskad_av = NULL, datum_osaker = 0 WHERE id = ?",
-                        (foremal_proc, foremal_typ, bevaras_till, nu_iso, upprattad_av, besk, lagrum_json, bhid),
+                        "UPDATE handling SET allman_status = 'ALLMAN', process_kod = NULL, handlingstyp = NULL, "
+                        "bevaras_till = NULL, riktning = 'UPPRATTAD', upprattad_at = ?, inkom_at = NULL, "
+                        "kanal = 'PERSONALPORTAL', avsandare = NULL, upprattad_av = ?, beskrivning = ?, "
+                        "sekretess_lagrum = ?, granskad_av = NULL, datum_osaker = 0 WHERE id = ?",
+                        (nu_iso, upprattad_av, besk, lagrum_json, bhid),
                     )
                     fts_uppdatera(conn, bhid, besk)
                 handling_koppla(conn, bhid, aid, aktor=aktor)

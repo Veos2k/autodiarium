@@ -46,7 +46,7 @@ def jobb_handling(conn, hid: int, roll: str, form: str = "uppgifter"):
     if roll not in ("ADMIN", "BESLUTSFATTARE"):
         return None
     h = conn.execute(
-        "SELECT id, process_kod, granskad_av, gallrad_at, makulerad_at, sekretess_ai_at, sekretess_ai_begard_at "
+        "SELECT id, process_kod, ai_vantar, granskad_av, gallrad_at, makulerad_at, sekretess_ai_at, sekretess_ai_begard_at "
         "FROM handling WHERE id = ?",
         (hid,),
     ).fetchone()
@@ -65,7 +65,7 @@ def jobb_handling(conn, hid: int, roll: str, form: str = "uppgifter"):
                         "text": f"Jag prövar sekretessen för handling {nr} nu. Det tar ungefär en minut — fortsätt gärna med annat under tiden, så säger jag till här när det är klart."}
             return {**bas, "status": "av", "text": f"Bakgrundstjänsten är inte igång just nu, så jag kan inte pröva sekretessen för handling {nr} automatiskt."}
         return {**bas, "status": "klar", "text": f"Klart! Jag har prövat sekretessen för handling {nr}."}
-    if h["process_kod"]:
+    if h["process_kod"] and not h.get("ai_vantar"):
         if _sekretess_pagar(conn, h):
             if igang:
                 return {**bas, "status": "pagar", "steg": 2,

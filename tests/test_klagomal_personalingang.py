@@ -130,7 +130,13 @@ def test_kp2_kp3_personal_klagomal_till_rektor_och_huvudman_identifierat_och_sak
     huvud, bilaga = h1_rader[0], h1_rader[1]
     assert huvud["riktning"] == "UPPRATTAD" and huvud["kanal"] == "PERSONALPORTAL"
     assert huvud["avsandare"] is None and "Ola Idrott" in (huvud["upprattad_av"] or "") and ANMALAN["epost"] in (huvud["upprattad_av"] or "")
-    assert huvud["granskad_av"] is None and huvud["process_kod"] == "1.4"
+    # Ändrat medvetet (K5, beslut av användaren 2026-12-06, docs/plan/2026-12-06_komplett_ihp_klassa.md):
+    # '1.4' var en ogiltig processkod som smet förbi AI-klassaren; nu NULL så både huvudhandling och bilaga köas till AI.
+    assert huvud["granskad_av"] is None and huvud["process_kod"] is None
+    assert bilaga["process_kod"] is None
+    from diarium.service import inkorg_lista
+    inkorg_ids = {r["id"] for r in inkorg_lista(c)}
+    assert huvud["id"] in inkorg_ids and bilaga["id"] in inkorg_ids
     assert json.loads(huvud["sekretess_lagrum"]) == ["OSL 23:2 st.3"]
     assert "Ola" not in huvud["beskrivning"]
     assert bilaga["riktning"] == "UPPRATTAD" and bilaga["kanal"] == "PERSONALPORTAL" and bilaga["beskrivning"] == "Fil bifogad till klagomål"

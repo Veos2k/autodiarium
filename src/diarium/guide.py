@@ -939,7 +939,7 @@ def ai_lage(conn, handling, kan_fylla_i=True):
         igang = rad and datetime.now(timezone.utc) - datetime.fromisoformat(rad[0]) < AI_PULS_GRANS
     except ValueError:
         igang = False
-    if h.get("process_kod"):
+    if h.get("process_kod") and not h.get("ai_vantar"):
         if igang and _sekretess_pagar(conn, h):
             # Uppgifterna är ifyllda, och sekretessen prövas direkt efteråt (användaren 2026-10-09).
             return {"kod": "arbetar", "steg": 2,
@@ -968,7 +968,8 @@ def ai_ko(conn, nu=None):
     ska synas direkt, i stället för att en registrator upptäcker det."""
     from datetime import datetime, timezone
     rader = conn.execute(
-        "SELECT COALESCE(inkom_at, upprattad_at) FROM handling WHERE process_kod IS NULL AND granskad_av IS NULL "
+        "SELECT COALESCE(inkom_at, upprattad_at) FROM handling "
+        "WHERE (process_kod IS NULL OR ai_vantar = 1) AND granskad_av IS NULL "
         "AND gallrad_at IS NULL AND makulerad_at IS NULL").fetchall()
     if not rader:
         return None

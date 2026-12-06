@@ -1467,7 +1467,7 @@ def handling_text(conn, hid):
     Bara för registrator och beslutsfattare, som ändå kan öppna filen."""
     h = conn.execute("SELECT h.id, h.beskrivning, COALESCE(h.inkom_at, NULLIF(h.upprattad_at, '')) AS datum, "
                      "h.riktning, h.avsandare, h.mottagare, h.process_kod, h.handlingstyp, h.bevaras_till, "
-                     "h.allman_status, h.sekretess_lagrum, h.sekretess_falt, h.granskad_av, h.kanal, a.arende_nr "
+                     "h.ai_vantar, h.allman_status, h.sekretess_lagrum, h.sekretess_falt, h.granskad_av, h.kanal, a.arende_nr "
                      "FROM handling h LEFT JOIN arende a ON a.id = h.arende_id "
                      "WHERE h.id = ? AND h.gallrad_at IS NULL", (hid,)).fetchone()
     if not h:
@@ -1517,16 +1517,26 @@ def handling_text(conn, hid):
     if h["granskad_av"]:
         d["uppgifterna_ar"] = f"Granskade och godkända av {h['granskad_av']}."
     else:
-        # Kolla om en människa har sparat ändringar
+        # Kolla om en människa har sparat ändringar och om AI-klassaren faktiskt har klassat handlingen (K7).
         humana = conn.execute("SELECT DISTINCT u.namn FROM audit_logg al "
                               "JOIN anvandare u ON u.id = al.aktor_id "
                               "WHERE al.tabell = 'handling' AND al.rad_id = ? AND al.aktor_typ = 'ANVANDARE' "
                               "AND al.atgard = 'UPDATE'", (str(hid),)).fetchall()
+        ai_har_klassat = bool(conn.execute(
+            "SELECT 1 FROM audit_logg WHERE tabell = 'handling' AND rad_id = ? AND aktor_typ = 'AI' "
+            "AND atgard = 'UPDATE' AND efter LIKE '%\"process\"%' LIMIT 1", (str(hid),)).fetchone())
         if humana:
             namn_list = " och ".join(r["namn"] for r in humana)
-            d["uppgifterna_ar"] = f"AI:ns förslag med ändringar som {namn_list} har sparat. Uppgifterna är inte godkända, ingen har godkänt dem än."
-        else:
+            if ai_har_klassat:
+                d["uppgifterna_ar"] = f"AI:ns förslag med ändringar som {namn_list} har sparat. Uppgifterna är inte godkända, ingen har godkänt dem än."
+            else:
+                d["uppgifterna_ar"] = f"Uppgifter med ändringar som {namn_list} har sparat (inte klassade av AI-stödet). Uppgifterna är inte godkända än."
+        elif h["ai_vantar"] or not h["process_kod"]:
+            d["uppgifterna_ar"] = "Handlingen väntar på AI-klassning och har inte granskats av registratorn än."
+        elif ai_har_klassat:
             d["uppgifterna_ar"] = "AI:ns förslag. Registratorn har inte granskat dem."
+        else:
+            d["uppgifterna_ar"] = "Förifyllda uppgifter (inte klassade av AI-stödet). Registratorn har inte granskat dem."
 
     ai = ai_klassning(conn, hid)
     if ai:

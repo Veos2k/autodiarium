@@ -642,8 +642,10 @@ def registrera_rutter(app):
             lagrum = ["OSL 23:1"] if ar_forskola else ["OSL 23:2 st.3"]
             sek_falt = json.dumps(["avsandare"], ensure_ascii=False) if (v["namn"] or v["kontakt"]) else None
             with conn:
+                # K5 (beslut av användaren 2026-12-06): process_kod lämnas NULL (bort med ogiltig '1.4')
+                # så bakgrunds-AI:n klassar klagomålet (process, handlingstyp, taggar, larm) med sekretessgolvet kvar.
                 conn.execute(
-                    "UPDATE handling SET allman_status = 'ALLMAN', process_kod = '1.4', riktning = 'INKOMMEN', "
+                    "UPDATE handling SET allman_status = 'ALLMAN', process_kod = NULL, riktning = 'INKOMMEN', "
                     "kanal = 'WEBB', avsandare = ?, beskrivning = ?, sekretess_lagrum = ?, sekretess_falt = ?, "
                     "granskad_av = NULL WHERE id = ?",
                     (avsandare, rubrik, json.dumps(lagrum, ensure_ascii=False), sek_falt, hid),
@@ -782,8 +784,9 @@ def registrera_rutter(app):
             nu_iso = nu.isoformat(timespec="seconds")
             with conn:
                 # Personal i tjänst via Personalingången: UPPRATTAD med upprattad_av = anmälaren (2 kap. 10–11 §§ TF).
+                # K5 (2026-12-06): process_kod lämnas NULL så AI-klassaren klassar både klagomål och bilagor.
                 conn.execute(
-                    "UPDATE handling SET allman_status = 'ALLMAN', process_kod = '1.4', riktning = 'UPPRATTAD', "
+                    "UPDATE handling SET allman_status = 'ALLMAN', process_kod = NULL, riktning = 'UPPRATTAD', "
                     "upprattad_at = ?, inkom_at = NULL, kanal = 'PERSONALPORTAL', avsandare = NULL, upprattad_av = ?, "
                     "beskrivning = ?, sekretess_lagrum = ?, sekretess_falt = NULL, granskad_av = NULL, datum_osaker = 0 "
                     "WHERE id = ?",
@@ -797,7 +800,7 @@ def registrera_rutter(app):
                 besk = "Fil bifogad till klagomål"
                 with conn:
                     conn.execute(
-                        "UPDATE handling SET allman_status = 'ALLMAN', process_kod = '1.4', riktning = 'UPPRATTAD', "
+                        "UPDATE handling SET allman_status = 'ALLMAN', process_kod = NULL, riktning = 'UPPRATTAD', "
                         "upprattad_at = ?, inkom_at = NULL, kanal = 'PERSONALPORTAL', avsandare = NULL, upprattad_av = ?, "
                         "beskrivning = ?, sekretess_lagrum = ?, granskad_av = NULL, datum_osaker = 0 WHERE id = ?",
                         (nu_iso, upprattad_av, besk, json.dumps(lagrum, ensure_ascii=False), bhid),

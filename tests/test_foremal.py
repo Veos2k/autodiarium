@@ -198,16 +198,17 @@ def test_of2_of4_hela_flodet_vape_4_dagar_och_polis_och_negativ_atkomst(env, mej
     deltagare = c.execute("SELECT person_id, roll FROM arende_deltagare WHERE arende_id = ?", (a1["id"],)).fetchall()
     assert any(d["person_id"] == elev["id"] and d["roll"] == "ELEV" for d in deltagare)
 
-    # Ändrat medvetet (K2, beslut av användaren 2026-12-06, docs/plan/2026-12-06_komplett_ihp_klassa.md):
-    # Omhändertagande av föremål (5 kap. 22–24 §§) hör till process 3.2 med 7-årig handlingstyp, inte 3.1 utan typ.
+    # Ändrat medvetet (K5, beslut av användaren 2026-12-06, docs/plan/2026-12-06_komplett_ihp_klassa.md):
+    # Alla ogranskade handlingar ska klassas av bakgrunds-AI:n: process_kod lämnas NULL så handlingen hamnar i inkorg_lista()
+    # (med OSL 23:2 st.2 som skyddsgolv och neutral rubrik bevarad).
+    from diarium.service import inkorg_lista
     h1 = c.execute(
         "SELECT id, allman_status, process_kod, handlingstyp, bevaras_till, riktning, kanal, avsandare, upprattad_av, "
         "beskrivning, sekretess_lagrum, granskad_av FROM handling WHERE arende_id = ?",
         (a1["id"],),
     ).fetchone()
-    assert h1["allman_status"] == "ALLMAN" and h1["process_kod"] == "3.2"
-    assert h1["handlingstyp"] == "Omhändertagande av föremål och enklare ordningsåtgärder (5 kap. skollagen)"
-    assert h1["bevaras_till"] is not None
+    assert h1["allman_status"] == "ALLMAN" and h1["process_kod"] is None
+    assert h1["id"] in {r["id"] for r in inkorg_lista(c)}
     assert h1["riktning"] == "UPPRATTAD" and h1["kanal"] == "PERSONALPORTAL"
     assert h1["avsandare"] is None and "Ola Idrott" in (h1["upprattad_av"] or "")
     assert h1["granskad_av"] is None

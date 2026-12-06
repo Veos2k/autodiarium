@@ -155,6 +155,8 @@ def test_k2_foremal_och_begaran_satter_process_typ_och_bevarandetid(env, monkeyp
     )
     assert r.status_code == 200, r.text
 
+    from diarium import service
+
     c = _db(db)
     try:
         aid = c.execute("SELECT MAX(id) FROM arende WHERE typ = 'OMHANDERTAGANDE'").fetchone()[0]
@@ -163,14 +165,27 @@ def test_k2_foremal_och_begaran_satter_process_typ_och_bevarandetid(env, monkeyp
             (aid,),
         ).fetchall()
         assert len(hs) == 2
+        inkorg_ids = {r["id"] for r in service.inkorg_lista(c)}
+        # K5 (2026-12-06): före AI-klassning ligger båda i inkorg_lista() med process_kod NULL;
+        # när AI klassar dem till 3.2 + FOREMAL_TYP får både handlingar och ärende 7-årsdatum.
         for h in hs:
-            assert h["process_kod"] == "3.2"
-            assert h["handlingstyp"] == FOREMAL_TYP
-            assert h["bevaras_till"] is not None
-            ar = int(h["upprattad_at"][:4])
-            assert h["bevaras_till"].startswith(str(ar + 7))
+            assert h["process_kod"] is None and h["id"] in inkorg_ids
+            service.klassa(
+                c, h["id"], "inkommen_handling", "ALLMAN", "3.2", "UPPRATTAD", h["upprattad_at"],
+                "", "", "AI-rubrik", handlingstyp=FOREMAL_TYP, aktor=("AI", "AI"),
+            )
+            efter = c.execute(
+                "SELECT process_kod, handlingstyp, bevaras_till, upprattad_at FROM handling WHERE id = ?",
+                (h["id"],),
+            ).fetchone()
+            assert efter["process_kod"] == "3.2"
+            assert efter["handlingstyp"] == FOREMAL_TYP
+            assert efter["bevaras_till"] is not None
+            ar = int(efter["upprattad_at"][:4])
+            assert efter["bevaras_till"].startswith(str(ar + 7))
         arende_bev = c.execute("SELECT bevaras_till FROM arende WHERE id = ?", (aid,)).fetchone()[0]
-        assert arende_bev is not None and arende_bev == hs[0]["bevaras_till"]
+        pdf_bev = c.execute("SELECT bevaras_till FROM handling WHERE id = ?", (hs[0]["id"],)).fetchone()[0]
+        assert arende_bev is not None and arende_bev == pdf_bev
         pdf_hid = hs[0]["id"]
     finally:
         c.close()
@@ -334,3 +349,264 @@ def test_k4_fraga_ai_ser_ihp_typer_kan_andra_handlingstyp_och_forvaxlar_inte_tag
         data={"andringar": json.dumps({"handlingstyp": FOREMAL_TYP}), "fore": "{}"},
     )
     assert r_403.status_code == 403
+
+
+def test_k5_foremal_och_klagomal_gar_till_ai_klassaren_och_skyddar_sekretessgolv(env, monkeypatch):
+    """K5 (T1, T4): Omhändertagande och klagomål (webb + Personalingång) får inte hårdkodad process ('1.4'/'3.2')
+    som smiter förbi inkorg_lista(); de köas till AI-klassaren och klassa() behåller alltid sekretessgolv,
+    dolda fält, neutral portalrubrik och ALLMAN-status."""
+    from diarium import foremal, klagomal_rutter, service
+
+    client, db = env
+    foremal._SENASTE.clear()
+    klagomal_rutter._KLAGOMAL_SENASTE.clear()
+    klagomal_rutter._PERSONAL_KLAGOMAL_SENASTE.clear()
+    falsk_post(monkeypatch)
+    porten(client, ANMALAN["epost"])
+
+    c = _db(db)
+    elev = c.execute(
+        "SELECT id, namn, klass FROM person WHERE aktiv = 1 AND typ = 'ELEV' AND COALESCE(skydd, 0) = 0 ORDER BY id LIMIT 1"
+    ).fetchone()
+    c.close()
+
+    # 1) Omhändertaget föremål + bilaga -> båda hamnar i inkorg_lista() med process_kod NULL.
+    r_f = client.post(
+        "/lamna-in/foremal",
+        data={
+            "person_id": str(elev["id"]),
+            "foremal": "Vape",
+            "beskrivning": "Omhändertog en vape i korridoren efter rasten enligt 5 kap. 22 §.",
+            "grund": "STORANDE",
+            "aterlamnande": "VARDNADSHAVARE",
+            "ai_rubrik": "Omhändertagande av vape – åk 8A",
+            "ai_text": "Personal omhändertog en vape i korridoren efter rasten.",
+        },
+        files=[("filer", ("bild.png", b"\x89PNG\r\n\x1a\n" + b"1" * 32, "image/png"))],
+    )
+    assert r_f.status_code == 200, r_f.text
+
+    # 2) Publikt webbklagomål (förskola med avsändare) -> INTE ogiltig '1.4', utan process_kod NULL i inkorg_lista().
+    r_kw = client.post(
+        "/klagomal/lamna",
+        data={
+            "steg1": "PRATAT",
+            "mottagare": "HUVUDMAN",
+            "enhet": "Förskolan Solen",
+            "omrade": "STOD",
+            "text": "Vi har inte fått återkoppling om stödet på avdelningen trots flera mejl.",
+            "namn": "Klara Kvast",
+            "kontakt": "klara@example.se",
+            "webbplats": "",
+        },
+    )
+    assert r_kw.status_code == 200, r_kw.text
+
+    # 3) Personalingångens klagomål + bilaga -> INTE '1.4', utan process_kod NULL i inkorg_lista().
+    r_kp = client.post(
+        "/lamna-in/klagomal",
+        data={
+            "mottagare": "SKOLA",
+            "enhet": "Grundskola",
+            "omrade": "LOKALER",
+            "text": "Skåpen i korridoren utanför bildsalen har trasiga lås sedan förra veckan.",
+        },
+        files=[("filer", ("skada.png", b"\x89PNG\r\n\x1a\n" + b"2" * 32, "image/png"))],
+    )
+    assert r_kp.status_code == 200, r_kp.text
+
+    c = _db(db)
+    try:
+        assert c.execute("SELECT COUNT(*) FROM handling WHERE process_kod = '1.4'").fetchone()[0] == 0
+        inkorg_ids = {r["id"] for r in service.inkorg_lista(c)}
+
+        # Kontrollera föremålshandlingarna i kön + AI-klassning med skyddat sekretessgolv & neutral rubrik.
+        aid_f = c.execute("SELECT MAX(id) FROM arende WHERE typ = 'OMHANDERTAGANDE'").fetchone()[0]
+        hs_f = c.execute("SELECT id, process_kod, beskrivning, sekretess_lagrum FROM handling WHERE arende_id = ? ORDER BY id", (aid_f,)).fetchall()
+        assert len(hs_f) == 2
+        for h in hs_f:
+            assert h["process_kod"] is None
+            assert h["id"] in inkorg_ids
+            # Sätt 2027-datum på den första för att även verifiera att ALLMAN behålls (inte sänks till EJ_ALLMAN).
+            c.execute("UPDATE handling SET upprattad_at = '2027-05-01T10:00:00+02:00' WHERE id = ?", (h["id"],))
+            c.commit()
+            service.klassa(
+                c, h["id"], "inkommen_handling", "EJ_ALLMAN", "3.2", "INKOMMEN", "2027-05-01T10:00:00+02:00",
+                "Okänd", "Skolan", "AI-påhittad rubrik som inte får skriva över portalrubriken",
+                sekretess_lagrum=[], sekretess_falt=[], handlingstyp=FOREMAL_TYP, aktor=("AI", "AI"),
+            )
+            efter = c.execute("SELECT * FROM handling WHERE id = ?", (h["id"],)).fetchone()
+            assert efter["process_kod"] == "3.2"
+            assert efter["handlingstyp"] == FOREMAL_TYP
+            assert efter["bevaras_till"] is not None
+            assert efter["allman_status"] == "ALLMAN", "inskickad portalhandling får inte sänkas till EJ_ALLMAN"
+            assert efter["riktning"] == "UPPRATTAD"
+            assert efter["beskrivning"] == h["beskrivning"], "verifierad PII-fri portalrubrik får inte skrivas över"
+            assert "OSL 23:2 st.2" in json.loads(efter["sekretess_lagrum"] or "[]"), "sekretessgolvet måste behållas"
+
+        # Kontrollera webbklagomål: process_kod NULL -> klassas till 3.2 med 7 år, behåller OSL 23:1 + dold avsandare!
+        h_kw = c.execute(
+            "SELECT id, process_kod, beskrivning, sekretess_lagrum, sekretess_falt FROM handling "
+            "WHERE kanal = 'WEBB' ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        assert h_kw["process_kod"] is None and h_kw["id"] in inkorg_ids
+        service.klassa(
+            c, h_kw["id"], "inkommen_handling", "ALLMAN", "3.2", "INKOMMEN", "2027-05-01T10:00:00+02:00",
+            "Klara Kvast", "Skolan", "AI-rubrik med namn Klara",
+            sekretess_lagrum=[], sekretess_falt=[],
+            handlingstyp="Klagomål och synpunkter – rutinmässiga (4 kap. 8 §)", aktor=("AI", "AI"),
+        )
+        kw_efter = c.execute("SELECT * FROM handling WHERE id = ?", (h_kw["id"],)).fetchone()
+        assert kw_efter["process_kod"] == "3.2" and kw_efter["bevaras_till"] is not None
+        assert kw_efter["beskrivning"] == h_kw["beskrivning"]
+        assert "OSL 23:1" in json.loads(kw_efter["sekretess_lagrum"] or "[]")
+        assert "avsandare" in json.loads(kw_efter["sekretess_falt"] or "[]")
+        assert h_kw["id"] not in {r["id"] for r in service.inkorg_lista(c)}
+
+        # Kontrollera portalklagomål + bilaga i inkorg_lista().
+        aid_kp = c.execute("SELECT MAX(id) FROM arende WHERE typ = 'KLAGOMAL_SKOLA'").fetchone()[0]
+        hs_kp = c.execute("SELECT id, process_kod FROM handling WHERE arende_id = ? ORDER BY id", (aid_kp,)).fetchall()
+        assert len(hs_kp) == 2
+        for h in hs_kp:
+            assert h["process_kod"] is None and h["id"] in inkorg_ids
+    finally:
+        c.close()
+
+
+def test_k5_k6_arv_och_anteckning_med_process_koas_till_ai_klassaren(env):
+    """K5 + K6: EHT-formulär (arv_fran_arendet, G38) och tjänsteanteckning med förvald process behåller sin
+    process direkt men får ai_vantar = 1 så de köas till inkorg_lista() och guide.ai_ko()."""
+    from test_eht_formular import INFORMERA, nytt_krankningsarende, skicka, uppgift
+    from diarium import guide, service
+
+    client, db = env
+    logga_in(client, "EHT")
+    aid = nytt_krankningsarende(client)
+    uid = uppgift(db, aid, "INFORMERA_REKTOR")
+    assert skicka(client, aid, uid, INFORMERA).status_code in (200, 204)
+    hid_eht = json.loads(rader(db, f"SELECT data FROM arende_uppgift WHERE id = {int(uid)}"))["handling_id"]
+
+    logga_in(client, "ADMIN")
+    r_ant = client.post(
+        "/api/skapa/anteckning",
+        data={
+            "typ": "TELEFON", "rubrik": "Samtal om skolskjuts", "med_vem": "vårdnadshavare",
+            "text": "Fråga om busstider för höstterminen.", "datum": "2026-05-02", "process_kod": "2.1",
+        },
+        headers={"HX-Request": "true", "X-CSRF": client.cookies.get("csrf")},
+        follow_redirects=False,
+    )
+    assert r_ant.status_code == 200, r_ant.text
+    hid_ant = r_ant.json()["handling_id"]
+
+    c = _db(db)
+    try:
+        # Båda har process_kod satt direkt, men ai_vantar = 1 -> båda finns i inkorg_lista() och ai_ko()!
+        assert c.execute("SELECT process_kod, ai_vantar FROM handling WHERE id = ?", (hid_eht,)).fetchone()[:] == ("3.3", 1)
+        assert c.execute("SELECT process_kod, ai_vantar FROM handling WHERE id = ?", (hid_ant,)).fetchone()[:] == ("2.1", 1)
+        inkorg_ids = {r["id"] for r in service.inkorg_lista(c)}
+        assert hid_eht in inkorg_ids and hid_ant in inkorg_ids
+        ko = guide.ai_ko(c)
+        assert ko is not None and ko["antal"] >= 2
+
+        # AI klassar anteckningen -> respekterar människans process 2.1, sätter handlingstyp + 7-årsdatum och nollar ai_vantar.
+        skolskjuts_typ = "Skolskjuts och skolmåltider (ansökningar, specialkost och drift)"
+        service.klassa(
+            c, hid_ant, "inkommen_handling", "ALLMAN", "9.9", "INKOMMEN", "2026-05-02",
+            "", "", "AI rubrik", handlingstyp=skolskjuts_typ, aktor=("AI", "AI"),
+        )
+        ant = c.execute("SELECT process_kod, handlingstyp, bevaras_till, ai_vantar FROM handling WHERE id = ?", (hid_ant,)).fetchone()
+        assert ant["process_kod"] == "2.1"
+        assert ant["handlingstyp"] == skolskjuts_typ
+        assert ant["bevaras_till"] == "2033-05-02"
+        assert ant["ai_vantar"] == 0
+        assert hid_ant not in {r["id"] for r in service.inkorg_lista(c)}
+
+        # AI klassar EHT-formuläret -> sätter handlingstyp, nollar ai_vantar och auto-godkänner (eht_formular_handling).
+        krank_typ = "Kränkande behandling och trakasserier – anmälan, utredning och åtgärder (6 kap. skollagen)"
+        service.klassa(
+            c, hid_eht, "inkommen_handling", "ALLMAN", "3.3", "UPPRATTAD", "2027-05-02",
+            "", "", "AI rubrik", handlingstyp=krank_typ, aktor=("AI", "AI"),
+        )
+        eht_h = c.execute("SELECT handlingstyp, ai_vantar, granskad_av FROM handling WHERE id = ?", (hid_eht,)).fetchone()
+        assert eht_h["handlingstyp"] == krank_typ
+        assert eht_h["ai_vantar"] == 0
+        assert eht_h["granskad_av"] == "AI-stödet (automatiskt)"
+    finally:
+        c.close()
+
+
+def test_k7_arlig_statusrad_och_migrering_av_ogiltig_14(env, monkeypatch):
+    """K7 (T4): handling.html och Fråga AI säger 'AI:ns förslag' bara när AI-klassaren faktiskt har klassat
+    handlingen — aldrig på grund av hårdkodad/ärvd process_kod. Historisk '1.4' migreras bort."""
+    from diarium import chatt, foremal, service
+    from diarium.db import init_db
+
+    client, db = env
+    foremal._SENASTE.clear()
+    falsk_post(monkeypatch)
+    porten(client, ANMALAN["epost"])
+
+    c = _db(db)
+    elev = c.execute(
+        "SELECT id FROM person WHERE aktiv = 1 AND typ = 'ELEV' AND COALESCE(skydd, 0) = 0 ORDER BY id LIMIT 1"
+    ).fetchone()
+    c.close()
+
+    r = client.post(
+        "/lamna-in/foremal",
+        data={
+            "person_id": str(elev["id"]),
+            "foremal": "Snus",
+            "beskrivning": "Omhändertog snus under lektionen i sal 12 efter tillsägelse.",
+            "grund": "STORANDE",
+            "aterlamnande": "VARDNADSHAVARE",
+            "ai_rubrik": "Omhändertagande av snus – åk 8A",
+            "ai_text": "Personal omhändertog snus under lektionen i sal 12.",
+        },
+    )
+    assert r.status_code == 200, r.text
+    aid = rader(db, "SELECT MAX(id) FROM arende WHERE typ = 'OMHANDERTAGANDE'")
+    hid = rader(db, f"SELECT MIN(id) FROM handling WHERE arende_id = {int(aid)}")
+
+    # Före AI-klassning: aldrig "AI:ns förslag – ingen människa har godkänt än" (inte heller i Fråga AI!).
+    logga_in(client, "ADMIN")
+    html_fore = client.get(f"/handlingar/{hid}").text
+    assert "AI:ns förslag – ingen människa har godkänt än" not in html_fore
+    c = _db(db)
+    try:
+        ht_fore = json.loads(chatt.handling_text(c, hid))
+        assert "AI:ns förslag" not in ht_fore["uppgifterna_ar"]
+
+        # Efter AI-klassning: nu ska "AI:ns förslag" visas ärligt!
+        service.klassa(
+            c, hid, "inkommen_handling", "ALLMAN", "3.2", "UPPRATTAD", "2027-05-03T10:00:00+02:00",
+            "", "", "Ignoreras", handlingstyp=FOREMAL_TYP, aktor=("AI", "AI"),
+        )
+        ht_efter = json.loads(chatt.handling_text(c, hid))
+        assert "AI:ns förslag" in ht_efter["uppgifterna_ar"]
+    finally:
+        c.close()
+
+    html_efter = client.get(f"/handlingar/{hid}").text
+    assert "AI:ns förslag – ingen människa har godkänt än" in html_efter
+
+    # Migrering av historisk ogiltig '1.4': ogranskad -> process_kod NULL + ai_vantar 1, granskad -> 3.2.
+    c = _db(db)
+    try:
+        with c:
+            c.execute(
+                "INSERT INTO handling (riktning, allman_status, kanal, inkom_at, beskrivning, process_kod) "
+                "VALUES ('INKOMMEN', 'ALLMAN', 'WEBB', '2027-05-01T10:00:00+02:00', 'Gammalt ogranskat 1.4', '1.4')"
+            )
+            h_og = c.execute("SELECT last_insert_rowid()").fetchone()[0]
+            c.execute(
+                "INSERT INTO handling (riktning, allman_status, kanal, inkom_at, beskrivning, process_kod, granskad_av) "
+                "VALUES ('INKOMMEN', 'ALLMAN', 'WEBB', '2027-05-01T10:00:00+02:00', 'Gammalt granskat 1.4', '1.4', 'Rita')"
+            )
+            h_gr = c.execute("SELECT last_insert_rowid()").fetchone()[0]
+        init_db(c)
+        assert c.execute("SELECT process_kod, ai_vantar FROM handling WHERE id = ?", (h_og,)).fetchone()[:] == (None, 1)
+        assert c.execute("SELECT process_kod FROM handling WHERE id = ?", (h_gr,)).fetchone()[0] == "3.2"
+    finally:
+        c.close()
