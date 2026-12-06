@@ -143,6 +143,20 @@
     <div class="form-row" data-bara-for-typ="PU_INCIDENT" hidden><label for="nytt-arende-kannedom">När fick ni veta om incidenten? (tomt: nu)</label>
         <input type="text" id="nytt-arende-kannedom" name="kannedom_at" inputmode="numeric" autocomplete="off" placeholder="2026-11-04 09:30" aria-describedby="nytt-arende-kannedom-tips">
         <small id="nytt-arende-kannedom-tips">De 72 timmarna för att anmäla till IMY räknas härifrån (artikel 33). Skriv inga namn i rubriken.</small></div>
+    <div data-bara-for-typ="GDPR_RADERING" hidden>
+        <p class="hjalptext">Förfrågan registreras automatiskt som handling i ärendet (process 1.2, sparas i 7 år). På nästa sida finns ett förifyllt standardsvar klart att skicka med ett klick. Kom begäran som mejl i diariet kan du också starta ärendet direkt från mejlet.</p>
+        <div class="form-row"><label for="nytt-arende-rad-kanal">Hur kom begäran in?</label>
+            <select id="nytt-arende-rad-kanal" name="radering_kanal">
+                <option value="MEJL">E-post</option>
+                <option value="BREV">Brev</option>
+                <option value="TELEFON">Telefon</option>
+                <option value="BESOK">Besök</option>
+            </select></div>
+        <div class="form-row"><label for="nytt-arende-rad-kontakt">Kontakt för svaret (e-post eller adress, frivilligt)</label>
+            <input type="text" id="nytt-arende-rad-kontakt" name="radering_kontakt" maxlength="200" autocomplete="off" placeholder="Till exempel namn@example.se (döljs i diariet)"></div>
+        <div class="form-row"><label for="nytt-arende-rad-vad">Vad personen begär att radera (frivilligt)</label>
+            <textarea id="nytt-arende-rad-vad" name="radering_vad" rows="2" maxlength="2000" placeholder="Till exempel: personuppgifter och handlingar i diariet"></textarea></div>
+    </div>
     <button type="submit">Starta ärendet</button>
 </form>
 </details>

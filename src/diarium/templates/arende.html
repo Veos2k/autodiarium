@@ -48,6 +48,44 @@
 {% include "_hor_ihop.html" %}
 {% if overk %}{% include "_overklagande.html" %}{% endif %}
 
+{% if gdpr_radering %}
+<section class="kort" id="gdpr-radering">
+<h2><span class="del-ikon">{{ ikon("begaran") }}</span>Svar på begäran om radering (GDPR)</h2>
+{% if gdpr_radering.oppet and user.roll in ("ADMIN", "BESLUTSFATTARE") %}
+<p>Allmänna handlingar ska bevaras enligt lag (29 kap. 16 f § skollagen och från 2029 arkivlagen) och kan inte raderas (artikel 17.3 b och d dataskyddsförordningen). Svar ska lämnas inom en månad{% if gdpr_radering.tidsmal_at %} (senast <strong>{{ gdpr_radering.tidsmal_at | dag }}</strong>){% endif %}.</p>
+<p class="hjalptext">Kontrollera kort om begäran också gäller uppgifter utanför allmänna handlingar (till exempel ett samtyckesbaserat foto på webben) – ändra i så fall svaret nedan innan du skickar.</p>
+<form hx-post="/api/arenden/{{ arende.id }}/gdpr-radering/besvara" hx-disabled-elt="find button[type=submit]">
+    <div class="form-row">
+        <label for="gdpr-rad-epost">Mottagarens e-post (frivilligt)</label>
+        <input type="email" id="gdpr-rad-epost" name="mottagare_epost" value="{{ gdpr_radering.mottagare_epost }}" maxlength="200" autocomplete="off" placeholder="namn@example.se">
+    </div>
+    {% if gdpr_radering.epost_installd %}
+    <div class="form-row">
+        <label class="val"><input type="checkbox" name="skicka_epost" value="1"{% if gdpr_radering.mottagare_epost %} checked{% endif %}> Skicka svaret med e-post direkt</label>
+    </div>
+    {% else %}
+    <p class="hjalptext">E-post är inte inställd här. Svaret registreras som PDF i ärendet så att du kan ladda ner och skicka det själv.</p>
+    {% endif %}
+    <div class="form-row">
+        <label for="gdpr-rad-svar">Förifyllt standardsvar</label>
+        <textarea id="gdpr-rad-svar" name="svar_text" rows="12" required>{{ gdpr_radering.svar_text }}</textarea>
+    </div>
+    <p class="knapprad"><button type="submit">{{ "Skicka svar, registrera i ärendet och avsluta" if gdpr_radering.epost_installd else "Registrera svar och avsluta ärendet" }}</button></p>
+</form>
+{% elif gdpr_radering.oppet %}
+<p>Ärendet väntar på standardsvar enligt artikel 12.4 och artikel 17.3 dataskyddsförordningen.</p>
+{% else %}
+<p>Svaret är registrerat i ärendet och ärendet är avslutat.</p>
+{% if gdpr_radering.svar_handling %}
+<p class="knapprad">
+    <a class="knapp sekundar" href="/handlingar/{{ gdpr_radering.svar_handling.id }}?arende={{ arende.id }}">Öppna svarshandlingen</a>
+    {% if gdpr_radering.svar_handling.fil_id %}<a class="knapp" href="/filer/{{ gdpr_radering.svar_handling.fil_id }}">Ladda ner svaret (PDF)</a>{% endif %}
+</p>
+{% endif %}
+{% endif %}
+</section>
+{% endif %}
+
 
 {% if begaran %}
 <section class="kort">
@@ -133,7 +171,7 @@
 </details>
 {% endif %}
 {# I ett klagomål är klagomålets steg arbetet: Nya filer är stängt där, så att stegen syns utan att man rullar (U11). #}
-<details class="lagg-till-del"{% if not lt_sokt and not klagomal %} open{% endif %}>
+<details class="lagg-till-del"{% if not lt_sokt and not klagomal and not gdpr_radering %} open{% endif %}>
 <summary><span class="rad-ikon">{{ ikon("ladda_upp") }}</span>Nya filer</summary>
 <form hx-post="/api/skapa/filer" hx-encoding="multipart/form-data" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" data-kraver-inmatning>
     <input type="hidden" name="arende_id" value="{{ arende.id }}">

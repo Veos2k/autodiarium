@@ -65,7 +65,7 @@ _UTAN_MARKERING = ("COALESCE(h.sekretess_lagrum, '[]') IN ('[]', '') AND COALESC
 
 
 _INTE_BEGARAN = (
-    "COALESCE(h.arende_id, 0) NOT IN (SELECT id FROM arende WHERE typ LIKE 'BEGARAN%') AND h.id NOT IN ("
+    "COALESCE(h.arende_id, 0) NOT IN (SELECT id FROM arende WHERE typ LIKE 'BEGARAN%' OR typ = 'GDPR_RADERING') AND h.id NOT IN ("
     "SELECT x FROM (SELECT kalla_handling_id AS x FROM begaran UNION SELECT svar_handling_id FROM begaran "
     "UNION SELECT fullmakt_handling_id FROM begaran UNION SELECT mottagningsbevis_handling_id FROM begaran) "
     "WHERE x IS NOT NULL)")
@@ -97,7 +97,7 @@ def _datum_sql():
 # Klagomål och elevärenden: rubriken är fritext, och den kan ha ett namn eller en klass. Det öppna diariet visar
 # ärendets sort i stället, och söker inte på rubriken (T15, användaren 2026-11-14). Styrelsen får klagomålets tvättade
 # rubrik; i elevärenden räcker sorten, som i utdraget till kommunen.
-_DOLD_RUBRIK = ("KRANKNING", "ELEVHALSA", "FRANVARO", "KLAGOMAL", "KLAGOMAL_SKOLA")  # ELEVARENDE_TYPER, KLAGOMAL_TYPER
+_DOLD_RUBRIK = ("KRANKNING", "ELEVHALSA", "FRANVARO", "KLAGOMAL", "KLAGOMAL_SKOLA", "GDPR_RADERING")  # ELEVARENDE_TYPER, KLAGOMAL_TYPER, GDPR_RADERING
 PUBLIKA_FACETTER = ("amne", "dokumenttyp", "verksamhet", "motpart")
 
 

@@ -267,6 +267,10 @@ def att_gora(conn, user, now=None):
             ut.append(("eht", vad + ("" if a["tilldelad_id"] else ". Ingen ansvarar för det än") + via,
                        f"/eht/arenden/{a['id']}", tid, prio, f"a{a['id']}"))
             continue
+        if a["typ"] == "GDPR_RADERING":
+            ut.append(("skicka", f"Begäran om radering {a['arende_nr']}: skicka standardsvar och avsluta{via}",
+                       f"/arenden/{a['id']}#gdpr-radering", tid, prio, f"a{a['id']}"))
+            continue
         if fas_nr == 3:
             ut.append(("prova", f"{vad}. Allt är gjort: skriv resultatet och avsluta ärendet{via}", f"/arenden/{a['id']}#avsluta",
                        tid, prio, f"a{a['id']}"))
@@ -680,6 +684,7 @@ KLART_API = [
     ("POST", r"/api/rattelser/\d+/godkann", "Klart. Rättelsen är godkänd och införd."),
     ("POST", r"/api/rattelser/\d+/avsla", "Klart. Rättelseförslaget är avslaget."),
     ("POST", r"/api/handlingar/\d+", "Ändringarna är sparade."),
+    ("POST", r"/api/arenden/\d+/gdpr-radering/besvara", "Klart. Svaret är registrerat och ärendet är avslutat."),
     ("POST", r"/api/arenden", "Klart. Ärendet är skapat."),
     ("POST", r"/api/arenden/\d+/deltagare/\d+/andra", "Klart. Deltagaren är ändrad."),
     ("POST", r"/api/arenden/\d+/deltagare/\d+/ta-bort", "Klart. Deltagaren är borttagen ur ärendet."),

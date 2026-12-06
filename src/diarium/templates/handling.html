@@ -268,12 +268,13 @@ klicka <strong>Godkänn utan process</strong>. Det sparas i loggen.</p>
             <option value="KLAGOMAL_SKOLA">Klagomål till skolan</option>
             <option value="KLAGOMAL">Klagomål till huvudman</option>
             <option value="PU_INCIDENT">Personuppgiftsincident</option>
+            <option value="GDPR_RADERING">Begäran om radering (GDPR)</option>
         </select></div>
     <button type="submit">Starta nytt ärende</button>
 </form>
 </div>{% endif %}
 {% if kan_begaran %}<div class="flikpanel" id="starta-begaran" hidden>
-<div class="statusrad"><small>Om handlingen är en begäran och AI-stödet inte har upptäckt det.</small> {% call hjalp() %}Använd det här om handlingen är en begäran om allmän handling eller ett registerutdrag, och AI-stödet inte har upptäckt det. Handlingen visas i sin helhet på begäransidan.{% endcall %}</div>
+<div class="statusrad"><small>Om handlingen är en begäran och AI-stödet inte har upptäckt det. Gäller det en begäran om radering enligt GDPR? Välj fliken <strong>Starta nytt ärende</strong> → <em>Begäran om radering (GDPR)</em>.</small> {% call hjalp() %}Använd det här om handlingen är en begäran om allmän handling eller ett registerutdrag, och AI-stödet inte har upptäckt det. Handlingen visas i sin helhet på begäransidan.{% endcall %}</div>
 <form hx-post="/api/begaran" hx-disabled-elt="button">
     <input type="hidden" name="kalla_handling_id" value="{{ handling.id }}">
     <div class="form-row">

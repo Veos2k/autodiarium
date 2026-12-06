@@ -6236,9 +6236,22 @@ var MKD = (function () {
 // Fält som bara gäller en viss typ av ärende (personuppgiftsincident: när skolan fick veta, användaren 2026-11-04).
 document.querySelectorAll('select[data-visa-for-typ]').forEach(sel => {
     const form = sel.closest('form');
-    const visa = () => form.querySelectorAll('[data-bara-for-typ]').forEach(el => {
-        el.hidden = !el.dataset.baraForTyp.split(' ').includes(sel.value);  // flera typer med mellanslag (K8)
-    });
+    const rubrik = form && form.querySelector('input[name="rubrik"]');
+    const STANDARD_GDPR = 'Begäran om radering enligt GDPR';
+    const visa = () => {
+        form.querySelectorAll('[data-bara-for-typ]').forEach(el => {
+            el.hidden = !el.dataset.baraForTyp.split(' ').includes(sel.value);  // flera typer med mellanslag (K8)
+        });
+        if (rubrik) {
+            if (sel.value === 'GDPR_RADERING' && !rubrik.value.trim()) {
+                rubrik.value = STANDARD_GDPR;
+                rubrik.dataset.autoRubrik = '1';
+            } else if (sel.value !== 'GDPR_RADERING' && rubrik.dataset.autoRubrik === '1' && rubrik.value === STANDARD_GDPR) {
+                rubrik.value = '';
+                delete rubrik.dataset.autoRubrik;
+            }
+        }
+    };
     sel.addEventListener('change', visa);
     visa();
 });

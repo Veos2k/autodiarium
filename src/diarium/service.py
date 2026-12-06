@@ -1228,6 +1228,7 @@ ARENDE_TYPER = {
     "PERSONAL": "Personal och arbetsmiljö",
     "AVTAL": "Avtal och inköp",
     "PU_INCIDENT": "Personuppgiftsincident",
+    "GDPR_RADERING": "Begäran om radering (GDPR)",
 }
 # Personuppgiftsincident (användaren 2026-11-04, incidentrutin): ärendet får en uppgift att anmäla till IMY inom
 # 72 timmar från att skolan fick kännedom (artikel 33), eller skriva varför det inte behövs. Klockan räknar timmar,
@@ -1563,6 +1564,9 @@ def arende_skapa(conn, rubrik, typ="ARENDE", process_kod=None,
             _incident_klocka(conn, arende_id, kannedom or nu, aktor)
         if typ == "KLAGOMAL_SKOLA":
             _klagomal_till_skolan(conn, arende_id, nu, aktor)
+        if typ == "GDPR_RADERING":
+            from . import gdpr_radering
+            gdpr_radering.initiera_arende(conn, arende_id, nu, aktor)
     if typ == "KLAGOMAL":
         # Klagomålet får sin process direkt, vilken väg ärendet än skapas (skollagen 4 kap. 8 §, användaren 2026-11-10).
         from . import klagomal
@@ -4968,6 +4972,10 @@ def arende_andra(conn, arende_id, rubrik=None, aktor=("SYSTEM", None), typ=None,
     if nya.get("typ") == "KLAGOMAL_SKOLA":
         with conn:
             _klagomal_till_skolan(conn, arende_id, stockholm_now(), aktor)
+    if nya.get("typ") == "GDPR_RADERING":
+        from . import gdpr_radering
+        with conn:
+            gdpr_radering.initiera_arende(conn, arende_id, stockholm_now(), aktor)
     return nya
 
 

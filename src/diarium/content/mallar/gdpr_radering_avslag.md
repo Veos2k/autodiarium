@@ -13,10 +13,10 @@ Du begärde {{begaran_datum}} att vi raderar personuppgifter om dig ({{arendenum
 
 Vi kan inte radera följande uppgifter: {{uppgifter}}
 
-Skäl: Uppgifterna finns i allmänna handlingar. Vi är skyldiga enligt lag att bevara dem (29 kap. 16 f § skollagen, och från 2029 arkivlagen). Rätten till radering gäller inte när behandlingen behövs för att uppfylla en rättslig förpliktelse (artikel 17.3 b dataskyddsförordningen).
+Skäl: Uppgifterna finns i allmänna handlingar. Vi är skyldiga enligt lag att bevara dem (29 kap. 16 f § skollagen, och från 2029 arkivlagen). Rätten till radering gäller inte när behandlingen behövs för att uppfylla en rättslig förpliktelse eller för arkivändamål av allmänt intresse (artikel 17.3 b och artikel 17.3 d dataskyddsförordningen).
 
 Uppgifterna gallras när bevarandetiden har gått ut.
 
-Du har rätt att lämna klagomål till Integritetsskyddsmyndigheten (IMY). Frågor? Kontakta vårt dataskyddsombud: {{kontaktperson_dso}}.
+Du har rätt att lämna klagomål till Integritetsskyddsmyndigheten (IMY) och att begära rättslig prövning i allmän domstol (artikel 12.4 dataskyddsförordningen). Frågor? Kontakta vårt dataskyddsombud: {{kontaktperson_dso}}.
 
 {{beslutsfattare}}, {{beslutsdatum}}

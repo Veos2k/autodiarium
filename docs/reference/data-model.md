@@ -77,7 +77,7 @@ A case. Requests have their own case.
 | Column | Meaning |
 |---|---|
 | `arende_nr` | The case number, `YYYY-NNNN` |
-| `typ` | `ARENDE`, a case type such as `KRANKNING` (the student-case types are `KRANKNING`, `ELEVHALSA`, `FRANVARO`; `SKADEGORELSE` is a normal case in the diarium since 2026-10-24, and `KLAGOMAL` and `OLYCKA` since 2026-11-03), `KLAGOMAL` is a klagomål to the huvudman (the board's process) and `KLAGOMAL_SKOLA` a klagomål to the school (since 2026-11-16: the principal is responsible and gets the tasks `SKOLA_BEKRAFTA` and `SKOLA_SVARA`; not sent to the board), `PU_INCIDENT` (a personal data breach: `tidsmal_at` is 72 hours after the school learned of it, with a task `mall` `IMY_72H`), or `BEGARAN_TF` / `BEGARAN_GDPR` |
+| `typ` | `ARENDE`, a case type such as `KRANKNING` (the student-case types are `KRANKNING`, `ELEVHALSA`, `FRANVARO`; `SKADEGORELSE` is a normal case in the diarium since 2026-10-24, and `KLAGOMAL` and `OLYCKA` since 2026-11-03), `KLAGOMAL` is a klagomål to the huvudman (the board's process) and `KLAGOMAL_SKOLA` a klagomål to the school (since 2026-11-16: the principal is responsible and gets the tasks `SKOLA_BEKRAFTA` and `SKOLA_SVARA`; not sent to the board), `PU_INCIDENT` (a personal data breach: `tidsmal_at` is 72 hours after the school learned of it, with a task `mall` `IMY_72H`), `GDPR_RADERING` (a GDPR article 17 erasure request: `tidsmal_at` is 1 calendar month per art. 12.3–12.4 GDPR, hidden from `/oppet`, with pre-filled standard refusal reply and 1-click PDF registration + e-mail + close via `gdpr_radering.py`), or `BEGARAN_TF` / `BEGARAN_GDPR` |
 | `status` | `OPPEN` or `AVSLUTAD` |
 | `tilldelad_id` | The user the case is assigned to |
 | `tidsmal_at` | The target time for the case (ISO time) |

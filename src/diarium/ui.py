@@ -2031,6 +2031,8 @@ def register_ui_routes(app):
             # när ärendet skapas eller får typen Klagomål (service), och för äldre ärenden av migreringen i db.py.
             from . import klagomal as _kl
             klagomal_vy = _kl.vy(conn, id, user["roll"]) if _kl.finns(conn, id) else None
+            from . import gdpr_radering as _gr
+            gdpr_radering_vy = _gr.utkast(conn, id, user) if arende_dict["typ_kod"] == _gr.TYP else None
             ansvariga = [dict(r) for r in conn.execute(  # R4: aldrig revisorn; E6: elevhälsoteamet bara i elevärenden
                 "SELECT id, namn, roll FROM anvandare WHERE aktiv = 1 AND roll IN ('SYSADMIN', 'ADMIN', 'BESLUTSFATTARE') "
                 "ORDER BY namn")]
@@ -2060,6 +2062,7 @@ def register_ui_routes(app):
                 # bredvid, så att ingen undrar varför (användaren 2026-11-11).
                 "ta_bort_hinder": _ta_bort_hinder(conn, id) if user["roll"] == "ADMIN" else None,
                 "klagomal": klagomal_vy,
+                "gdpr_radering": gdpr_radering_vy,
                 # Samma datum som räknas fram, inte det som råkade sparas när ärendet skapades.
                 "arende": {**arende_dict, "bevaras_till": arende_gallringstid(conn, id)[0]},
                 "handlings": handlings,

@@ -1857,7 +1857,10 @@ async def arende_ny(request: Request):
     """Skapa ett ärende. handling_id: koppla handlingen till det nya ärendet."""
     user = require_role(request, "ADMIN", "BESLUTSFATTARE", "EHT")  # registratorn, beslutsfattaren och EHT registrerar
     form = await request.form()
+    typ = str(form.get("typ", "") or "ARENDE")
     rubrik = " ".join(str(form.get("rubrik", "")).split())
+    if not rubrik and typ == "GDPR_RADERING":
+        rubrik = "Begäran om radering enligt GDPR"
     if not rubrik:
         raise HTTPException(400, "Skriv en rubrik för ärendet.")
     hid = str(form.get("handling_id", "")).strip()
@@ -1870,7 +1873,6 @@ async def arende_ny(request: Request):
         # (användaren 2026-11-10). Handlingens process följer med handlingen, inte ärendet.
         try:
             from .service import ARENDE_TYPER, ELEVARENDE_TYPER, ELEVARENDE_ROLLER
-            typ = str(form.get("typ", "") or "ARENDE")
             if typ not in ARENDE_TYPER:
                 raise HTTPException(400, "Välj en typ i listan.", headers={"X-Fel-Falt": "typ"})
             # Elevhälsoteamet skapar bara elevärenden, och ser inga handlingar i diariet (E1, E3).
@@ -1919,6 +1921,17 @@ async def arende_ny(request: Request):
             raise HTTPException(400, _rubrik_fel(e))
         if hid:
             handling_koppla(conn, int(hid), aid, aktor=("ANVANDARE", str(user["id"])))
+            if typ == "GDPR_RADERING":
+                from . import gdpr_radering as _gr
+                _gr.klassa_inkommen_handling(conn, int(hid), aid, aktor=("ANVANDARE", str(user["id"])))
+        elif typ == "GDPR_RADERING":
+            from . import gdpr_radering as _gr
+            _gr.registrera_begaran(
+                conn, get_store(), aid, user,
+                vad=str(form.get("radering_vad") or ""),
+                kontakt=str(form.get("radering_kontakt") or ""),
+                kanal=str(form.get("radering_kanal") or "MEJL"),
+            )
         # Nytt elevärende från Elevkortet eller med eleverna valda i Nytt elevärende: de blir deltagare direkt
         # (användaren 2026-10-21 och 2026-10-23).
         if pids and typ in ELEVARENDE_TYPER and user["roll"] in ELEVARENDE_ROLLER:
@@ -1944,11 +1957,57 @@ async def arende_ny(request: Request):
         if typ in ELEVARENDE_TYPER and user["roll"] in ELEVARENDE_ROLLER:
             return JSONResponse({"id": aid, "arende_nr": nr}, headers={"HX-Redirect": f"/eht/arenden/{aid}"},
                                 background=_fyll_direkt(aid))
+        if typ == "GDPR_RADERING":
+            return JSONResponse({"id": aid, "arende_nr": nr},
+                                headers={"HX-Redirect": f"/arenden/{aid}#gdpr-radering"})
         # Utan handling är ärendet bara en struktur: då säger kvittot det, och inte att en handling ligger i det
         # (användaren 2026-11-10).
         return JSONResponse({"id": aid, "arende_nr": nr},
                             headers={"HX-Redirect": f"/arenden/{aid}?klart={'ny-arende' if hid else 'ny-arende-tom'}#uppgifter"},
                             background=_klagomal_tvatta(aid) if typ == "KLAGOMAL" else None)
+    finally:
+        conn.close()
+
+
+@app.post("/api/arenden/{id}/gdpr-radering/besvara")
+async def arende_gdpr_radering_besvara(request: Request, id: int):
+    """GR3: registrera standardsvar på begäran om radering (GDPR) som PDF, mejla om möjligt och avsluta ärendet."""
+    from . import gdpr_radering
+    from .service import ArendeStangt
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    form = await request.form()
+    svar_text = str(form.get("svar_text") or "")
+    mottagare_epost = str(form.get("mottagare_epost") or "").strip()
+    skicka_epost = str(form.get("skicka_epost") or "") == "1"
+    conn = get_db()
+    try:
+        try:
+            res = gdpr_radering.besvara(
+                conn, get_store(), id, user, svar_text,
+                mottagare_epost=mottagare_epost, skicka_epost=skicka_epost,
+            )
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        except ArendeStangt as e:
+            raise HTTPException(409, str(e))
+        except ValueError as e:
+            msg = str(e)
+            if ": " in msg:
+                falt, _, text = msg.partition(": ")
+                raise HTTPException(400, text, headers={"X-Fel-Falt": falt})
+            raise HTTPException(400, msg, headers={"X-Fel-Falt": "svar_text"})
+        except gdpr_radering.EpostFel as e:
+            raise HTTPException(
+                502,
+                f"E-posten gick inte att skicka ({e}). Inget är sparat. Försök igen, "
+                "eller bocka ur e-post och ladda ner svars-PDF:en för att skicka själv.",
+            )
+        meddelande = (
+            "Klart. Svaret är skickat med e-post, registrerat i ärendet och ärendet är avslutat."
+            if res["epost_skickad"]
+            else "Klart. Svaret är registrerat som PDF och ärendet är avslutat. Ladda ner svaret nedan för att skicka det."
+        )
+        return JSONResponse(res, headers=kvitto(meddelande, **{"HX-Redirect": f"/arenden/{id}"}))
     finally:
         conn.close()
 
