@@ -1849,6 +1849,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
         (a.url || '') === (b.url || '') &&
         (a.lankText || '') === (b.lankText || '') &&
         !!a.visaKnapp === !!b.visaKnapp);
+    const statusAtgarder = new Map();  // lokala Försök igen-callbacks per jobbId (OF9, sparas inte i storage)
     const uppdateraStatusNod = (d, t) => {
         d.className = 'chatt-svar chatt-status chatt-status-' + (t.status || 'klar');
         if (t.jobbId) d.dataset.jobbId = t.jobbId;
@@ -1881,7 +1882,9 @@ document.body.addEventListener('htmx:afterRequest', e => {
         } else if (ind) {
             ind.remove();
         }
-        const atgTyp = (t.visaKnapp && sammaSida(t.url)) ? 'knapp'
+        const forsokFn = (t.status === 'fel' && t.jobbId) ? statusAtgarder.get(t.jobbId) : null;
+        const atgTyp = forsokFn ? 'forsok'
+            : (t.visaKnapp && sammaSida(t.url)) ? 'knapp'
             : (t.url && t.url.startsWith('/') && !t.url.startsWith('//') && !sammaSida(t.url)) ? ('lank:' + t.url + ':' + (t.lankText || '')) : '';
         let rad = d.querySelector(':scope > p.chatt-status-atgard');
         if (!atgTyp) {
@@ -1891,7 +1894,15 @@ document.body.addEventListener('htmx:afterRequest', e => {
             rad = document.createElement('p');
             rad.className = 'chatt-status-atgard';
             rad.dataset.atg = atgTyp;
-            if (atgTyp === 'knapp') {
+            if (atgTyp === 'forsok') {
+                const b = document.createElement('button');
+                b.type = 'button'; b.className = 'sekundar liten'; b.textContent = 'Försök igen';
+                b.addEventListener('click', () => {
+                    const fn = statusAtgarder.get(t.jobbId);
+                    if (typeof fn === 'function') fn();
+                });
+                rad.append(b);
+            } else if (atgTyp === 'knapp') {
                 rad.append('Du har ändrat i fälten. Spara först om du vill behålla det. ');
                 const b = document.createElement('button');
                 b.type = 'button'; b.className = 'sekundar liten'; b.textContent = 'Visa förslagen';
@@ -1971,7 +1982,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
         };
         if (idx >= 0 && statusLika(hist[idx], ny)) {
             if (!bef) visa();
-            else synkPrick();
+            else { uppdateraStatusNod(bef, ny); synkPrick(); }
             sag();
             return;
         }
@@ -2060,6 +2071,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
     const aiChatt = {
         starta(cfg) {
             if (!cfg || !cfg.id) return;
+            statusAtgarder.delete(cfg.id);
             lokalaAktiva.add(cfg.id);
             stangdaJobb.delete(cfg.id);
             sattStatus(cfg.id, {
@@ -2073,6 +2085,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
         },
         klar(id, text, opts = {}) {
             if (!id) return;
+            statusAtgarder.delete(id);
             lokalaAktiva.delete(id);
             const nyJobb = lasJobb(); if (nyJobb[id]) { delete nyJobb[id]; skrivJobb(nyJobb); }
             sattStatus(id, {
@@ -2087,6 +2100,8 @@ document.body.addEventListener('htmx:afterRequest', e => {
         },
         fel(id, text, opts = {}) {
             if (!id) return;
+            if (typeof opts.forsokIgen === 'function') statusAtgarder.set(id, opts.forsokIgen);
+            else statusAtgarder.delete(id);
             lokalaAktiva.delete(id);
             const nyJobb = lasJobb(); if (nyJobb[id]) { delete nyJobb[id]; skrivJobb(nyJobb); }
             sattStatus(id, {
@@ -4749,12 +4764,20 @@ document.addEventListener('keydown', e => {
         };
     }
 
-    const visaFel = msg => {
+    const visaFel = (msg, kanForsokaIgen = false) => {
         svar.className = 'anmal-granska-svar notis fel';
         svar.replaceChildren();
         const p = document.createElement('p');
         p.textContent = msg;
         svar.appendChild(p);
+        if (kanForsokaIgen) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'sekundar liten';
+            b.textContent = 'Försök igen (AI)';
+            b.addEventListener('click', korGranskning);
+            svar.appendChild(b);
+        }
         svar.hidden = false;
     };
 
@@ -4917,6 +4940,14 @@ document.addEventListener('keydown', e => {
                 });
                 svar.appendChild(anvand);
             }
+            if (!data.ai_svarade) {
+                const retry = document.createElement('button');
+                retry.type = 'button';
+                retry.className = 'sekundar liten';
+                retry.textContent = 'Försök igen (AI)';
+                retry.addEventListener('click', korGranskning);
+                svar.appendChild(retry);
+            }
             const fot = document.createElement('p');
             const sm = document.createElement('small');
             sm.textContent = 'AI-granskningen är ett stöd – du avgör själv vad som skickas in. Din text sparas ordagrant.';
@@ -4925,18 +4956,28 @@ document.addEventListener('keydown', e => {
             svar.hidden = false;
             uppdateraInaktuell();
             if (chatt) {
-                chatt.klar(
-                    jid,
-                    data.ok
-                        ? 'Klart! Jag har låst upp beskrivningen — texten ser saklig och tydlig ut.'
-                        : 'Klart! Jag har låst upp beskrivningen och lagt in tips och förslag under textfältet.',
-                );
+                if (data.ai_svarade) {
+                    chatt.klar(
+                        jid,
+                        data.ok
+                            ? 'Klart! Jag har låst upp beskrivningen — texten ser saklig och tydlig ut.'
+                            : 'Klart! Jag har låst upp beskrivningen och lagt in tips och förslag under textfältet.',
+                    );
+                } else {
+                    chatt.fel(
+                        jid,
+                        data.ai_fel === 'timeout'
+                            ? 'AI-stödet stod i kö och hann inte svara i tid — beskrivningen är upplåst. Vill du prova igen?'
+                            : 'AI-stödet svarade inte just nu — beskrivningen är upplåst. Vill du prova igen?',
+                        {forsokIgen: korGranskning},
+                    );
+                }
             }
         } catch (err) {
             klar();
-            const felText = err.message || 'Kunde inte kontrollera texten just nu. Du kan ändå fortsätta.';
-            visaFel(felText);
-            if (chatt) chatt.fel(jid, felText);
+            const felText = err.message || 'Kunde inte kontrollera texten just nu. Du kan prova igen eller fortsätta ändå.';
+            visaFel(felText, true);
+            if (chatt) chatt.fel(jid, felText, {forsokIgen: korGranskning});
         }
     };
 
@@ -5021,12 +5062,20 @@ document.addEventListener('keydown', e => {
     }
 
     if (!aiBtn || !besk || !svar) return;
-    const visaFel = msg => {
+    const visaFel = (msg, kanForsokaIgen = false) => {
         svar.className = 'anmal-granska-svar notis fel';
         svar.replaceChildren();
         const p = document.createElement('p');
         p.textContent = msg;
         svar.appendChild(p);
+        if (kanForsokaIgen) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'sekundar liten';
+            b.textContent = 'Försök igen (AI)';
+            b.addEventListener('click', () => aiBtn.click());
+            svar.appendChild(b);
+        }
         svar.hidden = false;
     };
 
@@ -5133,21 +5182,43 @@ document.addEventListener('keydown', e => {
                 internAndring = false;
                 besk.focus();
             });
-            svar.appendChild(anvand);
+            const knRad = document.createElement('div');
+            knRad.className = 'knapprad';
+            if (data.ai_svarade) {
+                knRad.appendChild(anvand);
+            } else {
+                const retry = document.createElement('button');
+                retry.type = 'button';
+                retry.className = 'sekundar liten';
+                retry.dataset.forsokForemalAi = '1';
+                retry.textContent = 'Försök igen (AI)';
+                retry.addEventListener('click', () => aiBtn.click());
+                knRad.appendChild(retry);
+                knRad.appendChild(anvand);
+            }
+            svar.appendChild(knRad);
             svar.hidden = false;
             if (chatt) {
-                chatt.klar(
-                    jid,
-                    data.ai_svarade
-                        ? 'Klart! Jag har låst upp beskrivningen och lagt in förslag på neutral diarierubrik, saklig rapporttext och laglig grund under rutan. Klicka ”Använd AI:ns förslag” om det ser bra ut.'
-                        : 'Automatisk lagkontroll är klar och beskrivningen är upplåst. AI-stödet svarade inte just nu — kontrollera lagpåminnelserna under rutan.',
-                );
+                if (data.ai_svarade) {
+                    chatt.klar(
+                        jid,
+                        'Klart! Jag har låst upp beskrivningen och lagt in förslag på neutral diarierubrik, saklig rapporttext och laglig grund under rutan. Klicka ”Använd AI:ns förslag” om det ser bra ut.',
+                    );
+                } else {
+                    chatt.fel(
+                        jid,
+                        data.ai_fel === 'timeout'
+                            ? 'AI-stödet stod i kö och hann inte svara i tid — beskrivningen är upplåst och lagpåminnelserna visas under rutan. Vill du prova igen?'
+                            : 'AI-stödet svarade inte just nu — beskrivningen är upplåst och lagpåminnelserna visas under rutan. Vill du prova igen?',
+                        {forsokIgen: () => aiBtn.click()},
+                    );
+                }
             }
         } catch (err) {
             klar();
-            const felText = err.message || 'Kunde inte nå AI-stödet just nu — du kan registrera direkt ändå.';
-            visaFel(felText);
-            if (chatt) chatt.fel(jid, felText);
+            const felText = err.message || 'Kunde inte nå AI-stödet just nu — du kan prova igen eller registrera direkt ändå.';
+            visaFel(felText, true);
+            if (chatt) chatt.fel(jid, felText, {forsokIgen: () => aiBtn.click()});
         }
     });
 })();

@@ -322,10 +322,11 @@ async def anmalan_granska(text, sort="KRANKNING", samtal="", valda_namn=()):
     }
     ai_svarade = False
     ai_ok = True
+    ai_fel = ""
     kommentar = ""
     forslag = ""
     try:
-        svar = await _llm(prompt, _ANMAL_SYSTEM, schema, vanta=35)
+        svar = await _llm(prompt, _ANMAL_SYSTEM, schema, vanta=75)
         ai_svarade = True
         ai_ok = svar.get("bedomning") == "OK"
         kommentar = str(svar.get("kommentar") or "").strip()
@@ -337,10 +338,14 @@ async def anmalan_granska(text, sort="KRANKNING", samtal="", valda_namn=()):
             if v_ren and v_ren not in varningar:
                 varningar.append(v_ren)
     except Exception as e:
-        print("anmalan_granska misslyckades: " + str(e))
+        print(f"anmalan_granska misslyckades: {type(e).__name__}: {e}")
+        ai_fel = "timeout" if isinstance(e, TimeoutError) else "fel"
         kommentar = (
+            "AI-stödet stod i kö och hann inte svara just nu, men den automatiska grundkontrollen kördes. "
+            "Du kan prova igen eller gå vidare med din egen text."
+            if ai_fel == "timeout" else
             "AI-stödet svarar inte just nu, men den automatiska grundkontrollen kördes. "
-            "Läs igenom din text själv så att den är saklig och tydlig innan du går vidare."
+            "Du kan prova igen eller gå vidare med din egen text."
         )
 
     ok = (not varningar) and (ai_ok if ai_svarade else True)
@@ -350,6 +355,7 @@ async def anmalan_granska(text, sort="KRANKNING", samtal="", valda_namn=()):
         "kommentar": kommentar,
         "forslag": forslag,
         "ai_svarade": ai_svarade,
+        "ai_fel": ai_fel,
     }
 
 
@@ -401,7 +407,7 @@ def _saker_foremal_rubrik(forslag, klass="", elev_namn=""):
     return ren
 
 
-async def foremal_utkast(beskrivning, foremal="", klass="", elev_namn="", vanta=25):
+async def foremal_utkast(beskrivning, foremal="", klass="", elev_namn="", vanta=75):
     """Förbered dokumentation av omhändertaget föremål med deterministiska lagkontroller + lokal AI (OF3,
     beslut av användaren 2026-12-06). Returnerar alltid ett komplett, tryggt resultat även om AI inte svarar."""
     beskrivning = (beskrivning or "").strip()
@@ -436,6 +442,7 @@ async def foremal_utkast(beskrivning, foremal="", klass="", elev_namn="", vanta=
     text_ut = beskrivning
     kommentar = ""
     ai_svarade = False
+    ai_fel = ""
 
     prompt = (
         "Förbered skriftlig dokumentation enligt 5 kap. 24 § skollagen utifrån personalens anteckning.\n\n"
@@ -467,8 +474,14 @@ async def foremal_utkast(beskrivning, foremal="", klass="", elev_namn="", vanta=
             aterlamnande = svar["aterlamnande"]
         kommentar = str(svar.get("kommentar") or "").strip()
     except Exception as e:
-        print("foremal_utkast misslyckades: " + str(e))
-        kommentar = "AI-stödet svarar inte just nu — dina egna ord och lagens standardval används direkt."
+        print(f"foremal_utkast misslyckades: {type(e).__name__}: {e}")
+        ai_fel = "timeout" if isinstance(e, TimeoutError) else "fel"
+        kommentar = (
+            "AI-stödet stod i kö och hann inte svara just nu — dina egna ord och lagens standardval gäller. "
+            "Du kan prova igen eller registrera direkt."
+            if ai_fel == "timeout" else
+            "AI-stödet svarar inte just nu — dina egna ord och lagens standardval gäller. Du kan prova igen eller registrera direkt."
+        )
 
     # Deterministisk skyddsspärr: misstänkt förverkande/narkotika/vapen övertrumfar alltid mildare val.
     if misstankt_polis:
@@ -483,4 +496,5 @@ async def foremal_utkast(beskrivning, foremal="", klass="", elev_namn="", vanta=
         "varningar": varningar,
         "kommentar": kommentar,
         "ai_svarade": ai_svarade,
+        "ai_fel": ai_fel,
     }

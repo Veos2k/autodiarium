@@ -395,4 +395,50 @@ def test_of8_foremal_och_anmal_ai_knappar_anmaler_status_till_chatten():
     assert ".starta(" in a_block and ".klar(" in a_block and ".fel(" in a_block
 
 
+def test_of9_foremal_och_anmal_langre_kovanta_och_forsok_igen_knapp(env, mejl, monkeypatch):
+    """OF9 (beslut av användaren 2026-12-06): Längre köväntan (75 s) på interaktiva AI-knappar i Personalingången
+    och tydlig 'Försök igen'-knapp i både Fråga AI och under fältet när AI:n stod i kö eller inte svarade."""
+    import asyncio
+    import inspect
+    from diarium import formulera
+
+    assert inspect.signature(formulera.foremal_utkast).parameters["vanta"].default >= 60
+
+    sedda_vanta = []
+
+    async def timeout_llm(prompt, system, schema, vanta=formulera.VANTA):
+        sedda_vanta.append(vanta)
+        raise asyncio.TimeoutError()
+
+    monkeypatch.setattr(formulera, "_llm", timeout_llm)
+    client, _ = env
+    porten(client, ANMALAN["epost"])
+
+    r = client.post(
+        "/lamna-in/foremal/forslag",
+        data={"beskrivning": "Efter lunch använde eleven en engångsvape i korridoren och den låstes in på expeditionen."},
+    )
+    assert r.status_code == 200
+    d = r.json()
+    assert d["ai_svarade"] is False
+    assert d.get("ai_fel") == "timeout"
+    assert "kö" in d["kommentar"].lower() or "prova igen" in d["kommentar"].lower()
+    assert sedda_vanta and sedda_vanta[-1] >= 60
+
+    # Även anmalan_granska ska ha >= 60 s köväntan och returnera ai_fel='timeout'.
+    ut = asyncio.run(formulera.anmalan_granska("I tisdags efter lunch i korridoren knuffade en elev en annan elev hårt."))
+    assert ut["ai_svarade"] is False and ut.get("ai_fel") == "timeout"
+    assert sedda_vanta[-1] >= 60
+
+    js = open(os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "static", "app.js"), encoding="utf-8").read()
+    assert "forsokIgen" in js and "Försök igen" in js
+    f_start = js.index("const form = document.getElementById('foremal-form');")
+    f_slut = js.index("// Bekräftelseruta", f_start)
+    assert "forsokIgen" in js[f_start:f_slut] and "Försök igen" in js[f_start:f_slut]
+    a_start = js.index("const knapp = document.getElementById('btn-anmal-granska');")
+    a_slut = js.index("// Omhändertagande av föremål", a_start)
+    assert "forsokIgen" in js[a_start:a_slut] and "Försök igen" in js[a_start:a_slut]
+
+
+
 
