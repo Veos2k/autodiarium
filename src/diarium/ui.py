@@ -471,7 +471,8 @@ def svarsmall(conn, mall_id, arende_nr, b, extra=None):
     varden["{{plats}}"] = varden["{{besoksadress}}"]
     varden["{{tider}}"] = varden["{{oppettider}}"]
     varden.update(extra or {})
-    for k, v in varden.items():
+    # Värden som själva har {{…}} (svar_registerutdrag: {{leverans}}) fylls i först, så att deras variabler också fylls.
+    for k, v in sorted(varden.items(), key=lambda kv: "{{" not in kv[1]):
         text = text.replace(k, v)
     text = re.sub(r"^Hej ,", "Hej,", text.strip(), flags=re.M)
     text = re.sub(r"^# ", "", text, count=1)

@@ -249,6 +249,17 @@ def test_g24_beslutssidan_varnar_tydligt_nar_ai_tror_att_handlingen_inte_hor_dit
     varning = form.select_one("[role=alert].ai-invandning")
     assert varning and "Hör handlingen till begäran?" in varning.get_text() and "ta bort den ur begäran" in varning.get_text()
     assert varning.select_one("input[type=checkbox][required]")
+    # Servern nekar också utan kryssrutan (förfalskad eller gammal sida), och tar beslutet med den.
+    from test_ui_flows import KOD
+    falt = {"typ": "UTLAMNANDE", "andra_system": "1", "lagrum_varje_ruta": "1", "resten_lamnas_ut": "1",
+            "step_up": KOD["BESLUTSFATTARE"][1]}
+    r = _post(client, f"/api/begaran/{bid}/beslut", falt)
+    assert r.status_code == 400 and r.headers["X-Fel-Falt"] == "ai_invandning_last"
+    assert "hör till begäran" in r.text
+    assert not c.execute("SELECT 1 FROM beslut b JOIN begaran g ON g.arende_id = b.arende_id WHERE g.id = ?",
+                         (bid,)).fetchone()
+    r = _post(client, f"/api/begaran/{bid}/beslut", {**falt, "ai_invandning_last": "on"})
+    assert r.status_code == 200, r.text
 
 
 # --- G25: ett registerutdrag får ett GDPR-beslut med informationen i artikel 15 ----------------------------------------
@@ -344,3 +355,27 @@ def test_g26_efter_beslutet_star_inte_att_begaran_star_kvar_pa_vantar_pa_dig(env
     logga_in(client, "ADMIN")
     assert "står kvar under Väntar på dig" in html(client, f"/begaran/{bid}").select_one(".fortsatt-senare").get_text()
     assert html(client, "/").select_one(f'#att-gora a[href="/begaran/{bid}"]')
+
+
+# --- rita-B7: svaret i steg 4 på ett registerutdrag har ord för artikel 15, inte TF-texten -------------------------------
+def test_g25_svaret_pa_registerutdrag_ar_inte_tf_texten(env):
+    import sqlite3
+    client, db = env
+    beg = _gdpr_begaran(db)
+    c = sqlite3.connect(db)
+    hid, beskr = c.execute("SELECT id, beskrivning FROM handling WHERE gallrad_at IS NULL "
+                           "AND COALESCE(sekretess_lagrum, '[]') = '[]' ORDER BY id").fetchone()
+    logga_in(client, "ADMIN")
+    assert _post(client, f"/api/begaran/{beg}/lagg-till", {"handling_ids": hid, "skal": "Namnet"}).status_code == 200
+    assert _fatta_json(client, beg, "UTLAMNANDE", fil_ids=_filer(db, beg)).status_code == 200
+    for form, satt in (("EPOST", "[länken läggs automatiskt in här]"), ("PA_STALLET", "Ta med giltig legitimation"),
+                       ("REKOMMENDERAT", "rekommenderat brev")):
+        with c:
+            c.execute("UPDATE begaran SET onskad_form = ? WHERE id = ?", (form, beg))
+        logga_in(client, "ADMIN")
+        t = html(client, f"/begaran/{beg}").select_one("#svar-text").get_text()
+        assert t.startswith("Hej") and "registerutdrag" in t and "artikel 15" in t, (form, t)
+        assert "Integritetsskyddsmyndigheten" in t and "dataskyddsombud" in t, (form, t)
+        assert satt in t and f"Handlingar med uppgifter om dig: {beskr}" in t, (form, t)
+        for tf in ("handlingarna du begärde", "Handlingarna:", "inte visa legitimation", "berätta vem du är", "{{"):
+            assert tf not in t, (form, tf, t)

@@ -168,6 +168,30 @@ def amne_med_ref(titel, arende_nr):
     return bas if tag in bas else f"{bas} {tag}"
 
 
+
+def _registerutdrag_leverans(b, beslut, steg, valda):
+    """G25/rita-B7 (genomgången 2026-12-05): svaret på ett registerutdrag hade TF-texten ("handlingarna du begärde",
+    "du behöver inte visa legitimation"). Samma sätt att lämna ut som i svar_utkast, med ord för artikel 15."""
+    lank = (f"Länken fungerar {{{{antal_ganger}}}} och gäller till och med {{{{giltig_till}}}}.")
+    plats = "Plats: {{plats}}\nTider: {{tider}}\n\nTa med giltig legitimation. Uppgifterna gäller dig, så vi kontrollerar vem du är."
+    avslag = bool(beslut) and beslut["typ"] == "AVSLAG"
+    if b.get("onskad_form") == "REKOMMENDERAT":
+        lev = ("Registerutdraget skickas till dig med rekommenderat brev med mottagningsbevis. Du kvitterar brevet när "
+               "det kommer. Har du inte fått det inom några dagar, kontakta oss.")
+    elif steg == "LEGITIMATION" or b.get("onskad_form") in ("HAMTAS", "PA_STALLET"):
+        lev = "Du kan hämta registerutdraget hos oss, eller läsa det på plats.\n\n" + plats
+    elif avslag:
+        lev = ("Du kan hämta beslutet här:\n{{lank}}\n\nBeslutet talar om varför du inte får ta del av uppgifterna och "
+               "hur du överklagar. " + lank + " Spara beslutet när du har hämtat det.")
+    elif b.get("onskad_form") == "PAPPER":
+        lev = ("Här är registerutdraget och kopiorna. Vill du också ha dem digitalt? Skriv in den här adressen i "
+               "webbläsaren:\n{{lank}}\n\n" + lank)
+    else:
+        lev = "Du kan hämta registerutdraget och kopiorna här:\n{{lank}}\n\n" + lank + " Spara filerna när du har hämtat dem."
+    namn = ", ".join(v.get("beskrivning") or f"handling {v['id']}" for v in valda)
+    return {"{{leverans}}": lev,
+            "{{handlingar}}": f"Handlingar med uppgifter om dig: {namn}" if namn and not avslag else ""}
+
 def svar_utkast(conn, b, beslut, valda):
     """Titel och text till svaret. Länken står som LANK_HAR tills svaret skickas."""
     from .ui import svarsmall
@@ -210,6 +234,9 @@ def svar_utkast(conn, b, beslut, valda):
         mall, titel = "svar_hamta_kopior", "Du kan hämta kopiorna hos oss"
     else:
         mall, titel = "svar_las_pa_stallet", "Du kan läsa det du begärde hos oss"
+    if b.get("arende_typ") == "BEGARAN_GDPR":
+        mall, titel = "svar_registerutdrag", "Ditt registerutdrag"
+        extra.update(_registerutdrag_leverans(b, beslut, steg, valda))
     text = svarsmall(conn, mall, b.get("arende_nr"), b, extra)
     text = re.sub(r"\n{3,}", "\n\n", text)  # tom rad där en uppgift inte behövs
     while "\n\n\n" in text:

@@ -2853,6 +2853,13 @@ async def begaran_beslut(request: Request, id: int):
             if any(r[0] not in tillatna for r in conn.execute(
                     f"SELECT fil_id FROM maskning WHERE id IN ({','.join('?' * len(maskning_ids))})", maskning_ids)):
                 raise HTTPException(409, "Listan med handlingar har ändrats. Ladda om sidan och besluta igen.")
+        # G24: AI-stödet tror att en handling som någon lade till inte hör till begäran. Samma villkor som varningen
+        # på beslutssidan (beslutsvy.beslut_data, "invandningar"); kryssrutan kontrolleras också här.
+        if not body.get("ai_invandning_last") and conn.execute(
+                "SELECT 1 FROM begaran_handling WHERE begaran_id = ? AND COALESCE(kalla, '') != 'AI' "
+                "AND ai_passar IN ('NEJ', 'OSAKER')", (id,)).fetchone():
+            raise HTTPException(400, "Kontrollera att handlingen hör till begäran. Kryssa sedan i rutan.",
+                                headers={"X-Fel-Falt": "ai_invandning_last"})
         rutor = [dict(r) for r in conn.execute(
             f"SELECT id, lagrum FROM maskning WHERE id IN ({','.join('?' * len(maskning_ids))})", maskning_ids)] \
             if maskning_ids else []
