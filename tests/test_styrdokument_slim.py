@@ -94,3 +94,30 @@ def test_hjalp_hopfallda_mallar_snabbguide_och_adminkapitel(env):
         r = client.get(f"/hjalp/handbok/{kap}")
         assert r.status_code == 200, (kap, r.status_code)
         assert len(BeautifulSoup(r.text, "html.parser").find_all("h1")) == 1
+
+
+def test_g48_styrelsepaketet_har_texten_nar_det_underskrivna_ar_en_bild(env):
+    """rita-B4 (genomgången 2026-12-05): ett styrdokument som skrevs under på papper och skannades blev bara en bild i
+    styrelsepaketet. Styrelsen behöver en text att läsa när det är dags att se över det: paketet har också texten."""
+    client, _ = env
+    logga_in(client, "ADMIN")
+    h = {"X-CSRF": client.cookies.get("csrf", "")}
+    r = client.post("/api/styrdokument/incidentrutin/utkast",
+                    data={"text": "# Incidentrutin\n\nRing dataskyddsombudet inom en timme."}, headers=h)
+    assert r.status_code == 200, r.text
+    r = client.post(f"/api/styrdokument/{r.json()['id']}/underskriven", data={"bekraftar": "1"}, headers=h,
+                    files={"file": ("skannad.jpg", b"\xff\xd8\xff\xe0skannad", "image/jpeg")})
+    assert r.status_code == 200, r.text
+    paket = zipfile.ZipFile(io.BytesIO(client.get("/styrdokument/styrelsepaket.zip").content))
+    bild = next(n for n in paket.namelist() if n.endswith("_incidentrutin.jpg"))
+    text = bild.removesuffix(".jpg") + "_text.pdf"
+    assert text in paket.namelist(), paket.namelist()
+    assert b"Ring dataskyddsombudet" in paket.read(text) or "dataskyddsombudet" in _pdf_text(paket.read(text))
+    assert text in paket.read("00-INNEHALL.txt").decode()
+    logga_in(client, "REVISOR")
+    assert client.get("/styrdokument/styrelsepaket.zip").status_code == 403
+
+
+def _pdf_text(data):
+    import pymupdf
+    return " ".join(s.get_text() for s in pymupdf.open(stream=data, filetype="pdf"))

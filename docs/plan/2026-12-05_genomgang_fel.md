@@ -55,6 +55,7 @@ Besluten nedan är därför "beslut: denna plan", inte beslut av användaren.
 | G45 (hugo-U1, hugo-U8) | "Visa namnet" lämnar formuläret kvar; Att göra säger "läs svaret" fast svaret granskas | Formuläret ersätts av namnet; Att göra säger att svaret kontrolleras |
 | G46 (hugo-U2, U3, U4, U6) | Styrelsens uppföljning: dubbla uppföljningar för larm och anmälan i samma ärende, ingen begäran om redovisning på avslutade ärenden eller efter "Räcker", inga öppna frågor på startsidan | En uppföljning per ärende; begäran om redovisning går alltid; "Väntar på rektorns svar" på startsidan |
 | G47 (rut-sam-U1, U2, U4, U5) | Revisorn: text om Bläddra som inte finns, "Du ser inte innehållet" stämmer inte helt, nytt stickprov vid varje besök, andra nummerformat | Sanna texter; senaste ofärdiga stickprovet öppnas; samma nummer som i Sök |
+| G48 (rita-B4) | Styrelsepaketet: ett styrdokument som skrevs under på papper och skannades blev bara en bild | Paketet har också texten som PDF (`NN_nyckel_text.pdf`), och innehållsförteckningen säger det |
 
 ## Läget
 - 2026-12-05 natt: fyra rättningsagenter i egna worktrees (/tmp/fix/eht, huvudman, revisor, begaran).
@@ -65,3 +66,5 @@ Besluten nedan är därför "beslut: denna plan", inte beslut av användaren.
 - 2026-12-06 08:10: G33–G47 klara och sammanslagna (fix-ux-admin 3a93f47, fix-ux-eht a57e797). Hela sviten grön
   (full241: 2433). Ny regel R9 i plan 2026-11-15 (G46: begäran om redovisning också i avslutade ärenden). Kvar för
   användaren: se morgonrapporten.
+- 2026-12-06 08:30: G48 (rita-B4, styrelsepaketet) rättad efter en kontroll av alla B-punkter mot planen. bo-B7
+  (AI-stödet citerade 6 kap. 10 § fel en gång) är AI-kvalitet, inte kod: källorna i wiki och handbok är rätt.

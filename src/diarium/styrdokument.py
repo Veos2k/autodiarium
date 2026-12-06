@@ -473,6 +473,7 @@ def styrelsepaket_zip(conn, store):
             fil_data = None
             fil_ext = ".pdf"
             luckor_lista = []
+            text_pdf = None  # texten bredvid ett underskrivet dokument som bara är en bild (rita-B4, genomgången 2026-12-05)
 
             if nyckel == "ihp":
                 _ihp.forbered(conn)
@@ -508,6 +509,8 @@ def styrelsepaket_zip(conn, store):
                             fil_ext = ext if ext in _MIME_EXT.values() else _MIME_EXT.get(f["mime"], ".pdf")
                         except FileNotFoundError:
                             fil_data = None
+                        if fil_data is not None and f["mime"].startswith("image/") and g.get("text_md"):
+                            text_pdf = pdf_fran_markdown(g["text_md"], sidfot=f"{d['titel']} · Texten i det gällande dokumentet")
                     if fil_data is None and g.get("text_md"):
                         fil_data = pdf_fran_markdown(g["text_md"], sidfot=f"{d['titel']} · Gällande")
                 if fil_data is None and MALL.get(nyckel):
@@ -518,6 +521,9 @@ def styrelsepaket_zip(conn, store):
 
             if fil_data is not None:
                 zf.writestr(f"{prefix}{fil_ext}", fil_data)
+            if text_pdf is not None:
+                zf.writestr(f"{prefix}_text.pdf", text_pdf)
+                status_rad += f" · Underskriften är en bild: texten finns i {prefix}_text.pdf"
             if luckor_lista:
                 status_rad += f" [Att fylla i: {', '.join(x.replace('_', ' ') for x in luckor_lista)}]"
             rader_index.append(status_rad)
