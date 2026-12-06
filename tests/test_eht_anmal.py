@@ -105,7 +105,8 @@ def test_anmalan_utan_konto_blir_ett_elevarende(env, monkeypatch):
     c = sqlite3.connect(db)
     typ, rubrik, ansvarig, anm = c.execute("SELECT typ, rubrik, tilldelad_id, anmalan_data FROM arende WHERE id = ?", (aid,)).fetchone()
     assert typ == "KRANKNING" and ansvarig is None, "AI-stödet sorterade: ett elevärende om kränkning, utan ansvarig"
-    assert rubrik == "Anmälan om kränkande behandling, 7A" and "Vera" not in rubrik
+    # Ändrat medvetet (genomgång 2026-12-05, G29): nya rubriker har årskursen, inte klassen.
+    assert rubrik == "Anmälan om kränkande behandling, åk 7" and "Vera" not in rubrik
     anm = json.loads(anm)
     # Ändrat medvetet (användaren 2026-10-26): originalet är anmälarens ord följt av svaren på frågorna (Har det
     # upphört, dagen för uppföljningen); orden står fortfarande kvar ordagrant först.
@@ -182,8 +183,9 @@ def test_utan_ai_star_anmalan_kvar_och_kan_sorteras_senare(env, monkeypatch):
     elevhälsan kan be AI-stödet sortera den senare. Har någon redan tagit ärendet kommer typens uppgifter då."""
     client, db = env
     aid = _skicka(client, db)
+    # Ändrat medvetet (genomgång 2026-12-05, G29): nya rubriker har årskursen, inte klassen.
     assert sqlite3.connect(db).execute("SELECT typ, rubrik FROM arende WHERE id = ?", (aid,)).fetchone() == \
-        ("ELEVHALSA", "Anmälan till elevhälsan, 7A")
+        ("ELEVHALSA", "Anmälan till elevhälsan, åk 7")
     logga_in(client, "EHT")
     s = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser")
     assert s.select_one("#anmal-osorterad") and s.select_one(f'form[hx-post="/api/eht/arenden/{aid}/sortera"]')
@@ -289,7 +291,8 @@ def test_mejl_om_krankning_blir_ett_elevarende(env, monkeypatch):
     aid = svar["elevarende_id"]
     assert aid, svar
     a = sqlite3.connect(db).execute("SELECT typ, rubrik, tilldelad_id FROM arende WHERE id = ?", (aid,)).fetchone()
-    assert a == ("KRANKNING", "Anmälan om kränkande behandling, 7A", None)
+    # Ändrat medvetet (genomgång 2026-12-05, G29): nya rubriker har årskursen, inte klassen.
+    assert a == ("KRANKNING", "Anmälan om kränkande behandling, åk 7", None)
     assert rader(db, "SELECT arende_id FROM handling WHERE id = ?", (hid,)) == aid, "Mejlet är ärendets handling"
     roller = dict(sqlite3.connect(db).execute("SELECT namn, roll FROM arende_deltagare WHERE arende_id = ?", (aid,)).fetchall())
     assert roller == {"Vera Vaskadotter": "ELEV", "Maja Mentorsson": "PERSONAL"}
@@ -403,7 +406,8 @@ def test_ai_kopplar_personerna_i_anmalan_till_registret(env, monkeypatch):
     assert _elever_i_handelsen(db, aid) == {"Adam Ahlberg 7A", "Bella Berg 7A", "Adam Ahlberg 8A"}
     assert rader(db, "SELECT count(*) FROM arende WHERE COALESCE(handelse_id, id) = (SELECT COALESCE(handelse_id, id) "
                      "FROM arende WHERE id = ?)", (aid,)) == 3, "ett ärende per elev"
-    assert rader(db, "SELECT rubrik FROM arende WHERE id = ?", (aid,)).endswith(", 7A")
+    # Ändrat medvetet (genomgång 2026-12-05, G29): nya rubriker har årskursen, inte klassen.
+    assert rader(db, "SELECT rubrik FROM arende WHERE id = ?", (aid,)).endswith(", åk 7")
     logga_in(client, "EHT")
     s = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser")
     sek = s.find(id="anmalan").find(id="anmal-personer")

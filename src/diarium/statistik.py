@@ -151,7 +151,7 @@ def kanal_fordelning(conn, fran, till, verksamhet=None):
         "GROUP BY kanal ORDER BY antal DESC",
         (fran, dagens_slut(till), *vpar))
     rows = [dict(row) for row in r.fetchall()]
-    return {"delar": [(row["kanal"] or "Ej kanal", row["antal"]) for row in rows]}
+    return {"delar": [(row["kanal"] or "Okänd kanal", row["antal"]) for row in rows]}
 
 
 def begaran_per_period(conn, fran, till, skala):

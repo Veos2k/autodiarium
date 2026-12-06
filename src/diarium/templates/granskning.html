@@ -99,16 +99,16 @@
         <input type="hidden" name="antal" value="{{ antal }}">
         <input type="hidden" name="process" value="{{ process }}">
         <input type="hidden" name="nr" value="{{ nr }}">
-        <table>
+        <table class="staplad kontroll-val">
             <caption class="visually-hidden">Kontrollpunkter för {{ h.lopnr or h.id }}</caption>
             <thead><tr><th scope="col">Kontroll</th><th scope="col" class="val">OK</th><th scope="col" class="val">Avvikelse</th><th scope="col" class="val">Ej relevant</th></tr></thead>
             <tbody>
             {% for c in CHECKS %}
             {% set valt = sparade_checks.get("check_" ~ loop.index, "") %}
             <tr><th scope="row">{{ c }}</th>
-                <td><input type="radio" name="check_{{ loop.index }}" value="OK" aria-label="{{ c }}: OK"{% if valt == "OK" %} checked{% endif %}></td>
-                <td><input type="radio" name="check_{{ loop.index }}" value="Avvikelse" aria-label="{{ c }}: Avvikelse"{% if valt == "Avvikelse" %} checked{% endif %}></td>
-                <td><input type="radio" name="check_{{ loop.index }}" value="Ej relevant" aria-label="{{ c }}: Ej relevant"{% if valt == "Ej relevant" %} checked{% endif %}></td></tr>
+                <td><label><input type="radio" name="check_{{ loop.index }}" value="OK" aria-label="{{ c }}: OK"{% if valt == "OK" %} checked{% endif %}><span class="val-text">OK</span></label></td>
+                <td><label><input type="radio" name="check_{{ loop.index }}" value="Avvikelse" aria-label="{{ c }}: Avvikelse"{% if valt == "Avvikelse" %} checked{% endif %}><span class="val-text">Avvikelse</span></label></td>
+                <td><label><input type="radio" name="check_{{ loop.index }}" value="Ej relevant" aria-label="{{ c }}: Ej relevant"{% if valt == "Ej relevant" %} checked{% endif %}><span class="val-text">Ej relevant</span></label></td></tr>
             {% endfor %}
             </tbody>
         </table>
