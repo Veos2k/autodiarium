@@ -1544,6 +1544,38 @@ def register_ui_routes(app):
             checks = {}
         return {"checks": checks, "kommentar": m.group(2).strip()}
 
+    def _stickprov_alla(conn, fran, till, process):
+        """Handlingarna i perioden som stickprovet dras ur (revisorn ser aldrig elevärenden direkt och inte makulerade;
+        KR4, användaren 2026-11-21)."""
+        from .soklista import inte_elev_sql
+        from .statistik import dagens_slut
+        query = (f"SELECT h.id FROM handling h WHERE h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+                 f"AND {inte_elev_sql('h')} AND COALESCE(h.inkom_at, h.upprattad_at) >= ? "
+                 f"AND COALESCE(h.inkom_at, h.upprattad_at) <= ?")
+        params = [fran, dagens_slut(till)]
+        if process:
+            query += " AND h.process_kod = ?"
+            params.append(process)
+        return [r[0] for r in conn.execute(query, params).fetchall()]
+
+    def _ofardigt_stickprov(conn, anvandare_id):
+        """Valen för revisorns senast dragna stickprov, om någon handling i det inte är bedömd än; annars None."""
+        import random
+        r = conn.execute("SELECT orsak, ts FROM audit_logg WHERE atgard = 'STICKPROV_DRA' AND aktor_id = ? "
+                         "ORDER BY id DESC LIMIT 1", (str(anvandare_id),)).fetchone()
+        if r is None:
+            return None
+        val = dict(re.findall(r"(från|till|antal|seed|process)=(\S*)", r["orsak"]))
+        val["fran"] = val.pop("från", "")
+        alla = _stickprov_alla(conn, datum_param(val["fran"], "2026-01-01"), datum_param(val.get("till"), "2026-12-31"),
+                               val.get("process", ""))
+        urval = random.Random(int(val["seed"])).sample(alla, min(heltal(val.get("antal"), 25, 1, 1000), len(alla)))
+        bedomda = {x[0] for x in conn.execute("SELECT rad_id FROM audit_logg WHERE atgard = 'BEDOMNING' "
+                                              "AND tabell = 'handling' AND orsak LIKE ?", (f"seed={val['seed']} %",))}
+        if all(str(h) in bedomda for h in urval):
+            return None
+        return {**val, "dragen": r["ts"]}
+
     @app.get("/granskning")
     async def granskning_page(request: Request):
         """Stickprov-granskning för revisor. Dra ett slumpmässigt stickprov av handlingar."""
@@ -1553,28 +1585,19 @@ def register_ui_routes(app):
         import random
         from .db import logg
         qp = request.query_params
-        fran = datum_param(qp.get("fran"), "2026-01-01")
-        till = datum_param(qp.get("till"), "2026-12-31")
-        antal = heltal(qp.get("antal"), 25, 1, 1000)
-        process = qp.get("process", "")
-        
         conn = get_db()
         try:
-            # Hämta alla handlingar i perioden (revisorn ser aldrig elevärenden direkt och inte makulerade; KR4, användaren
-            # 2026-11-21).
+            # Menyn och Idag (utan val) öppnar revisorns senaste stickprov som inte är färdigt (G47, rut-sam-U4).
+            fortsatter = None if qp else _ofardigt_stickprov(conn, user["id"])
+            qp = fortsatter or qp
+            fran = datum_param(qp.get("fran"), "2026-01-01")
+            till = datum_param(qp.get("till"), "2026-12-31")
+            antal = heltal(qp.get("antal"), 25, 1, 1000)
+            process = qp.get("process", "")
             from datetime import date
             from .service import arbetsdagar_mellan
-            from .soklista import _lokal, inte_elev_sql
-            query = (f"SELECT h.id FROM handling h WHERE h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
-                     f"AND {inte_elev_sql('h')} AND COALESCE(h.inkom_at, h.upprattad_at) >= ? "
-                     f"AND COALESCE(h.inkom_at, h.upprattad_at) <= ?")
-            from .statistik import dagens_slut
-            params = [fran, dagens_slut(till)]
-            if process:
-                query += " AND h.process_kod = ?"
-                params.append(process)
-            rows = conn.execute(query, params).fetchall()
-            alla_ids = [r[0] for r in rows]
+            from .soklista import _lokal
+            alla_ids = _stickprov_alla(conn, fran, till, process)
             
             if not alla_ids:
                 html = render_template("granskning.html", {
@@ -1596,17 +1619,18 @@ def register_ui_routes(app):
                      aktor_id=str(user["id"]), orsak=f"från={fran} till={till} antal={antal} seed={seed} process={process}")
                 conn.commit()
             
-            rng = random.Random(seed)
-            stickprov_ids = rng.sample(alla_ids, min(antal, len(alla_ids)))
+            stickprov_ids = random.Random(seed).sample(alla_ids, min(antal, len(alla_ids)))
             
             # Hämta detaljer för varje handling i stickprovet
             from . import bladdra
             portal = bladdra.portal_pa(conn)
             stickprov = []
             for hid in stickprov_ids:
-                h = conn.execute("SELECT * FROM handling WHERE id = ?", (hid,)).fetchone()
+                h = conn.execute("SELECT h.*, a.arende_nr FROM handling h LEFT JOIN arende a ON a.id = h.arende_id "
+                                 "WHERE h.id = ?", (hid,)).fetchone()
                 if h:
                     h = dict(h)
+                    h["diarienr"] = _dnr(h["lopnr"], h["arende_nr"])  # samma nummer som i Sök (G47, rut-sam-U5)
                     # Dölj fält som är sekretessmarkerade i diariet (samma skydd som på handlingssidan och i Sök).
                     try:
                         dolda = set(json.loads(h.get("sekretess_falt") or "[]"))
@@ -1657,7 +1681,7 @@ def register_ui_routes(app):
                 "active": "granskning", "user": user,
                 "fran": fran, "till": till, "antal": antal, "process": process,
                 "stickprov": stickprov, "antal_totalt": len(alla_ids),
-                "seed": seed, "processer": processer, "portal": portal,
+                "seed": seed, "processer": processer, "portal": portal, "fortsatter": fortsatter,
                 "nr": nr, "lank": lank, "checks_labels": GRANSKNING_CHECKS,
                 "forhandsvisning": forhandsvisning,
             })
@@ -1823,7 +1847,8 @@ def register_ui_routes(app):
         try:
             # Hämta bedömningar från audit_logg
             rows = conn.execute(
-                "SELECT h.lopnr, l.efter, l.orsak, l.ts FROM audit_logg l LEFT JOIN handling h ON CAST(h.id AS TEXT) = l.rad_id "
+                "SELECT h.lopnr, a.arende_nr, l.efter, l.orsak, l.ts FROM audit_logg l "
+                "LEFT JOIN handling h ON CAST(h.id AS TEXT) = l.rad_id LEFT JOIN arende a ON a.id = h.arende_id "
                 "WHERE l.atgard = 'BEDOMNING' AND l.tabell = 'handling' AND (? = '' OR l.orsak LIKE ?) "
                 f"AND l.id IN ({SENASTE_BEDOMNING}) ORDER BY l.id", (seed, f"seed={seed} %")).fetchall()
             from .soklista import csv_cell
@@ -1834,7 +1859,7 @@ def register_ui_routes(app):
                 b = _las_bedomning(row["efter"], row["orsak"])
                 check_cols = [csv_cell(str(b["checks"].get(f"check_{i}", "")))
                               for i in range(1, len(GRANSKNING_CHECKS) + 1)]
-                writer.writerow([csv_cell(row["lopnr"] or ""), *check_cols, csv_cell(b["kommentar"]), csv_cell(row["ts"])])
+                writer.writerow([csv_cell(_dnr(row["lopnr"], row["arende_nr"]) if row["lopnr"] else ""), *check_cols, csv_cell(b["kommentar"]), csv_cell(row["ts"])])
             content = ("\ufeff" + buf.getvalue()).encode("utf-8")
             return Response(content, media_type="text/csv", headers={
                 "Content-Disposition": 'attachment; filename="granskning.csv"'

@@ -95,7 +95,8 @@ TURER = {
            "Som revisor kan du läsa men inte ändra. Sök: diariet. Statistik: hur arbetet går. "
            "Granskning: stickprov av handlingar. Elevärenden: avslutade elevärenden, utan namn."),
         _s("/sok", "#sok-q", "Sök",
-           "Sök på ord, namn eller diarienummer. Du ser diariets uppgifter. Innehållet i handlingarna är dolt för dig."),
+           "Sök på ord, namn eller diarienummer. Du ser diariets uppgifter. En handlings fil öppnar du bara när du "
+           "skriver ett skäl, och skälet loggas."),
         _s("/statistik", "form.stat-urval", "Statistik",
            "Välj en period. Du ser hur många handlingar och begäranden som har kommit in, och om de blev klara inom "
            "tidsmålen."),

@@ -165,7 +165,10 @@ def test_g17_rapporten_har_senaste_bedomningen_per_handling(env):
     logga_in(client, "REVISOR")
     form = BeautifulSoup(client.get("/granskning?antal=3&seed=7").text, "html.parser").select_one("form.granskning-checklista")
     falt = {i["name"]: i.get("value", "") for i in form.select("input[type=hidden]")}
-    lopnr = rader(db, f"SELECT lopnr FROM handling WHERE id = {falt['handling_id']}")
+    # Rapporten har samma nummer som Sök, med ärendets nummer (G47, rut-sam-U5); förut bara löpnumret.
+    lopnr = service.diarienummer(*_conn(db).execute(
+        "SELECT h.lopnr, a.arende_nr FROM handling h LEFT JOIN arende a ON a.id = h.arende_id WHERE h.id = ?",
+        (falt["handling_id"],)).fetchone())
     hx = {**_h(client), "HX-Request": "true"}
     for val, kommentar in (("OK", "Första"), ("Avvikelse", "Andra")):
         r = client.post("/granskning/spara", data={**falt, "check_1": val, "kommentar": kommentar}, headers=hx,

@@ -14,12 +14,14 @@
         <div class="form-row"><label for="antal">Antal handlingar</label><input type="number" id="antal" name="antal" value="{{ antal }}" min="1" max="100"></div>
         <div class="form-row"><label for="process">Process</label>
             <select id="process" name="process"><option value="">Alla</option>{% for p in processer %}<option value="{{ p.kod }}"{% if process == p.kod %} selected{% endif %}>{{ p.kod }} {{ p.namn }}</option>{% endfor %}</select></div>
+        <div class="form-row"><label for="seed">Seed, om du vill göra om ett stickprov</label><input type="text" id="seed" name="seed" inputmode="numeric" pattern="[0-9]*" value=""></div>
     </div>
-    <p class="knapprad"><button type="submit">Dra stickprov</button></p>
+    <p class="knapprad"><button type="submit">Dra ett nytt stickprov</button></p>
 </form>
 </section>
 
 {% if stickprov %}
+{% if fortsatter %}<p class="notis" id="fortsatter" role="status">Du fortsätter stickprovet som du drog {{ fortsatter.dragen | datum }}. Du börjar på den första handlingen som inte är bedömd. Vill du granska andra handlingar: dra ett nytt stickprov.</p>{% endif %}
 <div class="resultathuvud">
     <h2>{{ stickprov | length }} av {{ antal_totalt }} handlingar</h2>
     <span class="knapprad"><span>Seed <strong>{{ seed }}</strong></span>
@@ -34,7 +36,7 @@
     <tbody>
     {% for h in stickprov %}
     <tr{% if loop.index == nr %} aria-current="true" class="aktuell"{% endif %}><td data-etikett="Nr">{{ loop.index }}</td>
-        <td class="s-namn"><a href="{{ lank(loop.index) }}">{{ h.lopnr or ("Handling " ~ h.id) }}</a></td>
+        <td class="s-namn"><a href="{{ lank(loop.index) }}">{{ h.diarienr if h.lopnr else "Handling " ~ h.id }}</a></td>
         <td data-etikett="Beskrivning">{{ h.beskrivning or "–" }}</td>
         <td data-etikett="Bedömd">{% if h.bedomd %}<span class="badge badge-ok">Bedömd</span>{% else %}–{% endif %}</td></tr>
     {% endfor %}
@@ -47,7 +49,7 @@
 {% set sparade_checks = sparad.get("checks") or {} %}
 <section class="kort granskning-item" aria-labelledby="g-{{ h.id }}">
     <p class="ledtext">Handling {{ nr }} av {{ stickprov | length }}{% if h.bedomd %} <span class="badge badge-ok">Bedömd</span>{% endif %}</p>
-    <h3 id="g-{{ h.id }}"><span class="steg-nr" aria-hidden="true">{{ nr }}</span> <a href="/handlingar/{{ h.id }}?seed={{ seed }}">{{ h.lopnr or ("Handling " ~ h.id) }}</a></h3>
+    <h3 id="g-{{ h.id }}"><span class="steg-nr" aria-hidden="true">{{ nr }}</span> <a href="/handlingar/{{ h.id }}?seed={{ seed }}">{{ h.diarienr if h.lopnr else "Handling " ~ h.id }}</a></h3>
     <div class="granskning-jamforelse">
         <div>
             <h4>I diariet</h4>
@@ -100,7 +102,7 @@
         <input type="hidden" name="process" value="{{ process }}">
         <input type="hidden" name="nr" value="{{ nr }}">
         <table class="staplad kontroll-val">
-            <caption class="visually-hidden">Kontrollpunkter för {{ h.lopnr or h.id }}</caption>
+            <caption class="visually-hidden">Kontrollpunkter för {{ h.diarienr if h.lopnr else h.id }}</caption>
             <thead><tr><th scope="col">Kontroll</th><th scope="col" class="val">OK</th><th scope="col" class="val">Avvikelse</th><th scope="col" class="val">Ej relevant</th></tr></thead>
             <tbody>
             {% for c in CHECKS %}

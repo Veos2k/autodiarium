@@ -313,3 +313,65 @@ def test_g46_vantar_pa_rektorns_svar_pa_startsidan(env, klagomal_ai):
     assert v and nr in v.get_text() and v.select_one(f'a[href="/huvudman/{rid}#uppfoljning"]')
     assert len(v.select("li")) == 1, "en rad per begäran, inte per sida"
     assert "svar senast" in v.get_text() and "Vaskadotter" not in v.get_text()
+
+
+def _bedom(client, s, val="OK"):
+    form = s.select_one("form.granskning-checklista")
+    falt = {i["name"]: i.get("value", "") for i in form.select("input[type=hidden]")}
+    r = client.post("/granskning/spara", data={**falt, "check_1": val}, headers=cid(client), follow_redirects=False)
+    assert r.status_code == 303, r.text[:200]
+
+
+def test_g47_granskning_oppnar_det_senaste_ofardiga_stickprovet(env):
+    """G47 (rut-sam-U4): varje besök på Granskning drog ett nytt stickprov med ett nytt seed. Ett avbrutet stickprov
+    var borta om man inte hade sparat adressen. Nu öppnar menyn det senaste stickprovet som inte är färdigt."""
+    client, db = env
+    logga_in(client, "REVISOR")
+    s = _sida(client, "/granskning?fran=2020-01-01&till=2030-12-31&antal=2")
+    seed = s.select_one(".resultathuvud strong").get_text(strip=True)
+    _bedom(client, s)
+
+    s = _sida(client, "/granskning")
+    assert s.select_one(".resultathuvud strong").get_text(strip=True) == seed
+    assert "Du fortsätter" in s.find(id="fortsatter").get_text()
+    assert "Handling 2 av 2" in s.select_one("section.granskning-item").get_text(" ", strip=True)
+    dra = s.select_one("form[action='/granskning']")
+    assert dra.select_one("button").get_text(strip=True) == "Dra ett nytt stickprov"
+    assert dra.select_one("input[name=seed]").get("value", "") == "", "tomt seed: ett nytt stickprov"
+
+    _bedom(client, s)
+    s = _sida(client, "/granskning")
+    assert not s.find(id="fortsatter"), "ett färdigt stickprov öppnas inte igen"
+    assert rader(db, "SELECT COUNT(*) FROM audit_logg WHERE atgard = 'STICKPROV_DRA'") == 2
+
+    # Med ett seed i formuläret görs samma stickprov om.
+    s = _sida(client, f"/granskning?fran=2020-01-01&till=2030-12-31&antal=2&seed={seed}")
+    assert s.select_one(".resultathuvud strong").get_text(strip=True) == seed
+
+    # Ett annat konto fortsätter inte revisorns stickprov (T3).
+    logga_in(client, "ADMIN")
+    assert client.get("/granskning").status_code == 403
+
+
+def test_g47_revisorns_texter_och_nummer_stammer(env):
+    """G47 (rut-sam-U1, U2, U5): Idag talade om Bläddra, som inte finns i revisorns meny; "Du ser inte handlingarnas
+    innehåll" stämde inte (med ett skäl som loggas öppnar revisorn filen); Granskning visade numret 2026-00033 när Sök
+    och handlingens sida visar 2026-0000-00033."""
+    client, db = env
+    logga_in(client, "REVISOR")
+    s = _sida(client, "/")
+    text = s.find(id="innehall").get_text(" ", strip=True)
+    assert "Bläddra" not in text
+    assert "Du ser inte handlingarnas innehåll" not in text
+    assert "skäl" in s.find(id="revisor-om").get_text() and "loggas" in s.find(id="revisor-om").get_text()
+
+    s = _sida(client, "/granskning?fran=2020-01-01&till=2030-12-31&antal=3&seed=7")
+    lank = s.select_one("section.granskning-item h3 a")
+    hid = lank["href"].split("/handlingar/")[1].split("?")[0]
+    rubrik = _sida(client, f"/handlingar/{hid}").find("h1").get_text(" ", strip=True)
+    assert rubrik == f"Handling {lank.get_text(strip=True)}"
+    for a in s.select("td.s-namn a"):
+        assert a.get_text(strip=True).count("-") == 2, a.get_text()
+    _bedom(client, s)
+    rapport = client.get("/granskning/export?seed=7").text.lstrip("\ufeff")
+    assert rapport.splitlines()[1].split(";")[0] == lank.get_text(strip=True), "samma nummer i granskningsrapporten"
