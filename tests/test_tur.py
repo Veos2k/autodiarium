@@ -98,3 +98,14 @@ def test_motorn_ar_tillganglig():
         assert krav in js, krav
     css = open(os.path.join(os.path.dirname(__file__), "..", "src", "diarium", "static", "app.css"), encoding="utf-8").read()
     assert ".tur-ruta" in css and "prefers-reduced-motion" in css[css.find(".tur-ruta"):]
+
+
+def test_eht_valkomsttext_grammatik(env):
+    """Persona-QA 2026-12-06: EHT ska säga 'för dig i elevhälsoteamet', inte 'för dig som elevhälsoteamet'."""
+    client, _ = env
+    logga_in(client, "EHT")
+    valkommen = client.get("/api/tur").json()["steg"][0]["text"]
+    assert "för dig i elevhälsoteamet" in valkommen and "som elevhälsoteamet" not in valkommen
+    konto = BeautifulSoup(client.get("/mitt-konto").text, "html.parser").select_one("#rundtur").get_text(" ", strip=True)
+    assert "för dig i elevhälsoteamet" in konto and "som elevhälsoteamet" not in konto
+

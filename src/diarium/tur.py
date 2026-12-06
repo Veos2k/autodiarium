@@ -15,13 +15,18 @@ ROLL_NAMN = {"ADMIN": "registrator", "SYSADMIN": "systemadministratör", "BESLUT
              "REVISOR": "revisor", "EHT": "elevhälsoteamet", "HUVUDMAN": "huvudman"}
 
 
+def roll_fras(roll):
+    """Fras efter 'för dig ' i rundturens välkomsttext och på Mitt konto."""
+    return f"i {ROLL_NAMN[roll]}" if roll == "EHT" else f"som {ROLL_NAMN[roll]}"
+
+
 def _s(sida, mal, rubrik, text):
     return {"sida": sida, "mal": mal, "rubrik": rubrik, "text": text}
 
 
 def _valkommen(roll, tid):
     return _s(None, None, "Välkommen till Autodiarium",
-              f"Den här korta rundturen visar det viktigaste för dig som {ROLL_NAMN[roll]}. Den tar ungefär {tid} minuter.\n"
+              f"Den här korta rundturen visar det viktigaste för dig {roll_fras(roll)}. Den tar ungefär {tid} minuter.\n"
               "Klicka Börja för att starta, och sedan Nästa för att gå vidare. Du kan också använda piltangenterna.\n"
               "Du kan avsluta när du vill och starta rundturen igen under Mitt konto.")
 

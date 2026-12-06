@@ -6,7 +6,7 @@
 
 <section class="kort tur-start" id="rundtur" aria-labelledby="rundtur-rubrik">
 <h2 id="rundtur-rubrik"><span class="del-ikon">{{ ikon("spela") }}</span>Rundturen</h2>
-<p>En kort rundtur visar det viktigaste för dig som {{ tur_roll }}, en sak i taget. Den visades när du loggade in första
+<p>En kort rundtur visar det viktigaste för dig {{ tur_roll_fras }}, en sak i taget. Den visades när du loggade in första
     gången. Du kan gå igenom den igen när du vill.</p>
 <button type="button" data-tur-start>Visa rundturen igen</button>
 {% if user.roll == "ADMIN" and dag1_dold %}

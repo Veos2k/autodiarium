@@ -3664,6 +3664,7 @@ def register_ui_routes(app):
             "vald_rorelse": vald_rorelse,
             "dag1_dold": dag1_dold,
             "tur_roll": tur.ROLL_NAMN[tur.roll_for(user)],
+            "tur_roll_fras": tur.roll_fras(tur.roll_for(user)),
             "notiser": notiser, "ai_visning": _assistent.visning(),
             "valt_datumformat": valt_datumformat,
             "datumformater": df.FORMAT,
