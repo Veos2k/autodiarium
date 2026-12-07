@@ -206,6 +206,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/maskningar/{id}/godkann` | ADMIN, BESLUTSFATTARE | Approve a masking (delegation and step-up) |
 | `POST` | `/api/rattelser/{id}/avsla` | ADMIN | Reject a correction proposal |
 | `POST` | `/api/rattelser/{id}/godkann` | ADMIN | Approve a correction proposal |
+| `GET` | `/api/skapa/anteckning/elever` | ADMIN, BESLUTSFATTARE | Search or browse non-protected student names and classes (`COALESCE(skydd, 0) = 0`) on step 1 of the file note form in `/skapa` and `/arenden/{id}` (`?q=` or `?klass=`, TA8; EHT uses `/eht/personer/val?ny=1`). Returns `_eht_elevval.html`. 403 for EHT/REVISOR/HUVUDMAN |
 | `POST` | `/api/skapa/anteckning/forslag` | ADMIN, BESLUTSFATTARE, EHT | Local AI analysis for the two-step file note form (`formulera.anteckning_utkast`, TA3/TA5): fields `text` (5–8000 chars) and optional `med_process=1` (non-EHT). Returns suggested formulation `text`, extracted `typ`/`rubrik`/`datum`/`med_vem`/`process_kod`, missing required fields `saknade`, and deterministic warnings. Saves nothing. 403 for REVISOR/HUVUDMAN, 400 with `X-Fel-Falt: text` |
 | `POST` | `/api/skapa/anteckning` | ADMIN, BESLUTSFATTARE | Write a file note (becomes a drawn-up PDF document) |
 | `POST` | `/api/skapa/filer` | ADMIN, BESLUTSFATTARE | Register files (up to 50) as new documents |

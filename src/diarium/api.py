@@ -1286,6 +1286,44 @@ async def skapa_filer(request: Request):
         conn.close()
 
 
+@app.get("/api/skapa/anteckning/elever")
+async def skapa_anteckning_elever(request: Request):
+    """Sök och bläddra fram icke-skyddade elevers namn och klass vid tjänsteanteckning i diariet (TA8).
+    Tillåts för ADMIN och BESLUTSFATTARE (EHT använder sin egen /eht/personer/val?ny=1); visar aldrig skydd=1."""
+    from .soklista import forbered
+    from .ui import render_template
+
+    require_role(request, "ADMIN", "BESLUTSFATTARE")
+    q = " ".join(str(request.query_params.get("q", "")).split())[:80]
+    klass = str(request.query_params.get("klass", "")).strip()[:20]
+    conn = get_db()
+    try:
+        forbered(conn)
+        traffar = []
+        if klass:
+            traffar = [dict(r) for r in conn.execute(
+                "SELECT p.id, p.namn, p.klass FROM person p "
+                "WHERE p.aktiv = 1 AND p.typ = 'ELEV' AND COALESCE(p.skydd, 0) = 0 AND p.klass = ? "
+                "ORDER BY p.namn LIMIT 60",
+                (klass,),
+            )]
+            html = render_template("_eht_elevval.html", {"traffar": traffar, "q": "", "klass": klass})
+            return Response(html, media_type="text/html")
+        if len(q) >= 2:
+            esc = "%" + q.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+            traffar = [dict(r) for r in conn.execute(
+                "SELECT p.id, p.namn, p.klass FROM person p "
+                "WHERE p.aktiv = 1 AND p.typ = 'ELEV' AND COALESCE(p.skydd, 0) = 0 "
+                "AND (ulower(p.namn) LIKE ? ESCAPE '\\' OR ulower(p.klass) = ?) "
+                "ORDER BY p.klass, p.namn LIMIT 20",
+                (esc, q.lower()),
+            )]
+        html = render_template("_eht_elevval.html", {"traffar": traffar, "q": q, "klass": ""})
+        return Response(html, media_type="text/html")
+    finally:
+        conn.close()
+
+
 @app.post("/api/skapa/anteckning/forslag")
 async def skapa_anteckning_forslag(request: Request):
     """Lokal AI-analys av tjänsteanteckning (TA3, TA5): föreslår formulering, fyller i fält och markerar saknade."""

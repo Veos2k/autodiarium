@@ -4542,69 +4542,80 @@ document.addEventListener('keydown', e => {
 })();
 
 
-// Nytt elevärende och anmälan (PT8): eleverna väljs där rubriken eller beskrivningen skrivs (användaren 2026-10-23,
-// 2026-12-04). Välj lägger eleven i listan med ett dolt person_id; på anmälans steg 1 finns också "+ i texten" för att
-// sätta in namnet i beskrivningen. Enter i sökrutan söker, den skapar inte ärendet.
+// Nytt elevärende, anmälan (PT8) och tjänsteanteckning (TA8): eleverna väljs där rubriken eller anteckningen skrivs.
+// Välj lägger eleven i listan; på anmälans steg 1 och tjänsteanteckning finns också "+ i texten" för att sätta in
+// namn (och ev. klass) i textfältet. Enter i sökrutan söker, den skickar inte formuläret.
 (() => {
-    const ruta = document.querySelector('[data-elevval]');
-    if (!ruta) return;
-    const sok = ruta.querySelector('input[type=search]'), valda = ruta.querySelector('.valda-elever'), traffar = ruta.querySelector('#ny-elevval');
-    const kanInfoga = !!ruta.closest('[data-steg="vad"]');
-    const infogaIText = namn => {
-        const vad = document.getElementById('anmal-vad');
-        if (!vad || !namn) return;
-        const start = typeof vad.selectionStart === 'number' ? vad.selectionStart : vad.value.length;
-        const slut = typeof vad.selectionEnd === 'number' ? vad.selectionEnd : start;
-        const fore = vad.value.slice(0, start), efter = vad.value.slice(slut);
-        const mellFore = fore && !/[\s(\["']$/.test(fore) ? ' ' : '';
-        const mellEfter = efter && !/^[\s.,;:!?)}\]"']/.test(efter) ? ' ' : '';
-        const ny = fore + mellFore + namn + mellEfter + efter;
-        const pos = fore.length + mellFore.length + namn.length;
-        vad.value = ny;
-        vad.focus();
-        if (vad.setSelectionRange) vad.setSelectionRange(pos, pos);
-        vad.dispatchEvent(new Event('input', {bubbles: true}));
-    };
-    const laggTill = (id, pNamn, klass) => {
-        if (!id || valda.querySelector('input[value="' + CSS.escape(id) + '"]')) return;
-        const li = document.createElement('li');
-        const dolt = document.createElement('input');
-        dolt.type = 'hidden'; dolt.name = 'person_id'; dolt.value = id;
-        const namn = document.createElement('span');
-        namn.textContent = pNamn + (klass ? ' ' + klass : '');
-        const bort = document.createElement('button');
-        bort.type = 'button'; bort.className = 'ta-bort-elev'; bort.textContent = '×';
-        bort.setAttribute('aria-label', 'Ta bort ' + pNamn); bort.title = 'Ta bort';
-        if (kanInfoga) {
-            const inf = document.createElement('button');
-            inf.type = 'button'; inf.className = 'lankknapp liten infoga-namn';
-            inf.dataset.infogaNamn = pNamn; inf.textContent = '+ i texten';
-            inf.title = 'Sätt in ' + pNamn + ' i texten';
-            li.append(dolt, namn, inf, bort);
-        } else {
-            li.append(dolt, namn, bort);
-        }
-        valda.append(li);
-    };
-    sok.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
-    ruta.addEventListener('click', e => {
-        const inf = e.target.closest('.infoga-namn');
-        if (inf) { infogaIText(inf.dataset.infogaNamn); return; }
-        const v = e.target.closest('[data-valj-elev]');
-        if (v) {
-            laggTill(v.dataset.valjElev, v.dataset.namn, v.dataset.klass || '');
-            sok.value = ''; traffar.textContent = ''; sok.focus();
-            return;
-        }
-        const b = e.target.closest('.ta-bort-elev');
-        if (b) { b.closest('li').remove(); sok.focus(); }
+    document.querySelectorAll('[data-elevval]').forEach(ruta => {
+        const sok = ruta.querySelector('input[type=search]');
+        const valda = ruta.querySelector('.valda-elever');
+        const traffar = ruta.querySelector('[data-elevval-traffar], #ny-elevval');
+        if (!sok || !valda || !traffar) return;
+        const malSel = ruta.dataset.elevvalMal || '';
+        const kanInfoga = !!ruta.closest('[data-steg="vad"]') || !!malSel;
+        const medKlass = ruta.dataset.elevvalMedKlass === '1';
+        const ejSkicka = ruta.dataset.elevvalEjSkicka === '1';
+        const infogaIText = namn => {
+            const vad = malSel ? document.querySelector(malSel) : document.getElementById('anmal-vad');
+            if (!vad || !namn) return;
+            const start = typeof vad.selectionStart === 'number' ? vad.selectionStart : vad.value.length;
+            const slut = typeof vad.selectionEnd === 'number' ? vad.selectionEnd : start;
+            const fore = vad.value.slice(0, start), efter = vad.value.slice(slut);
+            const mellFore = fore && !/[\s(\["']$/.test(fore) ? ' ' : '';
+            const mellEfter = efter && !/^[\s.,;:!?)}\]"']/.test(efter) ? ' ' : '';
+            const ny = fore + mellFore + namn + mellEfter + efter;
+            const pos = fore.length + mellFore.length + namn.length;
+            vad.value = ny;
+            vad.focus();
+            if (vad.setSelectionRange) vad.setSelectionRange(pos, pos);
+            vad.dispatchEvent(new Event('input', {bubbles: true}));
+        };
+        const laggTill = (id, pNamn, klass) => {
+            if (!id || valda.querySelector('[data-person-id="' + CSS.escape(id) + '"], input[value="' + CSS.escape(id) + '"]')) return;
+            const li = document.createElement('li');
+            li.dataset.personId = id;
+            const namn = document.createElement('span');
+            namn.textContent = pNamn + (klass ? ' ' + klass : '');
+            const bort = document.createElement('button');
+            bort.type = 'button'; bort.className = 'ta-bort-elev'; bort.textContent = '×';
+            bort.setAttribute('aria-label', 'Ta bort ' + pNamn); bort.title = 'Ta bort';
+            if (!ejSkicka) {
+                const dolt = document.createElement('input');
+                dolt.type = 'hidden'; dolt.name = 'person_id'; dolt.value = id;
+                li.append(dolt);
+            }
+            li.append(namn);
+            if (kanInfoga) {
+                const infText = (medKlass && klass) ? (pNamn + ' (' + klass + ')') : pNamn;
+                const inf = document.createElement('button');
+                inf.type = 'button'; inf.className = 'lankknapp liten infoga-namn';
+                inf.dataset.infogaNamn = infText; inf.textContent = '+ i texten';
+                inf.title = 'Sätt in ' + infText + ' i texten';
+                li.append(inf);
+            }
+            li.append(bort);
+            valda.append(li);
+        };
+        sok.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+        ruta.addEventListener('click', e => {
+            const inf = e.target.closest('.infoga-namn');
+            if (inf) { infogaIText(inf.dataset.infogaNamn); return; }
+            const v = e.target.closest('[data-valj-elev]');
+            if (v) {
+                laggTill(v.dataset.valjElev, v.dataset.namn, v.dataset.klass || '');
+                sok.value = ''; traffar.textContent = ''; sok.focus();
+                return;
+            }
+            const b = e.target.closest('.ta-bort-elev');
+            if (b) { b.closest('li').remove(); sok.focus(); }
+        });
+        ruta.addEventListener('elevval:lagg-till', e => {
+            const d = e.detail || {};
+            if (d.id && d.namn) laggTill(String(d.id), d.namn, d.klass || '');
+        });
+        const f = ruta.closest('form');
+        if (f) f.addEventListener('reset', () => { valda.textContent = ''; traffar.textContent = ''; });
     });
-    ruta.addEventListener('elevval:lagg-till', e => {
-        const d = e.detail || {};
-        if (d.id && d.namn) laggTill(String(d.id), d.namn, d.klass || '');
-    });
-    // Formuläret töms efter att ärendet har skapats: listan också.
-    ruta.closest('form').addEventListener('reset', () => { valda.textContent = ''; traffar.textContent = ''; });
 })();
 
 // Ett formulär i steg (form[data-stegvis], anmal.html; användaren 2026-11-02: "så lite information på en gång som
@@ -6740,7 +6751,7 @@ document.addEventListener('change', e => {
                     if (skaFylla) {
                         el.value = varde;
                         el.dataset.antAiFylld = '1';
-                        sattFaltLage(namn, 'ai', 'Ifyllt av AI — kontrollera.');
+                        sattFaltLage(namn, '', '');
                     } else if (OBLIG.includes(namn) && !String(el.value || '').trim()) {
                         sattFaltLage(namn, 'saknas', 'Saknas — behöver fyllas i.');
                     }

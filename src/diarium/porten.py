@@ -232,7 +232,8 @@ _SIDA_VAL = {
     ),
     "anteckning": (
         "Tjänsteanteckning (/lamna-in?val=anteckning) – dokumentera ett viktigt telefonsamtal, möte eller besök direkt "
-        "i skolans diarium utan att lämna filer lokalt eller i Google Drive. Du skriver först bara själva anteckningen "
+        "i skolans diarium utan att lämna filer lokalt eller i Google Drive. Du kan söka eller bläddra fram elevens "
+        "namn och klass direkt vid anteckningsfältet, skriver först bara själva anteckningen "
         "och klickar 'Fortsätt — kontrollera och fyll i med AI'. AI föreslår en saklig formulering, fyller i fält som "
         "framgår av texten (vad det gäller, neutral rubrik utan namn, datum och med vem) och markerar tydligt alla "
         "obligatoriska fält som saknar uppgifter så att du kan komplettera dem innan du sparar. Har du egna pågående "

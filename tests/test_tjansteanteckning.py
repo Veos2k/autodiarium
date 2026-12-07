@@ -277,6 +277,7 @@ def test_ta1_ta4_ta6_personalingang_hela_flodet_via_http(env, mejl, monkeypatch)
     assert s2.select_one("#ant-typ").get("aria-invalid") == "true"
     assert s2.select_one("#ant-datum").get("aria-invalid") == "true"
     assert "anpassningar vid prov" in s2.select_one("[data-ant-ai-ruta]").get_text()
+    assert "Ifyllt av AI" not in s2.get_text(), "Inga små 'Ifyllt av AI — kontrollera.'-notiser under fälten"
 
     # Steg 2 med saknad typ/datum -> 400 + X-Fel-Falt.
     r_fel = client.post("/lamna-in/anteckning", data={
@@ -368,9 +369,12 @@ def test_ta6_personalingang_koppla_till_eget_oppet_arende_och_las_pa_mina(env, m
     arende_nr = BeautifulSoup(r_f.text, "html.parser").select_one("#foremal-nr").get_text(strip=True)
     aid = _db(db).execute("SELECT id FROM arende WHERE arende_nr = ?", (arende_nr,)).fetchone()[0]
 
-    # /lamna-in?val=anteckning erbjuder nu det egna öppna ärendet som frivilligt val.
+    # /lamna-in?val=anteckning erbjuder nu det egna öppna ärendet med både ärendenummer och rubrik.
     s = BeautifulSoup(client.get("/lamna-in?val=anteckning").text, "html.parser")
-    assert s.select_one(f'select#ant-arende option[value="{aid}"]') is not None
+    opt = s.select_one(f'select#ant-arende option[value="{aid}"]')
+    assert opt is not None
+    opt_text = opt.get_text(" ", strip=True)
+    assert arende_nr in opt_text and "Omhändertagande av föremål" in opt_text, opt_text
 
     # Spara tjänsteanteckning kopplad till det egna ärendet.
     r_ok = client.post("/lamna-in/anteckning", data={
@@ -390,3 +394,57 @@ def test_ta6_personalingang_koppla_till_eget_oppet_arende_och_las_pa_mina(env, m
     s_mina = BeautifulSoup(client.get("/lamna-in/mina").text, "html.parser")
     assert s_mina.select_one(f'a[href="/lamna-in/mina/handling/{hid}"]') is not None
     assert client.get(f"/lamna-in/mina/handling/{hid}").status_code == 200
+
+
+def test_ta8_elevsok_pa_steg1_och_skyddade_doljs(env, mejl):
+    """TA8 (beslut av användaren 2026-12-07): Sök och bläddra fram elevens namn och klass direkt på steg 1,
+    både i Personalingång och på /skapa, utan att avslöja skyddade elever eller tillåta obehöriga roller."""
+    client, db = env
+    c = _db(db)
+    # Hämta en riktig icke-skyddad elev och en skyddad elev (skapa om saknas i seed-DB).
+    elev = c.execute("SELECT id, namn, klass FROM person WHERE typ = 'ELEV' AND aktiv = 1 AND COALESCE(skydd, 0) = 0 AND COALESCE(klass, '') != '' LIMIT 1").fetchone()
+    if not elev:
+        c.execute("INSERT INTO person (typ, kalla, namn, klass, aktiv, skydd) VALUES ('ELEV', 'TEST', 'Maja Testelev', '4B', 1, 0)")
+        c.commit()
+        elev = c.execute("SELECT id, namn, klass FROM person WHERE namn = 'Maja Testelev'").fetchone()
+    skydd_namn = "Klara Skyddad Elev"
+    c.execute("INSERT INTO person (typ, kalla, namn, klass, aktiv, skydd) VALUES ('ELEV', 'TEST', ?, ?, 1, 1)", (skydd_namn, elev["klass"]))
+    c.commit()
+    c.close()
+
+    # 1. Personalingång steg 1 har elevsök & klassknappar (utanför steg 2) och skyddade döljs.
+    porten(client, ANMALAN["epost"])
+    s_pa = BeautifulSoup(client.get("/lamna-in?val=anteckning").text, "html.parser")
+    ruta_pa = s_pa.select_one("details#ant-person-ruta [data-elevval]")
+    assert ruta_pa is not None
+    assert ruta_pa.find_parent(attrs={"data-ant-steg2": True}) is None, "elevsök ska synas på steg 1"
+    assert ruta_pa.get("data-elevval-mal") == "#ant-text"
+    assert ruta_pa.select_one('input#ant-person-q[hx-get="/lamna-in/anmal/personer"]') is not None
+    assert any(elev["klass"] in b.get_text() for b in ruta_pa.select("button.klassknapp"))
+    assert _utan_ai(s_pa)
+
+    # 2. /skapa (ADMIN) har elevsök på steg 1 mot /api/skapa/anteckning/elever.
+    client.cookies.clear()
+    logga_in(client, "ADMIN")
+    s_sk = BeautifulSoup(client.get("/skapa?vad=anteckning").text, "html.parser")
+    ruta_sk = s_sk.select_one("#anteckning details#ant-person-ruta [data-elevval]")
+    assert ruta_sk is not None and ruta_sk.find_parent(attrs={"data-ant-steg2": True}) is None
+    assert ruta_sk.select_one('input#ant-person-q[hx-get="/api/skapa/anteckning/elever"]') is not None
+
+    # Sökning på klass och namn visar vanlig elev men ALDRIG skyddad elev.
+    r_klass = client.get("/api/skapa/anteckning/elever", params={"klass": elev["klass"]})
+    assert r_klass.status_code == 200
+    assert elev["namn"] in r_klass.text and skydd_namn not in r_klass.text
+    r_sok = client.get("/api/skapa/anteckning/elever", params={"q": "Skyddad"})
+    assert r_sok.status_code == 200 and skydd_namn not in r_sok.text
+
+    # BESLUTSFATTARE får söka via /api/skapa/anteckning/elever; EHT använder sin egen /eht/personer/val?ny=1; REVISOR/HUVUDMAN får 403 (T3).
+    logga_in(client, "BESLUTSFATTARE")
+    assert client.get("/api/skapa/anteckning/elever", params={"klass": elev["klass"]}).status_code == 200
+    logga_in(client, "EHT")
+    assert client.get("/api/skapa/anteckning/elever", params={"klass": elev["klass"]}).status_code == 403
+    assert client.get("/eht/personer/val", params={"ny": "1", "klass": elev["klass"]}).status_code == 200
+    for roll in ("REVISOR", "HUVUDMAN"):
+        logga_in(client, roll)
+        assert client.get("/api/skapa/anteckning/elever", params={"klass": elev["klass"]}).status_code == 403, roll
+

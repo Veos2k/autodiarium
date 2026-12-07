@@ -1686,7 +1686,6 @@ details.anmal-person-ruta[open] > summary { margin-bottom: .6rem; }
 .form-row.ant-saknas label { color: var(--fara, #b42318); }
 .form-row.ant-saknas input, .form-row.ant-saknas select { border-color: var(--fara, #b42318); box-shadow: 0 0 0 1px var(--fara, #b42318); }
 .form-row.ant-saknas .ant-falt-status { color: var(--fara, #b42318); font-weight: 600; }
-.form-row.ant-ai-fylld .ant-falt-status { color: var(--primary); }
 details.maska-mer > summary { cursor: pointer; font-weight: 600; color: var(--primary); }
 /* Pröva handling i Beslut (beslut av användaren 2026-11-23): bedömning och maskningsverktyg först i två kolumner,
    därefter dokumentet i full bredd under för bästa läsbarhet. */

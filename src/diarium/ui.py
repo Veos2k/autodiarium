@@ -2163,6 +2163,7 @@ def register_ui_routes(app):
                 "kan_lagga_till": kan_lagga_till, "lt_q": lt_q, "lt_utan": lt_utan, "lt_traffar": lt_traffar,
                 "lt_antal": lt_antal, "lt_sokt": bool(lt_q or request.query_params.get("sok") == "1"),
                 "riktningar": _skapa.RIKTNINGAR, "kanaler_in": _skapa.KANALER_IN, "anteckningar": _skapa.ANTECKNINGAR,
+                "ant_klasser": _skapa.elev_klasser(conn), "ant_personval_url": "/api/skapa/anteckning/elever",
                 "max_filer": _skapa.MAX_FILER, "idag": datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d"),
             })
             return Response(html, media_type="text/html")
@@ -2501,6 +2502,7 @@ def register_ui_routes(app):
                         "oppet": a["status"] == "OPPEN", "handlingar": _eht_handlingar(conn, id),
                         "ansvarig": conn.execute("SELECT namn FROM anvandare WHERE id = ?", (a["tilldelad_id"],)).fetchone(),
                         "riktningar": _skapa.RIKTNINGAR, "anteckningar": _skapa.ANTECKNINGAR,
+                        "ant_klasser": _skapa.elev_klasser(conn), "ant_personval_url": "/eht/personer/val?ny=1",
                         "idag": datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d")}), media_type="text/html")
             if not a or a["typ"] not in ELEVARENDE_TYPER:  # E3: bara elevärenden
                 raise HTTPException(404, "Elevärendet finns inte.")
@@ -2623,6 +2625,7 @@ def register_ui_routes(app):
                 "del_val_elev": _eht.anmal_del_roller("ANNAT" if a["typ"] != "KRANKNING" else "", "ELEV"),
                 "del_val_personal": _eht.anmal_del_roller("", "PERSONAL"),
                 "riktningar": _skapa.RIKTNINGAR, "anteckningar": _skapa.ANTECKNINGAR,
+                "ant_klasser": _skapa.elev_klasser(conn), "ant_personval_url": "/eht/personer/val?ny=1",
                 "idag": datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d"),
                 "forslag_avslut": _sammanfattning(uppgifter)[:500],
                 "oklara": _forslag[0], "vh_forslag": _forslag[1],
@@ -2712,6 +2715,7 @@ def register_ui_routes(app):
             fanns = [dict(r) for r in conn.execute(
                 "SELECT id, beskrivning FROM handling WHERE id IN (%s)" % ",".join("?" * len(idlista("fanns"))),
                 idlista("fanns"))] if idlista("fanns") else []
+            ant_klasser = skapa.elev_klasser(conn)
         finally:
             conn.close()
         typer = {}
@@ -2721,6 +2725,7 @@ def register_ui_routes(app):
         html = render_template("skapa.html", {
             "active": "skapa", "user": user, "nya": nya, "fanns": fanns,
             "riktningar": skapa.RIKTNINGAR, "kanaler_in": skapa.KANALER_IN, "anteckningar": skapa.ANTECKNINGAR,
+            "ant_klasser": ant_klasser, "ant_personval_url": "/api/skapa/anteckning/elever",
             "processer": [{"kod": k, "namn": v["namn"]} for k, v in IHP.items()],
             "filtyper": typer, "idag": stockholm_now().strftime("%Y-%m-%d"),
             "max_filer": skapa.MAX_FILER, "vad": request.query_params.get("vad", ""),

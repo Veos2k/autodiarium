@@ -1,6 +1,7 @@
-{# Gemensamt tvåstegsformulär för tjänsteanteckning (TA2–TA4, beslut av användaren 2026-12-07).
-   Steg 1 visar enbart fältet Anteckning. Vid klick på Fortsätt använder lokalt AI-stöd texten för att
-   föreslå en saklig formulering, fylla i fält som framgår och tydligt markera obligatoriska fält som saknas. #}
+{# Gemensamt tvåstegsformulär för tjänsteanteckning (TA2–TA4, TA8, beslut av användaren 2026-12-07).
+   Steg 1 visar Anteckning samt hopfällbar elevsök/klassbläddring. Vid klick på Fortsätt använder lokalt AI-stöd
+   texten för att föreslå en saklig formulering, fylla i fält som framgår och tydligt markera obligatoriska fält som saknas. #}
+{% from "_klassval.html" import klass_knappar %}
 {% macro tjansteanteckning_form(
     action,
     forslag_url,
@@ -11,6 +12,8 @@
     arende_id=None,
     processer=None,
     egna_arenden=None,
+    klasser=None,
+    personval_url="",
     steg=1,
     v=None,
     ai=None,
@@ -44,6 +47,21 @@
                       {% if fel_falt == 'text' %}aria-invalid="true"{% endif %}>{{ vals.text or "" }}</textarea>
         </span>
     </div>
+
+    {% if personval_url %}
+    <details class="anmal-person-ruta" id="ant-person-ruta">
+        <summary>Sök eller bläddra fram elev (namn och klass)</summary>
+        <div class="form-row eht-elevval anmal-personval" data-elevval data-elevval-mal="#ant-text" data-elevval-med-klass="1" data-elevval-ej-skicka="1">
+            <label for="ant-person-q">Sök elev i skolans register (frivilligt)</label>
+            <small class="hjalp" id="ant-person-hjalp">Sök på namn eller bläddra per klass för att se elevens namn och klass. Klicka Välj och sedan <strong>+ i texten</strong> om du vill infoga namn och klass direkt i anteckningen.</small>
+            <input type="search" id="ant-person-q" name="q" maxlength="80" placeholder="Sök på elevens namn" autocomplete="off" aria-describedby="ant-person-hjalp"
+                   hx-get="{{ personval_url }}" hx-trigger="input changed delay:300ms, search" hx-target="#ant-elevval" hx-sync="this:replace">
+            {{ klass_knappar(klasser, personval_url ~ ("&" if "?" in personval_url else "?") ~ "klass=", "#ant-elevval") }}
+            <div id="ant-elevval" data-elevval-traffar aria-live="polite"></div>
+            <ul class="valda-elever" id="ant-valda" aria-label="Framtagna elever"></ul>
+        </div>
+    </details>
+    {% endif %}
 
     <div class="ant-steg1-rad knapprad" data-ant-steg1{% if personalingang %} data-anmal-granska-del{% endif %}{% if steg == 2 %} hidden{% endif %}>
         {% if avbryt_url %}<a class="knapp sekundar anmal-avbryt" href="{{ avbryt_url }}">Avbryt</a>{% endif %}
@@ -88,7 +106,7 @@
                     <option value=""{% if not ssr_typ %} selected{% endif %}>Välj vad anteckningen gäller…</option>
                     {% for k, t in anteckningar.items() %}<option value="{{ k }}"{% if ssr_typ == k %} selected{% endif %}>{{ t }}</option>{% endfor %}
                 </select>
-                <small class="ant-falt-status" data-ant-status="typ">{% if 'typ' in sak %}Saknas — behöver fyllas i.{% elif ai and vals.typ %}Ifyllt av AI — kontrollera.{% endif %}</small>
+                <small class="ant-falt-status" data-ant-status="typ">{% if 'typ' in sak %}Saknas — behöver fyllas i.{% endif %}</small>
             </div>
             <div class="form-row{% if 'datum' in sak or fel_falt == 'datum' %} ant-saknas{% endif %}" data-ant-falt="datum">
                 <label for="ant-datum">Datum *</label>
@@ -96,7 +114,7 @@
                     <input type="date" id="ant-datum" name="datum" value="{{ vals.datum or (idag if htmx and steg == 1 else '') }}" max="{{ idag }}" required{% if 'datum' in sak or fel_falt == 'datum' %} aria-invalid="true"{% endif %}>
                     <button type="button" class="sekundar liten ant-idag-knapp" data-ant-idag-knapp="{{ idag }}">I dag</button>
                 </div>
-                <small class="ant-falt-status" data-ant-status="datum">{% if 'datum' in sak %}Saknas — behöver fyllas i.{% elif ai and vals.datum %}Ifyllt av AI — kontrollera.{% endif %}</small>
+                <small class="ant-falt-status" data-ant-status="datum">{% if 'datum' in sak %}Saknas — behöver fyllas i.{% endif %}</small>
             </div>
         </div>
 
@@ -107,14 +125,13 @@
                    maxlength="80" required autocomplete="off"
                    placeholder="Till exempel Samtal med vårdnadshavare om skolskjuts"
                    {% if 'rubrik' in sak or fel_falt == 'rubrik' %}aria-invalid="true"{% endif %}>
-            <small class="ant-falt-status" data-ant-status="rubrik">{% if 'rubrik' in sak %}Saknas — behöver fyllas i.{% elif ai and vals.rubrik %}Ifyllt av AI — kontrollera.{% endif %}</small>
+            <small class="ant-falt-status" data-ant-status="rubrik">{% if 'rubrik' in sak %}Saknas — behöver fyllas i.{% endif %}</small>
         </div>
 
         <div class="form-row" data-ant-falt="med_vem">
             <label for="ant-med">Med vem? (frivilligt)</label>
             <input type="text" id="ant-med" name="med_vem" value="{{ vals.med_vem or '' }}" maxlength="200" autocomplete="off"
                    placeholder="Till exempel vårdnadshavare till elev i 4B">
-            <small class="ant-falt-status" data-ant-status="med_vem">{% if ai and vals.med_vem %}Ifyllt av AI — kontrollera.{% endif %}</small>
         </div>
 
         {% if processer %}
@@ -124,7 +141,6 @@
                 <option value="">Välj process – eller låt AI-stödet föreslå</option>
                 {% for p in processer %}<option value="{{ p.kod }}"{% if vals.process_kod == p.kod %} selected{% endif %}>{{ p.kod }} {{ p.namn }}</option>{% endfor %}
             </select>
-            <small class="ant-falt-status" data-ant-status="process_kod">{% if ai and vals.process_kod %}Ifyllt av AI — kontrollera.{% endif %}</small>
         </div>
         {% endif %}
 
@@ -133,7 +149,7 @@
             <label for="ant-arende">Koppla till eget pågående ärende (frivilligt)</label>
             <select id="ant-arende" name="arende_id"{% if fel_falt == 'arende_id' %} aria-invalid="true"{% endif %}>
                 <option value="">Fristående tjänsteanteckning (koppla inte till ärende)</option>
-                {% for a in egna_arenden %}<option value="{{ a.id }}"{% if (vals.arende_id | string) == (a.id | string) %} selected{% endif %}>{{ a.arende_nr }} · {{ a.typ_namn }}{% if a.rubrik %} — {{ a.rubrik }}{% endif %}</option>{% endfor %}
+                {% for a in egna_arenden %}<option value="{{ a.id }}"{% if (vals.arende_id | string) == (a.id | string) %} selected{% endif %}>{{ a.arende_nr }} · {{ a.rubrik or a.typ_namn }}{% if a.foremal %} ({{ a.foremal }}){% elif a.rubrik and a.typ_namn and a.typ_namn.lower() not in a.rubrik.lower() %} ({{ a.typ_namn }}){% endif %}</option>{% endfor %}
             </select>
         </div>
         {% endif %}

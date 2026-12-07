@@ -22,6 +22,19 @@ def _nu():
     return stockholm_now()
 
 
+def elev_klasser(conn):
+    """Aktiva icke-skyddade elevklasser och avdelningar i ordning, för elevsök i tjänsteanteckning (TA8)."""
+    from .skolregister import klass_ordning
+    rader = [
+        dict(r) for r in conn.execute(
+            "SELECT klass, COUNT(*) AS elever FROM person "
+            "WHERE typ = 'ELEV' AND aktiv = 1 AND COALESCE(skydd, 0) = 0 AND COALESCE(klass, '') <> '' "
+            "GROUP BY klass"
+        )
+    ]
+    return sorted(rader, key=lambda k: klass_ordning(k["klass"]))
+
+
 def dublett(conn, data):
     """Id för en handling som redan har exakt samma fil (samma innehåll), annars None."""
     sha = hashlib.sha256(data).hexdigest()

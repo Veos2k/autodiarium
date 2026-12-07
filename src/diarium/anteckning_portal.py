@@ -22,17 +22,29 @@ _FALT_ETIKETT = {"typ": "Vad gäller det?", "rubrik": "Rubrik", "datum": "Datum"
 
 
 def _egna_oppna_arenden(conn, epost):
-    """Öppna ärenden som personalen redan deltar i på Min sida (kan kopplas frivilligt vid spara)."""
+    """Öppna ärenden som personalen redan deltar i på Min sida (med neutral diarierubrik för att skilja dem åt)."""
     from . import personal_uppgift
     pu = personal_uppgift.mina_uppgifter(conn, epost)
+    rader = pu.get("pagaende_arenden") or []
+    ids = [a["id"] for a in rader if a.get("id")]
+    rubriker = (
+        {
+            r["id"]: (r["rubrik"] or "").strip()
+            for r in conn.execute(
+                f"SELECT id, rubrik FROM arende WHERE id IN ({','.join('?' * len(ids))})", ids
+            )
+        }
+        if ids else {}
+    )
     ut = []
-    for a in pu.get("pagaende_arenden") or []:
+    for a in rader:
         if a.get("id") and a.get("arende_nr"):
             ut.append({
                 "id": a["id"],
                 "arende_nr": a["arende_nr"],
-                "typ_namn": a.get("typ_namn") or "Ärende",
-                "rubrik": a.get("rubrik") or "",
+                "typ_namn": a.get("typ_text") or a.get("typ_namn") or "Ärende",
+                "rubrik": rubriker.get(a["id"]) or "",
+                "foremal": a.get("foremal") or "",
             })
     return ut
 
@@ -48,12 +60,15 @@ def anteckning_sida(conn, s, v=None, steg=1, ai=None, saknade=None, fel=None, fa
     namn = eht.anmal_namn(conn, epost)
     idag = stockholm_now().date().isoformat()
     egna_arenden = [] if klar else _egna_oppna_arenden(conn, epost)
+    klasser = [] if klar else skapa.elev_klasser(conn)
     saknade_lista = list(saknade or [])
     html = render_template("lamna_in_anteckning.html", {
         "active": None, "user": None, "porten": s, "hjalp": pt.hjalp_ctx(conn, s),
         "anmalare_namn": namn, "anmalare_epost": epost,
         "anteckningar": skapa.ANTECKNINGAR,
         "egna_arenden": egna_arenden,
+        "klasser": klasser,
+        "personval_url": "/lamna-in/anmal/personer",
         "idag": idag,
         "steg": steg,
         "ai": ai,
