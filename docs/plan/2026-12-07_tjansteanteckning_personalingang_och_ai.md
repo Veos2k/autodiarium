@@ -17,13 +17,14 @@ Beslut av användaren 2026-12-07:
 | **TA7** | **Lathund, handbok och referensdokumentation:** Uppdatera `lathund_lamna_in.md` (ring upp vårdnadshavare och dokumentera viktiga samtal som tjänsteanteckning direkt i Personalingång), `handbok/anstallda.md`, `porten.py` (`_SIDA_VAL["anteckning"]`), `guide.py` (`KLART_API`), `docs/reference/http-api.md`, `docs/reference/code-map.md` och `tests/conftest.py` (`_TAKT_DICTS`). |
 | **TA8** | **Förfining (beslut av användaren 2026-12-07):** Ta bort små notiser `"Ifyllt av AI — kontrollera."` under ifyllda fält; lägg till hopfällbar elevsök och klassbläddring (`#ant-person-ruta`, med `+ i texten` för namn och klass, `COALESCE(skydd, 0) = 0`) på steg 1 (via `/lamna-in/anmal/personer` i Personalingång och `GET /api/skapa/anteckning/elever` på `/skapa`/`/arenden`/`/eht`); och visa ärendets neutrala rubrik (samt ev. föremål/typ) utöver ärendenumret i rullistan *Koppla till eget pågående ärende*. |
 | **TA9** | **Bevara personnamn i anteckningen & inkludera markerad elev i handlingen (beslut av användaren 2026-12-07):** AI får ALDRIG ta bort elev-, vårdnadshavar- eller andra personnamn ur `text` eller `med_vem` — enbart `rubrik` ska vara neutral och namnfri (hård deterministisk spärr avvisar omskrivningar som tappar personnamn från originaltexten). Markerade elever (`person_id` ur elevsöket) skickas med till AI-analysen (så AI kan väva in elevens namn och klass i anteckningen när det tillför något) OCH skrivs alltid med i själva PDF-handlingen (`Berörd elev:` / `Berörda elever:`) samtidigt som elevnamnen garanteras aldrig läcka in i den offentliga `rubrik`. |
+| **TA10** | **Alla 6 basuppgifter i tjänsteanteckning (beslut av användaren 2026-12-07):** En tjänsteanteckning ska alltid ha **datum**, **klockslag** (`#ant-klockslag`, `TT:MM` med snabbknapp *Nu*), **vem som skrivit anteckningen** (`Antecknad av`, automatiskt), **deltagare** (`#ant-med` / `med_vem`, vilka som deltog — obligatoriskt), **sakuppgifter/redogörelse** (`#ant-text`), samt **överenskommelse / nästa steg** (`#ant-nasta-steg` / `nasta_steg`, obligatoriskt, med 1-klicksknapp *Ingen särskild överenskommelse*). AI extraherar samtliga fält ur anteckningen och markerar tydligt varje saknat obligatoriskt fält i `saknade` (`typ`, `datum`, `klockslag`, `rubrik`, `med_vem`, `nasta_steg`). Samtliga basuppgifter skrivs tydligt i PDF-handlingen (`Datum: YYYY-MM-DD kl. TT:MM`, `Antecknad av:`, `Berörd elev:`, `Deltagare:`, `## Sakuppgifter / redogörelse`, `## Överenskommelse / nästa steg`). |
 
 ## Status
 
 | Del | Status |
 |---|---|
-| TA1–TA7 plan | Klar |
+| TA1–TA10 plan | Klar |
 | Tester (`tests/test_tjansteanteckning.py`, `tests/test_personalingang_registrera.py`) | Klar |
-| Implementation (`formulera.py`, `anteckning_portal.py`, `api.py`, `auth.py`, `inlamning_rutter.py`, `service.py`, `guide.py`, `porten.py`, `personal_uppgift.py`, templates, `app.js`, `app.css`) | Klar |
+| Implementation (`formulera.py`, `skapa.py`, `anteckning_portal.py`, `api.py`, `ui.py`, `auth.py`, `inlamning_rutter.py`, `service.py`, `guide.py`, `porten.py`, `personal_uppgift.py`, templates, `app.js`, `app.css`) | Klar |
 | Dokumentation, lathund & handbok | Klar |
-| Full svit, visuell Playwright-kontroll, deploy & tagg | Klar |
+| Full svit, visuell Playwright-kontroll, deploy & tagg (`TA10`) | Klar |

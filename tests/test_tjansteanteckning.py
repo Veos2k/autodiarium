@@ -44,18 +44,20 @@ def test_ta3_anteckning_utkast_komplett_ofullstandig_och_fallback(monkeypatch):
     idag = date(2026, 12, 7)
     igar = (idag - timedelta(days=1)).isoformat()
 
-    # 1. Komplett anteckning med relativt datum ("igår"), telefonsamtal och hälsoinnehåll -> inga saknade obligatoriska fält.
+    # 1. Komplett anteckning med relativt datum ("igår"), klockslag, deltagare, nästa steg och hälsoinnehåll -> inga saknade.
     monkeypatch.setattr(fm, "_llm", _mock_utkast({
         "typ": "TELEFON",
         "rubrik": "Telefonsamtal med vårdnadshavare om allergi – 4B.",
         "datum": igar,
-        "med_vem": "Vårdnadshavare till elev i 4B",
+        "klockslag": "14.15",
+        "med_vem": "Karin Lind (vårdnadshavare till elev i 4B)",
+        "nasta_steg": "Köket får uppdaterad allergilista inför utflykten på fredag.",
         "process_kod": "3.3",
-        "text": "Vårdnadshavare till elev i 4B ringde om nötallergi inför utflykten. Överenskommelse: köket får uppdaterad lista.",
+        "text": "Karin Lind, vårdnadshavare till elev i 4B, ringde kl. 14:15 om nötallergi inför utflykten.",
         "kommentar": "Alla obligatoriska fält kunde fyllas i utifrån anteckningen.",
     }))
     r1 = asyncio.run(fm.anteckning_utkast(
-        "Igår ringde vårdnadshavare till elev i 4B om nötallergi inför utflykten. Vi kom överens om att köket får en ny lista.",
+        "Igår kl 14.15 ringde Karin Lind, vårdnadshavare till elev i 4B, om nötallergi inför utflykten. Vi kom överens om att köket får en ny lista.",
         idag=idag.isoformat(),
         processer=[("3.1", "Utbildning"), ("3.3", "Elevhälsa")],
         personalingang=True,
@@ -63,38 +65,47 @@ def test_ta3_anteckning_utkast_komplett_ofullstandig_och_fallback(monkeypatch):
     assert r1["ai_svarade"] is True
     assert r1["typ"] == "TELEFON"
     assert r1["datum"] == igar
+    assert r1["klockslag"] == "14:15"
     assert r1["rubrik"] == "Telefonsamtal med vårdnadshavare om allergi – 4B"
-    assert r1["med_vem"] == "Vårdnadshavare till elev i 4B"
+    assert "Karin Lind" in r1["med_vem"]
+    assert "allergilista" in r1["nasta_steg"]
     assert r1["process_kod"] == "3.3"
     assert r1["saknade"] == []
     assert "nötallergi" in r1["text"]
     assert any("hälso" in w.lower() or "skolskötersk" in w.lower() for w in r1["varningar"])
 
-    # 2. Ofullständig anteckning utan datum och utan typ -> saknade listar exakt ["typ", "datum"].
+    # 2. Ofullständig anteckning utan typ, datum, klockslag, deltagare eller nästa steg -> alla saknade listas (TA10).
     monkeypatch.setattr(fm, "_llm", _mock_utkast({
         "typ": "",
-        "rubrik": "Kontakt med vårdnadshavare om extra anpassningar",
+        "rubrik": "Kontakt om extra anpassningar",
         "datum": "",
-        "med_vem": "Vårdnadshavare",
+        "klockslag": "",
+        "med_vem": "",
+        "nasta_steg": "",
         "process_kod": "",
-        "text": "Samtal med vårdnadshavare om extra anpassningar i matematik under våren.",
-        "kommentar": "Ange typ och datum innan du sparar.",
+        "text": "Samtal om extra anpassningar i matematik under våren.",
+        "kommentar": "Komplettera saknade basuppgifter innan du sparar.",
     }))
     r2 = asyncio.run(fm.anteckning_utkast(
-        "Pratade med en förälder om extra anpassningar i matte under våren.",
+        "Pratade om extra anpassningar i matte under våren.",
         idag=idag.isoformat(),
     ))
     assert r2["typ"] == ""
     assert r2["datum"] == ""
-    assert r2["rubrik"] == "Kontakt med vårdnadshavare om extra anpassningar"
-    assert r2["saknade"] == ["typ", "datum"]
+    assert r2["klockslag"] == ""
+    assert r2["med_vem"] == ""
+    assert r2["nasta_steg"] == ""
+    assert r2["rubrik"] == "Kontakt om extra anpassningar"
+    assert r2["saknade"] == ["typ", "datum", "klockslag", "med_vem", "nasta_steg"]
 
-    # 3. Ogiltig rubrik (innehåller personnummer) + framtidsdatum -> avvisas och hamnar i saknade.
+    # 3. Ogiltig rubrik (personnummer) + framtidsdatum + ogiltigt klockslag -> avvisas och hamnar i saknade.
     monkeypatch.setattr(fm, "_llm", _mock_utkast({
         "typ": "MOTE",
         "rubrik": "Möte om elev 20150101-1234",
         "datum": "2099-01-01",
-        "med_vem": "",
+        "klockslag": "25:99",
+        "med_vem": "Mentor och rektor",
+        "nasta_steg": "Uppföljning nästa vecka.",
         "process_kod": "99.9",
         "text": "Möte med mentor.",
         "kommentar": "",
@@ -107,22 +118,24 @@ def test_ta3_anteckning_utkast_komplett_ofullstandig_och_fallback(monkeypatch):
     assert r3["typ"] == "MOTE"
     assert r3["rubrik"] == ""
     assert r3["datum"] == ""
+    assert r3["klockslag"] == ""
     assert r3["process_kod"] == ""
-    assert set(r3["saknade"]) == {"rubrik", "datum"}
+    assert set(r3["saknade"]) == {"rubrik", "datum", "klockslag"}
 
-    # 4. AI offline: deterministisk fallback fyller typ/datum om det står i texten och markerar saknade fält.
+    # 4. AI offline: deterministisk fallback fyller typ, datum och klockslag om de står i texten och markerar resten.
     async def offline(*a, **k):
         raise OSError("ingen lokal modell")
     monkeypatch.setattr(fm, "_llm", offline)
     r4 = asyncio.run(fm.anteckning_utkast(
-        "Telefonsamtal 2026-12-03 med vårdnadshavare om ledighet.",
+        "Telefonsamtal 2026-12-03 kl. 09:30 med vårdnadshavare om ledighet.",
         idag=idag.isoformat(),
     ))
     assert r4["ai_svarade"] is False
     assert r4["typ"] == "TELEFON"
     assert r4["datum"] == "2026-12-03"
+    assert r4["klockslag"] == "09:30"
     assert r4["rubrik"] == ""
-    assert r4["saknade"] == ["rubrik"]
+    assert set(r4["saknade"]) == {"rubrik", "med_vem", "nasta_steg"}
 
 
 def test_ta2_tva_steg_i_alla_fyra_formular(env, mejl):
@@ -139,7 +152,7 @@ def test_ta2_tva_steg_i_alla_fyra_formular(env, mejl):
     assert f_skapa.select_one("[data-ant-steg1-knapp]") is not None
     steg2 = f_skapa.select_one("[data-ant-steg2]")
     assert steg2 is not None and steg2.has_attr("hidden")
-    for sel in ("#ant-typ", "#ant-rubrik", "#ant-datum", "#ant-med", "#ant-process", 'button[type="submit"]'):
+    for sel in ("#ant-typ", "#ant-rubrik", "#ant-datum", "#ant-klockslag", "#ant-med", "#ant-nasta-steg", "#ant-process", 'button[type="submit"]'):
         assert steg2.select_one(sel) is not None, sel
 
     # 2. /arenden/{id} (ADMIN)
@@ -187,7 +200,9 @@ def test_ta5_api_forslag_roller_och_validering(env, monkeypatch):
         "typ": "TELEFON",
         "rubrik": "Samtal med vårdnadshavare om skolskjuts",
         "datum": "2026-12-03",
+        "klockslag": "10:15",
         "med_vem": "Vårdnadshavare",
+        "nasta_steg": "Skolan kontaktar trafikbolaget.",
         "process_kod": "3.1",
         "text": "Vårdnadshavare ringde om försenad skolbuss den 3 december.",
         "kommentar": "Kontrollera och spara.",
@@ -232,10 +247,12 @@ def test_ta1_ta4_ta6_personalingang_hela_flodet_via_http(env, mejl, monkeypatch)
         "typ": "",
         "rubrik": "Kontakt med vårdnadshavare om anpassning",
         "datum": "",
+        "klockslag": "",
         "med_vem": "Vårdnadshavare i 4B",
+        "nasta_steg": "",
         "process_kod": "",
         "text": "Vårdnadshavare till elev i 4B kontaktade skolan angående anpassningar vid prov.",
-        "kommentar": "Typ och datum saknas i anteckningen.",
+        "kommentar": "Typ, datum, klockslag och nästa steg saknas i anteckningen.",
     }))
 
     # Utan Porten: GET visar Porten med val=anteckning; POST ger 403.
@@ -259,7 +276,7 @@ def test_ta1_ta4_ta6_personalingang_hela_flodet_via_http(env, mejl, monkeypatch)
     assert r_ai.status_code == 200, r_ai.text
     ai_data = r_ai.json()
     assert ai_data["rubrik"] == "Kontakt med vårdnadshavare om anpassning"
-    assert ai_data["saknade"] == ["typ", "datum"]
+    assert ai_data["saknade"] == ["typ", "datum", "klockslag", "nasta_steg"]
     assert "anpassningar vid prov" in ai_data["text"]
 
     # Steg 1 utan JS (POST /lamna-in/anteckning med steg=1) -> visar steg 2, förslag och tydlig notis om saknade obligatoriska fält.
@@ -276,39 +293,66 @@ def test_ta1_ta4_ta6_personalingang_hela_flodet_via_http(env, mejl, monkeypatch)
     assert "saknas" in s2.select_one("[data-ant-saknade-notis]").get_text().lower()
     assert s2.select_one("#ant-typ").get("aria-invalid") == "true"
     assert s2.select_one("#ant-datum").get("aria-invalid") == "true"
+    assert s2.select_one("#ant-klockslag").get("aria-invalid") == "true"
+    assert s2.select_one("#ant-nasta-steg").get("aria-invalid") == "true"
     assert "anpassningar vid prov" in s2.select_one("[data-ant-ai-ruta]").get_text()
     assert "Ifyllt av AI" not in s2.get_text(), "Inga små 'Ifyllt av AI — kontrollera.'-notiser under fälten"
 
-    # Steg 2 med saknad typ/datum -> 400 + X-Fel-Falt.
+    # Steg 2 med saknad typ/klockslag/deltagare/nästa steg -> 400 + X-Fel-Falt (TA10).
     r_fel = client.post("/lamna-in/anteckning", data={
         "steg": "2", "text": "Vårdnadshavare ringde om anpassningar vid prov.",
         "rubrik": "Samtal med vårdnadshavare om anpassning", "typ": "", "datum": "2026-12-07",
+        "klockslag": "13:30", "med_vem": "Vårdnadshavare i 4B", "nasta_steg": "Extra tid ordnas.",
     })
     assert r_fel.status_code == 400 and r_fel.headers.get("X-Fel-Falt") == "typ"
+
+    r_fel_kl = client.post("/lamna-in/anteckning", data={
+        "steg": "2", "text": "Vårdnadshavare ringde om anpassningar vid prov.",
+        "rubrik": "Samtal med vårdnadshavare om anpassning", "typ": "TELEFON", "datum": "2026-12-07",
+        "klockslag": "25:99", "med_vem": "Vårdnadshavare i 4B", "nasta_steg": "Extra tid ordnas.",
+    })
+    assert r_fel_kl.status_code == 400 and r_fel_kl.headers.get("X-Fel-Falt") == "klockslag"
+
+    r_fel_med = client.post("/lamna-in/anteckning", data={
+        "steg": "2", "text": "Vårdnadshavare ringde om anpassningar vid prov.",
+        "rubrik": "Samtal med vårdnadshavare om anpassning", "typ": "TELEFON", "datum": "2026-12-07",
+        "klockslag": "13:30", "med_vem": "", "nasta_steg": "Extra tid ordnas.",
+    })
+    assert r_fel_med.status_code == 400 and r_fel_med.headers.get("X-Fel-Falt") == "med_vem"
+
+    r_fel_ns = client.post("/lamna-in/anteckning", data={
+        "steg": "2", "text": "Vårdnadshavare ringde om anpassningar vid prov.",
+        "rubrik": "Samtal med vårdnadshavare om anpassning", "typ": "TELEFON", "datum": "2026-12-07",
+        "klockslag": "13:30", "med_vem": "Vårdnadshavare i 4B", "nasta_steg": "",
+    })
+    assert r_fel_ns.status_code == 400 and r_fel_ns.headers.get("X-Fel-Falt") == "nasta_steg"
 
     # Försök koppla till annans öppna ärende -> 400 (ingen obehörig koppling!).
     annat_aid = _db(db).execute("SELECT MIN(id) FROM arende WHERE status = 'OPPEN'").fetchone()[0]
     r_obeh = client.post("/lamna-in/anteckning", data={
         "steg": "2", "text": "Vårdnadshavare ringde om anpassningar vid prov.",
         "rubrik": "Samtal med vårdnadshavare om anpassning", "typ": "TELEFON",
-        "datum": "2026-12-07", "med_vem": "Vårdnadshavare i 4B", "arende_id": str(annat_aid),
+        "datum": "2026-12-07", "klockslag": "13:30", "med_vem": "Vårdnadshavare i 4B",
+        "nasta_steg": "Extra tid ges på provet.", "arende_id": str(annat_aid),
     })
     assert r_obeh.status_code == 400 and r_obeh.headers.get("X-Fel-Falt") == "arende_id"
 
-    # Steg 2 korrekt -> sparar UPPRATTAD/PERSONALPORTAL PDF, process_kod=NULL, ADMIN-notis, audit utan namn, kvittomejl.
+    # Steg 2 korrekt -> sparar UPPRATTAD/PERSONALPORTAL PDF med alla 6 basuppgifter, process_kod=NULL, ADMIN-notis, audit utan namn, kvittomejl.
     mejl_fore = len(mejl)
     r_ok = client.post("/lamna-in/anteckning", data={
         "steg": "2",
-        "text": "Vårdnadshavare till elev i 4B ringde om anpassningar vid prov. Vi kom överens om extra tid.",
+        "text": "Vårdnadshavare till elev i 4B ringde om anpassningar vid prov.",
         "rubrik": "Telefonsamtal med vårdnadshavare om anpassning",
         "typ": "TELEFON",
         "datum": "2026-12-07",
-        "med_vem": "Vårdnadshavare i 4B",
+        "klockslag": "13:45",
+        "med_vem": "Vårdnadshavare i 4B, Ola Idrott",
+        "nasta_steg": "Eleven får 30 minuter extra tid på provet på fredag.",
     })
     assert r_ok.status_code == 200, r_ok.text
     s_klar = BeautifulSoup(r_ok.text, "html.parser")
     klar_ruta = s_klar.select_one("#anteckning-klar.notis.klar")
-    assert klar_ruta is not None
+    assert klar_ruta is not None and "13:45" in klar_ruta.get_text()
     lopnr = s_klar.select_one("#anteckning-nr").get_text(strip=True)
     assert lopnr
 
@@ -322,8 +366,10 @@ def test_ta1_ta4_ta6_personalingang_hela_flodet_via_http(env, mejl, monkeypatch)
     assert ANMALAN["epost"] in h["upprattad_av"]
     assert h["beskrivning"] == "Telefonsamtal med vårdnadshavare om anpassning"
     assert h["process_kod"] is None and h["granskad_av"] is None and h["ai_vantar"] == 1
-    pdf_txt = c.execute("SELECT extraherad_text FROM fil WHERE handling_id = ?", (h["id"],)).fetchone()[0]
-    assert "extra tid" in pdf_txt and "Vårdnadshavare i 4B" in pdf_txt
+    pdf_txt = " ".join(c.execute("SELECT extraherad_text FROM fil WHERE handling_id = ?", (h["id"],)).fetchone()[0].split())
+    assert "2026-12-07" in pdf_txt and "13:45" in pdf_txt
+    assert "Antecknad av" in pdf_txt and "Deltagare" in pdf_txt and "Vårdnadshavare i 4B" in pdf_txt
+    assert "Överenskommelse" in pdf_txt and "30 minuter extra tid" in pdf_txt
 
     # ADMIN får notis, audit_logg saknar personnamn/e-post, kvittomejl skickat, syns inte i /oppet.
     assert c.execute(
@@ -383,7 +429,9 @@ def test_ta6_personalingang_koppla_till_eget_oppet_arende_och_las_pa_mina(env, m
         "rubrik": "Telefonsamtal med vårdnadshavare om omhändertagande",
         "typ": "TELEFON",
         "datum": "2026-12-07",
-        "med_vem": "Vårdnadshavare",
+        "klockslag": "14:20",
+        "med_vem": "Vårdnadshavare, Ola Idrott",
+        "nasta_steg": "Föremålet återlämnas vid skoldagens slut.",
         "arende_id": str(aid),
     })
     assert r_ok.status_code == 200, r_ok.text
@@ -520,7 +568,9 @@ def test_ta9_bevara_personnamn_och_vav_in_markerad_elev(env, mejl, monkeypatch):
         "rubrik": f"Telefonsamtal med vårdnadshavare – {elev['klass']}",
         "typ": "TELEFON",
         "datum": "2026-12-07",
+        "klockslag": "11:05",
         "med_vem": "Karin Lind",
+        "nasta_steg": "Uppdaterad allergilista lämnas till köket.",
         "person_id": str(elev["id"]),
     })
     assert r_spara.status_code == 200, r_spara.text
@@ -529,17 +579,19 @@ def test_ta9_bevara_personnamn_och_vav_in_markerad_elev(env, mejl, monkeypatch):
     hid = c.execute("SELECT id FROM handling WHERE lopnr = ?", (lopnr,)).fetchone()["id"]
     pdf_txt = " ".join(c.execute("SELECT extraherad_text FROM fil WHERE handling_id = ?", (hid,)).fetchone()[0].split())
     assert elev["namn"] in pdf_txt and elev["klass"] in pdf_txt and "Berörd elev" in pdf_txt
-    assert "Karin Lind" in pdf_txt
+    assert "Karin Lind" in pdf_txt and "11:05" in pdf_txt and "allergilista" in pdf_txt
     c.close()
 
-    # 4. HTTP-flöde /api/skapa/anteckning (ADMIN): person_id hamnar i PDF-handlingen även där.
+    # 4. HTTP-flöde /api/skapa/anteckning (ADMIN): person_id, klockslag och nasta_steg hamnar i PDF-handlingen även där.
     client.cookies.clear()
     logga_in(client, "ADMIN")
     r_sk = client.post("/api/skapa/anteckning", data={
         "typ": "TELEFON",
         "rubrik": f"Telefonsamtal om utflykt – {elev['klass']}",
         "datum": "2026-12-07",
+        "klockslag": "09.45",
         "med_vem": "Karin Lind",
+        "nasta_steg": "Mentor informerar köket senast torsdag.",
         "text": "Samtal om utflykt.",
         "person_id": str(elev["id"]),
     }, headers=cid(client), follow_redirects=False)
@@ -547,7 +599,7 @@ def test_ta9_bevara_personnamn_och_vav_in_markerad_elev(env, mejl, monkeypatch):
     hid2 = r_sk.json()["handling_id"]
     c = _db(db)
     pdf_txt2 = " ".join(c.execute("SELECT extraherad_text FROM fil WHERE handling_id = ?", (hid2,)).fetchone()[0].split())
-    assert elev["namn"] in pdf_txt2 and "Berörd elev" in pdf_txt2
+    assert elev["namn"] in pdf_txt2 and "Berörd elev" in pdf_txt2 and "09:45" in pdf_txt2 and "senast torsdag" in pdf_txt2
     c.close()
 
 

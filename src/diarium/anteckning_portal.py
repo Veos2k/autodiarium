@@ -18,7 +18,14 @@ _FORSLAG_LAS = threading.Lock()
 _FORSLAG_PER_TIMME = 30
 _UTAN_SPAR = {"X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store"}
 
-_FALT_ETIKETT = {"typ": "Vad gäller det?", "rubrik": "Rubrik", "datum": "Datum"}
+_FALT_ETIKETT = {
+    "typ": "Vad gäller det?",
+    "datum": "Datum",
+    "klockslag": "Klockslag",
+    "rubrik": "Rubrik",
+    "med_vem": "Deltagare",
+    "nasta_steg": "Överenskommelse / nästa steg",
+}
 
 
 def _egna_oppna_arenden(conn, epost):
@@ -58,7 +65,9 @@ def anteckning_sida(conn, s, v=None, steg=1, ai=None, saknade=None, valda=(), fe
 
     epost = s["epost"]
     namn = eht.anmal_namn(conn, epost)
-    idag = stockholm_now().date().isoformat()
+    nu = stockholm_now()
+    idag = nu.date().isoformat()
+    nu_tid = nu.strftime("%H:%M")
     egna_arenden = [] if klar else _egna_oppna_arenden(conn, epost)
     klasser = [] if klar else skapa.elev_klasser(conn)
     valda_rader = [] if klar else skapa.valda_elever(conn, valda, bara_ej_skydd=True)
@@ -72,11 +81,15 @@ def anteckning_sida(conn, s, v=None, steg=1, ai=None, saknade=None, valda=(), fe
         "valda": valda_rader,
         "personval_url": "/lamna-in/anmal/personer",
         "idag": idag,
+        "nu_tid": nu_tid,
         "steg": steg,
         "ai": ai,
         "saknade": saknade_lista,
         "saknade_etiketter": [_FALT_ETIKETT[f] for f in saknade_lista if f in _FALT_ETIKETT],
-        "v": {"text": "", "typ": "", "rubrik": "", "datum": "", "med_vem": "", "arende_id": "", **(v or {})},
+        "v": {
+            "text": "", "typ": "", "rubrik": "", "datum": "", "klockslag": "",
+            "med_vem": "", "nasta_steg": "", "arende_id": "", **(v or {}),
+        },
         "fel": fel, "fel_falt": falt, "klar": klar, **extra,
     })
     return Response(
@@ -153,7 +166,9 @@ def registrera_rutter(app):
                 "typ": str(form.get("typ") or "").strip(),
                 "rubrik": " ".join(str(form.get("rubrik") or "").split()),
                 "datum": str(form.get("datum") or "").strip(),
+                "klockslag": str(form.get("klockslag") or "").strip()[:10],
                 "med_vem": " ".join(str(form.get("med_vem") or "").split())[:200],
+                "nasta_steg": str(form.get("nasta_steg") or "").strip()[:2000],
                 "arende_id": str(form.get("arende_id") or "").strip(),
             }
 
@@ -175,7 +190,9 @@ def registrera_rutter(app):
                     "typ": ai_res["typ"],
                     "rubrik": ai_res["rubrik"],
                     "datum": ai_res["datum"],
+                    "klockslag": ai_res["klockslag"],
                     "med_vem": ai_res["med_vem"],
+                    "nasta_steg": ai_res["nasta_steg"],
                     "arende_id": v["arende_id"],
                 }
                 conn = get_db()
@@ -184,28 +201,20 @@ def registrera_rutter(app):
                     valda=[p["id"] for p in elever], status=200,
                 )
 
-            # Steg 2: validera alla obligatoriska fält och spara i diariet.
+            # Steg 2: validera alla obligatoriska basuppgifter (TA10) och spara i diariet.
             fel = falt = None
             status = 400
             handelse_dag = idag
-            saknade = []
-            if not v["typ"]:
-                saknade.append("typ")
-            if not v["rubrik"]:
-                saknade.append("rubrik")
-            if not v["datum"]:
-                saknade.append("datum")
+            klockslag_norm = ""
+            saknade = [
+                f for f in ("typ", "datum", "klockslag", "rubrik", "med_vem", "nasta_steg")
+                if not v[f]
+            ]
 
             if len(v["text"]) < 5 or len(v["text"]) > 8000:
                 fel, falt = "Skriv vad som sades eller hände (5–8000 tecken).", "text"
             elif v["typ"] not in skapa.ANTECKNINGAR:
                 fel, falt = "Välj vad anteckningen gäller.", "typ"
-            elif not v["rubrik"]:
-                fel, falt = "Skriv en neutral rubrik (högst 80 tecken, inga namn).", "rubrik"
-            elif len(v["rubrik"]) > 80:
-                fel, falt = "Rubriken får vara högst 80 tecken.", "rubrik"
-            elif validate_beskrivning(v["rubrik"]):
-                fel, falt = "Rubriken får inte innehålla personnummer eller otillåtna uppgifter.", "rubrik"
             elif not v["datum"]:
                 fel, falt = "Ange vilket datum samtalet, mötet eller besöket ägde rum.", "datum"
             else:
@@ -215,6 +224,27 @@ def registrera_rutter(app):
                         fel, falt = "Datumet kan inte ligga i framtiden.", "datum"
                 except ValueError:
                     fel, falt = "Skriv ett giltigt datum (ÅÅÅÅ-MM-DD).", "datum"
+
+            if not fel:
+                if not v["klockslag"]:
+                    fel, falt = "Ange vilket klockslag samtalet, mötet eller besöket ägde rum (tt:mm).", "klockslag"
+                else:
+                    try:
+                        klockslag_norm = skapa.normalisera_klockslag(v["klockslag"])
+                        v["klockslag"] = klockslag_norm
+                    except ValueError as e:
+                        fel, falt = str(e), "klockslag"
+            if not fel:
+                if not v["rubrik"]:
+                    fel, falt = "Skriv en neutral rubrik (högst 80 tecken, inga namn).", "rubrik"
+                elif len(v["rubrik"]) > 80:
+                    fel, falt = "Rubriken får vara högst 80 tecken.", "rubrik"
+                elif validate_beskrivning(v["rubrik"]):
+                    fel, falt = "Rubriken får inte innehålla personnummer eller otillåtna uppgifter.", "rubrik"
+                elif not v["med_vem"]:
+                    fel, falt = "Ange vilka som deltog i samtalet eller händelsen.", "med_vem"
+                elif not v["nasta_steg"]:
+                    fel, falt = "Ange vad ni kom överens om (nästa steg), eller välj Ingen särskild överenskommelse.", "nasta_steg"
 
             epost = s["epost"]
             koppla_aid = None
@@ -253,7 +283,7 @@ def registrera_rutter(app):
             namn = eht.anmal_namn(conn, epost)
             upprattad_av = f"{namn} ({epost})"[:200]
             datum_iso = handelse_dag.isoformat()
-            nar = nu.isoformat(timespec="seconds") if datum_iso == idag.isoformat() else datum_iso + "T12:00:00"
+            nar = f"{datum_iso}T{klockslag_norm}:00"
             elev_lista = skapa.formatera_elever(elever)
             elev_rad = (
                 f"{'Berörd elev' if len(elev_lista) == 1 else 'Berörda elever'}: {', '.join(elev_lista)}\n\n"
@@ -262,12 +292,14 @@ def registrera_rutter(app):
             md = (
                 f"# {v['rubrik']}\n\n"
                 f"Tjänsteanteckning: {skapa.ANTECKNINGAR[v['typ']].lower()}\n\n"
-                f"Datum: {datum_iso}\n\n"
+                f"Datum: {datum_iso} kl. {klockslag_norm}\n\n"
                 f"Antecknad av: {namn} ({epost})\n\n"
                 + elev_rad
-                + (f"Med: {v['med_vem']}\n\n" if v["med_vem"] else "")
-                + "## Anteckning\n\n"
+                + f"Deltagare: {v['med_vem']}\n\n"
+                + "## Sakuppgifter / redogörelse\n\n"
                 + v["text"]
+                + "\n\n## Överenskommelse / nästa steg\n\n"
+                + v["nasta_steg"]
             )
             pdf = pdf_fran_markdown(md)
             aktor = ("SYSTEM", None)
@@ -292,8 +324,8 @@ def registrera_rutter(app):
                 logg(
                     conn, "SYSTEM", "CREATE", "anteckning_personal", hid,
                     efter=json.dumps({
-                        "typ": v["typ"], "datum": datum_iso, "kopplad_arende": bool(koppla_aid),
-                        "kanal": "PERSONALPORTAL",
+                        "typ": v["typ"], "datum": datum_iso, "klockslag": klockslag_norm,
+                        "kopplad_arende": bool(koppla_aid), "kanal": "PERSONALPORTAL",
                     }, ensure_ascii=False),
                     orsak="Tjänsteanteckning via Personalingången",
                     kanal="PERSONALPORTAL",
@@ -310,7 +342,7 @@ def registrera_rutter(app):
                     epost_mod.skicka(
                         epost,
                         f"Kvitto: tjänsteanteckning sparad ({lopnr})",
-                        f"Hej {namn}!\n\nDin tjänsteanteckning \"{v['rubrik']}\" ({datum_iso}) är sparad i diariet "
+                        f"Hej {namn}!\n\nDin tjänsteanteckning \"{v['rubrik']}\" ({datum_iso} kl. {klockslag_norm}) är sparad i diariet "
                         f"med nummer {lopnr}. Registratorn granskar klassificering och eventuell sekretess.{koppl_rad}",
                         avsandare="Tjänsteanteckning",
                     )
@@ -320,7 +352,8 @@ def registrera_rutter(app):
 
             return anteckning_sida(
                 conn, s, klar=True, lopnr=lopnr, rubrik=v["rubrik"], datum_vis=datum_iso,
-                typ_text=skapa.ANTECKNINGAR[v["typ"]], arende_nr=koppla_nr, mejlat=mejlat,
+                klockslag_vis=klockslag_norm, typ_text=skapa.ANTECKNINGAR[v["typ"]],
+                arende_nr=koppla_nr, mejlat=mejlat,
             )
         finally:
             if conn is not None:

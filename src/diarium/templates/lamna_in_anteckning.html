@@ -13,6 +13,7 @@
     <h2 id="anteckning-rubrik"><span class="del-ikon">{{ ikon("anteckning") }}</span>{% if klar %}Tjänsteanteckningen är sparad{% else %}Tjänsteanteckning{% endif %}</h2>
     {% if not klar %}{% call hjalp_ikon("ant-lag-hjalp", "När ska man skriva tjänsteanteckning?") %}
         <p><strong>Skriv tjänsteanteckning</strong> när ett telefonsamtal, möte eller besök tillför viktiga sakuppgifter till ett ärende eller har betydelse för skolan (t.ex. anpassningar, längre frånvaro, allergi-/säkerhetsrutiner eller klagomål).</p>
+        <p><strong>En bra tjänsteanteckning innehåller alltid</strong> datum, klockslag, vem som skrivit anteckningen (sparas automatiskt), vilka som deltog, en kortfattad redogörelse för sakuppgifterna samt vad ni kom överens om (nästa steg).</p>
         <p><strong>Skriv inte tjänsteanteckning</strong> för vardagliga frågor av ringa betydelse (kort sjukdom, tandläkarbesök, borttappade kläder). Ren vård- eller journalinformation hör hemma hos skolsköterskan (patientdatalagen).</p>
     {% endcall %}{% endif %}
 </div>
@@ -20,7 +21,7 @@
 {% if klar %}
 <div class="notis klar" id="anteckning-klar" role="status">
     <p><strong>Tjänsteanteckningen är sparad med nummer <span id="anteckning-nr">{{ lopnr }}</span>.</strong></p>
-    <p>Rubrik: <strong>{{ rubrik }}</strong> ({{ typ_text }}, {{ datum_vis }}).</p>
+    <p>Rubrik: <strong>{{ rubrik }}</strong> ({{ typ_text }}, {{ datum_vis }}{% if klockslag_vis %} kl. {{ klockslag_vis }}{% endif %}).</p>
     {% if arende_nr %}<p>Kopplad till ärende <strong>{{ arende_nr }}</strong>.</p>{% endif %}
     <p>Upprättad av: <strong>{{ anmalare_namn }}</strong> ({{ anmalare_epost }}). {% if mejlat %}Kvitto skickat till din e-post.{% endif %}</p>
     <p>Registratorn granskar klassificering och eventuell sekretess. Du behöver inte spara någon kopia lokalt.</p>
@@ -35,6 +36,7 @@
     forslag_url="/lamna-in/anteckning/forslag",
     anteckningar=anteckningar,
     idag=idag,
+    nu_tid=nu_tid,
     htmx=False,
     form_id="anteckning-form",
     egna_arenden=egna_arenden,

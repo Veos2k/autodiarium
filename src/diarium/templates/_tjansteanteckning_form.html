@@ -7,6 +7,7 @@
     forslag_url,
     anteckningar,
     idag,
+    nu_tid="",
     htmx=True,
     form_id="",
     arende_id=None,
@@ -34,6 +35,7 @@
       data-ant-steg="{{ steg }}"
       data-ant-forslag="{{ forslag_url }}"
       data-ant-idag="{{ idag }}"
+      data-ant-nu="{{ nu_tid }}"
       {% if processer %}data-ant-med-process="1"{% endif %}
       {% if personalingang %}data-ant-personalingang="1"{% endif %}>
     {% if arende_id %}<input type="hidden" name="arende_id" value="{{ arende_id }}">{% endif %}
@@ -41,9 +43,10 @@
 
     <div class="form-row ant-text-rad">
         <label for="ant-text">Anteckning *</label>
+        <small class="hjalp" id="ant-text-hjalp">Få gärna med datum, klockslag, vilka som deltog, sakuppgifterna samt vad ni kom överens om (nästa steg). Vem som skrivit anteckningen sparas automatiskt.</small>
         <span class="formulera-falt flera-rader">
-            <textarea id="ant-text" name="text" rows="6" required
-                      placeholder="Skriv vad som sades eller hände – t.ex. telefonsamtal med vårdnadshavare, möte eller besök, datum och vem du talade med."
+            <textarea id="ant-text" name="text" rows="6" required aria-describedby="ant-text-hjalp"
+                      placeholder="Skriv vad som sades eller hände – t.ex. telefonsamtal i dag kl. 13:30 med vårdnadshavare om anpassningar och vad ni kom överens om."
                       {% if med_formulera_attr %}data-formulera="anteckning"{% endif %}
                       {% if fel_falt == 'text' %}aria-invalid="true"{% endif %}>{{ vals.text or "" }}</textarea>
         </span>
@@ -99,7 +102,7 @@
 
         <div class="ant-omkor-rad" data-ant-omkor-rad hidden></div>
 
-        <div class="tvakol">
+        <div class="ant-bas-rad">
             <div class="form-row{% if 'typ' in sak or fel_falt == 'typ' %} ant-saknas{% endif %}" data-ant-falt="typ">
                 <label for="ant-typ">Vad gäller det? *</label>
                 {% set ssr_typ = vals.typ or ('TELEFON' if htmx and steg == 1 else '') %}
@@ -117,6 +120,15 @@
                 </div>
                 <small class="ant-falt-status" data-ant-status="datum">{% if 'datum' in sak %}Saknas — behöver fyllas i.{% endif %}</small>
             </div>
+            <div class="form-row{% if 'klockslag' in sak or fel_falt == 'klockslag' %} ant-saknas{% endif %}" data-ant-falt="klockslag">
+                <label for="ant-klockslag">Klockslag *</label>
+                <div class="ant-datum-rad">
+                    <input type="text" id="ant-klockslag" name="klockslag" inputmode="numeric" maxlength="5" placeholder="tt:mm" autocomplete="off"
+                           value="{{ vals.klockslag or (nu_tid if htmx and steg == 1 else '') }}" required{% if 'klockslag' in sak or fel_falt == 'klockslag' %} aria-invalid="true"{% endif %}>
+                    <button type="button" class="sekundar liten ant-idag-knapp" data-ant-nu-knapp="{{ nu_tid }}">Nu</button>
+                </div>
+                <small class="ant-falt-status" data-ant-status="klockslag">{% if 'klockslag' in sak %}Saknas — behöver fyllas i.{% endif %}</small>
+            </div>
         </div>
 
         <div class="form-row{% if 'rubrik' in sak or fel_falt == 'rubrik' %} ant-saknas{% endif %}" data-ant-falt="rubrik">
@@ -129,10 +141,23 @@
             <small class="ant-falt-status" data-ant-status="rubrik">{% if 'rubrik' in sak %}Saknas — behöver fyllas i.{% endif %}</small>
         </div>
 
-        <div class="form-row" data-ant-falt="med_vem">
-            <label for="ant-med">Med vem? (frivilligt)</label>
-            <input type="text" id="ant-med" name="med_vem" value="{{ vals.med_vem or '' }}" maxlength="200" autocomplete="off"
-                   placeholder="Till exempel vårdnadshavare till elev i 4B">
+        <div class="form-row{% if 'med_vem' in sak or fel_falt == 'med_vem' %} ant-saknas{% endif %}" data-ant-falt="med_vem">
+            <label for="ant-med">Deltagare — vilka som deltog i samtalet/händelsen *</label>
+            <input type="text" id="ant-med" name="med_vem" value="{{ vals.med_vem or '' }}" maxlength="200" required autocomplete="off"
+                   placeholder="Till exempel vårdnadshavare och mentor i 4B"
+                   {% if 'med_vem' in sak or fel_falt == 'med_vem' %}aria-invalid="true"{% endif %}>
+            <small class="ant-falt-status" data-ant-status="med_vem">{% if 'med_vem' in sak %}Saknas — behöver fyllas i.{% endif %}</small>
+        </div>
+
+        <div class="form-row{% if 'nasta_steg' in sak or fel_falt == 'nasta_steg' %} ant-saknas{% endif %}" data-ant-falt="nasta_steg">
+            <div class="ant-falt-rubrik-rad">
+                <label for="ant-nasta-steg">Överenskommelse / nästa steg *</label>
+                <button type="button" class="lankknapp liten" data-ant-ingen-overenskommelse>Ingen särskild överenskommelse</button>
+            </div>
+            <textarea id="ant-nasta-steg" name="nasta_steg" rows="2" maxlength="2000" required
+                      placeholder="Vad kom ni överens om, vem gör vad och när?"
+                      {% if 'nasta_steg' in sak or fel_falt == 'nasta_steg' %}aria-invalid="true"{% endif %}>{{ vals.nasta_steg or '' }}</textarea>
+            <small class="ant-falt-status" data-ant-status="nasta_steg">{% if 'nasta_steg' in sak %}Saknas — behöver fyllas i.{% endif %}</small>
         </div>
 
         {% if processer %}

@@ -1379,10 +1379,17 @@ async def skapa_anteckning(request: Request):
             elever = skapa.valda_elever(conn, form.getlist("person_id"), bara_ej_skydd=True)
             hid = skapa.anteckning(conn, get_store(), user, form.get("rubrik", ""), form.get("text", ""), datum,
                                    str(form.get("typ", "")), str(form.get("med_vem", "")), arende_id or None,
-                                   process_kod=process_kod, elever=elever)
+                                   process_kod=process_kod, elever=elever,
+                                   klockslag=str(form.get("klockslag", "")),
+                                   nasta_steg=str(form.get("nasta_steg", "")))
         except ValueError as e:
             msg = _rubrik_fel(e) if "rubrik ogiltig" in str(e) else str(e)
-            hdrs = {"X-Fel-Falt": "process_kod"} if "process" in str(e).lower() else None
+            low = str(e).lower()
+            hdrs = (
+                {"X-Fel-Falt": "process_kod"} if "process" in low
+                else {"X-Fel-Falt": "klockslag"} if "klockslag" in low
+                else None
+            )
             raise HTTPException(400, msg, headers=hdrs)
         if arende_id:
             # Från ärendesidan: tillbaka dit, där anteckningen står i listan.
@@ -4798,9 +4805,11 @@ async def eht_anteckning(request: Request, id: int):
             elever = skapa.valda_elever(conn, form.getlist("person_id"), bara_ej_skydd=False)
             hid = skapa.anteckning(conn, get_store(), user, form.get("rubrik", ""), form.get("text", ""), datum,
                                    str(form.get("typ", "") or "MOTE"), str(form.get("med_vem", "")), id,
-                                   elever=elever)
+                                   elever=elever, klockslag=str(form.get("klockslag", "")),
+                                   nasta_steg=str(form.get("nasta_steg", "")))
         except ValueError as e:
-            raise HTTPException(400, _rubrik_fel(e) if "rubrik ogiltig" in str(e) else str(e))
+            hdrs = {"X-Fel-Falt": "klockslag"} if "klockslag" in str(e).lower() else None
+            raise HTTPException(400, _rubrik_fel(e) if "rubrik ogiltig" in str(e) else str(e), headers=hdrs)
         return JSONResponse({"handling_id": hid}, headers={"HX-Refresh": "true"})
     finally:
         conn.close()

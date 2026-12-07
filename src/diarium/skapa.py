@@ -2,6 +2,7 @@
 Filerna sparas oförändrade. AI-stödet föreslår sedan uppgifterna, och en människa granskar dem på Idag."""
 import hashlib
 import json
+import re
 
 from .db import logg
 from .intake import ingest, FILTYPER
@@ -119,12 +120,29 @@ def registrera_fil(conn, store, data, namn, mime, user, riktning="INKOMMEN", dat
     return hid, None
 
 
+def normalisera_klockslag(varde):
+    """Normalisera klockslag (t.ex. '9.30' eller '14:15') till 'TT:MM'. Tom sträng ger ''. Ogiltig tid ger ValueError."""
+    ren = str(varde or "").strip()
+    if not ren:
+        return ""
+    m = re.fullmatch(r"(\d{1,2})[:.](\d{2})", ren)
+    if not m:
+        raise ValueError("Skriv klockslaget som tt:mm, till exempel 13:30.")
+    tim, min_ = int(m.group(1)), int(m.group(2))
+    if not (0 <= tim <= 23 and 0 <= min_ <= 59):
+        raise ValueError("Skriv ett giltigt klockslag mellan 00:00 och 23:59.")
+    return f"{tim:02d}:{min_:02d}"
+
+
 def anteckning(conn, store, user, rubrik, text, datum, typ="TELEFON", med_vem="", arende_id=None, process_kod=None,
-               elever=()):
+               elever=(), klockslag="", nasta_steg=""):
     """En tjänsteanteckning: det som sades i telefon, på ett möte eller vid ett besök. Blir en upprättad handling (PDF)."""
     from .service import pdf_fran_markdown, validate_beskrivning, fts_uppdatera, handling_koppla, berakna_bevaras_till
     rubrik = " ".join((rubrik or "").split())
     text = (text or "").strip()
+    med_vem = " ".join((med_vem or "").split())[:200]
+    nasta_steg = (nasta_steg or "").strip()[:2000]
+    klockslag_norm = normalisera_klockslag(klockslag)
     process_kod = (process_kod or "").strip() or None
     if typ not in ANTECKNINGAR:
         raise ValueError("Välj vad anteckningen gäller.")
@@ -137,19 +155,23 @@ def anteckning(conn, store, user, rubrik, text, datum, typ="TELEFON", med_vem=""
     if process_kod and not conn.execute("SELECT 1 FROM process WHERE kod = ?", (process_kod,)).fetchone():
         raise ValueError("Välj en giltig process.")
     datum = datum or _nu().strftime("%Y-%m-%d")
-    # I dag: klockslaget nu, så att anteckningen får rätt tid i Sök. En annan dag har inget klockslag: mitt på dagen
-    # (genomgång 2026-12-05, G8).
-    nar = _nu().isoformat(timespec="seconds") if datum == _nu().strftime("%Y-%m-%d") else datum + "T12:00:00"
+    # Klockslag angivet (TA10): använd exakt klockslag. Annars i dag = nu, annan dag = mitt på dagen (G8).
+    if klockslag_norm:
+        nar = f"{datum}T{klockslag_norm}:00"
+    else:
+        nar = _nu().isoformat(timespec="seconds") if datum == _nu().strftime("%Y-%m-%d") else datum + "T12:00:00"
     bevaras_till = berakna_bevaras_till(conn, process_kod, nar) if process_kod else None
     elev_lista = formatera_elever(elever)
     elev_rad = (
         f"{'Berörd elev' if len(elev_lista) == 1 else 'Berörda elever'}: {', '.join(elev_lista)}\n\n"
         if elev_lista else ""
     )
-    md = (f"# {rubrik}\n\nTjänsteanteckning: {ANTECKNINGAR[typ].lower()}\n\nDatum: {datum}\n\n"
+    datum_rad = f"Datum: {datum} kl. {klockslag_norm}\n\n" if klockslag_norm else f"Datum: {datum}\n\n"
+    nasta_del = f"\n\n## Överenskommelse / nästa steg\n\n{nasta_steg}" if nasta_steg else ""
+    md = (f"# {rubrik}\n\nTjänsteanteckning: {ANTECKNINGAR[typ].lower()}\n\n{datum_rad}"
           f"Antecknad av: {user['namn']}\n\n" + elev_rad
-          + (f"Med: {' '.join(med_vem.split())}\n\n" if med_vem.strip() else "")
-          + "## Anteckning\n\n" + text)
+          + (f"Deltagare: {med_vem}\n\n" if med_vem else "")
+          + "## Sakuppgifter / redogörelse\n\n" + text + nasta_del)
     pdf = pdf_fran_markdown(md)
     hid = ingest(conn, store, pdf, f"tjansteanteckning_{datum}.pdf", "application/pdf",
                  aktor=("ANVANDARE", str(user["id"])))
@@ -166,6 +188,8 @@ def anteckning(conn, store, user, rubrik, text, datum, typ="TELEFON", med_vem=""
         # Den som skrev anteckningen i diariet har upprättat den (användaren 2026-10-10).
         fakta = {"riktning": "UPPRATTAD", "beskrivning": rubrik, "datum": datum, "avsandare": "", "mottagare": "",
                  "upprattad_av": user["namn"]}
+        if klockslag_norm:
+            fakta["klockslag"] = klockslag_norm
         if process_kod:
             fakta["process_kod"] = process_kod
         logg(conn, "ANVANDARE", "UPDATE", "handling", hid,

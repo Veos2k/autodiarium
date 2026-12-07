@@ -232,12 +232,13 @@ _SIDA_VAL = {
     ),
     "anteckning": (
         "Tjänsteanteckning (/lamna-in?val=anteckning) – dokumentera ett viktigt telefonsamtal, möte eller besök direkt "
-        "i skolans diarium utan att lämna filer lokalt eller i Google Drive. Du kan söka eller bläddra fram elevens "
-        "namn och klass direkt vid anteckningsfältet, skriver först bara själva anteckningen "
-        "och klickar 'Fortsätt — kontrollera och fyll i med AI'. AI föreslår en saklig formulering, fyller i fält som "
-        "framgår av texten (vad det gäller, neutral rubrik utan namn, datum och med vem) och markerar tydligt alla "
-        "obligatoriska fält som saknar uppgifter så att du kan komplettera dem innan du sparar. Har du egna pågående "
-        "ärenden på Min sida kan du också koppla anteckningen direkt dit.",
+        "i skolans diarium utan att lämna filer lokalt eller i Google Drive. En bra tjänsteanteckning har alltid datum, "
+        "klockslag, vem som skrivit anteckningen (sparas automatiskt), vilka som deltog, sakuppgifterna samt vad ni kom "
+        "överens om (nästa steg). Du kan söka eller bläddra fram elevens namn och klass direkt vid anteckningsfältet, "
+        "skriver först bara själva anteckningen och klickar 'Fortsätt — kontrollera och fyll i med AI'. AI föreslår en "
+        "saklig formulering med bevarade personnamn, fyller i basuppgifter som framgår av texten samt neutral rubrik utan "
+        "namn och markerar tydligt alla obligatoriska fält som saknas så att du kan komplettera dem innan du sparar. "
+        "Har du egna pågående ärenden på Min sida kan du också koppla anteckningen direkt dit.",
         "osl-5",
         "",
     ),

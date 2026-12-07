@@ -573,33 +573,47 @@ _SV_DATUM_RE = re.compile(
     re.I,
 )
 _ISO_DATUM_RE = re.compile(r"\b(20\d{2}-\d{2}-\d{2})\b")
+_KLOCKSLAG_KL_RE = re.compile(r"\bkl\.?\s*(\d{1,2})[:.](\d{2})\b", re.I)
+_KLOCKSLAG_KLOCKAN_RE = re.compile(r"\bklockan\s+(\d{1,2})(?:[:.](\d{2}))?\b", re.I)
+_KLOCKSLAG_TIDEN_RE = re.compile(r"\bvid\s+(\d{1,2})-tiden\b", re.I)
+_KLOCKSLAG_FRIST_RE = re.compile(r"(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?![\d:])")
 
 _ANTECKNING_SYSTEM = (
-    "Du hjälper skolpersonal på en svensk skola att göra en tjänsteanteckning i diariet utifrån personalens råa "
-    "anteckning.\n"
-    "Svara bara med JSON: {\"text\": \"...\", \"med_vem\": \"...\", \"typ\": \"TELEFON\"|\"MOTE\"|\"BESOK\"|\"ANNAT\"|\"\", "
-    "\"datum\": \"ÅÅÅÅ-MM-DD\" eller \"\", \"rubrik\": \"...\", \"process_kod\": \"...\", \"kommentar\": \"...\"}.\n"
-    "VIKTIGASTE REGELN — skilj på själva handlingen (text, med_vem) och diarierubriken (rubrik):\n"
-    "1. text (själva tjänsteanteckningen i PDF-handlingen — INTE det offentliga diariet): "
-    "Skriv om till en saklig, tydlig tjänsteanteckning på korrekt svenska. "
+    "Du hjälper skolpersonal på en svensk skola att göra en fullständig tjänsteanteckning i diariet utifrån "
+    "personalens råa anteckning. En bra tjänsteanteckning innehåller alltid datum, klockslag, vem som skrivit "
+    "anteckningen (sparas automatiskt), vilka som deltog, en kortfattad redogörelse för sakuppgifterna samt vad "
+    "man kom överens om (nästa steg).\n"
+    "Svara bara med JSON: {\"text\": \"...\", \"med_vem\": \"...\", \"nasta_steg\": \"...\", "
+    "\"typ\": \"TELEFON\"|\"MOTE\"|\"BESOK\"|\"ANNAT\"|\"\", \"datum\": \"ÅÅÅÅ-MM-DD\" eller \"\", "
+    "\"klockslag\": \"TT:MM\" eller \"\", \"rubrik\": \"...\", \"process_kod\": \"...\", \"kommentar\": \"...\"}.\n"
+    "VIKTIGASTE REGELN — skilj på själva handlingen (text, med_vem, nasta_steg) och diarierubriken (rubrik):\n"
+    "1. text (sakuppgifter/redogörelse i PDF-handlingen — INTE det offentliga diariet): "
+    "Skriv om till en kortfattad, saklig och tydlig redogörelse på korrekt svenska. "
     "BEHÅLL ALLTID ALLA PERSONNAMN på elever, vårdnadshavare, personal och andra personer, samt klasser, relationer, "
-    "datum, tider, telefonnummer, citat och överenskommelser från personalens anteckning. "
+    "datum, klockslag, telefonnummer, citat och överenskommelser från personalens anteckning. "
     "TA ALDRIG BORT personnamn och ersätt ALDRIG namn med 'elev', 'vårdnadshavare' eller '[namn]' i text! "
     "Om 'Markerade elever' anges nedan och elevens namn inte redan står i anteckningen, väv gärna in elevens namn "
     "och klass naturligt i text (t.ex. 'gällande eleven Alma Asp (4B)') om det tillför tydlighet. "
     "Är texten redan saklig, tydlig och innehåller namnen, svara med tom sträng \"\".\n"
-    "2. med_vem (står bara inne i PDF-handlingen): vem samtalet/mötet/besöket var med, med BEVARADE personnamn och "
-    "roll om det står i texten (t.ex. 'Karin Lind, vårdnadshavare till Alma Asp'), annars \"\".\n"
-    "3. typ: välj TELEFON (telefonsamtal), MOTE (möte), BESOK (besök) eller ANNAT BARA om det framgår av texten. "
+    "2. med_vem (Deltagare — står bara inne i PDF-handlingen): vilka som deltog i samtalet/mötet/händelsen, "
+    "med BEVARADE personnamn och roller om de står i texten (t.ex. 'Karin Lind, vårdnadshavare till Alma Asp'). "
+    "Framgår det inte vilka som deltog, svara med tom sträng \"\". Gissa aldrig.\n"
+    "3. nasta_steg (Överenskommelse / nästa steg — står bara inne i PDF-handlingen): vad man kom överens om eller "
+    "vad som ska hända härnäst (med bevarade namn/tider om de står i texten, t.ex. 'Köket får uppdaterad allergilista "
+    "senast torsdag'). Framgår ingen överenskommelse eller nästa steg i anteckningen, svara med tom sträng \"\" — "
+    "hitta ALDRIG på ett nästa steg!\n"
+    "4. typ: välj TELEFON (telefonsamtal), MOTE (möte), BESOK (besök) eller ANNAT BARA om det framgår av texten. "
     "Framgår det inte (t.ex. bara 'pratade med'), svara med tom sträng \"\".\n"
-    "4. datum: ange ÅÅÅÅ-MM-DD (aldrig senare än dagens datum) BARA om datum eller relativ dag ('i dag', 'igår', "
+    "5. datum: ange ÅÅÅÅ-MM-DD (aldrig senare än dagens datum) BARA om datum eller relativ dag ('i dag', 'igår', "
     "'i fredags', '3 dec') nämns i texten. Nämns inget datum, svara med tom sträng \"\". Gissa aldrig datum.\n"
-    "5. rubrik (DET ENDA FÄLTET som syns i det offentliga diariet): kort, neutral diarierubrik på högst 80 tecken, "
+    "6. klockslag: ange TT:MM i 24-timmarsformat (t.ex. '14:15') BARA om klockslag eller tidpunkt på dagen står i "
+    "texten (t.ex. 'kl 14.15', 'klockan 9'). Nämns inget klockslag, svara med tom sträng \"\". Gissa aldrig klockslag.\n"
+    "7. rubrik (DET ENDA FÄLTET som syns i det offentliga diariet): kort, neutral diarierubrik på högst 80 tecken, "
     "HELT UTAN personnamn på elever/vårdnadshavare/privatpersoner, personnummer, telefonnummer, e-post eller "
     "känsliga diagnoser (t.ex. 'Telefonsamtal med vårdnadshavare om utflykt – 4B'). Ingen punkt på slutet. "
     "Är texten för vag för rubrik, lämna \"\".\n"
-    "6. process_kod: om en processlista anges och en process passar tydligt, ange dess kod; annars \"\".\n"
-    "7. kommentar: 1–2 korta, hjälpsamma meningar på enkel svenska."
+    "8. process_kod: om en processlista anges och en process passar tydligt, ange dess kod; annars \"\".\n"
+    "9. kommentar: 1–2 korta, hjälpsamma meningar på enkel svenska."
 )
 
 
@@ -696,6 +710,29 @@ def _hitta_anteckning_datum(text, idag_d):
     return ""
 
 
+def _hitta_anteckning_klockslag(text):
+    """Deterministisk tolkning av klockslag i anteckningstext (TA10), normaliserat till TT:MM."""
+    txt = str(text or "")
+    for pat in (_KLOCKSLAG_KL_RE, _KLOCKSLAG_KLOCKAN_RE, _KLOCKSLAG_TIDEN_RE, _KLOCKSLAG_FRIST_RE):
+        m = pat.search(txt)
+        if m:
+            tim = int(m.group(1))
+            min_ = int(m.group(2)) if m.lastindex and m.lastindex >= 2 and m.group(2) is not None else 0
+            if 0 <= tim <= 23 and 0 <= min_ <= 59:
+                return f"{tim:02d}:{min_:02d}"
+    return ""
+
+
+def _saker_anteckning_klockslag(varde):
+    """Validera och normalisera ett föreslaget klockslag ('14.15' / '9:30' / 'kl 14:15') till 'TT:MM', annars ''."""
+    ren = re.sub(r"^(?:kl\.?|klockan)\s*", "", str(varde or "").strip(), flags=re.I)
+    m = re.fullmatch(r"(\d{1,2})[:.](\d{2})", ren)
+    if not m:
+        return ""
+    tim, min_ = int(m.group(1)), int(m.group(2))
+    return f"{tim:02d}:{min_:02d}" if (0 <= tim <= 23 and 0 <= min_ <= 59) else ""
+
+
 def _saker_anteckning_datum(varde, idag_d):
     """Validera att ett föreslaget datum är ett riktigt ISO-datum som inte ligger i framtiden."""
     from datetime import date
@@ -766,10 +803,13 @@ async def anteckning_utkast(text, idag=None, processer=(), valda_elever=(), pers
 
     det_typ = _hitta_anteckning_typ(text)
     det_datum = _hitta_anteckning_datum(text, idag_d)
+    det_klockslag = _hitta_anteckning_klockslag(text)
     typ = det_typ
     datum = det_datum
+    klockslag = det_klockslag
     rubrik = ""
     med_vem = ""
+    nasta_steg = ""
     process_kod = ""
     forslag_text = ""
     kommentar = ""
@@ -798,13 +838,15 @@ async def anteckning_utkast(text, idag=None, processer=(), valda_elever=(), pers
         "properties": {
             "text": {"type": "string", "maxLength": 4000},
             "med_vem": {"type": "string", "maxLength": 200},
+            "nasta_steg": {"type": "string", "maxLength": 1000},
             "typ": {"type": "string", "enum": ["TELEFON", "MOTE", "BESOK", "ANNAT", ""]},
             "datum": {"type": "string", "maxLength": 10},
+            "klockslag": {"type": "string", "maxLength": 10},
             "rubrik": {"type": "string", "maxLength": KORT},
             "process_kod": {"type": "string", "maxLength": 20},
             "kommentar": {"type": "string", "maxLength": 400},
         },
-        "required": ["text", "med_vem", "typ", "datum", "rubrik", "process_kod", "kommentar"],
+        "required": ["text", "med_vem", "nasta_steg", "typ", "datum", "klockslag", "rubrik", "process_kod", "kommentar"],
     }
 
     try:
@@ -814,7 +856,9 @@ async def anteckning_utkast(text, idag=None, processer=(), valda_elever=(), pers
         typ = ai_typ if ai_typ in ("TELEFON", "MOTE", "BESOK", "ANNAT") else det_typ
         rubrik = _saker_anteckning_rubrik(svar.get("rubrik"), valda_elever=elever_lista, original_text=text)
         datum = _saker_anteckning_datum(svar.get("datum"), idag_d) or det_datum
+        klockslag = _saker_anteckning_klockslag(svar.get("klockslag")) or det_klockslag
         med_vem = " ".join(str(svar.get("med_vem") or "").split())[:200]
+        nasta_steg = " ".join(str(svar.get("nasta_steg") or "").split())[:1000]
         ai_proc = str(svar.get("process_kod") or "").strip()
         process_kod = ai_proc if ai_proc in process_koder else ""
         ai_txt = str(svar.get("text") or "").strip()
@@ -831,12 +875,24 @@ async def anteckning_utkast(text, idag=None, processer=(), valda_elever=(), pers
             "AI-stödet svarar inte just nu. Fyll i de markerade obligatoriska fälten manuellt så kan du spara direkt."
         )
 
-    saknade = [falt for falt, varde in (("typ", typ), ("rubrik", rubrik), ("datum", datum)) if not varde]
+    saknade = [
+        falt for falt, varde in (
+            ("typ", typ),
+            ("datum", datum),
+            ("klockslag", klockslag),
+            ("rubrik", rubrik),
+            ("med_vem", med_vem),
+            ("nasta_steg", nasta_steg),
+        )
+        if not varde
+    ]
     return {
         "typ": typ,
         "rubrik": rubrik,
         "datum": datum,
+        "klockslag": klockslag,
         "med_vem": med_vem,
+        "nasta_steg": nasta_steg,
         "process_kod": process_kod,
         "text": forslag_text,
         "saknade": saknade,

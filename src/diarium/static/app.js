@@ -6434,8 +6434,22 @@ document.addEventListener('change', e => {
 // Från start syns bara Anteckning. Vid Fortsätt analyserar lokalt AI-stöd texten, visar föreslagen formulering,
 // fyller i fält som framgår och markerar tydligt alla obligatoriska fält som saknar uppgifter.
 (() => {
-    const OBLIG = ['typ', 'rubrik', 'datum'];
-    const ETIKETT = {typ: 'Vad gäller det?', rubrik: 'Rubrik', datum: 'Datum'};
+    const OBLIG = ['typ', 'datum', 'klockslag', 'rubrik', 'med_vem', 'nasta_steg'];
+    const ETIKETT = {
+        typ: 'Vad gäller det?',
+        datum: 'Datum',
+        klockslag: 'Klockslag',
+        rubrik: 'Rubrik',
+        med_vem: 'Deltagare',
+        nasta_steg: 'Överenskommelse / nästa steg',
+    };
+    const normaliseraTid = (v) => {
+        const m = String(v || '').trim().match(/^(\d{1,2})[:.](\d{2})$/);
+        if (!m) return null;
+        const h = parseInt(m[1], 10), min = parseInt(m[2], 10);
+        if (h < 0 || h > 23 || min < 0 || min > 59) return null;
+        return String(h).padStart(2, '0') + ':' + String(min).padStart(2, '0');
+    };
     const csrf = () => (document.cookie.match(/(?:^|; )csrf=([^;]*)/) || [])[1] || '';
 
     const bindForm = (form) => {
@@ -6454,8 +6468,10 @@ document.addEventListener('change', e => {
         const falt = {
             typ: form.querySelector('#ant-typ'),
             datum: form.querySelector('#ant-datum'),
+            klockslag: form.querySelector('#ant-klockslag'),
             rubrik: form.querySelector('#ant-rubrik'),
             med_vem: form.querySelector('#ant-med'),
+            nasta_steg: form.querySelector('#ant-nasta-steg'),
             process_kod: form.querySelector('#ant-process'),
         };
         if (!textEl || !steg1Btn || !steg2) return;
@@ -6486,10 +6502,15 @@ document.addEventListener('change', e => {
             OBLIG.forEach(namn => {
                 const el = falt[namn];
                 if (!el) return;
-                const tom = !String(el.value || '').trim();
-                if (tom) {
+                const val = String(el.value || '').trim();
+                const ogiltigTid = namn === 'klockslag' && val && !normaliseraTid(val);
+                if (!val || ogiltigTid) {
                     saknade.push(namn);
-                    if (markeraTomma) sattFaltLage(namn, 'saknas', 'Saknas — behöver fyllas i.');
+                    if (markeraTomma) {
+                        sattFaltLage(namn, 'saknas', ogiltigTid
+                            ? 'Skriv klockslaget som tt:mm, till exempel 13:30.'
+                            : 'Saknas — behöver fyllas i.');
+                    }
                 } else if (radFor(namn) && radFor(namn).classList.contains('ant-saknas')) {
                     sattFaltLage(namn, '', '');
                 }
@@ -6575,13 +6596,60 @@ document.addEventListener('change', e => {
             });
         }
 
+        // Snabbknapp "Nu" bredvid klockslagsfältet (TA10).
+        const nuBtn = form.querySelector('[data-ant-nu-knapp]');
+        if (nuBtn && falt.klockslag) {
+            nuBtn.addEventListener('click', () => {
+                const d = new Date();
+                const lokalTid = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+                falt.klockslag.value = lokalTid || nuBtn.dataset.antNuKnapp || form.dataset.antNu || '';
+                delete falt.klockslag.dataset.antAiFylld;
+                sattFaltLage('klockslag', '', '');
+                uppdateraSaknade(false);
+                falt.klockslag.dispatchEvent(new Event('change', {bubbles: true}));
+            });
+        }
+
+        // Normalisera t.ex. "9.30" -> "09:30" när användaren lämnar klockslagsfältet.
+        if (falt.klockslag) {
+            falt.klockslag.addEventListener('blur', () => {
+                const norm = normaliseraTid(falt.klockslag.value);
+                if (norm && falt.klockslag.value !== norm) {
+                    internAndring = true;
+                    falt.klockslag.value = norm;
+                    internAndring = false;
+                }
+                if (String(falt.klockslag.value || '').trim() && !norm) {
+                    sattFaltLage('klockslag', 'saknas', 'Skriv klockslaget som tt:mm, till exempel 13:30.');
+                    uppdateraSaknade(false);
+                }
+            });
+        }
+
+        // Snabbknapp "Ingen särskild överenskommelse" på nästa steg (TA10).
+        const ingenBtn = form.querySelector('[data-ant-ingen-overenskommelse]');
+        if (ingenBtn && falt.nasta_steg) {
+            ingenBtn.addEventListener('click', () => {
+                falt.nasta_steg.value = 'Ingen särskild överenskommelse (enbart information).';
+                delete falt.nasta_steg.dataset.antAiFylld;
+                sattFaltLage('nasta_steg', '', '');
+                uppdateraSaknade(false);
+                falt.nasta_steg.dispatchEvent(new Event('change', {bubbles: true}));
+                falt.nasta_steg.focus();
+            });
+        }
+
         // När användaren redigerar ett fält: ta bort ev. AI-etikett eller saknas-markering direkt.
         Object.entries(falt).forEach(([namn, el]) => {
             if (!el) return;
             const vidAndring = () => {
                 if (internAndring) return;
                 delete el.dataset.antAiFylld;
-                if (String(el.value || '').trim()) {
+                const val = String(el.value || '').trim();
+                if (namn === 'klockslag' && val) {
+                    const norm = normaliseraTid(val);
+                    if (norm) sattFaltLage(namn, '', '');
+                } else if (val) {
                     sattFaltLage(namn, '', '');
                 } else if (OBLIG.includes(namn)) {
                     sattFaltLage(namn, 'saknas', 'Saknas — behöver fyllas i.');

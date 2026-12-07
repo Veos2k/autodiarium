@@ -2165,6 +2165,7 @@ def register_ui_routes(app):
                 "riktningar": _skapa.RIKTNINGAR, "kanaler_in": _skapa.KANALER_IN, "anteckningar": _skapa.ANTECKNINGAR,
                 "ant_klasser": _skapa.elev_klasser(conn), "ant_personval_url": "/api/skapa/anteckning/elever",
                 "max_filer": _skapa.MAX_FILER, "idag": datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d"),
+                "nu_tid": datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%H:%M"),
             })
             return Response(html, media_type="text/html")
         finally:
@@ -2503,7 +2504,8 @@ def register_ui_routes(app):
                         "ansvarig": conn.execute("SELECT namn FROM anvandare WHERE id = ?", (a["tilldelad_id"],)).fetchone(),
                         "riktningar": _skapa.RIKTNINGAR, "anteckningar": _skapa.ANTECKNINGAR,
                         "ant_klasser": _skapa.elev_klasser(conn), "ant_personval_url": "/eht/personer/val?ny=1",
-                        "idag": datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d")}), media_type="text/html")
+                        "idag": datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d"),
+                        "nu_tid": datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%H:%M")}), media_type="text/html")
             if not a or a["typ"] not in ELEVARENDE_TYPER:  # E3: bara elevärenden
                 raise HTTPException(404, "Elevärendet finns inte.")
             a = dict(a)
@@ -2627,6 +2629,7 @@ def register_ui_routes(app):
                 "riktningar": _skapa.RIKTNINGAR, "anteckningar": _skapa.ANTECKNINGAR,
                 "ant_klasser": _skapa.elev_klasser(conn), "ant_personval_url": "/eht/personer/val?ny=1",
                 "idag": datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d"),
+                "nu_tid": datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%H:%M"),
                 "forslag_avslut": _sammanfattning(uppgifter)[:500],
                 "oklara": _forslag[0], "vh_forslag": _forslag[1],
                 "handelse": handelse, "eget": eget, "anm": anm, "anm_rader": anm_rader,
@@ -2728,6 +2731,7 @@ def register_ui_routes(app):
             "ant_klasser": ant_klasser, "ant_personval_url": "/api/skapa/anteckning/elever",
             "processer": [{"kod": k, "namn": v["namn"]} for k, v in IHP.items()],
             "filtyper": typer, "idag": stockholm_now().strftime("%Y-%m-%d"),
+            "nu_tid": stockholm_now().strftime("%H:%M"),
             "max_filer": skapa.MAX_FILER, "vad": request.query_params.get("vad", ""),
         })
         return Response(html, media_type="text/html")

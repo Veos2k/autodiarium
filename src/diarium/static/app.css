@@ -1678,13 +1678,17 @@ details.anmal-person-ruta[open] > summary { margin-bottom: .6rem; }
 .ant-forslag-etikett { margin: .5rem 0 .2rem; }
 .ant-ai-knappar { margin-top: .4rem; }
 .ant-omkor-rad { margin: -.35rem 0 .75rem; }
+.ant-bas-rad { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.15fr) minmax(0, .9fr); gap: .75rem; }
+@media (max-width: 720px) { .ant-bas-rad { grid-template-columns: minmax(0, 1fr); } }
 .ant-datum-rad { display: flex; gap: .45rem; align-items: center; }
-.ant-datum-rad input[type="date"] { flex: 1 1 auto; min-width: 0; }
+.ant-datum-rad input[type="date"], .ant-datum-rad input[type="text"] { flex: 1 1 auto; min-width: 0; }
 .ant-idag-knapp { flex: 0 0 auto; white-space: nowrap; }
+.ant-falt-rubrik-rad { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .35rem .75rem; margin-bottom: .2rem; }
+.ant-falt-rubrik-rad label { margin-bottom: 0; }
 .ant-falt-status { display: block; margin-top: .2rem; font-size: .84rem; color: var(--muted); min-height: 1em; }
 .ant-falt-status:empty { display: none; }
 .form-row.ant-saknas label { color: var(--fara, #b42318); }
-.form-row.ant-saknas input, .form-row.ant-saknas select { border-color: var(--fara, #b42318); box-shadow: 0 0 0 1px var(--fara, #b42318); }
+.form-row.ant-saknas input, .form-row.ant-saknas select, .form-row.ant-saknas textarea { border-color: var(--fara, #b42318); box-shadow: 0 0 0 1px var(--fara, #b42318); }
 .form-row.ant-saknas .ant-falt-status { color: var(--fara, #b42318); font-weight: 600; }
 details.maska-mer > summary { cursor: pointer; font-weight: 600; color: var(--primary); }
 /* Pröva handling i Beslut (beslut av användaren 2026-11-23): bedömning och maskningsverktyg först i två kolumner,
