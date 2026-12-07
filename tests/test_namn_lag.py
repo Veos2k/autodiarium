@@ -171,13 +171,13 @@ def test_l1_beslutsfattaren_kan_visa_parterna_i_elevarenden(env):
 # ---------------------------------------------------------------------------------------------------------------- L2
 
 def test_l2_till_mottagaren_kanner_igen_den_enskilde_sjalv():
-    from diarium.leverans import TILL_MOTTAGAREN as T
+    from diarium.leverans import till_mottagaren as t
     for ja in ("12 kap. 1 § OSL", "enligt 12 kap 1 §", "OSL 12:1", "Sekretessen gäller inte mot den enskilde själv.",
                "Personen begär sina egna uppgifter.", "12 kap. 3 § OSL", "vårdnadshavaren"):
-        assert T.search(ja), ja
+        assert t(ja), ja
     for nej in ("12 kap. 2 § OSL", "12 kap. 10 §", "112 kap. 1 §", "kl. 12:15", "OSL 12:10", "OSL 21:1",
                 "Den enskilde kan lida men.", "uppgifter om en annan elev"):
-        assert not T.search(nej), nej
+        assert not t(nej), nej
 
 
 def test_l2_den_som_fragar_om_sig_sjalv_far_inte_svaret_med_e_post(env):
@@ -200,6 +200,38 @@ def test_l2_den_som_fragar_om_sig_sjalv_far_inte_svaret_med_e_post(env):
     assert r.status_code == 400 and "12 kap. 1 §" in r.json()["detail"], r.text
     # Kontroll: bygger varken prövningen eller beslutet på vem som begär, och allt är maskat, går e-post.
     _provning(db, KARIN, NEUTRAL)
+    r = _besluta(client, KARIN, maskning_ids=masker, onskad_form="EPOST", sekretess_utlamnas="0")
+    assert r.status_code == 200, r.text
+    assert rader(db, f"SELECT onskad_form FROM begaran WHERE id = {KARIN}") == "EPOST"
+
+
+# Fel i demovideon 2026-12-07: AI-stödet skrev att begäran INTE kom från vårdnadshavaren, och hela texten räknades
+# ändå som att prövningen bygger på 12 kap. 3 § OSL. Då stoppades e-post fast allt med sekretess var maskat.
+INTE_VH = ("Handlingen innehåller uppgifter om en elevs diagnos. Eftersom begäran inte är från vårdnadshavaren (och vi "
+           "inte efterforskar vem som begär) ska uppgifter som kan identifiera eleven maskas.")
+
+
+def test_l2_till_mottagaren_nej_nar_den_som_begar_inte_ar_vardnadshavare():
+    from diarium.leverans import till_mottagaren as t
+    for nej in (INTE_VH, "Den som begär är inte vårdnadshavare.", "Begäran kommer inte från elevens vårdnadshavare.",
+                "Det är ingen vårdnadshavare som begär handlingen."):
+        assert not t(nej), nej
+    # Det som säger att sekretessen inte gäller mot vårdnadshavaren eller personen själv räknas som förut.
+    for ja in (TILL_VH, "Sekretessen gäller inte mot vårdnadshavaren.", "Sekretessen gäller inte mot den enskilde själv.",
+               "Begäran är inte från en journalist utan från vårdnadshavaren.",
+               "Begäran är inte från vårdnadshavaren. Personen begär sina egna uppgifter."):
+        assert t(ja), ja
+
+
+def test_l2_e_post_gar_nar_provningen_sager_att_det_inte_ar_vardnadshavaren(env):
+    client, db = env
+    _provning(db, KARIN, INTE_VH)
+    logga_in(client, "BESLUTSFATTARE")
+    masker = _masker(db, KARIN)
+    assert masker
+    s = BeautifulSoup(client.get(f"/beslut/{KARIN}").text, "html.parser")
+    vald = s.select_one("select[name=sekretess_utlamnas] option[selected]")
+    assert vald is None or vald["value"] != "1", "prövningen bygger inte på vem som begär: ja är inte förvalt"
     r = _besluta(client, KARIN, maskning_ids=masker, onskad_form="EPOST", sekretess_utlamnas="0")
     assert r.status_code == 200, r.text
     assert rader(db, f"SELECT onskad_form FROM begaran WHERE id = {KARIN}") == "EPOST"

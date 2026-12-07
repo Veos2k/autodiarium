@@ -25,6 +25,18 @@ SAKRA_FORMER = ("REKOMMENDERAT", "HAMTAS", "PA_STALLET")
 # En e-postadress styrker inte vem personen är. "12 kap. 2 §" (samtycke) och "12 kap. 10 §" räknas inte.
 TILL_MOTTAGAREN = re.compile(r"(?<![\d.])12\s*kap\.?\s*[13]\s*§|(?<![\d:.])12:[13]\b|vårdnadshavar"
                              r"|den enskilde själv|sina egna uppgifter|uppgifter om sig själv", re.I)
+# "Begäran är inte från vårdnadshavaren", "Det är ingen vårdnadshavare": en träff som säger att den som begär INTE är
+# personen räknas inte. Bara den här snäva formen. "Sekretessen gäller inte mot vårdnadshavaren" räknas som förut.
+_INTE_DEN_SOM_BEGAR = re.compile(r"\b(?:inte|ej|icke)\s+(?:är\s+|var\s+|kommer\s+|kom\s+)?(?:från\s+|av\s+)?"
+                                 r"(?:en\s+|elevens\s+|barnets\s+|någon\s+)?$|\bingen\s+$", re.I)
+
+
+def till_mottagaren(text):
+    """Bygger texten på att den som begär är vårdnadshavaren (12 kap. 3 § OSL) eller den det gäller (12 kap. 1 §)?"""
+    text = text or ""
+    return any(not _INTE_DEN_SOM_BEGAR.search(text[:m.start()]) for m in TILL_MOTTAGAREN.finditer(text))
+
+
 SVAR_KRAVS = ("Svara på frågan om du lämnar ut uppgifter som omfattas av sekretess. En handling med "
               "sekretessmarkering lämnas ut, och diariet kan inte se om maskningen tar bort allt som har sekretess.")
 PERSONNR = re.compile(r"\b(\d{6}|\d{8})[-+ ]?\d{4}\b")
@@ -242,10 +254,10 @@ def fullmakt_kontrollera(conn, begaran_id, user, bekraftad):
 
 def _markerat(conn, begaran_id, handling_id):
     """Lagrummen i handlingens sekretessmarkering och i prövningen i begäran (DELVIS eller SEKRETESS), och om
-    prövningen bygger på vem som begär (TILL_MOTTAGAREN)."""
+    prövningen bygger på vem som begär (till_mottagaren)."""
     h = conn.execute("SELECT sekretess_lagrum FROM handling WHERE id = ?", (handling_id,)).fetchone()
     markerat = set(json.loads((h["sekretess_lagrum"] if h else None) or "[]"))
-    till_mottagaren = False
+    till = False
     if handling_id in diarieutdrag_i_begaran(conn, begaran_id):
         # Diarieutdraget: det som prövningen säger är sekretess står som [sekretess] och finns inte i filen (L1).
         return markerat, False
@@ -253,8 +265,8 @@ def _markerat(conn, begaran_id, handling_id):
                           (begaran_id, handling_id)):
         if r["status"] in ("DELVIS", "SEKRETESS") and r["lagrum"]:
             markerat.add(r["lagrum"])
-        till_mottagaren = till_mottagaren or bool(TILL_MOTTAGAREN.search(r["motivering"] or ""))
-    return markerat, till_mottagaren
+        till = till or till_mottagaren(r["motivering"])
+    return markerat, till
 
 
 def fragan_kravs(conn, begaran_id, typ, fil_ids):
@@ -305,7 +317,7 @@ def kanslig_utlamning(conn, begaran_id, typ, fil_ids, maskning_ids=(), uttryckli
             continue
         orig = f["harledd_fran"] if f["roll"] == "MASKERAD" and f["harledd_fran"] else f["id"]
         h = conn.execute("SELECT id, beskrivning FROM handling WHERE id = ?", (f["handling_id"],)).fetchone()
-        markerat, till_mottagaren = _markerat(conn, begaran_id, h["id"])
+        markerat, till = _markerat(conn, begaran_id, h["id"])
         namn = h["beskrivning"] or f"Handling {h['id']}"
         omaskat = sorted(markerat - maskade.get(orig, set()))
         if omaskat:
@@ -314,7 +326,7 @@ def kanslig_utlamning(conn, begaran_id, typ, fil_ids, maskning_ids=(), uttryckli
             skal_text = (f"{namn} ({', '.join(omaskat)}) saknar maskning med det lagrummet"
                          if har_annan_mask else f"{namn} ({', '.join(omaskat)}) lämnas ut utan maskning")
             skal.append({"handling_id": h["id"], "beskrivning": namn, "lagrum": omaskat, "text": skal_text})
-        elif markerat and (till_mottagaren or TILL_MOTTAGAREN.search(motivering or "")):
+        elif markerat and (till or till_mottagaren(motivering)):
             sedda.add(h["id"])
             skal.append({"handling_id": h["id"], "beskrivning": namn, "lagrum": sorted(markerat),
                          "text": f"{namn} ({', '.join(sorted(markerat))}) lämnas ut till den som begär som vårdnadshavare "

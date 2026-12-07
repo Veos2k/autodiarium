@@ -888,6 +888,12 @@ async def foresla_maskning(call_tool, llm, text, hid, lagrum, sokande="", skal_u
     antal = 0
     try:
         h = await call_tool("handling_hamta", {"id": hid})
+        # Varje ruta får det lagrum som skyddar uppgiften under den, bland handlingens lagrum. Med bara prövningens
+        # lagrum saknade de andra lagrummen maskning, och beslutet stoppade e-post (demovideon 2026-12-07).
+        alla = list(dict.fromkeys([lagrum] + json.loads(h.get("sekretess_lagrum") or "[]")))
+        from .katalog import LAGRUM
+        flera = "" if len(alla) == 1 else "\nHandlingen har flera lagrum. Ge varje ruta det lagrum som skyddar just den uppgiften:\n" + \
+            "\n".join(f"- {x}: {LAGRUM.get(x, {}).get('skyddar', '')}" for x in alla)
         for f in h.get("filer", []):
             if not (f.get("mime") == "application/pdf" and f.get("extraherad_text")
                     and f.get("roll") in ("ORIGINAL", "BILAGA", "PDF")):
@@ -900,14 +906,14 @@ async def foresla_maskning(call_tool, llm, text, hid, lagrum, sokande="", skal_u
                         "type": "object",
                         "properties": {"text": {"type": "string", "maxLength": 150},
                                        "hela_ord": {"type": "boolean"},
-                                       "lagrum": {"type": "string", "enum": [lagrum]}},
+                                       "lagrum": {"type": "string", "enum": alla}},
                         "required": ["text", "lagrum"]}},
                     "skal": {"type": "string", "maxLength": 400}},
                 "required": ["rutor", "skal"]
             }
             fraga = f"""Den som begär handlingen nu: {sokande or "okänd (personen får vara anonym)"}
 Begäran: {text}
-Lagrum: {lagrum}
+Lagrum: {lagrum}{flera}
 
 Den som skrev dokumentet är INTE den som begär nu, om inte uppgifterna ovan säger det. Ett mejl där en förälder skriver
 om sitt barn betyder inte att föräldern begär nu.
@@ -934,21 +940,21 @@ bara stå en gång. Ska inget maskas: rutor = []. skal: en kort mening om varfö
                 if not t or _norm(t).lower() in sedda or _norm(t) not in _norm(doc_text):
                     continue  # tomt, redan föreslaget, eller inget exakt citat
                 sedda.add(_norm(t).lower())
-                citat.append({"text": t, "hela_ord": ruta.get("hela_ord", True) is not False})
+                citat.append({"text": t, "hela_ord": ruta.get("hela_ord", True) is not False,
+                              "lagrum": ruta.get("lagrum") if ruta.get("lagrum") in alla else lagrum})
             if kontroll_llm and citat:
                 citat = await _utan_personal(kontroll_llm, fraga, doc_text, citat)
-            if kontroll_llm and citat:
-                rutor = await _kontrollera_maskning(call_tool, kontroll_llm, f["id"], _med_namndelar(citat), fraga,
-                                                    doc_text)
-                if rutor:
-                    await call_tool("maskning_foresla", {"fil_id": f["id"],
-                                                         "rutor": [dict(r, lagrum=lagrum) for r in rutor]})
-                    antal += len(rutor)
+                for lg in dict.fromkeys(c["lagrum"] for c in citat):
+                    rutor = await _kontrollera_maskning(call_tool, kontroll_llm, f["id"], _med_namndelar(
+                        [c for c in citat if c["lagrum"] == lg]), fraga, doc_text)
+                    if rutor:
+                        await call_tool("maskning_foresla", {"fil_id": f["id"], "rutor": [dict(r, lagrum=lg) for r in rutor]})
+                        antal += len(rutor)
                 continue
             for c in citat:
                 try:
                     await call_tool("maskning_foresla", {"fil_id": f["id"], "rutor": [
-                        dict(r, lagrum=lagrum) for r in _med_namndelar([c])]})
+                        dict(r, lagrum=c["lagrum"]) for r in _med_namndelar([c])]})
                     antal += 1
                 except Exception as e:
                     logging.getLogger(__name__).info("maskning_foresla: %s hittades inte i fil %s: %s", c["text"], f["id"], e)

@@ -30,10 +30,10 @@ _KLASS = re.compile(r"(?<![\wåäöÅÄÖ-])[1-9][A-ZÅÄÖa-zåäö](?![\wåä�
 
 def bygger_pa_vem_som_begar(conn, begaran_id, motivering=""):
     """Bygger prövningen i begäran på vem som begär: personen själv (12 kap. 1 § OSL) eller vårdnadshavaren
-    (12 kap. 3 § OSL)? Samma regel som leverans.TILL_MOTTAGAREN, på prövningens motivering för varje handling och
+    (12 kap. 3 § OSL)? Samma regel som leverans.till_mottagaren, på prövningens motivering för varje handling och
     på beslutsfattarens egna överväganden (B9 i genomgången 2026-11-15: förut räknades bara AI-stödets text)."""
-    from .leverans import TILL_MOTTAGAREN
-    return bool(TILL_MOTTAGAREN.search(motivering or "")) or any(TILL_MOTTAGAREN.search(m or "") for (m,) in conn.execute(
+    from .leverans import till_mottagaren
+    return till_mottagaren(motivering) or any(till_mottagaren(m) for (m,) in conn.execute(
         "SELECT motivering FROM begaran_handling WHERE begaran_id = ?", (begaran_id,)))
 
 

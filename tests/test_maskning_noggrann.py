@@ -57,12 +57,13 @@ def test_visa_sparar_inget_och_visar_resultatet():
     assert sv2["traffar"][0]["text"] == "Gustav Gran" and sv2["saknas"] == []
 
 
-def _verktyg(sparade):
+def _verktyg(sparade, markering=None):
     pdf = _pdf()
 
     async def call_tool(namn, args):
         if namn == "handling_hamta":
-            return {"filer": [{"id": 7, "roll": "PDF", "mime": "application/pdf", "extraherad_text": "\n".join(TEXT)}]}
+            return {"sekretess_lagrum": json.dumps(markering) if markering else None,
+                    "filer": [{"id": 7, "roll": "PDF", "mime": "application/pdf", "extraherad_text": "\n".join(TEXT)}]}
         if namn == "maskning_visa":
             return json.loads(json.dumps(redact.visa(pdf, args["rutor"])))
         assert namn == "maskning_foresla"
@@ -192,6 +193,36 @@ def test_personalens_namn_maskas_inte():
     (args,), = [sparade]
     texter = sorted(t["text"] for t in redact.visa(_pdf(), args["rutor"])["traffar"])
     assert texter == ["Liv"]
+
+
+def test_varje_ruta_far_lagrummet_som_skyddar_den():
+    """Fel i demovideon 2026-12-07: handlingen var markerad med OSL 23:2 st.2 och OSL 23:2, men alla rutor fick
+    prövningens enda lagrum. Beslutet sade då att ett lagrum saknade maskning. Nu väljer AI:n lagrum för varje ruta
+    bland handlingens lagrum, och rutorna sparas med sitt lagrum, med och utan kontrollen."""
+    markering = ["OSL 23:2 st.2", "OSL 23:2"]
+    scheman = []
+
+    async def llm(prompt, system, schema):
+        scheman.append(schema)
+        return {"rutor": [{"text": "Gustav Gran", "lagrum": "OSL 23:2 st.2"}, {"text": "Olivia", "lagrum": "OSL 23:2"},
+                          {"text": "070312-1234", "lagrum": "OSL 99:9"}], "skal": "Eleven pekas ut."}
+
+    async def kontroll(prompt, system, schema, bilder=None):
+        if "personal" in schema["properties"]:
+            return {"personal": [], "skal": "Ingen personal."}
+        return {"ok": True, "ta_bort": [], "lagg_till": [], "skal": ""}
+
+    for k in (None, kontroll):
+        sparade = []
+        asyncio.run(agent.foresla_maskning(_verktyg(sparade, markering), llm, "x", 17, "OSL 23:2", kontroll_llm=k))
+        assert sorted(scheman[-1]["properties"]["rutor"]["items"]["properties"]["lagrum"]["enum"]) == sorted(markering)
+        per_lagrum = {}
+        for args in sparade:
+            for r in redact.visa(_pdf(), args["rutor"])["traffar"]:
+                per_lagrum.setdefault(r["text"], set()).update(x["lagrum"] for x in args["rutor"])
+        assert per_lagrum["Gustav Gran"] == {"OSL 23:2 st.2"} and per_lagrum["Olivia"] == {"OSL 23:2"}, per_lagrum
+        # Ett lagrum som handlingen inte har blir prövningens lagrum.
+        assert per_lagrum["070312-1234"] == {"OSL 23:2"}, per_lagrum
 
 
 def test_bara_exakta_citat_och_skalet_nar_inget_maskas():

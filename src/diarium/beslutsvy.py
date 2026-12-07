@@ -173,8 +173,8 @@ def beslut_data(conn, store, user=None, begaran_id=None):
                                   for h in handlingar if h["id"] not in utdrag)
         # Prövningen bygger på vem som begär (vårdnadshavare, 12 kap. 3 § OSL, eller personen själv, 12 kap. 1 § OSL):
         # frågan om sekretess har svaret ja förvalt.
-        from .leverans import TILL_MOTTAGAREN
-        b["till_mottagaren"] = b["kanslig_mojlig"] and any(TILL_MOTTAGAREN.search(h["motivering"] or "") for h in handlingar)
+        from .leverans import till_mottagaren
+        b["till_mottagaren"] = b["kanslig_mojlig"] and any(till_mottagaren(h["motivering"]) for h in handlingar)
         b["rutor"] = [r for h in handlingar for r in h["rutor"]]
         from .service import utdrag_delvis
         b["utdrag_delvis"] = utdrag_delvis(conn, b["id"])
