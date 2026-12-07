@@ -378,7 +378,8 @@ def test_lamna_in_hubb_filer_filsamtal_eht_fragor_frontline_och_latt_svenska(env
     s_start = BeautifulSoup(client.get("/lamna-in").text, "html.parser")
     assert _utan_ai(s_start)
     kort_txt = s_start.select_one('a#li-val-mina[href="/lamna-in?val=mina"]').get_text(" ", strip=True)
-    assert kort_txt.startswith("Dina begäranden") and ("frågor väntar" in kort_txt or "fråga väntar" in kort_txt) and "inlämnad fil" in kort_txt
+    # Ändrat medvetet (PU5, beslut av användaren 2026-12-07): kortet #li-val-mina heter nu "Min sida — uppgifter och ärenden".
+    assert kort_txt.startswith("Min sida") and ("frågor väntar" in kort_txt or "fråga väntar" in kort_txt) and "inlämnad fil" in kort_txt
     s_mina = BeautifulSoup(client.get("/lamna-in/mina").text, "html.parser")
     assert _utan_ai(s_mina) and "Alma" not in s_mina.select_one("main").get_text() and "Asp" not in s_mina.select_one("main").get_text()
     assert "Mottagen – väntar på registrator" in s_mina.select_one(f"#mina-fil-{iid}").get_text()

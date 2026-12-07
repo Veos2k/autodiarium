@@ -408,10 +408,22 @@ CREATE TABLE IF NOT EXISTS arende_uppgift (
     skapad_av INTEGER,
     skapad_at TEXT,
     mall TEXT,
-    data TEXT
+    data TEXT,
+    -- Personaluppgifter bakom Porten (PU1–PU6, beslut av användaren 2026-12-07).
+    ansvarig_epost TEXT,
+    ansvarig_person_id INTEGER REFERENCES person(id),
+    ansvarig_namn TEXT,
+    instruktion TEXT,
+    klar_av_epost TEXT,
+    svar_text TEXT,
+    svar_handling_id INTEGER REFERENCES handling(id),
+    ny_notis_at TEXT,
+    paminnelse_at TEXT,
+    eskalerad_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_arende_uppgift_ansvarig ON arende_uppgift(ansvarig);
 CREATE INDEX IF NOT EXISTS idx_arende_uppgift_arende ON arende_uppgift(arende_id);
+CREATE INDEX IF NOT EXISTS idx_arende_uppgift_epost ON arende_uppgift(ansvarig_epost);
 
 -- Rektorn bjuder in någon i elevhälsan till ett ärende som inte är ett elevärende (användaren 2026-11-03). Den
 -- inbjudna ser just det ärendet i EHT, läser handlingarna och lägger till anteckningar och filer.
@@ -668,7 +680,8 @@ CREATE TABLE IF NOT EXISTS porten (
     sess_hash TEXT,
     sess_till TEXT,
     val TEXT,
-    skapad_at TEXT NOT NULL
+    skapad_at TEXT NOT NULL,
+    kom_ihag INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_porten_lank ON porten(lank_hash);
 CREATE INDEX IF NOT EXISTS idx_porten_sess ON porten(sess_hash);
@@ -1083,7 +1096,12 @@ def _nya_kolumner(conn):
     # session.visa_som: systemadministratören ser Autodiarium som en annan användare (auth.fran_session).
     for tabell, kolumner in (("arende_deltagare", ("person_id INTEGER REFERENCES person(id)",
                                                    "del_roll TEXT CHECK(del_roll IN ('UTSATT','UTOVARE','ANNAN','MED'))")),
-                             ("arende_uppgift", ("mall TEXT", "data TEXT")),
+                             ("arende_uppgift", ("mall TEXT", "data TEXT",
+                                                 "ansvarig_epost TEXT", "ansvarig_person_id INTEGER REFERENCES person(id)",
+                                                 "ansvarig_namn TEXT", "instruktion TEXT", "klar_av_epost TEXT",
+                                                 "svar_text TEXT", "svar_handling_id INTEGER REFERENCES handling(id)",
+                                                 "ny_notis_at TEXT", "paminnelse_at TEXT", "eskalerad_at TEXT")),
+                             ("porten", ("kom_ihag INTEGER NOT NULL DEFAULT 0",)),
                              # arende.allvar: Vad gäller det? för en kränkning, satt vid registreringen (avgör om lagen
                              # kräver notis till rektorn och anmälan till huvudmannen). arende.anonym och
                              # anonymiserad_at: det avslutade elevärendet utan namn (eht_anonym.py, 2026-10-25).
@@ -1105,6 +1123,8 @@ def _nya_kolumner(conn):
         for col in kolumner if finns else ():
             if col.split()[0] not in finns:
                 conn.execute(f"ALTER TABLE {tabell} ADD COLUMN {col}")
+    if conn.execute("PRAGMA table_info(arende_uppgift)").fetchone():
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_arende_uppgift_epost ON arende_uppgift(ansvarig_epost)")
     # del_roll fick värdet MED (användaren 2026-11-02, samma dag som kolumnen kom): SQLite ändrar inte en CHECK, så
     # kolumnen tas bort och läggs till igen med värdena kvar.
     sql = (conn.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'arende_deltagare'").fetchone() or [""])[0]

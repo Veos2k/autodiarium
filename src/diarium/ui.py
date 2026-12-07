@@ -2043,6 +2043,7 @@ def register_ui_routes(app):
                 user["roll"] in ("ADMIN", "BESLUTSFATTARE")
                 and _namnvakt(conn, id, arende_dict.get("rubrik"))
             )
+            from .personal_uppgift import personal_kandidater as _personal_kandidater
             html = render_template("arende.html", {
                 "active": aktiv, "mal": svc_mal_dagar(conn), "oprovade": oprovade,
                 "namnvakt_varning": namnvakt_varning,
@@ -2050,6 +2051,7 @@ def register_ui_routes(app):
                 "bara_rektorn": bara_rektorn,  # rektorns uppgifter har ingen knapp för andra (KR1)
                 "deltagar_roller": DELTAGAR_ROLLER, "elevarende_typer": ELEVARENDE_TYPER, "a_nu": arende_fas(conn, id, arende_dict["status_kod"]),
                 "ansvariga": ansvariga, "ansvarig_namn": {r[0]: r[1] for r in conn.execute("SELECT id, namn FROM anvandare")},  # även avstängda
+                "personal_kandidater": _personal_kandidater(conn),
                 # Elevhälsan i ärendet (användaren 2026-11-03): rektorn bjuder in någon i elevhälsan.
                 "inbjudna": [dict(r) for r in conn.execute(
                     "SELECT u.id, u.namn, i.inbjuden_at FROM arende_inbjudan i JOIN anvandare u ON u.id = i.anvandare_id "
@@ -2524,6 +2526,7 @@ def register_ui_routes(app):
                         "lage": "insyn", "just_klar": False,
                         "resten_vem": resten_vem, "idag_kvar": idag_kvar, "oppna": oppna,
                     }
+            from .personal_uppgift import personal_kandidater as _personal_kandidater
             ctx_eht = {
                 "active": "eht", "user": user, "arende": a, "typ_text": ARENDE_TYPER.get(a["typ"], a["typ"]),
                 "ar_forskola": ar_forskola_arende(conn, id),
@@ -2532,6 +2535,7 @@ def register_ui_routes(app):
                 "oppna": oppna, "handlingar": handlingar,
                 "rektor_del": rektor_del,
                 "deltagar_roller": DELTAGAR_ROLLER, "ansvariga": _eht_ansvariga(conn), "namn": namn,
+                "personal_kandidater": _personal_kandidater(conn),
                 "klasser": _klasser(conn),
                 # Delen i det som hände (användaren 2026-11-02).
                 "del_val_elev": _eht.anmal_del_roller("ANNAT" if a["typ"] != "KRANKNING" else "", "ELEV"),

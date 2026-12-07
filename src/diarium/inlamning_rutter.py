@@ -139,7 +139,8 @@ def registrera_rutter(app):
                                "mejlen, eller försök igen om en timme.", epost=a, val=val, status=429, falt="epost")
             # Demon har ingen e-postserver: länken står på sidan (S6). I drift kommer den bara med e-post.
             demo = os.environ.get("DIARIUM_DEMO") == "1" and not epost.installd()
-            mejlfel, kod = pt.skicka_lank(conn, a, dator, val=val, mejla=not demo)
+            kom_ihag = bool(form.get("kom_ihag"))
+            mejlfel, kod = pt.skicka_lank(conn, a, dator, val=val, mejla=not demo, kom_ihag=kom_ihag)
             if mejlfel:
                 return pt.sida(conn, fel="Mejlet med länken kunde inte skickas. Försök igen om en stund.", epost=a, val=val,
                                status=503)
@@ -154,17 +155,20 @@ def registrera_rutter(app):
         """Länken i mejlet visar bara knappen (P3): program som läser länkar i mejl ska inte förbruka den."""
         conn = get_db()
         try:
-            if not pt.lank(conn, kod):
+            rad = pt.lank(conn, kod)
+            if not rad:
                 return pt.sida(conn, fel=_GAMMAL, status=404)
-            return pt.sida(conn, "oppna", kod_url=quote(kod, safe=""))
+            return pt.sida(conn, "oppna", kod_url=quote(kod, safe=""), kom_ihag=bool(rad["kom_ihag"]))
         finally:
             conn.close()
 
     @app.post("/lamna-in/oppna/{kod}")
     async def lamna_in_oppna(request: Request, kod: str):
-        """Knappen: länken förbrukas och sessionen börjar i webbläsaren (P4)."""
+        """Knappen: länken förbrukas och sessionen börjar i webbläsaren (P4, PU7)."""
         conn = get_db()
         try:
+            rad = pt.lank(conn, kod)
+            timmar = pt.KOM_IHAG_TIMMAR if (rad and rad["kom_ihag"]) else pt.TIMMAR
             res = pt.oppna(conn, kod)
             if not res:
                 return pt.sida(conn, fel=_GAMMAL, status=404)
@@ -175,7 +179,7 @@ def registrera_rutter(app):
                              "klagomal": "?val=klagomal", "foremal": "?val=foremal", "lathund": "?lathund=1",
                              "tjanst": "?val=tjanst", "mina": "/mina"}.get(val, "")
         resp = Response(status_code=303, headers={"Location": dit, **_UTAN_SPAR, **kvitto(None)})
-        pt.satt_kaka(resp, sess)
+        pt.satt_kaka(resp, sess, timmar=timmar)
         return resp
 
     @app.post("/lamna-in/byt")

@@ -191,12 +191,16 @@ def test_of2_of4_hela_flodet_vape_4_dagar_och_polis_och_negativ_atkomst(env, mej
     c = _db(db)
     a1 = c.execute("SELECT id, typ, rubrik, tilldelad_id, tidsmal_at FROM arende WHERE arende_nr = ?", (nr1,)).fetchone()
     assert a1["typ"] == "OMHANDERTAGANDE"
-    assert a1["tilldelad_id"] is not None, "Rektorn ska tilldelas ärendet"
+    # Ändrat medvetet (PU2, beslut av användaren 2026-12-07, docs/plan/2026-12-07_personal_uppgifter_och_foremal.md):
+    # VARDNADSHAVARE utan kryssrutan lamna_till_rektor stannar hos den rapporterande läraren (tilldelad_id NULL,
+    # uppgifterna på lärarens e-post med automatisk eskalering till rektor dag 3–4); POLIS går alltid direkt till rektor.
+    assert a1["tilldelad_id"] is None, "Standard VARDNADSHAVARE ska stanna hos rapporterande läraren"
     assert elev["namn"].split()[0] not in a1["rubrik"] and "Ola" not in a1["rubrik"]
 
-    # Eleven kopplad som deltagare.
+    # Eleven och rapporterande läraren kopplade som deltagare.
     deltagare = c.execute("SELECT person_id, roll FROM arende_deltagare WHERE arende_id = ?", (a1["id"],)).fetchall()
     assert any(d["person_id"] == elev["id"] and d["roll"] == "ELEV" for d in deltagare)
+    assert any(d["roll"] == "PERSONAL" for d in deltagare)
 
     # Ändrat medvetet (K5, beslut av användaren 2026-12-06, docs/plan/2026-12-06_komplett_ihp_klassa.md):
     # Alla ogranskade handlingar ska klassas av bakgrunds-AI:n: process_kod lämnas NULL så handlingen hamnar i inkorg_lista()
@@ -219,12 +223,13 @@ def test_of2_of4_hela_flodet_vape_4_dagar_och_polis_och_negativ_atkomst(env, mej
     assert elev["namn"] in pdf1 and "Ola Idrott" in pdf1 and "5 kap." in pdf1 and dag4 in pdf1
     assert "e-cigarett (vape)" in pdf1 and "tog en vape i korridoren" in pdf1
 
-    # Rektorn har uppgifter för vårdnadshavarkontakt + återlämnande senast dag 4.
-    uppg1 = c.execute("SELECT text, tidsmal_at, mall FROM arende_uppgift WHERE arende_id = ? ORDER BY id", (a1["id"],)).fetchall()
+    # Läraren har uppgifter för vårdnadshavarkontakt + återlämnande senast dag 4.
+    uppg1 = c.execute("SELECT text, tidsmal_at, mall, ansvarig, ansvarig_epost FROM arende_uppgift WHERE arende_id = ? ORDER BY id", (a1["id"],)).fetchall()
     mallar1 = {u["mall"]: u["tidsmal_at"] for u in uppg1}
     assert "FOREMAL_VH" in mallar1 and mallar1.get("FOREMAL_ATERLAMNA") == dag4
+    assert all(u["ansvarig"] is None and u["ansvarig_epost"] == ANMALAN["epost"].lower() for u in uppg1)
 
-    # 2) POLIS-fallet med bilaga -> skyndsam polisuppgift + foremal_polis-notis + bilaga i ärendet.
+    # 2) POLIS-fallet med bilaga -> direkt till rektor + skyndsam polisuppgift + foremal_polis-notis + bilaga i ärendet.
     r2 = client.post(
         "/lamna-in/foremal",
         data={
@@ -239,7 +244,8 @@ def test_of2_of4_hela_flodet_vape_4_dagar_och_polis_och_negativ_atkomst(env, mej
     )
     assert r2.status_code == 200, r2.text[:400]
     nr2 = BeautifulSoup(r2.text, "html.parser").select_one("#foremal-nr").get_text(strip=True)
-    a2 = c.execute("SELECT id FROM arende WHERE arende_nr = ?", (nr2,)).fetchone()
+    a2 = c.execute("SELECT id, tilldelad_id FROM arende WHERE arende_nr = ?", (nr2,)).fetchone()
+    assert a2["tilldelad_id"] is not None, "POLIS ska alltid tilldelas rektor direkt"
     h2_rader = c.execute("SELECT beskrivning FROM handling WHERE arende_id = ? ORDER BY id", (a2["id"],)).fetchall()
     assert len(h2_rader) == 2 and h2_rader[1]["beskrivning"] == "Fil bifogad till omhändertagande av föremål"
     uppg2 = {u["mall"]: u["tidsmal_at"] for u in c.execute("SELECT mall, tidsmal_at FROM arende_uppgift WHERE arende_id = ?", (a2["id"],)).fetchall()}

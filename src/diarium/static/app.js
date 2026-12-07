@@ -5009,6 +5009,19 @@ document.addEventListener('keydown', e => {
     const doldRubrik = document.getElementById('foremal-ai-rubrik');
     const doldText = document.getElementById('foremal-ai-text');
     const chips = [...form.querySelectorAll('[data-foremal-chip]')];
+    const rektorRad = document.getElementById('foremal-rektor-rad');
+    const uppdateraRektorVal = () => {
+        if (!rektorRad) return;
+        const valt = form.querySelector('input[name="aterlamnande"]:checked');
+        const visa = !valt || valt.value === 'VARDNADSHAVARE';
+        rektorRad.hidden = !visa;
+        if (!visa) {
+            const cb = rektorRad.querySelector('input[type="checkbox"]');
+            if (cb) cb.checked = false;
+        }
+    };
+    form.querySelectorAll('input[name="aterlamnande"]').forEach(r => r.addEventListener('change', uppdateraRektorVal));
+    uppdateraRektorVal();
     const grundText = aiBtn ? aiBtn.textContent : '';
     let internAndring = false;
 

@@ -14,7 +14,8 @@ from zoneinfo import ZoneInfo
 
 KAKA = "lamna_in"
 LANK_MINUTER = 30
-TIMMAR = 12                      # förslag, inte beslutat (P4)
+TIMMAR = 12                      # standard: en arbetsdag (beslut av användaren 2026-12-07)
+KOM_IHAG_TIMMAR = 7 * 24         # valfri "Kom ihåg i 7 dagar" på egen jobbdator (PU7, beslut 2026-12-07)
 PER_ADRESS, PER_DATOR = 3, 10    # länkar i timmen (P3)
 HJALP_PER_TIMME, HJALP_MAX, MAX_TEXT = 20, 40, 2000   # P7
 AMNE = "Din länk till Personalingång"
@@ -73,19 +74,24 @@ def for_manga(conn, epost, dator):
     return n_a >= PER_ADRESS or n_d >= PER_DATOR
 
 
-def skicka_lank(conn, epost, dator, val="", mejla=True):
+def skicka_lank(conn, epost, dator, val="", mejla=True, kom_ihag=False):
     """Sparar en länk och mejlar den. Returnerar (fel, koden)."""
     kod = secrets.token_urlsafe(24)
     nu = _nu()
+    lang = 1 if kom_ihag else 0
     with conn:
-        conn.execute("INSERT INTO porten (epost, dator, lank_hash, lank_till, skapad_at, val) VALUES (?, ?, ?, ?, ?, ?)",
-                     (epost, _hash(dator)[:16], _hash(kod), _tid(nu + timedelta(minutes=LANK_MINUTER)), _tid(nu), val))
+        conn.execute(
+            "INSERT INTO porten (epost, dator, lank_hash, lank_till, skapad_at, val, kom_ihag) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (epost, _hash(dator)[:16], _hash(kod), _tid(nu + timedelta(minutes=LANK_MINUTER)), _tid(nu), val, lang),
+        )
     if not mejla:
         return None, kod
     from .eht import _lank
+    tid_text = "7 dagar" if lang else f"{TIMMAR} timmar"
     text = (f"Hej!\n\nHär är din länk till Personalingång, skolans sida för personalen. Den gäller i {LANK_MINUTER} minuter och en gång:\n\n"
             f"{_lank('/lamna-in/oppna/' + kod)}\n\nKlicka på knappen Öppna Personalingång. Sedan är sidan öppen i den webbläsaren i "
-            f"{TIMMAR} timmar.\n\nHar du inte bett om länken? Då kan du radera mejlet.\n")
+            f"{tid_text}.\n\nHar du inte bett om länken? Då kan du radera mejlet.\n")
     fel = _mejla(epost, AMNE, text)
     if fel:
         with conn:
@@ -104,9 +110,10 @@ def oppna(conn, kod):
     if not rad:
         return None
     sess = secrets.token_urlsafe(32)
+    timmar = KOM_IHAG_TIMMAR if rad["kom_ihag"] else TIMMAR
     with conn:
         n = conn.execute("UPDATE porten SET lank_hash = NULL, sess_hash = ?, sess_till = ? WHERE id = ? AND lank_hash = ?",
-                         (_hash(sess), _tid(_nu() + timedelta(hours=TIMMAR)), rad["id"], rad["lank_hash"])).rowcount
+                         (_hash(sess), _tid(_nu() + timedelta(hours=timmar)), rad["id"], rad["lank_hash"])).rowcount
     return (sess, rad["val"] or "") if n else None
 
 
@@ -126,8 +133,8 @@ def avsluta(conn, request):
             conn.execute("DELETE FROM porten WHERE id = ?", (s["id"],))
 
 
-def satt_kaka(resp, sess):
-    resp.set_cookie(KAKA, sess, max_age=TIMMAR * 3600, httponly=True, samesite="lax",
+def satt_kaka(resp, sess, timmar=TIMMAR):
+    resp.set_cookie(KAKA, sess, max_age=timmar * 3600, httponly=True, samesite="lax",
                     secure=os.environ.get("DIARIUM_HTTPS", "") == "1", path="/")
 
 
@@ -265,8 +272,9 @@ def _sida_info(sida_url):
         return _SIDA_VAL[val]
     if path == "/lamna-in/mina" or path.startswith("/lamna-in/mina/"):
         return (
-            "Dina begäranden och inlämningar (/lamna-in/mina) – här ser du status på inlämnade filer, öppna frågor "
-            "och dina tjänstebegäranden (visas i 7 dagar).",
+            "Min sida – uppgifter och ärenden (/lamna-in/mina) – din permanenta yta i Personalingången med "
+            "Att göra (tilldelade uppgifter i ärenden och omhändertagna föremål att markera som återlämnade), "
+            "öppna frågor/uppföljningar, inlämnade filer, tjänstebegäranden (visas i 7 dagar) och Historik.",
             "",
             "",
         )
@@ -274,7 +282,7 @@ def _sida_info(sida_url):
         return (
             "Startsidan för Personalingång (/lamna-in) – här väljer du under Registrera uppgifter (Kränkning, Oro för "
             "barn eller elev, Olycksfall, Handling, Klagomål, Omhändertaget föremål) eller Hämta uppgifter (Uppgifter "
-            "ur diariet för ditt arbete, Dina begäranden och inlämningar), samt hittar lathunden och snabbkollen.",
+            "ur diariet för ditt arbete, Min sida – uppgifter och ärenden), samt hittar lathunden och snabbkollen.",
             "",
             "",
         )

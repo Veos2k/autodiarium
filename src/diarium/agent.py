@@ -2197,13 +2197,15 @@ async def main():
                     c.close()
             except Exception as e:
                 print(f"huvudman svar anonym error: {e}")
-            # Påminnelser om anmälarens uppföljning, dagen före och dagen efter (eht_komplettera, 2026-10-26).
+            # Påminnelser om anmälarens uppföljning (eht_komplettera, 2026-10-26) och personaluppgifter/föremål
+            # bakom Porten (personal_uppgift, PU4, beslut 2026-12-07).
             try:
-                from . import eht_komplettera
+                from . import eht_komplettera, personal_uppgift
                 from .db import connect, db_sokvag
                 c = connect(db_sokvag())
                 try:
                     eht_komplettera.paminn(c)
+                    personal_uppgift.paminn(c)
                 finally:
                     c.close()
             except Exception as e:

@@ -34,7 +34,9 @@ Diariet gör resten: AI-stödet föreslår en beskrivning och klassning, och en 
 Du arbetar på skolan och behöver en handling för ditt arbete, till exempel en utredning om en elev i din klass. Då gör du ingen begäran om allmänna handlingar. Inom skolan får vi dela uppgifter som du behöver för ditt arbete, men inte mer.
 - Välj **Uppgifter ur diariet för ditt arbete** på [Personalingång](/lamna-in), under **Hämta uppgifter**. Skriv vad du behöver, ditt uppdrag och vad du ska använda uppgifterna till.
 - Registratorn, rektorn eller elevhälsan prövar. Du får bara det du behöver för ditt arbete.
-- Du får ett mejl med en länk. Under **Dina begäranden** kan du visa handlingarna i 7 dagar. De går inte att ladda ner, så att uppgifterna inte hamnar i en molntjänst eller på en egen dator. Varje gång du visar en handling sparas det.
+- Du får ett mejl med en länk. Under **Min sida** (`/lamna-in/mina`) kan du visa handlingarna i 7 dagar. De går inte att ladda ner, så att uppgifterna inte hamnar i en molntjänst eller på en egen dator. Varje gång du visar en handling sparas det.
+- På **Min sida** ser du också uppgifter som du har fått i ärenden (till exempel omhändertagna föremål att markera som återlämnade, kränkningar, olycksfall eller skador) samt historik över det du har klarmarkerat och registrerat. Du får mejlpåminnelse om en uppgift närmar sig eller har passerat sin frist (alltid utan elevnamn i mejlet).
+- När du öppnar Personalingång med din arbetsmejl är sidan öppen i 12 timmar som standard; på din egen jobbdator kan du kryssa i att bli ihågkommen i 7 dagar.
 - Journaler från skolsköterskan och skolläkaren lämnas inte ut den vägen. Fråga dem direkt.
 - Vill du ha handlingar som privatperson gör du en vanlig begäran, som alla andra.
 

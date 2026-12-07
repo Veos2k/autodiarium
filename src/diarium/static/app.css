@@ -1665,7 +1665,9 @@ details.anmal-person-ruta[open] > summary { margin-bottom: .6rem; }
 .foremal-saknas { margin-top: .25rem; }
 .foremal-saknas > summary { cursor: pointer; font-size: .88rem; color: var(--muted); }
 .foremal-saknas[open] > summary { margin-bottom: .35rem; }
-.foremal-vh { display: inline-flex; align-items: center; gap: .45rem; margin-top: .55rem; font-weight: 500; }
+.foremal-vh, .foremal-rektor { display: flex; align-items: center; gap: .45rem; margin-top: .5rem; font-weight: 500; }
+.foremal-rektor[hidden] { display: none; }
+.porten-kom-ihag { display: inline-flex; align-items: center; gap: .45rem; font-weight: 400; font-size: .92rem; }
 .foremal-ai-rubrik { margin: .35rem 0 .25rem; }
 details.maska-mer > summary { cursor: pointer; font-weight: 600; color: var(--primary); }
 /* Pröva handling i Beslut (beslut av användaren 2026-11-23): bedömning och maskningsverktyg först i två kolumner,
@@ -4168,6 +4170,11 @@ dl.kompakt-fakta dd small { font-weight: 400; color: var(--muted); }
 .mina-rad-topp { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .8rem; margin: 0 0 .3rem; }
 .mina-rad p { margin: .25rem 0 0; }
 .mina-sektion { margin-bottom: 1.25rem; }
+.mina-uppgift-text { font-weight: 500; }
+.mina-instruktion { padding: .5rem .7rem; border-left: 3px solid var(--ton, var(--border-strong)); background: var(--surface-2); border-radius: 0 var(--radie) var(--radie) 0; font-size: .92rem; }
+.mina-uppgift-form { margin-top: .65rem; padding-top: .65rem; border-top: 1px solid var(--border); }
+.mina-uppgift-form .form-row { margin-bottom: .5rem; }
+.mina-uppgift-form .val { display: flex; align-items: center; gap: .45rem; margin: .45rem 0; font-weight: 500; }
 
 /* P1-EXT-07: myndighetssektion på /oppet/begar. */
 details.begar-myndighet { padding: .75rem 1rem; border: 1px solid var(--border); border-radius: var(--radie); background: var(--surface-2); }

@@ -672,6 +672,7 @@ KLART_API = [
     ("POST", r"/lamna-in/anmal/granska$", "AI-stödet har granskat din anmälan."),
     ("POST", r"/lamna-in/mina/samtal/\d+", "Tack. Svaret är sparat."),
     ("POST", r"/lamna-in/mina/komplettera/\d+", "Tack. Svaret är sparat."),
+    ("POST", r"/lamna-in/mina/uppgift/\d+/klar$", "Klart. Uppgiften är markerad som gjord."),
     ("POST", r"/lamna-in/tjanst", "Klart. Begäran har skickats. Du får ett mejl när den är prövad."),
     ("POST", r"/lamna-in/klagomal$", "Tack. Ditt klagomål har kommit in."),
     ("POST", r"/lamna-in/foremal/forslag$", "AI-stödet har förberett dokumentationen."),

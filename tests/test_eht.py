@@ -273,10 +273,16 @@ def test_e6_bara_eht_och_rektorn_ansvarar_for_elevarenden(env):
     bo = id_for_roll(db, "BESLUTSFATTARE")
     r = client.post(f"/api/arenden/{aid}/tilldela", data={"tilldelad_id": str(bo)}, headers=cid(client))
     assert r.status_code == 200, r.text[:200]
-    # Listan på sidan har bara EHT och rektorn.
-    val = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser").find(id="upp-ansvarig")
+    # Listan på sidan har bland diarieanvändare bara EHT och rektorn (ändrat medvetet: PU3, beslut av användaren
+    # 2026-12-07 — personal ur skolregistret med 'person:<id>' kan numera också tilldelas uppgifter i elevärenden,
+    # medan ADMIN/SYSADMIN/REVISOR fortsatt aldrig får stå med; ansvarslistan #ansv-tilldelad är bara EHT och rektor).
+    sida = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser")
+    val = sida.find(id="upp-ansvarig")
     # Rollen står efter namnet (ändrat medvetet: användaren 2026-10-23 vill se rollen i alla listor med användare).
-    assert {o.get_text() for o in val.find_all("option") if o.get("value")} == {
+    assert {o.get_text() for o in val.find_all("option") if o.get("value") and not o["value"].startswith("person:")} == {
+        "Eva Elevhälsa (elevhälsoteamet)", "Bo Beslutsfattare (beslutsfattare)"}
+    ansv = sida.find(id="ansv-tilldelad")
+    assert {o.get_text() for o in ansv.find_all("option") if o.get("value")} == {
         "Eva Elevhälsa (elevhälsoteamet)", "Bo Beslutsfattare (beslutsfattare)"}
     # Och tvärtom: EHT ansvarar inte för ett vanligt ärende.
     vanligt = vanligt_arende(client)

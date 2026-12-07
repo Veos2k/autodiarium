@@ -2468,12 +2468,14 @@ async def arende_uppgift(request: Request, id: int):
     try:
         try:
             uppgift_lagg_till(conn, id, text, ansvarig=form.get("ansvarig"), tidsmal_at=form.get("tidsmal_at"),
-                              aktor=("ANVANDARE", str(user["id"])))
+                              aktor=("ANVANDARE", str(user["id"])), instruktion=form.get("instruktion"))
         except LookupError:
             raise HTTPException(404, "Ärendet finns inte.")
         except ValueError as e:
-            raise HTTPException(409 if isinstance(e, ArendeStangt) else 400, str(e),
-                                headers={} if isinstance(e, ArendeStangt) else {"X-Fel-Falt": "ansvarig" if "ansvar" in str(e) or "göra uppgiften" in str(e) else "tidsmal_at"})
+            msg = str(e)
+            ansv_fel = any(w in msg.lower() for w in ("ansvar", "göra uppgiften", "personal", "e-post", "domän", "elev"))
+            raise HTTPException(409 if isinstance(e, ArendeStangt) else 400, msg,
+                                headers={} if isinstance(e, ArendeStangt) else {"X-Fel-Falt": "ansvarig" if ansv_fel else "tidsmal_at"})
         return Response(content=json.dumps({"ok": True}), media_type="application/json",
                         headers={"HX-Refresh": "true"})
     finally:

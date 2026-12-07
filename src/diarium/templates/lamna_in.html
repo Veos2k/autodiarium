@@ -80,9 +80,9 @@
     <a class="li-val-ruta" id="li-val-tjanst" href="/lamna-in?val=tjanst"><span class="del-ikon">{{ ikon("sok") }}</span>
         <strong>Uppgifter ur diariet för ditt arbete</strong>
         <span>Du behöver en handling i ditt arbete, till exempel som mentor, förskollärare eller i fritidshemmet. Registratorn, rektorn eller elevhälsan prövar.</span></a>
-    <a class="li-val-ruta" id="li-val-mina" href="/lamna-in?val=mina"><span class="del-ikon">{{ ikon("dokument") }}</span>
-        <strong>Dina begäranden och inlämningar</strong>
-        <span>{% if mina_sammanfattning %}{{ mina_sammanfattning }}{% else %}Se svaren, inlämnade filer och öppna frågor.{% endif %}</span></a>
+    <a class="li-val-ruta" id="li-val-mina" href="/lamna-in?val=mina"><span class="del-ikon">{{ ikon("lista_bock") }}</span>
+        <strong>Min sida — uppgifter och ärenden</strong>
+        <span>{% if mina_sammanfattning %}{{ mina_sammanfattning }}{% else %}Se dina uppgifter, ärenden, inlämnade filer och historik.{% endif %}</span></a>
 </nav>
 </section>
 {% elif lage == "port" %}
@@ -94,6 +94,7 @@
         <input type="email" id="porten-epost" name="epost" required autocomplete="email" value="{{ epost or '' }}" placeholder="fornamn.efternamn@{{ doman }}"
             aria-describedby="porten-om{% if fel %} porten-fel{% endif %}"{% if fel %} aria-invalid="true"{% endif %}>
         <small class="hjalp" id="porten-om">{% if doman_krav %}Använd din e-postadress på @{{ doman_krav }}. {% endif %}Länken gäller i 30 minuter. Sedan är sidan öppen i den här webbläsaren i 12 timmar.</small></div>
+    <div class="form-row"><label class="val porten-kom-ihag" for="porten-kom-ihag"><input type="checkbox" id="porten-kom-ihag" name="kom_ihag" value="1"> Kom ihåg den här webbläsaren i 7 dagar (bara på din egen jobbdator)</label></div>
     <input type="hidden" name="val" value="{{ val or '' }}">
     <div class="knapprad"><button type="submit" id="porten-skicka">{{ ikon("brev") }}Skicka länken</button></div>
 </form>
@@ -113,7 +114,7 @@ mejlet, titta i skräpposten.</p>
 </div>
 {% elif lage == "oppna" %}
 <h2 id="li-rubrik">Öppna Personalingång</h2>
-<p>Sidan är sedan öppen i den här webbläsaren i 12 timmar. Använder du en dator som andra också använder, klicka
+<p>Sidan är sedan öppen i den här webbläsaren i {{ "7 dagar" if kom_ihag else "12 timmar" }}. Använder du en dator som andra också använder, klicka
 Byt e-postadress på sidan när du är klar.</p>
 <form method="post" action="/lamna-in/oppna/{{ kod_url }}"><button type="submit" id="porten-oppna">Öppna Personalingång</button></form>
 {% elif lage == "ogiltig" %}

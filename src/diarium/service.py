@@ -3092,6 +3092,8 @@ NOTIS_TEXT = {
     "klagomal_personal": "Ett nytt klagomål har lämnats in via Personalingången. Granska handlingen och sekretessen.",
     "foremal_nytt": "Ett omhändertagande av föremål har dokumenterats (5 kap. 22–24 §§ skollagen). Kontrollera tidsfrist och sekretess.",
     "foremal_polis": "Brådskande: ett omhändertaget föremål kan behöva polisanmälas skyndsamt (5 kap. 23 § 2 st. skollagen).",
+    "foremal_ej_aterlamnat": "Ett omhändertaget föremål är inte markerat som återlämnat i tid (5 kap. 23 § skollagen). Följ upp med berörd personal.",
+    "personal_uppgift_klar": "Personal har klarmarkerat en tilldelad uppgift i ärendet. Läs eventuell återkoppling i ärendet.",
     "klagomal_fran_huvudman": "Huvudman har registrerat ett nytt klagomål. Kontrollera uppgifterna och handlingarna.",
     "huvudman_incident": "En personuppgiftsincident har registrerats. Se 72-timmarsgränsen på din startsida.",
     "klagomal_yttrande": "Rektorns yttrande i ett klagomål har kommit in. Ta fram underlaget till styrelsen.",
@@ -5554,14 +5556,23 @@ def gdpr_deltagare_traffar(conn, *sokord):
     return list(traff_per_arende.values())
 
 
-def uppgift_lagg_till(conn, arende_id, text, ansvarig=None, tidsmal_at=None, aktor=("SYSTEM", None)):
+def uppgift_lagg_till(conn, arende_id, text, ansvarig=None, tidsmal_at=None, aktor=("SYSTEM", None), instruktion=None):
     """Lägg till en uppgift i ärendet. Grind 2 (R4 i plan: docs/plan/2026-10-21_elevarende.md): en uppgift utan den som
     ska göra den eller utan dag den ska vara klar är bara en notering, därför vägrar vi.
+
+    Stöder även personal utan diarieinloggning ('person:<id>' eller 'epost:<adress>', PU3, beslut 2026-12-07).
 
     Ett elevärende som ingen har tagit och som saknar uppgifter får inga uppgifter för hand (användaren 2026-10-24):
     "det är lätt hänt att någon fyller i olika uppgifter för att förbereda, sedan tar någon annan ärendet och då läggs
     föreslagna uppgifter till och det blir dubletter". Uppgiftslistan kommer när någon tar ärendet eller sätts som
     ansvarig; sedan går det att lägga till fler."""
+    if isinstance(ansvarig, str) and ansvarig.strip().startswith(("person:", "epost:")):
+        from . import personal_uppgift
+        ep, pid, pnamn = personal_uppgift.tolka_personal_ansvarig(conn, ansvarig)
+        return personal_uppgift.uppgift_lagg_till_personal(
+            conn, arende_id, text, ep, tidsmal_at,
+            person_id=pid, namn=pnamn, instruktion=instruktion, aktor=aktor,
+        )
     typ = _oppet_arende(conn, arende_id)
     if typ in ELEVARENDE_TYPER and not conn.execute(
             "SELECT tilldelad_id FROM arende WHERE id = ?", (arende_id,)).fetchone()[0] and not conn.execute(
@@ -5581,11 +5592,12 @@ def uppgift_lagg_till(conn, arende_id, text, ansvarig=None, tidsmal_at=None, akt
         datetime.strptime(tidsmal_at, "%Y-%m-%d")
     except ValueError:
         raise ValueError("Ange dagen som ÅÅÅÅ-MM-DD.")
+    instr = " ".join(str(instruktion or "").split())[:500] or None
     with conn:
         cur = conn.execute(
-            "INSERT INTO arende_uppgift (arende_id, text, ansvarig, tidsmal_at, skapad_av, skapad_at) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            (arende_id, text, int(ansvarig), tidsmal_at, aktor[1], stockholm_now().isoformat()))
+            "INSERT INTO arende_uppgift (arende_id, text, ansvarig, tidsmal_at, skapad_av, skapad_at, instruktion) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (arende_id, text, int(ansvarig), tidsmal_at, aktor[1], stockholm_now().isoformat(), instr))
         # I ett elevärende kan uppgiften säga något om eleven. Loggen, som revisorn och systemadminen läser, får bara
         # veta att den finns (som avslutsanteckningen, docs/plan/2026-10-21_eht.md E4).
         logg(conn, aktor[0], "CREATE", "arende_uppgift", cur.lastrowid,
@@ -5620,7 +5632,10 @@ def uppgift_text(text):
 def uppgift_lista(conn, arende_id):
     """Uppgifterna i ärendet: de öppna först, i den ordningen de ska göras, sedan de klarade."""
     return [{**dict(r), "text": uppgift_text(r["text"])} for r in conn.execute(
-        "SELECT id, text, ansvarig, tidsmal_at, klar_at, skapad_at, mall, data FROM arende_uppgift WHERE arende_id = ? "
+        "SELECT id, text, ansvarig, tidsmal_at, klar_at, skapad_at, mall, data, "
+        "ansvarig_epost, ansvarig_person_id, ansvarig_namn, instruktion, klar_av_epost, "
+        "svar_text, svar_handling_id, paminnelse_at, eskalerad_at "
+        "FROM arende_uppgift WHERE arende_id = ? "
         "ORDER BY klar_at IS NOT NULL, tidsmal_at, id", (arende_id,))]
 
 

@@ -237,10 +237,12 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
         <td class="eht-stegcell"><span class="eht-steg" aria-label="Steg {{ u.steg }}{{ ", gjord" if u.klar_at }}">{% if u.klar_at %}✓{% else %}{{ u.steg }}{% endif %}</span></td>
         <td class="beskrcell">{% if u.mall and u.mall != "ANMAL_HUVUDMAN" %}<a href="/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}">{{ u.text }}</a>{% else %}{{ u.text }}{% endif %}{% if u.nasta and oppet %} <span class="bricka eht-nasta-bricka">Nästa</span>{% endif %}
         {% if u.resultat %}<br><small class="eht-meta">{{ u.resultat }}</small>{% elif u.ai_utkast and not u.klar_at %}<br><small class="eht-meta">AI-stödet har fyllt i ett förslag. Granska det.</small>{% endif %}
+        {% if u.instruktion %}<br><small class="eht-meta">Instruktion: {{ u.instruktion }}</small>{% endif %}
+        {% if u.svar_text %}<br><small class="eht-meta">Återkoppling från personal: {{ u.svar_text }}</small>{% endif %}
         {% if u.nytt_underlag %}<p class="notis varning eht-nytt-underlag" id="nytt-underlag-{{ u.id }}"><strong>Nytt underlag efter att steget gjordes.</strong> Anmälaren svarade {{ (u.nytt_underlag | datum).split(" ")[0] }} (<a href="#handlingar">Komplettering av anmälan</a>). Se över om steget behöver göras om, eller lägg till en uppgift.{% if oppet %}
             <form hx-post="/api/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}/underlag-sett" hx-disabled-elt="find button" class="inline">
             <button type="submit" class="sekundar">Jag har sett över det</button></form>{% endif %}</p>{% endif %}</td>
-        <td class="partcell nowrap" data-etikett="Ansvarig">{{ namn.get(u.ansvarig, "–") }}</td>
+        <td class="partcell nowrap" data-etikett="Ansvarig">{% if u.ansvarig_epost %}{{ u.ansvarig_namn or u.ansvarig_epost }} <span class="badge">Personal</span>{% else %}{{ namn.get(u.ansvarig, "–") }}{% endif %}</td>
         <td class="datumcell nowrap">{{ (u.tidsmal_at | datum).split(" ")[0] }}{% if u.kvar %}<br><span class="bricka {{ u.kvar.niva }}">{{ u.kvar.text }}</span>{% endif %}</td>
         <td class="statuscell">{% if u.klar_at %}<span class="badge badge-ok">Gjord {{ (u.klar_at | datum).split(" ")[0] }}</span>{% elif oppet %}
             {% if u.vantar %}<span class="badge badge-vantar" title="Ett steg blir klart först när stegen före är klara">Efter steg {{ u.vantar | map(attribute="steg") | join(", ") }}</span>{% if u.mall %} <a class="lankknapp" href="/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}">Förbered</a>{% endif %}
@@ -263,11 +265,20 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
         <div class="form-row"><label for="upp-ansvarig">Vem gör den?</label>
             <select id="upp-ansvarig" name="ansvarig" required>
                 <option value="" disabled selected>Klicka för att välja</option>
+                <optgroup label="Elevhälsan och rektor">
                 {% for a in ansvariga %}<option value="{{ a.id }}">{{ a.namn }} ({{ a.roll | roll_text }})</option>{% endfor %}
+                </optgroup>
+                {% if personal_kandidater %}
+                <optgroup label="Personal (via Personalingång)">
+                {% for p in personal_kandidater %}<option value="person:{{ p.id }}">{{ p.namn }}{% if p.titel %} – {{ p.titel }}{% endif %} ({{ p.epost }})</option>{% endfor %}
+                </optgroup>
+                {% endif %}
             </select></div>
         <div class="form-row"><label for="upp-tidsmal">Klar senast</label>
             <input type="date" id="upp-tidsmal" name="tidsmal_at" min="{{ idag }}" required></div>
     </div>
+    <div class="form-row"><label for="upp-instruktion">Instruktion till mottagaren (frivilligt — visas bara inloggad, aldrig i mejl)</label>
+        <input type="text" id="upp-instruktion" name="instruktion" maxlength="500" autocomplete="off"></div>
     <button type="submit">Lägg till uppgiften</button>
 </form>
 </details>

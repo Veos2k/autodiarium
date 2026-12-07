@@ -17,9 +17,9 @@ _INLAMNING_STATUS = {
 
 
 def mina_data(conn, epost):
-    """Samlat underlag för /lamna-in/mina (P1-EXT-02): öppna frågor, inlämnade filer och tjänstebegäranden.
-    Aldrig några elevnamn och aldrig ordet 'AI' i statustexter."""
-    from . import eht_komplettera, samtal, tjanst as tj
+    """Samlat underlag för /lamna-in/mina (P1-EXT-02 + PU5): öppna uppgifter, öppna frågor, inlämnade filer,
+    tjänstebegäranden och historik. Aldrig några elevnamn och aldrig ordet 'AI' i statustexter."""
+    from . import eht_komplettera, personal_uppgift, samtal, tjanst as tj
     ep = (epost or "").strip().lower()
     inlamningar = []
     for r in conn.execute(
@@ -34,18 +34,25 @@ def mina_data(conn, epost):
         elif r["status"] == "FANNS" and r["lopnr"]:
             etikett = f"Fanns redan i diariet ({r['lopnr']})"
         inlamningar.append(dict(r) | {"status_text": etikett, "status_klass": klass})
+    pu = personal_uppgift.mina_uppgifter(conn, ep)
     return {
         "mina": tj.mina(conn, epost),
         "inlamningar": inlamningar,
         "fil_samtal": samtal.oppna_fil_for_epost(conn, ep),
         "eht_fragor": eht_komplettera.oppna_for_epost(conn, ep),
+        "uppgifter_oppna": pu["oppna"],
+        "uppgifter_klara": pu["klara"],
+        "egna_arenden": pu["egna_arenden"],
     }
 
 
 def mina_sammanfattning(conn, epost):
-    """Kort statusrad för kortet #li-val-mina på /lamna-in (P1-SLIM-06). Utan ordet 'AI'."""
+    """Kort statusrad för kortet #li-val-mina på /lamna-in (P1-SLIM-06 + PU5). Utan ordet 'AI'."""
     d = mina_data(conn, epost)
     delar = []
+    n_upp = len(d["uppgifter_oppna"])
+    if n_upp:
+        delar.append(f"{n_upp} {'uppgift' if n_upp == 1 else 'uppgifter'} att göra")
     n_fragor = len(d["fil_samtal"]) + len(d["eht_fragor"])
     if n_fragor:
         delar.append(f"{n_fragor} {'fråga' if n_fragor == 1 else 'frågor'} väntar")
@@ -101,15 +108,48 @@ def registrera_rutter(app):
 
     @app.get("/lamna-in/mina")
     async def tjanst_mina(request: Request):
-        """Dina begäranden och inlämningar (TJ7 + P1-EXT-02): öppna frågor, inlämnade filer och tjänstebegäranden."""
+        """Min sida bakom Porten (TJ7 + P1-EXT-02 + PU5): uppgifter att göra, öppna frågor, inlämnade filer,
+        tjänstebegäranden och historik."""
         conn = get_db()
         try:
             s = pt.hitta(conn, request)
             if not s:
                 return pt.sida(conn, val="mina")
-            return _personens(conn, s, "mina", **mina_data(conn, s["epost"]))
+            return _personens(
+                conn, s, "mina",
+                just_klar=(request.query_params.get("klar") == "1"),
+                **mina_data(conn, s["epost"]),
+            )
         finally:
             conn.close()
+
+    @app.post("/lamna-in/mina/uppgift/{uid}/klar")
+    async def mina_uppgift_klar(request: Request, uid: int):
+        """Personal klarmarkerar sin egen uppgift (t.ex. återlämnat föremål eller ärendeuppgift) bakom Porten (PU2, PU5, PU6)."""
+        from . import personal_uppgift
+        from .store import get_store
+        conn = get_db()
+        try:
+            s = pt.hitta(conn, request)
+            if not s:
+                raise HTTPException(403, "Öppna Personalingång med din e-postadress först.")
+            form = await request.form()
+            try:
+                personal_uppgift.klarmarkera(
+                    conn, get_store(), uid, s["epost"],
+                    svar_text=str(form.get("svar_text") or ""),
+                    vh_informerad=bool(form.get("vh_informerad")),
+                )
+            except LookupError as e:
+                raise HTTPException(404, str(e))
+            except ValueError as e:
+                raise HTTPException(409, str(e))
+        finally:
+            conn.close()
+        return Response(
+            status_code=303,
+            headers={"Location": "/lamna-in/mina?klar=1", **_UTAN_SPAR, **kvitto("Klart. Uppgiften är markerad som gjord.")},
+        )
 
     @app.get("/lamna-in/mina/visa/{tid}/{handling_id}")
     async def tjanst_visa(request: Request, tid: int, handling_id: int):

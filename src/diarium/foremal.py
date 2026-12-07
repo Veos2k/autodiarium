@@ -78,7 +78,7 @@ def foremal_sida(conn, s, v=None, fel=None, falt=None, status=200, klar=False, v
         "klasser": klasser, "personval_url": "/lamna-in/anmal/personer", "valda": valda_rader,
         "idag": idag, "max_filer": _MAX_FILER, "max_mb": api_mod.MAX_FIL // 1_000_000,
         "v": {"foremal": "", "elev_namn": "", "beskrivning": "", "grund": "STORANDE",
-              "aterlamnande": "VARDNADSHAVARE", "vh_informerad": "", "datum": idag,
+              "aterlamnande": "VARDNADSHAVARE", "vh_informerad": "", "lamna_till_rektor": "", "datum": idag,
               "ai_rubrik": "", "ai_text": "", **(v or {})},
         "fel": fel, "fel_falt": falt, "klar": klar, **extra,
     })
@@ -160,6 +160,7 @@ def registrera_rutter(app):
                 "grund": str(form.get("grund") or "").strip(),
                 "aterlamnande": str(form.get("aterlamnande") or "").strip(),
                 "vh_informerad": "1" if form.get("vh_informerad") else "",
+                "lamna_till_rektor": "1" if form.get("lamna_till_rektor") else "",
                 "datum": str(form.get("datum") or idag.isoformat()).strip(),
                 "ai_rubrik": " ".join(str(form.get("ai_rubrik") or "").split())[:80],
                 "ai_text": str(form.get("ai_text") or "").strip()[:3000],
@@ -277,14 +278,29 @@ def registrera_rutter(app):
 
         conn = get_db()
         try:
+            from . import personal_uppgift
             aktor = ("SYSTEM", None)
             aid = arende_skapa(conn, rubrik, typ="OMHANDERTAGANDE", aktor=aktor)
             rektor = rektor_id(conn)
             nu_iso = nu.isoformat(timespec="seconds")
+            # PU2 (beslut av användaren 2026-12-07): POLIS och valfri överlämning vid VARDNADSHAVARE går till rektor.
+            # SKOLDAGENS_SLUT (och VARDNADSHAVARE som standard) ligger kvar hos rapporterande lärare på /lamna-in/mina.
+            till_rektor = (v["aterlamnande"] == "POLIS") or (
+                v["aterlamnande"] == "VARDNADSHAVARE" and bool(v["lamna_till_rektor"])
+            )
+            anm_meta = json.dumps({
+                "epost": epost.lower(),
+                "namn": namn,
+                "aterlamnande": v["aterlamnande"],
+                "lamna_till_rektor": bool(v["lamna_till_rektor"]),
+                "spar": "REKTOR" if till_rektor else "PERSONAL",
+                "at": nu_iso,
+            }, ensure_ascii=False)
             with conn:
                 conn.execute(
-                    "UPDATE arende SET tidsmal_at = ?, tilldelad_id = COALESCE(tilldelad_id, ?) WHERE id = ?",
-                    (frist_dag, rektor, aid),
+                    "UPDATE arende SET tidsmal_at = ?, tilldelad_id = COALESCE(tilldelad_id, ?), "
+                    "anmalan_data = ? WHERE id = ?",
+                    (frist_dag, rektor if till_rektor else None, anm_meta, aid),
                 )
                 for p in valda:
                     cur_d = conn.execute(
@@ -295,6 +311,9 @@ def registrera_rutter(app):
                     logg(conn, "SYSTEM", "CREATE", "arende_deltagare", cur_d.lastrowid,
                          efter=json.dumps({"roll": "ELEV", "enhet": p.get("klass"), "person_id": p["id"]}, ensure_ascii=False),
                          kanal="PERSONALPORTAL")
+                personal_uppgift.lagg_till_personal_deltagare(
+                    conn, aid, epost, namn=namn, aktor=aktor, kanal="PERSONALPORTAL",
+                )
             store = get_store()
             hid = ingest(
                 conn, store, pdf_fran_markdown("\n".join(md_rader)),
@@ -329,7 +348,7 @@ def registrera_rutter(app):
                     fts_uppdatera(conn, bhid, besk)
                 handling_koppla(conn, bhid, aid, aktor=aktor)
 
-            # Lagstadgade uppgifter till rektorn i arende_uppgift (5 kap. 23–24 §§ skollagen).
+            # Lagstadgade uppgifter i arende_uppgift (5 kap. 23–24 §§ skollagen): till rektor eller rapporterande lärare.
             uppgifter = []
             if v["aterlamnande"] == "POLIS":
                 uppgifter.append((
@@ -352,25 +371,37 @@ def registrera_rutter(app):
                     frist_dag, "FOREMAL_ATERLAMNA",
                 ))
 
+            if till_rektor:
+                with conn:
+                    if rektor:
+                        for utext, udag, umall in uppgifter:
+                            cur = conn.execute(
+                                "INSERT INTO arende_uppgift (arende_id, text, ansvarig, tidsmal_at, skapad_av, skapad_at, mall) "
+                                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                                (aid, utext, rektor, udag, rektor, nu_iso, umall),
+                            )
+                            logg(conn, "SYSTEM", "CREATE", "arende_uppgift", cur.lastrowid,
+                                 efter=json.dumps({"mall": umall, "tidsmal_at": udag}, ensure_ascii=False),
+                                 kanal="PERSONALPORTAL")
+                    notis_kod = "foremal_polis" if v["aterlamnande"] == "POLIS" else "foremal_nytt"
+                    for bes in conn.execute("SELECT id FROM anvandare WHERE roll = 'BESLUTSFATTARE' AND aktiv = 1").fetchall():
+                        _notis(conn, bes["id"], "BESLUTSFATTARE", notis_kod, f"/arenden/{aid}")
+            else:
+                for utext, udag, umall in uppgifter:
+                    personal_uppgift.uppgift_lagg_till_personal(
+                        conn, aid, utext, epost, udag, namn=namn, mall=umall,
+                        aktor=aktor, kanal="PERSONALPORTAL", skicka_mejl=False, kontrollera_eht_tagen=False,
+                    )
+
             with conn:
-                if rektor:
-                    for utext, udag, umall in uppgifter:
-                        cur = conn.execute(
-                            "INSERT INTO arende_uppgift (arende_id, text, ansvarig, tidsmal_at, skapad_av, skapad_at, mall) "
-                            "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                            (aid, utext, rektor, udag, rektor, nu_iso, umall),
-                        )
-                        logg(conn, "SYSTEM", "CREATE", "arende_uppgift", cur.lastrowid,
-                             efter=json.dumps({"mall": umall, "tidsmal_at": udag}, ensure_ascii=False),
-                             kanal="PERSONALPORTAL")
                 for adm in conn.execute("SELECT id FROM anvandare WHERE roll = 'ADMIN' AND aktiv = 1").fetchall():
                     _notis(conn, adm["id"], "ADMIN", "foremal_nytt", f"/handlingar/{hid}")
-                notis_kod = "foremal_polis" if v["aterlamnande"] == "POLIS" else "foremal_nytt"
-                for bes in conn.execute("SELECT id FROM anvandare WHERE roll = 'BESLUTSFATTARE' AND aktiv = 1").fetchall():
-                    _notis(conn, bes["id"], "BESLUTSFATTARE", notis_kod, f"/arenden/{aid}")
                 logg(
                     conn, "SYSTEM", "CREATE", "foremal_personal", aid,
-                    efter=json.dumps({"grund": v["grund"], "aterlamnande": v["aterlamnande"], "kanal": "PERSONALPORTAL"}),
+                    efter=json.dumps({
+                        "grund": v["grund"], "aterlamnande": v["aterlamnande"],
+                        "till_rektor": till_rektor, "kanal": "PERSONALPORTAL",
+                    }),
                     kanal="PERSONALPORTAL",
                 )
 
@@ -378,11 +409,18 @@ def registrera_rutter(app):
             mejlat = False
             if epost_mod.installd():
                 try:
+                    from .eht import _lank
+                    extra_rad = (
+                        f"\nMarkera föremålet som återlämnat på din sida i Personalingång när du lämnat tillbaka det:\n"
+                        f"{_lank('/lamna-in/mina')}\n"
+                        if not till_rektor else
+                        "\nÄrendet har lämnats över till rektorn för vidare hantering.\n"
+                    )
                     epost_mod.skicka(
                         epost,
                         f"Kvitto: omhändertaget föremål dokumenterat ({arende_nr})",
                         f"Hej {namn}!\n\nDokumentationen enligt 5 kap. 22–24 §§ skollagen är sparad i diariet "
-                        f"med ärendenummer {arende_nr}.\nFrist / hantering: {frist_text}.\n",
+                        f"med ärendenummer {arende_nr}.\nFrist / hantering: {frist_text}.{extra_rad}",
                         avsandare="Omhändertaget föremål",
                     )
                     mejlat = True
@@ -391,7 +429,7 @@ def registrera_rutter(app):
 
             return foremal_sida(
                 conn, s, klar=True, arende_nr=arende_nr, frist_text=frist_text,
-                ar_polis=(v["aterlamnande"] == "POLIS"), mejlat=mejlat,
+                ar_polis=(v["aterlamnande"] == "POLIS"), till_rektor=till_rektor, mejlat=mejlat,
             )
         finally:
             conn.close()

@@ -329,11 +329,20 @@
         <div class="form-row"><label for="upp-ansvarig">Vem gör den?</label>
             <select id="upp-ansvarig" name="ansvarig" required>
                 <option value="" disabled selected>Klicka för att välja</option>
+                <optgroup label="Handläggare i diariet">
                 {% for a in ansvariga %}<option value="{{ a.id }}">{{ a.namn }} ({{ a.roll | roll_text }})</option>{% endfor %}
+                </optgroup>
+                {% if personal_kandidater %}
+                <optgroup label="Personal (via Personalingång)">
+                {% for p in personal_kandidater %}<option value="person:{{ p.id }}">{{ p.namn }}{% if p.titel %} – {{ p.titel }}{% endif %} ({{ p.epost }})</option>{% endfor %}
+                </optgroup>
+                {% endif %}
             </select></div>
         <div class="form-row"><label for="upp-tidsmal">Klar senast</label>
             <input type="date" id="upp-tidsmal" name="tidsmal_at" required></div>
     </div>
+    <div class="form-row"><label for="upp-instruktion">Instruktion till mottagaren (frivilligt — visas bara inloggad, aldrig i mejl)</label>
+        <input type="text" id="upp-instruktion" name="instruktion" maxlength="500" autocomplete="off"></div>
     <button type="submit">Lägg till uppgiften</button>
 </form>
 {% endif %}
@@ -342,8 +351,11 @@
     <thead><tr><th scope="col">Uppgift</th><th scope="col">Ansvarig</th><th scope="col">Klar senast</th><th scope="col">Status</th></tr></thead>
     <tbody>
     {% for u in uppgifter %}
-    <tr><td>{{ u.text }}</td>
-        <td class="nowrap">{{ ansvarig_namn.get(u.ansvarig, "–") }}</td>
+    <tr><td>{{ u.text }}
+        {% if u.instruktion %}<br><small class="hjalp">Instruktion: {{ u.instruktion }}</small>{% endif %}
+        {% if u.svar_text %}<br><small class="hjalp">Återkoppling: {{ u.svar_text }}{% if u.svar_handling_id %} (<a href="/handlingar/{{ u.svar_handling_id }}">handling</a>){% endif %}</small>{% endif %}
+        {% if u.eskalerad_at and not u.klar_at %}<br><span class="badge badge-varning">Eskalerad till rektor</span>{% endif %}</td>
+        <td class="nowrap">{% if u.ansvarig_epost %}{{ u.ansvarig_namn or u.ansvarig_epost }} <span class="badge">Personal</span>{% else %}{{ ansvarig_namn.get(u.ansvarig, "–") }}{% endif %}</td>
         <td class="datumcell nowrap">{{ (u.tidsmal_at | datum).split(" ")[0] }}</td>
         <td class="statuscell">{% if u.klar_at %}<span class="badge badge-ok">Klar</span>{% else %}<span class="badge badge-varning">Öppen</span>{% if kan_lagga_till and not bara_rektorn(u.mall, user) %}
             {# Knappen gör uppgiften klar, så att den inte längre står som väntande (plan: docs/plan/2026-10-21_elevarende.md, P0.6). #}

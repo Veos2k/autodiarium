@@ -155,7 +155,8 @@ def test_porten_sparr_elever_doman_lank_utgang_byt_grans_och_namn(env, mejl):
             and lamna.select_one('a#li-val-fil[href="/lamna-in?val=fil"]'))
     assert hamta.select_one("h2").get_text(strip=True) == "Hämta uppgifter"
     assert hamta.select_one('a#li-val-tjanst[href="/lamna-in?val=tjanst"]')
-    assert hamta.select_one('a#li-val-mina[href="/lamna-in?val=mina"]').get_text(" ", strip=True).startswith("Dina begäranden")
+    # Ändrat medvetet (PU5, beslut av användaren 2026-12-07): kortet #li-val-mina är nu personalens permanenta arbetsyta "Min sida — uppgifter och ärenden".
+    assert hamta.select_one('a#li-val-mina[href="/lamna-in?val=mina"]').get_text(" ", strip=True).startswith("Min sida")
     inl = _soup(client.get("/inlogg")).select_one('a[href="/lamna-in"]')
     assert inl and inl.get_text(strip=True) == "Personalingång"
     assert client.post(lank, follow_redirects=False).status_code == 404

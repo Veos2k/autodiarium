@@ -128,10 +128,14 @@ is set.
 | `tidsmal_at` | The day the task is due (`YYYY-MM-DD`) |
 | `klar_av`, `klar_at` | Who marked the task as done and when (ISO time) |
 | `skapad_av`, `skapad_at` | Who created the task and when (ISO time) |
-| `mall` | The task's form in `eht_mallar.py` (for example `INFORMERA_REKTOR`, `UTRED`, `ATGARDER`, `FOLJ_UPP`), or empty for a task without a form |
+| `mall` | The task's form in `eht_mallar.py` (for example `INFORMERA_REKTOR`, `UTRED`, `ATGARDER`, `FOLJ_UPP`, `FOREMAL_ATERLAMNA`, `FOREMAL_VH`, `FOREMAL_POLIS`, `FOREMAL_ESKALERAD`), or empty for a task without a form |
 | `data` | JSON. `utkast` and `utkast_av` (`AI` or `ANVANDARE`): a saved draft; the AI never overwrites a person's draft. `grund`: a fingerprint of what the AI read for its draft; in the background the AI does not fill the form again while it is the same (2026-10-26). `varden`, `handling_id`, `resultat`: what was submitted, the document it was saved as, and what the button did. `underlag_sett_at`, `underlag_sett_av`: someone looked over the done step after the reporter answered late (2026-11-03) |
+| `ansvarig_epost`, `ansvarig_person_id`, `ansvarig_namn` | Staff assignee behind Porten without a diary login (PU1–PU6, user decision 2026-12-07): verified lower-case e-mail, optional `person.id` (`typ = 'PERSONAL'`), and display name (`ansvarig` is `NULL`) |
+| `instruktion` | Optional short instruction from the case handler to the assignee (max 500 chars; shown only behind Porten / in the diary, never sent in e-mail) |
+| `klar_av_epost`, `svar_text`, `svar_handling_id` | When completed behind Porten: staff e-mail, optional short written note, and the created `UPPRATTAD` document (`handling.id`) |
+| `ny_notis_at`, `paminnelse_at`, `eskalerad_at` | Timestamps for initial assignment e-mail, latest reminder e-mail, and automatic escalation to principal (`FOREMAL_ATERLAMNA` overdue/day 3–4) |
 
-All columns: `id`, `arende_id`, `text`, `ansvarig`, `tidsmal_at`, `klar_av`, `klar_at`, `skapad_av`, `skapad_at`, `mall`, `data`
+All columns: `id`, `arende_id`, `text`, `ansvarig`, `tidsmal_at`, `klar_av`, `klar_at`, `skapad_av`, `skapad_at`, `mall`, `data`, `ansvarig_epost`, `ansvarig_person_id`, `ansvarig_namn`, `instruktion`, `klar_av_epost`, `svar_text`, `svar_handling_id`, `ny_notis_at`, `paminnelse_at`, `eskalerad_at`
 
 ### `arende_inbjudan`
 
@@ -182,9 +186,9 @@ All columns: `id`, `utkast_id`, `filnamn`, `mime`, `storlek`, `data`
 
 ### `porten` and `porten_rad`
 
-The gate in front of `/lamna-in` (P1–P7, `porten.py`, docs/plan/2026-11-19_porten.md). One `porten` row per link: `lank_hash` (SHA-256 of the link code) until `lank_till` (30 minutes); when the button is used `lank_hash` is cleared and `sess_hash` (SHA-256 of the cookie `lamna_in`) is valid until `sess_till` (12 hours). `epost` is the confirmed address (lower case), `dator` the start of a hash of the client address (for the limit of 10 links an hour), `val` the path the person was going to. `porten_rad` holds the help chat: `fran` `PERSON` (names from the school register saved as [namn]) or `AI`. Rows are deleted when the person clicks *Byt e-postadress* and by `porten.rensa` when they expire. The chat window itself is the same as in the diary (G54, `porten_chatt.py`); the browser keeps the visible conversation, and the rows here are used for the question limit and retention.
+The gate in front of `/lamna-in` (P1–P7, `porten.py`, docs/plan/2026-11-19_porten.md; PU7 2026-12-07). One `porten` row per link: `lank_hash` (SHA-256 of the link code) until `lank_till` (30 minutes); when the button is used `lank_hash` is cleared and `sess_hash` (SHA-256 of the cookie `lamna_in`) is valid until `sess_till` (12 hours by default, or 7 days when `kom_ihag = 1`). `epost` is the confirmed address (lower case), `dator` the start of a hash of the client address (for the limit of 10 links an hour), `val` the path the person was going to. `porten_rad` holds the help chat: `fran` `PERSON` (names from the school register saved as [namn]) or `AI`. Rows are deleted when the person clicks *Byt e-postadress* and by `porten.rensa` when they expire. The chat window itself is the same as in the diary (G54, `porten_chatt.py`); the browser keeps the visible conversation, and the rows here are used for the question limit and retention.
 
-All columns: `porten`: `id`, `epost`, `dator`, `lank_hash`, `lank_till`, `sess_hash`, `sess_till`, `val`, `skapad_at`. `porten_rad`: `id`, `porten_id`, `fran`, `text`, `skapad_at`
+All columns: `porten`: `id`, `epost`, `dator`, `lank_hash`, `lank_till`, `sess_hash`, `sess_till`, `val`, `skapad_at`, `kom_ihag`. `porten_rad`: `id`, `porten_id`, `fran`, `text`, `skapad_at`
 
 
 ### `tjanstebegaran` and `tjanstebegaran_handling`

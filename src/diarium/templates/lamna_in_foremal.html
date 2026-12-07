@@ -24,9 +24,11 @@
     <p><strong>Dokumentationen är sparad med ärendenummer <span id="foremal-nr">{{ arende_nr }}</span>.</strong></p>
     <p>Återlämnande / frist: <strong>{{ frist_text }}</strong>.</p>
     <p>Dokumenterad av: <strong>{{ anmalare_namn }}</strong> ({{ anmalare_epost }}). {% if mejlat %}Kvitto skickat till din e-post.{% endif %}</p>
-    {% if ar_polis %}<p><strong>Viktigt:</strong> Rektorn har fått en brådskande notis om skyndsam polisanmälan (5 kap. 23 § 2 st.). Förvara föremålet säkert tills polisen prövat frågan om beslag.</p>{% endif %}
+    {% if ar_polis %}<p><strong>Viktigt:</strong> Rektorn har fått en brådskande notis om skyndsam polisanmälan (5 kap. 23 § 2 st.). Förvara föremålet säkert tills polisen prövat frågan om beslag.</p>
+    {% elif till_rektor %}<p>Ärendet har lämnats över till rektorn för vidare hantering och återlämnande.</p>
+    {% else %}<p>Uppgiften ligger nu på <strong>Min sida</strong> så att du med ett klick kan markera föremålet som återlämnat. Har det inte markerats i tid får du en påminnelse med e-post.</p>{% endif %}
 </div>
-<p class="knapprad"><a class="knapp" href="/lamna-in">{{ ikon("tillbaka") }} Tillbaka till Personalingång</a></p>
+<p class="knapprad">{% if not till_rektor %}<a class="knapp" href="/lamna-in/mina">{{ ikon("lista_bock") }} Öppna Min sida</a> {% endif %}<a class="knapp{% if not till_rektor %} sekundar{% endif %}" href="/lamna-in">{{ ikon("tillbaka") }} Tillbaka till Personalingång</a></p>
 {% else %}
 <p class="ledtext foremal-led">Dokumentera bara om föremålet inte lämnades tillbaka efter lektionens slut. Dokumenteras av <strong>{{ anmalare_namn }}</strong> ({{ anmalare_epost }}).</p>
 {% if fel %}<p class="fel" id="foremal-fel" role="alert">{{ fel }}</p>{% endif %}
@@ -87,6 +89,7 @@
             {% for kod, text in aterlamnanden %}<label class="urval-chip"><input type="radio" name="aterlamnande" value="{{ kod }}" required{% if (v.aterlamnande or 'VARDNADSHAVARE') == kod %} checked{% endif %}> <span>{{ text }}</span></label>{% endfor %}
         </div>
         <label class="val foremal-vh"><input type="checkbox" name="vh_informerad" value="1"{% if v.vh_informerad %} checked{% endif %}> Vårdnadshavare har redan informerats</label>
+        <label class="val foremal-rektor" id="foremal-rektor-rad"><input type="checkbox" name="lamna_till_rektor" value="1"{% if v.lamna_till_rektor %} checked{% endif %}> Lämna över hantering och återlämnande till rektor (vid vårdnadshavarkontakt)</label>
     </fieldset>
 
     <details class="anmal-mer" id="foremal-mer"{% if fel_falt in ('datum', 'filer') %} open{% endif %}>
