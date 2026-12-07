@@ -1,6 +1,7 @@
 """Guiden och listan Att göra. Allt här är fasta texter och uppgifter ur diariet: inget kommer från AI-modellen,
 så guiden visar aldrig fel väg och ger aldrig juridiska råd. Modellen används bara när personen skriver en fråga.
 """
+import os
 import re
 from datetime import datetime
 from urllib.parse import urlsplit
@@ -1028,6 +1029,14 @@ def system_punkter(conn, now=None):
     if n:
         ut.append((f"{n} {'konto är inte aktiverat' if n == 1 else 'konton är inte aktiverade'} än. "
                    "Se efter om personen behöver hjälp att logga in.", "/installningar#anvandare-sektion", "sys-konton"))
+    hoppade = imap_hoppade(conn, now)
+    if hoppade:
+        ut.append((f"{hoppade} mejl kunde inte läsas in de senaste 7 dagarna. De ligger olästa i brevlådan. "
+                   "Registrera dem för hand.", "/installningar#epost", "sys-imap"))
+    if not os.environ.get("DIARIUM_KOD_NYCKEL"):
+        ut.append(("DIARIUM_KOD_NYCKEL saknas i serverns inställningar. Utan den sparas inloggningskoderna svagare. "
+                   "Sätt den en gång, spara en kopia utanför säkerhetskopian och starta om.",
+                   "/installningar#anvandare-sektion", "sys-nyckel"))
     puls = ai_puls_minuter(conn)
     if puls is None:
         ut.append(("AI-stödet har inte hört av sig än. Nya handlingar får inga förslag. Starta AI-stödet.",
@@ -1036,6 +1045,15 @@ def system_punkter(conn, now=None):
         ut.append((f"AI-stödet har inte hört av sig på {_sedan(puls)}. Nya handlingar får inga förslag. "
                    "Se efter att det är igång.", "/installningar#grupp-ai", "sys-ai"))
     return ut
+
+
+def imap_hoppade(conn, nu=None):
+    """Hur många mejl e-postvakten har hoppat över de senaste 7 dagarna (watch.py, efter tre försök)."""
+    import json
+    from datetime import datetime, timedelta, timezone
+    rad = conn.execute("SELECT varde FROM installning WHERE nyckel = 'imap_hoppade'").fetchone()
+    grans = ((nu or datetime.now(timezone.utc)) - timedelta(days=7)).astimezone(timezone.utc).isoformat()
+    return sum(1 for at in json.loads(rad[0] if rad and rad[0] else "[]") if at >= grans)
 
 
 def ai_puls_minuter(conn, nu=None):

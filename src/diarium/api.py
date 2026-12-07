@@ -1153,7 +1153,7 @@ async def granska_endpoint(request: Request):
             raise HTTPException(409, ("Handlingen är inte godkänd: " if len(kvar) == 1 else
                                       "Handlingarna är inte godkända: ") + oppna)
         if not klara:
-            raise HTTPException(400, "Handlingen finns inte, eller är gallrad eller makulerad.")
+            raise HTTPException(400, "Handlingen finns inte, är redan godkänd, eller är gallrad eller makulerad.")
         for hid in klara:
             _via_chatten(conn, form, user, "handling", hid)
         if kvar:

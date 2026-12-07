@@ -339,6 +339,13 @@ def _imap_hamta(conn, store, imap, senaste):
                     conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES (?, ?)", (nyckel, str(forsok)))
                     return senaste, nya
                 conn.execute("DELETE FROM installning WHERE nyckel = ?", (nyckel,))
+                # Systemadminen ser det på Idag i 7 dagar (slutgranskningen M11). Bara tiden sparas, inget ur mejlet.
+                from datetime import datetime, timezone
+                hoppade = json.loads((conn.execute("SELECT varde FROM installning WHERE nyckel = 'imap_hoppade'")
+                                      .fetchone() or ["[]"])[0] or "[]")
+                hoppade = (hoppade + [datetime.now(timezone.utc).isoformat(timespec="seconds")])[-50:]
+                conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('imap_hoppade', ?)",
+                             (json.dumps(hoppade),))
         senaste = int(uid)
         # Spara var vi är efter varje mejl. Annars läses samma mejl in igen efter en omstart.
         with conn:

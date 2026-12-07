@@ -17,6 +17,15 @@ sys.path.insert(0, os.path.dirname(__file__))
 from test_kalendarium_bevarande import _h  # noqa: E402,F401
 from test_ui_flows import env, logga_in  # noqa: E402,F401
 
+def _klocka_i_2027(monkeypatch):
+    """Testet sparar ett datum i 2027, som demodatan. Ett datum före 2027 blir FORE_2027 och ett datum efter
+    i dag nekas (M7). Klockan i service ställs därför till mitten av 2027, så att testet inte beror på dagens datum."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    from diarium import service
+    monkeypatch.setattr(service, "stockholm_now", lambda: datetime(2027, 6, 1, 12, 0, tzinfo=ZoneInfo("Europe/Stockholm")))
+
+
 
 def test_godkann_utan_process_varnar_och_kraver_ett_val(env):
     """Utan process räknas ingen bevarandetid fram. Godkännandet ska varna och kräva ett eget val (användaren 2026-11-09)."""
@@ -211,7 +220,8 @@ def _rad_pa_idag(client, hid):
     return lank.find_parent("tr")
 
 
-def test_godkann_markerade_gar_inte_forbi_larmet(env):
+def test_godkann_markerade_gar_inte_forbi_larmet(env, monkeypatch):
+    _klocka_i_2027(monkeypatch)
     client, db = env
     logga_in(client, "ADMIN")
     larm, vanlig = _ny(client, "Brev med oro för en elev"), _ny(client, "Brev om lokalerna")
@@ -241,7 +251,8 @@ def test_godkann_markerade_gar_inte_forbi_larmet(env):
     assert _granskad(db, larm)
 
 
-def test_godkann_markerade_gar_inte_forbi_att_processen_saknas(env):
+def test_godkann_markerade_gar_inte_forbi_att_processen_saknas(env, monkeypatch):
+    _klocka_i_2027(monkeypatch)
     client, db = env
     logga_in(client, "ADMIN")
     hid = _ny(client, "Brev om lokalerna")
@@ -271,7 +282,8 @@ def test_automatiskt_godkannande_gar_inte_forbi_larmet(env):
     assert _granskad(db, larm) is None, "med larm väntar handlingen på en människa"
 
 
-def test_handling_med_larm_och_utan_process_gar_att_godkanna(env):
+def test_handling_med_larm_och_utan_process_gar_att_godkanna(env, monkeypatch):
+    _klocka_i_2027(monkeypatch)
     """Förut: varje knapp skickade bara sitt eget val, och det andra stoppade. Enda vägen var att välja en process."""
     client, db = env
     logga_in(client, "ADMIN")

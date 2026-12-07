@@ -602,7 +602,7 @@ tr.avstangd td { color: var(--muted); }
 /* Idag: Att göra nu */
 .att-gora-fas { margin: 0 0 .6rem; padding: .5rem .75rem; border-radius: 8px; background: var(--surface); }
 .att-gora-fas h3 { display: flex; align-items: center; gap: .5rem; margin: 0 0 .3rem; font-size: 1rem; }
-.att-gora-fas.tom { opacity: .75; }
+.att-gora-fas.tom h3 { color: var(--muted); }  /* inte opacity: den sänker kontrasten (slutgranskningen M22) */
 .att-gora-fas .tom-text { margin: 0; color: var(--muted); font-size: .9rem; }
 .fas-nr { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%;
           background: var(--surface-2); font-weight: 700; font-size: .9rem; }
@@ -1830,7 +1830,7 @@ ul.pagaende-lista li[class*="fas-"] .fas { margin: 0; }
 ol.fasflode li > a, ol.fasflode li > span { border-bottom: 4px solid color-mix(in srgb, var(--fas-farg) 28%, var(--surface)); min-height: 3.4rem; }
 ol.fasflode li:not(.har) > span { background: var(--surface); }
 ol.fasflode li.har > a { border-bottom-color: var(--fas-farg); }
-.att-gora-fas.tom .fas-nr, ol.fasflode li:not(.har) .fas-nr { background: color-mix(in srgb, var(--fas-farg) 40%, var(--surface)); }
+.att-gora-fas.tom .fas-nr, ol.fasflode li:not(.har) .fas-nr { background: color-mix(in srgb, var(--fas-farg) 30%, var(--surface)); }
 
 /* Tillbaka: samma ruta, på samma plats, på alla sidor (2026-10-11) */
 .tillbaka-nav { margin: 0 0 .4rem; position: relative; z-index: 1; }
@@ -1952,7 +1952,7 @@ ol.fasflode-sida li.aktiv > span { color: var(--text); background: color-mix(in 
   box-shadow: 0 4px 14px color-mix(in srgb, var(--fas-farg) 18%, transparent); }
 ol.fasflode-sida li.aktiv > span::after { content: "Nu"; font-size: .75rem; font-weight: 700; letter-spacing: .05em;
   text-transform: uppercase; color: var(--fas-farg); }
-ol.fasflode-sida li.aktiv .fas-nr { background: color-mix(in srgb, var(--fas-farg) 40%, var(--surface)); color: var(--text); box-shadow: inset 0 0 0 2px var(--fas-farg); }
+ol.fasflode-sida li.aktiv .fas-nr { background: color-mix(in srgb, var(--fas-farg) 30%, var(--surface)); color: var(--text); box-shadow: inset 0 0 0 2px var(--fas-farg); }
 ol.fasflode-under { grid-template-columns: repeat(3, 1fr); margin: .4rem 0 .6rem; }
 ol.fasflode-under li > a { color: var(--text); background: var(--surface); min-height: 2.9rem;
   border-color: color-mix(in srgb, var(--fas-prova) 30%, var(--border)); border-bottom: 4px solid var(--fas-prova-1);
@@ -4311,3 +4311,17 @@ details.inline-andra > form { display: flex; flex-direction: column; gap: .4rem;
   padding: .6rem; border: 1px solid var(--border); border-radius: calc(var(--radie) * .7);
   background: var(--surface-2); min-width: 13rem; max-width: 18rem; }
 details.inline-andra > form :is(input, select) { width: 100%; box-sizing: border-box; }
+
+/* Smala telefoner (320 px): ingen sidledes rullning (slutgranskningen M23, mätt 2026-12-07). Långa ord, koder och
+   adresser bryts bara när de inte ryms, och stegen överst står i en kolumn. */
+@media (max-width: 400px) {
+  body { overflow-wrap: anywhere; }
+  ol.fasflode, ol.fasflode-sida { grid-template-columns: 1fr; }
+  ol.fasflode li::before, ol.fasflode-sida li::before { display: none; }
+  .badge, .knapp { white-space: normal; }
+  .avgift-exempel { min-width: 0; }
+  .sidor, .hjalp-kort-grid, .hjalp-kort-grid-kompakt, .hjalp-genvag-grid, .skydd-delar, .li-val, .granskning-sidor {
+    grid-template-columns: 1fr; }
+  fieldset, .hjalp-sektion, .hjalp-kort, .hjalp-genvag, .dag1-steg { min-width: 0; }
+  .din-del-klar .din-del-knappar, .renskriv-rad button.renskriv { flex: 0 1 auto; min-width: 0; }
+}

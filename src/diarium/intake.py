@@ -249,14 +249,10 @@ def _zip_safe_read(data, namn_masteha):
             if forvantad not in z.namelist():
                 z.close()
                 return None
-        # Zipbomb-skydd: summera okomprimerad storlek
-        total = 0
-        for info in z.infolist():
-            if info.filename.startswith(("word/", "xl/", "ppt/", "content.xml")):
-                total += info.file_size
-                if total > ZIP_MAX_OKOMPRIMERAT:
-                    z.close()
-                    return None
+        # Zipbomb-skydd: summera okomprimerad storlek för alla filer i paketet (slutgranskningen M17)
+        if sum(info.file_size for info in z.infolist()) > ZIP_MAX_OKOMPRIMERAT:
+            z.close()
+            return None
         return z
     except Exception as e:
         _varna("_zip_safe_read", e)

@@ -23,6 +23,15 @@ FILTYPER = {"/filer/": ("application/pdf", "image/", "message/", "text/plain", "
 _EJ_FYLDA_KLASSER = frozenset({"sekundar", "fara", "ikonknapp", "tagg", "tagg-ta-bort", "chip"})
 _FARLIGA_RE = re.compile(r"^(Ta bort|Stäng av|Stäng länk|Återställ|Rensa samtalet|Logga ut på alla)", re.I)
 
+def _klocka_i_2027(monkeypatch):
+    """Testet sparar ett datum i 2027, som demodatan. Ett datum före 2027 blir FORE_2027 och ett datum efter
+    i dag nekas (M7). Klockan i service ställs därför till mitten av 2027, så att testet inte beror på dagens datum."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    from diarium import service
+    monkeypatch.setattr(service, "stockholm_now", lambda: datetime(2027, 6, 1, 12, 0, tzinfo=ZoneInfo("Europe/Stockholm")))
+
+
 
 def kryp(client, start="/", max_sidor=200, revisor=False, skip_prefix=(), skip_filer=False, max_per_monster=None,
          return_dom=False):
@@ -246,7 +255,8 @@ def test_idag_begaran_visning_avsluta_tema_revisor_och_fel(env):
     assert "du får inte besluta än" in " ".join(BeautifulSoup(client.get("/").text, "html.parser").get_text(" ").split())
 
 
-def test_handling_granska_redigera_validering_rattelse_och_taggforslag(env):
+def test_handling_granska_redigera_validering_rattelse_och_taggforslag(env, monkeypatch):
+    _klocka_i_2027(monkeypatch)
     """Granska en handling, redigera alla fält i tabellen, ändra efter granskning, 400-validering, rättelse- och taggförslag."""
     client, db = env
     logga_in(client, "ADMIN")

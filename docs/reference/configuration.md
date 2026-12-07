@@ -24,7 +24,7 @@ The simplest is to give all programs the same file.
 
 | Variable | Default | Read by | Meaning |
 |---|---|---|---|
-| `DIARIUM_KOD_NYCKEL` | empty | web, MCP | A long random secret, for example from `openssl rand -hex 32`. Login codes are then stored as an HMAC with this key, so a leaked database or backup is not enough to guess weak codes. Keep it outside the database and the backups. Old codes are rehashed at their next login. Changing or removing the key later makes all codes invalid. Set it in production. |
+| `DIARIUM_KOD_NYCKEL` | empty | web, MCP | A long random secret, for example from `openssl rand -hex 32`. Login codes are then stored as an HMAC with this key, so a leaked database or backup is not enough to guess weak codes. Keep it outside the database and the backups. Old codes are rehashed at their next login. Changing or removing the key later makes all codes invalid. Set it in production; until it is set, the system administrator sees a reminder on Idag. |
 | `DIARIUM_HTTPS` | off | web | `1`: Autodiarium runs behind HTTPS. Cookies get the `Secure` flag, and responses get HSTS. Set it in production. |
 | `DIARIUM_PUBLIK_URL` | the request's address | web, diarium-konto | The address used in links for people outside the school, for example `https://diarium.skolan.se`. Must be https – the account links are sent by e-mail. The demo on your own machine may use `http://127.0.0.1`. |
 | `DIARIUM_MAX_FIL` | `50000000` | web, watch | The largest file in an upload, and the largest incoming mail, in bytes. |
@@ -148,7 +148,8 @@ Autodiarium manages these itself; they cannot be set through the API: `ai_puls` 
 `skolregister_senast` (the numbers and the time of the last fetch from Google),
 `infomentor_senast` (the numbers and the time of the last import of guardians from InfoMentor) and `eht_natt_senast`
 (the day the night job for the student health team last ran), `imap_senaste_uid` and `imap_lage` (the last mail read and
-the state of the mail intake), `inlamningsmappar_lage` and `inlamningsmappar_tidigare` (the state of each intake folder,
+the state of the mail intake), `imap_hoppade` (the times when a mail was skipped after three failed reads; the system
+administrator sees the count for the last 7 days on Idag), `inlamningsmappar_lage` and `inlamningsmappar_tidigare` (the state of each intake folder,
 and folders removed from the list), `antal_barn_elever`, and the one-time markers `bevaras_alltid_rattat`,
 `avgift_standard_satt`, `elevarende_sekretess_satt` and `klagomal_olycka_ut` (a migration has run once).
 

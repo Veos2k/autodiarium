@@ -2372,6 +2372,10 @@ def handling_andra(conn, handling_id, nya, aktor=("ANVANDARE", None), godkann_av
                 # Formuläret visar hela minuter. Samma minut är ingen ändring (slutgranskningen 2026-10-17).
                 efter["datum"] = fore["datum"]
             else:
+                # Som när handlingen registreras (slutgranskningen M7, uppföljningen 2026-12-07). Kontrollen gäller
+                # bara ett nytt datum, så handlingar som redan har ett datum 2027 kan fortfarande ändras.
+                if dt > stockholm_now():
+                    fel.append("Datumet kan inte vara i framtiden.")
                 efter["datum"] = dt.isoformat()
         except (TypeError, ValueError):
             fel.append("Skriv datum och tid, till exempel 2027-02-11 08:20.")
@@ -4161,7 +4165,10 @@ def granska(conn, handling_ids, granskad_av):
             if hinder:
                 kvar[hid] = hinder
                 continue
+            # En granskning som en människa redan har gjort skrivs inte över (slutgranskningen M5). AI-stödets
+            # automatiska godkännande får en människa ta över, som när handlingen öppnas.
             if conn.execute("UPDATE handling SET granskad_av = ?, granskad_at = ?, auto_godkand_at = NULL WHERE id = ? "
+                            "AND (granskad_av IS NULL OR auto_godkand_at IS NOT NULL) "
                             "AND gallrad_at IS NULL AND makulerad_at IS NULL", (granskad_av, now, hid)).rowcount:
                 klara.append(hid)
         if klara:

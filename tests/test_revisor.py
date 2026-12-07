@@ -21,6 +21,15 @@ from test_ui_flows import env, logga_in, rader  # noqa: F401
 
 REVISOR_HEADERS = {"Authorization": "Bearer testrevisor"}
 
+def _klocka_i_2027(monkeypatch):
+    """Testet sparar ett datum i 2027, som demodatan. Ett datum före 2027 blir FORE_2027 och ett datum efter
+    i dag nekas (M7). Klockan i service ställs därför till mitten av 2027, så att testet inte beror på dagens datum."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    from diarium import service
+    monkeypatch.setattr(service, "stockholm_now", lambda: datetime(2027, 6, 1, 12, 0, tzinfo=ZoneInfo("Europe/Stockholm")))
+
+
 
 def _conn(db):
     c = sqlite3.connect(db)
@@ -369,7 +378,8 @@ def test_revisor_maskerad_version_och_partsmaskning(client):
     assert not filer_del.select("a")
 
 
-def test_revisor_granskning_specifik_oppet_anledning_slumpat_seed_och_forhandsvisning(env):
+def test_revisor_granskning_specifik_oppet_anledning_slumpat_seed_och_forhandsvisning(env, monkeypatch):
+    _klocka_i_2027(monkeypatch)
     """Beslut av användaren 2026-12-07:
     1) Under 'Dra ett stickprov' heter fältet enbart 'Seed' och är alltid förifyllt med ett slumpat heltal.
     2) Under 'I Öppet diarium' visas den exakta, specifika anledningen när en handling inte visas (t.ex. avstängt
