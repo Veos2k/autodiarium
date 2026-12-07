@@ -15,6 +15,13 @@ Beslut av användaren 2026-12-02: alla meddelanden och indikationer om att AI-st
   - Beslut av användaren 2026-12-02: rollen `HUVUDMAN` får samma chattruta nere till höger i **bara-status-läge** (utan fritt frågeformulär), så AI-indikationen är enhetlig utan att ändra huvudmannens behörighet.
 - **A7 (Tillstånd stannar på sidan, aktivitet i chatten):** Fast lagrat tillstånd (t.ex. *"AI:ns förslag – ingen människa har godkänt än"*, säkerhetsfärger Grön/Gul/Röd, färdig söksammanfattning `.ai-ruta`, `.ai-invandning`, pilen `.formulera-vaxla` för att växla tillbaka text, och varningen när bakgrundstjänsten ligger nere) stannar på sidan. Icke-AI-laddare (Skolverket, provmejl, Google-hämtning, säkerhetskopieringsjobb) kopplas loss från AI-klasser och fortsätter fungera som förut.
 - **A8 (Inga dubbla kvitton):** `KLART_API` behålls för `test_guide.py` och utan JS; AI-startande POST-vägar skickar `X-Ai-Jobb` så att `app.js` visar starten i `Fråga AI` i stället för en extra grön toppnotis.
+- **A9 (Stabil öppning, nedräkning efter svar, lås och tillstånd över sidbyten — beslut av användaren 2026-12-07):**
+  - När AI arbetar (analys av dokument, formulering, bakgrundsjobb) hålls `Fråga AI` öppen **så länge arbetet pågår** — ingen automatisk stängning får ske mitt under arbetet, och klick/skrivning utanför rutan får inte slå igen den eller få den att blinka till.
+  - Automatisk stängning (`VISAS_MS`, 8 s) startar **först efter att allt pågående AI-arbete har blivit klart och svaret har kommit**. (Pausas medan muspekaren vilar över chatten.)
+  - Om AI börjar arbeta igen **innan** chatten hunnit stänga sig avbryts nedräkningen och chatten fortsätter vara öppen utan flimmer.
+  - Om chatten **redan var öppen** av användaren innan arbetet började (eller användaren interagerar med chattformuläret) förblir den öppen även efter att svaret kommit.
+  - Om användaren **låst** chatten (`#chatt-las`) förblir den alltid öppen och stängs aldrig automatiskt.
+  - Allt tillstånd (`oppen`, `las`, `auto` inkl. `lage`/`stangVid`, samt manuellt minimerade jobb `stangda`) lagras i webbläsarens `localStorage`/`sessionStorage` (rensas vid utloggning / porten-byte) och förs över sömlöst vid sidbyten, mjuk omladdning (`laddaOmUtanKlart`), bakåt/framåt (`pageshow`) och mellan flikar (`storage`).
 
 ## Status
 
@@ -25,3 +32,4 @@ Beslut av användaren 2026-12-02: alla meddelanden och indikationer om att AI-st
 | Snabba AI-flöden (`formulera`, `renskriv`, `mall`, `overvaganden`, `sekretess-kontroll`, `klagomal/analysera`) | Klart | Via `aiChatt`; berättar tydligt att textfältet låses en kort stund |
 | Långa bakgrundsflöden (`_ai_lage`, `handling`, `skapa`, `begaran`, `eht_uppgift`, `eht_arende`, `ihp`, `lagwiki`, `idag`, `_klagomal`, `huvudman_anmalan`, `_huvudman_forslag`) | Klart | `data-ai-jobb` + `data-ai-knapp` + `X-Ai-Jobb`; icke-AI-laddare frikopplade till `.laddar` |
 | Tester + dokumentation + visuell verifiering | Klart | `test_ai_narvaro.py`, uppdaterade testkontrakt (T2), full svit grön, Firefox-verifiering + live demo |
+| A9: Tillståndsmaskin för öppen/auto-stäng/lås över sidbyten (`app.js`) | Klart | Håll öppen under arbete, stäng först efter svar, avbryt vid nytt jobb, bevara användaröppet/låst och för över tillstånd vid sidbyte (`test_ai_narvaro.py`) |

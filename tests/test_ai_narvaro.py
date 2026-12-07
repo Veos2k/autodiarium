@@ -355,3 +355,476 @@ def test_prova_om_handling_ger_aldrig_omladdningsloop(env):
     assert "farLaddaOm" in js
 
 
+def test_a9_chatt_oppen_under_arbete_stang_efter_svar_las_och_sidbyten():
+    """A9 (beslut av användaren 2026-12-07): kör den riktiga #chatt-IIFE:n i Node med virtuell klocka och sidbyten.
+    Verifierar att Fråga AI hålls öppen under hela arbetet, bara stänger en viss tid efter svaret (utan blink),
+    fortsätter vara öppen om nytt jobb startar före stängning, förblir öppen om den var öppen före arbetet eller låst,
+    och för över allt tillstånd vid sidbyten och omladdningar."""
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    assert node, "node krävs för att testa app.js"
+    js = (STATIC / "app.js").read_text(encoding="utf-8")
+    start = js.index("// Hjälpchatten. Samtalet finns bara i webbläsaren")
+    iife_start = js.index("(() => {", start)
+    # Hitta matchande slutet på #chatt-IIFE:n ("window.diariumAiChatt" ligger inuti den).
+    efter_mark = js.index("document.getElementById('chatt-sidhjalp')", iife_start)
+    iife_end = js.index("\n})();", efter_mark) + len("\n})();")
+    chatt_iife = js[iife_start:iife_end]
+
+    harness = r"""
+const assert = (ok, msg) => { if (!ok) throw new Error('ASSERT FAIL: ' + msg); };
+
+// Gemensamt webbläsarminne över sidbyten
+const skapaLager = () => {
+  const m = Object.create(null);
+  return new Proxy({
+    getItem(k) { return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null; },
+    setItem(k, v) { m[k] = String(v); },
+    removeItem(k) { delete m[k]; },
+    clear() { for (const k of Object.keys(m)) delete m[k]; },
+  }, {
+    ownKeys() { return Object.keys(m); },
+    getOwnPropertyDescriptor(t, k) {
+      if (Object.prototype.hasOwnProperty.call(m, k)) return { enumerable: true, configurable: true, value: m[k] };
+      return Object.getOwnPropertyDescriptor(t, k);
+    },
+  });
+};
+
+const ls = skapaLager();
+const ss = skapaLager();
+let nu = 1000000;
+let nastaId = 1;
+const timers = new Map();
+let pollSvar = { jobb: [] };
+let laddadeOm = 0;
+
+global.localStorage = ls;
+global.sessionStorage = ss;
+Date.now = () => nu;
+global.setTimeout = (fn, ms = 0) => {
+  const id = nastaId++;
+  timers.set(id, { fn, at: nu + Math.max(0, ms), interval: 0 });
+  return id;
+};
+global.clearTimeout = id => { timers.delete(id); };
+global.setInterval = (fn, ms = 0) => {
+  const id = nastaId++;
+  const step = Math.max(1, ms);
+  timers.set(id, { fn, at: nu + step, interval: step });
+  return id;
+};
+global.clearInterval = id => { timers.delete(id); };
+global.requestAnimationFrame = fn => global.setTimeout(fn, 16);
+global.cancelAnimationFrame = id => global.clearTimeout(id);
+global.fetch = async (url) => {
+  if (String(url).startsWith('/api/ai/aktivitet')) {
+    return { ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(pollSvar)) };
+  }
+  return { ok: true, status: 204, json: async () => ({}), text: async () => '' };
+};
+global.vik = (d, oppen) => { d.open = oppen; };
+global.rulla = () => {};
+global.komponerar = () => false;
+
+const spola = async (ms) => {
+  const mal = nu + ms;
+  for (let guard = 0; guard < 2000; guard++) {
+    let tidigast = null;
+    for (const [id, t] of timers.entries()) {
+      if (t.at <= mal && (!tidigast || t.at < tidigast.t.at)) tidigast = { id, t };
+    }
+    if (!tidigast) break;
+    nu = tidigast.t.at;
+    const { id, t } = tidigast;
+    if (t.interval) t.at = nu + t.interval;
+    else timers.delete(id);
+    t.fn();
+    await Promise.resolve();
+    await Promise.resolve();
+  }
+  nu = mal;
+};
+
+const flushMicro = async () => {
+  for (let i = 0; i < 6; i++) await Promise.resolve();
+};
+
+const skapaNod = (tag = 'div', id = '') => {
+  const klass = new Set();
+  const attrs = Object.create(null);
+  const lyss = Object.create(null);
+  const el = {
+    tagName: tag.toUpperCase(),
+    id,
+    dataset: Object.create(null),
+    style: Object.create(null),
+    children: [],
+    parentNode: null,
+    hidden: false,
+    textContent: '',
+    innerHTML: '',
+    title: '',
+    value: '',
+    scrollTop: 0,
+    scrollHeight: 100,
+    clientHeight: 100,
+    get className() { return [...klass].join(' '); },
+    set className(v) { klass.clear(); String(v || '').split(/\s+/).filter(Boolean).forEach(c => klass.add(c)); },
+    classList: {
+      add: (...cs) => cs.forEach(c => klass.add(c)),
+      remove: (...cs) => cs.forEach(c => klass.delete(c)),
+      toggle: (c, f) => { if (f === undefined) { if (klass.has(c)) klass.delete(c); else klass.add(c); } else if (f) klass.add(c); else klass.delete(c); },
+      contains: c => klass.has(c),
+    },
+    setAttribute(k, v) { attrs[k] = String(v); },
+    getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
+    removeAttribute(k) { delete attrs[k]; },
+    addEventListener(ev, fn) { (lyss[ev] = lyss[ev] || []).push(fn); },
+    dispatch(ev, evt = {}) {
+      evt.target = evt.target || el;
+      evt.preventDefault = evt.preventDefault || (() => { evt.defaultPrevented = true; });
+      for (const fn of (lyss[ev] || []).slice()) fn(evt);
+    },
+    append(...xs) {
+      for (const x of xs) {
+        if (x && typeof x === 'object') { x.parentNode = el; el.children.push(x); }
+      }
+    },
+    prepend(x) { if (x && typeof x === 'object') { x.parentNode = el; el.children.unshift(x); } },
+    after(x) {
+      if (!el.parentNode || !x || typeof x !== 'object') return;
+      const i = el.parentNode.children.indexOf(el);
+      x.parentNode = el.parentNode;
+      el.parentNode.children.splice(i + 1, 0, x);
+    },
+    insertBefore(x, ref) {
+      if (!x || typeof x !== 'object') return;
+      x.parentNode = el;
+      const i = ref ? el.children.indexOf(ref) : -1;
+      if (i >= 0) el.children.splice(i, 0, x); else el.children.push(x);
+    },
+    remove() {
+      if (!el.parentNode) return;
+      const i = el.parentNode.children.indexOf(el);
+      if (i >= 0) el.parentNode.children.splice(i, 1);
+      el.parentNode = null;
+    },
+    get firstElementChild() { return el.children[0] || null; },
+    get lastElementChild() { return el.children[el.children.length - 1] || null; },
+    get nextElementSibling() {
+      if (!el.parentNode) return null;
+      const i = el.parentNode.children.indexOf(el);
+      return i >= 0 ? (el.parentNode.children[i + 1] || null) : null;
+    },
+    get previousElementSibling() {
+      if (!el.parentNode) return null;
+      const i = el.parentNode.children.indexOf(el);
+      return i > 0 ? el.parentNode.children[i - 1] : null;
+    },
+    getBoundingClientRect() { return { top: 0, height: 20 }; },
+    contains(n) {
+      let cur = n;
+      while (cur) { if (cur === el) return true; cur = cur.parentNode; }
+      return false;
+    },
+    closest(sel) {
+      let cur = el;
+      while (cur) {
+        if (sel.split(',').some(s => {
+          s = s.trim();
+          if (s.startsWith('#')) return cur.id === s.slice(1);
+          if (s.startsWith('.')) return cur.classList.contains(s.slice(1));
+          return cur.tagName === s.toUpperCase();
+        })) return cur;
+        cur = cur.parentNode;
+      }
+      return null;
+    },
+    querySelector(sel) {
+      if (sel === ':scope > summary') return el.children.find(c => c.tagName === 'SUMMARY') || null;
+      if (sel === '.chatt-aktiv-prick') return el._prick || null;
+      if (sel === ':scope > p.chatt-status-text') return el.children.find(c => c.classList.contains('chatt-status-text')) || null;
+      if (sel === ':scope > p.chatt-status-meta') return el.children.find(c => c.classList.contains('chatt-status-meta')) || null;
+      if (sel === ':scope > .chatt-status-visir') return el.children.find(c => c.classList.contains('chatt-status-visir')) || null;
+      if (sel === ':scope > p.chatt-status-atgard') return el.children.find(c => c.classList.contains('chatt-status-atgard')) || null;
+      if (sel === 'button[type=submit]') return el._submit || null;
+      return null;
+    },
+    querySelectorAll() { return []; },
+  };
+  return el;
+};
+
+let aktuellSida = null;
+const laddaSida = (pathname = '/', opts = {}) => {
+  timers.clear();
+  const docLyss = Object.create(null);
+  const winLyss = Object.create(null);
+  const chattEl = skapaNod('details', 'chatt');
+  chattEl.dataset.minns = 'chatt';
+  let _open = !!opts.serverOpen;
+  Object.defineProperty(chattEl, 'open', {
+    get() { return _open; },
+    set(v) {
+      const ny = !!v;
+      if (ny === _open) return;
+      _open = ny;
+      // Riktig HTML-<details> köar toggle-händelsen asynkront; data-minns-lyssnaren rensar tyst efter chatt-lyssnaren.
+      const seq = _open;
+      Promise.resolve().then(() => {
+        if (_open === seq) chattEl.dispatch('toggle');
+      });
+    },
+  });
+  const summary = skapaNod('summary');
+  const prick = skapaNod('i');
+  prick.className = 'chatt-aktiv-prick';
+  prick.hidden = true;
+  chattEl._prick = prick;
+  summary.append(prick);
+  const logg = skapaNod('div', 'chatt-logg');
+  const form = skapaNod('form', 'chatt-form');
+  const fraga = skapaNod('textarea', 'chatt-fraga');
+  form._submit = skapaNod('button');
+  form.fraga = fraga;
+  form.append(fraga);
+  const lasKnapp = skapaNod('button', 'chatt-las');
+  lasKnapp.setAttribute('aria-pressed', opts.serverLocked ? 'true' : 'false');
+  chattEl.append(summary, lasKnapp, logg, form);
+
+  const krokar = (opts.krokar || []).map(k => {
+    const d = skapaNod('div');
+    d.dataset.aiJobb = JSON.stringify(k);
+    return d;
+  });
+  const body = skapaNod('body');
+  body.dataset.inlogg = opts.inlogg || 'sess-1';
+  const utanfor = skapaNod('button', 'utanfor');
+  body.append(chattEl, utanfor);
+
+  global.location = {
+    pathname,
+    search: '',
+    hash: '',
+    href: 'https://test.local' + pathname,
+    reload() { laddadeOm++; },
+    replace() { laddadeOm++; },
+    assign() {},
+  };
+  global.window = {
+    addEventListener(ev, fn) { (winLyss[ev] = winLyss[ev] || []).push(fn); },
+    dispatch(ev, evt = {}) { for (const fn of (winLyss[ev] || []).slice()) fn(evt); },
+    diariumAiChatt: null,
+  };
+  global.document = {
+    body,
+    hidden: false,
+    cookie: 'csrf=tok123',
+    addEventListener(ev, fn) { (docLyss[ev] = docLyss[ev] || []).push(fn); },
+    dispatch(ev, evt = {}) { for (const fn of (docLyss[ev] || []).slice()) fn(evt); },
+    getElementById(id) {
+      return ({ chatt: chattEl, 'chatt-logg': logg, 'chatt-form': form, 'chatt-fraga': fraga, 'chatt-las': lasKnapp }[id]) || null;
+    },
+    querySelector(sel) { return null; },
+    querySelectorAll(sel) { return sel === '[data-ai-jobb]' ? krokar : []; },
+    createElement(tag) { return skapaNod(tag); },
+    createTextNode(t) { return { textContent: String(t) }; },
+    createDocumentFragment() { return skapaNod('frag'); },
+  };
+
+  // Kör den riktiga #chatt-IIFE:n
+  __CHATT_IIFE__
+
+  // Registrera data-minns-lyssnaren precis som längre ned i app.js
+  chattEl.addEventListener('toggle', () => {
+    if (chattEl.dataset.tyst) { delete chattEl.dataset.tyst; return; }
+  });
+
+  aktuellSida = {
+    chattEl, lasKnapp, form, fraga, utanfor,
+    anvandareToggle(nyOpen) {
+      delete chattEl.dataset.tyst;
+      chattEl.open = nyOpen;
+    },
+    klickaLas() { lasKnapp.dispatch('click'); },
+    klickaUtanfor() { document.dispatch('pointerdown', { target: utanfor }); },
+    skrivUtanfor() { document.dispatch('keydown', { target: utanfor }); },
+    chatt: window.diariumAiChatt,
+  };
+  return aktuellSida;
+};
+
+(async () => {
+  // 1. Öppen under hela arbetet (även 60 s och klick utanför), stänger först 8 s efter svar.
+  let s = laddaSida('/handlingar/1');
+  assert(!s.chattEl.open, '1a: stängd från start');
+  s.chatt.starta({ id: 'doc:1', text: 'Analyserar dokument…' });
+  await flushMicro();
+  assert(s.chattEl.open, '1b: öppnas när arbetet startar');
+  await spola(15000);
+  assert(s.chattEl.open, '1c: ska INTE stängas medan den tänker efter 15 s');
+  s.klickaUtanfor();
+  s.skrivUtanfor();
+  await flushMicro();
+  assert(s.chattEl.open, '1d: klick/skrivning utanför ska INTE stänga under arbete');
+  await spola(45000);
+  assert(s.chattEl.open, '1e: fortfarande öppen efter 60 s arbete');
+  s.chatt.klar('doc:1', 'Analysen är klar!');
+  await flushMicro();
+  assert(s.chattEl.open, '1f: fortfarande öppen direkt när svaret kom');
+  s.klickaUtanfor();
+  await flushMicro();
+  assert(s.chattEl.open, '1g: blinkar INTE igen direkt vid klick utanför när svaret just kom');
+  await spola(5000);
+  assert(s.chattEl.open, '1h: fortfarande öppen 5 s efter svaret');
+  await spola(4000);
+  assert(!s.chattEl.open, '1i: stänger sig automatiskt efter visningstiden');
+
+  // 2. Nytt jobb innan chatten hunnit stänga sig -> avbryter nedräkning och fortsätter vara öppen.
+  s.chatt.starta({ id: 'doc:2', text: 'Jobb 2…' });
+  await flushMicro();
+  assert(s.chattEl.open, '2a: öppen under jobb 2');
+  s.chatt.klar('doc:2', 'Jobb 2 klart');
+  await spola(5000);
+  assert(s.chattEl.open, '2b: öppen under nedräkning efter jobb 2');
+  s.chatt.starta({ id: 'doc:3', text: 'Jobb 3…' });
+  await flushMicro();
+  await spola(25000);
+  assert(s.chattEl.open, '2c: nedräkningen avbröts när jobb 3 startade — fortsatt öppen efter 25 s');
+  s.chatt.klar('doc:3', 'Jobb 3 klart');
+  await spola(5000);
+  assert(s.chattEl.open, '2d: ny nedräkning efter jobb 3 (5 s)');
+  await spola(4000);
+  assert(!s.chattEl.open, '2e: stängs efter att jobb 3 blivit klart + visningstid');
+
+  // 3. Redan öppen före arbetet -> förblir öppen även efter klart och över sidbyten.
+  s.anvandareToggle(true);
+  await flushMicro();
+  assert(s.chattEl.open, '3a: användaren öppnade chatten');
+  s.chatt.starta({ id: 'doc:4', text: 'Jobb 4…' });
+  await spola(10000);
+  s.chatt.klar('doc:4', 'Jobb 4 klart');
+  await spola(20000);
+  assert(s.chattEl.open, '3b: var öppen före arbetet -> förblir öppen efter 20 s');
+  s = laddaSida('/sok');
+  await flushMicro();
+  await spola(20000);
+  assert(s.chattEl.open, '3c: användaröppet tillstånd följer med till nästa sida');
+  s.anvandareToggle(false);
+  await flushMicro();
+  assert(!s.chattEl.open, '3d: användaren stänger själv');
+
+  // 4. Låst i öppet läge -> förblir alltid öppen och följer med över snabba sidbyten.
+  s.klickaLas();
+  await flushMicro();
+  assert(s.chattEl.open && s.lasKnapp.getAttribute('aria-pressed') === 'true', '4a: låst öppnar chatten');
+  s.chatt.starta({ id: 'doc:5', text: 'Jobb 5…' });
+  s.chatt.klar('doc:5', 'Jobb 5 klart');
+  await spola(20000);
+  assert(s.chattEl.open, '4b: låst chatt stängs aldrig efter klart');
+  s = laddaSida('/arenden/1', { serverLocked: false, serverOpen: false });
+  await flushMicro();
+  assert(s.chattEl.open && s.lasKnapp.getAttribute('aria-pressed') === 'true', '4c: låst läge förs över även vid snabbt sidbyte');
+  await spola(20000);
+  assert(s.chattEl.open, '4d: fortfarande låst öppen');
+  s.klickaLas();
+  await flushMicro();
+  s.anvandareToggle(false);
+  await flushMicro();
+  assert(!s.chattEl.open, '4e: upplåst kan stängas');
+
+  // 5. Sidbyte medan bakgrundsjobb analyserar dokument + klart på annan sida + återstående tid vid nytt sidbyte.
+  s = laddaSida('/skapa');
+  pollSvar = { jobb: [{ id: 'handling:42', status: 'pagar', text: 'Analyserar handling 42…', url: '/handlingar/42', lank_text: 'Handling 42' }] };
+  s.chatt.bevaka(pollSvar.jobb, true);
+  await flushMicro();
+  assert(s.chattEl.open, '5a: öppnas vid bakgrundsanalys');
+  s = laddaSida('/sok');
+  await flushMicro();
+  assert(s.chattEl.open, '5b: fortsatt öppen efter sidbyte under pågående analys');
+  await spola(21000);  // jämn multipel av 3000 ms pollintervall så nästa poll faller exakt efter +3000 ms
+  assert(s.chattEl.open, '5c: fortsatt öppen efter 21 s poll på ny sida');
+  pollSvar = { jobb: [{ id: 'handling:42', status: 'klar', text: 'Handling 42 klar!', url: '/handlingar/42', lank_text: 'Handling 42' }] };
+  await spola(3000);
+  assert(s.chattEl.open, '5d: öppen direkt när handling 42 blev klar');
+  await spola(3000);
+  s = laddaSida('/arenden/2');
+  await flushMicro();
+  assert(s.chattEl.open, '5e: återstående visningstid (~5 s) följer med vid sidbyte');
+  await spola(3000);
+  assert(s.chattEl.open, '5f: fortfarande öppen efter 6 s totalt');
+  await spola(3000);
+  assert(!s.chattEl.open, '5g: stängs efter 9 s totalt på nya sidan');
+
+  // 6. Mjuk omladdning på samma sida när dokumentet blir klart -> blinkar inte bort, stannar kvar i ~8 s.
+  laddadeOm = 0;
+  s = laddaSida('/handlingar/55');
+  pollSvar = { jobb: [{ id: 'handling:55', status: 'pagar', text: 'Läser handling 55…', url: '/handlingar/55', lank_text: 'Handling 55' }] };
+  s.chatt.bevaka(pollSvar.jobb, true);
+  await flushMicro();
+  assert(s.chattEl.open, '6a: öppen under analys på handlingssidan');
+  pollSvar = { jobb: [{ id: 'handling:55', status: 'klar', text: 'Handling 55 klar!', url: '/handlingar/55', lank_text: 'Handling 55' }] };
+  await spola(3000);
+  assert(laddadeOm >= 1, '6b: triggade mjuk omladdning');
+  await spola(100);
+  s = laddaSida('/handlingar/55');
+  await flushMicro();
+  assert(s.chattEl.open, '6c: fortsatt öppen direkt efter omladdningen (inget blink!)');
+  await spola(5000);
+  assert(s.chattEl.open, '6d: öppen 5 s efter omladdning');
+  await spola(4000);
+  assert(!s.chattEl.open, '6e: stänger sig efter visningstiden');
+
+  // 7. Användaren minimerar manuellt under pågående jobb -> stannar minimerad vid sidbyte, öppnas igen när svaret kommer.
+  s = laddaSida('/skapa');
+  pollSvar = { jobb: [{ id: 'handling:99', status: 'pagar', text: 'Läser 99…', url: '/handlingar/99', lank_text: 'Handling 99' }] };
+  s.chatt.bevaka(pollSvar.jobb, true);
+  await flushMicro();
+  assert(s.chattEl.open, '7a: öppen vid start');
+  s.anvandareToggle(false);
+  await flushMicro();
+  assert(!s.chattEl.open, '7b: användaren minimerade');
+  s = laddaSida('/sok');
+  await flushMicro();
+  await spola(6000);
+  assert(!s.chattEl.open, '7c: stannar minimerad efter sidbyte medan samma jobb pågår');
+  pollSvar = { jobb: [{ id: 'handling:99', status: 'klar', text: 'Handling 99 klar!', url: '/handlingar/99', lank_text: 'Handling 99' }] };
+  await spola(3000);
+  assert(s.chattEl.open, '7d: öppnas när svaret kommer');
+  await spola(5000);
+  assert(s.chattEl.open, '7e: öppen 5 s efter svaret');
+  await spola(4000);
+  assert(!s.chattEl.open, '7f: stängs efter visningstiden');
+
+  // 8. Hovring pausar nedräkningen och interaktion i chattformuläret gör den användaröppnad även över sidbyte.
+  s = laddaSida('/skapa');
+  s.chatt.starta({ id: 'doc:8', text: 'Jobb 8…' });
+  await flushMicro();
+  s.chatt.klar('doc:8', 'Jobb 8 klart');
+  await spola(4000);
+  s.chattEl.dispatch('pointerenter');
+  await spola(20000);
+  assert(s.chattEl.open, '8a: hovring pausar auto-stängning');
+  s.chattEl.dispatch('pointerleave');
+  await spola(5000);
+  assert(s.chattEl.open, '8b: ny nedräkning efter pointerleave');
+  s.chattEl.dispatch('focusin', { target: s.fraga });
+  await spola(20000);
+  assert(s.chattEl.open, '8c: fokus i chattfältet gör den användaröppnad (stängs inte automatiskt)');
+  s = laddaSida('/sok');
+  await flushMicro();
+  await spola(20000);
+  assert(s.chattEl.open, '8d: förblir användaröppnad över sidbyte');
+
+  console.log('OK');
+})().catch(e => { console.error(e && e.stack || e); process.exit(1); });
+""".replace("__CHATT_IIFE__", chatt_iife)
+
+    r = subprocess.run([node, "-e", harness], capture_output=True, text=True, timeout=15)
+    assert r.returncode == 0 and "OK" in r.stdout, f"STDOUT:\n{r.stdout}\nSTDERR:\n{r.stderr}"
+
+
+

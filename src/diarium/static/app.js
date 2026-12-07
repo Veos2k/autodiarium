@@ -1607,13 +1607,17 @@ document.body.addEventListener('htmx:afterRequest', e => {
     const portenId = document.getElementById('chatt')?.dataset.porten || '';
     const FORE = 'diarium-chatt-logg-', FRAGA_FORE = 'diarium-chatt-fraga-',
         PAGAR_FORE = 'diarium-chatt-pagar-', OPPEN_FORE = 'diarium-chatt-oppen-',
-        JOBB_FORE = 'diarium-chatt-jobb-', NYTT_FORE = 'diarium-chatt-nytt-';
-    const ALLA_FORE = [FORE, FRAGA_FORE, PAGAR_FORE, OPPEN_FORE, JOBB_FORE, NYTT_FORE];
+        JOBB_FORE = 'diarium-chatt-jobb-', NYTT_FORE = 'diarium-chatt-nytt-',
+        AUTO_FORE = 'diarium-chatt-auto-', STANGDA_FORE = 'diarium-chatt-stangda-',
+        LAS_FORE = 'diarium-chatt-las-';
+    const ALLA_FORE = [FORE, FRAGA_FORE, PAGAR_FORE, OPPEN_FORE, JOBB_FORE, NYTT_FORE, AUTO_FORE, STANGDA_FORE, LAS_FORE];
     const lager = inlogg ? localStorage : sessionStorage;
     const nyckelSuffix = inlogg || (portenId ? 'porten-' + portenId : 'flik');
     const LOGG = FORE + nyckelSuffix, FRAGA_KEY = FRAGA_FORE + nyckelSuffix,
         PAGAR_KEY = PAGAR_FORE + nyckelSuffix, OPPEN_KEY = OPPEN_FORE + nyckelSuffix,
-        JOBB_KEY = JOBB_FORE + nyckelSuffix, NYTT_KEY = NYTT_FORE + nyckelSuffix;
+        JOBB_KEY = JOBB_FORE + nyckelSuffix, NYTT_KEY = NYTT_FORE + nyckelSuffix,
+        AUTO_KEY = AUTO_FORE + nyckelSuffix, STANGDA_KEY = STANGDA_FORE + nyckelSuffix,
+        LAS_KEY = LAS_FORE + nyckelSuffix;
     const rensaAllt = () => {
         for (const st of [localStorage, sessionStorage]) {
             try {
@@ -1640,6 +1644,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
                     const p = ALLA_FORE.find(x => k.startsWith(x));
                     if (p && (alla || k !== p + nyckelSuffix)) sessionStorage.removeItem(k);
                 }
+                if (alla) sessionStorage.removeItem('diarium-chatt-las-porten');
             } catch (_) {}
         };
         rensaPorten(false);
@@ -1681,9 +1686,24 @@ document.body.addEventListener('htmx:afterRequest', e => {
     const skrivPagar = p => { try { if (p) lager.setItem(PAGAR_KEY, JSON.stringify(p)); else lager.removeItem(PAGAR_KEY); } catch (_) {} };
     const lasJobb = () => { try { return JSON.parse(lager.getItem(JOBB_KEY) || '{}') || {}; } catch (_) { return {}; } };
     const skrivJobb = j => { try { if (j && Object.keys(j).length) lager.setItem(JOBB_KEY, JSON.stringify(j)); else lager.removeItem(JOBB_KEY); } catch (_) {} };
+    const lasAuto = () => { try { return JSON.parse(lager.getItem(AUTO_KEY) || 'null'); } catch (_) { return null; } };
+    const skrivAuto = a => { try { if (a) lager.setItem(AUTO_KEY, JSON.stringify(a)); else lager.removeItem(AUTO_KEY); } catch (_) {} };
+    const lasStangda = () => { try { const a = JSON.parse(lager.getItem(STANGDA_KEY) || '[]'); return new Set(Array.isArray(a) ? a : []); } catch (_) { return new Set(); } };
+    const skrivStangda = s => { try { const a = [...s].slice(-40); if (a.length) lager.setItem(STANGDA_KEY, JSON.stringify(a)); else lager.removeItem(STANGDA_KEY); } catch (_) {} };
+    const rensaStangtJobb = id => { if (!id) return; const s = lasStangda(); if (s.delete(id)) skrivStangda(s); };
     const harNytt = () => { try { return lager.getItem(NYTT_KEY) === '1'; } catch (_) { return false; } };
     const lokalaAktiva = new Set();  // snabba klientjobb på aktuell sida (t.ex. formulera, sekretess-kontroll)
     const harAktivtArbete = () => lokalaAktiva.size > 0 || !!lasPagar() || Object.values(lasJobb()).some(j => j && j.status === 'pagar');
+    const harOppnandeArbete = () => {
+        const st = lasStangda();
+        for (const id of lokalaAktiva) if (!st.has(id)) return true;
+        const p = lasPagar();
+        if (p && p.id && !st.has('chat:' + p.id)) return true;
+        for (const [id, j] of Object.entries(lasJobb())) {
+            if (j && j.status === 'pagar' && !j.passiv && !st.has(id)) return true;
+        }
+        return false;
+    };
     // Pricken på den stängda chattknappen: grön och lugnt pulserande medan AI-stödet arbetar, fast när ett nytt
     // meddelande väntar.
     const summaryTitel = chattEl.querySelector(':scope > summary')?.title || '';
@@ -1701,94 +1721,209 @@ document.body.addEventListener('htmx:afterRequest', e => {
         try { lager.setItem(NYTT_KEY, '1'); } catch (_) {}
         synkPrick();
     };
-    // Fråga AI säger till när den gör något som rör personen: den öppnas av sig själv när ett jobb startar, byter steg,
-    // blir klart eller misslyckas (G51, beslut av användaren 2026-12-06; panelen ersätter informationsrutorna).
-    // Den får inte stå i vägen (G27): den öppnas först när personen inte har skrivit eller klickat på 2 sekunder,
-    // fälls ihop efter 8 sekunder om ingen rör den, och direkt när personen skriver eller klickar utanför den. Då
-    // visar pricken att något nytt finns. Att den öppnades av sig själv sparas inte: bara personens egna val följer
-    // med till nästa sida (M2). Stänger personen panelen medan ett jobb pågår, öppnar det jobbet den inte igen.
-    const LUGN_MS = 2000, VISAS_MS = 8000;
-    let sjalvOppnad = false, vantar = false, lugnTid = null, vikTid = null, senastAktiv = 0;
-    const stangdaJobb = new Set();
-    const sjalvVik = oppen => {
-        if (chattEl.open === oppen || (!oppen && arLast())) return;
-        chattEl.dataset.tyst = '1';
-        vik(chattEl, oppen);
-    };
-    const fallIhop = () => {
-        clearTimeout(vikTid);
-        if (!sjalvOppnad) return;
-        sjalvOppnad = false;
-        sjalvVik(false);
-        try { lager.setItem(NYTT_KEY, '1'); } catch (_) {}
-    };
-    const oppnaNarLugnt = () => {
-        clearTimeout(lugnTid);
-        lugnTid = setTimeout(() => {
-            if (Date.now() - senastAktiv < LUGN_MS) { oppnaNarLugnt(); return; }
-            vantar = false;
-            if (chattEl.open || document.hidden) return;
-            sjalvOppnad = true;
-            sjalvVik(true);
-            vikTid = setTimeout(fallIhop, VISAS_MS);
-        }, Math.max(50, LUGN_MS - (Date.now() - senastAktiv)));
-    };
-    const sagTill = jobbId => {
-        if (chattEl.open) {
-            if (sjalvOppnad) { clearTimeout(vikTid); vikTid = setTimeout(fallIhop, VISAS_MS); }
-            return;
-        }
-        if (stangdaJobb.has(jobbId) || vantar) return;
-        vantar = true;
-        oppnaNarLugnt();
-    };
-    for (const typ of ['keydown', 'pointerdown', 'input']) {
-        document.addEventListener(typ, e => {
-            senastAktiv = Date.now();
-            if (!sjalvOppnad) return;
-            if (chattEl.contains(e.target)) { sjalvOppnad = false; clearTimeout(vikTid); }  // personen använder panelen
-            else fallIhop();
-        }, true);
-    }
-    chattEl.addEventListener('pointerenter', () => { if (sjalvOppnad) clearTimeout(vikTid); });
-    chattEl.addEventListener('pointerleave', () => {
-        if (sjalvOppnad) { clearTimeout(vikTid); vikTid = setTimeout(fallIhop, VISAS_MS); }
-    });
-    // Kvittot överst när ett AI-jobb blir klart och sidan laddas om strax: det visas efter omladdningen.
-    const kvitto = text => { if (text) document.cookie = 'klart=' + encodeURIComponent(text) + '; Path=/; SameSite=Strict'; };
-    // Låset (G53, användaren 2026-12-06): låst står chatten öppen på varje sida och fälls inte ihop. Den som är
-    // inloggad: servern minns låset som en öppen del (chatt-las). Personalingången: fliken minns det.
+    // Låset (G53, användaren 2026-12-06; utökad tillståndsmaskin A9, beslut av användaren 2026-12-07):
+    // låst står chatten alltid öppen på varje sida och stängs aldrig automatiskt. Speglas också i webbläsarlagret
+    // så att snabba sidbyten och bakåt/framåt (pageshow) aldrig tappar låset.
     const lasKnapp = document.getElementById('chatt-las'), LAS_PORTEN = 'diarium-chatt-las-porten';
     const arLast = () => lasKnapp?.getAttribute('aria-pressed') === 'true';
-    const synkLas = () => {
-        chattEl.classList.toggle('chatt-last', arLast());
-        if (arLast() && !chattEl.open) { chattEl.dataset.tyst = '1'; chattEl.open = true; }
+    const VISAS_MS = 8000;
+    let vikTid = null, pekarPaChatt = false;
+    const avbrytStangning = () => { clearTimeout(vikTid); vikTid = null; };
+    const arAnvandarOppen = () => {
+        if (arLast()) return true;
+        try {
+            const v = lager.getItem(OPPEN_KEY);
+            if (v === '1') return true;
+            if (v === '0') return false;
+        } catch (_) {}
+        return chattEl.open && !lasAuto();
     };
-    if (lasKnapp && portenId) {
-        try { if (sessionStorage.getItem(LAS_PORTEN) === '1') lasKnapp.setAttribute('aria-pressed', 'true'); } catch (_) {}
-    }
+    const synkLas = () => {
+        if (lasKnapp) {
+            try {
+                const lagrad = lager.getItem(LAS_KEY);
+                if (lagrad === '1' || lagrad === '0') {
+                    lasKnapp.setAttribute('aria-pressed', lagrad === '1' ? 'true' : 'false');
+                } else if (portenId && sessionStorage.getItem(LAS_PORTEN) === '1') {
+                    lasKnapp.setAttribute('aria-pressed', 'true');
+                }
+            } catch (_) {}
+        }
+        chattEl.classList.toggle('chatt-last', arLast());
+        if (arLast()) {
+            avbrytStangning();
+            skrivAuto(null);
+            if (!chattEl.open) { chattEl.dataset.tyst = '1'; chattEl.open = true; }
+        }
+    };
     lasKnapp?.addEventListener('click', () => {
         const pa = !arLast();
         lasKnapp.setAttribute('aria-pressed', String(pa));
-        if (portenId) { try { sessionStorage.setItem(LAS_PORTEN, pa ? '1' : '0'); } catch (_) {} }
-        else fetch('/api/konto/oppna-delar', {method: 'POST', keepalive: true,
-            body: new URLSearchParams({nyckel: 'chatt-las', oppen: pa ? '1' : '0'}),
-            headers: {'X-CSRF': (document.cookie.match(/(?:^|; )csrf=([^;]+)/) || [])[1] || ''}}).catch(() => {});
+        try {
+            lager.setItem(LAS_KEY, pa ? '1' : '0');
+            if (portenId) sessionStorage.setItem(LAS_PORTEN, pa ? '1' : '0');
+        } catch (_) {}
+        if (!portenId) {
+            fetch('/api/konto/oppna-delar', {method: 'POST', keepalive: true,
+                body: new URLSearchParams({nyckel: 'chatt-las', oppen: pa ? '1' : '0'}),
+                headers: {'X-CSRF': (document.cookie.match(/(?:^|; )csrf=([^;]+)/) || [])[1] || ''}}).catch(() => {});
+        }
+        if (pa) { avbrytStangning(); skrivAuto(null); }
+        else if (!arAnvandarOppen() && harOppnandeArbete()) { skrivAuto({lage: 'jobbar', stangVid: 0}); }
         synkLas();
+        synkPrick();
     });
     chattEl.querySelector(':scope > summary')?.addEventListener('click', e => { if (arLast() && chattEl.open) e.preventDefault(); });
-    // Spegla öppet/stängt i webbläsaren så snabba sidbyten inte hinner före POST /api/konto/oppna-delar.
-    const synkOppen = () => {
-        if (!chattEl) return;
-        try {
-            const v = lager.getItem(OPPEN_KEY);
-            if (v === '1' && !chattEl.open) { chattEl.dataset.tyst = '1'; chattEl.open = true; }
-            else if (v === '0' && chattEl.open && !arLast()) { chattEl.dataset.tyst = '1'; chattEl.open = false; }
-        } catch (_) {}
+    // Fråga AI håller sig öppen så länge AI-arbete pågår (A9, beslut av användaren 2026-12-07) och stänger sig
+    // automatiskt först VISAS_MS efter att allt arbete är klart och svaret kommit. Om nytt arbete startar innan
+    // stängningen avbryts nedräkningen; om chatten redan var öppen eller låst förblir den öppen. Allt tillstånd
+    // (öppet/stängt, låst, auto-läge med kvarvarande tid, samt manuellt minimerade jobb) följer med över sidbyten.
+    const sjalvVik = oppen => {
+        if (chattEl.open === oppen || (!oppen && arLast())) return;
+        if (chattEl._vik) { chattEl._vik.cancel(); chattEl._vik = null; }
+        chattEl.dataset.tyst = '1';
+        chattEl.open = oppen;
+    };
+    const fallIhop = () => {
+        avbrytStangning();
+        if (arLast() || arAnvandarOppen()) { skrivAuto(null); return; }
+        if (harOppnandeArbete()) {
+            skrivAuto({lage: 'jobbar', stangVid: 0});
+            sjalvVik(true);
+            return;
+        }
+        if (!lasAuto()) return;
+        skrivAuto(null);
+        sjalvVik(false);
+        try { lager.setItem(NYTT_KEY, '1'); } catch (_) {}
         synkPrick();
     };
-    synkOppen();
-    synkLas();
+    const schemalaggStangning = kvarMs => {
+        avbrytStangning();
+        if (arLast() || arAnvandarOppen() || harOppnandeArbete() || pekarPaChatt) return;
+        const ms = Math.max(0, kvarMs);
+        if (ms === 0) { fallIhop(); return; }
+        vikTid = setTimeout(fallIhop, ms);
+    };
+    const behallOppen = () => {
+        if (!lasAuto()) return;
+        avbrytStangning();
+        skrivAuto(null);
+        try { lager.setItem(OPPEN_KEY, '1'); } catch (_) {}
+        if (chattEl.dataset.minns) {
+            fetch('/api/konto/oppna-delar', {method: 'POST', keepalive: true,
+                body: new URLSearchParams({nyckel: chattEl.dataset.minns, oppen: '1'}),
+                headers: {'X-CSRF': (document.cookie.match(/(?:^|; )csrf=([^;]+)/) || [])[1] || ''}}).catch(() => {});
+        }
+    };
+    const vidArbeteStart = jobbId => {
+        if (jobbId && lasStangda().has(jobbId)) return;
+        avbrytStangning();
+        if (arLast() || arAnvandarOppen()) { skrivAuto(null); synkPrick(); return; }
+        skrivAuto({lage: 'jobbar', stangVid: 0});
+        sjalvVik(true);
+        try { lager.removeItem(NYTT_KEY); } catch (_) {}
+        synkPrick();
+    };
+    const vidArbeteSlut = jobbId => {
+        if (jobbId) rensaStangtJobb(jobbId);
+        avbrytStangning();
+        if (arLast() || arAnvandarOppen()) { skrivAuto(null); synkPrick(); return; }
+        if (harOppnandeArbete()) {
+            skrivAuto({lage: 'jobbar', stangVid: 0});
+            sjalvVik(true);
+            try { lager.removeItem(NYTT_KEY); } catch (_) {}
+            synkPrick();
+            return;
+        }
+        const stangVid = Date.now() + VISAS_MS;
+        skrivAuto({lage: 'klar', stangVid});
+        sjalvVik(true);
+        try { lager.removeItem(NYTT_KEY); } catch (_) {}
+        synkPrick();
+        schemalaggStangning(VISAS_MS);
+    };
+    // Interaktion inne i chattens formulär/knappar gör en auto-öppnad chatt användaröppnad så den inte stängs.
+    for (const typ of ['pointerdown', 'focusin']) {
+        chattEl.addEventListener(typ, e => {
+            if (!lasAuto()) return;
+            if (e.target?.closest?.('#chatt-form, #chatt-rensa, #chatt-sidhjalp, .chatt-bekrafta, .chatt-fyll')) {
+                behallOppen();
+            }
+        });
+    }
+    chattEl.addEventListener('pointerenter', () => { pekarPaChatt = true; avbrytStangning(); });
+    chattEl.addEventListener('pointerleave', () => {
+        pekarPaChatt = false;
+        const auto = lasAuto();
+        if (auto && auto.lage === 'klar' && !arLast() && !arAnvandarOppen() && !harOppnandeArbete()) {
+            const stangVid = Date.now() + VISAS_MS;
+            skrivAuto({lage: 'klar', stangVid});
+            schemalaggStangning(VISAS_MS);
+        }
+    });
+    // Kvittot överst när ett AI-jobb blir klart och sidan laddas om strax: det visas efter omladdningen.
+    const kvitto = text => { if (text) document.cookie = 'klart=' + encodeURIComponent(text) + '; Path=/; SameSite=Strict'; };
+    // Synka öppet/stängt, låst och pågående auto-tillstånd (A9) vid sidladdning, omladdning, pageshow och mellan flikar.
+    const synkOppen = () => {
+        if (!chattEl) return;
+        if (arLast()) {
+            avbrytStangning();
+            skrivAuto(null);
+            sjalvVik(true);
+            synkPrick();
+            return;
+        }
+        let oppenVal = null;
+        try { oppenVal = lager.getItem(OPPEN_KEY); } catch (_) {}
+        if (oppenVal === '1') {
+            avbrytStangning();
+            skrivAuto(null);
+            sjalvVik(true);
+            synkPrick();
+            return;
+        }
+        const auto = lasAuto();
+        if (oppenVal === null && chattEl.open && !auto) {
+            // Servern öppnade chatten åt användaren (minns("chatt")): låt den stå öppen.
+            avbrytStangning();
+            synkPrick();
+            return;
+        }
+        if (harOppnandeArbete()) {
+            if (auto) {
+                avbrytStangning();
+                if (auto.lage !== 'jobbar') skrivAuto({lage: 'jobbar', stangVid: 0});
+                sjalvVik(true);
+            } else if (oppenVal === '0' && chattEl.open) {
+                sjalvVik(false);
+            }
+            synkPrick();
+            return;
+        }
+        if (auto && auto.lage === 'klar') {
+            const kvar = (auto.stangVid || 0) - Date.now();
+            if (kvar > 0) {
+                sjalvVik(true);
+                schemalaggStangning(kvar);
+            } else {
+                skrivAuto(null);
+                sjalvVik(false);
+            }
+            synkPrick();
+            return;
+        }
+        if (auto && auto.lage === 'jobbar') {
+            // Inget öppnande arbete kvar (t.ex. avbrutet lokalt anrop vid sidbyte): stäng rent.
+            avbrytStangning();
+            skrivAuto(null);
+            sjalvVik(false);
+            synkPrick();
+            return;
+        }
+        if (oppenVal === '0' && chattEl.open) sjalvVik(false);
+        synkPrick();
+    };
     chattEl.addEventListener('toggle', () => {
         if (!chattEl.open && arLast()) { chattEl.dataset.tyst = '1'; chattEl.open = true; return; }  // låst: inget fäller ihop den
         const egetVal = !chattEl.dataset.tyst;  // data-minns tar bort flaggan efter oss
@@ -1798,10 +1933,14 @@ document.body.addEventListener('htmx:afterRequest', e => {
             if (chattEl.open) lager.removeItem(NYTT_KEY);
         } catch (_) {}
         if (egetVal) {
-            sjalvOppnad = false; clearTimeout(vikTid);
+            avbrytStangning();
+            skrivAuto(null);
             if (!chattEl.open) {
-                for (const [id, j] of Object.entries(lasJobb())) if (j && j.status === 'pagar') stangdaJobb.add(id);
-                for (const id of lokalaAktiva) stangdaJobb.add(id);
+                const st = lasStangda();
+                for (const [id, j] of Object.entries(lasJobb())) if (j && j.status === 'pagar') st.add(id);
+                for (const id of lokalaAktiva) st.add(id);
+                const p = lasPagar(); if (p && p.id) st.add('chat:' + p.id);
+                skrivStangda(st);
             }
         }
         synkPrick();
@@ -1977,8 +2116,12 @@ document.body.addEventListener('htmx:afterRequest', e => {
         const bef = [...logg.children].find(n => n.dataset?.jobbId === jobbId);
         const sag = () => {
             if (!nytt) return;
-            if (ny.status === 'klar' || ny.status === 'fel') { markeraNytt(); stangdaJobb.delete(jobbId); }
-            sagTill(jobbId);
+            if (ny.status === 'pagar') {
+                vidArbeteStart(jobbId);
+            } else {
+                if (!chattEl.open) markeraNytt();
+                vidArbeteSlut(jobbId);
+            }
         };
         if (idx >= 0 && statusLika(hist[idx], ny)) {
             if (!bef) visa();
@@ -2016,7 +2159,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
             const data = await r.json();
             const nyJobb = lasJobb();
             const hittade = new Set();
-            const laddaOmJobb = [], klara = [];
+            const laddaOmJobb = [], klara = [], andringar = [];
             for (const j of (data.jobb || [])) {
                 hittade.add(j.id);
                 const fore = nyJobb[j.id];
@@ -2024,8 +2167,8 @@ document.body.addEventListener('htmx:afterRequest', e => {
                     ? ('Pågår på servern just nu: ' + data.ko_steg + '.') : '';
                 if (j.status === 'pagar') {
                     const stegBytt = fore && fore.steg === 1 && j.steg === 2;
-                    nyJobb[j.id] = j;
-                    sattStatus(j.id, {status: 'pagar', text: j.text, url: j.url, lankText: j.lank_text, koNotis, visaKnapp: false}, stegBytt);
+                    nyJobb[j.id] = (fore && fore.passiv) ? {...j, passiv: true} : j;
+                    andringar.push([j.id, {status: 'pagar', text: j.text, url: j.url, lankText: j.lank_text, koNotis, visaKnapp: false}, stegBytt]);
                     if (stegBytt && sammaSida(j.url)) {
                         const f = j.form ? document.querySelector('form#' + j.form) : null;
                         if (!f || !f.dataset.andrad) laddaOmJobb.push(j.id);
@@ -2039,21 +2182,23 @@ document.body.addEventListener('htmx:afterRequest', e => {
                         if (f && f.dataset.andrad) visaKnapp = true;
                         else laddaOmJobb.push(j.id);
                     }
-                    sattStatus(j.id, {
+                    andringar.push([j.id, {
                         status: j.status || 'klar',
                         text: j.text,
                         url: j.url,
                         lankText: j.lank_text,
                         koNotis: '',
                         visaKnapp,
-                    }, true);
+                    }, true]);
                 }
             }
             for (const id of aktiva) if (!hittade.has(id)) delete nyJobb[id];
             if (JSON.stringify(nyJobb) !== JSON.stringify(jobb)) skrivJobb(nyJobb);
+            for (const [id, falt, nytt] of andringar) sattStatus(id, falt, nytt);
             if (!Object.values(nyJobb).some(j => j && j.status === 'pagar')) {
                 clearInterval(jobbTimer); jobbTimer = null;
             }
+            if (!klara.length && lasAuto()?.lage === 'jobbar' && !harOppnandeArbete()) fallIhop();
             synkPrick();
             const laddasOm = laddaOmJobb.length && !navigerar && farLaddaOm(laddaOmJobb);
             const sist = klara[klara.length - 1];
@@ -2073,7 +2218,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
             if (!cfg || !cfg.id) return;
             statusAtgarder.delete(cfg.id);
             lokalaAktiva.add(cfg.id);
-            stangdaJobb.delete(cfg.id);
+            rensaStangtJobb(cfg.id);
             sattStatus(cfg.id, {
                 status: 'pagar',
                 text: cfg.text || 'Jag arbetar med det nu — vänta en stund…',
@@ -2118,17 +2263,18 @@ document.body.addEventListener('htmx:afterRequest', e => {
             if (!Array.isArray(lista) || !lista.length) return;
             const jobb = lasJobb();
             let andrat = false;
+            const andringar = [];
             for (const j of lista) {
                 if (!j || !j.id) continue;
                 if (j.status === 'pagar') {
                     // Säg till om ett jobb som personen just startade, och om ett nytt jobb som inte är passivt.
                     const sag = nyssStartad || (!j.passiv && !jobb[j.id]);
-                    if (nyssStartad) stangdaJobb.delete(j.id);
+                    if (nyssStartad) rensaStangtJobb(j.id);
                     jobb[j.id] = j;
                     andrat = true;
-                    sattStatus(j.id, {
+                    andringar.push([j.id, {
                         status: 'pagar', text: j.text, url: j.url, lankText: j.lank_text, koNotis: '', visaKnapp: false
-                    }, sag);
+                    }, sag]);
                 } else if (j.status === 'av') {
                     // Samla alla "AI är inte igång"-notiser i en enda bubbla så att bläddring mellan handlingar
                     // inte skapar dubbletter eller öppnar chatten av sig själv.
@@ -2138,10 +2284,11 @@ document.body.addEventListener('htmx:afterRequest', e => {
                         sattStatus(avId, {status: 'av', text: j.text, url: j.url, lankText: j.lank_text}, nyssStartad);
                     }
                 } else if (j.status === 'fel' && nyssStartad) {
-                    sattStatus(j.id, {status: 'fel', text: j.text, url: j.url, lankText: j.lank_text}, true);
+                    andringar.push([j.id, {status: 'fel', text: j.text, url: j.url, lankText: j.lank_text}, true]);
                 }
             }
             if (andrat) skrivJobb(jobb);
+            for (const [id, falt, nytt] of andringar) sattStatus(id, falt, nytt);
             startaJobbPoll();
         },
         skannaSida(rot = document) {
@@ -2413,6 +2560,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
         if (lasPagar()?.id === stegId) skrivPagar(null);
         klar();
         visa();
+        vidArbeteSlut('chat:' + stegId);
         if (byttPaPlats && ner) logg.scrollTop = logg.scrollHeight;
         if (!gaVidare) return;
         // Chatten visar träffarna i sidans lista, inte i chatten. Chatten öppnas igen på den nya sidan.
@@ -2449,6 +2597,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
         if (lasPagar()?.id === stegId) skrivPagar(null);
         klar();
         visa();
+        vidArbeteSlut('chat:' + stegId);
     };
     const aterupptaPagaende = () => {
         const p = lasPagar();
@@ -2505,32 +2654,37 @@ document.body.addEventListener('htmx:afterRequest', e => {
         hamta();
         svarTimer = setInterval(hamta, 800);
     };
+    synkLas();
     visa();
     if (form) aterupptaPagaende();
     aiChatt.skannaSida();
+    synkOppen();
     startaJobbPoll();
     if (Object.values(lasJobb()).some(j => j && j.status === 'pagar')) kontrolleraJobb();
     document.body.addEventListener('htmx:afterSwap', e => aiChatt.skannaSida(e.detail?.elt || document));
     // Återställ ur lagret även vid bakåt/framåt (bfcache) så samtalet aldrig visar en gammal, tom vy.
     window.addEventListener('pageshow', () => {
         navigerar = false;
-        synkOppen();
+        synkLas();
         if (fragaFalt) { try { const v = lager.getItem(FRAGA_KEY) || ''; if (fragaFalt.value !== v) fragaFalt.value = v; } catch (_) {} }
         visa();
         if (form) aterupptaPagaende();
         aiChatt.skannaSida();
+        synkOppen();
         startaJobbPoll();
     });
     // En annan flik har skrivit i samtalet: visa det här också.
     window.addEventListener('storage', e => {
         if (e.key === LOGG) visa();
         else if (e.key === PAGAR_KEY && form) aterupptaPagaende();
-        else if (e.key === JOBB_KEY) startaJobbPoll();
+        else if (e.key === JOBB_KEY) { startaJobbPoll(); synkOppen(); }
         else if (e.key === FRAGA_KEY && fragaFalt) { try { const v = lager.getItem(FRAGA_KEY) || ''; if (fragaFalt.value !== v) fragaFalt.value = v; } catch (_) {} }
-        else if (e.key === OPPEN_KEY) synkOppen();
+        else if (e.key === OPPEN_KEY || e.key === AUTO_KEY || e.key === LAS_KEY || e.key === STANGDA_KEY) { synkLas(); synkOppen(); }
     });
     if (sessionStorage.getItem(KEY + '-oppen')) {
         sessionStorage.removeItem(KEY + '-oppen');
+        avbrytStangning();
+        skrivAuto(null);
         if (chattEl) { chattEl.open = true; try { lager.setItem(OPPEN_KEY, '1'); } catch (_) {} }
         logg.scrollTop = logg.scrollHeight;
         synkPrick();
