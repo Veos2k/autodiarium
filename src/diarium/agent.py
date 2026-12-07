@@ -77,6 +77,8 @@ inlamning: kom handlingen från en inlämningsmapp står här vad som läggs i m
 "tjänsteanteckningar som personalen skriver" eller "skannade brev som kommer in"). Det är en stark ledtråd.
 upprattad_av: när riktning är UPPRATTAD, vem på skolan som skrev den (namn, eller roll som "skolsköterskan" om
 namnet saknas). Tomt när handlingen är inkommen eller när det inte går att se.
+avsandare och mottagare: ange alltid tom sträng "" (aldrig null eller ":null,") när fältet inte gäller. En intern
+upprättad handling som inte skickats ut, till exempel en tjänsteanteckning, har varken avsändare eller mottagare ("").
 
 larm är null eller en av: krankning, hot, vald, oro, skyddad_identitet, tillsyn, delgivning.
 tillsyn: en tillsynsmyndighet (Skolinspektionen, Arbetsmiljöverket, IMY, räddningstjänsten ...) granskar skolan,
@@ -1859,8 +1861,8 @@ async def process_inkorg_once(token, llm_func=None):
                     "process_kod": klassa_result.get("process_kod", "9.9"),
                     "riktning": klassa_result.get("riktning", "INKOMMEN"),
                     "datum": klassa_result.get("datum", ""),
-                    "avsandare": klassa_result.get("avsandare", ""),
-                    "mottagare": klassa_result.get("mottagare", ""),
+                    "avsandare": klassa_result.get("avsandare") or "",
+                    "mottagare": klassa_result.get("mottagare") or "",
                     "beskrivning": klassa_result.get("beskrivning", ""),
                     "motivering": klassa_result.get("motivering", ""),
                     "larm": klassa_result.get("larm"),
@@ -1914,8 +1916,8 @@ async def process_inkorg_once(token, llm_func=None):
                             "process_kod": klassa_result.get("process_kod", "9.9"),
                             "riktning": klassa_result.get("riktning", "INKOMMEN"),
                             "datum": klassa_result.get("datum", ""),
-                            "avsandare": klassa_result.get("avsandare", ""),
-                            "mottagare": klassa_result.get("mottagare", ""),
+                            "avsandare": klassa_result.get("avsandare") or "",
+                            "mottagare": klassa_result.get("mottagare") or "",
                             "beskrivning": klassa_result.get("beskrivning", ""),
                             "larm": klassa_result.get("larm"),
                             "handlingstyp": klassa_result.get("handlingstyp") or None,

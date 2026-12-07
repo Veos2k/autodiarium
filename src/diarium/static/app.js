@@ -3315,12 +3315,13 @@ document.addEventListener('input', e => {
     const lugn = window.matchMedia('(prefers-reduced-motion: reduce)');
     let pagar = false;
     s.addEventListener('click', e => {
-        if (lugn.matches) return;
+        if (e.defaultPrevented || lugn.matches) return;
         e.preventDefault();
         if (pagar) return;
         pagar = true;
         const oppnas = !d.open;
         const fore = d.getBoundingClientRect();
+        if (!oppnas) d.dataset.tyst = '1';  // mätning under stängning får inte spara OPPEN_KEY='1'
         d.open = !d.open;
         const efter = d.getBoundingClientRect();
         if (!oppnas) d.open = true;   // håll panelen öppen tills den har krympt
@@ -3331,10 +3332,18 @@ document.addEventListener('input', e => {
             { width: fore.width + 'px', height: fore.height + 'px' },
             { width: efter.width + 'px', height: efter.height + 'px' }
         ], { duration: tid, easing: kurva });
+        d._vik = a;
         if (inre) inre.animate([{ opacity: oppnas ? 0 : 1 }, { opacity: oppnas ? 1 : 0 }], { duration: tid, easing: 'ease' });
-        a.onfinish = () => {
+        a.oncancel = () => {
+            d._vik = null;
             d.classList.remove('animerar');
-            if (!oppnas) d.open = false;
+            delete d.dataset.tyst;
+            pagar = false;
+        };
+        a.onfinish = () => {
+            d._vik = null;
+            d.classList.remove('animerar');
+            if (!oppnas) { delete d.dataset.tyst; d.open = false; }
             pagar = false;
             if (oppnas) { const t = document.getElementById('chatt-fraga'); if (t) t.focus({ preventScroll: true }); }
         };

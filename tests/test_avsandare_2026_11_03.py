@@ -78,7 +78,7 @@ def test_webbformularets_avsandare_ar_anmalaren_och_ai_stodet_byter_inte(tmp_pat
 
 
 def test_ai_skrapvarden_som_null_blir_tomma(tmp_path, seedmall):
-    """Handling 2026-0021-00108 fick ':null' som mottagare när språkmodellen skrev null i ett strängfält."""
+    """Handling 2026-0021-00108 fick ':null' och 2026-00073 fick ':null,' som mottagare när språkmodellen skrev null i ett strängfält."""
     from diarium import service as s
     from diarium.db import init_db
 
@@ -86,20 +86,21 @@ def test_ai_skrapvarden_som_null_blir_tomma(tmp_path, seedmall):
     hid, hid2 = [r[0] for r in conn.execute("SELECT id FROM handling WHERE granskad_av IS NULL ORDER BY id LIMIT 2")]
     kod = conn.execute("SELECT kod FROM process LIMIT 1").fetchone()[0]
 
-    s.klassa(conn, hid, "inkommen_handling", "ALLMAN", kod, "UPPRATTAD", "", ":null", ":null",
-             "Omhändertagande av föremål – åk 8A", aktor=("AI", "AI"), upprattad_av="null")
+    s.klassa(conn, hid, "inkommen_handling", "ALLMAN", kod, "UPPRATTAD", "", ":null,", ":null,",
+             "Omhändertagande av föremål – åk 8A", aktor=("AI", "AI"), upprattad_av="null,")
     rad = conn.execute("SELECT avsandare, mottagare, upprattad_av FROM handling WHERE id = ?", (hid,)).fetchone()
     assert (rad["avsandare"], rad["mottagare"], rad["upprattad_av"]) == (None, None, None)
 
-    for skrap in ("", "   ", ":null", "null", "NULL", "None", "nil", "undefined", "N/A", "-", "–", "ingen", "saknas"):
+    for skrap in ("", "   ", ":null", ":null,", ": null,", "null,", ":\"\",", "{}", "[]", ":", ",",
+                  "null", "NULL", "None", "nil", "undefined", "N/A", "N/A.", "-", "–", "ingen", "saknas"):
         assert s.rensa_part(skrap) is None, f"{skrap!r} borde rensas till None"
     assert s.rensa_part("Skolinspektionen") == "Skolinspektionen"
     assert s.rensa_part("V V (v.v@exempelskolan.se)") == "V V (v.v@exempelskolan.se)"
     assert s.rensa_part("Ola Idrott (personal)") == "Ola Idrott"
 
-    # Historisk rad med ':null' i databasen städas vid uppstart (init_db)
+    # Historisk rad med ':null,' eller ':null' i databasen städas vid uppstart (init_db)
     with conn:
-        conn.execute("UPDATE handling SET mottagare = ':null', avsandare = 'null' WHERE id = ?", (hid2,))
+        conn.execute("UPDATE handling SET mottagare = ':null,', avsandare = 'null' WHERE id = ?", (hid2,))
     init_db(conn)
     rad2 = conn.execute("SELECT avsandare, mottagare FROM handling WHERE id = ?", (hid2,)).fetchone()
     assert (rad2["avsandare"], rad2["mottagare"]) == (None, None)

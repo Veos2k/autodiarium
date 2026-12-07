@@ -647,14 +647,18 @@ _TOMMA_PART_VARDEN = frozenset({
 })
 
 
+_JSON_SKRAP_TECKEN = " :,'\"[]{};."
+
+
 def rensa_part(v):
-    """Rensa avsändare/mottagare/upprättad av från AI-skräp (t.ex. ':null', 'null', 'None', 'N/A', '–') och rollparentes."""
+    """Rensa avsändare/mottagare/upprättad av från AI-skräp (t.ex. ':null', ':null,', 'null', 'None', 'N/A', '–') och rollparentes."""
     if not isinstance(v, str):
         return None
     s = " ".join(utan_roll(v).split()).strip()
     if not s:
         return None
-    if s.lstrip(":").strip().strip('"\'').casefold() in _TOMMA_PART_VARDEN:
+    ren = s.strip(_JSON_SKRAP_TECKEN).casefold()
+    if not ren or ren in _TOMMA_PART_VARDEN:
         return None
     return s
 
