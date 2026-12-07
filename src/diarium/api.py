@@ -5413,6 +5413,31 @@ async def maskning_ta_bort(request: Request, id: int):
     return JSONResponse({"ok": True}, headers={"HX-Refresh": "true"})
 
 
+@app.post("/api/maskning/{id}/lagrum")
+async def maskning_byt_lagrum(request: Request, id: int):
+    """Byt lagrum på ett maskningsförslag innan beslutet, till exempel när AI-stödet valde fel paragraf för en ruta."""
+    from .katalog import LAGRUM
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    lagrum = str((await request.form()).get("lagrum", "")).strip()
+    if lagrum not in LAGRUM:
+        raise HTTPException(400, "Välj ett lagrum i listan.", headers={"X-Fel-Falt": "lagrum"})
+    conn = get_db()
+    try:
+        m = conn.execute("SELECT status, lagrum FROM maskning WHERE id = ?", (id,)).fetchone()
+        if not m:
+            raise HTTPException(404, "Maskningen finns inte.")
+        if m["status"] != "FORSLAG":
+            raise HTTPException(409, "Rutan ingår redan i ett beslut eller är borttagen.")
+        with conn:
+            conn.execute("UPDATE maskning SET lagrum = ? WHERE id = ?", (lagrum, id))
+            logg(conn, "ANVANDARE", "UPDATE", "maskning", id, kanal="WEBB", aktor_id=str(user["id"]),
+                 fore=json.dumps({"lagrum": m["lagrum"]}, ensure_ascii=False),
+                 efter=json.dumps({"lagrum": lagrum}, ensure_ascii=False))
+    finally:
+        conn.close()
+    return JSONResponse({"ok": True}, headers={"HX-Refresh": "true"})
+
+
 @app.post("/api/maskningar/{id}/godkann")
 async def maskning_godkann(request: Request, id: int):
     """Godkänn maskning. Kräver delegation och step-up."""

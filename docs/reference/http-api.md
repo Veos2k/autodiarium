@@ -203,6 +203,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/api/idag` | ADMIN, BESLUTSFATTARE | Unreviewed documents and open requests with target times (JSON) |
 | `POST` | `/api/maskning` | ADMIN, BESLUTSFATTARE | Add masking boxes (a text, or a drawn box) |
 | `POST` | `/api/maskning/{id}/ta-bort` | ADMIN, BESLUTSFATTARE | Remove a masking box before the decision |
+| `POST` | `/api/maskning/{id}/lagrum` | ADMIN, BESLUTSFATTARE | Change the lagrum of a masking box before the decision (`lagrum`) |
 | `POST` | `/api/maskningar/{id}/godkann` | ADMIN, BESLUTSFATTARE | Approve a masking (delegation and step-up) |
 | `POST` | `/api/rattelser/{id}/avsla` | ADMIN | Reject a correction proposal |
 | `POST` | `/api/rattelser/{id}/godkann` | ADMIN | Approve a correction proposal |

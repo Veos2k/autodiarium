@@ -867,6 +867,7 @@ KLART_API = [
     ("POST", r"/api/taggar$", "Klart. Taggen är tillagd."),
     ("POST", r"/api/maskning", "Klart. Maskningen är tillagd."),
     ("POST", r"/api/maskning/\d+/ta-bort", "Klart. Maskningsrutan är borttagen."),
+    ("POST", r"/api/maskning/\d+/lagrum", "Klart. Rutan har fått det nya lagrummet."),
     ("POST", r"/api/maskningar/\d+/godkann", "Klart. Maskningen är godkänd."),
     ("POST", r"/api/sakerhetskopia/installning", "Klart. Inställningen är sparad."),
     ("POST", r"/api/sakerhetskopia/jobb", "Jobbet är startat. Du ser hur det går under Gör nu."),

@@ -134,6 +134,11 @@
                 <li value="{{ r.nr }}">{% if r.text %}”{{ r.text }}”, {% endif %}sida {{ (r.sida or 0) + 1 }} – {% set lank = r.lagrum | lagrum_lank %}{% set info = r.lagrum | lagrum_info %}{% if lank %}<a href="{{ lank }}" target="_blank" rel="noopener" title="{% if info %}{{ info.skyddar }}{% endif %}">{{ r.lagrum }}</a>{% else %}{{ r.lagrum }}{% endif %} <small>({{ "AI:n" if r.kalla == "AI" else ("du" if r.skapad_av == user.id|string else "egen ruta") }})</small>
                     <form hx-post="/api/maskning/{{ r.id }}/ta-bort" hx-disabled-elt="button" class="inline">
                         {{ tabort_knapp("Ta bort ruta " ~ r.nr ~ " på sida " ~ ((r.sida or 0) + 1)) }}
+                    </form>
+                    <form hx-post="/api/maskning/{{ r.id }}/lagrum" hx-disabled-elt="button" class="inline ruta-lagrum">
+                        <label class="visually-hidden" for="rl-{{ r.id }}">Lagrum för ruta {{ r.nr }}</label>
+                        <select id="rl-{{ r.id }}" name="lagrum" required>{{ lagrum_alternativ(lagrum_lista, r.lagrum) }}</select>
+                        <button type="submit" class="sekundar">Byt lagrum</button>
                     </form></li>
             {% endfor %}
             </ol>

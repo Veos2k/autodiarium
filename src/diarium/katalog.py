@@ -81,6 +81,44 @@ LAGRUM = {
     "OSL 19:1": {"skyddar": "huvudmans affärs- eller driftförhållanden (undantag enligt 19:1 a: antagning i avslutade ärenden, anställning, lön, antal elever, grupper, betyg/resultat, lärartäthet, enskilda elever/vårdnadshavare)", "skaderekvit": "rakt", "galler_inte": "Gäller huvudmans affärs- och driftförhållanden. Undantagen i 19:1 a är offentliga: antagning i avslutade ärenden, anställning, lön, antal elever, grupper, betyg och resultat, lärartäthet."},
 }
 
+
+def katalog_text():
+    """Sekretesskatalogen som text till AI-stödet. Svenska rubriker i stället för fältnamnen: modellen skrev annars av
+    dem i sina skäl ("23:2 st.2:s galler_inte", demovideon 2026-12-07)."""
+    return "\n".join(f"- {k} ({v['skaderekvit']} skaderekvisit): {v['skyddar']}. Avgränsning: {v['galler_inte']}"
+                     for k, v in LAGRUM.items())
+
+
+# AI-stödets kategorier av känsliga uppgifter (agent.KANSLIGA_KATEGORIER) med svenska namn. Modellen skriver ibland
+# koderna i sitt skäl, och skälet visas för användaren (demovideon 2026-12-07).
+KATEGORI_NAMN = {
+    "KRANKNING_DISCIPLIN_ELEVSTOD": "Kränkning, disciplin eller särskilt elevstöd",
+    "SOCIALTJANST_ORO_FOR_BARN": "Socialtjänsten eller oro för ett barn",
+    "ELEVHALSA_KURATOR_PSYKOLOG_SPECIALPEDAGOG": "Elevhälsan: kurator, psykolog eller specialpedagog",
+    "ELEVHALSA_SKOLSKOTERSKA_SKOLLAKARE": "Elevhälsan: skolsköterska eller skolläkare",
+    "HALSA": "Hälsa",
+    "FORSKOLEBARN_PERSONLIGT": "Personliga förhållanden för ett barn i förskolan",
+    "FRITIDSHEM_PERSONLIGT": "Personliga förhållanden i fritidshemmet",
+    "HOT_VALD_SKYDDADE_UPPGIFTER": "Hot, våld eller skyddade uppgifter",
+    "SKYDDAD_FOLKBOKFORING_BOSTAD": "Skyddad folkbokföring: var någon bor",
+    "ANSTALLDS_HALSA_REHAB_OMPLACERING": "En anställds hälsa, rehabilitering eller omplacering",
+    "PERSONALSOCIAL_VERKSAMHET": "Personalsocial verksamhet",
+    "ANSTALLDS_KONTAKTUPPGIFTER_VID_RISK": "En anställds kontaktuppgifter vid risk",
+    "HUVUDMANNENS_AFFARER_PAGAENDE_UPPHANDLING": "Huvudmannens affärer eller en pågående upphandling",
+}
+_KODER_I_SKAL = re.compile(r"\b(" + "|".join(sorted(KATEGORI_NAMN, key=len, reverse=True)) + r")\b")
+_MEN_I_SKAL = {"(STORT)": "(stort men)", "(VISST)": "(visst men)", "(INGET)": "(inget men)"}
+
+
+def ren_motivering(text):
+    """AI-stödets skäl utan interna koder: kategorierna får sina svenska namn, katalogens fältnamn blir ord."""
+    if not text:
+        return text
+    text = _KODER_I_SKAL.sub(lambda m: KATEGORI_NAMN[m.group(1)], text)
+    for kod, ord_ in _MEN_I_SKAL.items():
+        text = text.replace(kod, ord_)
+    return text.replace("galler_inte", "avgränsning")
+
 # Informationshanteringsplan: processer enligt SKR KlaSSa med bevarandetider (år).
 # Beslut av användaren 2026-12-06 (docs/plan/2026-12-06_komplett_ihp_klassa.md): 9 processer (1.1, 1.2, 2.1 nya;
 # 3.1–3.5 och 9.9 bakåtkompatibla).

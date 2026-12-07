@@ -11,7 +11,7 @@ from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from .db import logg
-from .katalog import LAGRUM
+from .katalog import LAGRUM, ren_motivering
 
 
 class BegaranLast(Exception):
@@ -44,7 +44,6 @@ UTLAMNANDE_SKAL = ("Handlingarna är allmänna handlingar. Vi har prövat om nå
 def utlamnande_till_den_det_galler(conn, begaran_id, lagrum, motivering):
     """Skälen när uppgifter med sekretess lämnas ut därför att sekretessen inte gäller mot den som begär (12 kap. 1 och
     3 §§ OSL)."""
-    from .leverans import TILL_MOTTAGAREN
     texter = " ".join([motivering or ""] + [m or "" for (m,) in conn.execute(
         "SELECT motivering FROM begaran_handling WHERE begaran_id = ?", (begaran_id,))])
     vh = bool(re.search(r"vårdnadshavar|12\s*kap\.?\s*3\s*§|12:3\b", texter, re.I))
@@ -694,6 +693,7 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
     ).fetchone()
     if row is None:
         raise ValueError(f"handling {handling_id} finns inte")
+    motivering = ren_motivering(motivering)
 
     # Redan granskad?
     if row["granskad_av"] is not None:
@@ -769,6 +769,14 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
     # En beskrivning som döljs sedan tidigare ska fortsätta döljas tills registratorn skriver om den (ej AI:n).
     if "beskrivning" in json.loads(row["sekretess_falt"] or "[]"):
         sekretess_falt = sorted(set(sekretess_falt or []) | {"beskrivning"})
+    # "Pröva om" klassar handlingen igen. AI-stödet tar inte bort en markering som redan finns: en markering för lite kan
+    # röja en uppgift, och en för mycket rättar registratorn. Förut skrev klassningen över markeringen, och sidan visade
+    # "Ingen sekretess" tills sekretessprövningen var klar (V4, demovideon 2026-12-07). Finner prövningen sedan inget,
+    # flaggas markeringen som tveksam (sekretess_forslag_spara).
+    if "sekretess_lagrum" not in person and bef_lagrum:
+        sekretess_lagrum = sorted(set(sekretess_lagrum or []) | set(bef_lagrum))
+        if "sekretess_falt" not in person:
+            sekretess_falt = sorted(set(sekretess_falt or []) | set(bef_falt))
 
     # R1: FORE_2027 check på datum eller lagrat inkom_at / upprattad_at (avstängd i övningsläge)
     from .ovningslage import ovningslage_pa
@@ -1043,6 +1051,7 @@ def sekretess_forslag_spara(conn, handling_id, lagrum, falt, motivering, aktor, 
     row = conn.execute("SELECT * FROM handling WHERE id = ?", (handling_id,)).fetchone()
     if row is None:
         raise ValueError(f"handling {handling_id} finns inte")
+    motivering = ren_motivering(motivering)
     nu = stockholm_now().isoformat()
     granskad = row["granskad_av"] is not None
     # En egen (upprättad) eller automatiskt godkänd handling: AI-stödets markering sparas direkt, och en människa prövar
@@ -1217,7 +1226,7 @@ def ai_sakerhet(conn, handling_id, allman_status, sekretess_lagrum, larm, fran_a
     if isinstance(agent_skal, str):  # en text, inte en lista: annars blir varje bokstav ett skäl (handling 2026-00020)
         agent_skal = [agent_skal]
     for text in agent_skal[:8]:
-        hoj(agent.get("niva") if agent.get("niva") in SAKERHET_ORDNING else "GUL", str(text)[:300])
+        hoj(agent.get("niva") if agent.get("niva") in SAKERHET_ORDNING else "GUL", ren_motivering(str(text))[:300])
     h = conn.execute(
         "SELECT datum_osaker, kanal, riktning, arende_id, beskrivning, handlingstyp, sekretess_falt, allman_status "
         "FROM handling WHERE id = ?", (handling_id,),

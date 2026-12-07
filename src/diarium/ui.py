@@ -76,6 +76,11 @@ FALT_NAMN = {"beskrivning": "Beskrivning", "avsandare": "Avsändare", "mottagare
              "process_kod": "Process", "handlingstyp": "Typ av handling", "allman_status": "Allmän handling", "riktning": "Riktning",
              "sekretess_lagrum": "Sekretess", "sekretess_falt": "Dolt i diariet", "datum": "Datum",
              "kanal": "Kom in via", "taggar": "Taggar"}
+# AI-stödets skäl och säkerhet står inte med: revisorn ser inte AI-stödets arbete (docs/reference/roles.md).
+LOGG_FALT = {**FALT_NAMN, "status": "Allmän handling", "process": "Process", "granskad_av": "Granskad",
+             "sekretess_ai_at": "Sekretessprövning"}
+LOGG_ATGARD = {"CREATE": "Registrerades", "READ": "Lästes", "BEDOMNING": "Revisorns bedömning", "DECIDE": "Beslut",
+               "DELETE": "Togs bort", "EXPORT": "Exporterades"}
 KODER.update({"RINGA_BETYDELSE": "Allmän, av ringa betydelse", "FORE_2027": "Från före 2027 (inte allmän)", "EXPEDIERAD": "Expedierad", "AVVISNING": "Avvisning av överklagande", "MEJL": "E-post",
               "TELEFON": "Telefon", "BESOK": "Besök", "BREV": "Brev", "SKANNER": "Skanner",
               "UPPLADDNING": "Uppladdning", "INTAKE": "Okänt sätt", "AUTO": "Via AI-stödet", "UPLOAD": "Uppladdning", "AVSLUTAD": "Avslutad", "ARENDE": "Ärende",
@@ -4319,7 +4324,26 @@ def register_ui_routes(app):
                             ", ".join(v) if isinstance(v, list) else (datum_filter(v) if falt == "datum" else KODER.get(v, v)))
                         andringar.append({"ts": r["ts"], "vem": namn.get(r["aktor_id"] or "", "AI-stödet" if r["aktor_typ"] == "AI" else "System"),
                                           "falt": FALT_NAMN.get(falt, falt), "fore": visa(f.get(falt)) or "–", "efter": visa(nytt) or "–"})
-            
+
+            # Revisorn ser loggen för handlingen: vem, när och vilka fält, aldrig värdena. De kan bära det som är dolt
+            # för revisorn. Värdena finns i loggexporten utan namn (V5, demovideon 2026-12-07).
+            handlingslogg = []
+            if revisor:
+                anv = {str(r["id"]): r["namn"] for r in conn.execute("SELECT id, namn FROM anvandare")}
+                for r in conn.execute("SELECT ts, atgard, aktor_typ, aktor_id, efter FROM audit_logg WHERE tabell = 'handling' "
+                                      "AND rad_id = ? ORDER BY id", (str(id),)):
+                    try:
+                        falt = list(json.loads(r["efter"] or "{}"))
+                    except ValueError:
+                        falt = []
+                    falt = [LOGG_FALT[f] for f in falt if f in LOGG_FALT]
+                    vad = LOGG_ATGARD.get(r["atgard"], "Ändrades")
+                    if r["atgard"] == "UPDATE" and falt:
+                        vad = "Ändrade: " + ", ".join(dict.fromkeys(falt))
+                    vem = ("AI-stödet" if r["aktor_typ"] == "AI" else
+                           anv.get(r["aktor_id"] or "", "En användare") if r["aktor_typ"] == "ANVANDARE" else "Systemet")
+                    handlingslogg.append({"ts": r["ts"], "vem": vem, "vad": vad})
+
             aktiv = _aktiv_fran_referer(request)
             from .guide import ai_lage
             from .service import MAKULERA_SKAL, makulera_hinder
@@ -4407,7 +4431,7 @@ def register_ui_routes(app):
                 "rattelser": [dict(r) for r in rattelser],
                 "tagg_grupper": tagg_grupper(conn, [{"id": t["id"], "namn": t["namn"]} for t in tags if not t["godkand"] or not t["aktiv"]]),
                 "valda_taggar": {t["id"] for t in tags},
-                "andringar": andringar,
+                "andringar": andringar, "handlingslogg": handlingslogg,
                 "forhand": forhand,
                 "begaranden": [dict(r) for r in conn.execute(
                     "SELECT b.id, b.status, a.arende_nr, CASE WHEN b.kalla_handling_id = ? THEN 1 ELSE 0 END AS ar_kalla "

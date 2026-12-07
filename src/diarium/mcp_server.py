@@ -186,7 +186,8 @@ def manual_handbok():
 
 @mcp.resource("manual://sekretesskatalog")
 def manual_sekretesskatalog():
-    return json.dumps(LAGRUM, ensure_ascii=False, indent=2)
+    from .katalog import katalog_text
+    return katalog_text()
 
 
 @mcp.resource("manual://ihp")

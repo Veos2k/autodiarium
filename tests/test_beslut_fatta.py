@@ -178,7 +178,8 @@ def test_beslutssidan_layout_lagrumsguide_ritverktyg_och_omdirigering(env):
     assert LAGRUM["OSL 23:2 st.2"]["galler_inte"][:30] in gtext
     fhtml = str(form)
     assert fhtml.index("maskning_ids") < fhtml.index("lagrumsguide") < fhtml.index("lagrum_varje_ruta")
-    select = s_fil.find("select", attrs={"name": "lagrum"})
+    # Maska mer-formulärets val. Rutlistan har också ett val name="lagrum" per ruta (V6, 2026-12-07), före formuläret.
+    select = s_fil.select_one("form.maska-form select[name=lagrum]")
     assert select is not None
     for opt in select.find_all("option"):
         if opt.get("value", opt.get_text()) in LAGRUM:

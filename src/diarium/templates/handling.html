@@ -108,7 +108,7 @@
     <tr class="fakta-bred"><th scope="row">Sekretess {% call hjalp(etikett="Om sekretessmarkeringen") %}Markering, inte ett beslut. Håll musen över ett lagrum för att se vad det skyddar.
             Rutorna Dölj under avsändare och mottagare döljer bara det fältet i det offentliga diariet. Handlingen syns ändå där. Beskrivningen visas alltid: skriv den utan namn och känsliga uppgifter. <a href="/wiki/osl-5#dolj">Vad ska döljas?</a>{% endcall %}</th>
         <td><fieldset class="lagrumval"><legend class="visually-hidden">Sekretessmarkering (lagrum)</legend>
-            <label class="ingen-sekretess"><input type="checkbox" id="ingen-sekretess"{% if not handling.lagrum_lista and not sekr_forslag and (handling.sekretess_ai_at or handling.granskad_av) %} checked{% endif %}> Ingen sekretess</label>
+            <label class="ingen-sekretess"><input type="checkbox" id="ingen-sekretess"{% if not handling.lagrum_lista and not sekr_forslag and not handling.sekretess_ai_begard_at and (handling.sekretess_ai_at or handling.granskad_av) %} checked{% endif %}> Ingen sekretess</label>
             {% for l, info in lagrum.items() %}<label title="{{ info.skyddar }}"{% if l in ns.foreslagna %} class="foreslas"{% endif %}><input type="checkbox" name="sekretess_lagrum" value="{{ l }}"{% if l in handling.lagrum_lista %} checked{% endif %}> {{ l }}{% if l in ns.foreslagna %} <small>föreslås</small>{% endif %}</label>{% endfor %}
             </fieldset>
             {% if sekr_forslag %}<p class="foreslas-text">AI-stödet föreslår en ändring av sekretessen som väntar på ditt beslut. <a href="#rattelser">Godkänn eller avslå förslaget</a>. Tills dess gäller markeringen som är ikryssad.</p>{% endif %}
@@ -376,4 +376,16 @@ Vill personen ha handlingar och inte en lista över sina uppgifter, välj Allmä
 </section>
 {% endif %}
 
+{% if handlingslogg %}
+<section class="kort" aria-labelledby="handlingslogg-rubrik" id="handlingslogg">
+<h2 id="handlingslogg-rubrik"><span class="del-ikon">{{ ikon("klocka") }}</span>Loggen för handlingen</h2>
+<p><small>Vem som gjorde vad, och när. Värdena står inte här. De finns i loggen som du laddar ner, utan namn.</small></p>
+<details><summary>Visa loggen ({{ handlingslogg | length }} händelser)</summary>
+<div class="tabellram"><table>
+    <thead><tr><th scope="col">När</th><th scope="col">Vem</th><th scope="col">Vad</th></tr></thead>
+    <tbody>{% for l in handlingslogg %}<tr><td class="nowrap">{{ l.ts | datum }}</td><td>{{ l.vem }}</td><td>{{ l.vad }}</td></tr>{% endfor %}</tbody>
+</table></div>
+</details>
+</section>
+{% endif %}
 {% endblock %}

@@ -181,7 +181,9 @@ def test_annat_an_formularet_tar_inte_bort_markeringen(env, monkeypatch):
     assert _falt(db, ny) == ["avsandare", "beskrivning"]
     service.klassa(c, ny, "inkommen_handling", "ALLMAN", "3.5", "INKOMMEN", "2026-09-01", "Anna", "Skolan",
                    "Faktura – läromedel", [], [], aktor=("AI", "AI"))
-    assert _falt(db, ny) == ["beskrivning"]
+    # En ny klassning tar inte bort det som redan döljs (V4, docs/plan/2026-12-07_videouppfoljning.md). Förut
+    # slutade den dölja avsändaren här; beskrivningen döljs fortfarande, vilket är vad testet gäller.
+    assert _falt(db, ny) == ["avsandare", "beskrivning"]
     c.close()
 
 

@@ -393,7 +393,7 @@ def samma_lagrum_som_markeringen(lagrum, markering):
 
 
 KONTROLL_SYSTEM = """Du kontrollerar en sekretessmarkering i ett svenskt skoldiarium.
-Du får en handling, ett föreslaget lagrum och en sekretesskatalog. I katalogen står "galler_inte":
+Du får en handling, ett föreslaget lagrum och en sekretesskatalog. I katalogen står under "Avgränsning"
 när paragrafen INTE passar. Läs den noga. Grannparagrafer förväxlas lätt:
 23:1 är förskola, 23:2 är elevhälsans psykologiska och psykosociala insatser,
 23:2 st.2 är annat särskilt elevstöd, kränkande behandling och disciplinärenden, 23:3 är fritidshem,
@@ -602,8 +602,8 @@ SEKRETESS_ANDRING_SYSTEM = (
 
 def sekretess_kontroll_underlag(conn, handling_id):
     """Bygg underlag och fullständig sekretesskatalog för granska_sekretessandring (PT2, beslut 2026-12-04).
-    Inkluderar alltid dokumentets extraherade text samt skaderekvisit och galler_inte ur LAGRUM."""
-    from .katalog import LAGRUM
+    Inkluderar alltid dokumentets extraherade text samt hela sekretesskatalogen (katalog_text)."""
+    from .katalog import katalog_text
     h = conn.execute(
         "SELECT beskrivning, avsandare, mottagare, riktning, upprattad_av FROM handling WHERE id = ?",
         (handling_id,),
@@ -627,11 +627,7 @@ def sekretess_kontroll_underlag(conn, handling_id):
         rader.append("\nDokumentets text:\n" + dok_text[:4500])
     else:
         rader.append("\nDokumentets text: (ingen läsbar text i filen)")
-    katalog_text = "\n".join(
-        f"- {k} ({v['skaderekvit']} skaderekvisit): {v['skyddar']}. {v.get('galler_inte', '')}"
-        for k, v in LAGRUM.items()
-    )
-    return "\n".join(rader), katalog_text
+    return "\n".join(rader), katalog_text()
 
 
 async def granska_sekretessandring(handling_text, fore, efter, skal, sekretess_text, llm=None):
@@ -1631,17 +1627,20 @@ async def sekretess_natt_once(call_tool, llm, sekretess_text=""):
                 continue
 
             # Kontrollera samtliga funna lagrum (inte bara det första) mot katalogen och behåll alla giltiga.
-            kontrollerade = []
+            kontrollerade, osakra = [], []
             for lr in lagrum_funna:
                 nytt, osaker, kontroll_skal = await kontrollera_lagrum(
                     sekretess_text, text[:2000], lr, skal, llm=llm)
                 if nytt != lr:
                     skal = f"Kontrollen föreslog {nytt}: {kontroll_skal}"
                     lr = nytt
-                if osaker:
-                    skal = f"AI:n är osäker: {skal.rstrip('. ')}. Kontrollen sa: {kontroll_skal}"
+                if osaker and kontroll_skal not in osakra:
+                    osakra.append(kontroll_skal)
                 if lr and lr not in kontrollerade:
                     kontrollerade.append(lr)
+            if osakra:
+                # En gång för alla lagrum: med två osäkra lagrum stod "AI:n är osäker" två gånger (demovideon 2026-12-07).
+                skal = f"AI:n är osäker: {skal.rstrip('. ')}. Kontrollen sa: {' '.join(osakra)}"
             lagrum = kontrollerade[0] if kontrollerade else ""
 
             # Fält att dölja: bara avsändaren, och bara om den tillsammans med beskrivningen visar något känsligt.
