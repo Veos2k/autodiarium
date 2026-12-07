@@ -13,6 +13,7 @@
     processer=None,
     egna_arenden=None,
     klasser=None,
+    valda=None,
     personval_url="",
     steg=1,
     v=None,
@@ -49,16 +50,16 @@
     </div>
 
     {% if personval_url %}
-    <details class="anmal-person-ruta" id="ant-person-ruta">
+    <details class="anmal-person-ruta" id="ant-person-ruta"{% if valda %} open{% endif %}>
         <summary>Sök eller bläddra fram elev (namn och klass)</summary>
-        <div class="form-row eht-elevval anmal-personval" data-elevval data-elevval-mal="#ant-text" data-elevval-med-klass="1" data-elevval-ej-skicka="1">
+        <div class="form-row eht-elevval anmal-personval" data-elevval data-elevval-mal="#ant-text" data-elevval-med-klass="1">
             <label for="ant-person-q">Sök elev i skolans register (frivilligt)</label>
-            <small class="hjalp" id="ant-person-hjalp">Sök på namn eller bläddra per klass för att se elevens namn och klass. Klicka Välj och sedan <strong>+ i texten</strong> om du vill infoga namn och klass direkt i anteckningen.</small>
+            <small class="hjalp" id="ant-person-hjalp">Sök på namn eller bläddra per klass och klicka Välj. Markerade elever följer med i handlingen och i förslaget i nästa steg. Du kan också klicka <strong>+ i texten</strong> för att infoga namn och klass direkt.</small>
             <input type="search" id="ant-person-q" name="q" maxlength="80" placeholder="Sök på elevens namn" autocomplete="off" aria-describedby="ant-person-hjalp"
                    hx-get="{{ personval_url }}" hx-trigger="input changed delay:300ms, search" hx-target="#ant-elevval" hx-sync="this:replace">
             {{ klass_knappar(klasser, personval_url ~ ("&" if "?" in personval_url else "?") ~ "klass=", "#ant-elevval") }}
             <div id="ant-elevval" data-elevval-traffar aria-live="polite"></div>
-            <ul class="valda-elever" id="ant-valda" aria-label="Framtagna elever"></ul>
+            <ul class="valda-elever" id="ant-valda" aria-label="Markerade elever">{% for p in (valda or []) %}<li data-person-id="{{ p.id }}"><input type="hidden" name="person_id" value="{{ p.id }}"><span>{{ p.namn }}{% if p.klass %} {{ p.klass }}{% endif %}</span><button type="button" class="lankknapp liten infoga-namn" data-infoga-namn="{{ p.namn }}{% if p.klass %} ({{ p.klass }}){% endif %}" title="Sätt in {{ p.namn }} i texten">+ i texten</button><button type="button" class="ta-bort-elev" aria-label="Ta bort {{ p.namn }}" title="Ta bort">×</button></li>{% endfor %}</ul>
         </div>
     </details>
     {% endif %}

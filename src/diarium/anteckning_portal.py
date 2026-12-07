@@ -49,7 +49,7 @@ def _egna_oppna_arenden(conn, epost):
     return ut
 
 
-def anteckning_sida(conn, s, v=None, steg=1, ai=None, saknade=None, fel=None, falt=None, status=200, klar=False, **extra):
+def anteckning_sida(conn, s, v=None, steg=1, ai=None, saknade=None, valda=(), fel=None, falt=None, status=200, klar=False, **extra):
     """Rendera tjänsteanteckningsformuläret (eller kvittosidan) bakom Porten."""
     from . import eht, porten as pt, skapa
     from .api import kvitto
@@ -61,6 +61,7 @@ def anteckning_sida(conn, s, v=None, steg=1, ai=None, saknade=None, fel=None, fa
     idag = stockholm_now().date().isoformat()
     egna_arenden = [] if klar else _egna_oppna_arenden(conn, epost)
     klasser = [] if klar else skapa.elev_klasser(conn)
+    valda_rader = [] if klar else skapa.valda_elever(conn, valda, bara_ej_skydd=True)
     saknade_lista = list(saknade or [])
     html = render_template("lamna_in_anteckning.html", {
         "active": None, "user": None, "porten": s, "hjalp": pt.hjalp_ctx(conn, s),
@@ -68,6 +69,7 @@ def anteckning_sida(conn, s, v=None, steg=1, ai=None, saknade=None, fel=None, fa
         "anteckningar": skapa.ANTECKNINGAR,
         "egna_arenden": egna_arenden,
         "klasser": klasser,
+        "valda": valda_rader,
         "personval_url": "/lamna-in/anmal/personer",
         "idag": idag,
         "steg": steg,
@@ -89,7 +91,7 @@ def registrera_rutter(app):
     @app.post("/lamna-in/anteckning/forslag")
     async def anteckning_ai_forslag(request: Request):
         """Lokal AI-analys av tjänsteanteckning i Personalingången (TA3, TA5). Kräver Porten-session, sparar inget."""
-        from . import formulera, inlamning as li, porten as pt
+        from . import formulera, inlamning as li, porten as pt, skapa
         from .service import stockholm_now
 
         conn = get_db()
@@ -115,11 +117,12 @@ def registrera_rutter(app):
                     400, "Skriv minst 5 tecken i anteckningen innan AI analyserar den.",
                     headers={"X-Fel-Falt": "text"},
                 )
+            elever = skapa.formatera_elever(skapa.valda_elever(conn, form.getlist("person_id"), bara_ej_skydd=True))
             idag = stockholm_now().date().isoformat()
         finally:
             conn.close()
 
-        res = await formulera.anteckning_utkast(text, idag=idag, personalingang=True)
+        res = await formulera.anteckning_utkast(text, idag=idag, valda_elever=elever, personalingang=True)
         return JSONResponse(res, headers={**_UTAN_SPAR, **kvitto(None)})
 
     @app.post("/lamna-in/anteckning")
@@ -143,6 +146,8 @@ def registrera_rutter(app):
             nu = stockholm_now()
             idag = nu.date()
             steg = str(form.get("steg") or "2").strip()
+            valda_ids = form.getlist("person_id")
+            elever = skapa.valda_elever(conn, valda_ids, bara_ej_skydd=True)
             v = {
                 "text": str(form.get("text") or "").strip(),
                 "typ": str(form.get("typ") or "").strip(),
@@ -156,12 +161,15 @@ def registrera_rutter(app):
             if steg == "1":
                 if len(v["text"]) < 5 or len(v["text"]) > 8000:
                     return anteckning_sida(
-                        conn, s, v=v, steg=1,
+                        conn, s, v=v, steg=1, valda=[p["id"] for p in elever],
                         fel="Skriv vad som sades eller hände (minst 5 tecken).", falt="text", status=400,
                     )
+                elev_strangar = skapa.formatera_elever(elever)
                 conn.close()
                 conn = None
-                ai_res = await formulera.anteckning_utkast(v["text"], idag=idag.isoformat(), personalingang=True)
+                ai_res = await formulera.anteckning_utkast(
+                    v["text"], idag=idag.isoformat(), valda_elever=elev_strangar, personalingang=True,
+                )
                 v_fylld = {
                     "text": v["text"],
                     "typ": ai_res["typ"],
@@ -172,7 +180,8 @@ def registrera_rutter(app):
                 }
                 conn = get_db()
                 return anteckning_sida(
-                    conn, s, v=v_fylld, steg=2, ai=ai_res, saknade=ai_res["saknade"], status=200,
+                    conn, s, v=v_fylld, steg=2, ai=ai_res, saknade=ai_res["saknade"],
+                    valda=[p["id"] for p in elever], status=200,
                 )
 
             # Steg 2: validera alla obligatoriska fält och spara i diariet.
@@ -237,18 +246,25 @@ def registrera_rutter(app):
 
             if fel:
                 return anteckning_sida(
-                    conn, s, v=v, steg=2, saknade=saknade, fel=fel, falt=falt, status=status,
+                    conn, s, v=v, steg=2, saknade=saknade, valda=[p["id"] for p in elever],
+                    fel=fel, falt=falt, status=status,
                 )
 
             namn = eht.anmal_namn(conn, epost)
             upprattad_av = f"{namn} ({epost})"[:200]
             datum_iso = handelse_dag.isoformat()
             nar = nu.isoformat(timespec="seconds") if datum_iso == idag.isoformat() else datum_iso + "T12:00:00"
+            elev_lista = skapa.formatera_elever(elever)
+            elev_rad = (
+                f"{'Berörd elev' if len(elev_lista) == 1 else 'Berörda elever'}: {', '.join(elev_lista)}\n\n"
+                if elev_lista else ""
+            )
             md = (
                 f"# {v['rubrik']}\n\n"
                 f"Tjänsteanteckning: {skapa.ANTECKNINGAR[v['typ']].lower()}\n\n"
                 f"Datum: {datum_iso}\n\n"
                 f"Antecknad av: {namn} ({epost})\n\n"
+                + elev_rad
                 + (f"Med: {v['med_vem']}\n\n" if v["med_vem"] else "")
                 + "## Anteckning\n\n"
                 + v["text"]

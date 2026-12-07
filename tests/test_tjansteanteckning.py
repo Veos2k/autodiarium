@@ -448,3 +448,106 @@ def test_ta8_elevsok_pa_steg1_och_skyddade_doljs(env, mejl):
         logga_in(client, roll)
         assert client.get("/api/skapa/anteckning/elever", params={"klass": elev["klass"]}).status_code == 403, roll
 
+
+def test_ta9_bevara_personnamn_och_vav_in_markerad_elev(env, mejl, monkeypatch):
+    """TA9 (beslut av användaren 2026-12-07): AI får aldrig ta bort personnamn ur anteckningens text eller med_vem;
+    enbart rubriken ska vara namnfri. Markerade elever skickas med till AI och skrivs in i PDF-handlingen."""
+    from diarium import formulera as fm
+
+    client, db = env
+    c = _db(db)
+    elev = c.execute(
+        "SELECT id, namn, klass FROM person WHERE typ = 'ELEV' AND aktiv = 1 AND COALESCE(skydd, 0) = 0 AND COALESCE(klass, '') != '' LIMIT 1"
+    ).fetchone()
+    if not elev:
+        c.execute("INSERT INTO person (typ, kalla, namn, klass, aktiv, skydd) VALUES ('ELEV', 'TEST', 'Alma Asp', '4B', 1, 0)")
+        c.commit()
+        elev = c.execute("SELECT id, namn, klass FROM person WHERE namn = 'Alma Asp'").fetchone()
+    c.close()
+
+    # 1. Deterministisk spärr: om LLM råkar tvätta bort personnamn ur text avvisas omskrivningen (text == ""),
+    #    och om LLM råkar läcka elevens namn i rubrik avvisas rubriken (rubrik == "" och hamnar i saknade).
+    monkeypatch.setattr(fm, "_llm", _mock_utkast({
+        "typ": "TELEFON",
+        "rubrik": f"Samtal med vårdnadshavare till {elev['namn']}",
+        "datum": "2026-12-07",
+        "med_vem": "Vårdnadshavare",
+        "process_kod": "",
+        "text": "Vårdnadshavare ringde om elevens nötallergi inför utflykten.",
+        "kommentar": "OK",
+    }))
+    r_strip = asyncio.run(fm.anteckning_utkast(
+        f"Ringde Karin Lind, vårdnadshavare till {elev['namn']}, om nötallergi inför utflykten.",
+        idag="2026-12-07",
+        valda_elever=[f"{elev['namn']} ({elev['klass']})"],
+    ))
+    assert r_strip["text"] == "", "LLM-förslag som tappade 'Karin Lind' / elevnamnet måste avvisas"
+    assert r_strip["rubrik"] == "", "Rubrik som innehåller elevens namn måste avvisas"
+    assert "rubrik" in r_strip["saknade"]
+
+    # 2. Korrekt AI-svar med bevarade namn + invävd markerad elev går igenom, och prompten får markerade elever.
+    monkeypatch.setattr(fm, "_llm", _mock_utkast({
+        "typ": "TELEFON",
+        "rubrik": f"Telefonsamtal med vårdnadshavare om utflykt – {elev['klass']}",
+        "datum": "2026-12-07",
+        "med_vem": f"Karin Lind, vårdnadshavare till {elev['namn']}",
+        "process_kod": "",
+        "text": f"Telefonsamtal med Karin Lind, vårdnadshavare till {elev['namn']} ({elev['klass']}), angående allergi inför utflykten.",
+        "kommentar": "OK",
+    }))
+    r_ok = asyncio.run(fm.anteckning_utkast(
+        "Ringde Karin Lind idag om allergi inför utflykten.",
+        idag="2026-12-07",
+        valda_elever=[f"{elev['namn']} ({elev['klass']})"],
+    ))
+    assert elev["namn"] in fm._llm.prompt and elev["klass"] in fm._llm.prompt
+    assert "Karin Lind" in r_ok["text"] and elev["namn"] in r_ok["text"]
+    assert "Karin Lind" in r_ok["med_vem"]
+    assert elev["namn"] not in r_ok["rubrik"] and "Karin" not in r_ok["rubrik"]
+
+    # 3. HTTP-flöde Personalingång: person_id skickas med till /lamna-in/anteckning/forslag och hamnar i sparad PDF.
+    porten(client, ANMALAN["epost"])
+    r_ai = client.post("/lamna-in/anteckning/forslag", data={
+        "text": "Ringde Karin Lind idag om allergi inför utflykten.",
+        "person_id": str(elev["id"]),
+    })
+    assert r_ai.status_code == 200
+    assert elev["namn"] in fm._llm.prompt
+
+    r_spara = client.post("/lamna-in/anteckning", data={
+        "steg": "2",
+        "text": "Ringde Karin Lind om allergi inför utflykten.",
+        "rubrik": f"Telefonsamtal med vårdnadshavare – {elev['klass']}",
+        "typ": "TELEFON",
+        "datum": "2026-12-07",
+        "med_vem": "Karin Lind",
+        "person_id": str(elev["id"]),
+    })
+    assert r_spara.status_code == 200, r_spara.text
+    lopnr = BeautifulSoup(r_spara.text, "html.parser").select_one("#anteckning-nr").get_text(strip=True)
+    c = _db(db)
+    hid = c.execute("SELECT id FROM handling WHERE lopnr = ?", (lopnr,)).fetchone()["id"]
+    pdf_txt = " ".join(c.execute("SELECT extraherad_text FROM fil WHERE handling_id = ?", (hid,)).fetchone()[0].split())
+    assert elev["namn"] in pdf_txt and elev["klass"] in pdf_txt and "Berörd elev" in pdf_txt
+    assert "Karin Lind" in pdf_txt
+    c.close()
+
+    # 4. HTTP-flöde /api/skapa/anteckning (ADMIN): person_id hamnar i PDF-handlingen även där.
+    client.cookies.clear()
+    logga_in(client, "ADMIN")
+    r_sk = client.post("/api/skapa/anteckning", data={
+        "typ": "TELEFON",
+        "rubrik": f"Telefonsamtal om utflykt – {elev['klass']}",
+        "datum": "2026-12-07",
+        "med_vem": "Karin Lind",
+        "text": "Samtal om utflykt.",
+        "person_id": str(elev["id"]),
+    }, headers=cid(client), follow_redirects=False)
+    assert r_sk.status_code == 200, r_sk.text
+    hid2 = r_sk.json()["handling_id"]
+    c = _db(db)
+    pdf_txt2 = " ".join(c.execute("SELECT extraherad_text FROM fil WHERE handling_id = ?", (hid2,)).fetchone()[0].split())
+    assert elev["namn"] in pdf_txt2 and "Berörd elev" in pdf_txt2
+    c.close()
+
+

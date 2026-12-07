@@ -6719,6 +6719,9 @@ document.addEventListener('change', e => {
             const fd = new FormData();
             fd.append('text', textEl.value);
             if (form.dataset.antMedProcess === '1') fd.append('med_process', '1');
+            form.querySelectorAll('input[name="person_id"]').forEach(inp => {
+                if (inp.value) fd.append('person_id', inp.value);
+            });
             const headers = {};
             const tok = csrf();
             if (tok && form.dataset.antPersonalingang !== '1') headers['X-CSRF'] = tok;

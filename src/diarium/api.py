@@ -1326,8 +1326,8 @@ async def skapa_anteckning_elever(request: Request):
 
 @app.post("/api/skapa/anteckning/forslag")
 async def skapa_anteckning_forslag(request: Request):
-    """Lokal AI-analys av tjänsteanteckning (TA3, TA5): föreslår formulering, fyller i fält och markerar saknade."""
-    from . import formulera
+    """Lokal AI-analys av tjänsteanteckning (TA3, TA5, TA9): föreslår formulering med bevarade personnamn, fyller i fält och markerar saknade."""
+    from . import formulera, skapa
     from .service import stockholm_now
 
     user = require_role(request, "ADMIN", "BESLUTSFATTARE", "EHT")
@@ -1337,15 +1337,24 @@ async def skapa_anteckning_forslag(request: Request):
         raise HTTPException(400, "Skriv minst 5 tecken i anteckningen innan AI analyserar den.",
                             headers={"X-Fel-Falt": "text"})
     med_process = str(form.get("med_process") or "").strip() == "1" and user["roll"] != "EHT"
+    pids = form.getlist("person_id")
     processer = []
-    if med_process:
+    valda_elever = []
+    if med_process or pids:
         conn = get_db()
         try:
-            processer = [(r["kod"], r["namn"]) for r in conn.execute("SELECT kod, namn FROM process ORDER BY kod")]
+            if med_process:
+                processer = [(r["kod"], r["namn"]) for r in conn.execute("SELECT kod, namn FROM process ORDER BY kod")]
+            if pids:
+                valda_elever = skapa.formatera_elever(
+                    skapa.valda_elever(conn, pids, bara_ej_skydd=(user["roll"] != "EHT"))
+                )
         finally:
             conn.close()
     idag = stockholm_now().date().isoformat()
-    res = await formulera.anteckning_utkast(text, idag=idag, processer=processer, personalingang=False)
+    res = await formulera.anteckning_utkast(
+        text, idag=idag, processer=processer, valda_elever=valda_elever, personalingang=False,
+    )
     return JSONResponse(res, headers=kvitto(None))
 
 
@@ -1367,9 +1376,10 @@ async def skapa_anteckning(request: Request):
                 raise HTTPException(400, "Välj ett öppet ärende.")
         try:
             process_kod = str(form.get("process_kod", "")).strip() or None
+            elever = skapa.valda_elever(conn, form.getlist("person_id"), bara_ej_skydd=True)
             hid = skapa.anteckning(conn, get_store(), user, form.get("rubrik", ""), form.get("text", ""), datum,
                                    str(form.get("typ", "")), str(form.get("med_vem", "")), arende_id or None,
-                                   process_kod=process_kod)
+                                   process_kod=process_kod, elever=elever)
         except ValueError as e:
             msg = _rubrik_fel(e) if "rubrik ogiltig" in str(e) else str(e)
             hdrs = {"X-Fel-Falt": "process_kod"} if "process" in str(e).lower() else None
@@ -4785,8 +4795,10 @@ async def eht_anteckning(request: Request, id: int):
     try:
         _eht_arende(conn, user, id, inbjuden=True)
         try:
+            elever = skapa.valda_elever(conn, form.getlist("person_id"), bara_ej_skydd=False)
             hid = skapa.anteckning(conn, get_store(), user, form.get("rubrik", ""), form.get("text", ""), datum,
-                                   str(form.get("typ", "") or "MOTE"), str(form.get("med_vem", "")), id)
+                                   str(form.get("typ", "") or "MOTE"), str(form.get("med_vem", "")), id,
+                                   elever=elever)
         except ValueError as e:
             raise HTTPException(400, _rubrik_fel(e) if "rubrik ogiltig" in str(e) else str(e))
         return JSONResponse({"handling_id": hid}, headers={"HX-Refresh": "true"})

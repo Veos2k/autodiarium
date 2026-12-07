@@ -577,23 +577,75 @@ _ISO_DATUM_RE = re.compile(r"\b(20\d{2}-\d{2}-\d{2})\b")
 _ANTECKNING_SYSTEM = (
     "Du hjälper skolpersonal på en svensk skola att göra en tjänsteanteckning i diariet utifrån personalens råa "
     "anteckning.\n"
-    "Svara bara med JSON: {\"typ\": \"TELEFON\"|\"MOTE\"|\"BESOK\"|\"ANNAT\"|\"\", \"rubrik\": \"...\", "
-    "\"datum\": \"ÅÅÅÅ-MM-DD\" eller \"\", \"med_vem\": \"...\", \"process_kod\": \"...\", "
-    "\"text\": \"...\", \"kommentar\": \"...\"}.\n"
-    "Regler:\n"
-    "1. typ: välj TELEFON (telefonsamtal), MOTE (möte), BESOK (besök) eller ANNAT BARA om det framgår av texten. "
-    "Om texten inte anger vilken sorts kontakt det var (t.ex. bara 'pratade med'), svara med tom sträng \"\".\n"
-    "2. rubrik: kort, neutral diarierubrik på högst 80 tecken, UTAN personnamn på elever/vårdnadshavare/privatpersoner, "
-    "personnummer, telefonnummer, e-post eller känsliga diagnoser (skriv t.ex. 'Telefonsamtal med vårdnadshavare om "
-    "anpassning – 4B' eller 'Möte om skolskjuts'). Ingen punkt på slutet. Är texten för vag för rubrik, lämna \"\".\n"
-    "3. datum: ange ÅÅÅÅ-MM-DD (aldrig senare än dagens datum) BARA om datum eller relativ dag ('i dag', 'igår', "
+    "Svara bara med JSON: {\"text\": \"...\", \"med_vem\": \"...\", \"typ\": \"TELEFON\"|\"MOTE\"|\"BESOK\"|\"ANNAT\"|\"\", "
+    "\"datum\": \"ÅÅÅÅ-MM-DD\" eller \"\", \"rubrik\": \"...\", \"process_kod\": \"...\", \"kommentar\": \"...\"}.\n"
+    "VIKTIGASTE REGELN — skilj på själva handlingen (text, med_vem) och diarierubriken (rubrik):\n"
+    "1. text (själva tjänsteanteckningen i PDF-handlingen — INTE det offentliga diariet): "
+    "Skriv om till en saklig, tydlig tjänsteanteckning på korrekt svenska. "
+    "BEHÅLL ALLTID ALLA PERSONNAMN på elever, vårdnadshavare, personal och andra personer, samt klasser, relationer, "
+    "datum, tider, telefonnummer, citat och överenskommelser från personalens anteckning. "
+    "TA ALDRIG BORT personnamn och ersätt ALDRIG namn med 'elev', 'vårdnadshavare' eller '[namn]' i text! "
+    "Om 'Markerade elever' anges nedan och elevens namn inte redan står i anteckningen, väv gärna in elevens namn "
+    "och klass naturligt i text (t.ex. 'gällande eleven Alma Asp (4B)') om det tillför tydlighet. "
+    "Är texten redan saklig, tydlig och innehåller namnen, svara med tom sträng \"\".\n"
+    "2. med_vem (står bara inne i PDF-handlingen): vem samtalet/mötet/besöket var med, med BEVARADE personnamn och "
+    "roll om det står i texten (t.ex. 'Karin Lind, vårdnadshavare till Alma Asp'), annars \"\".\n"
+    "3. typ: välj TELEFON (telefonsamtal), MOTE (möte), BESOK (besök) eller ANNAT BARA om det framgår av texten. "
+    "Framgår det inte (t.ex. bara 'pratade med'), svara med tom sträng \"\".\n"
+    "4. datum: ange ÅÅÅÅ-MM-DD (aldrig senare än dagens datum) BARA om datum eller relativ dag ('i dag', 'igår', "
     "'i fredags', '3 dec') nämns i texten. Nämns inget datum, svara med tom sträng \"\". Gissa aldrig datum.\n"
-    "4. med_vem: vem samtalet/mötet/besöket var med om det står i texten (t.ex. 'Vårdnadshavare till elev i 4B'), annars \"\".\n"
-    "5. process_kod: om en processlista anges och en process passar tydligt, ange dess kod; annars \"\".\n"
-    "6. text: skriv om till en saklig, kort och tydlig tjänsteanteckning på korrekt svenska. Behåll ALLA fakta, "
-    "namn, datum, tider och överenskommelser; hitta aldrig på något. Är texten redan saklig och tydlig, svara med \"\".\n"
+    "5. rubrik (DET ENDA FÄLTET som syns i det offentliga diariet): kort, neutral diarierubrik på högst 80 tecken, "
+    "HELT UTAN personnamn på elever/vårdnadshavare/privatpersoner, personnummer, telefonnummer, e-post eller "
+    "känsliga diagnoser (t.ex. 'Telefonsamtal med vårdnadshavare om utflykt – 4B'). Ingen punkt på slutet. "
+    "Är texten för vag för rubrik, lämna \"\".\n"
+    "6. process_kod: om en processlista anges och en process passar tydligt, ange dess kod; annars \"\".\n"
     "7. kommentar: 1–2 korta, hjälpsamma meningar på enkel svenska."
 )
+
+
+_EJ_NAMN_ORD = {
+    "ringde", "ringt", "pratade", "talade", "träffade", "träffades", "mötte", "skrev", "mejlade", "skickade",
+    "idag", "igår", "förrgår", "imorgon", "måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag", "söndag",
+    "januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november", "december",
+    "telefonsamtal", "samtal", "möte", "besök", "anteckning", "tjänsteanteckning", "vårdnadshavare", "förälder",
+    "föräldrar", "elev", "eleven", "elever", "skolan", "skola", "förskola", "förskolan", "fritids", "fritidshem",
+    "fritidshemmet", "rektor", "rektorn", "mentor", "lärare", "skolsköterska", "skolsköterskan", "elevhälsan",
+    "socialtjänsten", "polisen", "skolinspektionen", "kommunen", "klass", "årskurs", "efter", "under", "inför",
+    "med", "till", "från", "vid", "på", "om", "den", "det", "en", "ett", "vi", "jag", "hon", "han", "hen", "de",
+    "här", "där", "när", "men", "och", "att", "som", "har", "hade", "ska", "skulle", "kan", "kunde", "fick",
+    "får", "kom", "gick", "var", "blev", "blir", "inte", "också", "sedan", "överenskommelse", "nationella",
+}
+_NAMN_PAR_RE = re.compile(r"\b([A-ZÅÄÖ][a-zåäöéèü\-]{1,24})\s+([A-ZÅÄÖ][a-zåäöéèü\-]{1,24})\b")
+_MASK_PLATSHÅLLARE_RE = re.compile(r"\[(?:namn|elev|vårdnadshavare|person|anonym\w*)\]", re.I)
+
+
+def _namn_tappades(original_text, forslag_text, valda_elever=()):
+    """Deterministisk spärr (TA9): returnerar True om AI-förslaget tvättade bort personnamn ur originaltexten."""
+    if not forslag_text:
+        return False
+    orig = str(original_text or "")
+    fors = str(forslag_text or "")
+    fors_low = fors.lower()
+    if _MASK_PLATSHÅLLARE_RE.search(fors) and not _MASK_PLATSHÅLLARE_RE.search(orig):
+        return True
+
+    # 1. Varje flerspråkigt/tvåordigt personnamn i originaltexten (t.ex. "Karin Lind", "Alma Asp") måste finnas kvar.
+    for w1, w2 in _NAMN_PAR_RE.findall(orig):
+        if w1.lower() in _EJ_NAMN_ORD or w2.lower() in _EJ_NAMN_ORD:
+            continue
+        if not (re.search(r"\b" + re.escape(w1.lower()) + r"\b", fors_low)
+                and re.search(r"\b" + re.escape(w2.lower()) + r"\b", fors_low)):
+            return True
+
+    # 2. Markerade elever som redan stod med namn i originaltexten får aldrig försvinna i förslaget.
+    orig_low = orig.lower()
+    for ev in (valda_elever or ()):
+        namn_del = re.sub(r"\s*\([^)]*\)\s*$", "", str(ev or "")).strip()
+        delar = [d.lower() for d in re.findall(r"[^\W\d_]{2,}", namn_del) if d.lower() not in _EJ_NAMN_ORD]
+        if delar and all(re.search(r"\b" + re.escape(d) + r"\b", orig_low) for d in delar):
+            if not all(re.search(r"\b" + re.escape(d) + r"\b", fors_low) for d in delar):
+                return True
+    return False
 
 
 def _hitta_anteckning_typ(text):
@@ -658,19 +710,33 @@ def _saker_anteckning_datum(varde, idag_d):
     return d.isoformat() if date(2000, 1, 1) <= d <= idag_d else ""
 
 
-def _saker_anteckning_rubrik(forslag):
-    """Säkerställ att en föreslagen rubrik för tjänsteanteckning är kort, neutral och giltig i diariet."""
+def _saker_anteckning_rubrik(forslag, valda_elever=(), original_text=""):
+    """Säkerställ att en föreslagen rubrik för tjänsteanteckning är kort, neutral och helt fri från personnamn."""
     from .service import validate_beskrivning
 
     ren = " ".join(str(forslag or "").split()).rstrip(".")
     if not ren or len(ren) > KORT or validate_beskrivning(ren):
         return ""
+    ren_low = ren.lower()
+    for ev in (valda_elever or ()):
+        namn_del = re.sub(r"\s*\([^)]*\)\s*$", "", str(ev or "")).strip()
+        for d in re.findall(r"[^\W\d_]{2,}", namn_del):
+            dl = d.lower()
+            if dl not in _EJ_NAMN_ORD and re.search(r"\b" + re.escape(dl) + r"\b", ren_low):
+                return ""
+    for w1, w2 in _NAMN_PAR_RE.findall(str(original_text or "")):
+        if w1.lower() in _EJ_NAMN_ORD or w2.lower() in _EJ_NAMN_ORD:
+            continue
+        if (re.search(r"\b" + re.escape(w1.lower()) + r"\b", ren_low)
+                or re.search(r"\b" + re.escape(w2.lower()) + r"\b", ren_low)):
+            return ""
     return ren
 
 
-async def anteckning_utkast(text, idag=None, processer=(), personalingang=False, vanta=45):
-    """Lokal AI-analys av en tjänsteanteckning (TA3, beslut av användaren 2026-12-07).
-    Föreslår saklig formulering, fyller i fält som framgår av texten och markerar obligatoriska fält som saknas.
+async def anteckning_utkast(text, idag=None, processer=(), valda_elever=(), personalingang=False, vanta=45):
+    """Lokal AI-analys av en tjänsteanteckning (TA3 + TA9, beslut av användaren 2026-12-07).
+    Föreslår saklig formulering med BEVARADE personnamn (och väver vid behov in markerade elever), fyller i fält som
+    framgår av texten, skriver en strikt namnfri diarierubrik och markerar obligatoriska fält som saknas.
     Sparar ingenting i databasen."""
     from datetime import date
     from .service import stockholm_now
@@ -679,6 +745,7 @@ async def anteckning_utkast(text, idag=None, processer=(), personalingang=False,
     idag_d = date.fromisoformat(idag) if idag else stockholm_now().date()
     giltiga_processer = [(str(k).strip(), str(n).strip()) for k, n in (processer or ()) if str(k).strip()]
     process_koder = {k for k, _ in giltiga_processer}
+    elever_lista = [" ".join(str(e or "").split())[:120] for e in (valda_elever or ()) if str(e or "").strip()]
 
     varningar = []
     if _ANT_HALSA_ORD.search(text):
@@ -715,23 +782,29 @@ async def anteckning_utkast(text, idag=None, processer=(), personalingang=False,
         + "\n"
         if giltiga_processer else "\nLämna process_kod som tom sträng \"\".\n"
     )
+    elev_rad = (
+        "\nMarkerade elever i formuläret (följer med i handlingen — väv gärna in namn och klass i text om det inte redan står där, men ALDRIG i rubrik): "
+        + ", ".join(elever_lista) + "\n"
+        if elever_lista else ""
+    )
     prompt = (
         f"Dagens datum: {idag_d.isoformat()}\n"
+        + elev_rad
         + proc_rad
         + f"\nPersonalens anteckning:\n{text[:4000]}\n"
     )
     schema = {
         "type": "object",
         "properties": {
-            "typ": {"type": "string", "enum": ["TELEFON", "MOTE", "BESOK", "ANNAT", ""]},
-            "rubrik": {"type": "string", "maxLength": KORT},
-            "datum": {"type": "string", "maxLength": 10},
-            "med_vem": {"type": "string", "maxLength": 200},
-            "process_kod": {"type": "string", "maxLength": 20},
             "text": {"type": "string", "maxLength": 4000},
+            "med_vem": {"type": "string", "maxLength": 200},
+            "typ": {"type": "string", "enum": ["TELEFON", "MOTE", "BESOK", "ANNAT", ""]},
+            "datum": {"type": "string", "maxLength": 10},
+            "rubrik": {"type": "string", "maxLength": KORT},
+            "process_kod": {"type": "string", "maxLength": 20},
             "kommentar": {"type": "string", "maxLength": 400},
         },
-        "required": ["typ", "rubrik", "datum", "med_vem", "process_kod", "text", "kommentar"],
+        "required": ["text", "med_vem", "typ", "datum", "rubrik", "process_kod", "kommentar"],
     }
 
     try:
@@ -739,14 +812,15 @@ async def anteckning_utkast(text, idag=None, processer=(), personalingang=False,
         ai_svarade = True
         ai_typ = str(svar.get("typ") or "").strip().upper()
         typ = ai_typ if ai_typ in ("TELEFON", "MOTE", "BESOK", "ANNAT") else det_typ
-        rubrik = _saker_anteckning_rubrik(svar.get("rubrik"))
+        rubrik = _saker_anteckning_rubrik(svar.get("rubrik"), valda_elever=elever_lista, original_text=text)
         datum = _saker_anteckning_datum(svar.get("datum"), idag_d) or det_datum
         med_vem = " ".join(str(svar.get("med_vem") or "").split())[:200]
         ai_proc = str(svar.get("process_kod") or "").strip()
         process_kod = ai_proc if ai_proc in process_koder else ""
         ai_txt = str(svar.get("text") or "").strip()
         if ai_txt and len(ai_txt) >= 5 and not _lika(ai_txt, text):
-            forslag_text = ai_txt
+            if not _namn_tappades(text, ai_txt, valda_elever=elever_lista):
+                forslag_text = ai_txt
         kommentar = str(svar.get("kommentar") or "").strip()
     except Exception as e:
         print(f"anteckning_utkast misslyckades: {type(e).__name__}: {e}")

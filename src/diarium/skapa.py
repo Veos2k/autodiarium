@@ -35,6 +35,28 @@ def elev_klasser(conn):
     return sorted(rader, key=lambda k: klass_ordning(k["klass"]))
 
 
+def valda_elever(conn, pids, bara_ej_skydd=True):
+    """Hämta valda aktiva elever (namn + klass) i vald ordning för tjänsteanteckning (TA9)."""
+    ids = [int(x) for x in dict.fromkeys(pids or ()) if str(x).isdecimal()][:10]
+    if not ids:
+        return []
+    skydd_villkor = " AND COALESCE(skydd, 0) = 0" if bara_ej_skydd else ""
+    rader = {
+        r["id"]: dict(r)
+        for r in conn.execute(
+            f"SELECT id, namn, klass FROM person WHERE aktiv = 1 AND typ = 'ELEV'{skydd_villkor} "
+            f"AND id IN ({','.join('?' * len(ids))})",
+            ids,
+        )
+    }
+    return [rader[i] for i in ids if i in rader]
+
+
+def formatera_elever(elever):
+    """Lista med 'Namn (klass)'-strängar för AI-prompt och PDF-handling (TA9)."""
+    return [p["namn"] + (f" ({p['klass']})" if p.get("klass") else "") for p in (elever or ())]
+
+
 def dublett(conn, data):
     """Id för en handling som redan har exakt samma fil (samma innehåll), annars None."""
     sha = hashlib.sha256(data).hexdigest()
@@ -97,7 +119,8 @@ def registrera_fil(conn, store, data, namn, mime, user, riktning="INKOMMEN", dat
     return hid, None
 
 
-def anteckning(conn, store, user, rubrik, text, datum, typ="TELEFON", med_vem="", arende_id=None, process_kod=None):
+def anteckning(conn, store, user, rubrik, text, datum, typ="TELEFON", med_vem="", arende_id=None, process_kod=None,
+               elever=()):
     """En tjänsteanteckning: det som sades i telefon, på ett möte eller vid ett besök. Blir en upprättad handling (PDF)."""
     from .service import pdf_fran_markdown, validate_beskrivning, fts_uppdatera, handling_koppla, berakna_bevaras_till
     rubrik = " ".join((rubrik or "").split())
@@ -118,8 +141,14 @@ def anteckning(conn, store, user, rubrik, text, datum, typ="TELEFON", med_vem=""
     # (genomgång 2026-12-05, G8).
     nar = _nu().isoformat(timespec="seconds") if datum == _nu().strftime("%Y-%m-%d") else datum + "T12:00:00"
     bevaras_till = berakna_bevaras_till(conn, process_kod, nar) if process_kod else None
+    elev_lista = formatera_elever(elever)
+    elev_rad = (
+        f"{'Berörd elev' if len(elev_lista) == 1 else 'Berörda elever'}: {', '.join(elev_lista)}\n\n"
+        if elev_lista else ""
+    )
     md = (f"# {rubrik}\n\nTjänsteanteckning: {ANTECKNINGAR[typ].lower()}\n\nDatum: {datum}\n\n"
-          f"Antecknad av: {user['namn']}\n\n" + (f"Med: {' '.join(med_vem.split())}\n\n" if med_vem.strip() else "")
+          f"Antecknad av: {user['namn']}\n\n" + elev_rad
+          + (f"Med: {' '.join(med_vem.split())}\n\n" if med_vem.strip() else "")
           + "## Anteckning\n\n" + text)
     pdf = pdf_fran_markdown(md)
     hid = ingest(conn, store, pdf, f"tjansteanteckning_{datum}.pdf", "application/pdf",
