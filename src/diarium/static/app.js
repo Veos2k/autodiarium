@@ -4053,7 +4053,7 @@ document.querySelectorAll('[data-flikar]').forEach(rad => {
 
     document.addEventListener('change', e => {
         const f = e.target.closest && e.target.closest('[data-formulera]');
-        if (!f || f.dataset.aiSatter || 'renskriv' in f.dataset) return;
+        if (!f || f.dataset.aiSatter || 'renskriv' in f.dataset || f.closest('[data-ant-stegvis]')) return;
         // Första gången formulerar AI-stödet av sig självt. Sedan gör pilen det, när personen vill.
         // En rubrik som följer en text (anteckningens rubrik) formuleras aldrig själv, bara med texten.
         // Beslutsfattarens överväganden skrivs aldrig om av sig själva: de är skälen i ett beslut (B11 i genomgången
@@ -6416,4 +6416,390 @@ document.addEventListener('change', e => {
     });
     document.addEventListener('htmx:afterSettle', uppdatera);
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', uppdatera); else uppdatera();
+})();
+
+
+// Tvåstegsformulär för tjänsteanteckning (TA2–TA4, beslut av användaren 2026-12-07):
+// Från start syns bara Anteckning. Vid Fortsätt analyserar lokalt AI-stöd texten, visar föreslagen formulering,
+// fyller i fält som framgår och markerar tydligt alla obligatoriska fält som saknar uppgifter.
+(() => {
+    const OBLIG = ['typ', 'rubrik', 'datum'];
+    const ETIKETT = {typ: 'Vad gäller det?', rubrik: 'Rubrik', datum: 'Datum'};
+    const csrf = () => (document.cookie.match(/(?:^|; )csrf=([^;]*)/) || [])[1] || '';
+
+    const bindForm = (form) => {
+        if (!form || form.dataset.antBunden === '1') return;
+        form.dataset.antBunden = '1';
+
+        const textEl = form.querySelector('#ant-text');
+        const steg1Rad = form.querySelector('[data-ant-steg1]');
+        const steg1Btn = form.querySelector('[data-ant-steg1-knapp]');
+        const steg1Fel = form.querySelector('[data-ant-steg1-fel]');
+        const steg2 = form.querySelector('[data-ant-steg2]');
+        const stegInput = form.querySelector('[data-ant-steg-input]');
+        const saknadeNotis = form.querySelector('[data-ant-saknade-notis]');
+        const aiRuta = form.querySelector('[data-ant-ai-ruta]');
+        const omkorRad = form.querySelector('[data-ant-omkor-rad]');
+        const falt = {
+            typ: form.querySelector('#ant-typ'),
+            datum: form.querySelector('#ant-datum'),
+            rubrik: form.querySelector('#ant-rubrik'),
+            med_vem: form.querySelector('#ant-med'),
+            process_kod: form.querySelector('#ant-process'),
+        };
+        if (!textEl || !steg1Btn || !steg2) return;
+
+        const grundBtnText = steg1Btn.textContent.trim();
+        let internAndring = false;
+
+        const radFor = (namn) => form.querySelector('[data-ant-falt="' + namn + '"]');
+        const statusFor = (namn) => form.querySelector('[data-ant-status="' + namn + '"]');
+
+        const sattFaltLage = (namn, lage, text) => {
+            const rad = radFor(namn);
+            const el = falt[namn];
+            const st = statusFor(namn);
+            if (rad) {
+                rad.classList.toggle('ant-saknas', lage === 'saknas');
+                rad.classList.toggle('ant-ai-fylld', lage === 'ai');
+            }
+            if (el) {
+                if (lage === 'saknas') el.setAttribute('aria-invalid', 'true');
+                else el.removeAttribute('aria-invalid');
+            }
+            if (st) st.textContent = text || '';
+        };
+
+        const uppdateraSaknade = (markeraTomma = false) => {
+            const saknade = [];
+            OBLIG.forEach(namn => {
+                const el = falt[namn];
+                if (!el) return;
+                const tom = !String(el.value || '').trim();
+                if (tom) {
+                    saknade.push(namn);
+                    if (markeraTomma) sattFaltLage(namn, 'saknas', 'Saknas — behöver fyllas i.');
+                } else if (radFor(namn) && radFor(namn).classList.contains('ant-saknas')) {
+                    sattFaltLage(namn, '', '');
+                }
+            });
+            if (!saknadeNotis) return saknade;
+            if (saknade.length > 0) {
+                saknadeNotis.replaceChildren();
+                const p = document.createElement('p');
+                const st = document.createElement('strong');
+                st.textContent = 'Obligatoriska uppgifter saknas i din anteckning och behöver fyllas i: ';
+                p.append(st, document.createTextNode(saknade.map(n => ETIKETT[n] || n).join(', ') + '.'));
+                saknadeNotis.appendChild(p);
+                saknadeNotis.hidden = false;
+            } else {
+                saknadeNotis.hidden = true;
+                saknadeNotis.replaceChildren();
+            }
+            return saknade;
+        };
+
+        const kopplaForslagKnappar = (forslagText, anvandBtn, aterstallBtn) => {
+            if (!anvandBtn || !forslagText) return;
+            anvandBtn.addEventListener('click', () => {
+                if (aiRuta && aiRuta.classList.contains('inaktuell')) return;
+                if (typeof textEl.dataset.antEgenText !== 'string') textEl.dataset.antEgenText = textEl.value;
+                internAndring = true;
+                textEl.value = forslagText;
+                internAndring = false;
+                anvandBtn.disabled = true;
+                anvandBtn.textContent = 'Förslaget används';
+                if (aterstallBtn) aterstallBtn.hidden = false;
+                textEl.focus();
+            });
+            if (aterstallBtn) {
+                aterstallBtn.addEventListener('click', () => {
+                    if (typeof textEl.dataset.antEgenText === 'string') {
+                        internAndring = true;
+                        textEl.value = textEl.dataset.antEgenText;
+                        internAndring = false;
+                        delete textEl.dataset.antEgenText;
+                    }
+                    aterstallBtn.hidden = true;
+                    anvandBtn.disabled = false;
+                    anvandBtn.textContent = 'Använd förslaget';
+                    textEl.focus();
+                });
+            }
+        };
+
+        // Koppla eventuella server-renderade förslagsknappar (vid steg 2 utan tidigare JS-klick).
+        const ssrForslag = aiRuta && aiRuta.querySelector('[data-ant-forslag-text]');
+        if (ssrForslag) {
+            kopplaForslagKnappar(
+                ssrForslag.textContent,
+                aiRuta.querySelector('[data-ant-anvand]'),
+                aiRuta.querySelector('[data-ant-aterstall]')
+            );
+        }
+
+        const visaOmkorKnapp = () => {
+            if (!omkorRad) return;
+            omkorRad.replaceChildren();
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'lankknapp liten';
+            b.dataset.antOmkor = '1';
+            b.textContent = 'Analysera om anteckningen med AI';
+            b.addEventListener('click', () => korAi(true));
+            omkorRad.appendChild(b);
+            omkorRad.hidden = false;
+        };
+        if (form.dataset.antSteg === '2') visaOmkorKnapp();
+
+        // Snabbknapp "I dag" bredvid datumfältet.
+        const idagBtn = form.querySelector('[data-ant-idag-knapp]');
+        if (idagBtn && falt.datum) {
+            idagBtn.addEventListener('click', () => {
+                falt.datum.value = idagBtn.dataset.antIdagKnapp || form.dataset.antIdag || '';
+                delete falt.datum.dataset.antAiFylld;
+                sattFaltLage('datum', '', '');
+                uppdateraSaknade(false);
+                falt.datum.dispatchEvent(new Event('change', {bubbles: true}));
+            });
+        }
+
+        // När användaren redigerar ett fält: ta bort ev. AI-etikett eller saknas-markering direkt.
+        Object.entries(falt).forEach(([namn, el]) => {
+            if (!el) return;
+            const vidAndring = () => {
+                if (internAndring) return;
+                delete el.dataset.antAiFylld;
+                if (String(el.value || '').trim()) {
+                    sattFaltLage(namn, '', '');
+                } else if (OBLIG.includes(namn)) {
+                    sattFaltLage(namn, 'saknas', 'Saknas — behöver fyllas i.');
+                } else {
+                    sattFaltLage(namn, '', '');
+                }
+                uppdateraSaknade(false);
+            };
+            el.addEventListener('input', vidAndring);
+            el.addEventListener('change', vidAndring);
+        });
+
+        // Om texten ändras efter AI-analys: markera förslag som inaktuellt så användaren kan analysera om.
+        textEl.addEventListener('input', () => {
+            if (internAndring) return;
+            if (steg1Fel && !steg1Fel.hidden) steg1Fel.hidden = true;
+            if (aiRuta && !aiRuta.hidden) {
+                aiRuta.classList.add('inaktuell');
+                const anv = aiRuta.querySelector('[data-ant-anvand]');
+                if (anv) {
+                    anv.disabled = true;
+                    anv.title = 'Texten har ändrats — klicka Analysera om anteckningen med AI.';
+                }
+            }
+        });
+
+        const oppnaSteg2 = () => {
+            form.dataset.antSteg = '2';
+            if (stegInput) stegInput.value = '2';
+            if (steg1Rad) steg1Rad.hidden = true;
+            steg2.hidden = false;
+            visaOmkorKnapp();
+        };
+
+        const ritaAiRuta = (data) => {
+            if (!aiRuta) return;
+            aiRuta.className = 'ant-ai-ruta notis ' + ((data.varningar && data.varningar.length) ? 'varning' : 'info');
+            aiRuta.classList.remove('inaktuell');
+            aiRuta.replaceChildren();
+
+            const rub = document.createElement('p');
+            const st = document.createElement('strong');
+            st.textContent = data.ai_svarade ? 'AI-förslag och ifyllda uppgifter' : 'Automatisk kontroll';
+            rub.appendChild(st);
+            aiRuta.appendChild(rub);
+
+            if (Array.isArray(data.varningar) && data.varningar.length) {
+                const ul = document.createElement('ul');
+                data.varningar.forEach(w => {
+                    const li = document.createElement('li');
+                    li.textContent = w;
+                    ul.appendChild(li);
+                });
+                aiRuta.appendChild(ul);
+            }
+
+            const kommentar = data.kommentar || (
+                data.ai_svarade && (!data.saknade || !data.saknade.length)
+                    ? 'Alla obligatoriska fält fylldes i utifrån din anteckning — kontrollera dem innan du sparar.'
+                    : ''
+            );
+            if (kommentar) {
+                const kp = document.createElement('p');
+                kp.textContent = kommentar;
+                aiRuta.appendChild(kp);
+            }
+
+            if (data.text) {
+                const fl = document.createElement('p');
+                fl.className = 'ant-forslag-etikett';
+                const fls = document.createElement('strong');
+                fls.textContent = 'Föreslagen formulering av anteckningen:';
+                fl.appendChild(fls);
+                aiRuta.appendChild(fl);
+
+                const fp = document.createElement('p');
+                fp.className = 'anmal-granska-forslag';
+                fp.dataset.antForslagText = '1';
+                fp.textContent = data.text;
+                aiRuta.appendChild(fp);
+
+                const rad = document.createElement('div');
+                rad.className = 'knapprad ant-ai-knappar';
+                const anv = document.createElement('button');
+                anv.type = 'button';
+                anv.className = 'sekundar liten';
+                anv.dataset.antAnvand = '1';
+                anv.textContent = 'Använd förslaget';
+                const ater = document.createElement('button');
+                ater.type = 'button';
+                ater.className = 'lankknapp liten';
+                ater.dataset.antAterstall = '1';
+                ater.textContent = 'Återställ min originaltext';
+                ater.hidden = true;
+                kopplaForslagKnappar(data.text, anv, ater);
+                rad.append(anv, ater);
+                aiRuta.appendChild(rad);
+            }
+            aiRuta.hidden = false;
+        };
+
+        const korAi = async (tvingaFyll = false) => {
+            if (textEl.value.trim().length < 5) {
+                if (steg1Fel) {
+                    steg1Fel.textContent = 'Skriv minst 5 tecken i anteckningen innan du går vidare.';
+                    steg1Fel.hidden = false;
+                }
+                textEl.focus();
+                return;
+            }
+            if (steg1Fel) steg1Fel.hidden = true;
+            const omkorBtn = omkorRad && omkorRad.querySelector('[data-ant-omkor]');
+            const yta = textEl.closest('.formulera-falt');
+            const las = (pa) => {
+                if (yta) yta.classList.toggle('arbetar', pa);
+                textEl.readOnly = pa;
+                if (pa) textEl.setAttribute('aria-busy', 'true'); else textEl.removeAttribute('aria-busy');
+                steg1Btn.disabled = pa;
+                steg1Btn.textContent = pa ? 'Analyserar och fyller i…' : grundBtnText;
+                if (omkorBtn) {
+                    omkorBtn.disabled = pa;
+                    omkorBtn.textContent = pa ? 'Analyserar om…' : 'Analysera om anteckningen med AI';
+                }
+            };
+            las(true);
+            const chatt = window.diariumAiChatt;
+            const jid = 'anteckning:ai';
+            if (chatt) {
+                chatt.starta({
+                    id: jid, tid: 'kort',
+                    text: 'Jag läser din anteckning, föreslår en saklig formulering och fyller i de fält som framgår — vänta några sekunder…',
+                });
+            }
+
+            const fd = new FormData();
+            fd.append('text', textEl.value);
+            if (form.dataset.antMedProcess === '1') fd.append('med_process', '1');
+            const headers = {};
+            const tok = csrf();
+            if (tok && form.dataset.antPersonalingang !== '1') headers['X-CSRF'] = tok;
+
+            try {
+                const r = await fetch(form.dataset.antForslag, {method: 'POST', body: fd, headers});
+                if (!r.ok) {
+                    let msg = 'Kunde inte analysera anteckningen just nu (' + r.status + ').';
+                    try { msg = (await r.json()).detail || msg; } catch (_) {}
+                    throw new Error(msg);
+                }
+                const data = await r.json();
+                const forstaSteg2 = form.dataset.antSteg !== '2';
+                const saknadeSet = new Set(Array.isArray(data.saknade) ? data.saknade : []);
+                las(false);
+                oppnaSteg2();
+
+                internAndring = true;
+                Object.entries(falt).forEach(([namn, el]) => {
+                    if (!el) return;
+                    const varde = String(data[namn] || '').trim();
+                    if (forstaSteg2 && saknadeSet.has(namn)) {
+                        // Rensa eventuella SSR-grundvärden så att obligatoriska fält som saknas i anteckningen blir tydligt tomma.
+                        el.value = '';
+                        delete el.dataset.antAiFylld;
+                        sattFaltLage(namn, 'saknas', 'Saknas — behöver fyllas i.');
+                        return;
+                    }
+                    const skaFylla = varde && (forstaSteg2 || !String(el.value || '').trim() || tvingaFyll || el.dataset.antAiFylld === '1');
+                    if (skaFylla) {
+                        el.value = varde;
+                        el.dataset.antAiFylld = '1';
+                        sattFaltLage(namn, 'ai', 'Ifyllt av AI — kontrollera.');
+                    } else if (OBLIG.includes(namn) && !String(el.value || '').trim()) {
+                        sattFaltLage(namn, 'saknas', 'Saknas — behöver fyllas i.');
+                    }
+                });
+                internAndring = false;
+
+                ritaAiRuta(data);
+                const kvar = uppdateraSaknade(true);
+                if (chatt) {
+                    const txt = kvar.length
+                        ? 'Jag fyllde i de uppgifter som framgick. Komplettera ' + kvar.map(n => ETIKETT[n] || n).join(', ') + ' innan du sparar.'
+                        : 'Klart — jag har föreslagit en formulering och fyllt i fälten. Kontrollera och spara när du är nöjd.';
+                    chatt.klar(jid, txt);
+                }
+                if (kvar.length && falt[kvar[0]]) falt[kvar[0]].focus();
+            } catch (e) {
+                const forstaSteg2 = form.dataset.antSteg !== '2';
+                las(false);
+                oppnaSteg2();
+                if (forstaSteg2) {
+                    internAndring = true;
+                    OBLIG.forEach(namn => {
+                        if (falt[namn]) {
+                            falt[namn].value = '';
+                            delete falt[namn].dataset.antAiFylld;
+                        }
+                    });
+                    internAndring = false;
+                }
+                ritaAiRuta({
+                    ai_svarade: false,
+                    kommentar: (e && e.message) ? e.message + ' Du kan fylla i fälten manuellt och spara direkt.' : 'AI-stödet svarar inte just nu. Fyll i de markerade fälten manuellt så kan du spara direkt.',
+                    varningar: [],
+                    text: '',
+                });
+                const kvar = uppdateraSaknade(true);
+                if (chatt) chatt.fel(jid, 'Jag kunde inte analysera anteckningen just nu. Fyll i de markerade fälten manuellt så kan du spara direkt.');
+                if (kvar.length && falt[kvar[0]]) falt[kvar[0]].focus();
+            }
+        };
+
+        steg1Btn.addEventListener('click', () => korAi(false));
+
+        // Hindra att formuläret skickas innan steg 2 visats, eller medan obligatoriska fält saknas.
+        form.addEventListener('submit', (e) => {
+            if (form.dataset.antSteg !== '2') {
+                e.preventDefault();
+                korAi(false);
+                return;
+            }
+            const kvar = uppdateraSaknade(true);
+            if (kvar.length > 0) {
+                e.preventDefault();
+                if (falt[kvar[0]]) falt[kvar[0]].focus();
+            }
+        });
+    };
+
+    const init = () => document.querySelectorAll('form[data-ant-stegvis]').forEach(bindForm);
+    document.addEventListener('htmx:afterSettle', init);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

@@ -1,0 +1,147 @@
+{# Gemensamt tvåstegsformulär för tjänsteanteckning (TA2–TA4, beslut av användaren 2026-12-07).
+   Steg 1 visar enbart fältet Anteckning. Vid klick på Fortsätt använder lokalt AI-stöd texten för att
+   föreslå en saklig formulering, fylla i fält som framgår och tydligt markera obligatoriska fält som saknas. #}
+{% macro tjansteanteckning_form(
+    action,
+    forslag_url,
+    anteckningar,
+    idag,
+    htmx=True,
+    form_id="",
+    arende_id=None,
+    processer=None,
+    egna_arenden=None,
+    steg=1,
+    v=None,
+    ai=None,
+    saknade=None,
+    saknade_etiketter=None,
+    fel_falt=None,
+    med_formulera_attr=False,
+    avbryt_url="",
+    personalingang=False
+) %}
+{% set vals = v or {} %}
+{% set sak = saknade or [] %}
+<form{% if form_id %} id="{{ form_id }}"{% endif %}
+      {% if htmx %}hx-post="{{ action }}" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" data-kraver-inmatning{% else %}method="post" action="{{ action }}" novalidate{% endif %}
+      class="ant-stegvis-form{% if personalingang %} oppet-begar{% endif %}"
+      data-ant-stegvis
+      data-ant-steg="{{ steg }}"
+      data-ant-forslag="{{ forslag_url }}"
+      data-ant-idag="{{ idag }}"
+      {% if processer %}data-ant-med-process="1"{% endif %}
+      {% if personalingang %}data-ant-personalingang="1"{% endif %}>
+    {% if arende_id %}<input type="hidden" name="arende_id" value="{{ arende_id }}">{% endif %}
+    {% if not htmx %}<input type="hidden" name="steg" value="{{ steg }}" data-ant-steg-input>{% endif %}
+
+    <div class="form-row ant-text-rad">
+        <label for="ant-text">Anteckning *</label>
+        <span class="formulera-falt flera-rader">
+            <textarea id="ant-text" name="text" rows="6" required
+                      placeholder="Skriv vad som sades eller hände – t.ex. telefonsamtal med vårdnadshavare, möte eller besök, datum och vem du talade med."
+                      {% if med_formulera_attr %}data-formulera="anteckning"{% endif %}
+                      {% if fel_falt == 'text' %}aria-invalid="true"{% endif %}>{{ vals.text or "" }}</textarea>
+        </span>
+    </div>
+
+    <div class="ant-steg1-rad knapprad" data-ant-steg1{% if personalingang %} data-anmal-granska-del{% endif %}{% if steg == 2 %} hidden{% endif %}>
+        {% if avbryt_url %}<a class="knapp sekundar anmal-avbryt" href="{{ avbryt_url }}">Avbryt</a>{% endif %}
+        <button type="button" data-ant-steg1-knapp>Fortsätt — kontrollera och fyll i med AI</button>
+        {% if not htmx %}<noscript><button type="submit" name="steg" value="1" class="sekundar">Fortsätt utan skript</button></noscript>{% endif %}
+    </div>
+    <div class="ant-steg1-fel notis fel" data-ant-steg1-fel role="alert" hidden></div>
+
+    <div class="ant-steg2" data-ant-steg2{% if steg != 2 %} hidden{% endif %}>
+        <div class="notis varning ant-saknade-notis" data-ant-saknade-notis role="alert"{% if not sak %} hidden{% endif %}>
+            {% if sak %}
+            <p><strong>Obligatoriska uppgifter saknas i din anteckning och behöver fyllas i:</strong>
+                {{ (saknade_etiketter or sak) | join(", ") }}.</p>
+            {% endif %}
+        </div>
+
+        <div class="ant-ai-ruta notis {{ 'varning' if (ai and ai.varningar) else 'info' }}" data-ant-ai-ruta role="status" aria-live="polite"{% if not ai %} hidden{% endif %}>
+            {% if ai %}
+            <p><strong>{{ "AI-förslag och ifyllda uppgifter" if ai.ai_svarade else "Automatisk kontroll" }}</strong></p>
+            {% if ai.varningar %}
+            <ul>{% for w in ai.varningar %}<li>{{ w }}</li>{% endfor %}</ul>
+            {% endif %}
+            {% if ai.kommentar %}<p>{{ ai.kommentar }}</p>{% endif %}
+            {% if ai.text %}
+            <p class="ant-forslag-etikett"><strong>Föreslagen formulering av anteckningen:</strong></p>
+            <p class="anmal-granska-forslag" data-ant-forslag-text>{{ ai.text }}</p>
+            <div class="knapprad ant-ai-knappar">
+                <button type="button" class="sekundar liten" data-ant-anvand>Använd förslaget</button>
+                <button type="button" class="lankknapp liten" data-ant-aterstall hidden>Återställ min originaltext</button>
+            </div>
+            {% endif %}
+            {% endif %}
+        </div>
+
+        <div class="ant-omkor-rad" data-ant-omkor-rad hidden></div>
+
+        <div class="tvakol">
+            <div class="form-row{% if 'typ' in sak or fel_falt == 'typ' %} ant-saknas{% endif %}" data-ant-falt="typ">
+                <label for="ant-typ">Vad gäller det? *</label>
+                {% set ssr_typ = vals.typ or ('TELEFON' if htmx and steg == 1 else '') %}
+                <select id="ant-typ" name="typ" required{% if 'typ' in sak or fel_falt == 'typ' %} aria-invalid="true"{% endif %}>
+                    <option value=""{% if not ssr_typ %} selected{% endif %}>Välj vad anteckningen gäller…</option>
+                    {% for k, t in anteckningar.items() %}<option value="{{ k }}"{% if ssr_typ == k %} selected{% endif %}>{{ t }}</option>{% endfor %}
+                </select>
+                <small class="ant-falt-status" data-ant-status="typ">{% if 'typ' in sak %}Saknas — behöver fyllas i.{% elif ai and vals.typ %}Ifyllt av AI — kontrollera.{% endif %}</small>
+            </div>
+            <div class="form-row{% if 'datum' in sak or fel_falt == 'datum' %} ant-saknas{% endif %}" data-ant-falt="datum">
+                <label for="ant-datum">Datum *</label>
+                <div class="ant-datum-rad">
+                    <input type="date" id="ant-datum" name="datum" value="{{ vals.datum or (idag if htmx and steg == 1 else '') }}" max="{{ idag }}" required{% if 'datum' in sak or fel_falt == 'datum' %} aria-invalid="true"{% endif %}>
+                    <button type="button" class="sekundar liten ant-idag-knapp" data-ant-idag-knapp="{{ idag }}">I dag</button>
+                </div>
+                <small class="ant-falt-status" data-ant-status="datum">{% if 'datum' in sak %}Saknas — behöver fyllas i.{% elif ai and vals.datum %}Ifyllt av AI — kontrollera.{% endif %}</small>
+            </div>
+        </div>
+
+        <div class="form-row{% if 'rubrik' in sak or fel_falt == 'rubrik' %} ant-saknas{% endif %}" data-ant-falt="rubrik">
+            <label for="ant-rubrik">Rubrik (högst 80 tecken, inga namn) *</label>
+            <input type="text" id="ant-rubrik" name="rubrik" value="{{ vals.rubrik or '' }}"
+                   {% if med_formulera_attr %}data-formulera="anteckning_rubrik" data-sammanhang="#ant-text"{% endif %}
+                   maxlength="80" required autocomplete="off"
+                   placeholder="Till exempel Samtal med vårdnadshavare om skolskjuts"
+                   {% if 'rubrik' in sak or fel_falt == 'rubrik' %}aria-invalid="true"{% endif %}>
+            <small class="ant-falt-status" data-ant-status="rubrik">{% if 'rubrik' in sak %}Saknas — behöver fyllas i.{% elif ai and vals.rubrik %}Ifyllt av AI — kontrollera.{% endif %}</small>
+        </div>
+
+        <div class="form-row" data-ant-falt="med_vem">
+            <label for="ant-med">Med vem? (frivilligt)</label>
+            <input type="text" id="ant-med" name="med_vem" value="{{ vals.med_vem or '' }}" maxlength="200" autocomplete="off"
+                   placeholder="Till exempel vårdnadshavare till elev i 4B">
+            <small class="ant-falt-status" data-ant-status="med_vem">{% if ai and vals.med_vem %}Ifyllt av AI — kontrollera.{% endif %}</small>
+        </div>
+
+        {% if processer %}
+        <div class="form-row" data-ant-falt="process_kod">
+            <label for="ant-process">Process (frivilligt)</label>
+            <select id="ant-process" name="process_kod">
+                <option value="">Välj process – eller låt AI-stödet föreslå</option>
+                {% for p in processer %}<option value="{{ p.kod }}"{% if vals.process_kod == p.kod %} selected{% endif %}>{{ p.kod }} {{ p.namn }}</option>{% endfor %}
+            </select>
+            <small class="ant-falt-status" data-ant-status="process_kod">{% if ai and vals.process_kod %}Ifyllt av AI — kontrollera.{% endif %}</small>
+        </div>
+        {% endif %}
+
+        {% if egna_arenden %}
+        <div class="form-row" data-ant-falt="arende_id">
+            <label for="ant-arende">Koppla till eget pågående ärende (frivilligt)</label>
+            <select id="ant-arende" name="arende_id"{% if fel_falt == 'arende_id' %} aria-invalid="true"{% endif %}>
+                <option value="">Fristående tjänsteanteckning (koppla inte till ärende)</option>
+                {% for a in egna_arenden %}<option value="{{ a.id }}"{% if (vals.arende_id | string) == (a.id | string) %} selected{% endif %}>{{ a.arende_nr }} · {{ a.typ_namn }}{% if a.rubrik %} — {{ a.rubrik }}{% endif %}</option>{% endfor %}
+            </select>
+        </div>
+        {% endif %}
+
+        <div class="knapprad">
+            {% if avbryt_url %}<a class="knapp sekundar anmal-avbryt" href="{{ avbryt_url }}">Avbryt</a>{% endif %}
+            <button type="submit" data-ant-spara>Spara anteckningen</button>
+        </div>
+    </div>
+</form>
+{% endmacro %}

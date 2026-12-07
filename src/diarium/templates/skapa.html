@@ -2,6 +2,7 @@
 {% from "_hjalp.html" import hjalp %}
 {% from "_steg.html" import stegrad %}
 {% from "_ikoner.html" import ikon %}
+{% from "_tjansteanteckning_form.html" import tjansteanteckning_form %}
 {% block title %}Skapa{% endblock %}
 {% block heading %}Skapa{% endblock %}
 {% block content %}
@@ -112,21 +113,15 @@
 
 <details class="kort fallbar fas-ram fas-in skapa-del" id="anteckning" name="skapa" data-minns="skapa-anteckning"{% if oppen == "anteckning" %} open{% endif %}>
 <summary><span class="del-ikon">{{ ikon("anteckning") }}</span><span class="sum-rubrik">Tjänsteanteckning</span><span class="kort-om">Det viktiga från ett samtal, ett möte eller ett besök. Den blir en handling som skolan har skrivit.</span></summary>
-<form hx-post="/api/skapa/anteckning" hx-disabled-elt="button" data-kraver-inmatning>
-    <div class="form-row"><label for="ant-typ">Vad gäller det?</label>
-        <select id="ant-typ" name="typ">{% for k, t in anteckningar.items() %}<option value="{{ k }}">{{ t }}</option>{% endfor %}</select></div>
-    <div class="form-row"><label for="ant-rubrik">Rubrik (högst 80 tecken, inga namn)</label>
-        <input type="text" id="ant-rubrik" name="rubrik" data-formulera="anteckning_rubrik" data-sammanhang="#ant-text" maxlength="80" required autocomplete="off" placeholder="Till exempel Samtal med vårdnadshavare om skolskjuts"></div>
-    <div class="form-row"><label for="ant-datum">Datum (tomt = i dag)</label>
-        <input type="date" id="ant-datum" name="datum" value="{{ idag }}" max="{{ idag }}"></div>
-    <div class="form-row"><label for="ant-med">Med vem? (frivilligt)</label>
-        <input type="text" id="ant-med" name="med_vem" autocomplete="off" placeholder="Till exempel vårdnadshavare till elev i 4B"></div>
-    <div class="form-row"><label for="ant-process">Process (frivilligt)</label>
-        <select id="ant-process" name="process_kod"><option value="">Välj process – eller låt AI-stödet föreslå</option>{% for p in processer %}<option value="{{ p.kod }}">{{ p.kod }} {{ p.namn }}</option>{% endfor %}</select></div>
-    <div class="form-row"><label for="ant-text">Anteckning</label>
-        <textarea id="ant-text" name="text" data-formulera="anteckning" rows="6" required></textarea></div>
-    <button type="submit">Spara anteckningen</button>
-</form>
+{{ tjansteanteckning_form(
+    action="/api/skapa/anteckning",
+    forslag_url="/api/skapa/anteckning/forslag",
+    anteckningar=anteckningar,
+    idag=idag,
+    htmx=True,
+    processer=processer,
+    med_formulera_attr=True,
+) }}
 </details>
 
 <details class="kort fallbar fas-ram fas-samla skapa-del" id="nytt-arende" name="skapa" data-minns="skapa-arende"{% if oppen == "arende" %} open{% endif %}>

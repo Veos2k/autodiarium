@@ -54,6 +54,7 @@ def test_personalingang_utan_112_och_med_registrera_uppgifter(env, mejl):
     # Ändrat medvetet (P1-IMP-01): Registrera uppgifter har nu fyra val inkl. Oro för barn eller elev (?val=oro).
     # Ändrat medvetet (beslut av användaren 2026-12-04, KP1): femte kortet Klagomål (?val=klagomal) enbart för verifierad personal bakom Porten.
     # Ändrat medvetet (beslut av användaren 2026-12-06, OF1): sjätte kortet Omhändertaget föremål (?val=foremal, 5 kap. 22–24 §§ skollagen).
+    # Ändrat medvetet (beslut av användaren 2026-12-07, TA1): sjunde kortet Tjänsteanteckning (?val=anteckning).
     reg_kort = [(a["id"], a["href"], a.select_one("strong").get_text(strip=True)) for a in reg.select("a.li-val-ruta")]
     assert reg_kort == [
         ("li-val-elev", "/lamna-in?val=elev", "Kränkning"),
@@ -62,6 +63,7 @@ def test_personalingang_utan_112_och_med_registrera_uppgifter(env, mejl):
         ("li-val-fil", "/lamna-in?val=fil", "Handling"),
         ("li-val-klagomal", "/lamna-in?val=klagomal", "Klagomål"),
         ("li-val-foremal", "/lamna-in?val=foremal", "Omhändertaget föremål"),
+        ("li-val-anteckning", "/lamna-in?val=anteckning", "Tjänsteanteckning"),
     ], reg_kort
     assert [a["href"] for a in hamta.select("a.li-val-ruta")] == ["/lamna-in?val=tjanst", "/lamna-in?val=mina"]
 
@@ -222,7 +224,7 @@ def test_alla_rapporteringsvagar_enhetlig_ux(env, mejl):
     s_start = BeautifulSoup(client.get("/lamna-in").text, "html.parser")
     assert "oro för en elev" not in s_start.select_one("#li-val-elev").get_text().lower()
 
-    for url in ("/lamna-in?val=elev", "/lamna-in?val=oro", "/lamna-in?val=olycka", "/lamna-in?val=fil", "/lamna-in?val=tjanst"):
+    for url in ("/lamna-in?val=elev", "/lamna-in?val=oro", "/lamna-in?val=olycka", "/lamna-in?val=fil", "/lamna-in?val=anteckning", "/lamna-in?val=tjanst"):
         s = BeautifulSoup(client.get(url).text, "html.parser")
         assert _utan_ai(s), url
         assert s.select_one("section.kort.fas-ram.fas-in") is not None, f"saknar fas-ram fas-in på {url}"

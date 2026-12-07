@@ -314,6 +314,8 @@ def _egen_handling_etikett(beskrivning, arende_typ, lopnr, antal_i_arende, datum
         bas = "Din komplettering"
     elif "uppföljning" in b:
         bas = "Din uppföljning"
+    elif "tjänsteanteckning" in b or "telefonsamtal" in b:
+        bas = "Din tjänsteanteckning"
     elif "bifogad" in b:
         bas = "Din bifogade fil"
     elif arende_typ == "OMHANDERTAGANDE":

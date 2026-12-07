@@ -1286,6 +1286,31 @@ async def skapa_filer(request: Request):
         conn.close()
 
 
+@app.post("/api/skapa/anteckning/forslag")
+async def skapa_anteckning_forslag(request: Request):
+    """Lokal AI-analys av tjänsteanteckning (TA3, TA5): föreslår formulering, fyller i fält och markerar saknade."""
+    from . import formulera
+    from .service import stockholm_now
+
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE", "EHT")
+    form = await request.form()
+    text = str(form.get("text") or "").strip()
+    if len(text) < 5 or len(text) > 8000:
+        raise HTTPException(400, "Skriv minst 5 tecken i anteckningen innan AI analyserar den.",
+                            headers={"X-Fel-Falt": "text"})
+    med_process = str(form.get("med_process") or "").strip() == "1" and user["roll"] != "EHT"
+    processer = []
+    if med_process:
+        conn = get_db()
+        try:
+            processer = [(r["kod"], r["namn"]) for r in conn.execute("SELECT kod, namn FROM process ORDER BY kod")]
+        finally:
+            conn.close()
+    idag = stockholm_now().date().isoformat()
+    res = await formulera.anteckning_utkast(text, idag=idag, processer=processer, personalingang=False)
+    return JSONResponse(res, headers=kvitto(None))
+
+
 @app.post("/api/skapa/anteckning")
 async def skapa_anteckning(request: Request):
     """Skriv en tjänsteanteckning (telefonsamtal, möte, besök). Den blir en upprättad handling."""
@@ -5453,6 +5478,8 @@ from .klagomal_rutter import registrera_rutter as _klagomal_rutter  # noqa: E402
 _klagomal_rutter(app)
 from .foremal import registrera_rutter as _foremal_rutter  # noqa: E402  omhändertagande av föremål (5 kap. 22–24 §§ skollagen)
 _foremal_rutter(app)
+from .anteckning_portal import registrera_rutter as _anteckning_portal_rutter  # noqa: E402  tjänsteanteckning bakom Porten (TA1–TA6)
+_anteckning_portal_rutter(app)
 from . import eht as _eht  # noqa: E402  EHT version 2: formulär, Elevkort, skolregistret (användaren 2026-10-21)
 _eht.register(app)  # före ui-vägarna, som har en väg som fångar allt annat
 from .styrdokument_rutter import registrera_rutter as _styrdokument_rutter  # noqa: E402  den öppna sidan och kopiorna

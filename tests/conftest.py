@@ -114,6 +114,7 @@ _TAKT_DICTS = (
     ("diarium.ui", ("_BEGAR_SENASTE",)),
     ("diarium.eht", ("_ANMAL_SENASTE", "_GRANSKA_SENASTE", "_KOMPL_SENASTE", "_PERSONVAL_SENASTE")),
     ("diarium.foremal", ("_SENASTE", "_FORSLAG_SENASTE")),
+    ("diarium.anteckning_portal", ("_SENASTE", "_FORSLAG_SENASTE")),
     ("diarium.klagomal_rutter", ("_KLAGOMAL_SENASTE", "_PERSONAL_KLAGOMAL_SENASTE")),
 )
 

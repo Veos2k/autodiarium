@@ -541,3 +541,233 @@ async def foremal_utkast(beskrivning, foremal="", klass="", elev_namn="", vanta=
         "ai_svarade": ai_svarade,
         "ai_fel": ai_fel,
     }
+
+
+_ANT_TELEFON_ORD = re.compile(
+    r"\b(telefonsamtal\w*|telefon\w*|ringde|ringt|uppringd\w*|motring\w*|per\s+tel\w*)\b",
+    re.I,
+)
+_ANT_MOTE_ORD = re.compile(
+    r"\b(möte\w*|sammanträde\w*|träffades|eht-möte\w*|evk|utvecklingssamtal\w*|elevhälsomöte\w*|uppföljningsmöte\w*)\b",
+    re.I,
+)
+_ANT_BESOK_ORD = re.compile(
+    r"\b(besök\w*|kom\s+förbi|kom\s+in\s+på|på\s+expeditionen|hembesök\w*)\b",
+    re.I,
+)
+_ANT_HALSA_ORD = re.compile(
+    r"\b(allergi\w*|nötallergi\w*|medicin\w*|diagnos\w*|läkarintyg\w*|sjukdom\w*|epipen|diabetes|epilepsi|astma|"
+    r"psykisk\w*|skolskötersk\w*|skolläkar\w*|sjukhus\w*|recept\w*|bup|adhd|autism|terapi\w*|sjukvård\w*|"
+    r"självskad\w*|suicid\w*|självmord\w*)\b",
+    re.I,
+)
+_SV_MANADER = {
+    "jan": 1, "januari": 1, "feb": 2, "februari": 2, "mar": 3, "mars": 3,
+    "apr": 4, "april": 4, "maj": 5, "jun": 6, "juni": 6, "jul": 7, "juli": 7,
+    "aug": 8, "augusti": 8, "sep": 9, "sept": 9, "september": 9,
+    "okt": 10, "oktober": 10, "nov": 11, "november": 11, "dec": 12, "december": 12,
+}
+_SV_DATUM_RE = re.compile(
+    r"\b(\d{1,2})\s+(januari|jan|februari|feb|mars|mar|april|apr|maj|juni|jun|juli|jul|"
+    r"augusti|aug|september|sept|sep|oktober|okt|november|nov|december|dec)(?:\s+(\d{4}))?\b",
+    re.I,
+)
+_ISO_DATUM_RE = re.compile(r"\b(20\d{2}-\d{2}-\d{2})\b")
+
+_ANTECKNING_SYSTEM = (
+    "Du hjälper skolpersonal på en svensk skola att göra en tjänsteanteckning i diariet utifrån personalens råa "
+    "anteckning.\n"
+    "Svara bara med JSON: {\"typ\": \"TELEFON\"|\"MOTE\"|\"BESOK\"|\"ANNAT\"|\"\", \"rubrik\": \"...\", "
+    "\"datum\": \"ÅÅÅÅ-MM-DD\" eller \"\", \"med_vem\": \"...\", \"process_kod\": \"...\", "
+    "\"text\": \"...\", \"kommentar\": \"...\"}.\n"
+    "Regler:\n"
+    "1. typ: välj TELEFON (telefonsamtal), MOTE (möte), BESOK (besök) eller ANNAT BARA om det framgår av texten. "
+    "Om texten inte anger vilken sorts kontakt det var (t.ex. bara 'pratade med'), svara med tom sträng \"\".\n"
+    "2. rubrik: kort, neutral diarierubrik på högst 80 tecken, UTAN personnamn på elever/vårdnadshavare/privatpersoner, "
+    "personnummer, telefonnummer, e-post eller känsliga diagnoser (skriv t.ex. 'Telefonsamtal med vårdnadshavare om "
+    "anpassning – 4B' eller 'Möte om skolskjuts'). Ingen punkt på slutet. Är texten för vag för rubrik, lämna \"\".\n"
+    "3. datum: ange ÅÅÅÅ-MM-DD (aldrig senare än dagens datum) BARA om datum eller relativ dag ('i dag', 'igår', "
+    "'i fredags', '3 dec') nämns i texten. Nämns inget datum, svara med tom sträng \"\". Gissa aldrig datum.\n"
+    "4. med_vem: vem samtalet/mötet/besöket var med om det står i texten (t.ex. 'Vårdnadshavare till elev i 4B'), annars \"\".\n"
+    "5. process_kod: om en processlista anges och en process passar tydligt, ange dess kod; annars \"\".\n"
+    "6. text: skriv om till en saklig, kort och tydlig tjänsteanteckning på korrekt svenska. Behåll ALLA fakta, "
+    "namn, datum, tider och överenskommelser; hitta aldrig på något. Är texten redan saklig och tydlig, svara med \"\".\n"
+    "7. kommentar: 1–2 korta, hjälpsamma meningar på enkel svenska."
+)
+
+
+def _hitta_anteckning_typ(text):
+    """Deterministisk tolkning av anteckningstyp enbart när nyckelord tydligt anger sorten."""
+    txt = str(text or "")
+    if _ANT_TELEFON_ORD.search(txt):
+        return "TELEFON"
+    if _ANT_MOTE_ORD.search(txt):
+        return "MOTE"
+    if _ANT_BESOK_ORD.search(txt):
+        return "BESOK"
+    return ""
+
+
+def _hitta_anteckning_datum(text, idag_d):
+    """Deterministisk tolkning av explicit eller relativt datum (aldrig i framtiden)."""
+    from datetime import date, timedelta
+
+    txt = str(text or "")
+    m_iso = _ISO_DATUM_RE.search(txt)
+    if m_iso:
+        try:
+            d = date.fromisoformat(m_iso.group(1))
+            if date(2000, 1, 1) <= d <= idag_d:
+                return d.isoformat()
+        except ValueError:
+            pass
+    m_sv = _SV_DATUM_RE.search(txt)
+    if m_sv:
+        dag = int(m_sv.group(1))
+        man = _SV_MANADER.get(m_sv.group(2).lower())
+        ar = int(m_sv.group(3)) if m_sv.group(3) else idag_d.year
+        if man:
+            try:
+                d = date(ar, man, dag)
+                if not m_sv.group(3) and d > idag_d:
+                    d = date(ar - 1, man, dag)
+                if date(2000, 1, 1) <= d <= idag_d:
+                    return d.isoformat()
+            except ValueError:
+                pass
+    if re.search(r"\bi\s*förrgår\b|\bförrgår\b", txt, re.I):
+        return (idag_d - timedelta(days=2)).isoformat()
+    if re.search(r"\bi\s*går\b|\bigår\b", txt, re.I):
+        return (idag_d - timedelta(days=1)).isoformat()
+    if re.search(r"\bi\s*dag\b|\bidag\b", txt, re.I):
+        return idag_d.isoformat()
+    return ""
+
+
+def _saker_anteckning_datum(varde, idag_d):
+    """Validera att ett föreslaget datum är ett riktigt ISO-datum som inte ligger i framtiden."""
+    from datetime import date
+
+    ren = str(varde or "").strip()
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", ren):
+        return ""
+    try:
+        d = date.fromisoformat(ren)
+    except ValueError:
+        return ""
+    return d.isoformat() if date(2000, 1, 1) <= d <= idag_d else ""
+
+
+def _saker_anteckning_rubrik(forslag):
+    """Säkerställ att en föreslagen rubrik för tjänsteanteckning är kort, neutral och giltig i diariet."""
+    from .service import validate_beskrivning
+
+    ren = " ".join(str(forslag or "").split()).rstrip(".")
+    if not ren or len(ren) > KORT or validate_beskrivning(ren):
+        return ""
+    return ren
+
+
+async def anteckning_utkast(text, idag=None, processer=(), personalingang=False, vanta=45):
+    """Lokal AI-analys av en tjänsteanteckning (TA3, beslut av användaren 2026-12-07).
+    Föreslår saklig formulering, fyller i fält som framgår av texten och markerar obligatoriska fält som saknas.
+    Sparar ingenting i databasen."""
+    from datetime import date
+    from .service import stockholm_now
+
+    text = (text or "").strip()
+    idag_d = date.fromisoformat(idag) if idag else stockholm_now().date()
+    giltiga_processer = [(str(k).strip(), str(n).strip()) for k, n in (processer or ()) if str(k).strip()]
+    process_koder = {k for k, _ in giltiga_processer}
+
+    varningar = []
+    if _ANT_HALSA_ORD.search(text):
+        if personalingang:
+            varningar.append(
+                "Anteckningen verkar innehålla hälsouppgifter. Skriv bara det skolan behöver för skoldagen — ren vård- "
+                "eller journalinformation hör hemma hos skolsköterskan (patientdatalagen). Registratorn sekretessmarkerar handlingen."
+            )
+        else:
+            varningar.append(
+                "Anteckningen verkar innehålla uppgifter om hälsa — kontrollera sekretessmarkering (t.ex. OSL 21:1 eller 23:2) efter registrering."
+            )
+    if _ANMAL_OROS_ORD.search(text):
+        varningar.append(
+            "Vid misstanke om att ett barn far illa har du en egen lagstadgad skyldighet att genast göra en orosanmälan till "
+            "socialtjänsten (19 kap. 1 § SoL / 29 kap. 13 § skollagen)."
+        )
+
+    det_typ = _hitta_anteckning_typ(text)
+    det_datum = _hitta_anteckning_datum(text, idag_d)
+    typ = det_typ
+    datum = det_datum
+    rubrik = ""
+    med_vem = ""
+    process_kod = ""
+    forslag_text = ""
+    kommentar = ""
+    ai_svarade = False
+    ai_fel = ""
+
+    proc_rad = (
+        "\nTillgängliga processer (ange exakt kod i process_kod om tydlig, annars \"\"):\n"
+        + "\n".join(f"- {k}: {n}" for k, n in giltiga_processer[:40])
+        + "\n"
+        if giltiga_processer else "\nLämna process_kod som tom sträng \"\".\n"
+    )
+    prompt = (
+        f"Dagens datum: {idag_d.isoformat()}\n"
+        + proc_rad
+        + f"\nPersonalens anteckning:\n{text[:4000]}\n"
+    )
+    schema = {
+        "type": "object",
+        "properties": {
+            "typ": {"type": "string", "enum": ["TELEFON", "MOTE", "BESOK", "ANNAT", ""]},
+            "rubrik": {"type": "string", "maxLength": KORT},
+            "datum": {"type": "string", "maxLength": 10},
+            "med_vem": {"type": "string", "maxLength": 200},
+            "process_kod": {"type": "string", "maxLength": 20},
+            "text": {"type": "string", "maxLength": 4000},
+            "kommentar": {"type": "string", "maxLength": 400},
+        },
+        "required": ["typ", "rubrik", "datum", "med_vem", "process_kod", "text", "kommentar"],
+    }
+
+    try:
+        svar = await _llm(prompt, _ANTECKNING_SYSTEM, schema, vanta=vanta)
+        ai_svarade = True
+        ai_typ = str(svar.get("typ") or "").strip().upper()
+        typ = ai_typ if ai_typ in ("TELEFON", "MOTE", "BESOK", "ANNAT") else det_typ
+        rubrik = _saker_anteckning_rubrik(svar.get("rubrik"))
+        datum = _saker_anteckning_datum(svar.get("datum"), idag_d) or det_datum
+        med_vem = " ".join(str(svar.get("med_vem") or "").split())[:200]
+        ai_proc = str(svar.get("process_kod") or "").strip()
+        process_kod = ai_proc if ai_proc in process_koder else ""
+        ai_txt = str(svar.get("text") or "").strip()
+        if ai_txt and len(ai_txt) >= 5 and not _lika(ai_txt, text):
+            forslag_text = ai_txt
+        kommentar = str(svar.get("kommentar") or "").strip()
+    except Exception as e:
+        print(f"anteckning_utkast misslyckades: {type(e).__name__}: {e}")
+        ai_fel = "timeout" if isinstance(e, TimeoutError) else "fel"
+        kommentar = (
+            "AI-stödet stod i kö och hann inte svara just nu. Fyll i de markerade obligatoriska fälten manuellt så kan du spara direkt."
+            if ai_fel == "timeout" else
+            "AI-stödet svarar inte just nu. Fyll i de markerade obligatoriska fälten manuellt så kan du spara direkt."
+        )
+
+    saknade = [falt for falt, varde in (("typ", typ), ("rubrik", rubrik), ("datum", datum)) if not varde]
+    return {
+        "typ": typ,
+        "rubrik": rubrik,
+        "datum": datum,
+        "med_vem": med_vem,
+        "process_kod": process_kod,
+        "text": forslag_text,
+        "saknade": saknade,
+        "varningar": varningar,
+        "kommentar": kommentar,
+        "ai_svarade": ai_svarade,
+        "ai_fel": ai_fel,
+    }

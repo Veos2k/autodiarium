@@ -1666,6 +1666,27 @@ details.anmal-person-ruta[open] > summary { margin-bottom: .6rem; }
 .foremal-rektor[hidden] { display: none; }
 .porten-kom-ihag { display: inline-flex; align-items: center; gap: .45rem; font-weight: 400; font-size: .92rem; }
 .foremal-ai-rubrik { margin: .35rem 0 .25rem; }
+.ant-steg1-rad { margin-top: .5rem; }
+.ant-steg1-rad[hidden], .ant-steg1-fel[hidden], .ant-steg2[hidden], .ant-saknade-notis[hidden], .ant-ai-ruta[hidden], .ant-omkor-rad[hidden], .ant-ai-knappar button[hidden] { display: none; }
+.ant-stegvis-form input[type="text"], .ant-stegvis-form select { max-width: none; width: 100%; }
+.ant-steg2 { margin-top: .85rem; padding-top: .75rem; border-top: 1px solid var(--border); }
+.ant-saknade-notis { margin: 0 0 .75rem; }
+.ant-saknade-notis p { margin: 0; }
+.ant-ai-ruta { margin: 0 0 .75rem; }
+.ant-ai-ruta p, .ant-ai-ruta li { font-weight: 400; }
+.ant-ai-ruta ul { margin: .35rem 0 .45rem 1.2rem; }
+.ant-forslag-etikett { margin: .5rem 0 .2rem; }
+.ant-ai-knappar { margin-top: .4rem; }
+.ant-omkor-rad { margin: -.35rem 0 .75rem; }
+.ant-datum-rad { display: flex; gap: .45rem; align-items: center; }
+.ant-datum-rad input[type="date"] { flex: 1 1 auto; min-width: 0; }
+.ant-idag-knapp { flex: 0 0 auto; white-space: nowrap; }
+.ant-falt-status { display: block; margin-top: .2rem; font-size: .84rem; color: var(--muted); min-height: 1em; }
+.ant-falt-status:empty { display: none; }
+.form-row.ant-saknas label { color: var(--fara, #b42318); }
+.form-row.ant-saknas input, .form-row.ant-saknas select { border-color: var(--fara, #b42318); box-shadow: 0 0 0 1px var(--fara, #b42318); }
+.form-row.ant-saknas .ant-falt-status { color: var(--fara, #b42318); font-weight: 600; }
+.form-row.ant-ai-fylld .ant-falt-status { color: var(--primary); }
 details.maska-mer > summary { cursor: pointer; font-weight: 600; color: var(--primary); }
 /* Pröva handling i Beslut (beslut av användaren 2026-11-23): bedömning och maskningsverktyg först i två kolumner,
    därefter dokumentet i full bredd under för bästa läsbarhet. */

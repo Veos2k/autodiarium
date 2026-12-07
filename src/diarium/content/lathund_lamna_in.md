@@ -41,7 +41,7 @@ Dokument och andra filer:
 - avtal, överenskommelser och beställningar som verksamheten har skrivit under
 - rapporter om olyckor, tillbud och incidenter på skolgård, förskolegård, avdelning eller fritidshem
 - papper som har kommit in, skannade eller fotograferade: brev, blanketter, intyg och underskrifter
-- tjänsteanteckningar om viktiga samtal, i telefon eller på plats
+- tjänsteanteckningar om viktiga samtal, i telefon eller på plats (skriv direkt under Tjänsteanteckning på Personalingång)
 - sms och meddelanden i lärplattformen eller en chatt om något av det här: ta en skärmbild eller spara som PDF
 
 Kränkande behandling och oro för barn eller elev anmäler du till elevhälsan: välj Kränkning eller Oro för barn eller elev på Personalingång.
@@ -51,10 +51,10 @@ Kränkande behandling och oro för barn eller elev anmäler du till elevhälsan:
 Hälsa, diagnoser och kränkningar:
 
 1. Skicka det inte vidare med e-post.
-2. Spara mejlet som en mejlfil (.eml) eller som PDF (Skriv ut, Spara som PDF), eller ta en skärmbild.
-3. Lämna in filen på Personalingång.
-4. Radera mejlet och töm papperskorgen.
-5. Svara kort utan att upprepa innehållet: ”Tack för ditt mejl. Jag har tagit emot uppgifterna och hanterar ärendet i vårt säkra system.”
+2. Behöver mejlet sparas (t.ex. ett läkarintyg eller underlag i ett ärende): spara mejlet som .eml eller PDF och lämna in filen under Handling på Personalingång.
+3. Radera mejlet och töm papperskorgen.
+4. Svara kort utan att citera eller upprepa innehållet: ”Tack för ditt mejl. Av hänsyn till integritet och dataskydd hanterar vi inte känsliga uppgifter via e-post. Jag ringer upp dig.” (Rör det ren vård- eller journalinformation, hänvisa till skolsköterskan.)
+5. Behöver telefonsamtalet dokumenteras i ett ärende: skriv en kort tjänsteanteckning direkt på Personalingång (så ligger inget utkast kvar i mejl eller på datorn).
 
 ## Bra att veta
 

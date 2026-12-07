@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "_ikoner.html" import ikon %}
+{% from "_hjalp.html" import hjalp as hjalp_ikon %}
+{% from "_tjansteanteckning_form.html" import tjansteanteckning_form %}
+{% block title %}{% if klar %}Tjänsteanteckning sparad{% else %}Personalingång: tjänsteanteckning{% endif %}{% endblock %}
+{% block heading %}Personalingång{% endblock %}
+{# Tjänsteanteckning i Personalingången bakom Porten (TA1–TA6, beslut av användaren 2026-12-07).
+   Ingen fast text utanför [data-anmal-granska-del] och details#chatt nämner AI (E3). #}
+{% block content %}
+<section class="kort anmal-enkel lamna-in fas-ram {{ 'fas-skicka' if klar else 'fas-in' }}" aria-labelledby="anteckning-rubrik">
+{% if not klar %}<p class="anmal-byt"><a href="/lamna-in" id="anmal-byt">{{ ikon("tillbaka") }} Tillbaka till Personalingång</a></p>{% endif %}
+<div class="foremal-rubrik-rad">
+    <h2 id="anteckning-rubrik"><span class="del-ikon">{{ ikon("anteckning") }}</span>{% if klar %}Tjänsteanteckningen är sparad{% else %}Tjänsteanteckning{% endif %}</h2>
+    {% if not klar %}{% call hjalp_ikon("ant-lag-hjalp", "När ska man skriva tjänsteanteckning?") %}
+        <p><strong>Skriv tjänsteanteckning</strong> när ett telefonsamtal, möte eller besök tillför viktiga sakuppgifter till ett ärende eller har betydelse för skolan (t.ex. anpassningar, längre frånvaro, allergi-/säkerhetsrutiner eller klagomål).</p>
+        <p><strong>Skriv inte tjänsteanteckning</strong> för vardagliga frågor av ringa betydelse (kort sjukdom, tandläkarbesök, borttappade kläder). Ren vård- eller journalinformation hör hemma hos skolsköterskan (patientdatalagen).</p>
+    {% endcall %}{% endif %}
+</div>
+
+{% if klar %}
+<div class="notis klar" id="anteckning-klar" role="status">
+    <p><strong>Tjänsteanteckningen är sparad med nummer <span id="anteckning-nr">{{ lopnr }}</span>.</strong></p>
+    <p>Rubrik: <strong>{{ rubrik }}</strong> ({{ typ_text }}, {{ datum_vis }}).</p>
+    {% if arende_nr %}<p>Kopplad till ärende <strong>{{ arende_nr }}</strong>.</p>{% endif %}
+    <p>Upprättad av: <strong>{{ anmalare_namn }}</strong> ({{ anmalare_epost }}). {% if mejlat %}Kvitto skickat till din e-post.{% endif %}</p>
+    <p>Registratorn granskar klassificering och eventuell sekretess. Du behöver inte spara någon kopia lokalt.</p>
+</div>
+<p class="knapprad">{% if arende_nr %}<a class="knapp" href="/lamna-in/mina">{{ ikon("lista_bock") }} Öppna Min sida</a> {% endif %}<a class="knapp{% if arende_nr %} sekundar{% endif %}" href="/lamna-in">{{ ikon("tillbaka") }} Tillbaka till Personalingång</a></p>
+{% else %}
+<p class="ledtext foremal-led">Dokumentera ett viktigt telefonsamtal, möte eller besök direkt i diariet. Skriv bara själva anteckningen först — i nästa steg kontrollerar du övriga fält innan du sparar. Upprättas av <strong>{{ anmalare_namn }}</strong> ({{ anmalare_epost }}).</p>
+{% if fel %}<p class="fel" id="anteckning-fel" role="alert">{{ fel }}</p>{% endif %}
+
+{{ tjansteanteckning_form(
+    action="/lamna-in/anteckning",
+    forslag_url="/lamna-in/anteckning/forslag",
+    anteckningar=anteckningar,
+    idag=idag,
+    htmx=False,
+    form_id="anteckning-form",
+    egna_arenden=egna_arenden,
+    steg=steg,
+    v=v,
+    ai=ai,
+    saknade=saknade,
+    saknade_etiketter=saknade_etiketter,
+    fel_falt=fel_falt,
+    avbryt_url="/lamna-in",
+    personalingang=True,
+) }}
+{% endif %}
+</section>
+{% if porten %}{% include "_li_fraga.html" %}{% include "_li_porten.html" %}{% endif %}
+{% endblock %}

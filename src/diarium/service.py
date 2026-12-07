@@ -3093,6 +3093,7 @@ NOTIS_TEXT = {
     "foremal_nytt": "Ett omhändertagande av föremål har dokumenterats (5 kap. 22–24 §§ skollagen). Kontrollera tidsfrist och sekretess.",
     "foremal_polis": "Brådskande: ett omhändertaget föremål kan behöva polisanmälas skyndsamt (5 kap. 23 § 2 st. skollagen).",
     "foremal_ej_aterlamnat": "Ett omhändertaget föremål är inte markerat som återlämnat i tid (5 kap. 23 § skollagen). Följ upp med berörd personal.",
+    "anteckning_personal": "En ny tjänsteanteckning har sparats via Personalingången. Granska klassificering och eventuell sekretess.",
     "personal_uppgift_klar": "Personal har klarmarkerat en tilldelad uppgift i ärendet. Läs eventuell återkoppling i ärendet.",
     "klagomal_fran_huvudman": "Huvudman har registrerat ett nytt klagomål. Kontrollera uppgifterna och handlingarna.",
     "huvudman_incident": "En personuppgiftsincident har registrerats. Se 72-timmarsgränsen på din startsida.",

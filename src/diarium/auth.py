@@ -223,7 +223,7 @@ def revisor_grind(conn, user, request):
 # dessutom att ärendet är ett elevärende.
 EHT_VAGAR = re.compile(
     r"^/(eht(/.*)?"
-    r"|api/eht/.*|api/formulera|api/chat(/steg)?|api/ai/aktivitet|api/sidhjalp|wiki(/[\w-]+)?"
+    r"|api/eht/.*|api/formulera|api/skapa/anteckning/forslag|api/chat(/steg)?|api/ai/aktivitet|api/sidhjalp|wiki(/[\w-]+)?"
     r"|api/arenden"
     r"|tjanst(/\d+(/fil/\d+)?)?|api/tjanst/\d+/(beslut|urval(/\d+)?)"
     r"|api/arenden/\d+/(deltagare(/\d+/(andra|ta-bort))?|uppgift|uppgift/\d+/klar|tilldela|avsluta)"

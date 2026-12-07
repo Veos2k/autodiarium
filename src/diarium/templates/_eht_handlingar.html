@@ -1,4 +1,5 @@
 {% from "_ikoner.html" import ikon %}
+{% from "_tjansteanteckning_form.html" import tjansteanteckning_form %}
 {# Filer och anteckningar i ett ärende i EHT: elevärendet (eht_arende.html) och ett ärende som rektorn har bjudit in
    någon i elevhälsan till (eht_inbjuden.html, användaren 2026-11-03). Kräver arende, oppet, handlingar, anteckningar,
    riktningar och idag. #}
@@ -36,23 +37,13 @@
 {% if oppet %}
 <details class="lagg-till-del">
 <summary><span class="rad-ikon">{{ ikon("anteckning") }}</span>Skriv en anteckning (samtal, möte, besök)</summary>
-<form hx-post="/api/eht/arenden/{{ arende.id }}/anteckning" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" data-kraver-inmatning>
-    <div class="tvakol">
-        <div class="form-row"><label for="ant-typ">Vad gäller den?</label>
-            <select id="ant-typ" name="typ" required>
-                {% for k, t in anteckningar.items() %}<option value="{{ k }}"{% if k == "MOTE" %} selected{% endif %}>{{ t }}</option>{% endfor %}
-            </select></div>
-        <div class="form-row"><label for="ant-datum">Datum</label>
-            <input type="date" id="ant-datum" name="datum" value="{{ idag }}" max="{{ idag }}"></div>
-    </div>
-    <div class="form-row"><label for="ant-rubrik">Rubrik (inga namn)</label>
-        <input type="text" id="ant-rubrik" name="rubrik" maxlength="80" autocomplete="off" required></div>
-    <div class="form-row"><label for="ant-med">Med vem (frivilligt)</label>
-        <input type="text" id="ant-med" name="med_vem" maxlength="200" autocomplete="off"></div>
-    <div class="form-row"><label for="ant-text">Vad sades eller hände?</label>
-        <textarea id="ant-text" name="text" rows="6" required></textarea></div>
-    <button type="submit">Spara anteckningen</button>
-</form>
+{{ tjansteanteckning_form(
+    action="/api/eht/arenden/" ~ arende.id ~ "/anteckning",
+    forslag_url="/api/skapa/anteckning/forslag",
+    anteckningar=anteckningar,
+    idag=idag,
+    htmx=True,
+) }}
 </details>
 <details class="lagg-till-del">
 <summary><span class="rad-ikon">{{ ikon("ladda_upp") }}</span>Lägg till en fil</summary>

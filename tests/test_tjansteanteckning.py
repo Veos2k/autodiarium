@@ -1,0 +1,392 @@
+"""Tjänsteanteckning i Personalingången och AI-styrt tvåstegsformulär (TA1–TA7, beslut av användaren 2026-12-07).
+Allt går via HTTP (AGENTS.md T1, T3, T4)."""
+import asyncio
+import json
+import os
+import re
+import sqlite3
+import sys
+from datetime import date, timedelta
+
+import pytest
+from bs4 import BeautifulSoup
+
+sys.path.insert(0, os.path.dirname(__file__))
+from anmal_hjalp import falsk_post, porten  # noqa: E402
+from test_eht_anmal import ANMALAN  # noqa: E402
+from test_elevarende_p0 import cid, env, logga_in  # noqa: E402,F401
+from test_en_sida import _utan_ai  # noqa: E402
+
+
+def _db(db):
+    c = sqlite3.connect(db)
+    c.row_factory = sqlite3.Row
+    return c
+
+
+@pytest.fixture
+def mejl(monkeypatch):
+    return falsk_post(monkeypatch)
+
+
+def _mock_utkast(svar):
+    async def fake_llm(prompt, system, schema, vanta=45):
+        fake_llm.prompt = prompt
+        fake_llm.schema = schema
+        return dict(svar)
+    return fake_llm
+
+
+def test_ta3_anteckning_utkast_komplett_ofullstandig_och_fallback(monkeypatch):
+    """TA3: anteckning_utkast fyller i fält som framgår, markerar saknade obligatoriska fält och skyddar rubriken."""
+    from diarium import formulera as fm
+
+    idag = date(2026, 12, 7)
+    igar = (idag - timedelta(days=1)).isoformat()
+
+    # 1. Komplett anteckning med relativt datum ("igår"), telefonsamtal och hälsoinnehåll -> inga saknade obligatoriska fält.
+    monkeypatch.setattr(fm, "_llm", _mock_utkast({
+        "typ": "TELEFON",
+        "rubrik": "Telefonsamtal med vårdnadshavare om allergi – 4B.",
+        "datum": igar,
+        "med_vem": "Vårdnadshavare till elev i 4B",
+        "process_kod": "3.3",
+        "text": "Vårdnadshavare till elev i 4B ringde om nötallergi inför utflykten. Överenskommelse: köket får uppdaterad lista.",
+        "kommentar": "Alla obligatoriska fält kunde fyllas i utifrån anteckningen.",
+    }))
+    r1 = asyncio.run(fm.anteckning_utkast(
+        "Igår ringde vårdnadshavare till elev i 4B om nötallergi inför utflykten. Vi kom överens om att köket får en ny lista.",
+        idag=idag.isoformat(),
+        processer=[("3.1", "Utbildning"), ("3.3", "Elevhälsa")],
+        personalingang=True,
+    ))
+    assert r1["ai_svarade"] is True
+    assert r1["typ"] == "TELEFON"
+    assert r1["datum"] == igar
+    assert r1["rubrik"] == "Telefonsamtal med vårdnadshavare om allergi – 4B"
+    assert r1["med_vem"] == "Vårdnadshavare till elev i 4B"
+    assert r1["process_kod"] == "3.3"
+    assert r1["saknade"] == []
+    assert "nötallergi" in r1["text"]
+    assert any("hälso" in w.lower() or "skolskötersk" in w.lower() for w in r1["varningar"])
+
+    # 2. Ofullständig anteckning utan datum och utan typ -> saknade listar exakt ["typ", "datum"].
+    monkeypatch.setattr(fm, "_llm", _mock_utkast({
+        "typ": "",
+        "rubrik": "Kontakt med vårdnadshavare om extra anpassningar",
+        "datum": "",
+        "med_vem": "Vårdnadshavare",
+        "process_kod": "",
+        "text": "Samtal med vårdnadshavare om extra anpassningar i matematik under våren.",
+        "kommentar": "Ange typ och datum innan du sparar.",
+    }))
+    r2 = asyncio.run(fm.anteckning_utkast(
+        "Pratade med en förälder om extra anpassningar i matte under våren.",
+        idag=idag.isoformat(),
+    ))
+    assert r2["typ"] == ""
+    assert r2["datum"] == ""
+    assert r2["rubrik"] == "Kontakt med vårdnadshavare om extra anpassningar"
+    assert r2["saknade"] == ["typ", "datum"]
+
+    # 3. Ogiltig rubrik (innehåller personnummer) + framtidsdatum -> avvisas och hamnar i saknade.
+    monkeypatch.setattr(fm, "_llm", _mock_utkast({
+        "typ": "MOTE",
+        "rubrik": "Möte om elev 20150101-1234",
+        "datum": "2099-01-01",
+        "med_vem": "",
+        "process_kod": "99.9",
+        "text": "Möte med mentor.",
+        "kommentar": "",
+    }))
+    r3 = asyncio.run(fm.anteckning_utkast(
+        "Hade ett möte med mentor om schemat.",
+        idag=idag.isoformat(),
+        processer=[("3.1", "Utbildning")],
+    ))
+    assert r3["typ"] == "MOTE"
+    assert r3["rubrik"] == ""
+    assert r3["datum"] == ""
+    assert r3["process_kod"] == ""
+    assert set(r3["saknade"]) == {"rubrik", "datum"}
+
+    # 4. AI offline: deterministisk fallback fyller typ/datum om det står i texten och markerar saknade fält.
+    async def offline(*a, **k):
+        raise OSError("ingen lokal modell")
+    monkeypatch.setattr(fm, "_llm", offline)
+    r4 = asyncio.run(fm.anteckning_utkast(
+        "Telefonsamtal 2026-12-03 med vårdnadshavare om ledighet.",
+        idag=idag.isoformat(),
+    ))
+    assert r4["ai_svarade"] is False
+    assert r4["typ"] == "TELEFON"
+    assert r4["datum"] == "2026-12-03"
+    assert r4["rubrik"] == ""
+    assert r4["saknade"] == ["rubrik"]
+
+
+def test_ta2_tva_steg_i_alla_fyra_formular(env, mejl):
+    """TA2 + T4: Från start syns bara Anteckning i alla fyra tjänsteanteckningsformulär; övriga fält ligger dolda i steg 2."""
+    client, db = env
+
+    # 1. /skapa (ADMIN)
+    logga_in(client, "ADMIN")
+    s_skapa = BeautifulSoup(client.get("/skapa?vad=anteckning").text, "html.parser")
+    f_skapa = s_skapa.select_one('form[hx-post="/api/skapa/anteckning"][data-ant-stegvis]')
+    assert f_skapa is not None
+    assert f_skapa.select_one("#ant-text") is not None
+    assert f_skapa.select_one("#ant-text").find_parent(attrs={"data-ant-steg2": True}) is None
+    assert f_skapa.select_one("[data-ant-steg1-knapp]") is not None
+    steg2 = f_skapa.select_one("[data-ant-steg2]")
+    assert steg2 is not None and steg2.has_attr("hidden")
+    for sel in ("#ant-typ", "#ant-rubrik", "#ant-datum", "#ant-med", "#ant-process", 'button[type="submit"]'):
+        assert steg2.select_one(sel) is not None, sel
+
+    # 2. /arenden/{id} (ADMIN)
+    aid = _db(db).execute("SELECT MIN(id) FROM arende WHERE status = 'OPPEN'").fetchone()[0]
+    s_ar = BeautifulSoup(client.get(f"/arenden/{aid}").text, "html.parser")
+    f_ar = s_ar.select_one('form[hx-post="/api/skapa/anteckning"][data-ant-stegvis]')
+    assert f_ar is not None
+    assert f_ar.select_one("[data-ant-steg2]").has_attr("hidden")
+    assert f_ar.select_one("#ant-text").find_parent(attrs={"data-ant-steg2": True}) is None
+
+    # 3. /eht/arenden/{id} (EHT — skapa öppet elevärende via HTTP, T1)
+    logga_in(client, "EHT")
+    r_ny = client.post("/api/arenden", data={"rubrik": "Kränkande behandling – 4B", "typ": "KRANKNING"}, headers=cid(client))
+    assert r_ny.status_code in (200, 201), r_ny.text
+    eht_aid = r_ny.json()["id"]
+    s_eht = BeautifulSoup(client.get(f"/eht/arenden/{eht_aid}").text, "html.parser")
+    f_eht = s_eht.select_one(f'form[hx-post="/api/eht/arenden/{eht_aid}/anteckning"][data-ant-stegvis]')
+    assert f_eht is not None
+    assert f_eht.select_one("[data-ant-steg2]").has_attr("hidden")
+    assert f_eht.select_one("#ant-process") is None
+
+    # 4. /lamna-in?val=anteckning (bakom Porten)
+    client.cookies.clear()
+    porten(client, ANMALAN["epost"])
+    s_val = BeautifulSoup(client.get("/lamna-in").text, "html.parser")
+    kort = s_val.select_one('#li-lamna a#li-val-anteckning[href="/lamna-in?val=anteckning"]')
+    assert kort is not None and "Tjänsteanteckning" in kort.get_text()
+    assert _utan_ai(s_val)
+
+    s_pa = BeautifulSoup(client.get("/lamna-in?val=anteckning").text, "html.parser")
+    f_pa = s_pa.select_one('form#anteckning-form[action="/lamna-in/anteckning"][data-ant-stegvis]')
+    assert f_pa is not None
+    assert f_pa.select_one("#ant-text").find_parent(attrs={"data-ant-steg2": True}) is None
+    assert f_pa.select_one("[data-ant-steg2]").has_attr("hidden")
+    assert f_pa.select_one("[data-anmal-granska-del] [data-ant-steg1-knapp]") is not None
+    assert _utan_ai(s_pa)
+
+
+def test_ta5_api_forslag_roller_och_validering(env, monkeypatch):
+    """TA5 + T3: /api/skapa/anteckning/forslag tillåts för ADMIN, BESLUTSFATTARE, EHT och stoppas (403) för REVISOR/HUVUDMAN/SYSADMIN."""
+    from diarium import formulera as fm
+
+    client, _ = env
+    monkeypatch.setattr(fm, "_llm", _mock_utkast({
+        "typ": "TELEFON",
+        "rubrik": "Samtal med vårdnadshavare om skolskjuts",
+        "datum": "2026-12-03",
+        "med_vem": "Vårdnadshavare",
+        "process_kod": "3.1",
+        "text": "Vårdnadshavare ringde om försenad skolbuss den 3 december.",
+        "kommentar": "Kontrollera och spara.",
+    }))
+
+    # Oinloggad -> 401
+    assert client.post("/api/skapa/anteckning/forslag", data={"text": "Ringde vårdnadshavare om bussen."}).status_code == 401
+
+    for roll in ("ADMIN", "BESLUTSFATTARE", "EHT", "SYSADMIN"):
+        logga_in(client, roll)
+        r_kort = client.post("/api/skapa/anteckning/forslag", data={"text": "hej"}, headers=cid(client))
+        assert r_kort.status_code == 400 and r_kort.headers.get("X-Fel-Falt") == "text"
+        r = client.post(
+            "/api/skapa/anteckning/forslag",
+            data={"text": "Ringde vårdnadshavare den 3 dec om bussen.", "med_process": "1" if roll != "EHT" else "0"},
+            headers=cid(client),
+        )
+        assert r.status_code == 200, (roll, r.text)
+        data = r.json()
+        assert data["typ"] == "TELEFON"
+        assert data["rubrik"] == "Samtal med vårdnadshavare om skolskjuts"
+        assert data["saknade"] == []
+        if roll == "EHT":
+            assert data["process_kod"] == ""
+
+    for roll in ("REVISOR", "HUVUDMAN"):
+        logga_in(client, roll)
+        r = client.post(
+            "/api/skapa/anteckning/forslag",
+            data={"text": "Ringde vårdnadshavare om bussen."},
+            headers=cid(client),
+        )
+        assert r.status_code == 403, (roll, r.status_code)
+
+
+def test_ta1_ta4_ta6_personalingang_hela_flodet_via_http(env, mejl, monkeypatch):
+    """TA1 + TA4 + TA6 + T1 + T3 + T4: Porten, AI-förslag, steg 1 utan JS med saknade fält, sparande, notis, audit och koppling."""
+    from diarium import formulera as fm
+
+    client, db = env
+    monkeypatch.setattr(fm, "_llm", _mock_utkast({
+        "typ": "",
+        "rubrik": "Kontakt med vårdnadshavare om anpassning",
+        "datum": "",
+        "med_vem": "Vårdnadshavare i 4B",
+        "process_kod": "",
+        "text": "Vårdnadshavare till elev i 4B kontaktade skolan angående anpassningar vid prov.",
+        "kommentar": "Typ och datum saknas i anteckningen.",
+    }))
+
+    # Utan Porten: GET visar Porten med val=anteckning; POST ger 403.
+    r_utan = client.get("/lamna-in?val=anteckning")
+    assert r_utan.status_code == 200
+    assert BeautifulSoup(r_utan.text, "html.parser").select_one("form#porten input[name=val][value=anteckning]")
+    assert client.post("/lamna-in/anteckning/forslag", data={"text": "Kort testanteckning här."}).status_code == 403
+    assert client.post("/lamna-in/anteckning", data={"text": "Kort testanteckning här."}).status_code == 403
+
+    # Gå genom Porten med val=anteckning -> hamnar på /lamna-in?val=anteckning.
+    assert client.post("/lamna-in/porten", data={"epost": ANMALAN["epost"], "val": "anteckning"}).status_code == 200
+    lank = re.search(r"/lamna-in/oppna/[\w-]+", mejl[-1][2]).group(0)
+    r_oppna = client.post(lank, follow_redirects=False)
+    assert r_oppna.status_code == 303 and r_oppna.headers["location"] == "/lamna-in?val=anteckning"
+
+    # JSON-anrop /lamna-in/anteckning/forslag returnerar AI-förslag + saknade fält.
+    r_ai = client.post(
+        "/lamna-in/anteckning/forslag",
+        data={"text": "Pratade med vårdnadshavare i 4B om anpassningar på provet."},
+    )
+    assert r_ai.status_code == 200, r_ai.text
+    ai_data = r_ai.json()
+    assert ai_data["rubrik"] == "Kontakt med vårdnadshavare om anpassning"
+    assert ai_data["saknade"] == ["typ", "datum"]
+    assert "anpassningar vid prov" in ai_data["text"]
+
+    # Steg 1 utan JS (POST /lamna-in/anteckning med steg=1) -> visar steg 2, förslag och tydlig notis om saknade obligatoriska fält.
+    r_s1 = client.post(
+        "/lamna-in/anteckning",
+        data={"steg": "1", "text": "Pratade med vårdnadshavare i 4B om anpassningar på provet."},
+    )
+    assert r_s1.status_code == 200
+    s2 = BeautifulSoup(r_s1.text, "html.parser")
+    steg2 = s2.select_one("[data-ant-steg2]")
+    assert steg2 is not None and not steg2.has_attr("hidden")
+    assert s2.select_one("#ant-rubrik")["value"] == "Kontakt med vårdnadshavare om anpassning"
+    assert s2.select_one("[data-ant-saknade-notis]") is not None
+    assert "saknas" in s2.select_one("[data-ant-saknade-notis]").get_text().lower()
+    assert s2.select_one("#ant-typ").get("aria-invalid") == "true"
+    assert s2.select_one("#ant-datum").get("aria-invalid") == "true"
+    assert "anpassningar vid prov" in s2.select_one("[data-ant-ai-ruta]").get_text()
+
+    # Steg 2 med saknad typ/datum -> 400 + X-Fel-Falt.
+    r_fel = client.post("/lamna-in/anteckning", data={
+        "steg": "2", "text": "Vårdnadshavare ringde om anpassningar vid prov.",
+        "rubrik": "Samtal med vårdnadshavare om anpassning", "typ": "", "datum": "2026-12-07",
+    })
+    assert r_fel.status_code == 400 and r_fel.headers.get("X-Fel-Falt") == "typ"
+
+    # Försök koppla till annans öppna ärende -> 400 (ingen obehörig koppling!).
+    annat_aid = _db(db).execute("SELECT MIN(id) FROM arende WHERE status = 'OPPEN'").fetchone()[0]
+    r_obeh = client.post("/lamna-in/anteckning", data={
+        "steg": "2", "text": "Vårdnadshavare ringde om anpassningar vid prov.",
+        "rubrik": "Samtal med vårdnadshavare om anpassning", "typ": "TELEFON",
+        "datum": "2026-12-07", "med_vem": "Vårdnadshavare i 4B", "arende_id": str(annat_aid),
+    })
+    assert r_obeh.status_code == 400 and r_obeh.headers.get("X-Fel-Falt") == "arende_id"
+
+    # Steg 2 korrekt -> sparar UPPRATTAD/PERSONALPORTAL PDF, process_kod=NULL, ADMIN-notis, audit utan namn, kvittomejl.
+    mejl_fore = len(mejl)
+    r_ok = client.post("/lamna-in/anteckning", data={
+        "steg": "2",
+        "text": "Vårdnadshavare till elev i 4B ringde om anpassningar vid prov. Vi kom överens om extra tid.",
+        "rubrik": "Telefonsamtal med vårdnadshavare om anpassning",
+        "typ": "TELEFON",
+        "datum": "2026-12-07",
+        "med_vem": "Vårdnadshavare i 4B",
+    })
+    assert r_ok.status_code == 200, r_ok.text
+    s_klar = BeautifulSoup(r_ok.text, "html.parser")
+    klar_ruta = s_klar.select_one("#anteckning-klar.notis.klar")
+    assert klar_ruta is not None
+    lopnr = s_klar.select_one("#anteckning-nr").get_text(strip=True)
+    assert lopnr
+
+    c = _db(db)
+    h = c.execute(
+        "SELECT id, riktning, kanal, upprattad_av, avsandare, beskrivning, process_kod, granskad_av, ai_vantar, allman_status "
+        "FROM handling WHERE lopnr = ?", (lopnr,),
+    ).fetchone()
+    assert h is not None
+    assert (h["riktning"], h["kanal"], h["avsandare"], h["allman_status"]) == ("UPPRATTAD", "PERSONALPORTAL", None, "ALLMAN")
+    assert ANMALAN["epost"] in h["upprattad_av"]
+    assert h["beskrivning"] == "Telefonsamtal med vårdnadshavare om anpassning"
+    assert h["process_kod"] is None and h["granskad_av"] is None and h["ai_vantar"] == 1
+    pdf_txt = c.execute("SELECT extraherad_text FROM fil WHERE handling_id = ?", (h["id"],)).fetchone()[0]
+    assert "extra tid" in pdf_txt and "Vårdnadshavare i 4B" in pdf_txt
+
+    # ADMIN får notis, audit_logg saknar personnamn/e-post, kvittomejl skickat, syns inte i /oppet.
+    assert c.execute(
+        "SELECT COUNT(*) FROM notis WHERE roll = 'ADMIN' AND skal = 'anteckning_personal' AND lank = ?",
+        (f"/handlingar/{h['id']}",),
+    ).fetchone()[0] >= 1
+    logg_rader = c.execute(
+        "SELECT efter, orsak FROM audit_logg WHERE tabell IN ('handling', 'anteckning_personal') AND rad_id = ?",
+        (h["id"],),
+    ).fetchall()
+    assert logg_rader
+    for lr in logg_rader:
+        blob = f"{lr['efter'] or ''} {lr['orsak'] or ''}".lower()
+        assert "ola" not in blob and ANMALAN["epost"].lower() not in blob
+    assert len(mejl) == mejl_fore + 1 and lopnr in mejl[-1][2]
+    assert lopnr not in client.get("/oppet").text
+    c.close()
+
+
+def test_ta6_personalingang_koppla_till_eget_oppet_arende_och_las_pa_mina(env, mejl, monkeypatch):
+    """TA6 + T1 + PU10: Personal med ett eget öppet ärende kan koppla sin tjänsteanteckning dit och läsa den via /lamna-in/mina."""
+    from diarium import formulera as fm
+
+    client, db = env
+    monkeypatch.setattr(fm, "_llm", _mock_utkast({
+        "rubrik": "Omhändertagande av föremål – 4B",
+        "text": "Mobiltelefon omhändertogs under lektion.",
+        "grund": "STORANDE",
+        "aterlamnande": "SKOLDAGENS_SLUT",
+        "kommentar": "OK",
+    }))
+    porten(client, ANMALAN["epost"])
+
+    # Skapa ett eget öppet ärende via HTTP (/lamna-in/foremal, T1).
+    r_f = client.post("/lamna-in/foremal", data={
+        "elev_namn": "Test Elev 4B",
+        "beskrivning": "Eleven använde mobiltelefon störande under lektionen och den förvaras inlåst.",
+        "grund": "STORANDE",
+        "aterlamnande": "SKOLDAGENS_SLUT",
+        "datum": "2026-12-07",
+    })
+    assert r_f.status_code == 200
+    arende_nr = BeautifulSoup(r_f.text, "html.parser").select_one("#foremal-nr").get_text(strip=True)
+    aid = _db(db).execute("SELECT id FROM arende WHERE arende_nr = ?", (arende_nr,)).fetchone()[0]
+
+    # /lamna-in?val=anteckning erbjuder nu det egna öppna ärendet som frivilligt val.
+    s = BeautifulSoup(client.get("/lamna-in?val=anteckning").text, "html.parser")
+    assert s.select_one(f'select#ant-arende option[value="{aid}"]') is not None
+
+    # Spara tjänsteanteckning kopplad till det egna ärendet.
+    r_ok = client.post("/lamna-in/anteckning", data={
+        "steg": "2",
+        "text": "Ringde vårdnadshavare efter lektionen och informerade om mobiltelefonen.",
+        "rubrik": "Telefonsamtal med vårdnadshavare om omhändertagande",
+        "typ": "TELEFON",
+        "datum": "2026-12-07",
+        "med_vem": "Vårdnadshavare",
+        "arende_id": str(aid),
+    })
+    assert r_ok.status_code == 200, r_ok.text
+    lopnr = BeautifulSoup(r_ok.text, "html.parser").select_one("#anteckning-nr").get_text(strip=True)
+    hid = _db(db).execute("SELECT id FROM handling WHERE lopnr = ? AND arende_id = ?", (lopnr, aid)).fetchone()[0]
+
+    # Syns på Min sida som egen öppen handling och går att öppna (PU10).
+    s_mina = BeautifulSoup(client.get("/lamna-in/mina").text, "html.parser")
+    assert s_mina.select_one(f'a[href="/lamna-in/mina/handling/{hid}"]') is not None
+    assert client.get(f"/lamna-in/mina/handling/{hid}").status_code == 200
