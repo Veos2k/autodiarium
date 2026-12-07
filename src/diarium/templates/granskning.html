@@ -8,13 +8,14 @@
 <h2 id="dra-rubrik"><span class="del-ikon">{{ ikon("sok") }}</span>Dra ett stickprov</h2>
 <p class="tom-text"><a href="/ihp">Informationshanteringsplanen</a> visar vilken process varje sorts handling hör till. Registrering ska ske utan dröjsmål (OSL 5 kap. 1 §), normalt samma eller nästa arbetsdag. Systemet väljer handlingar slumpvis ur perioden. Samma seed ger samma stickprov, så att granskningen kan göras om.</p>
 <form method="get" action="/granskning">
+    <input type="hidden" name="ny" value="1">
     <div class="filtergrid">
         <div class="form-row"><label for="fran">Från</label><input type="date" id="fran" name="fran" value="{{ fran }}"></div>
         <div class="form-row"><label for="till">Till</label><input type="date" id="till" name="till" value="{{ till }}"></div>
         <div class="form-row"><label for="antal">Antal handlingar</label><input type="number" id="antal" name="antal" value="{{ antal }}" min="1" max="100"></div>
         <div class="form-row"><label for="process">Process</label>
             <select id="process" name="process"><option value="">Alla</option>{% for p in processer %}<option value="{{ p.kod }}"{% if process == p.kod %} selected{% endif %}>{{ p.kod }} {{ p.namn }}</option>{% endfor %}</select></div>
-        <div class="form-row"><label for="seed">Seed, om du vill göra om ett stickprov</label><input type="text" id="seed" name="seed" inputmode="numeric" pattern="[0-9]*" value=""></div>
+        <div class="form-row"><label for="seed">Seed</label><input type="text" id="seed" name="seed" inputmode="numeric" pattern="[0-9]*" value="{{ nytt_seed }}"></div>
     </div>
     <p class="knapprad"><button type="submit">Dra ett nytt stickprov</button></p>
 </form>
@@ -64,33 +65,46 @@
                 <tr><th scope="row">Granskad</th><td>{% if h.granskad_av %}<span class="badge badge-ok">Ja</span> {{ h.granskad_av }}{% else %}<span class="badge badge-varning">Nej</span>{% endif %}</td></tr>
             </table>
         </div>
-        <div>
+        <div class="granskning-oppet">
             <h4>I Öppet diarium</h4>
-            {% if not portal %}<p class="tom-text">Det öppna diariet är avstängt. Inget visas för allmänheten.</p>
-            {% elif h.publik %}
+            {% if portal and h.publik %}
             <table class="fakta">
                 <tr><th scope="row">Beskrivning</th><td>{{ h.publik.beskrivning or "–" }}</td></tr>
                 <tr><th scope="row">Visas</th><td>{% if h.publik.maskerad %}<span class="badge badge-varning">Maskerad</span>{% else %}<span class="badge badge-ok">Utan maskning</span>{% endif %}</td></tr>
                 <tr><th scope="row">Filer</th><td>{{ h.publik.filer | length }} {{ "fil" if h.publik.filer | length == 1 else "filer" }}</td></tr>
             </table>
             <p><a href="/oppet/handlingar/{{ h.id }}">Se som allmänheten</a></p>
-            {% else %}<p class="tom-text">Visas inte. Den är inte granskad, inte allmän, eller har sekretess som inte är prövad.</p>{% endif %}
+            {% else %}
+            <p class="tom-text"><strong>Visas inte.</strong></p>
+            {% if h.publik_hinder %}
+            <ul class="granskning-hinder">
+                {% for skal in h.publik_hinder %}<li>{{ skal }}</li>{% endfor %}
+            </ul>
+            {% endif %}
+            {% endif %}
         </div>
     </div>
     <section class="granskning-forhand" id="granskning-forhand" aria-labelledby="forhand-rubrik-{{ h.id }}">
-        <h4 id="forhand-rubrik-{{ h.id }}">{% if forhandsvisning and forhandsvisning.maskerad %}Förhandsgranskning av maskerad PDF{% else %}Förhandsgranskning (offentlig version){% endif %}</h4>
-        {% if forhandsvisning %}
-        <p class="ledtext"><small>Visar {{ forhandsvisning.sidor }} av {{ forhandsvisning.sidor_totalt }} {{ "sida" if forhandsvisning.sidor_totalt == 1 else "sidor" }} ur den {{ "maskerade" if forhandsvisning.maskerad else "offentliga" }} versionen för kontroll av punkt 6 (maskningen). Varje visning loggas.</small></p>
+        <h4 id="forhand-rubrik-{{ h.id }}">{% if forhandsvisning and forhandsvisning.maskerad %}Förhandsgranskning av maskerad PDF{% elif forhandsvisning %}Förhandsgranskning av handlingen ({{ forhandsvisning.fil_namn }}){% else %}Förhandsgranskning{% endif %}</h4>
+        {% if forhandsvisning and forhandsvisning.typ == "pdf" %}
+        <p class="ledtext"><small>Visar {{ forhandsvisning.sidor }} av {{ forhandsvisning.sidor_totalt }} {{ "sida" if forhandsvisning.sidor_totalt == 1 else "sidor" }} ur {{ "den maskerade versionen" if forhandsvisning.maskerad else "handlingen (ej sekretessmarkerad)" }}. Varje visning loggas. <a href="/filer/{{ forhandsvisning.fil_id }}?skal={{ ('Stickprov seed=' ~ seed) | urlencode }}" target="_blank" rel="noopener">Öppna hela filen</a></small></p>
         <div class="granskning-sidor">
         {% for s in range(1, forhandsvisning.sidor + 1) %}
             <figure class="granskning-sida">
-                <img src="/granskning/sida/{{ forhandsvisning.fil_id }}/{{ s }}.png?seed={{ seed }}" alt="Sida {{ s }} av {{ forhandsvisning.sidor_totalt }} ({{ 'maskerad' if forhandsvisning.maskerad else 'offentlig' }} version)" loading="lazy">
+                <img src="/granskning/sida/{{ forhandsvisning.fil_id }}/{{ s }}.png?seed={{ seed }}" alt="Sida {{ s }} av {{ forhandsvisning.sidor_totalt }} ({{ 'maskerad version' if forhandsvisning.maskerad else 'handlingen' }})" loading="lazy">
                 <figcaption>Sida {{ s }} av {{ forhandsvisning.sidor_totalt }}</figcaption>
             </figure>
         {% endfor %}
         </div>
+        {% elif forhandsvisning and forhandsvisning.typ == "text" %}
+        <p class="ledtext"><small>Textinnehåll ur handlingen (ej sekretessmarkerad). Visningen loggas. <a href="/filer/{{ forhandsvisning.fil_id }}?skal={{ ('Stickprov seed=' ~ seed) | urlencode }}" target="_blank" rel="noopener">Öppna filen</a></small></p>
+        <pre class="granskning-filtext">{{ forhandsvisning.text }}{% if forhandsvisning.avklippt %}
+
+… (utdraget är avkortat — öppna hela filen via länken ovan){% endif %}</pre>
+        {% elif forhandsvisning and forhandsvisning.typ == "fil" %}
+        <p class="ledtext"><small>Handlingen är inte sekretessmarkerad men kan inte visas som sidbild här. <a href="/filer/{{ forhandsvisning.fil_id }}?skal={{ ('Stickprov seed=' ~ seed) | urlencode }}" target="_blank" rel="noopener">Öppna {{ forhandsvisning.fil_namn }} i ny flik</a> (loggas med stickprovs-seed).</small></p>
         {% else %}
-        <p class="tom-text">Ingen maskerad eller offentlig PDF-version finns att förhandsgranska för den här handlingen.</p>
+        <p class="tom-text">{{ forhand_skal or "Ingen förhandsgranskning tillgänglig för den här handlingen." }}</p>
         {% endif %}
     </section>
     <form method="post" action="/granskning/spara" hx-post="/granskning/spara" hx-disabled-elt="find button" class="granskning-checklista">

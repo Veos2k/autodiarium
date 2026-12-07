@@ -248,7 +248,10 @@ def test_g47_revisorns_stickprov_texter_och_nummer(env):
     assert s2.select_one(".resultathuvud strong").get_text(strip=True) == seed and "Du fortsätter" in s2.find(id="fortsatter").get_text()
     assert "Handling 2 av 2" in s2.select_one("section.granskning-item").get_text(" ", strip=True)
     dra = s2.select_one("form[action='/granskning']")
-    assert dra.select_one("button").get_text(strip=True) == "Dra ett nytt stickprov" and dra.select_one("input[name=seed]").get("value", "") == ""
+    # Ändrat medvetet (T2, beslut av användaren 2026-12-07): rubriken heter enbart 'Seed' och fältet är alltid
+    # förifyllt med ett nytt slumpat seed (inte tomt) så man slipper fylla i eller gissa.
+    seed_in = dra.select_one("input[name=seed]").get("value", "")
+    assert dra.select_one("button").get_text(strip=True) == "Dra ett nytt stickprov" and seed_in.isdecimal() and seed_in != seed
     _bedom(client, s2)
     assert not _sida(client, "/granskning").find(id="fortsatter")
     assert rader(db, "SELECT COUNT(*) FROM audit_logg WHERE atgard = 'STICKPROV_DRA'") == 2

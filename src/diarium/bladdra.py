@@ -215,6 +215,83 @@ def publik_handling(conn, hid):
     return h
 
 
+def publik_hinder(conn, hid, portal=None):
+    """Exakta, specifika skäl till att handlingen inte visas i Öppet diarium (tom lista = visas).
+    Speglar villkor(conn, publik=True) direkt så förklaringen på /granskning alltid stämmer (användaren 2026-12-07)."""
+    from .service import ELEVARENDE_TYPER, skydd_sql
+    hinder = []
+    ar_portal = portal_pa(conn) if portal is None else bool(portal)
+    if not ar_portal:
+        hinder.append("Det öppna diariet är avstängt i inställningarna.")
+    h = conn.execute(
+        "SELECT h.id, h.arende_id, h.allman_status, h.granskad_av, h.auto_godkand_at, "
+        "h.gallrad_at, h.makulerad_at, h.sekretess_lagrum, h.sekretess_falt, h.sekretess_ai_at, "
+        "a.typ AS arende_typ "
+        "FROM handling h LEFT JOIN arende a ON a.id = h.arende_id WHERE h.id = ?",
+        (hid,),
+    ).fetchone()
+    if not h:
+        return hinder or ["Handlingen finns inte."]
+    if h["makulerad_at"]:
+        hinder.append("Registreringen är makulerad.")
+    if h["gallrad_at"]:
+        hinder.append("Handlingen är gallrad.")
+    if h["allman_status"] != "ALLMAN":
+        status_skal = {
+            "RINGA_BETYDELSE": "Handlingen är märkt som ringa betydelse (inte allmän handling).",
+            "EJ_ALLMAN": "Handlingen är märkt som ej allmän handling.",
+            "FORE_2027": "Handlingen är från före 2027-01-01 (inte allmän handling).",
+        }.get(h["allman_status"], "Handlingen är inte allmän handling.")
+        hinder.append(status_skal)
+    if h["auto_godkand_at"]:
+        hinder.append("Handlingen är bara automatiskt godkänd av AI-stödet och väntar på mänsklig granskning.")
+    elif not h["granskad_av"]:
+        hinder.append("Handlingen är inte granskad och godkänd av registrator än.")
+    ar_begaran = conn.execute(
+        f"SELECT 1 FROM handling h WHERE h.id = ? AND NOT ({_INTE_BEGARAN})",
+        (hid,),
+    ).fetchone() is not None
+    if ar_begaran:
+        hinder.append("Handlingar som hör till en begäran om allmän handling eller GDPR visas aldrig i Öppet diarium.")
+    maskade = publika_maskade(conn)
+    if hid not in maskade:
+        har_skydd = conn.execute(
+            f"SELECT 1 FROM handling h WHERE h.id = ? AND ({skydd_sql()})",
+            (hid,),
+        ).fetchone() is not None
+        if har_skydd:
+            hinder.append("Ärendet berör person med skyddade personuppgifter (visas bara med godkänd maskerad version).")
+        try:
+            lagrum = json.loads(h["sekretess_lagrum"] or "[]")
+        except (TypeError, ValueError):
+            lagrum = []
+        try:
+            falt = json.loads(h["sekretess_falt"] or "[]")
+        except (TypeError, ValueError):
+            falt = []
+        if lagrum:
+            hinder.append(
+                f"Handlingen är sekretessmarkerad ({', '.join(lagrum)}) och saknar godkänd maskerad version för allmänheten."
+            )
+        elif falt:
+            hinder.append("Handlingen har dolda fält i diariet och saknar godkänd maskerad version för allmänheten.")
+        else:
+            provad = conn.execute(
+                f"SELECT 1 FROM handling h WHERE h.id = ? AND {_PROVAD}",
+                (hid,),
+            ).fetchone() is not None
+            if h["arende_typ"] in ELEVARENDE_TYPER:
+                provad_m = conn.execute(
+                    f"SELECT 1 FROM handling h WHERE h.id = ? AND {_PROVAD_AV_MANNISKA}",
+                    (hid,),
+                ).fetchone() is not None
+                if not provad_m:
+                    hinder.append("Elevärendehandling — kräver mänsklig sekretessprövning före visning i Öppet diarium.")
+            elif not provad:
+                hinder.append("Sekretessen är inte prövad än (varken av AI-stödet eller en människa).")
+    return hinder
+
+
 def publika_filer(conn, hid):
     """Filerna som får visas i portalen: de maskerade versionerna, eller PDF-versionerna när inget är markerat."""
     maskade = publika_maskade(conn).get(hid)

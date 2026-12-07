@@ -1597,24 +1597,38 @@ def register_ui_routes(app):
             alla_ids = _stickprov_alla(conn, fran, till, process)
             
             if not alla_ids:
+                from .katalog import IHP
+                processer = [{"kod": k, "namn": v["namn"]} for k, v in IHP.items()]
                 html = render_template("granskning.html", {
                     "active": "granskning", "user": user,
                     "fran": fran, "till": till, "antal": antal, "process": process,
+                    "nytt_seed": random.randint(1, 100000), "processer": processer,
                     "stickprov": [], "antal_totalt": 0, "meddelande": "Inga handlingar i den perioden.",
                     "checks_labels": GRANSKNING_CHECKS,
                 })
                 return Response(html, media_type="text/html")
             
-            # Dra stickprov med seed
+            # Dra stickprov med seed (användaren 2026-12-07: formuläret har alltid ett nytt slumpat seed och ny=1).
             seed_str = qp.get("seed") or ""
+            ny_dragning = (not fortsatter) and (qp.get("ny") == "1")
             if seed_str.isdecimal():
                 seed = int(seed_str)
+                if ny_dragning and not conn.execute(
+                    "SELECT 1 FROM audit_logg WHERE atgard = 'STICKPROV_DRA' AND aktor_id = ? AND orsak LIKE ?",
+                    (str(user["id"]), f"%seed={seed} %"),
+                ).fetchone():
+                    logg(conn, "GRANSKNING", "STICKPROV_DRA", "granskning", None, kanal="WEBB",
+                         aktor_id=str(user["id"]), orsak=f"från={fran} till={till} antal={antal} seed={seed} process={process}")
+                    conn.commit()
             else:
                 seed = random.randint(1, 100000)
                 # Logga att ett stickprov drogs
                 logg(conn, "GRANSKNING", "STICKPROV_DRA", "granskning", None, kanal="WEBB",
                      aktor_id=str(user["id"]), orsak=f"från={fran} till={till} antal={antal} seed={seed} process={process}")
                 conn.commit()
+            nytt_seed = random.randint(1, 100000)
+            if nytt_seed == seed:
+                nytt_seed = (seed % 100000) + 1
             
             stickprov_ids = random.Random(seed).sample(alla_ids, min(antal, len(alla_ids)))
             
@@ -1636,8 +1650,9 @@ def register_ui_routes(app):
                     for falt in dolda:
                         if falt in h and h[falt]:
                             h[falt] = "[sekretess]"
-                    # Jämförelsen: vad allmänheten ser i Öppet diarium (None = visas inte där).
+                    # Jämförelsen: vad allmänheten ser i Öppet diarium + exakt orsak när den inte visas.
                     h["publik"] = bladdra.publik_handling(conn, hid) if portal else None
+                    h["publik_hinder"] = [] if h["publik"] else bladdra.publik_hinder(conn, hid, portal=portal)
                     # När registrerades den? Den första CREATE-raden i loggen. Jämförs med när den kom in eller upprättades.
                     reg = conn.execute("SELECT MIN(ts) FROM audit_logg WHERE tabell = 'handling' AND rad_id = ? AND atgard = 'CREATE'",
                                        (str(hid),)).fetchone()[0]
@@ -1671,53 +1686,73 @@ def register_ui_routes(app):
             from urllib.parse import urlencode
             lank = lambda n: "/granskning?" + urlencode({"fran": fran, "till": till, "antal": antal,  # noqa: E731
                                                           "process": process, "seed": seed, "nr": n})
-            # P3-EXT-07: inbäddad förhandsgranskning av maskerad/publik PDF-version för aktuell stickprovshandling.
-            forhandsvisning = _granskning_forhandsvisning(conn, stickprov[nr - 1]) if stickprov else None
+            # P3-EXT-07 + 2026-12-07: inbäddad förhandsgranskning av maskerad PDF eller icke-sekretesskyddad fil
+            # direkt i stickprovet (även när Öppet diarium är avstängt), samt tydlig OSL-förklaring när filen inte får visas.
+            forhandsvisning, forhand_skal = _granskning_forhandsvisning(conn, stickprov[nr - 1], user=user, seed=seed) if stickprov else (None, "")
 
             html = render_template("granskning.html", {
                 "active": "granskning", "user": user,
                 "fran": fran, "till": till, "antal": antal, "process": process,
                 "stickprov": stickprov, "antal_totalt": len(alla_ids),
-                "seed": seed, "processer": processer, "portal": portal, "fortsatter": fortsatter,
+                "seed": seed, "nytt_seed": nytt_seed, "processer": processer, "portal": portal, "fortsatter": fortsatter,
                 "nr": nr, "lank": lank, "checks_labels": GRANSKNING_CHECKS,
-                "forhandsvisning": forhandsvisning,
+                "forhandsvisning": forhandsvisning, "forhand_skal": forhand_skal,
             })
             return Response(html, media_type="text/html")
         finally:
             conn.close()
 
     def _granskning_maskad_pdf(conn, fil_id):
-        """Returnerar (pdf_bytes, ar_maskerad) om filen är en tillåten publik eller maskerad version för REVISOR,
-        annars (None, False). Råa omaskade sekretessfiler lämnas aldrig ut här (P3-EXT-07)."""
+        """Returnerar (pdf_bytes, ar_maskerad) om filen får förhandsgranskas av REVISOR i /granskning, annars (None, False).
+        - Sekretesskyddad handling (revisor_skyddad): ENDAST allmänt maskerad PDF (publika_maskade); råa original ger alltid None/403.
+        - Icke-sekretesskyddad handling (ej elevärende): PDF-filen får förhandsgranskas även om Öppet diarium är avstängt."""
         from . import bladdra
+        from .service import revisor_skyddad
         from .soklista import inte_elev_sql
+        from .store import get_store
         f = conn.execute(
-            f"SELECT f.id, f.handling_id, f.roll FROM fil f JOIN handling h ON h.id = f.handling_id "
-            f"WHERE f.id = ? AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL AND {inte_elev_sql('h')}",
+            f"SELECT f.id, f.handling_id, f.roll, f.mime, f.sha256 FROM fil f JOIN handling h ON h.id = f.handling_id "
+            f"WHERE f.id = ? AND f.roll != 'OCR' AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL AND {inte_elev_sql('h')}",
             (fil_id,),
         ).fetchone()
         if not f:
             return None, False
         hid = f["handling_id"]
         maskade = bladdra.publika_maskade(conn).get(hid, [])
-        pub_filer = [x["id"] for x in bladdra.publika_filer(conn, hid)]
-        if fil_id not in maskade and fil_id not in pub_filer:
-            return None, False
-        pdf_bytes = bladdra.publik_pdf(conn, fil_id)
-        if not pdf_bytes:
-            return None, False
-        return pdf_bytes, (f["roll"] == "MASKERAD" or fil_id in maskade)
+        if revisor_skyddad(conn, hid):
+            if fil_id not in maskade:
+                return None, False
+            pdf_bytes = bladdra.publik_pdf(conn, fil_id)
+            return (pdf_bytes, True) if pdf_bytes else (None, False)
+        if fil_id in maskade:
+            pdf_bytes = bladdra.publik_pdf(conn, fil_id)
+            return (pdf_bytes, True) if pdf_bytes else (None, False)
+        if f["mime"] == "application/pdf":
+            try:
+                return get_store().read(f["sha256"]), False
+            except FileNotFoundError:
+                return None, False
+        return None, False
 
-    def _granskning_forhandsvisning(conn, h):
-        """Bygg metadata för inbäddad förhandsgranskning av maskerad/publik PDF på /granskning (P3-EXT-07)."""
+    def _granskning_forhandsvisning(conn, h, user=None, seed=None):
+        """Bygg förhandsgranskning på /granskning (P3-EXT-07 + användaren 2026-12-07).
+        Returnerar (forhand_dict_eller_None, saknas_skal_str)."""
         from . import bladdra
+        from .db import logg
+        from .service import revisor_skyddad
         hid = h["id"]
+        skyddad = revisor_skyddad(conn, hid)
         maskade = bladdra.publika_maskade(conn).get(hid, [])
         kandidater = list(maskade)
-        if h.get("publik") and h["publik"].get("filer"):
-            for f in h["publik"]["filer"]:
-                if f["id"] not in kandidater:
-                    kandidater.append(f["id"])
+        if not skyddad:
+            # Icke-sekretesskyddad handling: ta med alla PDF-versioner (härledd PDF eller original-PDF) oavsett Öppet diarium.
+            for r in conn.execute(
+                "SELECT id FROM fil WHERE handling_id = ? AND mime = 'application/pdf' AND roll != 'OCR' "
+                "ORDER BY CASE WHEN roll = 'PDF' THEN 0 ELSE 1 END, id",
+                (hid,),
+            ).fetchall():
+                if r["id"] not in kandidater:
+                    kandidater.append(r["id"])
         for fid in kandidater:
             pdf_bytes, ar_maskerad = _granskning_maskad_pdf(conn, fid)
             if not pdf_bytes:
@@ -1730,13 +1765,60 @@ def register_ui_routes(app):
             except Exception:
                 continue
             if sidor_totalt > 0:
+                f_rad = conn.execute("SELECT ursprungsnamn FROM fil WHERE id = ?", (fid,)).fetchone()
                 return {
+                    "typ": "pdf",
                     "fil_id": fid,
+                    "fil_namn": "Maskerad version" if ar_maskerad else ((f_rad["ursprungsnamn"] if f_rad else "") or "fil.pdf"),
                     "sidor": min(sidor_totalt, 5),
                     "sidor_totalt": sidor_totalt,
                     "maskerad": ar_maskerad,
-                }
-        return None
+                }, ""
+        if skyddad:
+            try:
+                lagrum = json.loads(h.get("sekretess_lagrum") or "[]")
+            except (TypeError, ValueError):
+                lagrum = []
+            if lagrum:
+                skal = (
+                    f"Handlingen är sekretessmarkerad ({', '.join(lagrum)}) och saknar allmänt maskerad version. "
+                    "Av hänsyn till OSL och dataskyddsförordningen (art. 5.1 c) visar systemet inte det omaskerade "
+                    "originalet för revisorn. Bedöm registreringstid, process/IHP, beskrivning och Öppet diarium "
+                    "utifrån uppgifterna ovan, och markera punkter som kräver filinnehåll eller maskning som Ej relevant "
+                    "(eller be registratorn om genomgång)."
+                )
+            else:
+                skal = (
+                    "Handlingen har dolda fält eller ett oprövat sekretessförslag och saknar allmänt maskerad version. "
+                    "Av hänsyn till OSL och dataskyddsförordningen (art. 5.1 c) visas inte originalfilen för revisorn. "
+                    "Markera punkter som kräver filinnehåll eller maskning som Ej relevant, eller be registratorn om genomgång."
+                )
+            return None, skal
+        # Icke-sekretesskyddad handling utan PDF (t.ex. textfil, e-post eller bild): visa utdragen text / öppna-länk.
+        filer = conn.execute(
+            "SELECT id, ursprungsnamn, mime, extraherad_text FROM fil "
+            "WHERE handling_id = ? AND roll != 'OCR' ORDER BY id",
+            (hid,),
+        ).fetchall()
+        if filer:
+            f0 = filer[0]
+            txt = (f0["extraherad_text"] or "").strip()
+            if txt and user:
+                seed_txt = f"seed={seed} " if seed else ""
+                logg(
+                    conn, "GRANSKNING", "READ", "fil", f0["id"], kanal="WEBB",
+                    aktor_id=str(user["id"]), orsak=f"{seed_txt}textförhandsvisning",
+                )
+                conn.commit()
+            return {
+                "typ": "text" if txt else "fil",
+                "fil_id": f0["id"],
+                "fil_namn": f0["ursprungsnamn"] or "fil",
+                "text": txt[:6000] if txt else "",
+                "avklippt": len(txt) > 6000,
+                "maskerad": False,
+            }, ""
+        return None, "Handlingen har ingen bifogad fil att förhandsgranska."
 
     @app.get("/granskning/sida/{fil_id}/{sida}.png")
     async def granskning_sida_png(request: Request, fil_id: int, sida: int):

@@ -285,6 +285,17 @@ def fyll(katalog):
     inlamning.bekrafta(conn, tok_fil)
     skapade += 1
 
+    # 9. Markera godkända offentliga styrdokument som sekretessprövade i demon så /oppet och /granskning visar
+    #    både publicerade handlingar och dolda handlingar med skilda, exakta anledningar.
+    conn.execute(
+        "UPDATE handling SET sekretess_ai_at = COALESCE(granskad_at, upprattad_at) "
+        "WHERE granskad_av IS NOT NULL AND auto_godkand_at IS NULL AND allman_status = 'ALLMAN' "
+        "AND process_kod IN ('1.1', '1.2', '2.1') "
+        "AND (sekretess_lagrum IS NULL OR sekretess_lagrum IN ('[]', '')) "
+        "AND (sekretess_falt IS NULL OR sekretess_falt IN ('[]', '')) "
+        "AND sekretess_ai_at IS NULL"
+    )
+
     conn.commit()
     conn.close()
     return skapade

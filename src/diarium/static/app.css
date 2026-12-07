@@ -4272,6 +4272,11 @@ details.begar-myndighet[open] > summary { margin-bottom: .75rem; }
 .jav-sjalv-kort { border: 1px solid var(--border); background: var(--surface-2); }
 .granskning-forhand { margin: 1rem 0; padding: .9rem 1rem; border: 1px solid var(--border);
   border-radius: var(--radie); background: var(--surface-2); }
+.granskning-hinder { margin: .35rem 0 0; padding-left: 1.2rem; color: var(--muted); font-size: .92rem; }
+.granskning-hinder li { margin: .2rem 0; }
+.granskning-filtext { margin: .6rem 0 0; padding: .75rem .9rem; border: 1px solid var(--border);
+  border-radius: var(--radie); background: var(--surface); white-space: pre-wrap; overflow-wrap: anywhere;
+  max-height: 24rem; overflow-y: auto; font-size: .88rem; }
 .granskning-sidor { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; margin-top: .6rem; }
 .granskning-sida { margin: 0; padding: .5rem; border: 1px solid var(--border); border-radius: var(--radie); background: var(--surface); }
 .granskning-sida img { display: block; width: 100%; height: auto; border: 1px solid var(--border); }

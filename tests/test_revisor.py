@@ -367,3 +367,132 @@ def test_revisor_maskerad_version_och_partsmaskning(client):
     assert client.get(f"/filer/{fid2}?skal=stickprov", headers=REVISOR_HEADERS).status_code == 403
     filer_del = BeautifulSoup(client.get(f"/handlingar/{hid2}", headers=REVISOR_HEADERS).text, "html.parser").find(id="filer")
     assert not filer_del.select("a")
+
+
+def test_revisor_granskning_specifik_oppet_anledning_slumpat_seed_och_forhandsvisning(env):
+    """Beslut av användaren 2026-12-07:
+    1) Under 'Dra ett stickprov' heter fältet enbart 'Seed' och är alltid förifyllt med ett slumpat heltal.
+    2) Under 'I Öppet diarium' visas den exakta, specifika anledningen när en handling inte visas (t.ex. avstängt
+       Öppet diarium, inte granskad, ringa betydelse, sekretessmarkerad utan maskerad version, ej prövad sekretess).
+    3) För icke-sekretesskyddade handlingar kan revisorn se förhandsgranskning/filinnehåll direkt under /granskning
+       även när Öppet diarium är avstängt eller handlingen ännu inte publicerats där; för sekretesskyddade handlingar
+       utan maskerad version förklaras OSL-begränsningen tydligt och råfilen förblir 403 (T3)."""
+    client_, db = env
+    logga_in(client_, "REVISOR")
+
+    # 1. Seed-rubrik och alltid slumpat seed i formuläret.
+    r1 = client_.get("/granskning?fran=2020-01-01&till=2030-12-31&antal=5&seed=42")
+    assert r1.status_code == 200
+    s1 = BeautifulSoup(r1.text, "html.parser")
+    lbl = s1.select_one('label[for="seed"]')
+    inp = s1.select_one('input#seed[name="seed"]')
+    assert lbl is not None and lbl.get_text(strip=True) == "Seed"
+    assert inp is not None and inp.get("value", "").isdecimal() and int(inp["value"]) >= 1
+    assert int(inp["value"]) != 42, "Slumpat förifyllt seed ska dra ett nytt stickprov, inte samma som visas nu"
+
+    # 2. Specifika anledningar i bladdra.publik_hinder och på /granskning (både med Öppet diarium av och på).
+    c = _conn(db)
+    # Hitta en icke-sekretesskyddad PDF-handling (ej elevärende) och en sekretessmarkerad handling utan maskerad version.
+    h_oppen = c.execute(
+        "SELECT h.id, h.process_kod FROM handling h JOIN fil f ON f.handling_id = h.id "
+        "WHERE h.gallrad_at IS NULL AND h.makulerad_at IS NULL AND f.mime = 'application/pdf' AND f.roll != 'OCR' "
+        "AND (h.sekretess_lagrum IS NULL OR h.sekretess_lagrum = '[]') "
+        "AND (h.sekretess_falt IS NULL OR h.sekretess_falt = '[]') "
+        "AND COALESCE(h.arende_id, 0) NOT IN (SELECT id FROM arende WHERE typ IN ('KRANKNING', 'ELEVHALSA', 'FRANVARO')) "
+        "ORDER BY h.id LIMIT 1"
+    ).fetchone()
+    h_sekr = c.execute(
+        "SELECT h.id, h.process_kod FROM handling h "
+        "WHERE h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+        "AND h.sekretess_lagrum IS NOT NULL AND h.sekretess_lagrum != '[]' "
+        "AND NOT EXISTS (SELECT 1 FROM fil m WHERE m.handling_id = h.id AND m.roll = 'MASKERAD') "
+        "AND COALESCE(h.arende_id, 0) NOT IN (SELECT id FROM arende WHERE typ IN ('KRANKNING', 'ELEVHALSA', 'FRANVARO')) "
+        "ORDER BY h.id LIMIT 1"
+    ).fetchone()
+    assert h_oppen is not None and h_sekr is not None
+
+    # Stäng av Öppet diarium: revisorn ska se exakt att Öppet diarium är avstängt (INTE den generiska or-meningen),
+    # OCH ska ändå kunna förhandsgranska den icke-sekretesskyddade handlingen direkt under /granskning!
+    c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('portal', 'av')")
+    c.execute("UPDATE handling SET granskad_av = 'Rita', granskad_at = datetime('now'), allman_status = 'ALLMAN', sekretess_ai_at = NULL WHERE id = ?", (h_oppen["id"],))
+    c.commit()
+    c.close()
+
+    item_av = _granskning_item(client_, h_oppen["id"], h_oppen["process_kod"] or "")
+    oppet_txt_av = item_av.get_text(" ", strip=True)
+    assert "Den är inte granskad, inte allmän, eller har sekretess som inte är prövad" not in oppet_txt_av
+    assert "avstängt" in oppet_txt_av.lower()
+    forhand_av = item_av.select_one("#granskning-forhand")
+    assert forhand_av is not None
+    img = forhand_av.select_one('img[src^="/granskning/sida/"]')
+    assert img is not None, "Icke-sekretesskyddad PDF ska kunna förhandsgranskas även när Öppet diarium är avstängt"
+    r_img = client_.get(img["src"])
+    assert r_img.status_code == 200 and r_img.headers["content-type"] == "image/png" and r_img.content[:4] == b"\x89PNG"
+
+    # Slå på Öppet diarium: nu ska h_oppen (granskad, ALLMAN, men sekretess_ai_at=NULL) ge den EXAKTA anledningen
+    # att sekretessen inte är prövad än — inte att den inte är granskad eller inte allmän!
+    c = _conn(db)
+    c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('portal', 'pa')")
+    c.commit()
+    c.close()
+    item_pa = _granskning_item(client_, h_oppen["id"], h_oppen["process_kod"] or "")
+    oppet_box = item_pa.select_one(".granskning-oppet")
+    assert oppet_box is not None
+    txt_pa = oppet_box.get_text(" ", strip=True)
+    assert "sekretessen är inte prövad" in txt_pa.lower()
+    assert "inte granskad" not in txt_pa.lower() and "inte allmän" not in txt_pa.lower()
+
+    # Sekretessmarkerad handling utan maskerad version: exakt anledning under I Öppet diarium + tydlig OSL-förklaring
+    # i förhandsgranskningen (aldrig någon omaskerad bild!).
+    item_sekr = _granskning_item(client_, h_sekr["id"], h_sekr["process_kod"] or "")
+    sekr_oppet = item_sekr.select_one(".granskning-oppet").get_text(" ", strip=True)
+    assert "sekretessmarkerad" in sekr_oppet.lower() and "maskerad version" in sekr_oppet.lower()
+    forhand_sekr = item_sekr.select_one("#granskning-forhand")
+    assert forhand_sekr.select_one("img") is None
+    assert "Ej relevant" in forhand_sekr.get_text(" ", strip=True)
+
+    # 3. Klicka 'Dra ett nytt stickprov' med förifyllt slumpat seed + ny=1 -> loggar STICKPROV_DRA så /granskning fortsätter det.
+    nytt = inp["value"]
+    r_ny = client_.get(f"/granskning?fran=2020-01-01&till=2030-12-31&antal=3&seed={nytt}&ny=1")
+    assert r_ny.status_code == 200
+    s_forts = BeautifulSoup(client_.get("/granskning").text, "html.parser")
+    assert s_forts.select_one("#fortsatter") is not None
+    assert s_forts.select_one(".resultathuvud strong").get_text(strip=True) == nytt
+
+    # 4. RINGA_BETYDELSE-handling och icke-sekretesskyddad textfil (utan PDF): exakt anledning + loggad textförhandsvisning.
+    logga_in(client_, "ADMIN")
+    r_txt = client_.post(
+        "/api/skapa/filer",
+        data={"riktning": "INKOMMEN", "kanal": "MEJL"},
+        files=[("filer", ("notis.txt", b"Information om skolans matsedel vecka 45.", "text/plain"))],
+        headers=_h(client_),
+    )
+    assert r_txt.status_code == 200
+    hid_txt = r_txt.json()["nya"][0]
+    assert client_.post(
+        f"/api/handlingar/{hid_txt}?godkann=1",
+        data={
+            "beskrivning": "Matsedel vecka 45", "process_kod": "3.1", "avsandare": "Skolköket",
+            "mottagare": "Skolan", "riktning": "INKOMMEN", "allman_status": "RINGA_BETYDELSE",
+            "kanal": "MEJL", "datum": "2027-02-10T10:00",
+        },
+        headers=_h(client_),
+    ).status_code == 200
+    client_.cookies.clear()
+    logga_in(client_, "REVISOR")
+    item_txt = _granskning_item(client_, hid_txt, "3.1")
+    assert "ringa betydelse" in item_txt.select_one(".granskning-oppet").get_text(" ", strip=True).lower()
+    forhand_txt = item_txt.select_one("#granskning-forhand")
+    assert forhand_txt is not None
+    assert forhand_txt.select_one('img[src^="/granskning/sida/"]') is not None or (
+        forhand_txt.select_one("pre.granskning-filtext") is not None
+        and "matsedel vecka 45" in forhand_txt.select_one("pre.granskning-filtext").get_text()
+    )
+    # T3: AI-sekretessförslag (även innan godkännande) gör handlingen revisor_skyddad -> ingen förhandsvisning!
+    c = _conn(db)
+    service.sekretess_forslag_spara(c, hid_txt, ["OSL 23:2 st.2"], [], "Känslig uppgift.", ("AI", None))
+    c.close()
+    item_skydd = _granskning_item(client_, hid_txt, "3.1")
+    assert item_skydd.select_one("#granskning-forhand img") is None
+    assert item_skydd.select_one("#granskning-forhand pre.granskning-filtext") is None
+    assert "Ej relevant" in item_skydd.select_one("#granskning-forhand").get_text(" ", strip=True)

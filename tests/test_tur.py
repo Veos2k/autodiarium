@@ -20,6 +20,11 @@ def test_startar_forsta_gangen_och_inte_sedan(env):
     assert not BeautifulSoup(client.get("/sok").text, "html.parser").body.get("data-tur-auto")
     r = client.post("/api/tur/klar", headers=cid(client))
     assert r.status_code == 204
+    # Buggfix (användaren 2026-12-07): att avsluta rundturen via bakgrunds-fetch får aldrig lämna kvar en
+    # klart-kaka som poppar upp som en grön ruta först när användaren klickar vidare till nästa sida.
+    assert "x-klart" not in {k.lower() for k in r.headers}
+    assert "klart=" not in (r.headers.get("set-cookie") or "")
+    assert "klart" not in client.cookies
     assert not BeautifulSoup(client.get("/").text, "html.parser").body.get("data-tur-auto")
     # Den går att starta igen från Mitt konto och Hjälp.
     k = BeautifulSoup(client.get("/mitt-konto").text, "html.parser")

@@ -3337,7 +3337,8 @@ async def tur_klar(request: Request):
             logg(conn, "ANVANDARE", "UPDATE", "anvandare", user["id"], kanal="konto/tur", aktor_id=str(user["id"]))
     finally:
         conn.close()
-    return Response(status_code=204)
+    # Inget kvitto/klart-kaka: rundturen avslutas tyst via bakgrunds-fetch, annars dyker kvittot upp först på nästa sida.
+    return Response(status_code=204, headers=kvitto(None))
 
 
 @app.post("/api/konto/notiser")
