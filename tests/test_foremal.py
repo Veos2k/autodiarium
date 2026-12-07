@@ -77,15 +77,22 @@ def test_of1_foremal_kraver_porten_och_lankas_fran_personalingang(env, mejl):
     kort = s_val.select_one('#li-lamna a#li-val-foremal[href="/lamna-in?val=foremal"]')
     assert kort is not None and "Omhändertaget föremål" in kort.get_text()
 
-    # Formuläret är kompakt, visar verifierad personal, elevval, chips, 5 kap. 22–23 §§ och följer E3 (_utan_ai).
+    # Formuläret är avskalat (beslut 2026-12-07: inga snabbchips eller separat föremålsruta), visar verifierad personal,
+    # elevval, enhetlig AI-knapp, 5 kap. 22–23 §§, generell rektorskryssruta och följer E3 (_utan_ai).
     s = BeautifulSoup(client.get("/lamna-in?val=foremal").text, "html.parser")
     form = s.select_one('form#foremal-form[action="/lamna-in/foremal"]')
     assert form is not None
     assert "Ola Idrott" in s.get_text() and ANMALAN["epost"] in s.get_text()
     assert form.select_one('input#anmal-person-q[hx-get="/lamna-in/anmal/personer"]') is not None
+    assert form.select("[data-foremal-chip]") == [], "Snabbknappar för föremål ska vara borttagna (beslut 2026-12-07)"
+    assert form.select_one('input[name="foremal"]') is None, "Separat öppen föremålsruta ska vara borttagen (beslut 2026-12-07)"
     assert [r["value"] for r in form.select('input[name="grund"]')] == ["STORANDE", "KRANKANDE", "FARA"]
     assert [r["value"] for r in form.select('input[name="aterlamnande"]')] == ["SKOLDAGENS_SLUT", "VARDNADSHAVARE", "POLIS"]
-    assert form.select_one("#btn-foremal-ai") is not None
+    ai_btn = form.select_one("#btn-foremal-ai")
+    assert ai_btn is not None and ai_btn.get_text(strip=True) == "Kontrollera och föreslå formulering (AI)"
+    rektor_lbl = form.select_one("#foremal-rektor-rad")
+    assert rektor_lbl is not None and rektor_lbl.get_text(" ", strip=True) == "Lämna över hantering och återlämnande till rektor"
+    assert "vid vårdnadshavarkontakt" not in form.get_text().lower()
     assert _utan_ai(s)
 
 
@@ -334,7 +341,9 @@ def test_of6b_personalingang_ai_har_sidguide_personalfloden_hjalp_och_lagwiki(en
     )
     assert r1.status_code == 200 and sedda
     _, sys1 = sedda[-1]
-    assert "Förbered dokumentation (AI)" in sys1
+    # Ändrat medvetet (T2, beslut av användaren 2026-12-07): AI-knappen på Omhändertaget föremål heter nu
+    # 'Kontrollera och föreslå formulering (AI)' precis som på övriga formulär i Personalingången.
+    assert "Kontrollera och föreslå formulering (AI)" in sys1
     assert "Handbok för alla anställda" in sys1
     assert "/hjalp/handbok/anstallda" not in sys1  # kräver inloggning i diariet — länka inte dit från Personalingången
     assert "7 dagar" in sys1

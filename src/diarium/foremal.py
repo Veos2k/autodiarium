@@ -19,8 +19,6 @@ _FORSLAG_PER_TIMME = 30
 _MAX_FILER = 3
 _UTAN_SPAR = {"X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store"}
 
-SNABBVAL = ("Vape", "Snus", "Mobiltelefon", "Annat")
-
 GRUNDER = (
     ("STORANDE", "Störande för utbildningen"),
     ("KRANKANDE", "Kränkande"),
@@ -74,7 +72,7 @@ def foremal_sida(conn, s, v=None, fel=None, falt=None, status=200, klar=False, v
     html = render_template("lamna_in_foremal.html", {
         "active": None, "user": None, "porten": s, "hjalp": pt.hjalp_ctx(conn, s),
         "anmalare_namn": namn, "anmalare_epost": epost,
-        "snabbval": SNABBVAL, "grunder": GRUNDER, "aterlamnanden": ATERLAMNANDEN,
+        "grunder": GRUNDER, "aterlamnanden": ATERLAMNANDEN,
         "klasser": klasser, "personval_url": "/lamna-in/anmal/personer", "valda": valda_rader,
         "idag": idag, "max_filer": _MAX_FILER, "max_mb": api_mod.MAX_FIL // 1_000_000,
         "v": {"foremal": "", "elev_namn": "", "beskrivning": "", "grund": "STORANDE",
@@ -117,7 +115,7 @@ def registrera_rutter(app):
             foremal = " ".join(str(form.get("foremal") or "").split())[:80]
             elev_fritext = " ".join(str(form.get("elev_namn") or "").split())[:120]
             if len(beskrivning) < 10 or len(beskrivning) > 2000:
-                raise HTTPException(400, "Skriv minst 10 tecken om vad som hände innan du förbereder med AI.",
+                raise HTTPException(400, "Skriv minst 10 tecken om vad som hände innan du kontrollerar texten med AI.",
                                     headers={"X-Fel-Falt": "beskrivning"})
             valda = _elev_ur_register(conn, form.getlist("person_id"))
             elev_namn = ", ".join(p["namn"] for p in valda) if valda else elev_fritext
@@ -233,6 +231,7 @@ def registrera_rutter(app):
             conn.close()
 
         # OF3: Använd godkänd AI-rubrik/text eller låt lokala AI:n automatiskt renskriva rapporten (utan DB-lås).
+        foremal_etikett = v["foremal"]
         if v["ai_rubrik"] and v["ai_text"]:
             rubrik = formulera._saker_foremal_rubrik(v["ai_rubrik"], klass, elev_namn_ren)
             rapport_text = v["ai_text"]
@@ -242,6 +241,10 @@ def registrera_rutter(app):
             )
             rubrik = formulera._saker_foremal_rubrik(v["ai_rubrik"] or utkast["rubrik"], klass, elev_namn_ren)
             rapport_text = utkast["text"] or v["beskrivning"]
+            if not foremal_etikett:
+                foremal_etikett = utkast.get("foremal") or ""
+        if not foremal_etikett:
+            foremal_etikett = formulera._hitta_foremal(v["beskrivning"]) or formulera._hitta_foremal(rapport_text)
 
         # Beräkna lagstadgad frist (5 kap. 23 § skollagen).
         if v["aterlamnande"] == "VARDNADSHAVARE":
@@ -262,7 +265,7 @@ def registrera_rutter(app):
             f"- **Datum:** {handelse_dag.isoformat()} (registrerad {nu.strftime('%Y-%m-%d %H.%M')})",
             f"- **Genomförd av (personal):** {namn} ({epost})",
             f"- **Berörd elev:** {elev_vis}",
-            f"- **Föremål:** {v['foremal'] or 'Angivet i redogörelsen'}",
+            f"- **Föremål:** {foremal_etikett or 'Angivet i redogörelsen'}",
             f"- **Laglig grund (5 kap. 22 §):** {GRUND_TEXT[v['grund']]}",
             f"- **Hantering (5 kap. 23 §):** {ATERLAMNANDE_TEXT[v['aterlamnande']]}",
             f"- **Återlämnande / frist:** {frist_text}",
@@ -283,15 +286,13 @@ def registrera_rutter(app):
             aid = arende_skapa(conn, rubrik, typ="OMHANDERTAGANDE", aktor=aktor)
             rektor = rektor_id(conn)
             nu_iso = nu.isoformat(timespec="seconds")
-            # PU2 (beslut av användaren 2026-12-07): POLIS och valfri överlämning vid VARDNADSHAVARE går till rektor.
-            # SKOLDAGENS_SLUT (och VARDNADSHAVARE som standard) ligger kvar hos rapporterande lärare på /lamna-in/mina.
-            till_rektor = (v["aterlamnande"] == "POLIS") or (
-                v["aterlamnande"] == "VARDNADSHAVARE" and bool(v["lamna_till_rektor"])
-            )
+            # PU2 (beslut av användaren 2026-12-07): POLIS och valfri överlämning (lamna_till_rektor, oavsett
+            # SKOLDAGENS_SLUT eller VARDNADSHAVARE) går till rektor; annars kvar hos rapporterande lärare på /lamna-in/mina.
+            till_rektor = (v["aterlamnande"] == "POLIS") or bool(v["lamna_till_rektor"])
             anm_meta = json.dumps({
                 "epost": epost.lower(),
                 "namn": namn,
-                "foremal": v["foremal"],
+                "foremal": foremal_etikett,
                 "grund": v["grund"],
                 "handelse_dag": handelse_dag.isoformat(),
                 "aterlamnande": v["aterlamnande"],

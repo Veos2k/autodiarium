@@ -239,6 +239,25 @@ def test_pu2_foremal_vardnadshavare_larare_standard_och_overlamna_till_rektor(en
     assert c.execute("SELECT 1 FROM notis WHERE roll = 'BESLUTSFATTARE' AND lank = ?", (f"/arenden/{a2['id']}",)).fetchone()
     c.close()
 
+    # 3. SKOLDAGENS_SLUT med lamna_till_rektor=1 och UTAN separat foremal-fält -> går till rektor + extraherar 'Mobiltelefon' ur beskrivningen (beslut 2026-12-07).
+    r3 = client.post("/lamna-in/foremal", data={
+        "person_id": str(elev["id"]),
+        "beskrivning": "Omhändertog elevens mobiltelefon efter upprepade störningar och lämnar över till rektor på grund av konflikt.",
+        "grund": "STORANDE",
+        "aterlamnande": "SKOLDAGENS_SLUT",
+        "lamna_till_rektor": "1",
+    })
+    assert r3.status_code == 200
+    nr3 = BeautifulSoup(r3.text, "html.parser").select_one("#foremal-nr").get_text(strip=True)
+    c = _db(db)
+    a3 = c.execute("SELECT id, tilldelad_id, anmalan_data FROM arende WHERE arende_nr = ?", (nr3,)).fetchone()
+    assert a3["tilldelad_id"] is not None, "lamna_till_rektor=1 ska lämna över till rektor även vid SKOLDAGENS_SLUT"
+    assert json.loads(a3["anmalan_data"] or "{}").get("foremal") == "Mobiltelefon"
+    uppg3 = c.execute("SELECT ansvarig, ansvarig_epost FROM arende_uppgift WHERE arende_id = ?", (a3["id"],)).fetchall()
+    assert uppg3 and all(u["ansvarig"] == a3["tilldelad_id"] and u["ansvarig_epost"] is None for u in uppg3)
+    assert c.execute("SELECT 1 FROM notis WHERE roll = 'BESLUTSFATTARE' AND lank = ?", (f"/arenden/{a3['id']}",)).fetchone()
+    c.close()
+
 
 def test_pu4_paminnelser_och_eskalering_foremal_och_allmanna_uppgifter(env, mejl, monkeypatch):
     """PU4 (beslut 2026-12-07):

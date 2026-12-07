@@ -1659,9 +1659,6 @@ details.anmal-person-ruta[open] > summary { margin-bottom: .6rem; }
 .foremal-rubrik-rad { display: flex; align-items: center; gap: .45rem; padding-bottom: .5rem; margin-bottom: .75rem; border-bottom: 1px solid var(--border); }
 .foremal-rubrik-rad h2 { margin: 0; padding: 0; border: 0; }
 .foremal-led { margin: 0 0 .85rem; }
-.foremal-chips { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: .2rem 0 .45rem; }
-.foremal-chips .chip.aktiv { background: var(--primary); color: #fff; border-color: var(--primary); }
-.foremal-chips #foremal-typ { flex: 1 1 13rem; min-width: 12rem; max-width: 20rem; margin: 0; }
 .foremal-saknas { margin-top: .25rem; }
 .foremal-saknas > summary { cursor: pointer; font-size: .88rem; color: var(--muted); }
 .foremal-saknas[open] > summary { margin-bottom: .35rem; }

@@ -221,11 +221,12 @@ _SIDA_VAL = {
     "foremal": (
         "Omhändertaget föremål (/lamna-in?val=foremal) – skriftlig dokumentation enligt 5 kap. 22–24 §§ skollagen när "
         "ett föremål inte återlämnats efter lektionens slut. På sidan väljer du elev (sök i skolans lista eller skriv "
-        "namn), klickar snabbchips (Vape, Snus, Mobiltelefon, Annat) och beskriver händelsen, kan klicka "
-        "'Förbered dokumentation (AI)' för förslag på grund, återlämnande och renskriven text, väljer laglig grund "
-        "(Störande för utbildningen, Kränkande eller Fara för säkerheten) samt hantering/återlämnande (Skoldagens slut, "
-        "Efter vårdnadshavarkontakt max 4 dagar, eller Misstänkt olagligt/farligt — rektor prövar polisanmälan), "
-        "markerar om vårdnadshavare informerats och kan ange tidpunkt eller bifoga bild.",
+        "namn), beskriver vilket föremål som omhändertogs och vad som hände, kan klicka "
+        "'Kontrollera och föreslå formulering (AI)' för förslag på grund, återlämnande och saklig formulering, väljer "
+        "laglig grund (Störande för utbildningen, Kränkande eller Fara för säkerheten) samt hantering/återlämnande "
+        "(Skoldagens slut, Efter vårdnadshavarkontakt max 4 dagar, eller Misstänkt olagligt/farligt — rektor prövar "
+        "polisanmälan), kan markera om vårdnadshavare informerats eller välja 'Lämna över hantering och återlämnande "
+        "till rektor' och kan ange datum eller bifoga bild.",
         "skollagen-5",
         "",
     ),

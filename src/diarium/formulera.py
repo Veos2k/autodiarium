@@ -390,6 +390,44 @@ _FOREMAL_SYSTEM = (
 )
 
 
+_FOREMAL_ETIKETTER = (
+    (re.compile(r"\b(?:engångs)?vape\w*|\be-?cigarett\w*|\becigg\w*|\bpuffbar\w*\b", re.I), "Vape"),
+    (re.compile(r"\bsnus\w*|\bnikotinpås\w*\b", re.I), "Snus"),
+    (re.compile(r"\bmobil(?:telefon\w*)?|\bsmartphone\w*|\biphone\w*|\btelefon\w*\b", re.I), "Mobiltelefon"),
+    (re.compile(r"\benergidryck\w*|\bred\s*bull\b|\bnocco\b", re.I), "Energidryck"),
+    (re.compile(r"\bhörlur\w*|\bairpod\w*\b", re.I), "Hörlurar"),
+    (re.compile(r"\bhögtalare\w*\b", re.I), "Högtalare"),
+    (re.compile(r"\blaserpekare\w*\b", re.I), "Laserpekare"),
+    (re.compile(r"\btändare\w*|\btändstick\w*\b", re.I), "Tändare"),
+    (re.compile(r"\bfickkniv\w*|\bmorakniv\w*|\bkniv\w*\b", re.I), "Kniv"),
+    (re.compile(r"\bcigarett\w*|\bcigg\w*\b", re.I), "Cigaretter"),
+    (re.compile(r"\bairsoft\w*|\bleksakspistol\w*\b", re.I), "Leksaksvapen"),
+    (re.compile(r"\bsmartklock\w*|\bapple\s*watch\b", re.I), "Smartklocka"),
+    (re.compile(r"\bchromebook\w*|\bipad\w*|\bsurfplatt\w*\b", re.I), "Surfplatta / dator"),
+    (re.compile(r"\bfotboll\w*|\bbasketboll\w*|\bboll\w*\b", re.I), "Boll"),
+)
+
+
+def _hitta_foremal(beskrivning):
+    """Deterministisk, PII-fri extraktion av kort föremålsetikett ur händelsebeskrivningen (PU9)."""
+    txt = str(beskrivning or "")
+    for monster, etikett in _FOREMAL_ETIKETTER:
+        if monster.search(txt):
+            return etikett
+    return ""
+
+
+def _saker_foremal_etikett(forslag, beskrivning="", elev_namn=""):
+    """Säkerställ att en AI-extraherad föremålsetikett är kort, neutral och helt fri från personnamn."""
+    ren = " ".join(str(forslag or "").split()).strip(" .,:;")
+    if ren and len(ren) <= 40 and not re.search(r"\d{6}", ren):
+        namn_delar = [d.lower() for d in re.findall(r"[^\W\d_]{2,}", elev_namn or "")]
+        ren_low = ren.lower()
+        if not any(re.search(r"\b" + re.escape(d) + r"\b", ren_low) for d in namn_delar):
+            return ren[0].upper() + ren[1:] if ren else ""
+    return _hitta_foremal(beskrivning)
+
+
 def _saker_foremal_rubrik(forslag, klass="", elev_namn=""):
     """Säkerställ att rubriken för ett omhändertagande är kort, neutral och garanterat fri från elevnamn."""
     from .service import validate_beskrivning
@@ -453,6 +491,7 @@ async def foremal_utkast(beskrivning, foremal="", klass="", elev_namn="", vanta=
     schema = {
         "type": "object",
         "properties": {
+            "foremal": {"type": "string", "maxLength": 40},
             "rubrik": {"type": "string", "maxLength": KORT},
             "text": {"type": "string", "maxLength": 3000},
             "grund": {"type": "string", "enum": ["STORANDE", "KRANKANDE", "FARA"]},
@@ -461,10 +500,13 @@ async def foremal_utkast(beskrivning, foremal="", klass="", elev_namn="", vanta=
         },
         "required": ["rubrik", "text", "grund", "aterlamnande", "kommentar"],
     }
+    foremal_ut = foremal or _hitta_foremal(beskrivning)
     try:
         svar = await _llm(prompt, _FOREMAL_SYSTEM, schema, vanta=vanta)
         ai_svarade = True
         rubrik = _saker_foremal_rubrik(svar.get("rubrik"), klass_ren, elev_ren)
+        if not foremal_ut:
+            foremal_ut = _saker_foremal_etikett(svar.get("foremal"), beskrivning, elev_ren)
         ai_txt = str(svar.get("text") or "").strip()
         if ai_txt and len(ai_txt) >= 10:
             text_ut = ai_txt
@@ -489,6 +531,7 @@ async def foremal_utkast(beskrivning, foremal="", klass="", elev_namn="", vanta=
         grund = "FARA"
 
     return {
+        "foremal": foremal_ut,
         "rubrik": rubrik,
         "text": text_ut,
         "grund": grund,

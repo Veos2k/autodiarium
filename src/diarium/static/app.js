@@ -4995,25 +4995,24 @@ document.addEventListener('keydown', e => {
     }
 })();
 
-// Omhändertagande av föremål (5 kap. 22–24 §§ skollagen, OF2–OF3, beslut av användaren 2026-12-06):
-// snabbchips, lokal AI-förberedelse av rubrik/rapporttext/laglig grund samt spärr mot inaktuella förslag.
+// Omhändertagande av föremål (5 kap. 22–24 §§ skollagen, OF2–OF3, beslut av användaren 2026-12-06/07):
+// lokal AI-kontroll/formulering av rubrik, rapporttext och laglig grund samt spärr mot inaktuella förslag.
 (() => {
     const form = document.getElementById('foremal-form');
     if (!form) return;
     form.querySelectorAll('[data-bara-js]').forEach(e => { e.hidden = false; });
-    const typ = document.getElementById('foremal-typ');
     const besk = document.getElementById('foremal-beskrivning');
     const aiBtn = document.getElementById('btn-foremal-ai');
     const aterstall = document.getElementById('btn-foremal-aterstall');
     const svar = document.getElementById('foremal-ai-svar');
     const doldRubrik = document.getElementById('foremal-ai-rubrik');
     const doldText = document.getElementById('foremal-ai-text');
-    const chips = [...form.querySelectorAll('[data-foremal-chip]')];
     const rektorRad = document.getElementById('foremal-rektor-rad');
     const uppdateraRektorVal = () => {
         if (!rektorRad) return;
         const valt = form.querySelector('input[name="aterlamnande"]:checked');
-        const visa = !valt || valt.value === 'VARDNADSHAVARE';
+        // Synlig för både SKOLDAGENS_SLUT och VARDNADSHAVARE; vid POLIS går ärendet alltid direkt till rektor.
+        const visa = !valt || valt.value !== 'POLIS';
         rektorRad.hidden = !visa;
         if (!visa) {
             const cb = rektorRad.querySelector('input[type="checkbox"]');
@@ -5030,20 +5029,6 @@ document.addEventListener('keydown', e => {
         if (r) r.checked = true;
     };
 
-    chips.forEach(c => {
-        c.addEventListener('click', () => {
-            const val = c.dataset.foremalChip || '';
-            chips.forEach(x => x.classList.toggle('aktiv', x === c));
-            if (typ) {
-                typ.value = val === 'Annat' ? '' : val;
-                if (val === 'Annat') typ.focus();
-            }
-            if (val === 'Vape' || val === 'Snus') valjRadio('aterlamnande', 'VARDNADSHAVARE');
-            else if (val === 'Mobiltelefon') valjRadio('aterlamnande', 'SKOLDAGENS_SLUT');
-            if (val !== 'Annat' && besk && !besk.value.trim()) besk.focus();
-        });
-    });
-
     if (besk) {
         besk.addEventListener('input', () => {
             if (internAndring) return;
@@ -5054,7 +5039,7 @@ document.addEventListener('keydown', e => {
                 const anv = svar.querySelector('[data-anvand-foremal-ai]');
                 if (anv) {
                     anv.disabled = true;
-                    anv.title = 'Texten har ändrats — klicka Förbered dokumentation (AI) igen.';
+                    anv.title = 'Texten har ändrats — klicka Kontrollera och föreslå formulering (AI) igen.';
                 }
             }
         });
@@ -5094,12 +5079,12 @@ document.addEventListener('keydown', e => {
 
     aiBtn.addEventListener('click', async () => {
         if (besk.value.trim().length < 10) {
-            visaFel('Skriv minst 10 tecken om vad som hände innan du förbereder dokumentationen.');
+            visaFel('Skriv minst 10 tecken om vad som hände innan du kontrollerar texten.');
             besk.focus();
             return;
         }
         aiBtn.disabled = true;
-        aiBtn.textContent = 'Förbereder dokumentation…';
+        aiBtn.textContent = 'Kontrollerar texten…';
         const yta = besk.closest('.formulera-falt');
         const klar = () => {
             if (yta) yta.classList.remove('arbetar');
@@ -5119,13 +5104,12 @@ document.addEventListener('keydown', e => {
         if (chatt) {
             chatt.starta({
                 id: jid, tid: 'kort',
-                text: 'Jag låser beskrivningen en kort stund medan jag förbereder neutral diarierubrik, saklig rapporttext och laglig grund — vänta några sekunder…',
+                text: 'Jag låser beskrivningen en kort stund medan jag granskar texten och tar fram ett sakligt förslag — vänta några sekunder…',
             });
         }
 
         const fd = new FormData();
         fd.append('beskrivning', besk.value);
-        if (typ && typ.value.trim()) fd.append('foremal', typ.value.trim());
         const elevF = document.getElementById('foremal-elev-namn');
         if (elevF && elevF.value.trim()) fd.append('elev_namn', elevF.value.trim());
         form.querySelectorAll('input[name="person_id"]').forEach(inp => {
@@ -5181,7 +5165,7 @@ document.addEventListener('keydown', e => {
             anvand.type = 'button';
             anvand.className = 'sekundar liten';
             anvand.dataset.anvandForemalAi = '1';
-            anvand.textContent = 'Använd AI:ns förslag';
+            anvand.textContent = 'Använd förslaget';
             anvand.addEventListener('click', () => {
                 if (svar.classList.contains('inaktuell')) return;
                 internAndring = true;
@@ -5190,7 +5174,10 @@ document.addEventListener('keydown', e => {
                 if (doldRubrik) doldRubrik.value = data.rubrik || '';
                 if (doldText) doldText.value = data.text || '';
                 if (data.grund) valjRadio('grund', data.grund);
-                if (data.aterlamnande) valjRadio('aterlamnande', data.aterlamnande);
+                if (data.aterlamnande) {
+                    valjRadio('aterlamnande', data.aterlamnande);
+                    uppdateraRektorVal();
+                }
                 if (aterstall) aterstall.hidden = false;
                 internAndring = false;
                 besk.focus();

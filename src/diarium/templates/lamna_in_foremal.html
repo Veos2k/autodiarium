@@ -54,24 +54,18 @@
     </div>
 
     <div class="form-row">
-        <label for="foremal-typ">2. Vad omhändertogs och vad hände? *</label>
-        <div class="olycka-chips foremal-chips" aria-label="Snabbval föremål">
-            {% for val in snabbval %}<button type="button" class="chip{% if v.foremal == val %} aktiv{% endif %}" data-foremal-chip="{{ val }}">{{ val }}</button>{% endfor %}
-            <input type="text" id="foremal-typ" name="foremal" maxlength="80" value="{{ v.foremal or '' }}"
-                   placeholder="Föremål, t.ex. Vape eller snusdosa">
-        </div>
+        <label for="foremal-beskrivning">2. Vad omhändertogs och vad hände? *</label>
         <span class="formulera-falt flera-rader">
             <textarea id="foremal-beskrivning" name="beskrivning" rows="4" minlength="10" maxlength="2000" required
-                      placeholder="Skriv kort vad som hände, ungefär när och var, och var föremålet förvaras. T.ex. Efter lunchrasten använde eleven en vape i korridoren. Föremålet förvaras inlåst på expeditionen."
+                      placeholder="Skriv kort vilket föremål som omhändertogs, vad som hände, ungefär när och var, och var föremålet förvaras. T.ex. Efter lunchrasten använde eleven en vape i korridoren. Föremålet förvaras inlåst på expeditionen."
                       {% if fel_falt == 'beskrivning' %}aria-invalid="true"{% endif %}>{{ v.beskrivning or "" }}</textarea>
         </span>
         <div class="anmal-granska-del" data-anmal-granska-del data-bara-js hidden>
             <div class="knapprad anmal-granska-rad">
                 <button type="button" class="sekundar liten" id="btn-foremal-ai"
-                        data-foremal-ai="/lamna-in/foremal/forslag">Förbered dokumentation (AI)</button>
+                        data-foremal-ai="/lamna-in/foremal/forslag">Kontrollera och föreslå formulering (AI)</button>
                 <button type="button" class="lankknapp liten" id="btn-foremal-aterstall" hidden>Återställ min text</button>
             </div>
-            <small class="hjalp">AI föreslår rätt laglig grund, neutral diarierubrik och saklig rapporttext. Skickar du direkt snyggar AI till rapporten automatiskt.</small>
             <div id="foremal-ai-svar" class="anmal-granska-svar" role="status" aria-live="polite" hidden></div>
         </div>
     </div>
@@ -89,7 +83,7 @@
             {% for kod, text in aterlamnanden %}<label class="urval-chip"><input type="radio" name="aterlamnande" value="{{ kod }}" required{% if (v.aterlamnande or 'VARDNADSHAVARE') == kod %} checked{% endif %}> <span>{{ text }}</span></label>{% endfor %}
         </div>
         <label class="val foremal-vh"><input type="checkbox" name="vh_informerad" value="1"{% if v.vh_informerad %} checked{% endif %}> Vårdnadshavare har redan informerats</label>
-        <label class="val foremal-rektor" id="foremal-rektor-rad"><input type="checkbox" name="lamna_till_rektor" value="1"{% if v.lamna_till_rektor %} checked{% endif %}> Lämna över hantering och återlämnande till rektor (vid vårdnadshavarkontakt)</label>
+        <label class="val foremal-rektor" id="foremal-rektor-rad"><input type="checkbox" name="lamna_till_rektor" value="1"{% if v.lamna_till_rektor %} checked{% endif %}> Lämna över hantering och återlämnande till rektor</label>
     </fieldset>
 
     <details class="anmal-mer" id="foremal-mer"{% if fel_falt in ('datum', 'filer') %} open{% endif %}>
