@@ -134,13 +134,21 @@ def local_demo_server(log_path: Optional[str] = None) -> Iterator[Tuple[str, str
 
     seed_code = (
         "import os, sys; sys.path.insert(0, 'src'); sys.path.insert(0, 'tests'); "
-        "from diarium import db as ddb, porten as pt; import seed_demo; "
+        "from diarium import db as ddb, porten as pt; "
+        "import seed_demo, seed_demo_styrdok, seed_demo_extra, seed_demo_eht, seed_demo_nytt; "
         f"seed_demo.seed({tmp!r}); "
         "c = ddb.connect(os.environ['DIARIUM_DB']); "
+        "c.execute(\"INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('eht_anmal_doman', 'exempelskolan.se')\"); "
         "c.execute(\"INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('lamna_in', '1')\"); "
         "c.execute(\"INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('portal', 'pa')\"); "
-        "c.commit(); "
-        "fel, kod = pt.skicka_lank(c, 'anna.larare@exempel.se', '127.0.0.1', val='', mejla=False); "
+        "c.execute(\"UPDATE person SET epost = replace(epost, '@demo.skola.se', '@exempelskolan.se') WHERE kalla = 'DEMO' AND typ = 'PERSONAL'\"); "
+        "c.commit(); c.close(); "
+        f"seed_demo_styrdok.fyll({tmp!r}); "
+        f"seed_demo_extra.fyll({tmp!r}); "
+        f"seed_demo_eht.fyll({tmp!r}); "
+        f"seed_demo_nytt.fyll({tmp!r}); "
+        "c = ddb.connect(os.environ['DIARIUM_DB']); "
+        "fel, kod = pt.skicka_lank(c, 'ola.idrott@exempelskolan.se', '127.0.0.1', val='', mejla=False); "
         "assert not fel, fel; sess, _ = pt.oppna(c, kod); c.close(); print(sess)"
     )
     sess = subprocess.check_output([app_py, "-c", seed_code], cwd=REPO_ROOT, env=env, text=True).strip().splitlines()[-1]

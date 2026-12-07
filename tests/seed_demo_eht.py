@@ -251,7 +251,7 @@ def fyll(katalog):
     #    anmälaren hanterar själv (eht_vanlig).
     from anmal_hjalp import skicka_anmalan
     d.c.cookies.clear()
-    r = skicka_anmalan(d.c, {"epost": "ola.idrott@birkaskolan.se", "lost": "Nej, det behöver följas upp", "uppfoljning": d.uppf_dag,
+    r = skicka_anmalan(d.c, {"epost": "ola.idrott@exempelskolan.se", "lost": "Nej, det behöver följas upp", "uppfoljning": d.uppf_dag,
                                  "allvar": "ENSTAKA",
                                  "vad": "Kevin och Liv i 7B kastade mat i matsalen och levde om. Jag sa till dem att "
                                         "lugna ner sig, sätta sig och städa upp efter sig, och frågade vad som hänt. "

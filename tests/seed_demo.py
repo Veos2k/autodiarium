@@ -482,20 +482,30 @@ def main(katalog=None):
         return 1
     print("Databas:", seed(katalog, tom="--tom" in sys.argv[1:]))
     if "--tom" not in sys.argv[1:]:
-        # Demon: fler riktiga handlingar från de senaste veckorna (användaren 2026-10-17).
-        from seed_demo_extra import fyll
-        print(f"  + {fyll(katalog)} nyare handlingar")
-        # Styrdokument i alla lägen, planen och kalendariet (användaren 2026-10-18).
-        from seed_demo_styrdok import fyll as fyll_sd
-        print(f"  + {fyll_sd(katalog)} underskrivna styrdokument")
-        # Elevärenden med dagens arbetsgång; det gamla kränkningsärendet i diariet tas bort (användaren 2026-10-25).
-        from seed_demo_eht import fyll as fyll_eht
-        print("  + %d elevärenden (%d gamla handlingar borttagna)" % fyll_eht(katalog))
         import sqlite3 as _sq
         _c = _sq.connect(os.path.join(katalog, "d.db"))
         with _c:
+            # Sätt demodomen och synka demopersonalens adresser FÖRE extra/EHT/nya flöden så allt via Porten matchar.
             _c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('eht_anmal_doman', 'exempelskolan.se')")
+            _c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('lamna_in', '1')")
+            _c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('portal', 'pa')")
+            _c.execute(
+                "UPDATE person SET epost = replace(epost, '@demo.skola.se', '@exempelskolan.se') "
+                "WHERE kalla = 'DEMO' AND typ = 'PERSONAL' AND epost LIKE '%@demo.skola.se'"
+            )
         _c.close()
+        # Styrdokument + fastställd IHP först, så att bevaras_till beräknas mot skolans riktiga IHP.
+        from seed_demo_styrdok import fyll as fyll_sd
+        print(f"  + {fyll_sd(katalog)} underskrivna styrdokument")
+        # Fler aktuella, IHP-korrekta handlingar + normalisering av grundhandlingarna.
+        from seed_demo_extra import fyll
+        print(f"  + {fyll(katalog)} aktuella IHP-klassade handlingar")
+        # Elevärenden med dagens arbetsgång; det gamla kränkningsärendet i diariet tas bort (användaren 2026-10-25).
+        from seed_demo_eht import fyll as fyll_eht
+        print("  + %d elevärenden (%d gamla handlingar borttagna)" % fyll_eht(katalog))
+        # Nyare funktioner: omhändertagna föremål, personaluppgifter, GDPR-radering, klagomål, tjänstebegäran, filinlämning.
+        from seed_demo_nytt import fyll as fyll_nytt
+        print(f"  + {fyll_nytt(katalog)} nyare funktionsflöden (föremål, personaluppgifter, GDPR-radering, klagomål, tjänst)")
     for namn, roll, kod, _ in ANVANDARE:
         print(f"  {roll}: namn={namn!r} kod={kod}")
     return 0

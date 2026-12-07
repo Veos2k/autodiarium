@@ -44,9 +44,9 @@ PERSONAS: Tuple[Persona, ...] = (
         demo_knapp=None,
         kraver_porten=True,
         uppdrag=(
-            "Kontrollera startsidan /lamna-in (6 kort under Registrera uppgifter + Hämta uppgifter).",
-            "Gå till Omhändertaget föremål (/lamna-in?val=foremal), välj elev, klicka snabbchip 'Vape', fyll i en kort saklig händelse, välj grund + återlämnande och skicka in.",
-            "Öppna Fråga AI-chatten på /lamna-in?val=foremal och ställ en kort fråga om 5 kap. skollagen eller hur sidan fylls i; kontrollera att tänk-indikator och svar visas.",
+            "Kontrollera startsidan /lamna-in (6 kort under Registrera uppgifter + Hämta uppgifter med 'Min sida — uppgifter och ärenden' som visar antal uppgifter att göra).",
+            "Öppna Min sida (/lamna-in/mina), granska sektionerna 'Att göra', 'Dina inlämnade filer', 'Det du har bett om' och 'Historik'. Markera en öppen uppgift eller ett omhändertaget föremål som återlämnat/gjort med en kort anteckning och verifiera att den flyttas till Historik.",
+            "Gå till Omhändertaget föremål (/lamna-in?val=foremal), välj elev, klicka snabbchip 'Mobiltelefon', fyll i en kort saklig händelse, välj grund + 'Återlämnas vid skoldagens slut' och skicka in; kontrollera att kvittot länkar till Min sida och att nya föremålet dyker upp under Att göra på /lamna-in/mina.",
         ),
         kantfall=(
             "Försök skicka /lamna-in?val=foremal eller /lamna-in?val=klagomal utan obligatoriska fält och verifiera felmeddelande.",
@@ -60,9 +60,9 @@ PERSONAS: Tuple[Persona, ...] = (
         start_path="/",
         demo_knapp="Rita Registrator",
         uppdrag=(
-            "Granska listan på Idag (/) och öppna en obehandlad handling eller begäran.",
-            "Öppna /sok och testa filtrering/sökning samt öppna ett ärende.",
-            "Kontrollera /inlamningar (inkomna filer från Personalingången) och verifiera att layout och knappar fungerar.",
+            "Granska listan på Idag (/) och öppna antingen en obehandlad handling, en GDPR-raderingsbegäran eller en begäran om allmän handling.",
+            "Öppna ett öppet ärende, expandera 'Uppgifter i ärendet' och kontrollera att personal från skolregistret ('Personal (via Personalingång)') finns valbar i listan 'Vem gör den?' tillsammans med fältet för instruktion.",
+            "Kontrollera /inlamningar (inkomna filer från Personalingången) och /tjanst och verifiera att layout, badges och knappar fungerar utan överlapp.",
         ),
         kantfall=(
             "Försök skicka ett formulär med saknat obligatoriskt fält och verifiera tydligt felmeddelande.",
