@@ -1,118 +1,235 @@
 {% extends "base.html" %}
 {% block title %}{% if lage == "mina" %}Min sida — uppgifter och ärenden{% else %}Uppgifter för ditt arbete{% endif %}{% endblock %}
 {% block heading %}{% if lage == "mina" %}Min sida — uppgifter och ärenden{% else %}Uppgifter ur diariet för ditt arbete{% endif %}{% endblock %}
-{# Tjänstebegäran bakom porten (TJ1, TJ2, TJ7, docs/plan/2026-11-19_tjanstebehov.md) samt samlat nav (P1-EXT-02 + PU5). Ingen AI i flödet (TJ10); hjälpen
-   på sidan är samma Fråga {namn} (AI) som på Lämna in. #}
+{# Tjänstebegäran bakom porten (TJ1, TJ2, TJ7, docs/plan/2026-11-19_tjanstebehov.md) samt samlat nav (P1-EXT-02 + PU5 + PU9–PU12).
+   Ingen AI i flödet (TJ10); hjälpen på sidan är samma Fråga {namn} (AI) som på Lämna in. #}
 {% from "_ikoner.html" import ikon %}
 {% from "_hjalp.html" import hjalp as hjalp_ikon %}
 {% macro fel_vid(namn) %}{% if falt == namn %}<p class="fel" id="fel-{{ namn }}" role="alert">{{ fel }}</p>{% endif %}{% endmacro %}
+{% macro visa_etikett(etikett) %}{% if etikett.startswith("Din ") or etikett.startswith("Ditt ") or etikett.startswith("Återlämnings") %}Visa {{ etikett[0] | lower }}{{ etikett[1:] }}{% else %}Visa {{ etikett }}{% endif %}{% endmacro %}
 {% block content %}
 {% if lage == "mina" %}
-<section class="kort fas-ram fas-in anmal-enkel mina-sektion" id="mina-att-gora" aria-labelledby="mina-att-gora-rubrik">
-<p class="anmal-byt"><a href="/lamna-in" id="anmal-byt">{{ ikon("tillbaka") }} Tillbaka till Personalingång</a></p>
+{% set n_upp = uppgifter_oppna | length %}
+{% set n_fragor = (fil_samtal | length) + (eht_fragor | length) %}
+{% set n_pag = (pagaende_arenden or []) | length %}
+{% set n_tjanst = mina | length %}
+{% set n_filer = inlamningar | length %}
+{% set n_hist = (uppgifter_klara | length) + ((avslutade_arenden or []) | length) %}
+
+<div class="mina-topprad">
+    <p class="anmal-byt"><a href="/lamna-in" id="anmal-byt">{{ ikon("tillbaka") }} Tillbaka till Personalingång</a></p>
+    <p class="mina-topp-genvag"><a class="knapp sekundar mina-knapp-liten" href="/lamna-in?val=tjanst">{{ ikon("sok") }}Be om uppgifter</a></p>
+</div>
+
 {% if just_klar %}<p class="notis klar" id="mina-klar-kvitto" role="status"><strong>Klart.</strong> Uppgiften är markerad som gjord och sparad i din historik.</p>{% endif %}
-<h2 id="mina-att-gora-rubrik"><span class="del-ikon">{{ ikon("lista_bock") }}</span>Att göra</h2>
+
+<nav class="mina-oversikt" id="mina-oversikt" aria-label="Snabböversikt på Min sida">
+    <a class="mina-pill{% if n_upp %} mina-pill-aktiv{% endif %}" href="#mina-att-gora"><span>Att göra</span><strong>{{ n_upp }}</strong></a>
+    {% if n_fragor %}<a class="mina-pill mina-pill-aktiv" href="#mina-fragor"><span>Frågor</span><strong>{{ n_fragor }}</strong></a>{% endif %}
+    {% if n_pag %}<a class="mina-pill" href="#mina-pagaende"><span>Pågående ärenden</span><strong>{{ n_pag }}</strong></a>{% endif %}
+    {% if n_tjanst %}<a class="mina-pill" href="#tjanst-mina"><span>Utlämnade handlingar</span><strong>{{ n_tjanst }}</strong></a>{% endif %}
+    {% if n_filer %}<a class="mina-pill" href="#mina-inlamningar"><span>Inlämnade filer</span><strong>{{ n_filer }}</strong></a>{% endif %}
+    <a class="mina-pill" href="#mina-historik"><span>Historik</span><strong>{{ n_hist }}</strong></a>
+</nav>
+
+<section class="kort fas-ram fas-in anmal-enkel mina-sektion" id="mina-att-gora" aria-labelledby="mina-att-gora-rubrik">
+<h2 id="mina-att-gora-rubrik"><span class="del-ikon">{{ ikon("lista_bock") }}</span>Att göra{% if n_upp %} <span class="badge badge-vantar">{{ n_upp }}</span>{% endif %}</h2>
 {% if uppgifter_oppna %}
-<p class="ledtext">Dina öppna uppgifter i ärenden. Av hänsyn till sekretessen visas bara ärendenummer, uppgiften och eventuella anvisningar till dig.</p>
+<p class="ledtext">Dina öppna uppgifter. Inga elevnamn visas här — öppna din egen dokumentation vid behov, eller be om handlingar i ärendet.</p>
 <ul class="mina-lista">
 {% for u in uppgifter_oppna %}
 <li class="mina-rad mina-uppgift" id="mina-uppgift-{{ u.id }}">
     <div class="mina-rad-topp">
-        <strong>{{ u.arende_nr }} · {{ u.typ_text }}</strong>
-        {% if u.tid_text %}<span class="badge{% if u.tid_klass %} {{ u.tid_klass }}{% endif %}">{{ u.tid_text }}</span>{% endif %}
-        {% if u.eskalerad %}<span class="badge badge-varning">Rektor underrättad</span>{% endif %}
+        <div class="mina-rad-titel">
+            <strong>{{ u.arende_nr }} · {{ u.typ_text }}</strong>
+            {% if u.foremal %}<span class="badge mina-foremal-badge">{{ u.foremal }}</span>{% endif %}
+        </div>
+        <div class="mina-badgerad">
+            {% if u.tid_text %}<span class="badge{% if u.tid_klass %} {{ u.tid_klass }}{% endif %}">{{ u.tid_text }}</span>{% endif %}
+            {% if u.eskalerad %}<span class="badge badge-varning">Rektor underrättad</span>{% endif %}
+        </div>
     </div>
     <p class="mina-uppgift-text">{{ u.text }}</p>
     {% if u.instruktion %}<p class="mina-instruktion"><strong>Instruktion:</strong> {{ u.instruktion }}</p>{% endif %}
+    {% if u.egna_handlingar or u.kan_begara_handlingar %}
+    <div class="mina-atgarder">
+        {% for h in u.egna_handlingar %}
+        <a class="knapp sekundar mina-knapp-liten" href="/lamna-in/mina/handling/{{ h.id }}">{{ ikon("oga") }}{{ visa_etikett(h.etikett) }}</a>
+        {% endfor %}
+        {% if u.kan_begara_handlingar %}
+        <a class="knapp sekundar mina-knapp-liten" href="/lamna-in?val=tjanst&amp;arende_nr={{ u.arende_nr }}">{{ ikon("sok") }}Be om handlingar i ärendet</a>
+        {% endif %}
+    </div>
+    {% endif %}
     <form method="post" action="/lamna-in/mina/uppgift/{{ u.id }}/klar" class="mina-uppgift-form">
-        <div class="form-row">
-            <label for="svar-text-{{ u.id }}">{{ "Anteckning (frivilligt, t.ex. tid för återlämnande)" if u.ar_aterlamna else "Kort redogörelse (frivilligt — sparas i ärendet)" }}</label>
-            <input type="text" id="svar-text-{{ u.id }}" name="svar_text" maxlength="2000" autocomplete="off"
-                   placeholder="{{ 'T.ex. Återlämnat till eleven kl. 15.10' if u.ar_aterlamna else 'Skriv kort vad du har gjort' }}">
-        </div>
         {% if u.har_oppen_vh %}
         <label class="val"><input type="checkbox" name="vh_informerad" value="1"> Vårdnadshavare har informerats</label>
         {% endif %}
-        <p class="knapprad"><button type="submit">{{ ikon("bock") }}{{ "Markera som återlämnat" if u.ar_aterlamna else "Markera som gjord" }}</button></p>
+        <div class="mina-klar-rad">
+            <label class="visually-hidden" for="svar-text-{{ u.id }}">{{ "Anteckning (frivilligt, t.ex. tid för återlämnande)" if u.ar_aterlamna else "Kort redogörelse (frivilligt — sparas i ärendet)" }}</label>
+            <input type="text" id="svar-text-{{ u.id }}" name="svar_text" maxlength="2000" autocomplete="off"
+                   placeholder="{{ 'Anteckning, frivilligt (t.ex. återlämnat kl. 15.10)' if u.ar_aterlamna else 'Kort redogörelse, frivilligt (sparas i ärendet)' }}">
+            <button type="submit">{{ ikon("bock") }}{{ "Markera som återlämnat" if u.ar_aterlamna else "Markera som gjord" }}</button>
+        </div>
     </form>
 </li>
 {% endfor %}
 </ul>
 {% else %}
-<p class="notis" id="mina-att-gora-inga">Du har inga öppna uppgifter just nu.</p>
+<p class="tom-text tom-ruta" id="mina-att-gora-inga">Du har inga öppna uppgifter just nu.</p>
 {% endif %}
 </section>
+
 {% if fil_samtal or eht_fragor %}
 <section class="kort fas-ram fas-in anmal-enkel mina-sektion" id="mina-fragor" aria-labelledby="mina-fragor-rubrik">
-<h2 id="mina-fragor-rubrik"><span class="del-ikon">{{ ikon("chatt") }}</span>Öppna frågor och uppföljningar</h2>
-<p class="ledtext">Här kan du svara direkt utan att behöva leta upp mejlet.</p>
+<h2 id="mina-fragor-rubrik"><span class="del-ikon">{{ ikon("chatt") }}</span>Öppna frågor och uppföljningar <span class="badge badge-vantar">{{ n_fragor }}</span></h2>
+<p class="ledtext">Svara direkt här utan att behöva leta upp mejlet.</p>
 <ul class="mina-lista">
 {% for c in fil_samtal %}
 <li class="mina-rad" id="mina-samtal-{{ c.id }}">
-<div class="mina-rad-topp"><strong>Fråga om inlämnad fil</strong> <span class="badge badge-vantar">Väntar på svar</span></div>
-<p>{{ c.filer | join(", ") }}</p>
-<p class="hjalp">Skickad {{ c.skapad_at | dag }} · Gäller till {{ c.giltig_till | dag }}</p>
-<p class="knapprad"><a class="knapp" href="/lamna-in/mina/samtal/{{ c.id }}">Svara på frågan</a></p>
+    <div class="mina-rad-topp">
+        <strong>Fråga om inlämnad fil</strong>
+        <span class="badge badge-vantar">Väntar på svar</span>
+    </div>
+    <p>{{ c.filer | join(", ") }}</p>
+    <p class="hjalp">Skickad {{ c.skapad_at | dag }} · Gäller till {{ c.giltig_till | dag }}</p>
+    <div class="mina-atgarder"><a class="knapp mina-knapp-liten" href="/lamna-in/mina/samtal/{{ c.id }}">Svara på frågan</a></div>
 </li>
 {% endfor %}
 {% for k in eht_fragor %}
 <li class="mina-rad" id="mina-komplettera-{{ k.id }}">
-<div class="mina-rad-topp"><strong>{{ k.sort_text }} ({{ k.arende_nr }})</strong> <span class="badge badge-vantar">Väntar på svar</span></div>
-<p class="hjalp">{% if k.planerad %}Planerad uppföljning {{ k.planerad }} · {% endif %}Gäller till {{ k.giltig_till | dag }}</p>
-<p class="knapprad"><a class="knapp" href="/lamna-in/mina/komplettera/{{ k.id }}">Svara</a></p>
+    <div class="mina-rad-topp">
+        <strong>{{ k.sort_text }} ({{ k.arende_nr }})</strong>
+        <span class="badge badge-vantar">Väntar på svar</span>
+    </div>
+    <p class="hjalp">{% if k.planerad %}Planerad uppföljning {{ k.planerad }} · {% endif %}Gäller till {{ k.giltig_till | dag }}</p>
+    <div class="mina-atgarder">
+        <a class="knapp mina-knapp-liten" href="/lamna-in/mina/komplettera/{{ k.id }}">Svara</a>
+        {% for h in k.egna_handlingar or [] %}
+        <a class="knapp sekundar mina-knapp-liten" href="/lamna-in/mina/handling/{{ h.id }}">{{ ikon("oga") }}{{ visa_etikett(h.etikett) }}</a>
+        {% endfor %}
+        <a class="knapp sekundar mina-knapp-liten" href="/lamna-in?val=tjanst&amp;arende_nr={{ k.arende_nr }}">{{ ikon("sok") }}Be om handlingar i ärendet</a>
+    </div>
 </li>
 {% endfor %}
 </ul>
 </section>
 {% endif %}
-<section class="kort fas-ram fas-in anmal-enkel mina-sektion" id="mina-inlamningar" aria-labelledby="mina-inlamningar-rubrik">
-<h2 id="mina-inlamningar-rubrik"><span class="del-ikon">{{ ikon("ladda_upp") }}</span>Dina inlämnade filer</h2>
+
+{% if pagaende_arenden %}
+<section class="kort anmal-enkel mina-sektion" id="mina-pagaende" aria-labelledby="mina-pagaende-rubrik">
+<h2 id="mina-pagaende-rubrik"><span class="del-ikon">{{ ikon("mapp") }}</span>Dina pågående ärenden</h2>
+<p class="ledtext">Handlingar du själv har skickat in kan visas som sidbilder tills ärendet avslutas. De laddas inte ner.</p>
+<ul class="mina-lista">
+{% for a in pagaende_arenden %}
+<li class="mina-rad" id="mina-arende-{{ a.id }}">
+    <div class="mina-rad-topp">
+        <div class="mina-rad-titel">
+            <strong>{{ a.arende_nr }} · {{ a.typ_text }}</strong>
+            {% if a.foremal %}<span class="badge mina-foremal-badge">{{ a.foremal }}</span>{% endif %}
+        </div>
+        <div class="mina-badgerad">
+            <span class="badge badge-vantar">Pågår</span>
+            {% if a.har_oppen_uppgift %}<a class="badge mina-lank-badge" href="#mina-att-gora">Har öppen uppgift</a>{% endif %}
+        </div>
+    </div>
+    <p class="hjalp">Registrerad {{ a.oppnad_at | dag }}</p>
+    {% if a.egna_handlingar or a.kan_begara_handlingar %}
+    <div class="mina-atgarder">
+        {% for h in a.egna_handlingar %}
+        <a class="knapp sekundar mina-knapp-liten" href="/lamna-in/mina/handling/{{ h.id }}">{{ ikon("oga") }}{{ visa_etikett(h.etikett) }}</a>
+        {% endfor %}
+        {% if a.kan_begara_handlingar %}
+        <a class="knapp sekundar mina-knapp-liten" href="/lamna-in?val=tjanst&amp;arende_nr={{ a.arende_nr }}">{{ ikon("sok") }}Be om handlingar i ärendet</a>
+        {% endif %}
+    </div>
+    {% endif %}
+</li>
+{% endfor %}
+</ul>
+</section>
+{% endif %}
+
+<section class="kort anmal-enkel mina-sektion" id="tjanst-mina" aria-labelledby="tjanst-mina-rubrik">
+<div class="mina-sektion-topp">
+    <h2 id="tjanst-mina-rubrik"><span class="del-ikon">{{ ikon("dokument") }}</span>Det du har bett om</h2>
+    <a class="knapp sekundar mina-knapp-liten" href="/lamna-in?val=tjanst">{{ ikon("sok") }}Be om uppgifter</a>
+</div>
+{% if mina %}
+<p class="ledtext">Utlämnade handlingar visas här som sidbilder i {{ dagar }} dagar efter svaret. De laddas inte ner och varje visning loggas.</p>
+<div class="mina-lista">
+{% for t in mina %}
+<article class="mina-rad tjanst-mina-rad" id="tjanst-{{ t.id }}" aria-labelledby="tjanst-mina-{{ t.id }}">
+    <div class="mina-rad-topp">
+        <h3 id="tjanst-mina-{{ t.id }}" class="mina-underrubrik">{{ t.skapad_at | dag }}{% if t.arende_nr %} · Ärende {{ t.arende_nr }}{% endif %}</h3>
+        <div class="mina-badgerad">
+            <span class="badge{% if t.status == 'AVSLAGEN' %} badge-varning{% elif t.status in ('NY', 'ELEVHALSAN') %} badge-vantar{% elif t.oppen %} badge-ok{% endif %}">{{ t.status_text }}</span>
+            {% if t.oppen and t.oppen_till %}<span class="badge tjanst-oppen-till">Visas t.o.m. {{ t.oppen_till | dag }}</span>{% endif %}
+        </div>
+    </div>
+    <p class="tjanst-vad">{{ t.vad }}</p>
+    {% if t.status == "AVSLAGEN" %}<p class="tjanst-skal"><strong>Svar:</strong> {{ t.skal }}</p>{% endif %}
+    {% if t.handlingar %}
+    <ul class="tjanst-handlingar">
+    {% for h in t.handlingar %}
+    <li class="tjanst-handling-rad">
+        <span>{{ h.lopnr or "Handling" }}{% if h.beskrivning %}: {{ h.beskrivning }}{% endif %}</span>
+        {% if h.status == "UTLAMNAD" %}
+            {% if t.oppen %}<a class="knapp sekundar mina-knapp-liten" href="/lamna-in/mina/visa/{{ t.id }}/{{ h.handling_id }}">{{ ikon("oga") }}Visa</a>
+            {% else %}<small class="hjalp">(går inte att visa längre)</small>{% endif %}
+        {% elif h.status == "VANTAR" %}<small class="hjalp">(elevhälsan prövar)</small>
+        {% else %}<small class="hjalp">(lämnas inte ut)</small>{% endif %}
+    </li>
+    {% endfor %}
+    </ul>
+    {% endif %}
+</article>
+{% endfor %}
+</div>
+{% else %}
+<p class="tom-text tom-ruta" id="tjanst-mina-inga">Du har inte bett om några uppgifter ur diariet än.</p>
+{% endif %}
+</section>
+
+<section class="kort anmal-enkel mina-sektion" id="mina-inlamningar" aria-labelledby="mina-inlamningar-rubrik">
+<div class="mina-sektion-topp">
+    <h2 id="mina-inlamningar-rubrik"><span class="del-ikon">{{ ikon("ladda_upp") }}</span>Dina inlämnade filer</h2>
+    <a class="knapp sekundar mina-knapp-liten" href="/lamna-in?val=fil">{{ ikon("ladda_upp") }}Lämna in en fil</a>
+</div>
 {% if inlamningar %}
 <ul class="mina-lista">
 {% for f in inlamningar %}
 <li class="mina-rad" id="mina-fil-{{ f.id }}">
-<div class="mina-rad-topp"><strong>{{ f.filnamn }}</strong> <span class="badge{% if f.status_klass %} {{ f.status_klass }}{% endif %}">{{ f.status_text }}</span></div>
-<p class="hjalp">Inlämnad {{ (f.inlamnad_at or f.beslut_at) | dag }}{% if f.arende_nr %} · Ärende {{ f.arende_nr }}{% endif %}</p>
-{% if f.status == "AVVISAD" and f.beslut_skal %}<p><strong>Skäl:</strong> {{ f.beslut_skal }}</p>{% endif %}
+    <div class="mina-rad-topp">
+        <strong>{{ f.filnamn }}</strong>
+        <span class="badge{% if f.status_klass %} {{ f.status_klass }}{% endif %}">{{ f.status_text }}</span>
+    </div>
+    <p class="hjalp">Inlämnad {{ (f.inlamnad_at or f.beslut_at) | dag }}{% if f.arende_nr %} · Ärende {{ f.arende_nr }}{% endif %}</p>
+    {% if f.status == "AVVISAD" and f.beslut_skal %}<p><strong>Skäl:</strong> {{ f.beslut_skal }}</p>{% endif %}
+    {% if f.egen_handling_id or f.arende_nr %}
+    <div class="mina-atgarder">
+        {% if f.egen_handling_id %}<a class="knapp sekundar mina-knapp-liten" href="/lamna-in/mina/handling/{{ f.egen_handling_id }}">{{ ikon("oga") }}Visa fil</a>{% endif %}
+        {% if f.arende_nr %}<a class="knapp sekundar mina-knapp-liten" href="/lamna-in?val=tjanst&amp;arende_nr={{ f.arende_nr }}">{{ ikon("sok") }}Be om handlingar i ärendet</a>{% endif %}
+    </div>
+    {% endif %}
 </li>
 {% endfor %}
 </ul>
 {% else %}
-<p class="notis" id="mina-inlamningar-inga">Du har inte lämnat in några filer här än.</p>
+<p class="tom-text tom-ruta" id="mina-inlamningar-inga">Du har inte lämnat in några filer här än.</p>
 {% endif %}
-<p class="knapprad"><a class="knapp sekundar" href="/lamna-in?val=fil">Lämna in en fil</a></p>
 </section>
-<section class="kort fas-ram fas-in anmal-enkel" id="tjanst-mina" aria-labelledby="tjanst-mina-rubrik">
-<h2 id="tjanst-mina-rubrik"><span class="del-ikon">{{ ikon("dokument") }}</span>Det du har bett om</h2>
-<p class="ledtext">Handlingarna går att visa här i {{ dagar }} dagar efter svaret. De laddas inte ner. Varje gång du visar en handling sparas det i loggen.</p>
-{% for t in mina %}
-<article class="tjanst-mina-rad" id="tjanst-{{ t.id }}" aria-labelledby="tjanst-mina-{{ t.id }}">
-<h3 id="tjanst-mina-{{ t.id }}">{{ t.skapad_at | dag }}: <span class="badge{% if t.status == 'AVSLAGEN' %} badge-varning{% elif t.status in ('NY', 'ELEVHALSAN') %} badge-vantar{% endif %}">{{ t.status_text }}</span></h3>
-{% if t.oppen and t.oppen_till %}<p class="hjalp tjanst-oppen-till">Kan visas till och med {{ t.oppen_till | dag }}.</p>{% endif %}
-<p class="tjanst-vad">{{ t.vad }}</p>
-{% if t.status == "AVSLAGEN" %}<p class="tjanst-skal"><strong>Svar:</strong> {{ t.skal }}</p>{% endif %}
-{% if t.handlingar %}
-<ul class="tjanst-handlingar">
-{% for h in t.handlingar %}<li>{{ h.lopnr or "Handling" }}{% if h.beskrivning %}: {{ h.beskrivning }}{% endif %}
-  {% if h.status == "UTLAMNAD" %}{% if t.oppen %} <a href="/lamna-in/mina/visa/{{ t.id }}/{{ h.handling_id }}">{{ ikon("dokument") }}Visa</a>{% else %} <small>(går inte att visa längre)</small>{% endif %}
-  {% elif h.status == "VANTAR" %} <small>(elevhälsan prövar)</small>
-  {% else %} <small>(lämnas inte ut)</small>{% endif %}</li>
-{% endfor %}
-</ul>
-{% endif %}
-</article>
-{% else %}
-<p class="notis" id="tjanst-mina-inga">Du har inte bett om något än.</p>
-{% endfor %}
-<p class="knapprad"><a class="knapp sekundar" href="/lamna-in?val=tjanst">Be om fler uppgifter</a></p>
-</section>
-<section class="kort fas-ram fas-in anmal-enkel mina-sektion" id="mina-historik" aria-labelledby="mina-historik-rubrik">
-<h2 id="mina-historik-rubrik"><span class="del-ikon">{{ ikon("arkiv") }}</span>Historik — det du har gjort och registrerat</h2>
+
+<section class="kort anmal-enkel mina-sektion" id="mina-historik" aria-labelledby="mina-historik-rubrik">
+{% if uppgifter_klara or avslutade_arenden %}
+<details class="mina-historik-detaljer" open>
+<summary><h2 id="mina-historik-rubrik"><span class="del-ikon">{{ ikon("arkiv") }}</span>Historik — avslutat och klarmarkerat <span class="badge">{{ n_hist }}</span></h2></summary>
+<div class="mina-historik-inre">
 {% if uppgifter_klara %}
-<h3>Klarmarkerade uppgifter</h3>
-<ul class="mina-lista">
+<h3 class="mina-underrubrik">Klarmarkerade uppgifter</h3>
+<ul class="mina-lista mina-lista-kompakt">
 {% for u in uppgifter_klara %}
-<li class="mina-rad" id="mina-historik-uppgift-{{ u.id }}">
+<li class="mina-rad mina-rad-kompakt" id="mina-historik-uppgift-{{ u.id }}">
     <div class="mina-rad-topp">
         <strong>{{ u.arende_nr }} · {{ u.typ_text }}</strong>
         <span class="badge badge-ok">Gjord {{ u.klar_at | dag }}</span>
@@ -123,28 +240,40 @@
 {% endfor %}
 </ul>
 {% endif %}
-{% if egna_arenden %}
-<h3>Registrerade ärenden</h3>
-<ul class="mina-lista">
-{% for a in egna_arenden %}
-<li class="mina-rad" id="mina-arende-{{ a.id }}">
+{% if avslutade_arenden %}
+<h3 class="mina-underrubrik">Avslutade ärenden</h3>
+<ul class="mina-lista mina-lista-kompakt">
+{% for a in avslutade_arenden %}
+<li class="mina-rad mina-rad-kompakt" id="mina-arende-{{ a.id }}">
     <div class="mina-rad-topp">
-        <strong>{{ a.arende_nr }} · {{ a.typ_text }}</strong>
-        <span class="badge{% if a.status == 'AVSLUTAD' %} badge-ok{% else %} badge-vantar{% endif %}">{{ a.status_text }}</span>
+        <div class="mina-rad-titel">
+            <strong>{{ a.arende_nr }} · {{ a.typ_text }}</strong>
+            {% if a.foremal %}<span class="badge mina-foremal-badge">{{ a.foremal }}</span>{% endif %}
+        </div>
+        <span class="badge badge-ok">Avslutat{% if a.avslutad_at %} {{ a.avslutad_at | dag }}{% endif %}</span>
     </div>
-    <p class="hjalp">Registrerad {{ a.oppnad_at | dag }}{% if a.avslutad_at %} · Avslutad {{ a.avslutad_at | dag }}{% endif %}</p>
+    <div class="mina-historik-fot">
+        <span class="hjalp">Registrerad {{ a.oppnad_at | dag }}</span>
+        <a class="mina-snabblank" href="/lamna-in?val=tjanst&amp;arende_nr={{ a.arende_nr }}">Be om handlingar</a>
+    </div>
 </li>
 {% endfor %}
 </ul>
 {% endif %}
-{% if not uppgifter_klara and not egna_arenden %}
-<p class="notis" id="mina-historik-inga">Här samlas dina klarmarkerade uppgifter och registrerade ärenden.</p>
+</div>
+</details>
+{% else %}
+<h2 id="mina-historik-rubrik"><span class="del-ikon">{{ ikon("arkiv") }}</span>Historik — avslutat och klarmarkerat</h2>
+<p class="tom-text tom-ruta" id="mina-historik-inga">Här samlas dina klarmarkerade uppgifter och avslutade ärenden.</p>
 {% endif %}
 </section>
 {% else %}
 <section class="kort fas-ram fas-in anmal-enkel" aria-labelledby="tjanst-rubrik">
 <p class="anmal-byt"><a href="/lamna-in" id="anmal-byt">{{ ikon("tillbaka") }} Tillbaka till Personalingång</a></p>
 <div class="rubrik-med-hjalp"><h2 id="tjanst-rubrik"><span class="del-ikon">{{ ikon("sok") }}</span>Vad behöver du för ditt arbete?</h2>{% call hjalp_ikon("tjanst-hjalp", "Så fungerar det") %}<p>Registratorn, rektorn eller elevhälsan prövar om du behöver uppgifterna i ditt arbete. Du får ett mejl när det finns ett svar.</p><p>Journaler från skolsköterskan och skolläkaren lämnas inte ut här — fråga dem direkt.</p>{% endcall %}</div>
+{% if forifylld_nr %}
+<p class="notis" id="tjanst-forifyll">Ärendenummer <strong>{{ forifylld_nr }}</strong> är förifyllt från Min sida. Beskriv kort vilka handlingar du behöver i ärendet och varför.</p>
+{% endif %}
 <div id="tjanst-om" class="hjalp">
 <p>Uppgifter du får visas här i {{ dagar }} dagar och laddas inte ner. Begär du som privatperson? <a id="tjanst-privat" href="/oppet/begar">Begär allmänna handlingar</a>.</p>
 </div>
@@ -163,7 +292,7 @@
     <textarea id="tjanst-varfor" name="varfor" rows="3" maxlength="{{ max_text }}" required>{{ v.varfor or "" }}</textarea>{{ fel_vid("varfor") }}</div>
     <div class="visually-hidden" aria-hidden="true"><label for="tjanst-webb">Lämna tomt</label><input id="tjanst-webb" name="webbplats" tabindex="-1" autocomplete="off"></div>
     <div class="knapprad stegvis-skicka"><a class="knapp sekundar anmal-avbryt" href="/lamna-in">Avbryt</a>
-    <a class="knapp sekundar" href="/lamna-in/mina">Dina begäranden</a>
+    <a class="knapp sekundar" href="/lamna-in/mina">Min sida</a>
     <button type="submit">{{ ikon("skicka") }}Skicka</button></div>
 </form>
 </section>

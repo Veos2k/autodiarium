@@ -45,8 +45,8 @@ PERSONAS: Tuple[Persona, ...] = (
         kraver_porten=True,
         uppdrag=(
             "Kontrollera startsidan /lamna-in (6 kort under Registrera uppgifter + Hämta uppgifter med 'Min sida — uppgifter och ärenden' som visar antal uppgifter att göra).",
-            "Öppna Min sida (/lamna-in/mina), granska sektionerna 'Att göra', 'Dina inlämnade filer', 'Det du har bett om' och 'Historik'. Markera en öppen uppgift eller ett omhändertaget föremål som återlämnat/gjort med en kort anteckning och verifiera att den flyttas till Historik.",
-            "Gå till Omhändertaget föremål (/lamna-in?val=foremal), välj elev, klicka snabbchip 'Mobiltelefon', fyll i en kort saklig händelse, välj grund + 'Återlämnas vid skoldagens slut' och skicka in; kontrollera att kvittot länkar till Min sida och att nya föremålet dyker upp under Att göra på /lamna-in/mina.",
+            "Öppna Min sida (/lamna-in/mina), granska snabböversikten överst samt sektionerna 'Att göra', 'Dina pågående ärenden', 'Det du har bett om', 'Dina inlämnade filer' och 'Historik'. Kontrollera att omhändertaget föremål visar vilket föremål det gäller (t.ex. Mobiltelefon), klicka på 'Visa din dokumentation' för att se handlingen som sidbild (utan nedladdning) och gå tillbaka till Min sida.",
+            "Klicka på 'Be om handlingar i ärendet' på en öppen uppgift i ett annat ärende och bekräfta att ärendenumret är förifyllt på /lamna-in?val=tjanst. Gå tillbaka till Min sida och markera det omhändertagna föremålet som återlämnat med en kort anteckning och verifiera att det flyttas till Historik.",
         ),
         kantfall=(
             "Försök skicka /lamna-in?val=foremal eller /lamna-in?val=klagomal utan obligatoriska fält och verifiera felmeddelande.",

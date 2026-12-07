@@ -7,6 +7,7 @@ få påminnelser via e-post (alltid utan elevnamn och känslig text) och klarmar
 diarieförs som en UPPRATTAD handling i ärendet.
 """
 import json
+import re
 import sys
 import time
 from datetime import date, datetime, timedelta
@@ -259,13 +260,236 @@ def _tid_badge(tidsmal_at, idag):
     return f"Klar senast {dag.isoformat()}", ""
 
 
-def mina_uppgifter(conn, epost):
-    """OSL-säkert underlag för /lamna-in/mina (PU5): öppna uppgifter, klarmarkerade uppgifter och egna ärenden.
-    Aldrig några elevnamn, aldrig handlingar från ärendet och aldrig ordet 'AI' i statustexter."""
+_EPOST_TAGG = re.compile(r"\(([^()]*@[^()]*)\)\s*$")
+_FOREMAL_RAD = re.compile(r"^\s*[-•*]?\s*Föremål:\s*(.+)$", re.MULTILINE)
+
+
+def _ar_egen_handling_rad(conn, ep, row):
+    """Strikt OSL-ägandekontroll (PU10): sant ENDAST om handlingen tillhör ett ÖPPET ärende,
+    inte är gallrad/makulerad/begränsad/spärrad (25 kap. OSL) och faktiskt är inskickad av `ep`."""
+    from . import tjanst as tj
+    if not ep or not row or not row["arende_id"] or row["arende_status"] != "OPPEN":
+        return False
+    if row["gallrad_at"] is not None or row["makulerad_at"] is not None or row["begransad_at"] is not None:
+        return False
+    if tj.niva(row["sekretess_lagrum"], row["arende_typ"]) == tj.SPARRAD:
+        return False
+
+    hid = row["id"]
+    # A. Svarshandling på en uppgift: endast den som faktiskt klarmarkerade uppgiften äger handlingen.
+    svar_r = conn.execute(
+        "SELECT klar_av_epost FROM arende_uppgift WHERE svar_handling_id = ? LIMIT 1",
+        (hid,),
+    ).fetchone()
+    if svar_r is not None:
+        return (svar_r["klar_av_epost"] or "").strip().lower() == ep
+
+    # B. Inlämnad fil via /lamna-in?val=fil: endast den som lämnade in filen äger handlingen.
+    inl_r = conn.execute(
+        "SELECT epost FROM inlamning WHERE handling_id = ? LIMIT 1",
+        (hid,),
+    ).fetchone()
+    if inl_r is not None:
+        return (inl_r["epost"] or "").strip().lower() == ep
+
+    # C/D. Personalportalen (anmälan, föremål, klagomål, komplettering, uppföljning, bifogad fil).
+    if row["kanal"] != "PERSONALPORTAL":
+        return False
+    uppr = (row["upprattad_av"] or "").strip()
+    m = _EPOST_TAGG.search(uppr)
+    if m:
+        return m.group(1).strip().lower() == ep
+    anm = json.loads(row["anmalan_data"] or "{}") if row["anmalan_data"] else {}
+    return (anm.get("epost") or "").strip().lower() == ep
+
+
+def _egen_handling_etikett(beskrivning, arende_typ, lopnr, antal_i_arende, datum):
+    """Neutral, kort svensk knapptext utan risk för personuppgifter."""
+    b = (beskrivning or "").lower()
+    if "återkoppling" in b:
+        bas = "Din återkoppling"
+    elif "återlämnat" in b:
+        bas = "Återlämningsdokumentation"
+    elif "komplettering" in b:
+        bas = "Din komplettering"
+    elif "uppföljning" in b:
+        bas = "Din uppföljning"
+    elif "bifogad" in b:
+        bas = "Din bifogade fil"
+    elif arende_typ == "OMHANDERTAGANDE":
+        bas = "Din dokumentation"
+    elif arende_typ in ("KLAGOMAL_SKOLA", "KLAGOMAL"):
+        bas = "Ditt klagomål"
+    elif arende_typ in ("KRANKNING", "ORO", "OLYCKA") or "anmälan" in b or "olycksfall" in b:
+        bas = "Din anmälan"
+    else:
+        bas = lopnr or "Din inlämnade handling"
+    return f"{bas} ({datum})" if (antal_i_arende > 1 and datum) else bas
+
+
+def ar_egen_oppen_handling(conn, epost, handling_id):
+    """Returnera handling-rad (dict) om `epost` får se den egna handlingen i öppet ärende (PU10), annars None."""
     ep = (epost or "").strip().lower()
     if not ep:
-        return {"oppna": [], "klara": [], "egna_arenden": []}
+        return None
+    row = conn.execute(
+        "SELECT h.id, h.arende_id, h.lopnr, h.beskrivning, h.riktning, h.kanal, h.upprattad_av, "
+        "h.sekretess_lagrum, h.gallrad_at, h.makulerad_at, h.begransad_at, "
+        "a.status AS arende_status, a.typ AS arende_typ, a.arende_nr, a.anmalan_data "
+        "FROM handling h JOIN arende a ON a.id = h.arende_id WHERE h.id = ?",
+        (handling_id,),
+    ).fetchone()
+    return dict(row) if _ar_egen_handling_rad(conn, ep, row) else None
+
+
+def egen_handling_visning(conn, epost, handling_id):
+    """Handlingen med sidantal/text för bildvisning bakom Porten (PU10). Returnerar None om obehörig eller avslutat ärende."""
+    from . import tjanst as tj
+    from .store import get_store
+    if not ar_egen_oppen_handling(conn, epost, handling_id):
+        return None
+    h = dict(conn.execute(
+        "SELECT h.id, h.arende_id, h.lopnr, h.beskrivning, h.riktning, "
+        "COALESCE(h.inkom_at, h.upprattad_at) AS datum, h.process_kod, p.namn AS process_namn, a.arende_nr "
+        "FROM handling h JOIN arende a ON a.id = h.arende_id "
+        "LEFT JOIN process p ON p.kod = h.process_kod WHERE h.id = ?",
+        (handling_id,),
+    ).fetchone())
+    h["riktning_namn"] = {"INKOMMEN": "Inkommen", "UPPRATTAD": "Upprättad"}.get(h.get("riktning") or "", h.get("riktning") or "")
+    h["oppen_till"] = None
+    h["filer"] = []
+    store = get_store()
+    for f in tj.visningsfiler(conn, handling_id):
+        rad = conn.execute("SELECT sha256, mime, extraherad_text FROM fil WHERE id = ?", (f["id"],)).fetchone()
+        try:
+            sidor = tj._antal_sidor(store.read(rad["sha256"]), rad["mime"])
+        except FileNotFoundError:
+            continue
+        h["filer"].append({**f, "sidor": sidor, "text": None if sidor else (rad["extraherad_text"] or "")})
+    return h
+
+
+def egen_handling_fil(conn, epost, handling_id, fil_id):
+    """Filen om den tillhör en egen öppen handling för `epost`; annars None (PU10)."""
+    if not ar_egen_oppen_handling(conn, epost, handling_id):
+        return None
+    return conn.execute(
+        "SELECT * FROM fil WHERE id = ? AND handling_id = ? AND roll != 'OCR'",
+        (fil_id, handling_id),
+    ).fetchone()
+
+
+def egen_handling_oppnad(conn, handling_id, arende_id):
+    """Logga visning av egen handling i audit_logg — alltid utan personnamn och e-postadress (PU10)."""
+    from .db import logg
+    with conn:
+        logg(
+            conn, "SYSTEM", "EGEN_HANDLING_OPPNAD", "handling", handling_id,
+            kanal="PERSONALPORTAL", efter=json.dumps({"arende_id": arende_id}),
+        )
+
+
+def egna_oppna_handlingar_per_arende(conn, epost):
+    """Gruppera alla egna visningsbara handlingar i öppna ärenden per arende_id (samma regel som ar_egen_oppen_handling)."""
+    ep = (epost or "").strip().lower()
+    if not ep:
+        return {}
+    rader = conn.execute(
+        "SELECT h.id, h.arende_id, h.lopnr, h.beskrivning, h.kanal, h.upprattad_av, "
+        "COALESCE(h.inkom_at, h.upprattad_at) AS datum, h.sekretess_lagrum, "
+        "h.gallrad_at, h.makulerad_at, h.begransad_at, "
+        "a.status AS arende_status, a.typ AS arende_typ, a.anmalan_data "
+        "FROM handling h JOIN arende a ON a.id = h.arende_id "
+        "WHERE a.status = 'OPPEN' AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL AND h.begransad_at IS NULL "
+        "  AND ("
+        "    h.kanal = 'PERSONALPORTAL' "
+        "    OR EXISTS (SELECT 1 FROM arende_uppgift u WHERE u.svar_handling_id = h.id AND lower(COALESCE(u.klar_av_epost, '')) = ?) "
+        "    OR EXISTS (SELECT 1 FROM inlamning i WHERE i.handling_id = h.id AND lower(COALESCE(i.epost, '')) = ?)"
+        "  ) "
+        "ORDER BY h.id",
+        (ep, ep),
+    ).fetchall()
+    per_aid = {}
+    for r in rader:
+        if _ar_egen_handling_rad(conn, ep, r):
+            per_aid.setdefault(r["arende_id"], []).append(dict(r))
+    ut = {}
+    for aid, lista in per_aid.items():
+        n = len(lista)
+        ut[aid] = [
+            {
+                "id": h["id"],
+                "lopnr": h["lopnr"] or "",
+                "datum": (h["datum"] or "")[:10],
+                "etikett": _egen_handling_etikett(h["beskrivning"], h["arende_typ"], h["lopnr"], n, (h["datum"] or "")[:10]),
+            }
+            for h in lista
+        ]
+    return ut
+
+
+def _foremal_etikett(conn, anm, egna_handlingar=()):
+    """Hämta neutral föremålsetikett (t.ex. Mobiltelefon, Vape, Snus) från anmalan_data eller säkert ur
+    den egna dokumentationens rad '- Föremål:' för äldre öppna ärenden (PU9). Aldrig fritextbeskrivningen."""
+    etikett = " ".join(str((anm or {}).get("foremal") or "").split())[:80]
+    if etikett:
+        return etikett
+    for h in egna_handlingar[:2]:
+        rad = conn.execute(
+            "SELECT extraherad_text FROM fil WHERE handling_id = ? AND roll != 'OCR' "
+            "AND COALESCE(extraherad_text, '') != '' ORDER BY id LIMIT 1",
+            (h["id"],),
+        ).fetchone()
+        if not rad:
+            continue
+        m = _FOREMAL_RAD.search(rad["extraherad_text"] or "")
+        if m:
+            val = " ".join(m.group(1).split())[:80]
+            if val and val.lower() != "angivet i redogörelsen":
+                return val
+    return ""
+
+
+def _andra_handlingar_per_arende(conn, arende_ids, egna_h):
+    """Räkna aktiva, icke-spärrade handlingar i respektive öppet ärende som personalen INTE själv skickat in."""
+    from . import tjanst as tj
+    ids = sorted({int(i) for i in arende_ids if i})
+    if not ids:
+        return {}
+    egna_ids = {h["id"] for lista in egna_h.values() for h in lista}
+    antal = {i: 0 for i in ids}
+    q = ",".join("?" * len(ids))
+    for r in conn.execute(
+        f"SELECT h.id, h.arende_id, h.sekretess_lagrum, a.typ AS arende_typ "
+        f"FROM handling h JOIN arende a ON a.id = h.arende_id "
+        f"WHERE h.arende_id IN ({q}) AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL AND h.begransad_at IS NULL",
+        ids,
+    ).fetchall():
+        if r["id"] in egna_ids:
+            continue
+        if tj.niva(r["sekretess_lagrum"], r["arende_typ"]) == tj.SPARRAD:
+            continue
+        antal[r["arende_id"]] = antal.get(r["arende_id"], 0) + 1
+    return antal
+
+
+def _typ_etikett(typ):
+    """Tydlig svensk ärendetypsetikett på /lamna-in/mina ('Ärende' i stället för nakna 'Allmän')."""
+    if typ == "ARENDE":
+        return "Ärende"
+    return ARENDE_TYPER.get(typ, typ)
+
+
+def mina_uppgifter(conn, epost):
+    """OSL-säkert underlag för /lamna-in/mina (PU5, PU9–PU12): öppna uppgifter, klarmarkerade uppgifter,
+    pågående ärenden (med egna öppna handlingar) och historik. Aldrig elevnamn, aldrig obehöriga handlingar,
+    aldrig ordet 'AI' i statustexter."""
+    from .foremal import ATERLAMNANDE_TEXT
+    ep = (epost or "").strip().lower()
+    if not ep:
+        return {"oppna": [], "klara": [], "pagaende_arenden": [], "avslutade_arenden": [], "egna_arenden": [], "egna_h": {}}
     idag = stockholm_now().date()
+    egna_h = egna_oppna_handlingar_per_arende(conn, ep)
 
     oppna_rader = conn.execute(
         "SELECT u.id, u.arende_id, u.text, u.tidsmal_at, u.mall, u.instruktion, u.skapad_at, "
@@ -277,35 +501,61 @@ def mina_uppgifter(conn, epost):
     ).fetchall()
 
     # Kolla vilka ärenden som även har en öppen FOREMAL_VH-uppgift (så läraren kan bocka av båda i ett steg).
-    oppna_vh_arenden = {
-        r["arende_id"]
-        for r in oppna_rader
-        if r["mall"] == "FOREMAL_VH"
-    }
+    oppna_vh_arenden = {r["arende_id"] for r in oppna_rader if r["mall"] == "FOREMAL_VH"}
+    oppna_uppgift_aids = {r["arende_id"] for r in oppna_rader}
+
+    # Egna registrerade eller medverkande ärenden (anmälningar, föremål, klagomål, egna svar/filer) – enbart neutral metadata.
+    arende_rader = conn.execute(
+        "SELECT a.id, a.arende_nr, a.typ, a.status, a.oppnad_at, a.avslutad_at, a.anmalan_data "
+        "FROM arende a "
+        "WHERE lower(COALESCE(json_extract(a.anmalan_data, '$.epost'), '')) = ? "
+        "   OR EXISTS (SELECT 1 FROM handling h WHERE h.arende_id = a.id AND h.kanal = 'PERSONALPORTAL' "
+        "              AND lower(COALESCE(h.upprattad_av, '')) LIKE ?) "
+        "   OR EXISTS (SELECT 1 FROM arende_uppgift u WHERE u.arende_id = a.id AND lower(COALESCE(u.klar_av_epost, '')) = ?) "
+        "ORDER BY a.id DESC LIMIT 40",
+        (ep, f"%({ep})", ep),
+    ).fetchall()
+
+    alla_oppna_aids = (
+        {r["arende_id"] for r in oppna_rader}
+        | {r["id"] for r in arende_rader if r["status"] == "OPPEN"}
+        | set(egna_h.keys())
+    )
+    andra_per_aid = _andra_handlingar_per_arende(conn, alla_oppna_aids, egna_h)
 
     oppna = []
     for r in oppna_rader:
         anm = json.loads(r["anmalan_data"] or "{}") if r["anmalan_data"] else {}
         tid_text, tid_klass = _tid_badge(r["tidsmal_at"], idag)
         ar_aterlamna = r["mall"] == "FOREMAL_ATERLAMNA"
+        egna_docs = egna_h.get(r["arende_id"], [])
+        ar_foremal = r["typ"] == "OMHANDERTAGANDE"
+        foremal_label = _foremal_etikett(conn, anm, egna_docs) if ar_foremal else ""
+        ater_typ = anm.get("aterlamnande") or ""
+        har_andra = andra_per_aid.get(r["arende_id"], 0) > 0
         oppna.append({
             "id": r["id"],
             "arende_id": r["arende_id"],
             "arende_nr": r["arende_nr"],
             "typ": r["typ"],
-            "typ_text": ARENDE_TYPER.get(r["typ"], r["typ"]),
+            "typ_text": _typ_etikett(r["typ"]),
             "text": uppgift_text(r["text"]),
             "instruktion": r["instruktion"] or "",
             "tidsmal_at": r["tidsmal_at"] or "",
             "skapad_at": r["skapad_at"] or "",
             "mall": r["mall"] or "",
             "ar_aterlamna": ar_aterlamna,
-            "ar_foremal": r["typ"] == "OMHANDERTAGANDE",
-            "aterlamnande_typ": anm.get("aterlamnande") or "",
+            "ar_foremal": ar_foremal,
+            "foremal": foremal_label,
+            "aterlamnande_typ": ater_typ,
+            "aterlamnande_text": ATERLAMNANDE_TEXT.get(ater_typ, "") if ar_foremal else "",
             "har_oppen_vh": ar_aterlamna and (r["arende_id"] in oppna_vh_arenden),
             "eskalerad": bool(r["eskalerad_at"]),
             "tid_text": tid_text,
             "tid_klass": tid_klass,
+            "egna_handlingar": egna_docs,
+            "har_andra_handlingar": har_andra,
+            "kan_begara_handlingar": har_andra or (not ar_foremal),
         })
 
     klara = []
@@ -321,7 +571,7 @@ def mina_uppgifter(conn, epost):
             "id": r["id"],
             "arende_nr": r["arende_nr"],
             "typ": r["typ"],
-            "typ_text": ARENDE_TYPER.get(r["typ"], r["typ"]),
+            "typ_text": _typ_etikett(r["typ"]),
             "text": uppgift_text(r["text"]),
             "mall": r["mall"] or "",
             "klar_at": r["klar_at"] or "",
@@ -329,33 +579,46 @@ def mina_uppgifter(conn, epost):
             "arende_status": r["arende_status"],
         })
 
-    # Egna registrerade ärenden (anmälningar, föremål, klagomål) – enbart neutral metadata, aldrig elevnamn.
-    egna_arenden = []
+    pagaende_arenden = []
+    avslutade_arenden = []
     sedda_aid = set()
-    for r in conn.execute(
-        "SELECT a.id, a.arende_nr, a.typ, a.status, a.oppnad_at, a.avslutad_at "
-        "FROM arende a "
-        "WHERE lower(COALESCE(json_extract(a.anmalan_data, '$.epost'), '')) = ? "
-        "   OR EXISTS (SELECT 1 FROM handling h WHERE h.arende_id = a.id AND h.kanal = 'PERSONALPORTAL' "
-        "              AND lower(COALESCE(h.upprattad_av, '')) LIKE ?) "
-        "ORDER BY a.id DESC LIMIT 30",
-        (ep, f"%({ep})%"),
-    ).fetchall():
+    for r in arende_rader:
         if r["id"] in sedda_aid:
             continue
         sedda_aid.add(r["id"])
-        egna_arenden.append({
+        anm = json.loads(r["anmalan_data"] or "{}") if r["anmalan_data"] else {}
+        egna_docs = egna_h.get(r["id"], [])
+        ar_foremal = r["typ"] == "OMHANDERTAGANDE"
+        foremal_label = _foremal_etikett(conn, anm, egna_docs) if ar_foremal else ""
+        har_andra = andra_per_aid.get(r["id"], 0) > 0
+        post = {
             "id": r["id"],
             "arende_nr": r["arende_nr"],
             "typ": r["typ"],
-            "typ_text": ARENDE_TYPER.get(r["typ"], r["typ"]),
+            "typ_text": _typ_etikett(r["typ"]),
             "status": r["status"],
             "status_text": "Avslutat" if r["status"] == "AVSLUTAD" else "Pågår",
             "oppnad_at": r["oppnad_at"] or "",
             "avslutad_at": r["avslutad_at"] or "",
-        })
+            "foremal": foremal_label,
+            "egna_handlingar": egna_docs,
+            "har_andra_handlingar": har_andra,
+            "kan_begara_handlingar": har_andra or (not ar_foremal),
+            "har_oppen_uppgift": r["id"] in oppna_uppgift_aids,
+        }
+        if r["status"] == "OPPEN":
+            pagaende_arenden.append(post)
+        else:
+            avslutade_arenden.append(post)
 
-    return {"oppna": oppna, "klara": klara, "egna_arenden": egna_arenden}
+    return {
+        "oppna": oppna,
+        "klara": klara,
+        "pagaende_arenden": pagaende_arenden,
+        "avslutade_arenden": avslutade_arenden,
+        "egna_arenden": pagaende_arenden + avslutade_arenden,
+        "egna_h": egna_h,
+    }
 
 
 def _notis_handlaggare(conn, u, skal):

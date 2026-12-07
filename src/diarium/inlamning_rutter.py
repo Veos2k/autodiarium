@@ -79,8 +79,11 @@ def registrera_rutter(app):
                     return pt.sida(conn, val=val)
                 if val == "mina":
                     return Response(status_code=303, headers={"Location": "/lamna-in/mina", **_UTAN_SPAR, **kvitto(None)})
+                from . import tjanst as tj
                 from .tjanst_rutter import personens_sida
-                return personens_sida(conn, s)
+                nr = str(request.query_params.get("arende_nr") or "").strip()
+                forifyll = {"arende_nr": nr} if (nr and tj.ARENDE_NR.fullmatch(nr)) else {}
+                return personens_sida(conn, s, v=forifyll, forifylld_nr=forifyll.get("arende_nr") or "")
             if val == "klagomal":
                 # Klagomål enbart för verifierad personal bakom porten (KP1–KP3, beslut av användaren 2026-12-04).
                 _pa(conn)

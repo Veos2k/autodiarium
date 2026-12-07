@@ -180,7 +180,7 @@ def oppna_for_epost(conn, epost):
         return []
     nu = _nu().isoformat(timespec="seconds")
     rader = conn.execute(
-        "SELECT MIN(k.id) AS id, k.sort, k.skapad_at, k.giltig_till, k.planerad, MIN(a.arende_nr) AS arende_nr "
+        "SELECT MIN(k.id) AS id, MIN(a.id) AS arende_id, k.sort, k.skapad_at, k.giltig_till, k.planerad, MIN(a.arende_nr) AS arende_nr "
         "FROM anmal_komplettering k JOIN arende a ON a.id = k.arende_id "
         "WHERE k.status = 'VANTAR' AND k.giltig_till >= ? "
         "AND (a.status = 'OPPEN' OR k.sort = 'KOMPLETTERING') "

@@ -273,8 +273,10 @@ def _sida_info(sida_url):
     if path == "/lamna-in/mina" or path.startswith("/lamna-in/mina/"):
         return (
             "Min sida – uppgifter och ärenden (/lamna-in/mina) – din permanenta yta i Personalingången med "
-            "Att göra (tilldelade uppgifter i ärenden och omhändertagna föremål att markera som återlämnade), "
-            "öppna frågor/uppföljningar, inlämnade filer, tjänstebegäranden (visas i 7 dagar) och Historik.",
+            "Att göra (tilldelade uppgifter i ärenden och omhändertagna föremål med föremålsetikett och 1-klicks "
+            "återlämnande), öppna frågor/uppföljningar, pågående ärenden där du kan visa dina egna inskickade "
+            "handlingar som sidbilder medan ärendet pågår, snabbknapp för att begära ut handlingar i ett refererat "
+            "ärende, inlämnade filer, tjänstebegäranden (visas i 7 dagar) och Historik.",
             "",
             "",
         )

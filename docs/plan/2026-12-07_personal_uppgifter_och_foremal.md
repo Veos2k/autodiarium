@@ -26,13 +26,28 @@ Beslut av användaren 2026-12-07:
 | PU7 | **Porten 12 timmar + valfri 7 dagar (`porten.py`, `inlamning_rutter.py`, `lamna_in.html`).** Standard är fortsatt 12 timmar (`TIMMAR = 12`). Kryssrutan `kom_ihag=1` (*"Kom ihåg den här webbläsaren i 7 dagar"*) ger 7 dagars session (`KOM_IHAG_TIMMAR = 168`) och motsvarande cookie-livslängd. |
 | PU8 | **Konventioner & dokumentation.** `guide.KLART_API` (`POST /lamna-in/mina/uppgift/\d+/klar$`), `service.NOTIS_TEXT` (`foremal_ej_aterlamnat`, `personal_uppgift_klar`), `docs/reference/http-api.md`, `docs/reference/data-model.md`, `docs/reference/code-map.md`, `porten.py` (sidguide för `/lamna-in/mina` och `/lamna-in?val=foremal`), `content/handbok/anstallda.md`. |
 
+## Utvidgning (2026-12-07): UX-översyn av `/lamna-in/mina`, föremålskontext, egna öppna handlingar och 1-klicks tjänstebegäran (PU9–PU12)
+
+Beslut av användaren 2026-12-07:
+- På `/lamna-in/mina` ska läraren direkt se vilket föremål som ska återlämnas (t.ex. i `Omhändertaget föremål`) och kunna se sin egen dokumentation/handling.
+- Personal ska i vissa fall kunna se handlingar som de själva har skickat in direkt på `/lamna-in/mina`, **innan ärendena är avslutade** (fortsatt strikt OSL- och GDPR-säkert: bara sidbilder, ingen nedladdning, loggat, aldrig andras handlingar utan prövning).
+- Där uppgifter eller ärenden hänvisar till andra handlingar ska det finnas en enkel snabbåtkomst för att begära ut handlingar i det refererade ärendet.
+- Hela sidan `Min sida — uppgifter och ärenden` ses över ur användarvänlighetsperspektiv (tydlig överblick, mindre visuell rörighet, tydlig skillnad mellan det som kräver åtgärd, pågående ärenden och historik).
+
+| Id | Regel |
+|---|---|
+| PU9 | **Föremålskontext utan elevnamn (`foremal.py`, `personal_uppgift.py`).** `POST /lamna-in/foremal` sparar även `foremal` (t.ex. `Mobiltelefon`, `Vape`, `Snus`), `grund` och `handelse_dag` i `arende.anmalan_data`. För befintliga öppna föremålsärenden utan `foremal` i `anmalan_data` hämtas etiketten säkert från raden `- Föremål:` i anmälarens egen PDF-text (aldrig fritextbeskrivningen och aldrig elevnamn). Visas som tydlig bricka på uppgifts- och ärendekort på `/lamna-in/mina`, men aldrig i mejl, `audit_logg` eller `/oppet`. |
+| PU10 | **Visa egna inskickade handlingar medan ärendet pågår (`personal_uppgift.py`, `tjanst_rutter.py`, `tjanst_visa.html`).** Nya vägar bakom Porten: `GET /lamna-in/mina/handling/{handling_id}` och `GET /lamna-in/mina/handling/{handling_id}/sida/{fil_id}/{n}.png`. Strikt åtkomstkontroll (T3): (1) aktiv Porten-session (`403` utan Porten på visningssidan, `404` på bildrutten), (2) ärendet måste vara öppet (`arende.status == 'OPPEN'` — `404` så fort ärendet avslutats), (3) inte gallrad/makulerad/begränsad eller spärrad (25 kap. OSL), (4) strikt författarkontroll: antingen egen `arende_uppgift.svar_handling_id` (`klar_av_epost == epost`), egen `inlamning.handling_id` (`inlamning.epost == epost`), `kanal == 'PERSONALPORTAL'` med exakt `({epost})` i slutet av `upprattad_av`, eller (när `upprattad_av` saknar e-postparentes och inte tillhör annan kollegas svar/inlämning) `kanal == 'PERSONALPORTAL'` i ett ärende där `anmalan_data.epost == epost`. Visas enbart som PNG-sidbilder via `tjanst.sida_som_bild` (`Content-Disposition: inline`, `Cache-Control: no-store`, ingen nedladdning). Varje visning loggas i `audit_logg` (`EGEN_HANDLING_OPPNAD`, utan namn och adress). |
+| PU11 | **Snabbåtkomst för att begära ut handlingar i refererat ärende (`inlamning_rutter.py`, `tjanst_rutter.py`, `tjanst_lamna.html`).** `GET /lamna-in?val=tjanst&arende_nr=ÅÅÅÅ-NNNN` förifyller `#tjanst-nr` (strikt validerat mot `tjanst.ARENDE_NR`, ogiltiga värden ignoreras tyst) och visar en kort förifyllnadsnotis. På `/lamna-in/mina` visas knappen **Be om handlingar i ärendet** på öppna uppgifter (när ärendet innehåller andra handlingar eller inte är ett ensamt eget föremålsärende), på öppna frågor/pågående ärenden samt som diskret snabblänk på avslutade ärenden i historiken. |
+| PU12 | **Användarvänlig översyn av `/lamna-in/mina` (`tjanst_lamna.html`, `tjanst_visa.html`, `app.css`, `porten.py`, `docs/reference/http-api.md`).** (Förslag i detaljerna:) Kompakt översikts- och hopplist överst med tydliga räknare, avskalade handlingsorienterade kort under **Att göra** med kompakt klarmarkeringsrad samt direktknappar för **Visa din dokumentation/handling** och **Be om handlingar i ärendet**, separat sektion **Pågående ärenden** (`#mina-pagaende`) skild från avslutad **Historik** (`#mina-historik`, med hopfällbar `<details open>`), lugna kompakta tomma lägen för *Det du har bett om* (`#tjanst-mina`) och *Dina inlämnade filer* (`#mina-inlamningar`), samt tillbaka-länk *Tillbaka till Min sida* i `tjanst_visa.html`. Alla befintliga ID:n och OSL/AI-invarianter (noll elevnamn på `/lamna-in/mina`, noll ordet "AI" utanför chatten) bevaras. |
+
 ## Läget
 
 | Steg | Status |
 |---|---|
-| Plan & Hindsight-initiativ | Klar (`kp-f09a436d97404490aa092dae40326b2d`) |
-| Röda tester (`tests/test_personal_uppgifter.py` + uppdaterad `tests/test_foremal.py`) | Klar (5 röda tester före implementation) |
-| Schema & kärnlogik (`db.py`, `personal_uppgift.py`, `foremal.py`, `porten.py`, `service.py`, `agent.py`) | Klar |
-| Rutter, mallar, JS/CSS (`api.py`, `inlamning_rutter.py`, `tjanst_rutter.py`, `ui.py`, `guide.py`, mallar, `app.js`, `app.css`) | Klar |
-| Dokumentation, fokuserade tester & full testsvit | Klar (`1 635 passed in 15,86 s`) |
-| Commit, push, demo-deploy & live-kontroll | Klar |
+| Plan & Hindsight-initiativ (PU1–PU8) | Klar (`kp-f09a436d97404490aa092dae40326b2d`) |
+| PU1–PU8 implementation, tester, release `v2026.12.07` & demo | Klar (`1 635 passed`) |
+| Plan & Hindsight-utvidgning (PU9–PU12) | Klar (`kp-f09a436d97404490aa092dae40326b2d`) |
+| Röda tester för PU9–PU12 (`tests/test_personal_uppgifter.py`) | Klar (3 röda tester före implementation) |
+| Implementation PU9–PU12 (`foremal.py`, `personal_uppgift.py`, `eht_komplettera.py`, `inlamning_rutter.py`, `tjanst_rutter.py`, `tjanst_lamna.html`, `tjanst_visa.html`, `app.css`, `porten.py`, handbok, `http-api.md`) | Klar |
+| Pytest, visuell CUA-QA, commit, tagg & demo-omseedning | Klar |

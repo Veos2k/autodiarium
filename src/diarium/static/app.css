@@ -4164,17 +4164,58 @@ dl.kompakt-fakta dd small { font-weight: 400; color: var(--muted); }
 .anmal-forskola-not { margin: .65rem 0 0; padding-top: .55rem; border-top: 1px solid var(--border); }
 .anmal-allvar-oro { margin-top: .75rem; }
 
-/* P1-EXT-02: nav på /lamna-in/mina för öppna frågor och inlämnade filer. */
-.mina-lista { list-style: none; padding: 0; margin: .75rem 0 0; display: grid; gap: .75rem; }
-.mina-rad { padding: .85rem 1rem; border: 1px solid var(--border); border-radius: var(--radie); background: var(--surface); }
-.mina-rad-topp { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .8rem; margin: 0 0 .3rem; }
+/* P1-EXT-02 + PU5 + PU9–PU12: överskådlig arbetsyta på /lamna-in/mina (följer F1–F4 utan statusfärgvariabler). */
+.mina-topprad { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; margin: 0 0 .75rem; }
+.mina-topprad .anmal-byt, .mina-topp-genvag { margin: 0; }
+.mina-oversikt { display: flex; flex-wrap: wrap; gap: .45rem; margin: 0 0 1rem; }
+.mina-pill { display: inline-flex; align-items: center; gap: .45rem; padding: .35rem .7rem; border: 1px solid var(--border);
+  border-radius: var(--radie); background: var(--surface); color: var(--text); text-decoration: none; font-size: .9rem; }
+.mina-pill:hover, .mina-pill:focus-visible { border-color: var(--border-strong); background: var(--surface-2); }
+.mina-pill strong { font-variant-numeric: tabular-nums; padding: .05rem .4rem; border-radius: var(--radie);
+  background: var(--surface-2); font-size: .84rem; }
+.mina-pill-aktiv { border-color: var(--border-strong); background: var(--surface-2); font-weight: 600; }
+.mina-sektion { margin-bottom: 1.15rem; }
+.mina-sektion-topp { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; margin-bottom: .35rem; }
+.mina-sektion-topp h2 { margin: 0; }
+.mina-lista { list-style: none; padding: 0; margin: .7rem 0 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: .7rem; }
+.mina-lista-kompakt { gap: .5rem; }
+.mina-rad { min-width: 0; padding: .85rem 1rem; border: 1px solid var(--border); border-radius: var(--radie); background: var(--surface); }
+.mina-rad-kompakt { padding: .65rem .9rem; background: var(--surface-2); }
+.mina-rad-topp { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .75rem; margin: 0 0 .3rem; }
+.mina-rad-titel, .mina-badgerad { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; min-width: 0; }
 .mina-rad p { margin: .25rem 0 0; }
-.mina-sektion { margin-bottom: 1.25rem; }
+.mina-foremal-badge { background: var(--surface-2); color: var(--text); border: 1px solid var(--border-strong); font-weight: 600; }
+.mina-lank-badge { text-decoration: none; }
 .mina-uppgift-text { font-weight: 500; }
-.mina-instruktion { padding: .5rem .7rem; border-left: 3px solid var(--ton, var(--border-strong)); background: var(--surface-2); border-radius: 0 var(--radie) var(--radie) 0; font-size: .92rem; }
+.mina-instruktion { padding: .5rem .7rem; border-left: 3px solid var(--ton, var(--border-strong)); background: var(--surface-2);
+  border-radius: 0 var(--radie) var(--radie) 0; font-size: .92rem; }
+.mina-atgarder { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin-top: .6rem; }
+.mina-knapp-liten { padding: .35rem .72rem; font-size: .88rem; min-height: 0; }
 .mina-uppgift-form { margin-top: .65rem; padding-top: .65rem; border-top: 1px solid var(--border); }
-.mina-uppgift-form .form-row { margin-bottom: .5rem; }
-.mina-uppgift-form .val { display: flex; align-items: center; gap: .45rem; margin: .45rem 0; font-weight: 500; }
+.mina-uppgift-form .val { display: flex; align-items: center; gap: .45rem; margin: 0 0 .5rem; font-weight: 500; }
+.mina-klar-rad { display: flex; flex-wrap: wrap; align-items: stretch; gap: .5rem; min-width: 0; }
+.mina-klar-rad input[type="text"] { flex: 1 1 12rem; min-width: 0; width: 100%; max-width: 100%; margin: 0; }
+.mina-klar-rad button[type="submit"] { flex: 0 0 auto; white-space: nowrap; }
+.mina-underrubrik { font-size: .98rem; margin: 0; }
+.mina-historik-detaljer > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: .4rem; }
+.mina-historik-detaljer > summary::-webkit-details-marker { display: none; }
+.mina-historik-detaljer > summary h2 { margin: 0; display: inline-flex; align-items: center; gap: .45rem; }
+.mina-historik-detaljer > summary h2 .del-ikon { flex: 0 0 auto; }
+.mina-historik-inre { margin-top: .75rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: .85rem; }
+.mina-historik-inre .mina-underrubrik { margin-bottom: -.35rem; color: var(--muted); }
+.mina-historik-fot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .8rem; margin-top: .3rem; }
+.mina-snabblank { font-size: .88rem; font-weight: 600; }
+.tjanst-handlingar { list-style: none; padding: 0; margin: .55rem 0 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; }
+.tjanst-handling-rad { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .75rem;
+  padding: .45rem .65rem; border-radius: var(--radie); background: var(--surface-2); }
+@media (max-width: 640px) {
+  .mina-oversikt { flex-wrap: nowrap; overflow-x: auto; padding-bottom: .25rem; -webkit-overflow-scrolling: touch; }
+  .mina-pill { flex: 0 0 auto; white-space: nowrap; }
+  .mina-klar-rad { flex-direction: column; }
+  .mina-klar-rad input[type="text"] { flex: 0 0 auto; }
+  .mina-klar-rad button[type="submit"] { width: 100%; justify-content: center; }
+  .mina-rad { padding: .75rem .8rem; }
+}
 
 /* P1-EXT-07: myndighetssektion på /oppet/begar. */
 details.begar-myndighet { padding: .75rem 1rem; border: 1px solid var(--border); border-radius: var(--radie); background: var(--surface-2); }

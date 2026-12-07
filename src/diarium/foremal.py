@@ -291,6 +291,9 @@ def registrera_rutter(app):
             anm_meta = json.dumps({
                 "epost": epost.lower(),
                 "namn": namn,
+                "foremal": v["foremal"],
+                "grund": v["grund"],
+                "handelse_dag": handelse_dag.isoformat(),
                 "aterlamnande": v["aterlamnande"],
                 "lamna_till_rektor": bool(v["lamna_till_rektor"]),
                 "spar": "REKTOR" if till_rektor else "PERSONAL",

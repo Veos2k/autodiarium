@@ -506,3 +506,251 @@ def test_pu7_porten_12h_standard_och_valfri_7_dagar(env, mejl):
     dt_diff = datetime.fromisoformat(rad["sess_till"]) - datetime.fromisoformat(rad["skapad_at"])
     assert timedelta(days=6, hours=23) < dt_diff <= timedelta(days=7, minutes=5)
     c.close()
+
+
+def test_pu9_pu10_foremal_kontext_och_visa_egen_handling_medan_oppen(env, mejl, monkeypatch):
+    """PU9 + PU10 + PU11 + PU12 (T1, T3, T4, beslut av användaren 2026-12-07):
+    1) Omhändertaget föremål sparar 'foremal' i anmalan_data och visar föremålet direkt på /lamna-in/mina (utan elevnamn).
+    2) Läraren kan se sin egen inskickade handling som sidbilder (/lamna-in/mina/handling/{id}) medan ärendet är öppet,
+       utan nedladdning, med Cache-Control: no-store och PII-fri audit_logg (EGEN_HANDLING_OPPNAD).
+    3) Negativt (T3): utan Porten -> 403/404; annan kollega -> 404; registrators handling i samma ärende -> 404;
+       annan kollegas uppgiftssvar i samma ärende -> 404; samma egen handling EFTER att ärendet avslutats -> 404!
+    4) När ärendet har andra handlingar (eller efter avslut) finns 1-klicks snabblänk till tjänstebegäran med arende_nr."""
+    from starlette.testclient import TestClient
+    from diarium.api import app
+    client, db = env
+    monkeypatch.setattr("diarium.formulera._llm", _falsk_llm_foremal())
+
+    c = _db(db)
+    elev = c.execute("SELECT id, namn FROM person WHERE aktiv = 1 AND typ = 'ELEV' AND COALESCE(skydd, 0) = 0 ORDER BY id LIMIT 1").fetchone()
+    c.close()
+
+    porten(client, ANMALAN["epost"])
+    r = client.post("/lamna-in/foremal", data={
+        "person_id": str(elev["id"]),
+        "foremal": "Mobiltelefon",
+        "beskrivning": "Omhändertog mobiltelefon under idrottslektionen efter två tillsägelser. Förvaras inlåst.",
+        "grund": "STORANDE",
+        "aterlamnande": "SKOLDAGENS_SLUT",
+    })
+    assert r.status_code == 200, r.text[:400]
+    nr = BeautifulSoup(r.text, "html.parser").select_one("#foremal-nr").get_text(strip=True)
+
+    c = _db(db)
+    a = c.execute("SELECT id, anmalan_data FROM arende WHERE arende_nr = ?", (nr,)).fetchone()
+    anm = json.loads(a["anmalan_data"] or "{}")
+    assert anm.get("foremal") == "Mobiltelefon"
+    h_egen = c.execute("SELECT id FROM handling WHERE arende_id = ? ORDER BY id LIMIT 1", (a["id"],)).fetchone()
+    hid = h_egen["id"]
+    u_ater = c.execute("SELECT id FROM arende_uppgift WHERE arende_id = ? AND mall = 'FOREMAL_ATERLAMNA'", (a["id"],)).fetchone()
+    c.close()
+
+    # 1. /lamna-in/mina visar föremålet ("Mobiltelefon") och länk till egen handling, utan elevnamn och utan 'AI'.
+    r_mina = client.get("/lamna-in/mina")
+    assert r_mina.status_code == 200
+    s_mina = BeautifulSoup(r_mina.text, "html.parser")
+    assert _utan_ai(s_mina)
+    assert elev["namn"].split()[0] not in s_mina.select_one("main").get_text()
+    assert s_mina.select_one("#mina-oversikt") is not None
+    kort = s_mina.select_one(f"#mina-uppgift-{u_ater['id']}")
+    assert kort is not None and "Mobiltelefon" in kort.get_text()
+    visa_lank = kort.select_one(f'a[href="/lamna-in/mina/handling/{hid}"]')
+    assert visa_lank is not None and not visa_lank.has_attr("download")
+    assert "/handlingar/" not in r_mina.text
+
+    # 2. Visa egen handling som sidbild (no-store, inline PNG, ingen nedladdning, PII-fri logg).
+    r_vy = client.get(f"/lamna-in/mina/handling/{hid}")
+    assert r_vy.status_code == 200
+    assert "no-store" in (r_vy.headers.get("cache-control") or "").lower()
+    s_vy = BeautifulSoup(r_vy.text, "html.parser")
+    assert s_vy.select_one("a[download]") is None
+    bild = s_vy.select_one(f'img.tjanst-sida[src^="/lamna-in/mina/handling/{hid}/sida/"]')
+    assert bild is not None, r_vy.text[:400]
+    r_png = client.get(bild["src"])
+    assert r_png.status_code == 200 and r_png.headers["content-type"] == "image/png"
+    assert r_png.content[:4] == b"\x89PNG"
+    assert "inline" in (r_png.headers.get("content-disposition") or "").lower()
+    assert "no-store" in (r_png.headers.get("cache-control") or "").lower()
+
+    c = _db(db)
+    al = c.execute(
+        "SELECT efter FROM audit_logg WHERE atgard = 'EGEN_HANDLING_OPPNAD' AND tabell = 'handling' AND rad_id = ? ORDER BY id DESC LIMIT 1",
+        (str(hid),),
+    ).fetchone()
+    assert al is not None
+    assert ANMALAN["epost"].lower() not in (al["efter"] or "").lower()
+    assert "Ola" not in (al["efter"] or "") and elev["namn"].split()[0] not in (al["efter"] or "")
+    c.close()
+
+    # 3. T3 negativt: utan Porten -> 403/404; annan kollega -> 404.
+    utan = TestClient(app)
+    assert utan.get(f"/lamna-in/mina/handling/{hid}").status_code == 403
+    assert utan.get(bild["src"]).status_code == 404
+    kollega = TestClient(app)
+    porten(kollega, KOLLEGA_EPOST)
+    assert kollega.get(f"/lamna-in/mina/handling/{hid}").status_code == 404
+    assert kollega.get(bild["src"]).status_code == 404
+
+    # 4. Registrator lägger till en annan handling i ärendet + kollega lämnar ett eget uppgiftssvar i samma ärende:
+    #    - Anmälaren får INTE öppna någondera direkt (404), men ser nu snabbknappen 'Be om handlingar i ärendet'.
+    adm = TestClient(app)
+    logga_in(adm, "ADMIN")
+    csrf = {"X-CSRF": adm.cookies.get("csrf", "")}
+    r_upp = adm.post(
+        "/api/skapa/filer",
+        data={"arende_id": str(a["id"]), "riktning": "UPPRATTAD", "beskrivning": "Rektors anteckning om föremål"},
+        files=[("filer", ("notering.txt", b"Intern anteckning fran rektor.", "text/plain"))],
+        headers=csrf,
+    )
+    assert r_upp.status_code == 200, r_upp.text[:300]
+    c = _db(db)
+    h_admin = c.execute(
+        "SELECT id FROM handling WHERE arende_id = ? AND id != ? ORDER BY id DESC LIMIT 1",
+        (a["id"], hid),
+    ).fetchone()["id"]
+    c.close()
+
+    # Tilldela kollega (epost) en uppgift i samma ärende som kollegan klarmarkerar med anteckning.
+    from diarium import personal_uppgift
+    c = _db(db)
+    u_kol_id = personal_uppgift.uppgift_lagg_till_personal(
+        c, a["id"], "Bekräfta förvaring i skåpet", KOLLEGA_EPOST, date.today().isoformat(),
+        aktor=("SYSTEM", None), skicka_mejl=False, kontrollera_eht_tagen=False,
+    )
+    c.close()
+    assert kollega.post(
+        f"/lamna-in/mina/uppgift/{u_kol_id}/klar",
+        data={"svar_text": "Ligger inlåst på expeditionen."},
+        follow_redirects=False,
+    ).status_code == 303
+    c = _db(db)
+    h_kol = c.execute("SELECT svar_handling_id FROM arende_uppgift WHERE id = ?", (u_kol_id,)).fetchone()["svar_handling_id"]
+    c.close()
+    assert h_kol is not None
+
+    # Anmälaren får 404 på både registratorns och kollegans handling i sitt eget öppna ärende!
+    assert client.get(f"/lamna-in/mina/handling/{h_admin}").status_code == 404
+    assert client.get(f"/lamna-in/mina/handling/{h_kol}").status_code == 404
+    # Men nu finns andra handlingar i ärendet -> snabbknapp 'Be om handlingar i ärendet' visas på uppgiftskortet!
+    s_mina2 = BeautifulSoup(client.get("/lamna-in/mina").text, "html.parser")
+    assert s_mina2.select_one(f'#mina-uppgift-{u_ater["id"]} a[href="/lamna-in?val=tjanst&arende_nr={nr}"]') is not None
+
+    # 5. När ärendet avslutas (återlämnat) slutar direktvisningen att gälla (404) och ärendet flyttar till Historik.
+    assert client.post(
+        f"/lamna-in/mina/uppgift/{u_ater['id']}/klar",
+        data={"svar_text": "Återlämnat kl. 15.00."},
+        follow_redirects=False,
+    ).status_code == 303
+    assert client.get(f"/lamna-in/mina/handling/{hid}").status_code == 404
+    assert client.get(bild["src"]).status_code == 404
+    s_efter = BeautifulSoup(client.get("/lamna-in/mina").text, "html.parser")
+    assert s_efter.select_one(f'a[href="/lamna-in/mina/handling/{hid}"]') is None
+    assert s_efter.select_one(f'#mina-historik a[href="/lamna-in?val=tjanst&arende_nr={nr}"]') is not None
+
+
+def test_pu9_befintligt_foremal_utan_anmalan_data_foremal_fallback(env, mejl, monkeypatch):
+    """PU9: Även ett redan befintligt öppet föremålsärende som saknar 'foremal' i anmalan_data visar föremålet
+    säkert på /lamna-in/mina (utläst ur raden '- Föremål:' i den egna PDF-texten, utan elevnamn)."""
+    client, db = env
+    monkeypatch.setattr("diarium.formulera._llm", _falsk_llm_foremal())
+    c = _db(db)
+    elev = c.execute("SELECT id, namn FROM person WHERE aktiv = 1 AND typ = 'ELEV' AND COALESCE(skydd, 0) = 0 ORDER BY id LIMIT 1").fetchone()
+    c.close()
+
+    porten(client, ANMALAN["epost"])
+    r = client.post("/lamna-in/foremal", data={
+        "person_id": str(elev["id"]),
+        "foremal": "Vape",
+        "beskrivning": "Omhändertog engångsvape i korridoren vid skåpen efter lunchrasten.",
+        "grund": "STORANDE",
+        "aterlamnande": "SKOLDAGENS_SLUT",
+    })
+    assert r.status_code == 200
+    nr = BeautifulSoup(r.text, "html.parser").select_one("#foremal-nr").get_text(strip=True)
+
+    # Simulera äldre ärende (före PU9) genom att ta bort 'foremal' ur anmalan_data.
+    c = _db(db)
+    row = c.execute("SELECT id, anmalan_data FROM arende WHERE arende_nr = ?", (nr,)).fetchone()
+    anm = json.loads(row["anmalan_data"] or "{}")
+    anm.pop("foremal", None)
+    c.execute("UPDATE arende SET anmalan_data = ? WHERE id = ?", (json.dumps(anm, ensure_ascii=False), row["id"]))
+    c.commit()
+    c.close()
+
+    s_mina = BeautifulSoup(client.get("/lamna-in/mina").text, "html.parser")
+    att_gora = s_mina.select_one("#mina-att-gora")
+    assert "Vape" in att_gora.get_text()
+    assert elev["namn"].split()[0] not in s_mina.select_one("main").get_text()
+
+
+def test_pu10_egen_anmalan_och_pu11_snabbatkomst_tjanstebegaran(env, mejl):
+    """PU10 (Check D: EHT-anmälan utan e-postparentes i upprattad_av) + PU11 (förifyllt ärendenummer på /lamna-in?val=tjanst)
+    + PU12 (Pågående ärenden skilt från Historik)."""
+    from starlette.testclient import TestClient
+    from diarium.api import app
+    client, db = env
+
+    c = _db(db)
+    van_a = c.execute("SELECT id, arende_nr FROM arende WHERE typ = 'ARENDE' AND status = 'OPPEN' ORDER BY id LIMIT 1").fetchone()
+    personal = c.execute(
+        "SELECT id, epost FROM person WHERE typ = 'PERSONAL' AND aktiv = 1 AND COALESCE(TRIM(epost), '') != '' ORDER BY id LIMIT 1"
+    ).fetchone()
+    c.close()
+    assert personal is not None
+    porten(client, personal["epost"])
+
+    # 1. Skicka in en EHT-anmälan (kränkning) -> anmälaren ska kunna se sin egen anmälan i Pågående ärenden medan öppet.
+    payload = {
+        "vad": "Alma Asp blev knuffad upprepade gånger på skolgården under förmiddagsrasten.",
+        "allvar": "UPPREPAD",
+        "lost": "Nej, det behöver följas upp",
+        "uppfoljning": (date.today() + timedelta(days=7)).isoformat(),
+    }
+    r1 = client.post("/anmal", data=payload, follow_redirects=False)
+    assert r1.status_code == 303
+    r2 = client.post(r1.headers["location"], data=payload)
+    assert r2.status_code == 200
+    anm_nr = BeautifulSoup(r2.text, "html.parser").select_one("#anmal-nr").get_text(strip=True)
+
+    c = _db(db)
+    a_anm = c.execute("SELECT id FROM arende WHERE arende_nr = ?", (anm_nr,)).fetchone()
+    h_anm = c.execute("SELECT id FROM handling WHERE arende_id = ? ORDER BY id LIMIT 1", (a_anm["id"],)).fetchone()["id"]
+    c.close()
+
+    adm = TestClient(app)
+    logga_in(adm, "ADMIN")
+    assert adm.post(
+        f"/api/arenden/{van_a['id']}/uppgift",
+        data={
+            "text": "Kontrollera golvet i idrottshallen",
+            "ansvarig": f"person:{personal['id']}",
+            "tidsmal_at": date.today().isoformat(),
+        },
+        headers={"X-CSRF": adm.cookies.get("csrf", "")},
+    ).status_code == 200
+
+    # /lamna-in/mina: pågående EHT-anmälan under #mina-pagaende (inte i #mina-historik), med länk till egen handling, utan elevnamn!
+    s_mina = BeautifulSoup(client.get("/lamna-in/mina").text, "html.parser")
+    assert _utan_ai(s_mina)
+    assert "Alma" not in s_mina.select_one("main").get_text()
+    pag = s_mina.select_one("#mina-pagaende")
+    assert pag is not None and anm_nr in pag.get_text()
+    assert pag.select_one(f'a[href="/lamna-in/mina/handling/{h_anm}"]') is not None
+    # Egen anmälan kan öppnas som sidbild medan ärendet pågår.
+    assert client.get(f"/lamna-in/mina/handling/{h_anm}").status_code == 200
+
+    # Snabbåtkomst på tilldelad uppgift i annat ärende -> /lamna-in?val=tjanst&arende_nr=...
+    lank = s_mina.select_one(f'#mina-att-gora a[href="/lamna-in?val=tjanst&arende_nr={van_a["arende_nr"]}"]')
+    assert lank is not None
+    r_tj = client.get(lank["href"])
+    assert r_tj.status_code == 200
+    s_tj = BeautifulSoup(r_tj.text, "html.parser")
+    assert s_tj.select_one("#tjanst-nr")["value"] == van_a["arende_nr"]
+    assert van_a["arende_nr"] in s_tj.select_one("#tjanst-forifyll").get_text()
+
+    # Ogiltigt ärendenummer i query-param ignoreras säkert.
+    r_bad = client.get("/lamna-in?val=tjanst&arende_nr=<script>x")
+    assert r_bad.status_code == 200
+    s_bad = BeautifulSoup(r_bad.text, "html.parser")
+    assert s_bad.select_one("#tjanst-nr")["value"] == ""
+    assert s_bad.select_one("#tjanst-forifyll") is None

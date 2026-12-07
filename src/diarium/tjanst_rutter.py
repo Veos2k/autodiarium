@@ -17,13 +17,18 @@ _INLAMNING_STATUS = {
 
 
 def mina_data(conn, epost):
-    """Samlat underlag för /lamna-in/mina (P1-EXT-02 + PU5): öppna uppgifter, öppna frågor, inlämnade filer,
-    tjänstebegäranden och historik. Aldrig några elevnamn och aldrig ordet 'AI' i statustexter."""
+    """Samlat underlag för /lamna-in/mina (P1-EXT-02 + PU5 + PU9–PU12): öppna uppgifter, öppna frågor,
+    pågående ärenden (med egna öppna handlingar), inlämnade filer, tjänstebegäranden och historik.
+    Aldrig några elevnamn och aldrig ordet 'AI' i statustexter."""
     from . import eht_komplettera, personal_uppgift, samtal, tjanst as tj
     ep = (epost or "").strip().lower()
+    pu = personal_uppgift.mina_uppgifter(conn, ep)
+    egna_h = pu["egna_h"]
+    egna_h_ids = {h["id"] for lista in egna_h.values() for h in lista}
     inlamningar = []
     for r in conn.execute(
-        "SELECT i.id, i.status, i.filnamn, i.inlamnad_at, i.beslut_at, i.beslut_skal, h.lopnr, a.arende_nr "
+        "SELECT i.id, i.status, i.filnamn, i.inlamnad_at, i.beslut_at, i.beslut_skal, "
+        "i.handling_id, h.lopnr, a.arende_nr, a.status AS arende_status "
         "FROM inlamning i LEFT JOIN handling h ON h.id = i.handling_id LEFT JOIN arende a ON a.id = h.arende_id "
         "WHERE lower(i.epost) = ? AND i.status != 'UTKAST' ORDER BY i.id DESC LIMIT 50",
         (ep,),
@@ -33,15 +38,25 @@ def mina_data(conn, epost):
             etikett = f"Registrerad ({r['lopnr']})"
         elif r["status"] == "FANNS" and r["lopnr"]:
             etikett = f"Fanns redan i diariet ({r['lopnr']})"
-        inlamningar.append(dict(r) | {"status_text": etikett, "status_klass": klass})
-    pu = personal_uppgift.mina_uppgifter(conn, ep)
+        hid = r["handling_id"]
+        inlamningar.append(dict(r) | {
+            "status_text": etikett,
+            "status_klass": klass,
+            "egen_handling_id": hid if (hid and hid in egna_h_ids) else None,
+        })
+    eht_fragor = [
+        k | {"egna_handlingar": egna_h.get(k.get("arende_id"), [])}
+        for k in eht_komplettera.oppna_for_epost(conn, ep)
+    ]
     return {
         "mina": tj.mina(conn, epost),
         "inlamningar": inlamningar,
         "fil_samtal": samtal.oppna_fil_for_epost(conn, ep),
-        "eht_fragor": eht_komplettera.oppna_for_epost(conn, ep),
+        "eht_fragor": eht_fragor,
         "uppgifter_oppna": pu["oppna"],
         "uppgifter_klara": pu["klara"],
+        "pagaende_arenden": pu["pagaende_arenden"],
+        "avslutade_arenden": pu["avslutade_arenden"],
         "egna_arenden": pu["egna_arenden"],
     }
 
@@ -65,8 +80,8 @@ def mina_sammanfattning(conn, epost):
     return " · ".join(delar)
 
 
-def personens_sida(conn, s, lage="form", status=200, falt=None, **ctx):
-    """Personens sida bakom porten: formuläret (GET /lamna-in?val=tjanst, TJ1, TJ2) eller Dina begäranden (TJ7)."""
+def personens_sida(conn, s, lage="form", status=200, falt=None, v=None, **ctx):
+    """Personens sida bakom porten: formuläret (GET /lamna-in?val=tjanst, TJ1, TJ2, PU11) eller Min sida (TJ7, PU5, PU12)."""
     from . import porten as pt
     from . import tjanst as tj
     from .api import kvitto
@@ -74,7 +89,7 @@ def personens_sida(conn, s, lage="form", status=200, falt=None, **ctx):
     html = render_template("tjanst_lamna.html", {
         "active": None, "user": None, "porten": s, "hjalp": pt.hjalp_ctx(conn, s), "lage": lage,
         "uppdrag": tj.UPPDRAG, "max_text": tj.MAX_TEXT, "dagar": tj.OPPEN_DAGAR, "ar": tj._nu().year,
-        "falt": falt, "v": {}, **ctx})
+        "falt": falt, "v": v or {}, **ctx})
     return Response(html, media_type="text/html", status_code=status,
                     headers={**_UTAN_SPAR, **kvitto(None), **({"X-Fel-Falt": falt} if falt else {})})
 
@@ -164,8 +179,10 @@ def registrera_rutter(app):
             if not h:
                 raise HTTPException(404, "Handlingen finns inte, eller går inte att öppna längre.")
             tj.oppnad(conn, tid, handling_id)
-            html = render_template("tjanst_visa.html", {"active": None, "user": None, "porten": s,
-                                                        "hjalp": pt.hjalp_ctx(conn, s), "h": h, "tid": tid})
+            html = render_template("tjanst_visa.html", {
+                "active": None, "user": None, "porten": s, "hjalp": pt.hjalp_ctx(conn, s),
+                "h": h, "tid": tid, "bild_bas": f"/lamna-in/mina/sida/{tid}", "ar_egen": False,
+            })
         finally:
             conn.close()
         return Response(html, media_type="text/html", headers={**_UTAN_SPAR, **kvitto(None)})
@@ -178,6 +195,50 @@ def registrera_rutter(app):
         try:
             s = pt.hitta(conn, request)
             f = tj.fil_for(conn, s["epost"], tid, fil_id) if s else None
+            if not f:
+                raise HTTPException(404, "Sidan finns inte, eller går inte att öppna längre.")
+            try:
+                data = get_store().read(f["sha256"])
+            except FileNotFoundError:
+                raise HTTPException(404, "Filen är borttagen.")
+        finally:
+            conn.close()
+        png = tj.sida_som_bild(data, f["mime"], n)
+        if png is None:
+            raise HTTPException(404, "Sidan finns inte.")
+        return Response(png, media_type="image/png", headers={**_UTAN_SPAR, "Content-Disposition": "inline"})
+
+    @app.get("/lamna-in/mina/handling/{handling_id}")
+    async def mina_egen_handling_visa(request: Request, handling_id: int):
+        """Visa en egen inskickad handling som sidbilder medan ärendet pågår (PU10, beslut av användaren 2026-12-07).
+        Ingen nedladdning, Cache-Control: no-store, loggas i audit_logg utan namn och adress."""
+        from . import personal_uppgift
+        conn = get_db()
+        try:
+            s = pt.hitta(conn, request)
+            if not s:
+                raise HTTPException(403, "Sidan är stängd. Öppna Personalingång och skriv din e-postadress.")
+            h = personal_uppgift.egen_handling_visning(conn, s["epost"], handling_id)
+            if not h:
+                raise HTTPException(404, "Handlingen finns inte, eller går inte att öppna längre.")
+            personal_uppgift.egen_handling_oppnad(conn, handling_id, h["arende_id"])
+            html = render_template("tjanst_visa.html", {
+                "active": None, "user": None, "porten": s, "hjalp": pt.hjalp_ctx(conn, s),
+                "h": h, "tid": None, "bild_bas": f"/lamna-in/mina/handling/{handling_id}/sida", "ar_egen": True,
+            })
+        finally:
+            conn.close()
+        return Response(html, media_type="text/html", headers={**_UTAN_SPAR, **kvitto(None)})
+
+    @app.get("/lamna-in/mina/handling/{handling_id}/sida/{fil_id}/{n}.png")
+    async def mina_egen_handling_bild(request: Request, handling_id: int, fil_id: int, n: int):
+        """En sida som bild för en egen inskickad handling medan ärendet pågår (PU10)."""
+        from . import personal_uppgift
+        from .store import get_store
+        conn = get_db()
+        try:
+            s = pt.hitta(conn, request)
+            f = personal_uppgift.egen_handling_fil(conn, s["epost"], handling_id, fil_id) if s else None
             if not f:
                 raise HTTPException(404, "Sidan finns inte, eller går inte att öppna längre.")
             try:
