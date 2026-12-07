@@ -792,10 +792,13 @@ async def svara(conn, user, fraga, historik, sida=None):
                     "Dokumenttyp (tagg): ett mejl får alltid e-postmeddelande och dessutom vad det är, "
                     "till exempel anmalan. Kanalen (via-e-post) säger hur det kom in.\n"
                 )
+                messages[0]["content"] += _sekretesskatalog_kontext()
             rf = [dict(r) for r in conn.execute("SELECT id, falt, nytt_varde FROM rattelse WHERE handling_id = ? "
                                                  "AND status = 'FORSLAG'", (int(m.group(1)),))]
             if rf:
                 messages[0]["content"] += f"\nRättelseförslag som väntar: {json.dumps(rf, ensure_ascii=False)}"
+        elif re.fullmatch(r"/(?:begaran|beslut)/\d+", sida.split("?")[0]) and roll in ("ADMIN", "BESLUTSFATTARE"):
+            messages[0]["content"] += _sekretesskatalog_kontext()
         if roll in ("ADMIN", "BESLUTSFATTARE"):
             messages[0]["content"] += sidans_sammanhang(conn, sida)
             from .guide import sidtext, att_gora
@@ -1754,28 +1757,65 @@ def _avsnitt(text, ankare):
     return None
 
 
+_KAP_PREFIX = {"OSL": "osl", "SkolL": "skollagen", "TF": "tf"}
+
+
+def _sekretesskatalog_kontext():
+    """Kompakt sekretesskatalog ur LAGRUM samt kärnregler så Fråga AI och AI-klassningen alltid utgår från samma lagstöd."""
+    rader = [
+        f"- {kod} ({info['skaderekvit']}): {info['skyddar']}. Gäller INTE: {info['galler_inte']}"
+        for kod, info in LAGRUM.items()
+    ]
+    return (
+        "\nSekretesskatalog (samma som AI-klassningen och beslutsstödet använder — gissa aldrig lagrum utanför denna):\n"
+        + "\n".join(rader)
+        + "\nViktiga sekretessregler att alltid kontrollera innan du svarar:\n"
+        "1. Skolform avgör paragraf: OSL 23:1 gäller BARA förskola (aldrig grundskola/årskurs 1–9/gymnasium/fritidshem). "
+        "OSL 23:2 gäller grundskola och gymnasium. OSL 23:3 gäller BARA fritidshem.\n"
+        "2. Offentliga skoluppgifter (inte sekretess): betyg, provresultat (inkl. nationella prov), omdömen, vanlig frånvaro "
+        "utan diagnos, ledighet och samtal med vårdnadshavare om betyg/provresultat i grundskolan är offentliga, om det inte "
+        "samtidigt framgår särskilt stöd, extra anpassningar, åtgärdsprogram, elevhälsa, kränkning, disciplin, allvarlig hälsa "
+        "eller skyddade personuppgifter.\n"
+        "3. FORE_2027 (handling före 2027-01-01): handlingar från före 2027 prövas och sekretessmarkeras på samma sätt som nyare "
+        "handlingar (markeringen behövs om handlingen senare blir allmän eller begärs ut). Påstå aldrig att FORE_2027 innebär "
+        "att sekretessmarkering inte behövs, eller att Grön säkerhetsfärg beror på FORE_2027.\n"
+    )
+
+
 def wiki_traffar(fraga):
     """Wikisidor efter poäng. Utdraget börjar vid den rubrik eller fråga som passar bäst.
-    Nämner frågan ett lagrum som wikin har (till exempel OSL 21:7) kommer just det avsnittet först, med hela texten."""
+    Nämner frågan ett lagrum som wikin har (till exempel OSL 21:7) eller ett kapitel (t.ex. 23 kap OSL)
+    kommer just den sidan eller det avsnittet först."""
     from .katalog import lagrum_lank
+    sidor = ladda_wiki()
     forst = []
     for lr in lagrum_i(fraga):
         lank = lagrum_lank(lr)
         if not lank or "#" not in lank:
             continue
         id_, ankare = lank[len("/wiki/"):].split("#", 1)
-        s = ladda_wiki().get(id_)
+        s = sidor.get(id_)
         utdrag = _avsnitt(s["text"], ankare) if s else None
         if utdrag:
             forst.append({"id": id_, "titel": s["titel"], "lagrum": lr, "utdrag": utdrag, "lank": lank})
+    # Kapitelhänvisningar utan paragrafnummer (t.ex. "23 kap OSL", "6 kap skollagen") ska också träffa kapitlets wikisida.
+    q = fraga.lower()
+    lag = next((v for k, v in _LAGAR.items() if re.search(rf"(?<![\w-]){re.escape(k)}(?![\w-])", q)), "OSL")
+    prefix = _KAP_PREFIX.get(lag, "osl")
+    sett = {t["id"] for t in forst}
+    for m in re.finditer(r"\b(\d+)\s*kap\.?\b", q):
+        wid = f"{prefix}-{m.group(1)}"
+        if wid in sidor and wid not in sett:
+            s = sidor[wid]
+            forst.append({"id": wid, "titel": s["titel"], "utdrag": _utdrag(s["text"], ord_i(fraga)), "lank": f"/wiki/{wid}"})
+            sett.add(wid)
     ord_ = [w for w in ord_i(fraga) if not re.fullmatch(r"[\w ]*\d+:\d+\w*", w)] or ord_i(fraga)
     traffar = []
-    for id_, s in ladda_wiki().items():
+    for id_, s in sidor.items():
         p = poang(s["titel"] + "\n# " + s["titel"] + "\n" + s["text"], ord_)
         if p:
             traffar.append((p, {"id": id_, "titel": s["titel"], "utdrag": _utdrag(s["text"], ord_), "lank": f"/wiki/{id_}"}))
     traffar.sort(key=lambda t: -t[0])
-    sett = {t["id"] for t in forst}
     return forst + [t for _, t in traffar if t["id"] not in sett]
 
 

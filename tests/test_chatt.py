@@ -716,3 +716,29 @@ def test_wikisok_hittar_lagrummet_i_fragan():
     forsta = wiki_traffar("ge exempel på vad som skulle kunna markeras med osl 21:7 under sekretess")[0]
     assert forsta["lank"] == "/wiki/osl-21#p7" and forsta["lagrum"] == "OSL 21:7"
     assert forsta["utdrag"].startswith("21 kap. 7 §")
+
+    # Kapitelhänvisning utan paragrafnummer ("23 kap OSL") och frågor om betyg/provresultat ska träffa osl-23.
+    kap_traffar = wiki_traffar("23 kap OSL")
+    assert kap_traffar and kap_traffar[0]["id"] == "osl-23", kap_traffar
+    betyg_traffar = wiki_traffar("sekretess betyg provresultat nationella prov")
+    assert any(t["id"] == "osl-23" for t in betyg_traffar[:2]), betyg_traffar
+
+
+def test_chatten_far_sekretesskatalog_och_fore2027_regel_pa_handlingsida(env, monkeypatch):
+    """Fråga AI på /handlingar/{id} ska alltid ha sekretesskatalogen (inkl. OSL 23:1 = bara förskola),
+    regeln att betyg/provresultat i grundskolan är offentliga, och att FORE_2027 ändå sekretessmarkeras."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    c = sqlite3.connect(db)
+    hid = c.execute("SELECT id FROM handling WHERE gallrad_at IS NULL ORDER BY id LIMIT 1").fetchone()[0]
+    c.close()
+    modell = FalskModell(svar("Ok."))
+    monkeypatch.setattr(chatt, "anropa_llm", modell)
+    r = _chatta_pa(client, "Ska den här ha sekretess?", f"/handlingar/{hid}")
+    assert r.status_code == 200
+    system = modell.sett[0]["messages"][0]["content"]
+    assert "Sekretesskatalog" in system
+    assert "OSL 23:1" in system and "BARA förskola" in system
+    assert "OSL 23:2 st.2" in system
+    assert "nationella prov" in system.lower() and "offentliga" in system.lower()
+    assert "FORE_2027" in system and "markeras på samma sätt" in system.lower()

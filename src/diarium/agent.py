@@ -527,8 +527,8 @@ att identifiera (ja eller kanske):
   läkarintyg eller en operation som visar något av det. Också när det står i en ansökan, ett klagomål eller ett brev
   från ett försäkringsbolag. Inte en vanlig skada eller sjukdom som läker (feber, ett klämt finger, en stukning, ett
   brutet ben) och inte ett tillbud eller en olycka utan allvarlig skada: där är men INGET och HALSA listas inte.
-- FORSKOLEBARN_PERSONLIGT: personliga förhållanden för ett barn i förskolan eller barnets familj.
-- FRITIDSHEM_PERSONLIGT: personliga förhållanden för ett barn i fritidshemmet.
+- FORSKOLEBARN_PERSONLIGT: personliga förhållanden för ett barn i förskolan (eller pedagogisk omsorg). Gäller BARA förskola eller förskoleavdelning — ALDRIG grundskola, årskurs/klass 1–9 (t.ex. 4B, 7A), gymnasium, nationella prov, betyg eller fritidshem.
+- FRITIDSHEM_PERSONLIGT: personliga förhållanden för ett barn i fritidshemmet. Gäller BARA fritidshem, aldrig grundskola eller förskola.
 - HOT_VALD_SKYDDADE_UPPGIFTER: hot, våld, skyddade personuppgifter, en adress som ska hållas hemlig.
 - SKYDDAD_FOLKBOKFORING_BOSTAD: någon i ärendet har skyddad folkbokföring, och handlingen visar var hen bor (adress,
   ort, eller uppgifter som tillsammans pekar ut var hen bor).
@@ -540,7 +540,7 @@ att identifiera (ja eller kanske):
 - ANSTALLDS_KONTAKTUPPGIFTER_VID_RISK: en anställds adress eller telefon när det finns risk för våld.
 - HUVUDMANNENS_AFFARER_PAGAENDE_UPPHANDLING: kalkyler, förhandlingar eller anbud i en upphandling som pågår.
 
-Detta är INTE känsligt (lista det inte, om inget ovan också står där): betyg, provresultat och frågor om betyg,
+Detta är INTE känsligt (lista det inte, om inget ovan också står där): betyg, provresultat (inkl. nationella prov), omdömen och vanliga samtal/frågor om betyg eller provresultat i grundskolan (utan särskilt stöd, extra anpassningar, åtgärdsprogram eller elevhälsa),
 vilken klass en elev går i, en vanlig sjukanmälan utan diagnos ("sjuk i dag"), ledighet, vem som hämtar ett barn,
 modersmål och språk, klagomål på maten, skjutsen eller lokalerna utan uppgift om någons hälsa, fakturor, avtal,
 offerter, beslut om statsbidrag, protokoll, information från myndigheter, inbjudningar, namninsamlingar, eller en
@@ -703,6 +703,19 @@ async def granska_sekretessandring(handling_text, fore, efter, skal, sekretess_t
         return {"instammer": None, "kommentar": "AI-stödet kunde inte kontrollera ändringen just nu."}
 
 
+_FORSKOLA_ORD_RE = re.compile(r"\b(?:förskol\w*|dagis|pedagogisk\s+omsorg|småbarnsavdelning\w*)\b", re.I)
+_GRUNDSKOLA_ORD_RE = re.compile(
+    r"\b(?:grundskol\w*|gymnasi\w*|årskurs\s*[1-9]|åk\s*[1-9]|[1-9][A-H]\b|nationella\s+prov\w*|betyg\w*|högstadi\w*|mellanstadi\w*|lågstadi\w*)\b",
+    re.I,
+)
+
+
+def _ar_tydlig_grundskola_utan_forskola(text):
+    """Deterministisk skolformsspärr: sant när texten tydligt rör grundskola/gymnasium och inte nämner förskola."""
+    t = str(text or "")
+    return bool(_GRUNDSKOLA_ORD_RE.search(t)) and not bool(_FORSKOLA_ORD_RE.search(t))
+
+
 _granska_sekretessandring_riktig = granska_sekretessandring
 async def granska_kanslighet(handling_text, llm=None):
     """Tredje passet. Returnerar (lagrum som borde finnas med, skäl). Går det inte, ([], "")."""
@@ -739,6 +752,9 @@ async def granska_kanslighet(handling_text, llm=None):
     # namn (användaren 2026-10-23: en stukning efter en halkolycka markerades).
     if men == "INGET" and "HALSA" in kategorier:
         kategorier.remove("HALSA")
+    # 23:1 gäller BARA förskola (docs/lagkallor/osl.txt, 23 kap. 1 §): avvisa felaktig förskolekategori på tydlig grundskola.
+    if "FORSKOLEBARN_PERSONLIGT" in kategorier and _ar_tydlig_grundskola_utan_forskola(handling_text):
+        kategorier.remove("FORSKOLEBARN_PERSONLIGT")
     elif identifierbar == "KANSKE" and kategorier:
         skal = "Osäkert om personen går att identifiera. " + skal
     return lagrum_for_kategorier(kategorier), skal.strip()
@@ -1573,7 +1589,8 @@ async def sekretess_natt_once(call_tool, llm, sekretess_text=""):
             break
         provade += 1
         try:
-            # Hämta handlingens text
+            # Hämta handlingens text (med metadatahuvud när avsändare/mottagare/beskrivning finns, så indirekt
+            # identifiering via t.ex. mejlets From-fält och skolform alltid följer med in i sekretessprövningen).
             h = await call_tool("handling_hamta", {"id": hid})
             filer = h.get("filer", [])
             text = ""
@@ -1582,8 +1599,21 @@ async def sekretess_natt_once(call_tool, llm, sekretess_text=""):
                     text += f["extraherad_text"]
             if not text:
                 text = json.dumps(h, ensure_ascii=False, default=str)
-            elif h.get("skyddade_personuppgifter"):
-                text = "En person i ärendet har skyddade personuppgifter.\n\n" + text
+            else:
+                meta = []
+                if h.get("skyddade_personuppgifter"):
+                    meta.append("En person i ärendet har skyddade personuppgifter.")
+                for etikett, nyckel in (
+                    ("Beskrivning", "beskrivning"),
+                    ("Avsändare", "avsandare"),
+                    ("Mottagare", "mottagare"),
+                    ("Upprättad av", "upprattad_av"),
+                ):
+                    varde = str(h.get(nyckel) or "").strip()
+                    if varde:
+                        meta.append(f"{etikett}: {varde}")
+                if meta:
+                    text = "\n".join(meta) + "\n\n" + text
 
             # Pröva känslighet
             lagrum_funna, skal = await granska_kanslighet(text[:6000], llm)
@@ -1594,15 +1624,19 @@ async def sekretess_natt_once(call_tool, llm, sekretess_text=""):
                 })
                 continue
 
-            # Kontrollera det första lagrummet
-            lagrum = lagrum_funna[0]
-            nytt, osaker, kontroll_skal = await kontrollera_lagrum(
-                sekretess_text, text[:2000], lagrum, skal, llm=llm)
-            if nytt != lagrum:
-                skal = f"Kontrollen föreslog {nytt}: {kontroll_skal}"
-                lagrum = nytt
-            if osaker:
-                skal = f"AI:n är osäker: {skal.rstrip('. ')}. Kontrollen sa: {kontroll_skal}"
+            # Kontrollera samtliga funna lagrum (inte bara det första) mot katalogen och behåll alla giltiga.
+            kontrollerade = []
+            for lr in lagrum_funna:
+                nytt, osaker, kontroll_skal = await kontrollera_lagrum(
+                    sekretess_text, text[:2000], lr, skal, llm=llm)
+                if nytt != lr:
+                    skal = f"Kontrollen föreslog {nytt}: {kontroll_skal}"
+                    lr = nytt
+                if osaker:
+                    skal = f"AI:n är osäker: {skal.rstrip('. ')}. Kontrollen sa: {kontroll_skal}"
+                if lr and lr not in kontrollerade:
+                    kontrollerade.append(lr)
+            lagrum = kontrollerade[0] if kontrollerade else ""
 
             # Fält att dölja: bara avsändaren, och bara om den tillsammans med beskrivningen visar något känsligt.
             # Modellen avgör (myndighet, företag och skolans egen adress döljs inte).
@@ -1619,7 +1653,7 @@ async def sekretess_natt_once(call_tool, llm, sekretess_text=""):
                     }
                     avsandare = h.get("avsandare", "")
                     dolj_prompt = f"""Avsändare: {avsandare}
-Lagrum: {lagrum}
+Lagrum: {', '.join(kontrollerade)}
 Text (kort): {text[:1500]}
 
 Beskrivning: {h.get("beskrivning", "")}
@@ -1638,7 +1672,7 @@ adress döljs inte."""
             motivering = klipp_vid_mening(skal, 900)
             await call_tool("sekretess_forslag_spara", {
                 "id": hid,
-                "lagrum": [lagrum] if lagrum else [],
+                "lagrum": kontrollerade,
                 "falt": valt_falt,
                 "motivering": motivering
             })

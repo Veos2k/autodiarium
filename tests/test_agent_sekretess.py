@@ -127,3 +127,64 @@ def test_ask_llm_ai_niva_och_strata_prefix(monkeypatch):
     asyncio.run(agent.ask_llm("fråga", "kort", tank=False))
     assert a2[0]["strata_prefix"] == {"tokens": 3000} and "strata_prefix" not in a2[1]
     assert all(a["strata_checkpoint"] is False for a in a2)
+
+
+def test_skolformssparr_metadata_och_flera_lagrum_i_sekretessprovning(monkeypatch):
+    """Klassning/sekretessprövning (2026-12-07):
+    1) FORSKOLEBARN_PERSONLIGT (OSL 23:1) avvisas deterministiskt för tydliga grundskolehandlingar utan förskola.
+    2) sekretess_natt_once skickar med avsandare/mottagare/beskrivning så indirekt identifiering fångas.
+    3) sekretess_natt_once behåller ALLA validerade lagrum, inte bara det första."""
+    async def fel_forskola(prompt, system=None, schema=None):
+        return {
+            "vem": "Gustav Gran (7A)", "identifierbar": "JA", "men": "VISST",
+            "kategorier": ["FORSKOLEBARN_PERSONLIGT"],
+            "skal": "Samtal om resultat på nationella prov i matematik i 7A.",
+        }
+
+    lagrum_7a, _ = asyncio.run(agent.granska_kanslighet(
+        "Berörd elev: Gustav Gran (7A)\nSamtal med vårdnadshavare om nationella prov i matematik.", fel_forskola
+    ))
+    assert lagrum_7a == [], f"Grundskolehandling i 7A får aldrig få OSL 23:1: {lagrum_7a}"
+
+    # På en riktig förskolehandling ska FORSKOLEBARN_PERSONLIGT (OSL 23:1) naturligtvis gå igenom!
+    lagrum_fsk, _ = asyncio.run(agent.granska_kanslighet(
+        "Berörd elev: Alma Asp (Förskola Ekorren)\nTillbud på förskolegården.", fel_forskola
+    ))
+    assert lagrum_fsk == ["OSL 23:1"]
+
+    # sekretess_natt_once: metadata (avsandare/beskrivning) skickas med och flera lagrum sparas (inte bara [0]).
+    sedda_texter = []
+    sparat = []
+
+    async def call_tool(namn, args):
+        if namn == "sekretess_att_prova":
+            return [77]
+        if namn == "handling_hamta":
+            return {
+                "id": 77,
+                "beskrivning": "Skolskjuts – skyddade uppgifter",
+                "avsandare": "Karin Svensson <karin@example.se>",
+                "mottagare": "Skolan",
+                "filer": [{"roll": "ORIGINAL", "extraherad_text": "Min dotter Elsa bor på hemlig adress i byn."}],
+            }
+        if namn == "sekretess_forslag_spara":
+            sparat.append(args)
+        return {"ok": True}
+
+    async def fake_kanslighet(text, llm):
+        sedda_texter.append(text)
+        return ["OSL 21:3", "OSL 21:3 a"], "Skyddad folkbokföring och bostadsadress."
+
+    async def fake_kontroll(sekretess_text, handling_text, lagrum, motivering, llm=None):
+        return lagrum, False, "Stämmer."
+
+    async def fake_dolj(prompt, system=None, schema=None):
+        return {"dolj_avsandare": True, "skal": "Förälderns namn pekar ut barnet."}
+
+    monkeypatch.setattr(agent, "granska_kanslighet", fake_kanslighet)
+    monkeypatch.setattr(agent, "kontrollera_lagrum", fake_kontroll)
+    asyncio.run(agent.sekretess_natt_once(call_tool, fake_dolj, "katalog"))
+
+    assert sedda_texter and "Karin Svensson" in sedda_texter[0] and "Skolskjuts" in sedda_texter[0]
+    assert sparat and sparat[0]["lagrum"] == ["OSL 21:3", "OSL 21:3 a"], sparat
+    assert sparat[0]["falt"] == ["avsandare"]

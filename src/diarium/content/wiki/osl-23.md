@@ -42,6 +42,9 @@ Tystnadsplikten enligt 23 kap. 1 § och 2–5 a §§ går före meddelarfriheten
 - Ett delvis avslag ger ett skriftligt beslut med lagrum och besvärshänvisning.
 
 ## Vanliga frågor
+**Är betyg, provresultat och nationella prov sekretess?**
+Nej, i grundskolan och gymnasieskolan är betyg, provresultat (även nationella prov), omdömen och vanliga samtal med vårdnadshavare om betyg eller provresultat i regel offentliga. De omfattas inte av 23 kap. 1 § (som bara gäller förskolan) och inte heller av 23 kap. 2 § första eller andra stycket. Sekretess enligt `OSL 23:2 st.2` kan däremot gälla om handlingen handlar om särskilt stöd, extra anpassningar, åtgärdsprogram eller utredning av en elevs svårigheter, och `OSL 23:2` (första stycket) om det gäller elevhälsans psykologiska, psykosociala eller specialpedagogiska insatser.
+
 **Får vi lämna ut namnet på en elev?**
 I regel ja. Enligt 23 kap. 2 § tredje stycket är en elevs identitet, till exempel namnet, bara sekretess om det *av särskild anledning* kan antas att eleven eller en närstående lider men om uppgiften lämnas ut. En särskild anledning kan vara att eleven har skyddade personuppgifter eller är hotad. Se också 21 kap. 3 § om adress och telefonnummer. Men om namnet står i en handling om elevhälsa, särskilt elevstöd eller ett disciplinärende, kan första eller andra stycket gälla. Då avslöjar namnet något om eleven. En beslutsfattare prövar varje begäran.
 
