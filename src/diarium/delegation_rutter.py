@@ -221,6 +221,20 @@ def registrera_rutter(app):
         finally:
             conn.close()
 
+    @app.post("/api/kalendarium/arkivmyndighet")
+    async def kalendarium_arkivmyndighet(request: Request):
+        """Markera samråd med kommunens arkivmyndighet som klart eller ångra (PM3)."""
+        from . import kalendarium
+        user = require_role(request, "ADMIN")
+        form = await request.form()
+        klar = str(form.get("klar", "1")) == "1"
+        conn = get_db()
+        try:
+            kalendarium.arkivmyndighet_spara(conn, klar, form.get("notering", ""), user)
+            return JSONResponse({"ok": True}, headers={"HX-Refresh": "true"})
+        finally:
+            conn.close()
+
     @app.post("/api/delegation/aterkallelse")
     async def delegation_aterkallelse_endpoint(request: Request):
         """Avregistrera: lägg personen i utkastet till beslut om återkallelse. Rätten ligger kvar tills beslutet är registrerat."""

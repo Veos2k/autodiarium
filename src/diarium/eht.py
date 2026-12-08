@@ -1876,6 +1876,8 @@ def register(app):
             if u["mall"] == "ANMAL_HUVUDMAN" and not u["klar_at"]:
                 from fastapi.responses import RedirectResponse
                 return RedirectResponse(f"/eht/arenden/{id}#huvudman-ruta", status_code=303)
+            from .db import logg_las
+            logg_las(conn, "arende_uppgift", uid, user, kanal="EHT", efter=json.dumps({"arende_id": id}))
             varden, kalla = forifyll(conn, arende, u)
             if uid in eht_ai.PAGAR_IFYLLT:  # AI-stödet arbetar: det du skrev står kvar på sidan (G43)
                 varden = {**varden, **{k: v for k, v in eht_ai.PAGAR_IFYLLT[uid].items() if not eht_ai._tom(v)}}

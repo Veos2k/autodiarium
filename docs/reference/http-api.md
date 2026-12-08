@@ -193,6 +193,8 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/handlingar/{id}/chatt-andring` | ADMIN | Save a change that the chat proposed and the person accepted |
 | `POST` | `/api/handlingar/{id}/makulera` | ADMIN | Void a registration |
 | `POST` | `/api/handlingar/{id}/begransa` | ADMIN, BESLUTSFATTARE | Restrict processing (GDPR article 18, `skal` required), or lift the restriction (`upphor=1`) |
+| `POST` | `/api/handlingar/{id}/gallringsstopp` | ADMIN, BESLUTSFATTARE | Set a manual disposal hold (*gallringsstopp*: `typ` in `TVIST`/`TILLSYN`/`BEGARAN`/`ANNAT`, `skal` 5–500 chars without personal numbers) or lift it (`upphor=1`). Stops disposal without hiding the document from search or AI |
+| `POST` | `/api/arenden/{id}/gallringsstopp` | ADMIN, BESLUTSFATTARE | Set or lift (`upphor=1`) a case-wide disposal hold protecting every document in the case (direct or via `handling_lank`) |
 | `POST` | `/api/handlingar/{id}/sekretess-forslag` | ADMIN, BESLUTSFATTARE | Ask the AI to reclassify the document and review confidentiality |
 | `GET` | `/api/handlingar/{id}/sekretess-status` | ADMIN, BESLUTSFATTARE | Get the current confidentiality review status (HTML fragment for htmx) |
 | `POST` | `/api/arenden/{id}/sekretess-forslag` | ADMIN, BESLUTSFATTARE | Ask the AI to propose confidentiality for all documents in the case now |
@@ -442,6 +444,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/kalendarium` | ADMIN | Add an own event (title, date, repeat, reminder) |
 | `POST` | `/api/kalendarium/{id}/klar` | ADMIN | Mark an own event done: a repeated event moves to the next date |
 | `POST` | `/api/kalendarium/{id}/ta-bort` | ADMIN | Delete an own event |
+| `POST` | `/api/kalendarium/arkivmyndighet` | ADMIN | Mark consultation with the municipal archive authority ahead of 2029 as done (`klar=1`, optional `notering`) or undo (`klar=0`) |
 
 ## Law wiki
 

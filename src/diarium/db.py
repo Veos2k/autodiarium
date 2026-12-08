@@ -30,7 +30,11 @@ CREATE TABLE IF NOT EXISTS arende (
     tidsmal_at TEXT,
     sekretess_lagrum TEXT,
     bevaras_till TEXT,
-    avslut_anteckning TEXT
+    avslut_anteckning TEXT,
+    gallringsstopp_at TEXT,
+    gallringsstopp_av INTEGER,
+    gallringsstopp_typ TEXT,
+    gallringsstopp_skal TEXT
 );
 
 CREATE TABLE IF NOT EXISTS handling (
@@ -56,7 +60,11 @@ CREATE TABLE IF NOT EXISTS handling (
     fts TEXT,
     embedding TEXT,
     datum_osaker INTEGER DEFAULT 0,
-    ai_vantar INTEGER NOT NULL DEFAULT 0
+    ai_vantar INTEGER NOT NULL DEFAULT 0,
+    gallringsstopp_at TEXT,
+    gallringsstopp_av INTEGER,
+    gallringsstopp_typ TEXT,
+    gallringsstopp_skal TEXT
 );
 
 CREATE TABLE IF NOT EXISTS fil (
@@ -1110,7 +1118,9 @@ def _nya_kolumner(conn):
                              # vara allvarlig, upprepad eller av personal efter steget Dokumentera (JSON, eht.omprova_allvar,
                              # genomgång 2026-12-05, G3).
                              ("arende", ("anmalan_data TEXT", "oklara_namn TEXT", "handelse_id INTEGER", "allvar TEXT",
-                                         "anonym TEXT", "anonymiserad_at TEXT", "omrade TEXT", "allvar_omprovad TEXT")),
+                                         "anonym TEXT", "anonymiserad_at TEXT", "omrade TEXT", "allvar_omprovad TEXT",
+                                         "gallringsstopp_at TEXT", "gallringsstopp_av INTEGER",
+                                         "gallringsstopp_typ TEXT", "gallringsstopp_skal TEXT")),
                              ("person", ("fornamn TEXT", "efternamn TEXT", "telefon TEXT",
                                          "skydd INTEGER NOT NULL DEFAULT 0", "kon TEXT", "enhet TEXT")),
                              ("session", ("visa_som INTEGER REFERENCES anvandare(id)",)),
@@ -1234,6 +1244,11 @@ def _nya_kolumner(conn):
         conn.execute("ALTER TABLE handling ADD COLUMN inlamning TEXT")
     # Begränsad behandling (artikel 18 GDPR, användaren 2026-11-04): handlingen bevaras och kan begäras ut, men gallras
     # inte och används inte av AI-stödet så länge begränsningen gäller.
+    # Gallringsstopp / legal hold (GS1, beslut av användaren 2026-12-08): stoppar gallring vid tvist, tillsyn m.m.
+    # utan att dölja handlingen från sökning eller AI (till skillnad från GDPR art. 18 begransad_at).
+    if h_cols and "gallringsstopp_at" not in h_cols:
+        for col in ("gallringsstopp_at TEXT", "gallringsstopp_av INTEGER", "gallringsstopp_typ TEXT", "gallringsstopp_skal TEXT"):
+            conn.execute(f"ALTER TABLE handling ADD COLUMN {col}")
     if h_cols and "begransad_at" not in h_cols:
         for col in ("begransad_at TEXT", "begransad_av INTEGER", "begransad_skal TEXT"):
             conn.execute(f"ALTER TABLE handling ADD COLUMN {col}")
@@ -1666,6 +1681,28 @@ def logg(conn, aktor_typ, atgard, tabell=None, rad_id=None,
             :prev_hash, :hash)
     """, rad)
     return rad
+
+
+def logg_las(conn, tabell, rad_id, user, kanal="WEBB", efter=None, dedup_sek=60):
+    """Logga en läsning (READ) i audit_logg utan personnamn (AL1–AL4, GDPR art. 32).
+
+    dedup_sek > 0 undviker dubblettrader inom ett kort fönster (t.ex. flersidig PDF-förhandsvisning eller HX-Refresh)."""
+    if not user or user.get("id") is None:
+        return None
+    som = VISA_SOM_AV.get()
+    eff_aktor = str(som) if som else str(user["id"])
+    eff_kanal = ("visa som" + (f", {kanal}" if kanal else "")) if som else kanal
+    if dedup_sek > 0:
+        grans = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - dedup_sek))
+        if conn.execute(
+            "SELECT 1 FROM audit_logg WHERE tabell = ? AND rad_id = ? AND atgard = 'READ' "
+            "AND aktor_typ = 'ANVANDARE' AND aktor_id = ? AND COALESCE(kanal, '') = COALESCE(?, '') "
+            "AND ts >= ? LIMIT 1",
+            (tabell, str(rad_id), eff_aktor, eff_kanal, grans),
+        ).fetchone():
+            return None
+    with conn:
+        return logg(conn, "ANVANDARE", "READ", tabell, rad_id, kanal=kanal, aktor_id=str(user["id"]), efter=efter)
 
 
 def verifiera_kedja(conn):

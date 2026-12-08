@@ -2156,6 +2156,8 @@ def register_ui_routes(app):
                 "gdpr_radering": gdpr_radering_vy,
                 # Samma datum som räknas fram, inte det som råkade sparas när ärendet skapades.
                 "arende": {**arende_dict, "bevaras_till": arende_gallringstid(conn, id)[0]},
+                "gallringsstopp_typer": __import__("diarium.service", fromlist=["GALLRINGSSTOPP_TYPER"]).GALLRINGSSTOPP_TYPER,
+                "gallringsstopp_tillsyn": arende_dict.get("typ_kod") == "TILLSYN" and arende_dict.get("status_kod") == "OPPEN",
                 "handlings": handlings,
                 "rattelser": [dict(r) for r in rattelser],
                 "begaran": begaran,
@@ -2172,6 +2174,8 @@ def register_ui_routes(app):
                 "max_filer": _skapa.MAX_FILER, "idag": datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d"),
                 "nu_tid": datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%H:%M"),
             })
+            from .db import logg_las
+            logg_las(conn, "arende", id, user, kanal="WEBB")
             return Response(html, media_type="text/html")
         finally:
             conn.close()
@@ -2503,6 +2507,8 @@ def register_ui_routes(app):
                 if user["roll"] == "BESLUTSFATTARE":
                     return RedirectResponse(f"/arenden/{id}", status_code=303)
                 if eht_inbjuden(conn, id, user["id"]):
+                    from .db import logg_las
+                    logg_las(conn, "arende", id, user, kanal="EHT")
                     return Response(render_template("eht_inbjuden.html", {
                         "active": "eht", "user": user, "arende": dict(a), "typ_text": ARENDE_TYPER.get(a["typ"], a["typ"]),
                         "oppet": a["status"] == "OPPEN", "handlingar": _eht_handlingar(conn, id),
@@ -2659,6 +2665,8 @@ def register_ui_routes(app):
             }
             if rektor_del and rektor_del.get("just_klar"):
                 ctx_eht["klart_text"] = None
+            from .db import logg_las
+            logg_las(conn, "arende", id, user, kanal="EHT")
             html = render_template("eht_arende.html", ctx_eht)
             return Response(html, media_type="text/html")
         finally:
@@ -3036,6 +3044,8 @@ def register_ui_routes(app):
                     "just_klar": request.query_params.get("klart") == "beslut",
                     "idag_kvar": len(_att_gora(conn, user)),
                 }
+            from .db import logg_las
+            logg_las(conn, "begaran", id, user, kanal="WEBB")
         finally:
             conn.close()
         for lista in (valda, bakgrund, traffar):
@@ -4346,11 +4356,13 @@ def register_ui_routes(app):
 
             aktiv = _aktiv_fran_referer(request)
             from .guide import ai_lage
-            from .service import MAKULERA_SKAL, makulera_hinder
+            from .service import MAKULERA_SKAL, makulera_hinder, GALLRINGSSTOPP_TYPER, gallringshinder
             from .service import BEGARAN_TYPER as BEGARAN_TYPER_, ELEVARENDE_TYPER as ELEVARENDE_TYPER_
             import time as _time
             if handling.get("makulerad_at"):
                 # En makulerad registrering har en egen sida: vad som hände och vad som finns kvar.
+                from .db import logg_las
+                logg_las(conn, "handling", id, user, kanal="WEBB")
                 return Response(render_template("makulerad.html", {"active": aktiv, "user": user, "handling": handling,
                                                                    "arende": arende, "m": handling.get("makulering")}),
                                 media_type="text/html")
@@ -4452,7 +4464,11 @@ def register_ui_routes(app):
                 "typer": _typer_per_process(conn, processer),
                 "falt_namn": FALT_NAMN,
                 "koder": KODER,
+                "gallringsstopp_typer": GALLRINGSSTOPP_TYPER,
+                "gallringsstopp_hinder": gallringshinder(conn, id),
             })
+            from .db import logg_las
+            logg_las(conn, "handling", id, user, kanal="WEBB")
             return Response(html, media_type="text/html")
         finally:
             conn.close()
@@ -4569,6 +4585,8 @@ def register_ui_routes(app):
                 raise HTTPException(404, "Filen är inte en PDF.")
             if not 1 <= n <= doc.page_count:
                 raise HTTPException(404, "Sidan finns inte.")
+            from .db import logg_las
+            logg_las(conn, "fil", fil_id, user, kanal="forhandsvisning", dedup_sek=60)
             page = doc[n - 1]
             # Valfri skala (?skala=2): sidan ritas i dubbel upplösning när användaren zoomar in (B4, 2026-10-22).
             # Kontrollen av behörigheten sker först, så att frågan aldrig avslöjar något om filen.
@@ -4896,6 +4914,11 @@ def register_ui_routes(app):
         conn = get_db()
         try:
             alla = kalendarium.for_roll(kalendarium.handelser(conn), user.get("rollkod") or user["roll"])
+            arkiv_status = kalendarium.arkivmyndighet_status(conn)
+            huvudman_kommun = kalendarium._installning(conn, "huvudman_kommuner")
+            pub_tjanster = kalendarium.pub_behovs(conn)
+            from . import styrdokument as _sd
+            dpia_saknas = any(d["nyckel"] == "konsekvensbedomning" and d["kod"] == "SAKNAS" for d in _sd.oversikt(conn))
         finally:
             conn.close()
         manader = []
@@ -4923,7 +4946,12 @@ def register_ui_routes(app):
         html = render_template("kalendarium.html", {"active": "idag", "user": user, "manader": manader,
                                                     "snart": [h for h in alla if h["snart"]],
                                                     "nasta": nasta, "antal": len(alla),
-                                                    "upprepa": kalendarium.UPPREPA})
+                                                    "upprepa": kalendarium.UPPREPA,
+                                                    "arkiv_status": arkiv_status,
+                                                    "huvudman_kommun": huvudman_kommun,
+                                                    "pub_tjanster": pub_tjanster,
+                                                    "dpia_saknas": dpia_saknas,
+                                                    "fore_2029": idag.year <= 2029})
         return Response(html, media_type="text/html")
 
     @app.get("/installningar/styrdokument/{nyckel}")

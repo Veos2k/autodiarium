@@ -12,7 +12,7 @@ Reglerna (styrdokumentet beslut_gallring och 29 kap. 16 f § skollagen):
 """
 import json
 
-from .service import gallra, stockholm_now, _yngre_an_sju_ar
+from .service import gallra, gallringshinder, stockholm_now, _yngre_an_sju_ar
 
 BESLUT_TYP = "GALLRING"
 
@@ -23,23 +23,36 @@ def styrelsens_beslut(conn):
     return sd.gallande(conn, "beslut_gallring")
 
 
-def kandidater(conn, now=None):
-    """Handlingar som får gallras nu, ordnade efter process och typ."""
+def _mogna_rader(conn, now=None):
+    """Handlingar vars bevarandetid har gått ut och som inte är gallrade eller makulerade."""
     now = now or stockholm_now()
     idag = now.date().isoformat()
     rader = conn.execute(
         "SELECT h.id, h.lopnr, h.process_kod, p.namn AS process_namn, h.handlingstyp, h.bevaras_till, "
         "COALESCE(h.inkom_at, h.upprattad_at) AS datum, p.gallringsbeslut_ref "
         "FROM handling h LEFT JOIN process p ON p.kod = h.process_kod "
-        "WHERE h.gallrad_at IS NULL AND h.makulerad_at IS NULL AND h.begransad_at IS NULL "
+        "WHERE h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
         "AND h.bevaras_till IS NOT NULL AND substr(h.bevaras_till, 1, 10) <= ? "
-        "AND NOT EXISTS (SELECT 1 FROM begaran_handling bh JOIN begaran b ON b.id = bh.begaran_id "
-        "                WHERE bh.handling_id = h.id AND b.status = 'NY') "
         "ORDER BY h.process_kod, h.handlingstyp, h.lopnr", (idag,)).fetchall()
     from .service import effektivt_lage
     full = effektivt_lage(conn, now) == "FULL"
     return [dict(r) for r in rader
             if not _yngre_an_sju_ar(conn, r["id"]) and not (full and not r["gallringsbeslut_ref"])]
+
+
+def kandidater(conn, now=None):
+    """Handlingar som får gallras nu, ordnade efter process och typ."""
+    return [h for h in _mogna_rader(conn, now) if not gallringshinder(conn, h["id"])]
+
+
+def stoppade(conn, now=None):
+    """Gallringsmogna handlingar som hålls kvar av gallringsstopp, begäran, överklagande, tillsyn eller art. 18 (GS6)."""
+    ut = []
+    for h in _mogna_rader(conn, now):
+        hinder = gallringshinder(conn, h["id"])
+        if hinder:
+            ut.append({**h, "hinder": hinder})
+    return ut
 
 
 def grupper(lista):
@@ -119,8 +132,10 @@ def registrera_rutter(app):
         conn = get_db()
         try:
             lista = kandidater(conn)
+            stopp = stoppade(conn)
             html = render_template("gallring.html", {
                 "active": None, "user": user, "grupper": grupper(lista), "antal": len(lista),
+                "stoppade": stopp,
                 "styrelsen": styrelsens_beslut(conn), "gjorda": gjorda(conn),
                 "kan_besluta": bool(user.get("kan_besluta"))})
         finally:

@@ -1429,10 +1429,12 @@ async def arende(request: Request, id: int):
         row = conn.execute("SELECT * FROM arende WHERE id = ?", (id,)).fetchone()
         if not row:
             raise HTTPException(404, "Ärendet finns inte.")
+        from .db import logg_las
         from .service import ELEVARENDE_TYPER, far_arbeta_i_arende
         row = dict(row)
         if row["typ"] in ELEVARENDE_TYPER and not far_arbeta_i_arende(user["roll"], row["typ"]):
             row.pop("avslut_anteckning", None)  # E4: registratorn ser inte avslutet i ett elevärende
+        logg_las(conn, "arende", id, user, kanal="API")
         return row
     finally:
         conn.close()
@@ -4940,6 +4942,58 @@ async def handling_begransa_endpoint(request: Request, id: int):
             raise HTTPException(404, str(e))
         except ValueError as e:
             raise HTTPException(400, str(e), headers={"X-Fel-Falt": "skal"})
+    finally:
+        conn.close()
+    return Response(status_code=204, headers={"HX-Refresh": "true"})
+
+
+def _gallringsstopp_fel(e):
+    """ValueError från gallringsstopp_satt/hav bär (fält, text) för X-Fel-Falt."""
+    if e.args and isinstance(e.args[0], tuple) and len(e.args[0]) == 2:
+        falt, msg = e.args[0]
+        return HTTPException(400, msg, headers={"X-Fel-Falt": falt})
+    return HTTPException(400, str(e), headers={"X-Fel-Falt": "skal"})
+
+
+@app.post("/api/handlingar/{id}/gallringsstopp")
+async def handling_gallringsstopp_endpoint(request: Request, id: int):
+    """Sätt eller häv (upphor=1) manuellt gallringsstopp på en handling (GS4)."""
+    from .service import gallringsstopp_satt, gallringsstopp_hav
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    form = await request.form()
+    conn = get_db()
+    try:
+        try:
+            if form.get("upphor") == "1":
+                gallringsstopp_hav(conn, "handling", id, user["id"])
+            else:
+                gallringsstopp_satt(conn, "handling", id, form.get("typ", ""), form.get("skal", ""), user["id"])
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        except ValueError as e:
+            raise _gallringsstopp_fel(e)
+    finally:
+        conn.close()
+    return Response(status_code=204, headers={"HX-Refresh": "true"})
+
+
+@app.post("/api/arenden/{id}/gallringsstopp")
+async def arende_gallringsstopp_endpoint(request: Request, id: int):
+    """Sätt eller häv (upphor=1) manuellt gallringsstopp på ett helt ärende (GS4)."""
+    from .service import gallringsstopp_satt, gallringsstopp_hav
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    form = await request.form()
+    conn = get_db()
+    try:
+        try:
+            if form.get("upphor") == "1":
+                gallringsstopp_hav(conn, "arende", id, user["id"])
+            else:
+                gallringsstopp_satt(conn, "arende", id, form.get("typ", ""), form.get("skal", ""), user["id"])
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        except ValueError as e:
+            raise _gallringsstopp_fel(e)
     finally:
         conn.close()
     return Response(status_code=204, headers={"HX-Refresh": "true"})

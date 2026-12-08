@@ -234,6 +234,7 @@ klicka <strong>Godkänn utan process</strong>. Det sparas i loggen.</p>
 {% if begaranden %}<div id="begaran"><strong>Ärende av typen Begäran:</strong>
 <ul class="lista">{% for b in begaranden %}<li>{% if user.roll == "REVISOR" %}Ärende {{ b.arende_nr or b.id }}{% else %}<a href="/begaran/{{ b.id }}">Ärende {{ b.arende_nr or b.id }}</a>{% endif %}: {% if b.ar_kalla %}den här handlingen är själva begäran{% else %}handlingen är med bland de begärda{% endif %}. <small>{{ begaran_status.get(b.status, b.status) }}</small></li>{% endfor %}</ul></div>{% endif %}
 {% if handling.begransad_at %}<p class="notis varning" id="begransad" role="note"><strong>Behandlingen är begränsad (artikel 18 dataskyddsförordningen) sedan {{ handling.begransad_at | dag }}.</strong> Skäl: {{ handling.begransad_skal | trim | trim('.') }}. Handlingen bevaras och kan begäras ut, och varje utlämnande prövas. Den gallras inte, och AI-stödet använder den inte, förrän begränsningen upphör.</p>{% endif %}
+{% if handling.gallringsstopp_at %}<p class="notis varning" id="gallringsstopp-notis" role="note"><strong>Gallringsstopp sedan {{ handling.gallringsstopp_at | dag }} ({{ gallringsstopp_typer.get(handling.gallringsstopp_typ, "Gallringsstopp") }}).</strong> Skäl: {{ handling.gallringsstopp_skal | trim | trim('.') }}. Handlingen gallras inte förrän stoppet hävs, men kan fortfarande sökas fram och begäras ut.</p>{% elif gallringsstopp_hinder and not handling.begransad_at %}<p class="notis varning" id="gallringsstopp-notis" role="note"><strong>Gallring stoppad automatiskt:</strong> {{ gallringsstopp_hinder }}.</p>{% endif %}
 {% set kan_arende = oppna_arenden and not begaranden and not handling.gallrad_at %}
 {% set kan_nytt_arende = user.roll in ("ADMIN", "BESLUTSFATTARE") and not arende and not begaranden and not handling.gallrad_at %}
 {% if kan_arende or kan_nytt_arende or kan_begaran or kan_begransa or (user.roll == "ADMIN" and not handling.gallrad_at) %}
@@ -241,6 +242,7 @@ klicka <strong>Godkänn utan process</strong>. Det sparas i loggen.</p>
 {% if kan_arende %}<button type="button" class="flik" aria-expanded="false" aria-controls="lagg-i-arende">Lägg i ett ärende</button>{% endif %}
 {% if kan_nytt_arende %}<button type="button" class="flik" aria-expanded="false" aria-controls="starta-arende">Starta nytt ärende</button>{% endif %}
 {% if kan_begaran %}<button type="button" class="flik" aria-expanded="false" aria-controls="starta-begaran">Det är en begäran</button>{% endif %}
+{% if kan_begransa %}<button type="button" class="flik" aria-expanded="false" aria-controls="gallringsstopp">{{ "Gallringsstopp (aktivt)" if handling.gallringsstopp_at else "Gallringsstopp" }}</button>{% endif %}
 {% if kan_begransa %}<button type="button" class="flik" aria-expanded="false" aria-controls="begransa">{{ "Begränsningen" if handling.begransad_at else "Begränsa behandlingen" }}</button>{% endif %}
 {% if user.roll == "ADMIN" and not handling.gallrad_at %}<button type="button" class="flik" aria-expanded="false" aria-controls="makulera">Makulera felregistrering</button>{% endif %}
 </div>
@@ -327,6 +329,27 @@ Vill personen ha handlingar och inte en lista över sina uppgifter, välj Allmä
 {% endif %}
 </div>
 {% endif %}
+{% if kan_begransa %}<div class="flikpanel" id="gallringsstopp" hidden>
+{% if handling.gallringsstopp_at %}
+<p>Gallringsstopp gäller sedan {{ handling.gallringsstopp_at | dag }} ({{ gallringsstopp_typer.get(handling.gallringsstopp_typ, "Gallringsstopp") }}). Skäl: {{ handling.gallringsstopp_skal }}</p>
+<p>Häv gallringsstoppet när tvisten, tillsynen eller begäran är avslutad.</p>
+<form hx-post="/api/handlingar/{{ handling.id }}/gallringsstopp" hx-disabled-elt="find button">
+    <input type="hidden" name="upphor" value="1">
+    <button type="submit" class="sekundar">Häv gallringsstoppet</button>
+</form>
+{% else %}
+<p>Pågår en tvist, tillsyn eller granskning som berör den här handlingen? Sätt ett gallringsstopp så att handlingen inte kan gallras förrän stoppet hävs. Handlingen går fortfarande att söka fram och begära ut.</p>
+<form hx-post="/api/handlingar/{{ handling.id }}/gallringsstopp" hx-disabled-elt="find button" data-kraver-inmatning>
+    <div class="form-row"><label for="gs-typ">Anledning</label>
+        <select id="gs-typ" name="typ" required>
+            {% for kod, text in gallringsstopp_typer.items() %}<option value="{{ kod }}">{{ text }}</option>{% endfor %}
+        </select></div>
+    <div class="form-row"><label for="gs-skal">Beskriv skälet (inga namn eller personnummer)</label>
+        <textarea id="gs-skal" name="skal" rows="2" maxlength="500" required minlength="5" placeholder="Till exempel: Skolinspektionens tillsyn dnr SI 2027-14"></textarea></div>
+    <button type="submit">Sätt gallringsstopp</button>
+</form>
+{% endif %}
+</div>{% endif %}
 {% if kan_begransa %}<div class="flikpanel" id="begransa" hidden>
 {% if handling.begransad_at %}
 <p>Behandlingen är begränsad sedan {{ handling.begransad_at | dag }}. Skäl: {{ handling.begransad_skal }}</p>

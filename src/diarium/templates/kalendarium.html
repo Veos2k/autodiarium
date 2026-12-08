@@ -36,6 +36,33 @@
 </details>
 {% endif %}
 
+{% if user.roll == "ADMIN" and (fore_2029 or arkiv_status or dpia_saknas or pub_tjanster) %}
+<section class="kort" id="arkivmyndighet">
+<h2><span class="del-ikon">{{ ikon("arkiv") }}</span>Samråd med kommunens arkivmyndighet och dataskydd</h2>
+{% if arkiv_status %}
+<p><span class="badge badge-ok">Klart</span> Samråd med kommunens arkivmyndighet{% if huvudman_kommun %} ({{ huvudman_kommun }}){% endif %} markerat som klart {{ arkiv_status.at | dag }}.{% if arkiv_status.notering %}<br><small>Notering: {{ arkiv_status.notering }}</small>{% endif %}</p>
+<form hx-post="/api/kalendarium/arkivmyndighet" hx-disabled-elt="find button">
+    <input type="hidden" name="klar" value="0">
+    <button type="submit" class="sekundar">Ångra klarmarkering</button>
+</form>
+{% elif fore_2029 %}
+<p>Inför 2029 ska kommunens arkivmyndighet{% if huvudman_kommun %} ({{ huvudman_kommun }}){% endif %} kontaktas om leveransformat (FGS/PDF/A), leveransöverenskommelse och gallringsbeslut (arkivlagen 8 och 10 §§). Har ni redan haft kontakt kan du markera det här så att påminnelsen stängs av.</p>
+<form hx-post="/api/kalendarium/arkivmyndighet" hx-disabled-elt="find button">
+    <input type="hidden" name="klar" value="1">
+    <div class="form-row"><label for="ark-notering">Kort notering (valfri, inga personnamn)</label>
+        <input id="ark-notering" name="notering" type="text" maxlength="300" placeholder="Till exempel: Kontaktat kommunarkivet, svar sparat i e-post"></div>
+    <button type="submit" class="sekundar">Markera samråd som klart</button>
+</form>
+{% endif %}
+{% if dpia_saknas or pub_tjanster %}
+<ul class="lista">
+{% if dpia_saknas %}<li><strong>Konsekvensbedömning (DPIA, GDPR art. 35):</strong> ska fastställas före driftstart. <a href="/installningar/styrdokument/konsekvensbedomning">Öppna mallen</a></li>{% endif %}
+{% if pub_tjanster %}<li><strong>Personuppgiftsbiträdesavtal (PUB, GDPR art. 28):</strong> ni har ställt in {{ pub_tjanster | join(", ") }} men saknar registrerat PUB-avtal. <a href="/installningar/styrdokument/personuppgiftsbitradesavtal">Registrera eller skapa PUB-avtal</a></li>{% endif %}
+</ul>
+{% endif %}
+</section>
+{% endif %}
+
 {% if user.roll == "ADMIN" %}
 <section class="kort" id="ny-handelse">
 <h2><span class="del-ikon">{{ ikon("plus") }}</span>Lägg till en egen händelse</h2>

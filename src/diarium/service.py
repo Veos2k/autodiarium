@@ -2181,6 +2181,9 @@ def gallra(conn, handling_ids, beslut_id, store=None, aktor=("SYSTEM", None)):
             raise ValueError(f"handling {hid} kan inte gallras före 7 år")
         if conn.execute("SELECT begransad_at FROM handling WHERE id = ?", (hid,)).fetchone()[0]:
             raise ValueError(f"handling {hid} har begränsad behandling (artikel 18) och gallras inte")
+        hinder = gallringshinder(conn, hid)
+        if hinder:
+            raise ValueError(f"handling {hid} kan inte gallras: {hinder}")
 
     # Ärendena som handlingarna låg i: deras tid räknas om när handlingarna är borta.
     berorda = {r[0] for r in conn.execute(
@@ -6041,6 +6044,151 @@ def handling_begransning_upphor(conn, handling_id, aktor_id):
 def begransade(conn):
     """Id för handlingar med begränsad behandling (artikel 18). AI-stödet använder dem inte (mcp_server, prejudikat_sok)."""
     return {r[0] for r in conn.execute("SELECT id FROM handling WHERE begransad_at IS NOT NULL")}
+
+
+GALLRINGSSTOPP_TYPER = {
+    "TVIST": "Tvist eller rättslig process",
+    "TILLSYN": "Tillsyn eller granskning",
+    "BEGARAN": "Pågående begäran eller överklagande",
+    "ANNAT": "Annat skäl",
+}
+
+
+def gallringshinder(conn, handling_id):
+    """Returnerar varför handlingen inte får gallras just nu (utöver ålder/bevarandetid), eller None.
+
+    Kontrollerar manuellt gallringsstopp på handlingen eller dess ärenden, GDPR art. 18, öppen begäran,
+    pågående överklagande och öppet tillsynsärende (GS2, docs/plan/2026-12-08_atkomstlogg_gallringsstopp_paminnelser.md)."""
+    h = conn.execute(
+        "SELECT id, arende_id, begransad_at, gallringsstopp_at, gallringsstopp_typ, gallringsstopp_skal "
+        "FROM handling WHERE id = ?",
+        (handling_id,),
+    ).fetchone()
+    if not h:
+        return None
+    if h["gallringsstopp_at"]:
+        etikett = GALLRINGSSTOPP_TYPER.get(h["gallringsstopp_typ"] or "", "Gallringsstopp")
+        return f"Gallringsstopp ({etikett}): {h['gallringsstopp_skal'] or ''}".rstrip(": ")
+    if h["begransad_at"]:
+        return "Begränsad behandling (GDPR artikel 18)"
+
+    arende_ids = []
+    if h["arende_id"]:
+        arende_ids.append(h["arende_id"])
+    arende_ids += [r[0] for r in conn.execute(
+        "SELECT arende_id FROM handling_lank WHERE handling_id = ?", (handling_id,)
+    ).fetchall()]
+    if arende_ids:
+        ph = ",".join("?" * len(arende_ids))
+        stopp_a = conn.execute(
+            f"SELECT arende_nr, gallringsstopp_typ, gallringsstopp_skal FROM arende "
+            f"WHERE id IN ({ph}) AND gallringsstopp_at IS NOT NULL LIMIT 1",
+            arende_ids,
+        ).fetchone()
+        if stopp_a:
+            etikett = GALLRINGSSTOPP_TYPER.get(stopp_a["gallringsstopp_typ"] or "", "Gallringsstopp")
+            return f"Gallringsstopp på ärende {stopp_a['arende_nr']} ({etikett}): {stopp_a['gallringsstopp_skal'] or ''}".rstrip(": ")
+        tillsyn_a = conn.execute(
+            f"SELECT arende_nr FROM arende WHERE id IN ({ph}) AND typ = 'TILLSYN' AND status = 'OPPEN' LIMIT 1",
+            arende_ids,
+        ).fetchone()
+        if tillsyn_a:
+            return f"Pågående tillsynsärende ({tillsyn_a['arende_nr']})"
+
+    # Öppen begäran (handlingen begärd eller är själva begäran).
+    if conn.execute(
+        "SELECT 1 FROM begaran b WHERE b.status = 'NY' AND (b.kalla_handling_id = ? "
+        "OR EXISTS (SELECT 1 FROM begaran_handling bh WHERE bh.begaran_id = b.id AND bh.handling_id = ?)) LIMIT 1",
+        (handling_id, handling_id),
+    ).fetchone():
+        return "Ingår i en öppen begäran"
+
+    # Pågående överklagande (eller ändrande dom som ännu inte åtgärdats), via begäran eller direkt i överklagandeärendet.
+    ov_aktiv = (
+        "(o.status IN ('OVERKLAGAD', 'OVERLAMNAD') OR o.omprovning_pagar = 1 "
+        "OR (o.status = 'AVGJORD' AND o.dom_utfall IN ('BIFOLLS', 'BIFOLLS_DELVIS', 'ATERFORVISADES') "
+        "AND o.dom_atgardad_at IS NULL))"
+    )
+    ov_villkor = [
+        "o.handling_id = ?",
+        "o.yttrande_handling_id = ?",
+        "o.paket_handling_id = ?",
+        "o.begaran_id IN (SELECT begaran_id FROM begaran_handling WHERE handling_id = ?)",
+        "o.begaran_id IN (SELECT id FROM begaran WHERE kalla_handling_id = ?)",
+    ]
+    ov_par = [handling_id, handling_id, handling_id, handling_id, handling_id]
+    if arende_ids:
+        ph = ",".join("?" * len(arende_ids))
+        ov_villkor.append(f"o.arende_id IN ({ph})")
+        ov_par.extend(arende_ids)
+    if conn.execute(
+        f"SELECT 1 FROM overklagande o WHERE {ov_aktiv} AND ({' OR '.join(ov_villkor)}) LIMIT 1",
+        ov_par,
+    ).fetchone():
+        return "Ingår i ett pågående överklagande"
+    return None
+
+
+def gallringsstopp_satt(conn, tabell, objekt_id, typ, skal, aktor_id, now=None):
+    """Sätt manuellt gallringsstopp på en handling eller ett ärende (GS3)."""
+    if tabell not in ("handling", "arende"):
+        raise ValueError("Ogiltig tabell.")
+    typ = str(typ or "").strip().upper()
+    if typ not in GALLRINGSSTOPP_TYPER:
+        raise ValueError(("typ", "Välj typ av gallringsstopp i listan."))
+    skal = " ".join(str(skal or "").split())
+    if len(skal) < 5:
+        raise ValueError(("skal", "Skriv varför gallringen ska stoppas (minst 5 tecken, inga namn)."))
+    if len(skal) > 500:
+        raise ValueError(("skal", "Skälet får vara högst 500 tecken."))
+    if PERSONNUMMER_RE.search(skal):
+        raise ValueError(("skal", "Skriv inga personnummer i skälet."))
+    if tabell == "handling":
+        rad = conn.execute(
+            "SELECT gallrad_at, makulerad_at, gallringsstopp_at FROM handling WHERE id = ?", (objekt_id,)
+        ).fetchone()
+        if not rad:
+            raise LookupError("Handlingen finns inte.")
+        if rad["gallrad_at"] or rad["makulerad_at"]:
+            raise ValueError(("skal", "Handlingen är redan gallrad eller makulerad."))
+    else:
+        rad = conn.execute("SELECT gallringsstopp_at FROM arende WHERE id = ?", (objekt_id,)).fetchone()
+        if not rad:
+            raise LookupError("Ärendet finns inte.")
+    if rad["gallringsstopp_at"]:
+        raise ValueError(("skal", "Gallringsstopp gäller redan."))
+    nu = (now or stockholm_now()).isoformat(timespec="seconds")
+    with conn:
+        conn.execute(
+            f"UPDATE {tabell} SET gallringsstopp_at = ?, gallringsstopp_av = ?, "
+            f"gallringsstopp_typ = ?, gallringsstopp_skal = ? WHERE id = ?",
+            (nu, int(aktor_id), typ, skal, objekt_id),
+        )
+        # Inga namn/fritexter i audit_logg: bara typ och om stoppet är på (AGENTS.md §5).
+        logg(conn, "ANVANDARE", "UPDATE", tabell, objekt_id, aktor_id=str(aktor_id), orsak="Gallringsstopp",
+             efter=json.dumps({"gallringsstopp": True, "typ": typ}, ensure_ascii=False))
+
+
+def gallringsstopp_hav(conn, tabell, objekt_id, aktor_id):
+    """Häv manuellt gallringsstopp på en handling eller ett ärende (GS3)."""
+    if tabell not in ("handling", "arende"):
+        raise ValueError("Ogiltig tabell.")
+    rad = conn.execute(
+        f"SELECT gallringsstopp_at, gallringsstopp_typ FROM {tabell} WHERE id = ?", (objekt_id,)
+    ).fetchone()
+    if not rad:
+        raise LookupError("Handlingen finns inte." if tabell == "handling" else "Ärendet finns inte.")
+    if not rad["gallringsstopp_at"]:
+        raise ValueError(("skal", "Inget manuellt gallringsstopp gäller."))
+    with conn:
+        conn.execute(
+            f"UPDATE {tabell} SET gallringsstopp_at = NULL, gallringsstopp_av = NULL, "
+            f"gallringsstopp_typ = NULL, gallringsstopp_skal = NULL WHERE id = ?",
+            (objekt_id,),
+        )
+        logg(conn, "ANVANDARE", "UPDATE", tabell, objekt_id, aktor_id=str(aktor_id), orsak="Gallringsstopp hävt",
+             fore=json.dumps({"gallringsstopp_at": rad["gallringsstopp_at"], "typ": rad["gallringsstopp_typ"]}, ensure_ascii=False),
+             efter=json.dumps({"gallringsstopp": False}))
 
 
 # Det som bara hör till ärendets struktur och får följa med när ärendet tas bort. Allt annat som pekar på ärendet är

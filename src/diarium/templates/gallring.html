@@ -6,7 +6,7 @@
 {% block tillbaka %}{{ tillbaka_lank("/kalendarium", "Till Kalendarium") }}{% endblock %}
 {% block content %}
 <p>Här står handlingarna vars bevarandetid enligt informationshanteringsplanen har gått ut. Den som har delegation att besluta gallrar dem. Gallringen loggas, skrivs i gallringsjournalen och går inte att ångra. Numret står kvar i diariet, märkt gallrad.</p>
-<p><small>Diariet visar bara handlingar som får gallras: det har gått minst sju år sedan de kom in eller upprättades (29 kap. 16 f § skollagen), de ingår inte i en öppen begäran, och deras behandling är inte begränsad (artikel 18). Från 2029 krävs också arkivmyndighetens gallringsbeslut för processen.</small></p>
+<p><small>Diariet visar bara handlingar som får gallras: det har gått minst sju år sedan de kom in eller upprättades (29 kap. 16 f § skollagen), de har inget gallringsstopp, ingår inte i en öppen begäran, ett pågående överklagande eller ett öppet tillsynsärende, och deras behandling är inte begränsad (artikel 18). Från 2029 krävs också arkivmyndighetens gallringsbeslut för processen.</small></p>
 
 {% if not styrelsen %}
 <p class="notis varning" id="inget-beslut" role="status"><strong>Styrelsens beslut om gallring är inte underskrivet än.</strong> Inget gallras förrän det gäller. <a href="{{ '/installningar/styrdokument' if user.roll in ('ADMIN', 'SYSADMIN') or user.sysadmin else '/styrdokument' }}">Öppna styrdokumenten</a></p>
@@ -36,6 +36,14 @@
 {% if styrelsen %}<p><small>Bara den som har delegation att besluta kan gallra.</small></p>{% endif %}
 {% endif %}
 </section>
+
+{% if stoppade %}
+<section class="kort" id="stoppade-gallring">
+<h2><span class="del-ikon">{{ ikon("las") }}</span>Hålls kvar av gallringsstopp eller pågående ärende ({{ stoppade | length }})</h2>
+<p><small>Bevarandetiden har gått ut för de här handlingarna, men de kan inte gallras förrän hindret är borta.</small></p>
+<ul class="lista">{% for h in stoppade %}<li><a href="/handlingar/{{ h.id }}">{{ h.lopnr or h.id }}</a> <small>bevaras till {{ h.bevaras_till[:10] }} – {{ h.hinder }}</small></li>{% endfor %}</ul>
+</section>
+{% endif %}
 
 <section class="kort" id="gjorda">
 <h2><span class="del-ikon">{{ ikon("klocka") }}</span>Gjorda gallringar</h2>

@@ -6,6 +6,7 @@ Hela kalendariet kan laddas ner som en .ics-fil till styrelsens kalender.
 """
 import hashlib
 import json
+import os
 import time
 from datetime import date, datetime, timedelta, timezone
 
@@ -56,6 +57,59 @@ def _fil(d):
     return f"/handlingar/{hid}" if hid else None
 
 
+def _installning(conn, nyckel):
+    r = conn.execute("SELECT varde FROM installning WHERE nyckel = ?", (nyckel,)).fetchone()
+    return (r[0] or "").strip() if r else ""
+
+
+def pub_behovs(conn):
+    """Sant när personuppgiftsbiträdesavtal saknas men externt biträde (molnkopia eller extern e-post) är inställt (PM2)."""
+    from . import styrdokument
+    pub = next((d for d in styrdokument.oversikt(conn) if d["nyckel"] == "personuppgiftsbitradesavtal"), None)
+    if not pub or pub["kod"] != "SAKNAS":
+        return []
+    tjanster = []
+    if _installning(conn, "backup_moln"):
+        tjanster.append("molnkopia")
+    if _installning(conn, "smtp_host") or (os.environ.get("DIARIUM_SMTP_HOST") or "").strip():
+        tjanster.append("utgående e-post (SMTP)")
+    if (os.environ.get("IMAP_HOST") or "").strip():
+        tjanster.append("inkommande e-post (IMAP)")
+    return tjanster
+
+
+def arkivmyndighet_status(conn):
+    """Status för samråd med kommunens arkivmyndighet inför 2029 (PM3). Dict eller None om inte markerat som klart."""
+    ra = _installning(conn, "arkivmyndighet_kontaktad")
+    if not ra:
+        return None
+    try:
+        d = json.loads(ra)
+        return d if isinstance(d, dict) and d.get("at") else None
+    except ValueError:
+        return {"at": ra, "notering": ""}
+
+
+def arkivmyndighet_spara(conn, klar, notering, user):
+    """Markera samråd med kommunens arkivmyndighet som klart (klar=True) eller ångra (klar=False) (PM3)."""
+    notering = " ".join(str(notering or "").split())[:300]
+    from .service import stockholm_now
+    with conn:
+        if klar:
+            varde = json.dumps({
+                "at": stockholm_now().date().isoformat(),
+                "av": str(user["id"]),
+                "notering": notering,
+            }, ensure_ascii=False)
+            conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('arkivmyndighet_kontaktad', ?)", (varde,))
+            logg(conn, "ANVANDARE", "UPDATE", "installning", "arkivmyndighet_kontaktad", aktor_id=str(user["id"]),
+                 efter=json.dumps({"klar": True}))
+        else:
+            conn.execute("DELETE FROM installning WHERE nyckel = 'arkivmyndighet_kontaktad'")
+            logg(conn, "ANVANDARE", "DELETE", "installning", "arkivmyndighet_kontaktad", aktor_id=str(user["id"]),
+                 efter=json.dumps({"klar": False}))
+
+
 def _system(conn, idag):
     """Händelserna som följer av lagarna och läget i diariet."""
     from . import styrdokument, lagkallor
@@ -93,12 +147,38 @@ def _system(conn, idag):
                    "lank": "/installningar/lagwiki"})
     # Gallring: den första handlingen vars bevarandetid går ut.
     g = conn.execute("SELECT MIN(bevaras_till), COUNT(*) FROM handling WHERE gallrad_at IS NULL AND makulerad_at IS NULL "
-                     "AND begransad_at IS NULL AND bevaras_till IS NOT NULL").fetchone()
+                     "AND begransad_at IS NULL AND gallringsstopp_at IS NULL AND bevaras_till IS NOT NULL").fetchone()
     if g[0] and _datum(g[0]):
         ut.append({"datum": _datum(g[0]), "titel": "Handlingar kan gallras", "kalla": "Gallring", "paminn": 60,
                    "text": "Bevarandetiden går ut för den första handlingen. Den som har delegation att besluta gallrar "
                            "på sidan Gallring, enligt informationshanteringsplanen och styrelsens beslut om gallring.",
                    "lank": "/gallring"})
+    # PM2: Påminnelse om PUB-avtal bara när externt biträde faktiskt är inställt och PUB saknas.
+    pub_tj = pub_behovs(conn)
+    if pub_tj:
+        ut.append({
+            "datum": max(date(2027, 1, 1), idag),
+            "titel": "Teckna personuppgiftsbiträdesavtal (PUB)",
+            "kalla": "Dataskydd",
+            "paminn": 120,
+            "lank": "/installningar/styrdokument/personuppgiftsbitradesavtal",
+            "text": f"Ni har ställt in {', '.join(pub_tj)}. Kontrollera att personuppgiftsbiträdesavtal (GDPR art. 28) "
+                    "finns med leverantören och registrera det under Styrdokument.",
+        })
+    # PM3: Samråd med kommunens arkivmyndighet inför 2029 (om inte redan klarmarkerat).
+    if idag <= date(2029, 1, 1) and not arkivmyndighet_status(conn):
+        kommun = _installning(conn, "huvudman_kommuner")
+        k_txt = f" ({kommun})" if kommun else ""
+        ut.append({
+            "datum": date(2028, 3, 1),
+            "titel": "Samråd med kommunens arkivmyndighet inför 2029",
+            "kalla": "Arkiv",
+            "paminn": 365,
+            "lank": "/kalendarium#arkivmyndighet",
+            "text": f"Kontakta kommunens arkivmyndighet{k_txt} om leveransformat (FGS/PDF/A), "
+                    "leveransöverenskommelse och gallringsbeslut (arkivlagen 8 och 10 §§). "
+                    "Har ni redan haft kontakt kan du markera samrådet som klart här.",
+        })
     # Arkivpaketet för förra året, och övergången till de fulla reglerna 2029.
     feb = date(idag.year if idag <= date(idag.year, 2, 1) else idag.year + 1, 2, 1)
     if feb.year - 1 < 2027:

@@ -26,6 +26,7 @@
 {% endif %}
 <h2>{{ arende.rubrik }}</h2>
 {% if namnvakt_varning %}<p class="notis varning" id="namnvakt-varning" role="alert"><strong>Varning:</strong> Ärendets rubrik verkar innehålla ett deltagarnamn. Byt ut namnet så att det inte syns i diariet.</p>{% endif %}
+{% if arende.gallringsstopp_at %}<p class="notis varning" id="arende-gallringsstopp" role="note"><strong>Gallringsstopp för hela ärendet sedan {{ arende.gallringsstopp_at | dag }} ({{ gallringsstopp_typer.get(arende.gallringsstopp_typ, "Gallringsstopp") }}).</strong> Skäl: {{ arende.gallringsstopp_skal | trim | trim('.') }}. Inga handlingar i ärendet får gallras förrän stoppet hävs.</p>{% elif gallringsstopp_tillsyn %}<p class="notis varning" id="arende-gallringsstopp" role="note"><strong>Pågående tillsynsärende:</strong> Handlingar i ärendet gallras inte så länge tillsynen är öppen.</p>{% endif %}
 {% if arende.avslutad_at %}{{ lage_ruta(true, (arende.avslutad_at | datum).split(" ")[0]) }}{% else %}{{ lage_ruta(false, text="Ärendet är inte avslutat än.") }}{% endif %}
 {# Rutor som på begäransidan (U11, användaren 2026-11-14): etiketten överst och värdet stort under. #}
 {% set oppnat = (arende.oppnad_at | datum).split(" ") %}
@@ -466,6 +467,31 @@ Uppgifter som inte är gjorda tas bort.</p>
 </section>
 </details>
 {% endif %}
+{% endif %}
+
+{% if user.roll in ("ADMIN", "BESLUTSFATTARE") and not elev %}
+<details class="kort fallbar" id="gallringsstopp-panel"{% if arende.gallringsstopp_at %} open{% endif %}>
+<summary><span class="del-ikon">{{ ikon("las") }}</span><span class="sum-rubrik">Gallringsstopp för ärendet</span>
+{% if arende.gallringsstopp_at %}<span class="del-status"><span class="badge badge-varning">Aktivt</span></span>{% endif %}</summary>
+{% if arende.gallringsstopp_at %}
+<p>Gallringsstopp gäller för alla handlingar i ärendet sedan {{ arende.gallringsstopp_at | dag }} ({{ gallringsstopp_typer.get(arende.gallringsstopp_typ, "Gallringsstopp") }}). Skäl: {{ arende.gallringsstopp_skal }}</p>
+<form hx-post="/api/arenden/{{ arende.id }}/gallringsstopp" hx-disabled-elt="find button">
+    <input type="hidden" name="upphor" value="1">
+    <button type="submit" class="sekundar">Häv gallringsstoppet</button>
+</form>
+{% else %}
+<p>Sätt ett gallringsstopp på ärendet om en tvist, tillsyn eller granskning pågår. Då kan inga handlingar i ärendet gallras förrän stoppet hävs.</p>
+<form hx-post="/api/arenden/{{ arende.id }}/gallringsstopp" hx-disabled-elt="find button" data-kraver-inmatning>
+    <div class="form-row"><label for="ags-typ">Anledning</label>
+        <select id="ags-typ" name="typ" required>
+            {% for kod, text in gallringsstopp_typer.items() %}<option value="{{ kod }}">{{ text }}</option>{% endfor %}
+        </select></div>
+    <div class="form-row"><label for="ags-skal">Beskriv skälet (inga namn eller personnummer)</label>
+        <textarea id="ags-skal" name="skal" rows="2" maxlength="500" required minlength="5" placeholder="Till exempel: Pågående tvist eller tillsyn från Skolinspektionen"></textarea></div>
+    <button type="submit" class="sekundar">Sätt gallringsstopp för ärendet</button>
+</form>
+{% endif %}
+</details>
 {% endif %}
 
 {% if user.roll in ("ADMIN", "BESLUTSFATTARE") and not elev %}
