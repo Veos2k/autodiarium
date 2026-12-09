@@ -125,7 +125,7 @@ def _system(conn, idag):
         if d["kod"] in ("GALLER", "SASES_OVER") and _datum(d.get("datum")):
             nar = _datum(d["datum"]) + timedelta(days=OVERSYN_DAGAR)
             ut.append({"datum": nar, "titel": f"Se över: {d['titel']}", "kalla": "Styrdokument", "paminn": 60,
-                       "text": OVERSYN_DPIA if d["nyckel"] == "konsekvensbedomning" else
+                       "text": OVERSYN_DPIA if d["nyckel"] == "konsekvensbedomning" or d["nyckel"].startswith("dpia_") else
                        f"Styrelsen ser över dokumentet varje år. Lagstöd: {d['lagstod']}.", "lank": d["lank"],
                        # Raden länkar till dokumentet självt, inte bara till sidan där det ändras (K1, 2026-11-12).
                        "fil": _fil(d)})

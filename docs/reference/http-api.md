@@ -438,6 +438,12 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/styrdokument/{id}/underskriven` | ADMIN, BESLUTSFATTARE (only `plan_krankande`) | Register the signed document (scanned, or a digitally signed PDF); it then applies |
 | `POST` | `/api/styrdokument/{id}/ta-bort` | ADMIN, BESLUTSFATTARE (only `plan_krankande`) | Delete a draft that awaits signing |
 | `POST` | `/api/styrdokument/{nyckel}/fardigt` | ADMIN, BESLUTSFATTARE (only `plan_krankande`) | Register a document that was written and signed outside the diary (PDF, DOCX, ODT, JPG, PNG; `bekraftar=1` unless a digitally signed PDF). It applies at once and replaces a waiting draft. Not for `ihp` or `delegation` (404) |
+| `GET` | `/installningar/konsekvensbedomningar` | ADMIN | The school's processing activities (`behandling`), whether each needs a DPIA (IMY's nine criteria), the suggestions and the add form. Each one that needs a DPIA is the governing document `dpia_<id>` |
+| `POST` | `/api/behandlingar` | ADMIN | Add a processing activity: `namn`, `system`, `beskrivning`, `kriterier` (1–9, repeated), `dpia=ja|nej`, `motivering`. 400 with `X-Fel-Falt` |
+| `POST` | `/api/behandlingar/forslag/{nyckel}` | ADMIN | Add one of the suggestions (`dpia.FORSLAG`). 404 unknown or already added |
+| `POST` | `/api/behandlingar/{id}` | ADMIN | Change a processing activity (same fields). 404 unknown |
+| `POST` | `/api/behandlingar/{id}/ta-bort` | ADMIN | Remove it from the list (soft delete, logged). 409 when its DPIA applies |
+| `POST` | `/api/behandlingar/{id}/ai` | ADMIN | The local model writes a DPIA draft in the background (job `dpia:<id>`); unknown facts stay `{{komplettera}}`. 409 while another draft runs |
 | `POST` | `/api/styrdokument/{nyckel}/publicera` | ADMIN | `publicera=pa|av`: show the personuppgiftsbiträdesavtal on the public page (off by default). 404 for other documents, which are always public |
 | `POST` | `/api/installningar/styrdokument-mapp` | SYSADMIN | `sokvag`: the file-server folder for copies of the public documents in force (no default; empty = no copies). Not an intake folder. Copies now; older versions move to `Tidigare/` |
 | `GET` | `/kalendarium.ics` | ADMIN, BESLUTSFATTARE | The calendar as an iCalendar file with reminders |

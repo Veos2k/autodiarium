@@ -1022,6 +1022,26 @@ CREATE TABLE IF NOT EXISTS huvudman_jav (
 );
 CREATE INDEX IF NOT EXISTS idx_huvudman_jav_anv ON huvudman_jav(anvandare_id, sort);
 
+-- Skolans behandlingar av personuppgifter och om var och en kräver en konsekvensbedömning (dpia.py,
+-- docs/plan/2026-12-09_konsekvensbedomningar.md). kriterier: JSON-lista med IMY:s kriterier 1–9.
+CREATE TABLE IF NOT EXISTS behandling (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    namn TEXT NOT NULL,
+    system TEXT NOT NULL DEFAULT '',
+    beskrivning TEXT NOT NULL DEFAULT '',
+    kriterier TEXT NOT NULL DEFAULT '[]',
+    dpia INTEGER NOT NULL CHECK(dpia IN (0, 1)),
+    motivering TEXT NOT NULL,
+    forslag TEXT,
+    ai_text TEXT,
+    ai_status TEXT CHECK(ai_status IN ('KOR','KLAR','FEL')),
+    ai_fel TEXT,
+    ai_at TEXT,
+    skapad_at TEXT NOT NULL,
+    andrad_at TEXT,
+    borttagen_at TEXT
+);
+
 
 """
 

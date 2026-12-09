@@ -123,7 +123,9 @@ def test_styrdokument_och_kalendarium_overensstammer(env):
     c = connect(db)
     try:
         akt, fram = styrdokument.aktuella(c, ar=2026)
-        assert len(akt) == 15 and len(fram) == 2
+        # 16 (2026-12-09): bedömningen av vilka behandlingar som kräver en konsekvensbedömning är ett nytt dokument
+        # (docs/plan/2026-12-09_konsekvensbedomningar.md).
+        assert len(akt) == 16 and len(fram) == 2
         # Ändrat (2026-12-03, regel T2): villkorliga dokument (vid_behov, P4-SLIM-03) räknas inte som saknade
         # på /installningar/styrdokument, Idag, Inställningar eller Revisor.
         antal_saknas = sum(1 for d in akt if d["kod"] == "SAKNAS" and not d.get("vid_behov"))

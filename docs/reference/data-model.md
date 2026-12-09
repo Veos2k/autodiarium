@@ -456,6 +456,11 @@ The governing documents the board adopts (`styrdokument.py`, 2026-10-17). One ro
 
 All columns: `id`, `nyckel`, `status`, `text_md`, `ref_id`, `skapad_at`, `skapad_av`, `utkast_sha`, `handling_id`, `signering`, `registrerad_at`, `registrerad_av`
 
+
+### `behandling`
+
+The school's processing activities of personal data and whether each needs a DPIA (`dpia.py`, 2026-12-09, plan `docs/plan/2026-12-09_konsekvensbedomningar.md`). `kriterier` is a JSON list of IMY's criteria 1–9 (art. 35.4 list; two or more normally means a DPIA). `dpia` is 1 (needed) or 0 (not needed); `motivering` is required. A row with `dpia = 1` is the governing document `dpia_<id>` in `styrdokument`. `forslag` is the key of the suggestion it was added from. `ai_text`, `ai_status` (`KOR`, `KLAR`, `FEL`), `ai_fel` and `ai_at` hold the local model's DPIA draft. `borttagen_at` removes the row from the list; rows are never deleted.
+
 ### `installning`
 
 Settings as key and value. See [Configuration](configuration.md#settings-in-the-database).

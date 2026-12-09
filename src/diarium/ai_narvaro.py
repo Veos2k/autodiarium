@@ -207,6 +207,25 @@ def jobb_ihp(conn, jid: int, roll: str):
     return {**bas, "status": "klar", "text": "Klart! Arbetet med informationshanteringsplanen är färdigt."}
 
 
+def jobb_dpia(conn, bid: int, roll: str):
+    """AI-jobbstatus för ett utkast till konsekvensbedömning (dpia.py). Bara ADMIN."""
+    if roll != "ADMIN":
+        return None
+    from . import dpia
+    b = dpia.hamta(conn, bid)
+    if not b or not b["ai_status"]:
+        return None
+    bas = {"id": f"dpia:{bid}", "tid": "lang", "url": f"/installningar/styrdokument/dpia_{bid}",
+           "lank_text": "Konsekvensbedömningen", "form": "sd-text"}
+    if dpia.pagar(b):
+        return {**bas, "status": "pagar",
+                "text": "Jag skriver ett utkast till konsekvensbedömningen. Det tar några minuter, så fortsätt gärna med "
+                        "annat under tiden — jag säger till här när utkastet är klart."}
+    if b["ai_status"] != "KLAR":
+        return {**bas, "status": "fel", "text": "Jag kunde inte skriva utkastet till konsekvensbedömningen. Försök gärna igen."}
+    return {**bas, "status": "klar", "text": "Klart! Utkastet till konsekvensbedömningen finns i textrutan. Läs det och fyll i det som saknas."}
+
+
 def jobb_lagwiki(roll: str):
     """AI-jobbstatus för kontroll av lagwikin mot lagtexterna. Bara ADMIN."""
     if roll != "ADMIN":
@@ -299,6 +318,8 @@ def _tolka_och_hamta(conn, user, spec: str):
             return jobb_eht_uppgift(conn, int(delar[1]), int(delar[2]), roll)
         if typ == "ihp" and len(delar) == 2:
             return jobb_ihp(conn, int(delar[1]), roll)
+        if typ == "dpia" and len(delar) == 2:
+            return jobb_dpia(conn, int(delar[1]), roll)
         if typ == "lagwiki" and len(delar) == 2:
             return jobb_lagwiki(roll)
         if typ == "klagomal" and len(delar) == 2:

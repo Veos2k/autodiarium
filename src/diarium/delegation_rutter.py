@@ -92,7 +92,7 @@ def registrera_rutter(app):
         """Registratorn gör ett utkast av texten, för underskrift."""
         from . import styrdokument
         user = require_role(request, "ADMIN", "BESLUTSFATTARE")
-        if nyckel in ("ihp", "delegation") or nyckel not in styrdokument.NAMN:
+        if nyckel in ("ihp", "delegation"):
             raise HTTPException(404, "Dokumentet finns inte.")
         if not styrdokument.far_arbeta(user, nyckel):  # rektorn: bara planen mot kränkande behandling (S1)
             raise HTTPException(403, "Bara registratorn arbetar med det här styrdokumentet.")
@@ -101,6 +101,8 @@ def registrera_rutter(app):
         try:
             try:
                 sid = styrdokument.skapa_utkast(conn, nyckel, str(form.get("text", ""))[:100_000], user)
+            except LookupError as e:
+                raise HTTPException(404, str(e))
             except ValueError as e:
                 raise HTTPException(400, str(e), headers={"X-Fel-Falt": "text"})
             return JSONResponse({"id": sid}, headers={"HX-Refresh": "true"})

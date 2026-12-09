@@ -98,7 +98,8 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `delegation_rutter.py` | The delegation, governing-document draft and calendar API routes (`/api/delegation/…`, `/api/styrdokument/…`, `/kalendarium.ics`, `/api/kalendarium/…`). Moved out of `api.py` 2026-11-22 |
 | `kalendarium.py` | Calendar of review dates (governing documents, plan, law wiki, gallring, archive package, 2029 rules), targeted compliance reminders (conditional PUB agreement, DPIA status, municipal archive authority consultation `#arkivmyndighet`) and own events; reminders on Idag and by e-mail; .ics export |
 | `styrdokument.py` | Governing documents the board adopts: templates, PDF with control code, paper or digital signature, registration, overview of what applies and what is missing; publishing and the file-server copies |
-| `styrdokument_rutter.py` | The public page `/styrdokument`, uploading a finished signed document, publishing the personuppgiftsbiträdesavtal and the file-server folder (2026-11-03) |
+| `styrdokument_rutter.py` | The public page `/styrdokument`, uploading a finished signed document, publishing the personuppgiftsbiträdesavtal and the file-server folder (2026-11-03); the DPIA screening page and `/api/behandlingar/…` (2026-12-09) |
+| `dpia.py` | The school's processing activities, the DPIA screening against IMY's nine criteria, the suggestions, the dynamic documents `dpia_<id>` and the local model's DPIA draft (2026-12-09) |
 | `overklagande.py` | Appeals of decisions: register, deadline check (with the two exceptions in 45 § 2 FL), reconsideration ("Ompröva beslutet"), statement, package for the court, dismissal, ruling; links between cases |
 | `overklagande_rutter.py` | Pages and API routes for appeals and case links |
 | `utlamning.py` | Releasing documents: the reply text, the download link (and the Hämtlänkar page: list and extend), the fee, the zip package |

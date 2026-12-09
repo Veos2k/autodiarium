@@ -54,13 +54,14 @@
     <button type="submit" class="sekundar">Markera samråd som klart</button>
 </form>
 {% endif %}
-{% if dpia or pub_tjanster %}
+{% if dpia or dpia_ovriga or pub_tjanster %}
 <ul class="lista">
 {% if dpia %}<li><strong>Konsekvensbedömning (DPIA, GDPR art. 35):</strong>
 {% if dpia == "SAKNAS" %}Ingen konsekvensbedömning är registrerad i diariet. Finns den redan underskriven: ladda upp den. Annars: gör den före driftstart.
 {% elif dpia == "UNDERSKRIFT" %}Utkastet väntar på underskrift. Bedömningen gäller först när den underskrivna versionen är registrerad.
 {% else %}Dags att se över bedömningen.{% endif %}
 <a href="/installningar/styrdokument/konsekvensbedomning">Öppna konsekvensbedömningen</a></li>{% endif %}
+{% if dpia_ovriga %}<li><strong>Skolans övriga behandlingar: {{ dpia_ovriga }} {{ "dokument" }}</strong> saknas, väntar på underskrift eller ska ses över. <a href="/installningar/konsekvensbedomningar">Konsekvensbedömningar</a></li>{% endif %}
 {% if pub_tjanster %}<li><strong>Personuppgiftsbiträdesavtal (PUB, GDPR art. 28):</strong> ni har ställt in {{ pub_tjanster | join(", ") }} men saknar registrerat PUB-avtal. <a href="/installningar/styrdokument/personuppgiftsbitradesavtal">Registrera eller skapa PUB-avtal</a></li>{% endif %}
 </ul>
 {% endif %}

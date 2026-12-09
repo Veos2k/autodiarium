@@ -43,7 +43,9 @@ def test_styrdokument_2029_uppskjutna_vid_behov_och_dpia_obligatorisk(env):
     c = connect(env[1])
     try:
         ov = styrdokument.oversikt(c)
-        assert len(ov) == len(styrdokument.DOKUMENT) == 17
+        # 18: bedömningen av vilka behandlingar som kräver en konsekvensbedömning är ett nytt dokument
+        # (docs/plan/2026-12-09_konsekvensbedomningar.md). Utan egna behandlingar tillkommer inga dpia_<id>.
+        assert len(ov) == len(styrdokument.DOKUMENT) == 18
         assert all({"nyckel", "titel", "kravs", "beslutas_av", "lagstod", "kod"} <= set(d) for d in ov)
     finally:
         c.close()

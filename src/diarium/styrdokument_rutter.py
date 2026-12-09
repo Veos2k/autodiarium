@@ -177,3 +177,80 @@ def registrera_rutter(app):
         finally:
             conn.close()
         return Response(f"Sparat. {nya} {'ny fil' if nya == 1 else 'nya filer'} i mappen.", media_type="text/html")
+
+    # --- Konsekvensbedömningar för skolans behandlingar (dpia.py, docs/plan/2026-12-09_konsekvensbedomningar.md) ---
+
+    @app.get("/installningar/konsekvensbedomningar")
+    async def konsekvensbedomningar_sida(request: Request):
+        """Skolans behandlingar av personuppgifter, om var och en kräver en konsekvensbedömning, och förslagen."""
+        from . import dpia
+        user = require_role(request, "ADMIN")
+        conn = get_db()
+        try:
+            lage = {d["nyckel"]: d for d in sd.oversikt(conn)}
+            html = render_template("konsekvensbedomningar.html", {
+                "active": "installningar", "user": user, "diariet": dpia.DIARIET, "behandlingar": dpia.lista(conn),
+                "forslag": dpia.forslag_kvar(conn), "kriterier": dpia.KRITERIER, "lage": lage, "dpia": dpia})
+        finally:
+            conn.close()
+        return Response(html, media_type="text/html")
+
+    def _behandling_svar(gor):
+        conn = get_db()
+        try:
+            try:
+                gor(conn)
+            except LookupError as e:
+                raise HTTPException(404, str(e))
+            except RuntimeError as e:
+                raise HTTPException(409, str(e))
+            except ValueError as e:
+                raise HTTPException(400, e.args[1], headers={"X-Fel-Falt": e.args[0]})
+        finally:
+            conn.close()
+        return JSONResponse({"ok": True}, headers={"HX-Refresh": "true"})
+
+    async def _falt(request):
+        form = await request.form()
+        return {**{k: str(form.get(k) or "") for k in ("namn", "system", "beskrivning", "dpia", "motivering")},
+                "kriterier": form.getlist("kriterier")}
+
+    @app.post("/api/behandlingar")
+    async def behandling_ny(request: Request):
+        from . import dpia
+        user = require_role(request, "ADMIN")
+        falt = await _falt(request)
+        return _behandling_svar(lambda conn: dpia.ny(conn, user, falt))
+
+    @app.post("/api/behandlingar/forslag/{nyckel}")
+    async def behandling_forslag(request: Request, nyckel: str):
+        from . import dpia
+        user = require_role(request, "ADMIN")
+        return _behandling_svar(lambda conn: dpia.lagg_till_forslag(conn, user, nyckel))
+
+    @app.post("/api/behandlingar/{bid}")
+    async def behandling_andra(request: Request, bid: int):
+        from . import dpia
+        user = require_role(request, "ADMIN")
+        falt = await _falt(request)
+        return _behandling_svar(lambda conn: dpia.andra(conn, user, bid, falt))
+
+    @app.post("/api/behandlingar/{bid}/ta-bort")
+    async def behandling_ta_bort(request: Request, bid: int):
+        from . import dpia
+        user = require_role(request, "ADMIN")
+        return _behandling_svar(lambda conn: dpia.ta_bort(conn, user, bid))
+
+    @app.post("/api/behandlingar/{bid}/ai")
+    async def behandling_ai(request: Request, bid: int):
+        """AI-stödet skriver ett utkast till konsekvensbedömningen, i bakgrunden."""
+        from . import dpia
+        from .db import db_sokvag
+        user = require_role(request, "ADMIN")
+        try:
+            dpia.starta_ai(db_sokvag(), bid, user)
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        except RuntimeError as e:
+            raise HTTPException(409, str(e))
+        return JSONResponse({"jobb": f"dpia:{bid}"}, headers={"HX-Refresh": "true"})

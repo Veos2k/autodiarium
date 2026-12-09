@@ -4918,7 +4918,11 @@ def register_ui_routes(app):
             huvudman_kommun = kalendarium._installning(conn, "huvudman_kommuner")
             pub_tjanster = kalendarium.pub_behovs(conn)
             from . import styrdokument as _sd
-            dpia = next(d["kod"] for d in _sd.oversikt(conn) if d["nyckel"] == "konsekvensbedomning")
+            sd_alla = _sd.oversikt(conn)
+            dpia = next(d["kod"] for d in sd_alla if d["nyckel"] == "konsekvensbedomning")
+            # Bedömningen av skolans övriga behandlingar och deras konsekvensbedömningar (dpia.py).
+            dpia_ovriga = sum(1 for d in sd_alla if d["kod"] != "GALLER" and (
+                d["nyckel"] == "behov_konsekvensbedomning" or d["nyckel"].startswith("dpia_")))
         finally:
             conn.close()
         manader = []
@@ -4950,7 +4954,7 @@ def register_ui_routes(app):
                                                     "arkiv_status": arkiv_status,
                                                     "huvudman_kommun": huvudman_kommun,
                                                     "pub_tjanster": pub_tjanster,
-                                                    "dpia": None if dpia == "GALLER" else dpia,
+                                                    "dpia": None if dpia == "GALLER" else dpia, "dpia_ovriga": dpia_ovriga,
                                                     "fore_2029": idag.year <= 2029})
         return Response(html, media_type="text/html")
 
@@ -4959,6 +4963,7 @@ def register_ui_routes(app):
         """Ett styrdokument: läget, texten att skriva under och det som väntar på underskrift. Rektorn arbetar här med
         planen mot kränkande behandling (S1, docs/plan/2026-11-13_sex_beslut.md)."""
         from . import styrdokument
+        from . import dpia as dpia_mod
         user = require_user(request)
         if not styrdokument.far_arbeta(user, nyckel):
             raise HTTPException(403, "Bara registratorn arbetar med styrdokumenten.")
@@ -4966,11 +4971,12 @@ def register_ui_routes(app):
             return Response(status_code=303, headers={"Location": "/installningar/ihp"})
         if nyckel == "delegation":
             return Response(status_code=303, headers={"Location": "/installningar#beslutsratt"})
-        if nyckel not in styrdokument.NAMN:
-            raise HTTPException(404, "Dokumentet finns inte.")
         conn = get_db()
         try:
-            d = next(x for x in styrdokument.oversikt(conn) if x["nyckel"] == nyckel)
+            d = next((x for x in styrdokument.oversikt(conn) if x["nyckel"] == nyckel), None)
+            if not d:
+                raise HTTPException(404, "Dokumentet finns inte.")
+            behandling = styrdokument._behandling(conn, nyckel)
             g = styrdokument.gallande(conn, nyckel)
             sd = styrdokument.vantar(conn, nyckel)
             text = (sd or g or {}).get("text_md") or styrdokument.mall_text(conn, nyckel)
@@ -4985,7 +4991,8 @@ def register_ui_routes(app):
             "active": "installningar" if user["roll"] == "ADMIN" else "eht", "user": user, "d": d, "g": g, "sd": sd, "text": text, "luckor": styrdokument.luckor(text),
             "publik": publik, "valbar": nyckel in styrdokument.VALBAR_PUBLICERING and user["roll"] == "ADMIN",
             "accept": styrdokument.ACCEPT,
-            "eht_plan_stat": eht_plan_stat,
+            "eht_plan_stat": eht_plan_stat, "behandling": behandling,
+            "ai_pagar": bool(behandling) and dpia_mod.pagar(behandling),
             # Rektorn har ingen översikt över styrdokumenten: tillbaka till planen.
             "tillbaka_till": ("/installningar/styrdokument", "Till Styrdokument") if user["roll"] == "ADMIN"
             else ("/plan-mot-krankande-behandling", "Till planen")})

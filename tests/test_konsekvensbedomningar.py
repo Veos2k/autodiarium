@@ -1,0 +1,188 @@
+"""Konsekvensbedömningar för skolans alla behandlingar: bedömningen av behovet (IMY:s nio kriterier), förslagen, egna
+behandlingar, styrdokumentet per behandling och AI-stödets utkast.
+
+Plan: docs/plan/2026-12-09_konsekvensbedomningar.md (beslut av användaren 2026-12-09).
+"""
+import pymupdf as fitz
+from bs4 import BeautifulSoup
+
+from test_ui_flows import env, logga_in  # noqa: F401
+
+SIDA = "/installningar/konsekvensbedomningar"
+
+
+def _h(client):
+    return {"HX-Request": "true", "X-CSRF": client.cookies.get("csrf", "")}
+
+
+def _text(client, url):
+    r = client.get(url)
+    assert r.status_code == 200, (url, r.status_code, r.text[:300])
+    return BeautifulSoup(r.text, "html.parser")
+
+
+def _ny(client, **falt):
+    data = {"namn": "Digitala prov", "system": "Exam.net", "beskrivning": "Elever skriver prov digitalt.",
+            "kriterier": ["1", "5", "7"], "dpia": "ja", "motivering": "Tre kriterier: bedömning, stor omfattning, barn."}
+    data.update(falt)
+    return client.post("/api/behandlingar", data=data, headers=_h(client))
+
+
+def _id(client, namn):
+    rad = _text(client, SIDA).find("tr", attrs={"data-namn": namn})
+    assert rad, namn
+    return int(rad["data-id"])
+
+
+def test_registratorn_lagger_till_behandlingar_fran_forslagen_och_egna(env):
+    client, db = env
+    logga_in(client, "ADMIN")
+    sida = _text(client, SIDA)
+    lista = sida.select_one("#behandlingar").get_text(" ", strip=True)
+    assert "Diariet och AI-stödet" in lista, "diariet står alltid först, med sin konsekvensbedömning"
+    forslag = sida.select_one("#forslag").get_text(" ", strip=True)
+    assert "Kurators och specialpedagogers dokumentation om elever" in forslag
+    assert "Visselblåsning" in forslag
+
+    r = client.post("/api/behandlingar/forslag/elevhalsa_dokumentation", headers=_h(client))
+    assert r.status_code == 200, r.text
+    sida = _text(client, SIDA)
+    rad = sida.find("tr", attrs={"data-namn": "Kurators och specialpedagogers dokumentation om elever"})
+    assert rad and "Krävs" in rad.get_text(" ", strip=True), rad
+    assert "Kurators och specialpedagogers" not in sida.select_one("#forslag").get_text(), "ett förslag läggs till en gång"
+    assert client.post("/api/behandlingar/forslag/finns_inte", headers=_h(client)).status_code == 404
+
+    assert _ny(client).status_code == 200
+    rad = _text(client, SIDA).find("tr", attrs={"data-namn": "Digitala prov"}).get_text(" ", strip=True)
+    assert "Exam.net" in rad and "Krävs" in rad and "1, 5, 7" in rad, rad
+
+    r = _ny(client, namn=" ")
+    assert r.status_code == 400 and r.headers.get("X-Fel-Falt") == "namn"
+    r = _ny(client, namn="Lön", motivering="")
+    assert r.status_code == 400 and r.headers.get("X-Fel-Falt") == "motivering"
+    r = _ny(client, namn="Lön", dpia="kanske")
+    assert r.status_code == 400 and r.headers.get("X-Fel-Falt") == "dpia"
+
+    # Två kriterier men "krävs inte": IMY:s huvudregel säger annat. Sidan säger till, men stoppar inte.
+    assert _ny(client, namn="Skolfoto", system="Fotograf", kriterier=["5", "7"], dpia="nej",
+               motivering="Bara namn och bild.").status_code == 200
+    rad = _text(client, SIDA).find("tr", attrs={"data-namn": "Skolfoto"}).get_text(" ", strip=True)
+    assert "Krävs inte" in rad and "huvudregel" in rad, rad
+
+    bid = _id(client, "Skolfoto")
+    r = client.post(f"/api/behandlingar/{bid}", data={"namn": "Skolfoto", "system": "Skolfotografen AB", "kriterier": ["5", "7"],
+                                                      "dpia": "nej", "motivering": "Bara namn och bild."}, headers=_h(client))
+    assert r.status_code == 200, r.text
+    assert "Skolfotografen AB" in _text(client, SIDA).find("tr", attrs={"data-namn": "Skolfoto"}).get_text()
+    assert client.post(f"/api/behandlingar/{bid}/ta-bort", headers=_h(client)).status_code == 200
+    assert not _text(client, SIDA).find("tr", attrs={"data-namn": "Skolfoto"})
+    assert client.post("/api/behandlingar/99999/ta-bort", headers=_h(client)).status_code == 404
+
+    from diarium.db import connect
+    c = connect(db)
+    try:
+        logg = " ".join(r[0] or "" for r in c.execute("SELECT efter FROM audit_logg WHERE tabell = 'behandling'"))
+    finally:
+        c.close()
+    assert "Skolfoto" in logg and "Rita" not in logg, "ändringarna loggas, utan personnamn"
+
+
+def test_en_behandling_som_kraver_konsekvensbedomning_far_ett_eget_styrdokument(env):
+    from diarium import kalendarium
+    from diarium.db import connect
+    client, db = env
+    logga_in(client, "ADMIN")
+    assert _ny(client).status_code == 200
+    assert _ny(client, namn="Skolfoto", kriterier=["7"], dpia="nej", motivering="Bara namn och bild.").status_code == 200
+    bid, nej = _id(client, "Digitala prov"), _id(client, "Skolfoto")
+
+    oversikt = _text(client, "/installningar/styrdokument")
+    rad = oversikt.find("a", string="Konsekvensbedömning (DPIA): Digitala prov")
+    assert rad and rad["href"] == f"/installningar/styrdokument/dpia_{bid}", rad
+    assert not oversikt.find("a", string="Konsekvensbedömning (DPIA): Skolfoto"), "krävs inte: inget dokument"
+    assert client.get(f"/installningar/styrdokument/dpia_{nej}").status_code == 404
+    assert client.get("/installningar/styrdokument/dpia_99999").status_code == 404
+
+    kort = _text(client, "/kalendarium").select_one("#arkivmyndighet")
+    assert kort.find("a", href=SIDA) and "Skolans övriga behandlingar: 2 dokument" in kort.get_text(" ", strip=True), \
+        "bedömningen och konsekvensbedömningen för digitala prov saknas"
+
+    sida = _text(client, f"/installningar/styrdokument/dpia_{bid}")
+    mall = sida.select_one("#sd-text").get_text()
+    assert "Digitala prov" in mall and "Exam.net" in mall and "Tre kriterier" in mall, mall[:600]
+    assert sida.find("a", href=SIDA), "vägen tillbaka till listan över behandlingar"
+
+    r = client.post(f"/api/styrdokument/dpia_{bid}/utkast", data={"text": "# Konsekvensbedömning: digitala prov"}, headers=_h(client))
+    assert r.status_code == 200, r.text
+    assert client.get(f"/api/styrdokument/{r.json()['id']}/pdf").status_code == 200
+    d = fitz.open()
+    d.new_page().insert_text((50, 80), "Underskrivet")
+    png = d[0].get_pixmap().tobytes("png")
+    r = client.post(f"/api/styrdokument/{r.json()['id']}/underskriven", data={"bekraftar": "1"},
+                    files={"file": ("dpia.png", png, "image/png")}, headers=_h(client))
+    assert r.status_code == 200, r.text
+    assert "Gäller" in _text(client, SIDA).find("tr", attrs={"data-namn": "Digitala prov"}).get_text()
+    c = connect(db)
+    try:
+        over = [h for h in kalendarium.handelser(c) if h["titel"] == "Se över: Konsekvensbedömning (DPIA): Digitala prov"]
+    finally:
+        c.close()
+    assert len(over) == 1 and "artikel 35.11" in over[0]["text"], over
+    # Den gällande konsekvensbedömningen tas inte bort i det tysta.
+    assert client.post(f"/api/behandlingar/{bid}/ta-bort", headers=_h(client)).status_code == 409
+
+
+def test_bedomningen_av_alla_behandlingar_ar_ett_styrdokument_for_styrelsen(env):
+    client, _db = env
+    logga_in(client, "ADMIN")
+    assert _ny(client).status_code == 200
+    assert _ny(client, namn="Skolfoto", kriterier=["7"], dpia="nej", motivering="Bara namn och bild, ingen profilering.").status_code == 200
+    assert _text(client, SIDA).find("a", href="/installningar/styrdokument/behov_konsekvensbedomning")
+    text = _text(client, "/installningar/styrdokument/behov_konsekvensbedomning").select_one("#sd-text").get_text()
+    for bit in ("minst två", "barn", "Diariet och AI-stödet", "Digitala prov", "Exam.net", "Skolfoto",
+                "Bara namn och bild, ingen profilering.", "artikel 35.4"):
+        assert bit in text, (bit, text[:1500])
+
+
+def test_ai_stodet_skriver_ett_utkast_som_en_manniska_kompletterar(env, monkeypatch):
+    from diarium import dpia
+    client, _db = env
+    logga_in(client, "ADMIN")
+    assert _ny(client).status_code == 200
+    bid = _id(client, "Digitala prov")
+    fragor = []
+
+    def fejk(system, prompt):
+        fragor.append(system + "\n" + prompt)
+        return "# Konsekvensbedömning: digitala prov\n\nLeverantören lagrar proven i {{komplettera}}.\n"
+    monkeypatch.setattr(dpia, "LLM", fejk)
+    r = client.post(f"/api/behandlingar/{bid}/ai", headers=_h(client))
+    assert r.status_code == 200, r.text
+    assert "Exam.net" in fragor[0] and "Tre kriterier" in fragor[0], "AI-stödet får behandlingen och bedömningen"
+    assert "{{komplettera}}" in fragor[0], "det som AI-stödet inte vet lämnar det åt en människa"
+
+    sida = _text(client, f"/installningar/styrdokument/dpia_{bid}")
+    assert "Leverantören lagrar proven" in sida.select_one("#sd-text").get_text()
+    notis = sida.select_one("#ai-utkast").get_text(" ", strip=True)
+    assert "AI-stödet" in notis and "Läs" in notis, notis
+    assert "komplettera" in sida.select_one("#text").get_text(), "luckan syns"
+    r = client.post(f"/api/styrdokument/dpia_{bid}/utkast", data={"text": sida.select_one("#sd-text").get_text()}, headers=_h(client))
+    assert r.status_code == 400, "det som AI-stödet inte visste måste fyllas i först"
+
+    jobb = client.get(f"/api/ai/aktivitet?bevaka=dpia:{bid}").json()["jobb"]
+    assert jobb and jobb[0]["status"] == "klar", jobb
+
+
+def test_bara_registratorn_arbetar_med_konsekvensbedomningarna(env):
+    client, _db = env
+    logga_in(client, "ADMIN")
+    assert _ny(client).status_code == 200
+    bid = _id(client, "Digitala prov")
+    for roll in ("BESLUTSFATTARE", "REVISOR"):
+        logga_in(client, roll)
+        assert client.get(SIDA).status_code == 403, roll
+        assert _ny(client, namn="Annan").status_code == 403, roll
+        assert client.post(f"/api/behandlingar/{bid}/ai", headers=_h(client)).status_code == 403, roll
+        assert client.post(f"/api/behandlingar/{bid}/ta-bort", headers=_h(client)).status_code == 403, roll
+        assert client.get(f"/installningar/styrdokument/dpia_{bid}").status_code == 403, roll
+        assert client.get(f"/api/ai/aktivitet?bevaka=dpia:{bid}").json()["jobb"] == [], roll

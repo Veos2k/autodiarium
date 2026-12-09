@@ -67,6 +67,23 @@
 </section>
 {% endif %}
 
+{% if behandling %}
+<section class="kort" id="ai-utkast">
+<h2><span class="del-ikon">{{ ikon("puls") }}</span>Utkast från AI-stödet</h2>
+{% if ai_pagar %}
+{% with lage = {"kod": "arbetar", "text": "Jag skriver ett utkast till konsekvensbedömningen. Det tar några minuter, så fortsätt gärna med annat under tiden — jag säger till här när utkastet är klart."}, hid = "dpia", liten = False, jobb_id = "dpia:" ~ behandling.id, jobb_url = "/installningar/styrdokument/" ~ d.nyckel, lank_text = "Konsekvensbedömningen", form = "sd-text" %}{% include "_ai_lage.html" %}{% endwith %}
+{% else %}
+{% if behandling.ai_status == "KLAR" %}<p class="notis" role="status">AI-stödet har skrivit texten nedan. Läs allt och ändra det som inte stämmer. Det som AI-stödet inte visste står som <code>{{ "{{komplettera}}" }}</code>. Fyll i det innan dokumentet skrivs ut.</p>
+{% elif behandling.ai_status == "FEL" %}<p class="notis varning" role="status">AI-stödet kunde inte skriva utkastet. Försök igen, eller skriv själv utifrån mallen.</p>
+{% else %}<p>AI-stödet kan skriva ett utkast utifrån bedömningen av behandlingen. Det som det inte vet lämnar det åt dig att fylla i.</p>{% endif %}
+<form hx-post="/api/behandlingar/{{ behandling.id }}/ai" hx-disabled-elt="find button">
+    <div class="knapprad"><button type="submit" class="sekundar">{{ "Skriv ett nytt förslag med AI" if behandling.ai_status == "KLAR" else "Skriv förslag med AI" }}</button></div>
+</form>
+{% endif %}
+<p><small><a href="/installningar/konsekvensbedomningar">Skolans behandlingar och bedömningen av dem</a></small></p>
+</section>
+{% endif %}
+
 <section class="kort" id="text">
 <h2>{% if sd %}Texten som väntar på underskrift{% elif g %}Gör en ny version{% else %}Skriv dokumentet{% endif %}</h2>
 {% if luckor %}<p class="notis varning" role="status">Fyll i det här innan dokumentet kan skrivas ut: {% for l in luckor %}<code>{{ "{{" }}{{ l }}{{ "}}" }}</code>{% if not loop.last %}, {% endif %}{% endfor %}. Det står markerat i texten. Uppgifter om huvudman fylls i av sig själva när de finns under Inställningar.</p>{% endif %}

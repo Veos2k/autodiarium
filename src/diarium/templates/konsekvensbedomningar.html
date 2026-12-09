@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% from "_ikoner.html" import ikon %}
+{% from "_tillbaka.html" import tillbaka_lank %}
+{% block title %}Konsekvensbedömningar{% endblock %}
+{% block heading %}Konsekvensbedömningar (DPIA){% endblock %}
+{% block tillbaka %}{{ tillbaka_lank("/installningar/styrdokument", "Till Styrdokument") }}{% endblock %}
+{% macro lage_badge(n) %}{% set x = lage.get(n) %}{% if not x %}{% elif x.kod == "GALLER" %}<span class="badge badge-ok">Gäller</span>{% elif x.kod == "SASES_OVER" %}<span class="badge badge-varning">Dags att se över</span>{% elif x.kod == "UNDERSKRIFT" %}<span class="badge badge-varning">Väntar på underskrift</span>{% else %}<span class="badge badge-fel">Saknas</span>{% endif %}{% endmacro %}
+{% macro falten(b, pre) %}
+<div class="form-row"><label for="{{ pre }}-namn">Behandling</label><input id="{{ pre }}-namn" name="namn" required maxlength="200" value="{{ b.namn if b else '' }}"></div>
+<div class="form-row"><label for="{{ pre }}-system">System eller leverantör</label><input id="{{ pre }}-system" name="system" maxlength="300" value="{{ b.system if b else '' }}"></div>
+<div class="form-row"><label for="{{ pre }}-beskrivning">Vad görs med uppgifterna?</label><textarea id="{{ pre }}-beskrivning" name="beskrivning" rows="3" maxlength="4000">{{ b.beskrivning if b else '' }}</textarea></div>
+<fieldset><legend>Vilka kriterier stämmer?</legend>
+{% for nr, text in kriterier.items() %}<label><input type="checkbox" name="kriterier" value="{{ nr }}"{% if b and nr in b.kriterier %} checked{% endif %}> {{ nr }}. {{ text }}</label>
+{% endfor %}</fieldset>
+<fieldset><legend>Krävs en konsekvensbedömning?</legend>
+<label><input type="radio" name="dpia" value="ja" required{% if b and b.dpia %} checked{% endif %}> Ja</label>
+<label><input type="radio" name="dpia" value="nej"{% if b and not b.dpia %} checked{% endif %}> Nej</label></fieldset>
+<div class="form-row"><label for="{{ pre }}-motivering">Varför?</label><textarea id="{{ pre }}-motivering" name="motivering" rows="3" required maxlength="2000">{{ b.motivering if b else '' }}</textarea></div>
+{% endmacro %}
+{% block content %}
+<p>En konsekvensbedömning krävs när en behandling av personuppgifter sannolikt leder till en hög risk för människor (GDPR artikel 35). Enligt IMY krävs den som huvudregel när behandlingen uppfyller minst två av nio kriterier. Bedöm varje behandling i skolan, och gör en konsekvensbedömning för dem som kräver det.</p>
+<p><small>Bedömningen av alla behandlingar är ett eget styrdokument som styrelsen skriver under: <a href="/installningar/styrdokument/behov_konsekvensbedomning">Bedömning av vilka behandlingar som kräver en konsekvensbedömning</a> {{ lage_badge("behov_konsekvensbedomning") }}</small></p>
+
+<section class="kort" id="behandlingar">
+<h2><span class="del-ikon">{{ ikon("dokument") }}</span>Skolans behandlingar</h2>
+<div class="tabellram"><table>
+<thead><tr><th scope="col">Behandling</th><th scope="col">Kriterier</th><th scope="col">Konsekvensbedömning</th><th scope="col">Dokumentet</th></tr></thead>
+<tbody>
+<tr data-namn="{{ diariet.namn }}"><td>{{ diariet.namn }}<br><small>{{ diariet.system }}</small></td><td>{{ diariet.kriterier | join(", ") }}</td><td>Krävs</td>
+<td><a href="/installningar/styrdokument/{{ diariet.nyckel }}">Öppna</a> {{ lage_badge(diariet.nyckel) }}</td></tr>
+{% for b in behandlingar %}
+<tr data-namn="{{ b.namn }}" data-id="{{ b.id }}">
+<td>{{ b.namn }}{% if b.system %}<br><small>{{ b.system }}</small>{% endif %}
+<details><summary>Ändra</summary>
+<form hx-post="/api/behandlingar/{{ b.id }}" hx-disabled-elt="find button" data-kraver-inmatning>{{ falten(b, "b" ~ b.id) }}
+<div class="knapprad"><button type="submit">Spara</button></div></form>
+<button type="button" class="sekundar" hx-post="/api/behandlingar/{{ b.id }}/ta-bort" hx-disabled-elt="this" hx-confirm="Ta bort behandlingen ur listan?">Ta bort</button>
+</details></td>
+<td>{{ dpia.kriterier_text(b) }}</td>
+<td>{{ "Krävs" if b.dpia else "Krävs inte" }}{% if dpia.varnar(b) %}<br><small class="varning">{{ b.kriterier | length }} kriterier: enligt IMY:s huvudregel krävs en konsekvensbedömning. Skriv varför den inte krävs.</small>{% endif %}</td>
+<td>{% if b.nyckel %}<a href="/installningar/styrdokument/{{ b.nyckel }}">Öppna</a> {{ lage_badge(b.nyckel) }}{% else %}–{% endif %}</td>
+</tr>{% endfor %}
+</tbody></table></div>
+</section>
+
+{% if forslag %}
+<section class="kort" id="forslag">
+<h2><span class="del-ikon">{{ ikon("puls") }}</span>Vanliga behandlingar i en skola</h2>
+<p>Lägg till dem som finns hos er. Fyll sedan i systemet och ändra det som inte stämmer.</p>
+<ul class="lista">{% for k, f in forslag.items() %}
+<li><strong>{{ f.namn }}</strong> <small>Kriterier {{ f.kriterier | join(", ") }}. {{ "Krävs" if f.dpia else "Krävs oftast inte" }}.</small>
+<button type="button" class="sekundar" hx-post="/api/behandlingar/forslag/{{ k }}" hx-disabled-elt="this">Lägg till</button></li>
+{% endfor %}</ul>
+</section>
+{% endif %}
+
+<details class="kort" id="ny-behandling">
+<summary>Lägg till en annan behandling</summary>
+<form hx-post="/api/behandlingar" hx-disabled-elt="find button" data-kraver-inmatning>{{ falten(none, "ny") }}
+<div class="knapprad"><button type="submit">Lägg till</button></div></form>
+</details>
+{% endblock %}

@@ -54,6 +54,9 @@ DOKUMENT = [
     ("incidentrutin", "Rutin: personuppgiftsincident", "dokument/incidentrutin", 2027, "Styrelsen", "GDPR art. 33–34"),
     ("konsekvensbedomning", "Konsekvensbedömning (DPIA) för diariet och AI-stödet", "dokument/konsekvensbedomning", 2027,
      "Styrelsen", "GDPR art. 35"),
+    # Vilka av skolans behandlingar som kräver en konsekvensbedömning (dpia.py). De som gör det följer direkt efter.
+    ("behov_konsekvensbedomning", "Bedömning av vilka behandlingar som kräver en konsekvensbedömning (DPIA)",
+     "dokument/behov_konsekvensbedomning", 2027, "Styrelsen", "GDPR art. 35.1, 35.3 och 35.4"),
     ("personuppgiftsbitradesavtal", "Personuppgiftsbiträdesavtal", "dokument/personuppgiftsbitradesavtal", 2027,
      "Styrelsen och leverantören", "GDPR art. 28"),
     ("arkivbeskrivning", "Arkivbeskrivning", "dokument/arkivbeskrivning", 2029, "Styrelsen", "arkivlagen 6 §"),
@@ -82,6 +85,28 @@ def nyckel_for(conn, sid):
     return r[0] if r else None
 MALL = {d[0]: d[2] for d in DOKUMENT}
 BESLUTAS_AV = {d[0]: d[4] for d in DOKUMENT}
+
+
+def _behandling(conn, nyckel):
+    """Behandlingen bakom konsekvensbedömningen dpia_<id> (dpia.py), eller None."""
+    from . import dpia
+    m = re.fullmatch(r"dpia_(\d+)", nyckel or "")
+    b = dpia.hamta(conn, int(m[1])) if m else None
+    return b if b and b["dpia"] else None
+
+
+def titel(conn, nyckel):
+    """Dokumentets titel, eller None om dokumentet inte finns."""
+    from . import dpia
+    b = None if nyckel in NAMN else _behandling(conn, nyckel)
+    return dpia.titel(b) if b else NAMN.get(nyckel)
+
+
+def dokument(conn):
+    """DOKUMENT, med konsekvensbedömningarna för skolans egna behandlingar efter bedömningen av dem."""
+    from . import dpia
+    i = next(n for n, d in enumerate(DOKUMENT) if d[0] == "behov_konsekvensbedomning") + 1
+    return DOKUMENT[:i] + dpia.dokument(conn) + DOKUMENT[i:]
 
 
 def _nu():
@@ -156,21 +181,29 @@ def varden(conn):
     v["system"] = v.get("system") or "Diariet (Autodiarium), e-post"
     v["forteckning"] = _forteckning(conn)
     v["handlingsbestand"] = _handlingsbestand(conn)
+    from . import dpia
+    v["behandlingar"] = dpia.bedomning_md(conn)
     from .eht import _lank
     v["lamna_in"] = _lank("/lamna-in")
     return {k: x for k, x in v.items() if x}
 
 
-def mall_text(conn, nyckel):
-    """Mallens text utan sidhuvud, med de uppgifter som finns ifyllda."""
-    with open(os.path.join(CONTENT, MALL[nyckel] + ".md"), encoding="utf-8") as fh:
+def las_mall(mall):
+    """Mallen i content/ utan sidhuvud, underskrift och version (dem lägger diariet till på PDF:en)."""
+    with open(os.path.join(CONTENT, mall + ".md"), encoding="utf-8") as fh:
         text = fh.read()
     if text.startswith("id:") or text.startswith("---"):
         text = text.split("\n---\n", 1)[-1]
-    # Underskrift och version lägger diariet till på PDF:en.
     text = re.sub(r"(?ms)^## (Underskrift|Underskrifter|Version|Beslut om fastställande)\b.*?(?=^## |\Z)", "", text)
-    text = re.sub(r"(?m)^> Mall.*\n?", "", text)
-    v = varden(conn)
+    return re.sub(r"(?m)^> Mall.*\n?", "", text)
+
+
+def mall_text(conn, nyckel):
+    """Mallens text, med de uppgifter som finns ifyllda. För en egen behandling: AI-stödets utkast om det finns."""
+    from . import dpia
+    b = _behandling(conn, nyckel)
+    text = (b and b["ai_text"]) or las_mall(dpia.MALL if b else MALL[nyckel])
+    v = {**varden(conn), **(dpia.varden(b) if b else {})}
     return re.sub(r"\{\{\s*(\w+)\s*\}\}", lambda m: v.get(m.group(1), m.group(0)), text).strip() + "\n"
 
 
@@ -183,7 +216,7 @@ def vantar(conn, nyckel):
     """Utkastet som väntar på underskrift, med kontrollkod och titel för sidan, eller None."""
     u = utkast(conn, nyckel)
     if u:
-        u.update(kod=kontrollkod(u), titel=NAMN[nyckel], beslutas_av=BESLUTAS_AV[nyckel])
+        u.update(kod=kontrollkod(u), titel=titel(conn, nyckel), beslutas_av=BESLUTAS_AV.get(nyckel, "Styrelsen"))
     return u
 
 
@@ -193,7 +226,8 @@ def kontrollkod(d):
 
 def skapa_utkast(conn, nyckel, text, user, ref_id=None):
     """Ett nytt utkast för underskrift. Ersätter ett tidigare utkast av samma dokument. Returnerar id."""
-    if nyckel not in NAMN:
+    namn = titel(conn, nyckel)
+    if not namn:
         raise LookupError("Dokumentet finns inte.")
     text = (text or "").strip()
     if not text:
@@ -207,12 +241,12 @@ def skapa_utkast(conn, nyckel, text, user, ref_id=None):
         sid = conn.execute("INSERT INTO styrdokument (nyckel, status, text_md, ref_id, skapad_at, skapad_av) "
                            "VALUES (?, 'UTKAST', ?, ?, ?, ?)", (nyckel, text, ref_id, nu, str(user["id"]))).lastrowid
         logg(conn, "ANVANDARE", "CREATE", "styrdokument", sid, aktor_id=str(user["id"]),
-             efter=json.dumps({"dokument": NAMN[nyckel], "status": "UTKAST"}, ensure_ascii=False))
+             efter=json.dumps({"dokument": namn, "status": "UTKAST"}, ensure_ascii=False))
     return sid
 
 
 def _underskrift(nyckel):
-    av = BESLUTAS_AV[nyckel]
+    av = BESLUTAS_AV.get(nyckel, "Styrelsen")
     rader = ["## Beslut", "", f"{av} fastställer dokumentet. Det gäller från den dag det registreras i diariet och ersätter "
              "tidigare versioner.", "", "## Underskrift", "",
              "Ort och datum: ______________________________", "", "______________________________", "Ordförande", "",
@@ -232,7 +266,7 @@ def pdf(conn, sid):
         raise LookupError("Utkastet finns inte.")
     kod = kontrollkod(d)
     text = d["text_md"].rstrip() + f"\n\nKontrollkod: {kod}\n\n" + _underskrift(d["nyckel"])
-    data = pdf_fran_markdown(text, sidfot=f"{NAMN[d['nyckel']]} · Kontrollkod {kod}")
+    data = pdf_fran_markdown(text, sidfot=f"{titel(conn, d['nyckel'])} · Kontrollkod {kod}")
     with conn:
         conn.execute("UPDATE styrdokument SET utkast_sha = ? WHERE id = ?", (hashlib.sha256(data).hexdigest(), sid))
     return data
@@ -345,7 +379,8 @@ def registrera(conn, store, sid, data, filnamn, mime, user, bekraftar, fardigt=F
         raise ValueError("Bekräfta att dokumentet är underskrivet.")
     nyckel = d["nyckel"]
     nu = _nu()
-    beskr = f"{NAMN[nyckel]} – fastställd {nu.date().isoformat()}"
+    namn = titel(conn, nyckel)
+    beskr = f"{namn} – fastställd {nu.date().isoformat()}"
     hid = ingest(conn, store, data, filnamn or f"{nyckel}.pdf", mime, aktor=("ANVANDARE", str(user["id"])))
     # Process och typ i planen (K2, 2026-12-06): styrdokument och arkiv i 1.1 (Bevaras), PUB-avtal i 1.2 (10 år).
     if nyckel in ("ihp", "arkivbeskrivning", "arkivforteckning"):
@@ -367,7 +402,7 @@ def registrera(conn, store, sid, data, filnamn, mime, user, bekraftar, fardigt=F
                      "registrerad_av = ? WHERE id = ?", (hid, "DIGITAL" if digital else "PAPPER", nu.isoformat(),
                                                          str(user["id"]), sid))
         logg(conn, "ANVANDARE", "UPDATE", "styrdokument", sid, aktor_id=str(user["id"]),
-             efter=json.dumps({"dokument": NAMN[nyckel], "status": "GALLER", "handling_id": hid,
+             efter=json.dumps({"dokument": namn, "status": "GALLER", "handling_id": hid,
                                "underskrift": "digital" if digital else "papper",
                                "ersatter": tidigare["id"] if tidigare else None}, ensure_ascii=False))
     if nyckel == "ihp":
@@ -416,8 +451,8 @@ def lage(conn, nyckel):
 def oversikt(conn):
     """Alla styrdokument med läget. Att göra först: det som saknas eller väntar på underskrift."""
     ut = []
-    for nyckel, titel, _, kravs, av, lag in DOKUMENT:
-        ut.append({"nyckel": nyckel, "titel": titel, "kravs": kravs, "beslutas_av": av, "lagstod": lag,
+    for nyckel, namn, _, kravs, av, lag in dokument(conn):
+        ut.append({"nyckel": nyckel, "titel": namn, "kravs": kravs, "beslutas_av": av, "lagstod": lag,
                    "vid_behov": nyckel in VID_BEHOV, **lage(conn, nyckel)})
     return ut
 
@@ -515,7 +550,7 @@ def styrelsepaket_zip(conn, store):
                             text_pdf = pdf_fran_markdown(g["text_md"], sidfot=f"{d['titel']} · Texten i det gällande dokumentet")
                     if fil_data is None and g.get("text_md"):
                         fil_data = pdf_fran_markdown(g["text_md"], sidfot=f"{d['titel']} · Gällande")
-                if fil_data is None and MALL.get(nyckel):
+                if fil_data is None and (MALL.get(nyckel) or _behandling(conn, nyckel)):
                     md = mall_text(conn, nyckel)
                     luckor_lista = luckor(md)
                     md_ut = md.rstrip() + "\n\n" + _underskrift(nyckel)
@@ -538,7 +573,7 @@ def registrera_fardigt(conn, store, nyckel, data, filnamn, mime, user, bekraftar
     """Ett styrdokument som redan är skrivet och underskrivet utanför diariet, till exempel i Word och med BankID
     (användaren 2026-11-03). Det registreras och gäller direkt, och ersätter ett utkast som väntar. Returnerar handlingens
     id. Delegationsbeslutet och informationshanteringsplanen styr diariet och görs alltid i diariet."""
-    if nyckel in ("ihp", "delegation") or nyckel not in NAMN:
+    if nyckel in ("ihp", "delegation") or not titel(conn, nyckel):
         raise LookupError("Dokumentet finns inte.")
     if not data:
         raise ValueError("Välj filen med det underskrivna dokumentet.")
@@ -664,8 +699,8 @@ def kopiera_till_mappen(conn, store):
     if not os.path.isdir(mapp):
         raise OSError(f"Mappen {mapp} finns inte.")
     nu = {kopians_namn(d): d for d in gallande_alla(conn) if d["publik"] and d["fil"]}
-    titlar = {_titel_for_fil(t): n for n, t in NAMN.items()}
-    stangda = {_titel_for_fil(NAMN[n]) for n in NAMN if not publiceras(conn, n)}
+    titlar = {_titel_for_fil(d[1]): d[0] for d in dokument(conn)}
+    stangda = {t for t, n in titlar.items() if not publiceras(conn, n)}
     nya = 0
     for namn, d in nu.items():
         mal = os.path.join(mapp, namn)
