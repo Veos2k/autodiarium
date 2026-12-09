@@ -25,14 +25,16 @@ Du kan också börja från en elev: sök fram eleven under **Sök**, öppna Elev
 
 - **Uppgifter:** klicka på en uppgift för att fylla i den. AI-stödet har ofta redan gjort ett förslag. Läs det och ändra det som är fel. Det som bara du vet, till exempel vad som sades i ett samtal, skriver du själv. När du klickar knappen längst ner sparas formuläret som en handling i ärendet.
 - **Deltagare:** skriv in eleven och andra som hör till ärendet. Namnen står bara här, aldrig i rubriken eller i anteckningarnas rubriker.
-- **Anteckningar:** skriv en anteckning efter varje samtal eller möte.
-- **Lägg till uppgiften:** lägg till det som ska göras, av vem och till vilken dag.
+- **Anteckningar och filer:** skriv en **2-stegs AI-tjänsteanteckning** efter samtal eller möten med 6 basuppgifter (typ, datum, klockslag, rubrik utan namn, deltagare, sakuppgifter och nästa steg; elevsök finns direkt vid anteckningsfältet). Du kan även ladda upp filer eller använda **Skanna med kamera** direkt i webbläsaren (bilden sparas aldrig i mobilens fotobibliotek).
+- **Lägg till uppgiften:** lägg till det som ska göras, av vem (EHT/rektor eller personal i skolregistret) och till vilken dag.
+- **Fullständig åtkomstloggning (READ):** Varje öppning av ett elevärende, ett uppgiftsformulär, en förhandsvisning eller ett Elevkort (även via Fråga AI) sparas automatiskt i åtkomstloggen utan elevnamn.
 
 Skolsköterskans och psykologens journaler finns inte i Autodiarium. De hör till patientdatalagen.
 
-## Anmälan till huvudman
+## Anmälan till huvudman och hemkommun
 
-En allvarlig eller upprepad kränkning, eller en kränkning från någon i personalen, anmäler rektorn till huvudman, skyndsamt (skollagen 6 kap. 10 §). Rektorn gör det i ärendet med knappen **Anmäl** i stegen eller **Skicka till huvudman**. Du behöver inte göra något, men säg till rektorn om du ser att det behövs. Huvudman ser vad det gäller, när det hände och hur långt skolan har kommit. Namn och vad som har hänt står bara i elevärendet.
+- **Kränkande behandling (6 kap. 10 § skollagen):** En allvarlig eller upprepad kränkning, eller en kränkning från någon i personalen, anmäler rektorn till huvudman, skyndsamt. Rektorn gör det i ärendet med knappen **Anmäl** i stegen eller **Skicka till huvudman**. När rektorn har skickat anmälan är rektorn klar med det steget och EHT driver utredningen vidare. Huvudman ser vad det gäller, när det hände och hur långt skolan har kommit; namn och detaljer stannar i elevärendet.
+- **Underrättelse till hemkommunen vid frånvaro (7 kap. 22 § skollagen):** När en frånvaroutredning inleds för en skolpliktig elev (gäller inte förskola) ska huvudmannen snarast lämna uppgift om det till elevens hemkommun. Rektorn lämnar uppgiften via kommunens säkra väg, utanför diariet, och registrerar i sitt steg i frånvaroärendet när och hur det gjordes.
 
 ## Avsluta ärendet
 
@@ -68,8 +70,8 @@ Länken **Plan mot kränkande behandling** står överst på Elevärenden. Plane
 
 ## Hjälpchatten
 
-Klicka **Fråga AI** längst ner till höger. AI-stödet kan söka bland elevärendena, läsa ett ärende, formulera om en text och svara på frågor om lagen. Det gör inget förrän du klickar **Ja**. Det fattar inga beslut.
+Klicka **Fråga AI** längst ner till höger. Panelen har **låsknapp** (håller chatten öppen över sidor), **i-knapp** (integritetsinfo) och **?-knapp** (*Hjälp med den här sidan*, fast text utan AI), och öppnas automatiskt när AI:n arbetar med ett utkast. AI-stödet kan söka bland elevärendena och i EHT-handboken, läsa ett ärende eller Elevkort, matcha namn, formulera om texter, svara på frågor om lagen samt föreslå nya ärenden, uppgifter, deltagare, anteckningar, kompletteringar och egna inställningar på Mitt konto. Det gör inget förrän du klickar **Ja**, och det fattar inga beslut.
 
 ## Mitt konto
 
-Klicka på ditt namn uppe till höger och välj **Mitt konto**. Där väljer du tema, får ett nytt lösenord och kan logga ut på alla enheter.
+Klicka på ditt namn uppe till höger (`/mitt-konto`). Där kan du starta **Rundturen** igen, slå på **Semesterläge och ställföreträdare** (styr uppgifter och notiser till en kollega när du är borta), ställa in **E-post när något väntar**, byta **Utseende/tema** (16 utvalda direkt, totalt 46 under *Fler teman* eller via Fråga AI), få ett nytt sexords-lösenord och logga ut på alla enheter.

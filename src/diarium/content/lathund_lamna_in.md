@@ -40,7 +40,8 @@ Dokument och andra filer:
 - protokoll och anteckningar från möten där något beslutas, eller som hör till ett ärende
 - avtal, överenskommelser och beställningar som verksamheten har skrivit under
 - rapporter om olyckor, tillbud och incidenter på skolgård, förskolegård, avdelning eller fritidshem
-- papper som har kommit in, skannade eller fotograferade: brev, blanketter, intyg och underskrifter
+- skriftlig dokumentation av omhändertaget föremål som inte återlämnats efter lektionens slut (5 kap. 22–24 §§ skollagen — välj Omhändertaget föremål på Personalingång)
+- papper som har kommit in, skannade eller fotograferade (använd gärna Skanna med kamera direkt på Personalingång — bilden sparas inte i telefonens fotobibliotek): brev, blanketter, intyg och underskrifter
 - tjänsteanteckningar om viktiga samtal, i telefon eller på plats (skriv direkt under Tjänsteanteckning på Personalingång)
 - sms och meddelanden i lärplattformen eller en chatt om något av det här: ta en skärmbild eller spara som PDF
 

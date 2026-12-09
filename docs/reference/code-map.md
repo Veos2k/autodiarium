@@ -78,9 +78,9 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 
 | Module | Owns |
 |---|---|
-| `db.py` | The schema, migrations, triggers, the audit log and its hash chain (`logg`, `verifiera_kedja`), `connect`, `db_sokvag` |
+| `db.py` | The schema, migrations, triggers, the audit log and its hash chain (`logg`, `logg_las` for READ access logging, `verifiera_kedja`), `connect`, `db_sokvag` |
 | `store.py` | The content-addressed file store |
-| `service.py` | The business rules: classify and review documents, cases, requests, target times, decisions, masking, disposal and voiding, corrections, tags, the gallring journal, the rules that apply now (`effektivt_lage`), and `begaran_fas`: the one source for where a request (*begäran*) is in the work (samla, prova, skicka, klar, makulerad) |
+| `service.py` | The business rules: classify and review documents, cases, requests, target times, decisions, masking, disposal, disposal holds (`gallringsstopp_*`, `gallringshinder`), voiding, corrections, tags, the gallring journal, the rules that apply now (`effektivt_lage`), and `begaran_fas`: the one source for where a request (*begäran*) is in the work (samla, prova, skicka, klar, makulerad) |
 | `intake.py` | Receiving bytes: e-mail parsing with attachments, text extraction from PDF and office formats, the unclassified document |
 | `skolregister.py` | The school register: students (class, mentor) and staff fetched from Google Workspace (Directory API, read-only service account), unit classification (`verksamhet_for`, `ar_forskola`, `ar_forskola_arende`), plus the demo school |
 | `skolregister_import.py` | Non-Google school register import (CSV/Excel, standard library only) and manual add/edit/deactivate for children/students (without e-mail), staff, guardians and mentors (`kalla = 'IMPORT'` / `'MANUELL'`, never overwritten by Google sync) |
@@ -96,7 +96,7 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `redact.py` | Masking a PDF: black boxes, rasterising the page, checking that no text is left under a box |
 | `delegation.py` | Delegation decisions: draft, signed copy, who may decide |
 | `delegation_rutter.py` | The delegation, governing-document draft and calendar API routes (`/api/delegation/…`, `/api/styrdokument/…`, `/kalendarium.ics`, `/api/kalendarium/…`). Moved out of `api.py` 2026-11-22 |
-| `kalendarium.py` | Calendar of review dates (governing documents, plan, law wiki, gallring, archive package, 2029 rules) and own events; reminders on Idag and by e-mail; .ics export |
+| `kalendarium.py` | Calendar of review dates (governing documents, plan, law wiki, gallring, archive package, 2029 rules), targeted compliance reminders (conditional PUB agreement, DPIA status, municipal archive authority consultation `#arkivmyndighet`) and own events; reminders on Idag and by e-mail; .ics export |
 | `styrdokument.py` | Governing documents the board adopts: templates, PDF with control code, paper or digital signature, registration, overview of what applies and what is missing; publishing and the file-server copies |
 | `styrdokument_rutter.py` | The public page `/styrdokument`, uploading a finished signed document, publishing the personuppgiftsbiträdesavtal and the file-server folder (2026-11-03) |
 | `overklagande.py` | Appeals of decisions: register, deadline check (with the two exceptions in 45 § 2 FL), reconsideration ("Ompröva beslutet"), statement, package for the court, dismissal, ruling; links between cases |
@@ -131,7 +131,7 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `backup.py` | Backup settings, jobs, the schedule thread, the page's data |
 | `sakerhetskopia.py` | Copies, checks, encryption, upload, cleanup, test restore and restore (also `diarium-sakerhetskopia`) |
 | `loggtid.py` | Puts the time first on every line the services print, when they write to a file (the demo's `/tmp/diarium-*.log`); not when systemd's journal receives the output (2026-11-04) |
-| `gallring.py` | The page `/gallring` and `POST /api/gallring`: which documents may be culled now, and the person with delegation culls them under the board's decision (2026-11-04) |
+| `gallring.py` | The page `/gallring` (ready to cull + `#stoppade-gallring` legal holds) and `POST /api/gallring`: which documents may be culled now, and the person with delegation culls them under the board's decision |
 | `sakerhetskopia_rutter.py` | The backup API routes (`/api/sakerhetskopia/…`: settings, jobs, key, packages, uploaded exports, AI proposals). Moved out of `api.py` 2026-11-03 as the first step in splitting the large modules by area |
 | `export.py` | Export and import in open formats |
 | `earkiv.py` | The E-ARK package (whole register, a year or a period), its checks, and the official validators |
@@ -142,21 +142,21 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 
 | Folder or file | Content |
 |---|---|
-| `handbok/` | The handbooks for each role (registrar, decision-maker, auditor, employees), and the backup help page |
+| `handbok/` | The 12 handbooks for each role (snabbguide, registrar overview + 4 chapters, decision-maker, EHT, huvudman, auditor, employees) and the backup help page |
 | `externa/` | Public help pages (for example how to request documents) |
 | `dokument/` | Governance documents to adopt: appointments, delegation order, incident routine, impact assessment, the information management plan |
 | `mallar/` | Patterns for documents' public descriptions (for example `beskrivning_anmalan_krankning.md`) |
 | `wiki/` | The law wiki pages (front matter: id, title, group, legal provisions, source file, source URL, related pages) |
 | `uppdrag/` | The AI's instruction pages |
-| `onboarding.md` | The introduction for new users |
-| `chatt.md` | The chat's system prompt |
+| `onboarding.md`, `lathund_lamna_in.md` | The introduction for new users and the printable Personalingång quick-reference card |
+| `chatt.md`, `chatt_eht.md` | System prompts for Fråga AI in the diarium and in EHT |
 | `earkiv/schemas/` | The XML schemas shipped in archive packages |
-| `teman.json`, `taggar.json` | The themes and the approved tags |
+| `teman.json`, `taggar.json`, `ihp_handlingstyper.json` | The 46 themes, approved tags and the 9 KlaSSa processes / 88 document types |
 | `ordlista.txt` | The Swedish words a password is made of (six random words, about 1,000) |
 
 ## Tests
 
-`tests/` has one file per area (over 250 files, over 1,800 tests). Useful ones to know:
+`tests/` has one file per area (over 230 files, over 1,670 tests). Useful ones to know:
 
 | File | Checks |
 |---|---|

@@ -108,7 +108,7 @@ _SKOLREGISTER_ICKE_HEMLIGA = (
     "eht_anmal_doman",
     "lamna_in",
 )
-_SYSADMIN_NYCKLAR = {"system_tema", "ai_namn", "varumarke_namn", "ovningslage"}
+_SYSADMIN_NYCKLAR = {"system_tema", "ai_namn", "varumarke_namn", "ovningslage", "styrdokument_mapp"}
 
 _HEMLIGA_NYCKLAR = {"smtp_pass", "google_nyckel", "brave_api_key", "mcp_token", "mcp_token_extern"}
 _LOSENORDS_NYCKLAR = {"nytt_losenord", "losenord", "password", "token"}
@@ -245,6 +245,7 @@ def verktyg_spec(roll, sysadmin=False):
             "ai_namn (AI-assistentens namn)",
             "varumarke_namn (skolans visningsnamn i toppmenyn)",
             "ovningslage (pa/av)",
+            "styrdokument_mapp (sökväg på filservern för kopior av styrdokument, eller tomt)",
         ]
     return [
         {
@@ -408,6 +409,7 @@ def las_installningar(conn, user):
             "ai_namn": assistent.namn(conn) or "(standard: AI-assistenten)",
             "varumarke_namn": inst.get(varumarke.NYCKEL_NAMN, ""),
             "ovningslage": "pa" if ovningslage.ovningslage_pa(conn) else "av",
+            "styrdokument_mapp": inst.get("styrdokument_mapp", ""),
         }
     return ut
 
@@ -632,6 +634,27 @@ def bekrafta_installning(conn, user, args):
                 "fraga": f"Vill du slå {'på' if pa else 'av'} övningsläget före 2027?",
             }
 
+        if nyckel == "styrdokument_mapp":
+            from . import styrdokument as sd
+            sokvag = varde.strip()
+            if sokvag:
+                try:
+                    sokvag = sd.kontrollera_mapp(conn, sokvag)
+                except ValueError as e:
+                    return {"fel": str(e)}, None
+            nu = sd._installning(conn, "styrdokument_mapp")
+            if nu == sokvag:
+                return {"fel": f"Styrdokumentmappen är redan inställd på {sokvag or 'tomt'}."}, None
+            fraga = (
+                f"Vill du ställa in styrdokumentmappen till ”{sokvag}”?"
+                if sokvag else "Vill du ta bort sökvägen för styrdokumentmappen (sluta spara lokala kopior)?"
+            )
+            return {"vantar_pa_svar": True}, {
+                "action": "/api/installningar/styrdokument-mapp",
+                "falt": {"sokvag": sokvag},
+                "fraga": fraga,
+            }
+
     # 4. Skol- och kansliinställningar (/installningar, ADMIN eller SYSADMIN)
     uppgifter = _uppgifter_karta()
     skol_nycklar = (
@@ -843,8 +866,9 @@ _SIDKARTA = {
     "/": {
         "rubrik": "Idag",
         "delar": [
-            "Väntar på dig (dina aktuella uppgifter med direktlänkar)",
-            "Allt som pågår (öppna begäranden och ärenden)",
+            "Väntar på dig (dina aktuella uppgifter i ordningen Ta emot, Samla handlingar, Pröva och besluta, Skicka; för revisor visas i stället Regelefterlevnad och tillsyn #revisor-tillsyn)",
+            "Allt som pågår (öppna begäranden, ärenden, inlämningar, tjänstebegäranden och kalendarium)",
+            "Att granska (ogranskade handlingar med massåtgärder för registrator)",
             "Sedan sist (kort överblick över vad kollegor gjort)",
             "Checklistan Dag 1 (för registrator/systemadmin tills den döljs)",
         ],
@@ -853,7 +877,7 @@ _SIDKARTA = {
         "rubrik": "Mitt konto",
         "delar": [
             "Rundturen (knapp Visa rundturen igen; för registrator även visa checklistan Dag 1 igen)",
-            "Semesterläge och ställföreträdare (#franvaro, ej för revisor)",
+            "Semesterläge och ställföreträdare (#franvaro, ej för revisor eller huvudman)",
             "E-post när något väntar (#notiser: nya saker, daglig påminnelse, veckosammanfattning, vilka sorter; ej för revisor)",
             "Utseende (#utseende: välj eget tema bland 16 utvalda teman eller fäll ut Fler teman för alla 46 teman, eller följ systemtemat; alla 46 teman går också att byta direkt via chatten)",
             "Lösenord (#losenord: skapa nytt sexords-lösenord)",
@@ -864,62 +888,184 @@ _SIDKARTA = {
         "rubrik": "Inställningar",
         "grupper": [
             "1. Skola och kontakt: Huvudman, Kammarrätt (#kammarratt)",
-            "2. Användare och beslutsrätt: Användare (#anvandare-sektion), Vem får besluta? (#vem-far-besluta)",
+            "2. Användare och beslutsrätt: Användare (#anvandare-sektion, inkl. semesterläge för andra för systemadmin), Vem får besluta? (#vem-far-besluta)",
             "3. E-post och vägar in: Vägar in (#kallor), E-post (#epost), Inlämningsmappar (#inlamningsmappar)",
-            "4. Begäran, styrdokument och elevhälsa: Tidsmål (#tidsmal), Avgifter (#avgifter), Styrdokument (#styrdokument), Informationshanteringsplan, Öppet diarium (#oppet-diarium), Anmälningar till huvudman (#huvudman-anmalan), Skolregister (#skolregister)",
+            "4. Begäran, styrdokument och elevhälsa: Tidsmål (#tidsmal), Avgifter (#avgifter), Styrdokument (/installningar/styrdokument), Informationshanteringsplan (/installningar/ihp), Öppet diarium (#oppet-diarium), Anmälningar till huvudman (#huvudman-anmalan), Skolregister (#skolregister: Google-synk, CSV/Excel-import utan Google och manuell hantering)",
             "5. Säkerhetskopia och övningsläge: Säkerhetskopia (/sakerhetskopia), Övningsläge före 2027 (#ovningslage, bara systemadmin)",
-            "Avancerat (#grupp-avancerat, hopfälld längst ned): Utseende (#utseende – namn, logotyp och systemtema, bara systemadmin), Godkänna automatiskt (#auto-godkann), AI-stödets arbetstid (#ai-arbetstid), AI-stödets träffsäkerhet (#ai-traffsakerhet), AI-assistentens namn (#ai-namn, bara systemadmin), Lagwikin",
+            "Avancerat (#grupp-avancerat, hopfälld längst ned): Utseende (#utseende – namn, logotyp och systemtema, bara systemadmin), Godkänna automatiskt (#auto-godkann), AI-stödets arbetstid (#ai-arbetstid), AI-stödets träffsäkerhet (#ai-traffsakerhet), AI-assistentens namn (#ai-namn, bara systemadmin), Lagwikin (/installningar/lagwiki)",
         ],
     },
     "/skapa": {
         "rubrik": "Skapa",
         "delar": [
-            "Ladda upp filer (inkommen/upprättad handling)",
-            "Skriv tjänsteanteckning",
-            "Registrera begäran (telefon eller besök)",
+            "Ladda upp filer (inkommen/upprättad handling) eller Skanna med kamera direkt i webbläsaren (sparas inte i telefonens bildbibliotek)",
+            "Skriv tjänsteanteckning (2-stegs AI-formulär med elevsök, 6 basuppgifter och saklig formulering)",
+            "Registrera begäran (telefon, besök, brev eller mejl — TF allmän handling eller GDPR registerutdrag)",
+            "Skapa ärende (vanligt ärende, GDPR-radering, tillsyn, PU-incident, klagomål m.m.)",
         ],
     },
     "/sok": {
         "rubrik": "Sök",
         "delar": [
-            "Sökfält med fritextsökning (inkl. filtext, OCH/ELLER/+/-) och filter (datum, riktning, granskning, sekretess, ärende)",
-            "Träfflista med handlingar och export till CSV",
+            "Sökfält med fritextsökning (inkl. filtext, OCH/ELLER/+/-) och filter (datum, riktning, granskning, sekretess, ärende, process, taggar)",
+            "Träfflista med handlingar, massåtgärder (för registrator) och export till CSV",
         ],
     },
     "/bladdra": {
         "rubrik": "Bläddra",
-        "delar": ["Trädvy över processer (IHP), år, ärenden och handlingar"],
+        "delar": ["Trädvy över de 9 KlaSSa-processerna (IHP), år, ärenden och handlingar"],
     },
     "/statistik": {
         "rubrik": "Statistik",
         "delar": ["Nyckeltal, tidsserier, svarstider och export (Excel, CSV, PDF, PowerPoint, JSON, SVG, PNG)"],
     },
+    "/gallring": {
+        "rubrik": "Gallring",
+        "delar": [
+            "Handlingar redo för gallring (gallringsbeslut kräver styrelsens delegation)",
+            "Hålls kvar av gallringsstopp eller pågående ärende (#stoppade-gallring: handlingar vars bevarandetid har gått ut men som har manuella gallringsstopp samt automatiska hinder vid öppen begäran, överklagande, öppet tillsynsärende eller GDPR art. 18)",
+            "Gallringsjournal och historik över verkställda gallringar",
+        ],
+    },
+    "/kalendarium": {
+        "rubrik": "Kalendarium",
+        "delar": [
+            "Kommande års- och lagpåminnelser (styrdokument, gallring, årsredovisning, villkorlig PUB-påminnelse, DPIA-status)",
+            "Samråd med kommunens arkivmyndighet inför 2029 (#arkivmyndighet med 1-klicks klarmarkering/ångra)",
+            "Lägg till egna händelser och exportera kalenderfil (.ics)",
+        ],
+    },
+    "/inlamningar": {
+        "rubrik": "Inlämningar från personal",
+        "delar": ["Inskickade handlingar från Personalingången som väntar på registratorns beslut (diarieför eller avvisa)"],
+    },
+    "/tjanst": {
+        "rubrik": "Tjänstebegäranden",
+        "delar": ["Begäranden från personal om uppgifter för sitt arbete i skolan (prövning och 7-dagars läsvy i Personalingången)"],
+    },
+    "/tjanst/{id}": {
+        "rubrik": "Tjänstebegäran",
+        "delar": ["Detaljer om personalens begäran, kopplade handlingar, godkännande/avslag och 7-dagars åtkomst"],
+    },
+    "/handlingar/{id}": {
+        "rubrik": "Handling",
+        "delar": [
+            "Förhandsvisning av dokumentet/sidbilder (alla öppningar loggas i åtkomstloggen)",
+            "Metadata: beskrivning, datum, riktning, avsändare/mottagare, upprättad av, process & Typ av handling (IHP), taggar, allmän status och sekretessmarkering/Dölj i diariet",
+            "Pröva om (AI-omprövning som behåller befintlig sekretessmarkering), rättelseförslag och godkännande",
+            "Fliken Gallringsstopp (manuellt legal hold och GDPR art. 18 begränsning) samt Loggen för handlingen (#handlingslogg)",
+        ],
+    },
+    "/arenden/{id}": {
+        "rubrik": "Ärende",
+        "delar": [
+            "Ärendets uppgifter, ansvarig, tidsmål och kopplade handlingar (även koppla handling här)",
+            "Uppgifter i ärendet (tilldelas användare eller personal i skolregistret), beslut och avslut",
+            "Panelen Gallringsstopp (manuellt legal hold på hela ärendet; automatiskt på TILLSYN) samt 1-klicks standardsvar för GDPR_RADERING",
+        ],
+    },
+    "/begaran/{id}": {
+        "rubrik": "Begäran",
+        "delar": [
+            "Steg 1–4 (Ta emot, Samla handlingar, Pröva och besluta, Skicka), kommentarer och tilldelning",
+            "Sök och koppla handlingar, intygande av sökning, myndighetsuppgifter (vid myndighetsbegäran) och GDPR-förlängning (2 mån)",
+            "Leverans, hämtlänk, avgift/betalning och överklagande (TF-beslut till kammarrätt; GDPR registerutdrag överklagas ej till kammarrätt)",
+        ],
+    },
+    "/beslut/{id}": {
+        "rubrik": "Beslut i begäran",
+        "delar": [
+            "Prövning av varje handling (lämna ut, delvis maskning, avslag) med maskningsverktyg och Byt lagrum per enskild ruta",
+            "Hopfälld del Utlämnande med förbehåll (10 kap. 14 § OSL, kräver delegation, namngiven mottagare och 3 kontrollrutor)",
+            "Skolans överväganden (valfritt AI-utkast) och Fatta beslut (beslutsfattaren blir klar med sin del, registratorn sköter steg 4 Skicka)",
+        ],
+    },
+    "/ihp": {
+        "rubrik": "Informationshanteringsplan (IHP)",
+        "delar": ["Alla 9 KlaSSa-processer (1.1, 1.2, 2.1, 3.1, 3.2, 3.3, 3.4, 3.5, 9.9) och 88 handlingstyper med bevarande- och gallringstider"],
+    },
+    "/installningar/ihp": {
+        "rubrik": "Hantera informationshanteringsplanen",
+        "delar": ["Lägg till, ändra eller dölj egna handlingstyper och bevarandetider per KlaSSa-process"],
+    },
+    "/styrdokument": {
+        "rubrik": "Styrdokument",
+        "delar": ["Skolans antagna styrdokument, rutiner, status/giltighet och nedladdning av Styrelsepaket (ZIP)"],
+    },
+    "/styrdokument/{slug}": {
+        "rubrik": "Styrdokument",
+        "delar": ["Innehåll, beslutsdatum, giltighet och nedladdning av det valda styrdokumentet"],
+    },
+    "/installningar/styrdokument": {
+        "rubrik": "Hantera styrdokument",
+        "delar": ["Redigera, förnya och registrera styrelsens eller rektorns antagna styrdokument samt kopieringsmapp"],
+    },
+    "/installningar/lagwiki": {
+        "rubrik": "Lagwiki-inställningar",
+        "delar": ["Intervall för automatisk kontroll mot riksdagens lagtexter och manuell kontroll"],
+    },
+    "/plan-mot-krankande-behandling": {
+        "rubrik": "Plan mot kränkande behandling",
+        "delar": ["Rektorns årliga plan mot kränkande behandling (6 kap. 8 § skollagen), utkast och fastställande"],
+    },
+    "/hamtlankar": {
+        "rubrik": "Hämtlänkar",
+        "delar": ["Aktiva och utgångna hämtlänkar för säkra utlämnanden (förläng tid/hämtningar eller spärra)"],
+    },
+    "/sedan-sist": {
+        "rubrik": "Sedan sist",
+        "delar": ["Kronologisk översikt över nyligen registrerade handlingar, beslut och ändringar"],
+    },
+    "/elevarenden": {
+        "rubrik": "Elevärenden (översikt)",
+        "delar": ["Översikt över elevärenden (metadata utan känsligt innehåll för revisor/huvudman)"],
+    },
     "/sakerhetskopia": {
         "rubrik": "Säkerhetskopia",
         "delar": [
             "Läget för nattlig säkerhetskopia, provläsning och molnkopia (rclone + PGP)",
-            "Starta kopia, provläsning eller rensning",
+            "Starta kopia, provläsning, molntest eller rensning (bara systemadmin)",
             "2029 / Export (hopfälld): periodutdrag, full export, E-ARK-arkivpaket och återställning",
         ],
     },
     "/granskning": {
         "rubrik": "Granskning",
-        "delar": ["Revisorns stickprovsgranskning och länk till Verifiera loggen (/logg/verifiera)"],
+        "delar": [
+            "Revisorns slumpade stickprovsgranskning (automatiskt slumpat seed, makulerade handlingar undantas)",
+            "Förhandsgranskning av metadata/handlingslogg (#handlingslogg) och CSV-export av stickprov",
+        ],
     },
     "/logg/verifiera": {
         "rubrik": "Verifiera loggen",
-        "delar": ["Kontroll av revisionsloggens kryptografiska hashkedja"],
+        "delar": ["Kontroll av revisionsloggens kryptografiska hashkedja (inkl. fullständig READ-åtkomstloggning)"],
+    },
+    "/sa-arbetar-vi": {
+        "rubrik": "Så arbetar vi",
+        "delar": ["Översikt över skolans tre arbetsflöden (handling, begäran, ärende) och alla sex roller"],
     },
     "/eht": {
         "rubrik": "Elevärenden",
         "delar": [
-            "Dina uppgifter och ärenden utan ansvarig",
-            "Lista och filter över öppna och avslutade elevärenden",
+            "Dina uppgifter och ärenden utan ansvarig (samt påminnelse om Plan mot kränkande behandling för rektor)",
+            "Lista och filter över öppna och avslutade elevärenden (kränkning, frånvaro, elevhälsa)",
+            "Skapa nytt elevärende, anmälan till huvudman och underrättelse till hemkommun vid frånvaro (7 kap. 22 §)",
+        ],
+    },
+    "/eht/arenden/{id}": {
+        "rubrik": "Elevärende",
+        "delar": [
+            "Deltagare (elever, personal, vårdnadshavare), uppgifter och stegformulär",
+            "Anteckningar (2-stegs AI-tjänsteanteckning med 6 basuppgifter), filuppladdning/kameraskanning och komplettering från anmälare",
+            "Anmälan till huvudman, hemkommun-underrättelse (7 kap. 22 §) och avslut",
         ],
     },
     "/eht/sok": {
         "rubrik": "Sök i EHT",
         "delar": ["Sök i elevärenden, handlingar och skolregistret (elever, personal, vårdnadshavare)"],
+    },
+    "/eht/personer/{id}": {
+        "rubrik": "Elevkort / personalkort",
+        "delar": ["Klass/enhet, mentorer, vårdnadshavare med kontaktuppgifter och kopplade elevärenden (läsning loggas)"],
     },
     "/eht/statistik": {
         "rubrik": "Statistik i EHT",
@@ -931,27 +1077,49 @@ _SIDKARTA = {
     },
     "/hjalp": {
         "rubrik": "Hjälp",
-        "delar": ["Handböcker per roll, rutiner, styrande dokument och översikt"],
+        "delar": ["Handböcker per roll, externa guider, rutiner, styrande dokument, rundtur och Så arbetar vi"],
     },
 }
+
+
+_SIDA_MONSTER = (
+    (re.compile(r"^/handlingar/\d+$"), "/handlingar/{id}"),
+    (re.compile(r"^/arenden/\d+$"), "/arenden/{id}"),
+    (re.compile(r"^/begaran/\d+(?:/overklaga)?$"), "/begaran/{id}"),
+    (re.compile(r"^/beslut/\d+$"), "/beslut/{id}"),
+    (re.compile(r"^/tjanst/\d+$"), "/tjanst/{id}"),
+    (re.compile(r"^/styrdokument/[a-z0-9_]+$"), "/styrdokument/{slug}"),
+    (re.compile(r"^/installningar/styrdokument/[a-z0-9_]+$"), "/installningar/styrdokument"),
+    (re.compile(r"^/elevarenden/\d+$"), "/elevarenden"),
+    (re.compile(r"^/eht/arenden/\d+(?:/uppgifter/\d+)?$"), "/eht/arenden/{id}"),
+    (re.compile(r"^/eht/personer/\d+$"), "/eht/personer/{id}"),
+)
 
 
 def sida_layout(sida, user=None):
     """Returnera faktisk struktur (rubrik och sektioner) för en sida, eller None."""
     if not isinstance(sida, str):
         return None
-    path = urlsplit(sida).path.rstrip("/") or "/"
+    orig_path = urlsplit(sida).path.rstrip("/") or "/"
+    path = orig_path
     if path.startswith("/wiki/"):
         path = "/wiki"
     elif path.startswith("/hjalp/"):
         path = "/hjalp"
+    else:
+        for pat, nyckel in _SIDA_MONSTER:
+            if pat.fullmatch(path):
+                path = nyckel
+                break
     info = _SIDKARTA.get(path)
     if not info:
         return None
     roll = (user or {}).get("roll")
-    if path == "/installningar" and roll != "ADMIN":
+    if (orig_path == "/installningar" or orig_path.startswith("/installningar/")) and roll != "ADMIN":
         return None
-    return {"sida": path, **info}
+    if orig_path == "/sakerhetskopia" and not (user or {}).get("sysadmin"):
+        return None
+    return {"sida": orig_path, **info}
 
 
 def granssnitt_karta(user, sida=None):
@@ -1001,6 +1169,10 @@ def granssnitt_karta(user, sida=None):
         "Körsbärsblom, Djur i skogen, Djuphavet, Vinterstuga, Jul, Galax, Tron och Dalahäst) samt en utfällbar del "
         "**Fler teman** direkt under med resten av systemets totalt 46 teman. Alla 46 teman kan också väljas direkt "
         "här i chatten via `las_installningar` och `andra_installning` (`konto_tema`).",
+        "- **Fråga AI-panelen (nere till höger):** Har låsknapp (håller panelen öppen över sidbyten och stänger inte "
+        "automatiskt efter svar), i-knapp (kort info om integritet/samtal) och ?-knapp (Hjälp med den här sidan, fast "
+        "text utan AI). Panelen öppnas automatiskt när AI:n arbetar med ett dokument eller utkast och stängs först en "
+        "stund efter att arbetet är klart (om den inte var öppen innan eller är låst).",
     ]
     if roll == "ADMIN":
         rader.append(

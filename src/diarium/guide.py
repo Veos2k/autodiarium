@@ -420,17 +420,38 @@ _SIDOR = [
     (r"/|/logg/verifiera", "in", "Det här är Idag. Överst står det du ska göra, i ordning, med det som är mest bråttom först. "
                "Under Att granska ligger nya handlingar: öppna en, jämför AI-stödets förslag med filen, rätta det som är fel "
                "och klicka Spara och godkänn."),
-    (r"/skapa", "in", "Här lägger du in nya handlingar. Dra in filerna, välj om de kom in utifrån eller om skolan skrev dem, "
-                      "och klicka Registrera filerna. Ett brev på papper skannar du samma dag och drar in filen här. Skriv datumet "
-                      "på pappret, inte skanningsdatumet. Ett samtal eller ett möte skriver du som en tjänsteanteckning."),
-    (r"/sok", "samla", "Här söker du i diariet. Skriv ett ord eller en fras, eller filtrera. Klicka på en rad för att öppna handlingen."),
-    (r"/beslut/\d+", "prova", "Här prövar du begäran. Gå igenom varje handling: lämna ut, maska det som omfattas av sekretess, "
-                          "eller avslå. Innan du beslutar kryssar du i att du har sökt i andra system och prövat sekretessen, och "
-                          "klickar Fatta beslut. Du beslutar, inte AI-stödet. Beslutet blir en PDF som skickas "
-                          "med handlingarna."),
-    (r"/arenden/\d+", "samla", "Ett ärende samlar allt om en sak. Här ser du handlingarna och besluten i ordning. "
-                               "Lägg till fler handlingar från Skapa eller från handlingens sida."),
-    (r"/installningar", "klar", "Inställningar: användare, rätten att besluta, taggar och vägar in i diariet."),
+    (r"/skapa", "in", "Här lägger du in nya handlingar. Dra in filerna eller använd Skanna med kamera direkt i webbläsaren "
+                      "(bilden sparas inte i telefonens fotobibliotek), välj riktning och klicka Registrera filerna. "
+                      "Ett samtal eller möte skriver du som en 2-stegs AI-tjänsteanteckning med 6 basuppgifter och elevsök."),
+    (r"/sok", "samla", "Här söker du i diariet med fritext (även filtext) eller filter. Klicka på en rad för att öppna handlingen; "
+                       "registratorn kan även använda massåtgärder och exportera CSV."),
+    (r"/bladdra", "samla", "Här bläddrar du i diariet ordnat efter de 9 KlaSSa-processerna, år, ärenden och handlingar."),
+    (r"/beslut/\d+", "prova", "Här prövar du begäran. Gå igenom varje handling: lämna ut, maska (med Byt lagrum per ruta vid "
+                          "flera lagrum), lämna ut med förbehåll (10 kap. 14 § OSL) eller avslå. Kryssa i checklistan och "
+                          "klicka Fatta beslut. Du beslutar, inte AI-stödet. Därefter är din del klar och registratorn "
+                          "skickar svaret (eller du själv om begäran är tilldelad dig)."),
+    (r"/arenden/\d+", "samla", "Ett ärende samlar allt om en sak: handlingar, uppgifter, ansvarig, beslut och eventuell "
+                               "Gallringsstopp-panel. Lägg till fler handlingar här eller från Skapa."),
+    (r"/gallring", "klar", "Här ser du handlingar redo för gallring (kräver styrelsens delegation och beslut) samt "
+                           "handlingar som hålls kvar trots att bevarandetiden har gått ut (manuella gallringsstopp samt automatiska hinder vid begäran, "
+                           "överklagande, öppet tillsynsärende eller GDPR art. 18)."),
+    (r"/kalendarium", "klar", "Här samlas årliga styrdokumentöversyner, egna avtalspåminnelser, villkorlig PUB-påminnelse, "
+                              "DPIA-status samt 1-klicks klarmarkering för samråd med kommunens arkivmyndighet inför 2029."),
+    (r"/granskning", "klar", "Här drar revisorn slumpade stickprov (makulerade handlingar undantas) med förhandsgranskning "
+                             "av metadata, handlingslogg och CSV-export."),
+    (r"/inlamningar", "in", "Här bedömer registratorn handlingar som personalen skickat in via Personalingången: diarieför "
+                            "eller avvisa."),
+    (r"/tjanst(?:/\d+)?", "prova", "Här prövar registratorn, rektorn eller elevhälsan personalens begäranden om uppgifter "
+                                   "för sitt arbete i skolan (visas i 7 dagar på Min sida utan nedladdning)."),
+    (r"/huvudman", "prova", "Här ser styrelsen anmälningar, larm, klagomål till huvudman och personuppgiftsincidenter utan "
+                            "personnamn. En ledamot med koppling till ett ärende kan anmäla eget jäv direkt på ärendet."),
+    (r"/klagomal/\d+", "prova", "Här hanteras klagomål steg för steg (beredare, jäv, frågor till rektor, yttrande, "
+                                "styrelsens beslut och återrapport)."),
+    (r"/sakerhetskopia", "klar", "Här sköter systemadmin nattliga säkerhetskopior, provläsning, krypterad molnkopia, "
+                                 "export, E-ARK-arkivpaket och återställning."),
+    (r"/installningar(?:/.*)?", "klar", "Inställningar i fem grupper: skola och kontakt, användare och beslutsrätt, "
+                                        "e-post och vägar in, begäran/styrdokument/IHP/skolregister (inkl. CSV/Excel-import) "
+                                        "samt säkerhetskopia och övningsläge – plus Avancerat längst ned."),
     (r"/hjalp.*", "klar", "Hjälpen beskriver varje steg. Sidan Så arbetar vi visar hela flödet med färgerna."),
     (r"/sa-arbetar-vi", "klar", "Här är de tre flödena: en handling kommer in, någon begär handlingar, och ett ärende från början "
                                 "till slut. Färgerna är desamma på alla sidor."),
@@ -503,8 +524,8 @@ def sidtext(conn, user, sida):
     # revisorn läser men ändrar inget.
     roll = (user or {}).get("roll")
     if vag in ("/", "/logg/verifiera") and roll == "REVISOR":
-        text = ("Det här är din startsida. Här kontrollerar du att loggen är hel och exporterar den. "
-                "Diariet läser du under Sök.")
+        text = ("Det här är din startsida med Regelefterlevnad och tillsyn, hashkedjans kontroll och loggexport. "
+                "Diariet läser du under Sök och stickprov gör du under Granskning.")
     elif vag == "/" and roll != "ADMIN":
         text = "Det här är Idag. Överst står det du ska göra, i ordning, med det som är mest bråttom först."
     elif roll == "REVISOR" and re.fullmatch(r"/arenden/\d+", vag):
@@ -521,11 +542,11 @@ _STEG = [
             "Öppna en handling under Att granska. Jämför AI-stödets förslag med filen.",
             "Rätta det som är fel och klicka Spara och godkänn på handlingens sida.",
             "Är du osäker? Klicka Fråga AI längst ner till höger."]),
-    (r"/skapa", ["Dra in filerna i rutan, eller klicka och välj filer.",
+    (r"/skapa", ["Dra in filerna i rutan, välj filer eller klicka Skanna med kamera direkt i webbläsaren.",
                  "Välj hur de kom in. Mejl (.eml och .msg) blir E-post av sig själv.",
                  "Klicka Registrera filerna. Filerna sparas som de är.",
                  "Kontrollera det som kom in och klicka Granska, eller låt det vänta på Idag.",
-                 "Ett samtal eller ett möte skriver du som en tjänsteanteckning längre ner på sidan."]),
+                 "Ett samtal eller möte skriver du som en 2-stegs AI-tjänsteanteckning med 6 basuppgifter och elevsök längre ner."]),
     (r"/sok", ["Skriv ett ord eller en fras och klicka Sök.",
                "Begränsa med filtren, till exempel datum, process eller tagg.",
                "Klicka på en rubrik i tabellen för att sortera.",
@@ -534,16 +555,16 @@ _STEG = [
                         "När listan är klar: klicka Listan är klar – pröva nu.",
                         "Vill du att någon annan prövar? Välj personen under Vill du att någon annan prövar.",
                         "När beslutet är fattat: läs svaret till personen och skicka det."]),
-    (r"/beslut/\d+", ["Gå igenom varje handling: lämna ut, maska eller avslå.",
+    (r"/beslut/\d+", ["Gå igenom varje handling: lämna ut, maska (använd Byt lagrum per ruta vid flera lagrum), lämna ut med förbehåll (10 kap. 14 § OSL) eller avslå.",
                   "Kryssa i att du har sökt i andra system och prövat sekretessen.",
-                  "Klicka Fatta beslut. Beslutet blir en PDF.",
+                  "Klicka Fatta beslut. Beslutet blir en PDF och din del är klar – registratorn sköter steg 4 Skicka.",
                   "Du beslutar, inte AI-stödet."]),
-    (r"/arenden/\d+", ["Här ser du ärendets handlingar och beslut i ordning.",
-                        "Lägg till fler handlingar från Skapa eller från handlingens sida.",
+    (r"/arenden/\d+", ["Här ser du ärendets handlingar, uppgifter, ansvarig och beslut i ordning.",
+                        "Lägg till fler handlingar här eller från Skapa; sätt Gallringsstopp i panelen vid tillsyn eller tvist.",
                         "Klicka Godkänn och avsluta ärendet när saken är klar."]),
-    (r"/handlingar/\d+", ["Öppna filen och jämför med uppgifterna.",
-                           "Ändra direkt i fälten det som är fel: beskrivning, datum, process och taggar.",
-                           "Kryssa bara i Dölj i diariet under avsändare eller mottagare om namnet avslöjar något känsligt.",
+    (r"/handlingar/\d+", ["Öppna filen och jämför med uppgifterna (använd Pröva om om AI ska ompröva – befintlig sekretessmarkering behålls).",
+                           "Ändra direkt i fälten det som är fel: beskrivning, datum, process, Typ av handling (styr bevarandetid) och taggar.",
+                           "Kryssa bara i Dölj i diariet under avsändare eller mottagare om namnet avslöjar något känsligt; sätt Gallringsstopp under fliken Gallringsstopp vid behov.",
                            "Klicka Spara och godkänn. Vill du ha en andra åsikt? Klicka Fråga AI och fråga om fälten."]),
     (r"/installningar", ["Klicka på en rubrik för att öppna den.",
                          "Ändringar sparas direkt. Du ser Sparat kl. … när det är klart.",
@@ -558,14 +579,14 @@ _STEG = [
     (r"/eht/(?:sok|personer)", ["Sök på ärendenummer, elev, personal eller ett ord i handlingarna, eller klicka på en klass.",
                         "Klicka på ett namn för att öppna Elevkortet eller personalkortet."]),
     (r"/eht/personer/\d+", ["Nytt elevärende: eleven blir deltagare direkt.",
-                            "Vårdnadshavare kommer från InfoMentor. Saknas någon kan du lägga till hen här.",
+                            "Elever, personal och vårdnadshavare kommer från Google-synk, CSV/Excel-import (Inställningar → Skolregister) eller InfoMentor. Saknas någon kan du lägga till hen här.",
                             "Fråga AI kan sammanfatta elevens ärenden åt dig."]),
     (r"/eht/arenden/\d+", ["Öppna en uppgift och fyll i den, eller låt AI-stödet fylla i ett förslag.",
                            "Skriv in eleven och andra som hör till ärendet under Deltagare. Namnen står bara där.",
                            "Skriv en anteckning efter varje samtal eller möte.",
                            "När allt är gjort: skriv vad som utreddes och gjordes, och klicka Avsluta ärendet."]),
     (r"/mitt-konto", ["Klicka på en rubrik för att öppna den.",
-                      "Tema sparas direkt när du väljer.",
+                      "Ställ in Semesterläge och ställföreträdare, E-post när något väntar och eget Utseende/tema (sparas direkt).",
                       "Kan någon annan känna till ditt lösenord? Öppna Lösenord och klicka Ge mig ett nytt lösenord. Då avslutas dina andra inloggningar."]),
 ]
 
@@ -609,8 +630,9 @@ FLODEN = [
     {"id": "handling", "rubrik": "En handling kommer in",
      "ingress": "Ett brev, ett mejl, en anmälan eller ett dokument som skolan själv har skrivit.",
      "steg": [
-         {"fas": "in", "rubrik": "Registrera", "text": "Handlingen kommer in med e-post eller från skannern, eller så lägger du in den i Skapa. "
-          "Den sparas som den är och får datum och nummer.", "vem": "registratorn eller beslutsfattaren, eller automatiskt", "lank": "/skapa", "var": "Skapa"},
+         {"fas": "in", "rubrik": "Registrera", "text": "Handlingen kommer in med e-post, skanner, Personalingången eller "
+          "via Skapa (även Skanna med kamera och 2-stegs AI-tjänsteanteckning). Den sparas som den är och får datum och nummer.",
+          "vem": "registratorn, beslutsfattaren eller personal, eller automatiskt", "lank": "/skapa", "var": "Skapa"},
          {"fas": "in", "rubrik": "AI-stödet föreslår", "text": "AI-stödet läser handlingen och föreslår beskrivning, avsändare, "
           "process och sekretessmarkering. Texten i bilder och skannade sidor blir sökbar.", "vem": "AI-stödet (bara förslag)",
           "lank": None, "var": ""},
@@ -618,22 +640,26 @@ FLODEN = [
           "vem": "registratorn", "lank": "/#att-granska-rubrik", "var": "Idag, Att granska"},
          {"fas": "samla", "rubrik": "Lägg i ett ärende", "text": "Hör handlingen till en sak, till exempel en anmälan? Lägg den i "
           "ärendet, eller starta ett nytt.", "vem": "registratorn eller beslutsfattaren", "lank": "/skapa", "var": "Skapa, eller handlingens sida"},
-         {"fas": "klar", "rubrik": "Bevara eller gallra", "text": "Handlingen sparas så länge informationshanteringsplanen säger.",
-          "vem": "systemet, med beslut om gallring", "lank": None, "var": ""},
+         {"fas": "klar", "rubrik": "Bevara eller gallra", "text": "Handlingen sparas enligt de 9 KlaSSa-processerna i "
+          "informationshanteringsplanen och skyddas av Gallringsstopp vid tillsyn, tvist, begäran eller överklagande. "
+          "Gallring kräver styrelsens delegation och beslut.",
+          "vem": "den som har delegation för gallring", "lank": "/gallring", "var": "Gallring"},
      ]},
     {"id": "begaran", "rubrik": "Någon vill ta del av handlingar",
-     "ingress": "En begäran om allmän handling (TF) eller om egna personuppgifter (GDPR). Den ska hanteras skyndsamt. "
-                "Fråga aldrig vem personen är eller varför hen vill ha handlingarna.",
+     "ingress": "En begäran om allmän handling (TF) eller om registerutdrag (GDPR art. 15). Vid TF gäller efterforskningsförbud "
+                "(fråga aldrig vem eller varför); vid GDPR kontrolleras alltid sökandens identitet.",
      "steg": [
-         {"fas": "in", "rubrik": "Registrera begäran", "text": "En begäran per mejl kommer in av sig själv. Den som ringer eller "
-          "kommer på besök registrerar du. Tidsmålet börjar räknas.", "vem": "registratorn eller beslutsfattaren", "lank": "/skapa#ny-begaran", "var": "Skapa"},
+         {"fas": "in", "rubrik": "Registrera begäran", "text": "En begäran via webben eller mejl kommer in av sig själv. "
+          "Telefon, besök eller brev registrerar du. Tidsmålet börjar räknas.", "vem": "registratorn eller beslutsfattaren", "lank": "/skapa#ny-begaran", "var": "Skapa"},
          {"fas": "samla", "rubrik": "Ta fram handlingarna", "text": "Sök fram det som begärs och lägg till det. AI-stödet föreslår "
           "handlingar, men du väljer. Har du själv rätt att besluta kan du pröva direkt.", "vem": "registratorn eller beslutsfattaren", "lank": "/", "var": "begärans sida, från Idag"},
-         {"fas": "prova", "rubrik": "Pröva och besluta", "text": "Varje handling prövas: lämna ut, maska det som omfattas av "
-          "sekretess, eller avslå. Beslutet blir en PDF med besvärshänvisning.", "vem": "den som har rätt att besluta",
+         {"fas": "prova", "rubrik": "Pröva och besluta", "text": "Varje handling prövas: lämna ut, maska (med lagrum per ruta), "
+          "lämna ut med förbehåll (10 kap. 14 § OSL) eller avslå. TF-beslut får besvärshänvisning till kammarrätten; "
+          "beslut om GDPR-registerutdrag överklagas inte till kammarrätten utan hänvisar till IMY och allmän domstol.",
+          "vem": "den som har rätt att besluta",
           "lank": "/", "var": "Beslut, från Idag"},
-         {"fas": "skicka", "rubrik": "Skicka", "text": "Skicka svaret, beslutet och handlingarna på det sätt personen vill. "
-          "Då är begäran klar.", "vem": "den som har beslutat, eller registratorn", "lank": "/", "var": "begärans sida, från Idag"},
+         {"fas": "skicka", "rubrik": "Skicka", "text": "Efter beslutsfattarens beslut sköter registratorn normalt steg 4 "
+          "och skickar svaret, beslutet och handlingarna på ett säkert sätt.", "vem": "registratorn, eller den som har beslutat", "lank": "/", "var": "begärans sida, från Idag"},
          {"fas": "klar", "rubrik": "Klart", "text": "Begäran är avslutad. Allt finns kvar i ärendet.", "vem": "–",
           "lank": None, "var": ""},
      ]},

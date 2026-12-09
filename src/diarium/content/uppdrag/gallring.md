@@ -12,13 +12,15 @@ AI:n föreslår gallring. Beslutsfattare signerar. 2027-2028: behåll ≥7 år. 
 ## Regler
 - 2027-2028: behåll minst 7 år (SL 29:16 f)
 - Från 2029: gallring endast enligt arkivmyndighetens föreskrifter/beslut (gallringsbeslut_ref)
-- AI:n föreslår, beslutsfattare signerar
+- **Gallringsstopp / legal hold:** föreslå aldrig gallring av handlingar som har manuellt gallringsstopp (på handlingen eller ärendet) eller automatiskt hinder (öppen begäran, pågående överklagande, öppet `TILLSYN`-ärende eller begränsad behandling enligt GDPR art. 18)
+- AI:n föreslår, beslutsfattare med styrelsens delegation beslutar
 - Beslut loggas i journalen
 
 ## Specialfall
 - STOR före 2029: SL 29:16 f (minst 7 år)
 - STOR från 2029: arkivlagen (gallringsbeslut_ref)
 - Gallring innan 7 år: eskalera
+- Manuellt eller automatiskt gallringsstopp (tillsyn, tvist, begäran, överklagande, art. 18): gallras aldrig förrän hindret upphört
 - Många handlingar: granska varför
 - Gallring av sekretessbelagda: extra försiktig
 

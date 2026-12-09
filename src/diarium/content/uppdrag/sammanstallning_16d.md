@@ -34,10 +34,10 @@ Använd bara godkända taggar och ange slug, till exempel `tagg_satt(handling_id
 - **Rätt:** Svara att sammanställning ej förvarad (2027-2028)
 - **Fel:** Svara att sammanställning finns
 - **Rätt:** Sekretessprövning av sammanställning
-- **Fel:** Inget sekretessprövning
+- **Fel:** Ingen sekretessprövning
 - **Rätt:** Kontrollera alla källor
 - **Fel:** Kontrollera bara en källa
-- **Rätt:** Från 2029:
+- **Rätt:** Från 2029: pröva sammanställning som kan tas fram med rutinbetonade åtgärder (TF 2 kap. 6 § andra st.)
 - **Fel:** Anta att samma regler gäller
 - **Rätt:** AI:n föreslår, människan beslutar
 - **Fel:** AI:n beslutar själv

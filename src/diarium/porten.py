@@ -207,7 +207,9 @@ _SIDA_VAL = {
     ),
     "fil": (
         "Handling (/lamna-in?val=fil) – lämna in mejl (.eml), PDF, Office-filer eller skärmbilder till diariet utan att "
-        "skicka känsliga uppgifter via vanlig e-post. På sidan finns även lathunden (Grönt/Gult/Rött) och snabbkollen.",
+        "skicka känsliga uppgifter via vanlig e-post. Du kan också skanna papper direkt med 'Skanna med kamera' i "
+        "webbläsaren (bilden fångas bara i arbetsminnet och sparas aldrig i telefonens bildbibliotek). På sidan finns "
+        "även lathunden (Grönt/Gult/Rött) och snabbkollen.",
         "tf-2-kap",
         "",
     ),
@@ -245,9 +247,16 @@ _SIDA_VAL = {
     "tjanst": (
         "Uppgifter ur diariet för ditt arbete (/lamna-in?val=tjanst) – begär handlingar som du behöver för ditt arbete "
         "inom skolan. Du anger vad du behöver, ditt uppdrag och syfte. Registratorn, rektorn eller elevhälsan prövar "
-        "och svaret visas i 7 dagar under Dina begäranden utan nedladdning (gäller inte skolsköterskans eller "
-        "skolläkarens journaler).",
+        "och svaret visas i 7 dagar under Min sida – uppgifter och ärenden (/lamna-in/mina) utan nedladdning (gäller "
+        "inte skolsköterskans eller skolläkarens journaler).",
         "osl-23",
+        "",
+    ),
+    "lathund": (
+        "Lathund (/lamna-in?val=lathund) – färgskalan Grönt (stannar i mejlen), Gult (osäker – fråga eller skicka in) "
+        "och Rött (alltid in via Personalingången, aldrig vidarebefordra via mejl) samt utskriftsvänlig PDF "
+        "(/lamna-in/lathund.pdf).",
+        "tf-2-kap",
         "",
     ),
 }
@@ -296,8 +305,9 @@ def _sida_info(sida_url):
     if path == "/lamna-in":
         return (
             "Startsidan för Personalingång (/lamna-in) – här väljer du under Registrera uppgifter (Kränkning, Oro för "
-            "barn eller elev, Olycksfall, Handling, Klagomål, Omhändertaget föremål) eller Hämta uppgifter (Uppgifter "
-            "ur diariet för ditt arbete, Min sida – uppgifter och ärenden), samt hittar lathunden och snabbkollen.",
+            "barn eller elev, Olycksfall, Handling, Tjänsteanteckning, Klagomål, Omhändertaget föremål) eller Hämta "
+            "uppgifter (Uppgifter ur diariet för ditt arbete, Min sida – uppgifter och ärenden), samt hittar lathunden "
+            "och snabbkollen.",
             "",
             "",
         )
@@ -454,13 +464,18 @@ def _system(conn, sida="", wiki_texter="", hjalp_texter=""):
             "psykisk ohälsa, hemsituation, behov av stöd eller annan oro till elevhälsan; även bitskador eller liknande "
             "mellan barn kan behöva bedömas som oro/tillbud/olycksfall), Olycksfall (olycka eller tillbud, till exempel "
             "en skada på gården eller i verksamheten), Handling (mejl, brev, beslut, avtal eller protokoll till "
-            "diariet), Klagomål (klagomål från verifierad personal till rektorn eller huvudmannen) eller Omhändertaget "
+            "diariet — även med 'Skanna med kamera' direkt i webbläsaren utan att bilden sparas i telefonens fotobibliotek), "
+            "Tjänsteanteckning (/lamna-in?val=anteckning — dokumentera viktiga samtal eller möten med 2-stegs AI-hjälp, "
+            "elevsök och 6 basuppgifter: datum, klockslag, författare, deltagare, sakuppgifter och nästa steg; kan kopplas "
+            "till eget pågående ärende), "
+            "Klagomål (klagomål från verifierad personal till rektorn eller huvudmannen) eller Omhändertaget "
             "föremål (skriftlig dokumentation enligt 5 kap. 22–24 §§ skollagen när ett föremål inte lämnats tillbaka "
             "efter lektionens slut). Under Hämta uppgifter ber personen om uppgifter ur diariet för sitt arbete; "
-            "registratorn, rektorn eller elevhälsan prövar, och svaret finns under Dina begäranden och inlämningar "
-            "(/lamna-in/mina, visas i 7 dagar). Stödda filformat är PDF, Word/Excel/PowerPoint, JPG/PNG, skärmbilder "
-            "(även av SMS) och sparade mejl (.eml). Outlook-mejl (.msg) och iPhone-bilder (.heic) bör sparas som "
-            ".eml/PDF respektive JPG/PNG före inlämning."
+            "registratorn, rektorn eller elevhälsan prövar, och svaret finns under Min sida – uppgifter och ärenden "
+            "(/lamna-in/mina, visas i 7 dagar), där även tilldelade uppgifter, omhändertagna föremål (1-klicks återlämnande), "
+            "egna inlämnade handlingar och historik finns. Stödda filformat är PDF, Word/Excel/PowerPoint, JPG/PNG, skärmbilder "
+            "(även av SMS) och sparade mejl (.eml), samt direkt kameraskanning på sidan. Outlook-mejl (.msg) och "
+            "iPhone-bilder (.heic) bör sparas som .eml/PDF respektive JPG/PNG före inlämning."
             + sida_rad
             + hjalp_del
             + wiki_del

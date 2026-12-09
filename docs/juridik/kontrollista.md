@@ -127,6 +127,21 @@ De här hänvisningarna finns i lagen men är inte med i listan över kända lag
 - `beslut_utlamnande_forbehall.md: 13 kap. 5 §` (OSL: tystnadsplikt genom förbehåll enligt 10 kap. 14 § inskränker meddelarfriheten; kontrollerad mot docs/lagkallor/osl.txt 2026-12-03)
 - `beslut_utlamnande_forbehall.md: 14 kap. 2 §` (OSL: ansvar i brottsbalken vid brott mot förbehåll; kontrollerad mot docs/lagkallor/osl.txt 2026-12-03)
 - `beslut_utlamnande_forbehall.md: 20 kap. 3 §` (brottsbalken: brott mot tystnadsplikt enligt 14 kap. 2 § OSL; kontrollerad mot docs/lagkallor/osl.txt 2026-12-03)
+- `personuppgifter.md: 7 kap. 2 §` (dataskyddslagen: samma som besvarshanvisning_gdpr.md, G50)
+- `admin_begaran.md: 7 kap. 2 §` (dataskyddslagen: samma som besvarshanvisning_gdpr.md, G50)
+- `admin_begaran.md: 10 kap. 14 §` (OSL: utlämnande med förbehåll, samma som beslut_utlamnande_forbehall.md)
+- `admin_begaran.md: 12 kap. 1 §` (OSL: sekretess mot den enskilde själv, samma som admin.md)
+- `admin_begaran.md: 12 kap. 3 §` (OSL: vårdnadshavare, samma som admin.md)
+- `beslutsfattare.md: 7 kap. 2 §` (dataskyddslagen: samma som besvarshanvisning_gdpr.md, G50)
+- `beslutsfattare.md: 10 kap. 14 §` (OSL: utlämnande med förbehåll, samma som beslut_utlamnande_forbehall.md)
+- `beslutsfattare.md: 7 kap. 22 §` (skollagen: underrättelse till hemkommun vid frånvaro, samma som elevarende.md)
+- `snabbguide.md: 10 kap. 14 §` (OSL: utlämnande med förbehåll, samma som beslut_utlamnande_forbehall.md)
+- `eht.md: 7 kap. 22 §` (skollagen: underrättelse till hemkommun vid frånvaro, samma som elevarende.md)
+- `huvudman.md: 7 kap. 22 §` (skollagen: underrättelse till hemkommun vid frånvaro, samma som elevarende.md)
+- `revisor.md: 7 kap. 2 §` (dataskyddslagen: samma som besvarshanvisning_gdpr.md, G50)
+- `gdpr_begaran.md: 7 kap. 2 §` (dataskyddslagen: samma som besvarshanvisning_gdpr.md, G50)
+- `begaran_tf.md: 10 kap. 14 §` (OSL: utlämnande med förbehåll, samma som beslut_utlamnande_forbehall.md)
+- `provning_och_maskning.md: 10 kap. 14 §` (OSL: utlämnande med förbehåll, samma som beslut_utlamnande_forbehall.md)
 
 ## Lagwikin
 

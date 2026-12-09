@@ -48,7 +48,7 @@ Anser du att en avgift som du har betalat för kopior eller utlämnande är orik
 Du har samma rätt som alla andra, och vi behandlar din begäran på samma sätt. Anställda hos oss har meddelarfrihet: de får lämna uppgifter till media för publicering (med vissa undantag för stark sekretess), och vi får inte efterforska vem som har lämnat uppgifter (13 kap. 2 § OSL).
 
 ## Uppgifter om dig själv och styrdokument
-- Vill du veta vilka personuppgifter vi har om dig (registerutdrag enligt dataskyddsförordningen)? Då behöver vi kontrollera din identitet. Läs mer på [Så behandlar vi personuppgifter i diariet](/hjalp/externa/personuppgifter).
+- Vill du veta vilka personuppgifter vi har om dig (registerutdrag enligt dataskyddsförordningen)? Då behöver vi kontrollera din identitet. Till skillnad från beslut om allmänna handlingar kan ett beslut om registerutdrag hos en enskild huvudman inte överklagas; vid missnöje kan du vända dig till IMY eller allmän domstol. Läs mer på [Så behandlar vi personuppgifter i diariet](/hjalp/externa/personuppgifter).
 - Vill du lämna synpunkter eller klagomål på utbildningen? Se [Lämna klagomål eller synpunkter](/hjalp/externa/klagomal_och_synpunkter).
 - Skolans gällande planer, rutiner och styrelsebeslut finns direkt under [Skolans styrdokument](/styrdokument).
 

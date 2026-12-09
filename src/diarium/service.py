@@ -6097,7 +6097,7 @@ def gallringshinder(conn, handling_id):
 
     # Öppen begäran (handlingen begärd eller är själva begäran).
     if conn.execute(
-        "SELECT 1 FROM begaran b WHERE b.status = 'NY' AND (b.kalla_handling_id = ? "
+        "SELECT 1 FROM begaran b WHERE b.status IN ('NY', 'BESLUTAD') AND (b.kalla_handling_id = ? "
         "OR EXISTS (SELECT 1 FROM begaran_handling bh WHERE bh.begaran_id = b.id AND bh.handling_id = ?)) LIMIT 1",
         (handling_id, handling_id),
     ).fetchone():

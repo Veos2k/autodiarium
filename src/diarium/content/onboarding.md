@@ -4,25 +4,28 @@ Den här introduktionen tar ungefär en timme. Gör den första dagen du ska arb
 
 ## Dag 1: checklista
 - [ ] Läs handboken för alla anställda.
-- [ ] Läs handboken för din roll: registrator och systemadmin, beslutsfattare eller revisor.
-- [ ] Logga in första gången (se nästa avsnitt).
-- [ ] Gå igenom de tre vyerna (30 minuter).
-- [ ] Gör övningsuppgifterna.
+- [ ] Läs handboken för din roll: **Systemadmin**, **Registrator**, **Beslutsfattare (rektor)**, **Elevhälsoteamet (EHT)**, **Huvudman (styrelsen)** eller **Revisor**.
+- [ ] Logga in första gången och gå igenom den interaktiva **Rundturen** (startar automatiskt första gången, anpassad efter din roll).
+- [ ] Registrator/systemadmin: följ checklistan **Dag 1 – Kom igång** på Idag (5 steg).
+- [ ] Gå igenom vyerna för din roll (30 minuter) och gör övningsuppgifterna.
 - [ ] Gör AI-modulen och kunskapsfrågorna.
 - [ ] Beslutsfattare: kontrollera att ditt delegationsbeslut finns registrerat.
 
 ## Första inloggningen
-Systemadminen skapar ditt konto. Du får ett mejl med en länk till ditt lösenord. Länken fungerar en gång och gäller i 24 timmar. Logga in med din e-postadress och lösenordet. Sedan mejlar systemet en kod till dig, som du skriver in för att komma in. Lösenordet är ditt och får aldrig delas eller skickas i mejl. Om du tror att någon annan känner till ditt lösenord: säg till systemadminen direkt.
+Systemadminen skapar ditt konto. Du får ett mejl med en länk där du får ett **sexords-lösenord**. Länken fungerar en gång och gäller i 24 timmar. Logga in med din e-postadress och lösenordet. (Inom 30 minuter från aktiveringslänken slipper du engångskod vid första inloggningen; annars mejlar systemet en engångskod som du skriver in.) Lösenordet är ditt och får aldrig delas eller skickas i mejl. Om du tror att någon annan känner till ditt lösenord: byt det under **Mitt konto** och säg till systemadminen direkt.
 
 Du loggas ut automatiskt efter två timmar utan aktivitet, och alltid efter tolv timmar. Logga ut själv när du lämnar datorn. Efter tio felaktiga koder inom 15 minuter spärras inloggningen från er adress i 15 minuter. Datorerna på skolans nät delar ofta adress, så spärren kan gälla fler än dig.
 
-## De tre vyerna (30 minuter)
-1. **Idag (10 minuter):** listan med AI-förslag som ska granskas och öppna begäranden med tidsmål. Öppna tre handlingar och jämför AI-stödets beskrivning med själva handlingen.
-2. **Sök (10 minuter):** sök på ett ämne, till exempel "skolskjuts". Öppna ett ärende och se hur handlingarna hänger ihop. Öppna en handling och se att uppgifterna går att ändra direkt i tabellen, men spara inget.
-3. **Beslut (10 minuter):** öppna en övningsbegäran. Titta på maskningsförslagen, checklistan och bekräftelsen. Fatta inte beslut i en riktig begäran under introduktionen.
+## Vyerna i systemet (30 minuter)
+Vilka sidor du ser beror på din roll:
+1. **Idag (`/`):** arbetets fyra steg (*Ta emot*, *Samla handlingar*, *Pröva och besluta*, *Skicka*), *Att granska*, öppna begäranden och *Allt som pågår*. (För revisor visas i stället *Regelefterlevnad och tillsyn*.)
+2. **Skapa (`/skapa`) & Personalingång (`/lamna-in`):** registrera filer, **Skanna med kamera** direkt i webbläsaren, skriv **2-stegs AI-tjänsteanteckning** (6 basuppgifter), registrera begäran eller nytt ärende. Personal utan konto använder **Personalingång** (`/lamna-in`).
+3. **Sök (`/sok`) & Bläddra (`/bladdra`):** fritextsökning i metadata och dokumenttext, samt trädvy över de 9 KlaSSa-processerna, år och ärenden.
+4. **Beslut (`/beslut/{id}`):** öppna en övningsbegäran och titta på maskningsförslagen, *Byt lagrum*, *Utlämnande med förbehåll*, checklistan och bekräftelsen. Fatta inte beslut i en riktig begäran under introduktionen.
+5. **Rollvyer:** **Elevärenden (`/eht`)** för EHT och rektor, **Huvudman (`/huvudman`)** för styrelsen samt **Granskning (`/granskning`)** för revisorn.
 
 ## Övningsuppgifter
-Gör uppgifterna i testmiljön, inte i det riktiga diariet.
+Använd det inbyggda **Övningsläget före 2027** (under *Inställningar → Övningsläge före 2027*) eller testmiljön, aldrig skarpt diarium.
 1. Ett mejl från en vårdnadshavare om skolskjuts har kommit in. Granska AI-förslaget. Står det något i beskrivningen som inte borde stå där?
 2. En person ringer och vill ha protokollen från styrelsens senaste möte. Registrera begäran. Vad frågar du, och vad frågar du inte?
 3. En kollega skickar ett utkast till ett yttrande för synpunkter. Är det en allmän handling?
@@ -35,11 +38,12 @@ Alla som arbetar med systemet ska ha tillräcklig AI-kunnighet ([artikel 4 AI-f�
 - **Vad det inte gör:** fattar inga beslut, lämnar inte ut något, gallrar inte och ändrar inte granskade uppgifter.
 - **Det kan ha fel.** En AI-modell kan missa sekretess, välja fel process, eller skriva en beskrivning som avslöjar för mycket. Den kan också låta säker när den har fel. Granska därför alltid, särskilt handlingar om barn, hälsa och personal.
 - **Den kör hos oss.** Inga handlingar skickas till externa AI-tjänster. Klistra aldrig in handlingar i andra AI-tjänster.
-- **Allt loggas.** Varje steg som AI-stödet gör syns i loggen.
+- **Fråga AI och AI-aktivitet:** Panelen **Fråga AI** nere till höger har låsknapp, i-knapp och ?-knapp, öppnas automatiskt när AI:n arbetar och kan hjälpa till med regler, sökning och förslag med Ja/Nej-knappar.
+- **Fullständig åtkomstloggning och gallringsstopp:** Alla ändringar, AI-anrop och läsningar (`READ`) loggas i den skyddade hashkedjan utan personnamn. Handlingar i tillsyn, tvist, pågående begäran eller överklagande skyddas mot gallring med **Gallringsstopp**. Under **Mitt konto** kan du också aktivera **Semesterläge** med ställföreträdare när du är ledig.
 - **Säg till.** Ser du samma fel flera gånger: rätta, och meddela systemadminen.
 
 ## Kunskapsfrågor
-1. **Är ett mejl från en vårdnadshavare till en lärare en allmän handling?** Ja, om det rör verksamheten och kom in 2027 eller senare. Det ska vidarebefordras till arkiv@.
+1. **Är ett mejl från en vårdnadshavare till en lärare en allmän handling?** Ja, om det rör verksamheten och kom in 2027 eller senare. Saknar mejlet känsliga personuppgifter kan det vidarebefordras till arkiv@ — innehåller det **känsliga uppgifter** (hälsa, diagnoser, kränkningar) får det **aldrig** vidarebefordras via mejl utan ska lämnas in som `.eml`/PDF via **Personalingång** (`/lamna-in`).
 2. **Får du fråga en person varför hen vill ha en handling?** Nej. Bara beslutsfattaren får fråga, och bara om det behövs för sekretessprövningen. Personen behöver inte svara.
 3. **Vad kostar det att läsa handlingar på plats?** Ingenting.
 4. **Vem beslutar om en handling ska lämnas ut med maskning?** En beslutsfattare med delegation. Aldrig AI-stödet.

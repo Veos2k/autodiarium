@@ -19,12 +19,13 @@ När en begäran om allmän handling kommer in (mejl, brev, telefon, besök).
 - Uppgifter om elever (23 kap. 2 § OSL) har tre nivåer. Ange alltid stycket: `OSL 23:2` är elevhälsans psykologiska, psykosociala och specialpedagogiska insatser (omvänt skaderekvisit). `OSL 23:2 st.2` är annat särskilt elevstöd, kränkande behandling och disciplinärenden (rakt skaderekvisit). `OSL 23:2 st.3` är allt annat: ett namn i en vanlig handling är offentligt, och maskas bara vid en särskild anledning, till exempel skyddad identitet eller hot.
 - Tidsmål: skolans eget mål i arbetsdagar (Inställningar). Standard: 2 arbetsdagar, både med och utan sekretessprövning. Målet är ändå att lämna ut samma arbetsdag. Lagen säger rimlig tid 2027–2028 (SL 29:16 a) och skyndsamt från 2029. Systemet sätter och byter målet själv.
 - Anonymitet: begäran kan vara anonym. AI:n får ALDRIG efterforska sökande (SL 29:16 c).
-- Prövning per uppgift, ej per handling.
+- Prövning per uppgift, ej per handling. Har en handling flera lagrum sätts eget lagrum på varje enskild maskningsruta.
+- Utlämnande med förbehåll (10 kap. 14 § OSL, mallen `beslut_utlamnande_forbehall`): får bara användas av den som har delegation när risken för men kan undanröjas genom ett villkor till en namngiven mottagare; kräver säker leverans och är alltid överklagbart.
 - AI:n föreslår, människan beslutar och signerar.
 - Beslut med besvärshänvisning (OSL 6 kap. 7 §-8, FL 43-47).
 
 ## Specialfall
-- STOR före 2029: SL 29:16-16f gäller. 1 dag (enkelt), 5 dagar (omfattande).
+- STOR före 2029: SL 29:16 a–16 f §§ gäller (rimlig tid; skolans standardmål i Inställningar är 2 arbetsdagar).
 - STOR från 2029: TF 2 kap. fullt. Skyndsamt (samma dag).
 - Anonym begäran: efterforskning förbjuden.
 - Begäran om ej-förevarad handling: meddela att den saknas.

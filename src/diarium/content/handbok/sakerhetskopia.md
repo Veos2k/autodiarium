@@ -42,7 +42,7 @@ Gör så här om diariet har gått sönder eller om något stort blev fel:
 4. Sedan läses den valda kopian in. Allt som hände i diariet efter kopian försvinner. Inloggningarna, jobblistan, förslagen från AI och inställningarna för säkerhetskopian (mapp, tider, molntjänst och nyckel) behålls. Det som gallrades efter kopian gallras igen, med hjälp av gallringsjournalen.
 5. Skriv ner vad som hände efter kopians datum och registrera det igen, till exempel mejl som kom in samma dag.
 
-Återställningen görs bara på sidan, aldrig av AI:n. Har servern själv gått sönder, så att webbsidan inte fungerar, behöver IT läsa tillbaka kopian på en ny server. Hur det går till står i handboken för administratören.
+Återställningen görs bara på sidan, aldrig av AI:n. Har servern själv gått sönder, så att webbsidan inte fungerar, behöver IT läsa tillbaka kopian på en ny server. Hur det går till står i driftsguiden `docs/how-to/backup-restore.md`.
 
 ## Gallringsjournalen
 Varje gallring skrivs också i en fil utanför databasen, gallringsjournalen. Den ligger bredvid kopiorna. När en kopia läses tillbaka gallras allt i journalen som är nyare än kopian igen. Så kommer gallrade handlingar aldrig tillbaka av misstag.
@@ -50,7 +50,7 @@ Varje gallring skrivs också i en fil utanför databasen, gallringsjournalen. De
 ## Export och arkivpaket
 - En **export** är allt i diariet i öppna format: en fil per tabell (JSON), två listor för människor (CSV) och alla originalfiler. Exporten kan läsas tillbaka i ett tomt diarium, till exempel vid flytt till en ny server. Välj helst krypterad export.
 - Ett **arkivpaket** är ett E-ARK-paket enligt Riksarkivets förvaltningsgemensamma specifikationer (FGS Paketstruktur och FGS Ärendehantering). Det är till för att lämna diariet till ett e-arkiv. Du kan välja ett år. Varje PDF får en PDF/A-kopia bredvid originalet. Paketet kontrolleras med E-ARK:s officiella validerare och veraPDF, och resultatet visas när jobbet är klart.
-- Från 2029 bestämmer arkivmyndigheten i kommunen hur leveransen ska se ut. Fråga kommunen i god tid.
+- Från 2029 bestämmer arkivmyndigheten i kommunen hur leveransen ska se ut. Samråd med kommunen i god tid — på [Kalendarium](/kalendarium#arkivmyndighet) finns en påminnelse med 1-klicks klarmarkering när samrådet är genomfört.
 - En export och ett arkivpaket innehåller personuppgifter och uppgifter som omfattas av sekretess. Ladda bara ner dem till en skyddad dator, och ta bort dem när de inte behövs.
 
 ## Fråga AI-handläggaren

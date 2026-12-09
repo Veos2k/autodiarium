@@ -425,3 +425,22 @@ def test_pm1_pub_paminnelse_bara_nar_externt_bitrade_finns_och_arkivmyndighet_ka
         assert any("arkivmyndighet" in h["titel"].lower() for h in kalendarium.handelser(c, idag=date(2026, 12, 8)))
     finally:
         c.close()
+
+
+def test_begaran_som_ar_beslutad_men_inte_skickad_haller_kvar_handlingen(env):
+    """En begäran är öppen tills svaret är skickat: BESLUTAD (beslutet fattat, inte expedierat) ger gallringshinder
+    precis som NY. Först EXPEDIERAD släpper hindret (granskning 2026-12-09; förut räknades bara NY)."""
+    from diarium.service import gallringshinder
+    client, db = env
+    hid = _gammal_handling(db, "Handling som är begärd")
+    c = _conn(db)
+    try:
+        bid = c.execute("SELECT id FROM begaran ORDER BY id LIMIT 1").fetchone()[0]
+        with c:
+            c.execute("INSERT INTO begaran_handling (begaran_id, handling_id) VALUES (?, ?)", (bid, hid))
+        for status, hinder in (("NY", True), ("BESLUTAD", True), ("EXPEDIERAD", False)):
+            with c:
+                c.execute("UPDATE begaran SET status = ? WHERE id = ?", (status, bid))
+            assert bool(gallringshinder(c, hid)) is hinder, status
+    finally:
+        c.close()

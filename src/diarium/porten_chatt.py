@@ -10,7 +10,7 @@ from . import porten as pt
 
 MAX_UPPSLAG = 4
 VAGAR = re.compile(r"/(lamna-in|hjalp|wiki|styrdokument)(/[A-Za-z0-9_./-]*)?(\?[A-Za-z0-9=&_-]*)?(#[A-Za-z0-9_-]*)?")
-VALS = {"", "elev", "oro", "olycka", "fil", "klagomal", "foremal", "lathund", "tjanst", "mina"}
+VALS = {"", "elev", "oro", "olycka", "fil", "klagomal", "foremal", "anteckning", "lathund", "tjanst", "mina"}
 FALT_NAMN = re.compile(r"[A-Za-z0-9_.\[\]-]{1,60}")
 
 

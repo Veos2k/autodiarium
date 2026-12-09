@@ -12,7 +12,7 @@ Här finns kontaktvägar och rutiner för myndigheter, kommuner, domstolar och a
 Skicka handlingar till {{kontakt_epost}} eller med post till {{postadress}}, eller [skicka en begäran direkt på webben](/oppet/begar) och kryssa i att begäran görs för en myndighet eller kommun. Då diarieförs den direkt med er referens och hamnar hos rätt funktion. Skicka inte handlingar som gäller oss som huvudman till enskilda anställdas e-postadresser.
 
 ## Delgivning, tillsyn och förelägganden
-Delgivningar, förelägganden och begäran om yttrande (till exempel från Skolinspektionen, Barn- och elevombudet, Integritetsskyddsmyndigheten eller kommunen) bevakas särskilt med spårade svarsfrister. Ange gärna diarienummer och sista svarsdag tydligt.
+Delgivningar, förelägganden och begäran om yttrande (till exempel från Skolinspektionen, Barn- och elevombudet, Integritetsskyddsmyndigheten eller kommunen) bevakas särskilt med spårade svarsfrister, och handlingar i öppna tillsynsärenden omfattas automatiskt av gallringsstopp. Ange gärna diarienummer och sista svarsdag tydligt.
 
 ## Uppgifter om enskilda barn och elever
 Vi omfattas av offentlighets- och sekretesslagen från den 1 januari 2027 (29 kap. 16 a § skollagen och 2 kap. 3 a § OSL). Uppgifter om enskilda barn och elever omfattas normalt av sekretess (23 kap. 1–3 §§ och 25 kap. 1 § OSL) och lämnas bara ut efter sekretessprövning eller när det finns en lagstadgad uppgiftsskyldighet eller sekretessbrytande bestämmelse.

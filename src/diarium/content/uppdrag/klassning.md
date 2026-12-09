@@ -14,7 +14,7 @@ Vid varje inkommande handling via e-post, brev, skanning eller uppladdning i UI.
 - Avsikt: inkommen handling, TF-begäran (→ P2), GDPR-begäran (→ P8) eller ej allmän handling
 - Status: allmän handling, ringa betydelse eller före 2027
 - Beskrivning: sekretessfri, max 80 tecken, inga namn eller hälsouppgifter
-- Ingen sekretessprövning vid registreringen (användarens beslut 2026-10-08). Du sätter inget lagrum och döljer inga fält. De flesta handlingar lämnas aldrig ut. Sekretessen prövas när handlingen läggs till i en begäran.
+- Ingen sekretessprövning vid registreringen (steg 1, användarens beslut 2026-10-08): du sätter inget lagrum och döljer inga fält här — steg 2 (`sekretess.md`) föreslår sekretessmarkering separat direkt efter klassningen, och den formella prövningen görs vid en begäran.
 - Därför ska beskrivningen alltid kunna synas för vem som helst: neutral, utan namn och känsliga uppgifter (5 kap. 2 § OSL). Går det inte, skriv en mer allmän beskrivning, till exempel "Utredning enligt skollagen – elevärende".
 - Ett larm (hot, våld, kränkande behandling, oro för barn, skyddad identitet) sätter du ändå. Larmet är till för att rektor ska agera, inte en sekretessmarkering.
 - Koppla till ärende (befintligt, nytt eller samlingsärende)

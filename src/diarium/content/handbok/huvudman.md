@@ -12,7 +12,9 @@ Under **Sök** söker du i allt som du ser på Idag, under Elevärenden och i kl
 
 Rektorn anmäler kränkningar och frånvaroutredningar hit, och elevhälsan eller rektorn larmar om ett allvarligt elevärende. När något nytt kommer får du ett mejl med en länk.
 
-Klicka på en rad för att läsa den. Där står vad det gäller, när det skickades, vilka personer det gäller och vilka steg skolan har gjort. Klicka **Jag har läst anmälan** (eller **Jag har läst larmet**). Rektorn ser i ärendet att du har läst.
+Klicka på en rad för att läsa den. Där står vad det gäller, när det skickades, vilka personer det gäller och vilka steg skolan har gjort. På frånvaroanmälningar för skolpliktiga elever syns även statusraden **Hemkommunen (skollagen 7 kap. 22 §)**. Klicka **Jag har läst anmälan** (eller **Jag har läst larmet**). Rektorn ser i ärendet att du har läst.
+
+**Eget jäv:** Har du själv en personlig koppling till en anmälan, ett larm eller ett klagomål klickar du **Anmäl eget jäv (dölj ärendet för mig)** direkt i ärendet. Ärendet står då bara som *Dolt (eget jäv anmält)* i din lista, utan innehåll. Övriga ledamöter handlägger det som vanligt. Jävet sparas i loggen.
 
 ## Följ upp: begär en redovisning och bedöm
 
@@ -44,7 +46,7 @@ Ett klagomål som rektorn kan ta hand om direkt, till exempel om maten, schemat 
 
 Öppna ett klagomål. Överst står stegen. Det steg som är nu har den fyllda knappen. Styrelsens steg:
 1. **Utse den som bereder ärendet.**
-2. **Kontrollera jäv.** En ledamot som har koppling till saken deltar inte. Klicka **Anteckna jäv**, eller **Ingen ledamot har jäv**.
+2. **Kontrollera jäv.** En ledamot som har koppling till saken deltar inte — en ledamot kan själv anmäla eget jäv via **Anmäl eget jäv (dölj ärendet för mig)** så döljs klagomålet direkt för den personen. Klicka sedan **Anteckna jäv**, eller **Ingen ledamot har jäv**.
 3. **Frågor till rektor.** Skriv frågorna, en i taget, och klicka **Lägg till frågan**. Klicka sedan **Begär yttrande från rektor** och välj ett datum.
 4. När rektorn har svarat: läs svaren och **Rektorns yttrande**, och klicka **Skapa underlag till styrelsen**. Underlaget är en handling i ärendet, och yttrandet står i det.
 5. **Styrelsens beslut:** välj Inga brister eller Brist konstaterad, och skriv motiveringen. Huvudman ska se till att en brist åtgärdas (skollagen 4 kap. 7 §). Därför skriver du vad bristen består i, så att rektorn vet vad som ska göras, och väljer ett datum för återrapporten. Välj också hur beslutet fattades: på ett sammanträde eller enligt delegation. Skriv protokollet om det finns.
@@ -95,8 +97,9 @@ Under **Elevärenden** står de avslutade elevärendena, anonymiserade: namn, kl
 
 ## Styrdokument
 
-Skolans styrdokument, som styrelsen fastställer, står på sidan [Styrdokument](/styrdokument). [Planen mot kränkande behandling](/plan-mot-krankande-behandling) står på en egen sida.
+Skolans styrdokument, som styrelsen fastställer, står på sidan [Styrdokument](/styrdokument). Där kan du även klicka **Ladda ner styrelsepaket (ZIP)** för att få alla aktuella utkast och styrdokument samlade inför styrelsemötet. [Planen mot kränkande behandling](/plan-mot-krankande-behandling) står på en egen sida.
 
-## Mitt konto
+## Mitt konto och AI-statusrutan
 
-Klicka på ditt namn uppe till höger och välj **Mitt konto**. Där väljer du tema, får ett nytt lösenord och kan logga ut på alla enheter.
+- **Mitt konto (`/mitt-konto`):** Klicka på ditt namn uppe till höger. Där väljer du **E-post när något väntar** (notisinställningar), byter **Utseende/tema**, skapar nytt sexords-lösenord och kan logga ut på alla enheter.
+- **AI-statusrutan nere till höger:** Visar pågående bakgrundsarbete (till exempel när AI-stödet tvättar bort personnamn ur rektorns svar eller ett klagomål), med låsknapp och i-knapp.

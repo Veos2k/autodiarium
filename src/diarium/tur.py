@@ -33,8 +33,8 @@ def _valkommen(roll, tid):
 
 _FRAGA_AI = _s(None, "#chatt > summary", "Fråga AI",
                "Här finns AI-stödet. Skriv en fråga med vanliga ord, till exempel \"Vilka begäranden ska vara klara i dag?\".\n"
-               "AI-stödet kan bara se det du själv får se. Det frågar dig innan något ändras. Svaren kan vara fel, så "
-               "kontrollera dem.")
+               "Panelen har låsknapp (håller den öppen över sidor), i-knapp och ?-knapp (sidhjälp utan AI), och öppnas "
+               "när AI:n arbetar. AI-stödet ser bara det du själv får se och frågar alltid Ja/Nej innan något ändras.")
 _HJALP = _s(None, ".nav.ikoner a[href=\"/hjalp\"]", "Hjälp när du behöver den",
             "Frågetecknet öppnar hjälpen: korta guider för allt du gör. Boken bredvid är lagwikin, med lagarna "
             "förklarade på enkel svenska.\nPå sidorna finns också små ?-ikoner. Klicka på dem när något är oklart.")
@@ -63,8 +63,9 @@ TURER = {
         _s("/", "#sedan-sist", "Sedan sist",
            "Här ser du vad andra har gjort sedan du var inloggad senast. Klicka på rubriken för att fälla ut listan."),
         _s("/skapa", "#steg1", "Skapa: registrera en handling",
-           "Har du fått ett brev eller ett papper? Skanna det eller ladda upp filen här. AI-stödet fyller i resten, "
-           "och du granskar.\nMejl till skolans adress registreras av sig själva."),
+           "Har du fått ett brev eller ett papper? Ladda upp filen eller använd Skanna med kamera direkt här (bilden "
+           "sparas inte i telefonens fotobibliotek). Längre ner finns även 2-stegs AI-tjänsteanteckning.\nMejl till "
+           "skolans adress registreras av sig själva."),
         _s("/skapa", "#nytt-arende", "Skapa: ett nytt ärende",
            "Ett ärende samlar allt som hör till samma sak, till exempel en anmälan och svaret på den."),
         _s("/sok", "#sok-q", "Sök",
@@ -84,8 +85,9 @@ TURER = {
            "Här står det som väntar på ditt beslut, det brådskande först. Det kan vara en begäran om allmän handling "
            "som registratorn har förberett.\nKlicka på en rad, läs förslaget och fatta beslutet."),
         _s("/", "#att-gora", "Så fattar du ett beslut",
-           "AI-stödet och registratorn har förberett allt: vad som lämnas ut, vad som maskeras och varför.\nDu läser, "
-           "ändrar om du vill och klickar Fatta beslut. Beslutet sparas i diariet och svaret skickas."),
+           "AI-stödet och registratorn har förberett vad som lämnas ut, maskeras eller förses med förbehåll.\nDu läser, "
+           "ändrar om du vill och klickar Fatta beslut. Beslutet sparas och din del är klar – registratorn skickar "
+           "svaret (eller du själv om du vill)."),
         _s("/eht", "#vantar", "Elevärenden",
            "Här arbetar elevhälsoteamet med elevärenden, till exempel kränkande behandling. Som rektor får du "
            "uppgifter här när lagen kräver det, till exempel att anmäla till huvudman."),
@@ -106,8 +108,8 @@ TURER = {
            "Välj en period. Du ser hur många handlingar och begäranden som har kommit in, och om de blev klara inom "
            "tidsmålen."),
         _s("/granskning", "#dra-rubrik", "Granskning",
-           "Här drar du stickprov: handlingar som väljs slumpvis ur en period. Du granskar dem en i taget.\nAtt loggen "
-           "är hel och inte ändrad i efterhand kontrollerar du på startsidan, Idag."),
+           "Här drar du slumpade stickprov med förhandsgranskning och granskar dem en i taget.\nPå startsidan Idag "
+           "ser du Regelefterlevnad och tillsyn samt verifierar loggkedjan, och varje handling har Loggen för handlingen."),
         _HJALP,
         _klart("a.anvandare"),
     ],
@@ -150,8 +152,8 @@ TURER["HUVUDMAN"] = [
        "Personer: återkommande personer med alias. Elevärenden: avslutade ärenden utan namn. Statistik: siffror för styrelsemötet."),
     _s("/huvudman", "#huvudman-rubrik", "Idag: anmälningar, larm och klagomål",
        "Här kommer rektorns anmälningar, larm och klagomål till huvudman.\n"
-       "Du ser vad det gäller, när, och hur långt skolan har kommit. Namn står inte här. Klicka på en rad för att "
-       "läsa och följa upp den."),
+       "Du ser vad det gäller, när och hur långt skolan har kommit. Namn står inte här. Klicka på en rad för att "
+       "läsa, följa upp eller anmäla eget jäv om du har en personlig koppling."),
     _s("/elevarenden", "#anonyma-rubrik", "Elevärenden",
        "När ett elevärende är avslutat byts namnen ut mot fasta alias som Elev 17 och Personal 4. Då kan du läsa hela "
        "ärendet och känna igen om samma person återkommer, utan att se vem det gällde."),

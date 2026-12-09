@@ -17,7 +17,8 @@ Vid begäran om allmän handling (P2), för varje träff i sökningen.
 - Prövning per uppgift, ej per handling.
 - OFFENTLIG: ingen lagrum/motivering krävs.
 - DELVIS/SEKRETESS: kräver lagrum + motivering.
-- Maskning: varje ruta MÅSTE ha lagrum.
+- Maskning: varje ruta MÅSTE ha lagrum. Om olika uppgifter i samma handling skyddas av olika bestämmelser anges eget lagrum per maskningsruta (beslutsfattaren kan även byta lagrum per ruta i Beslut-vyn).
+- Utlämnande med förbehåll (10 kap. 14 § OSL): om risken för men kan undanröjas genom ett villkor till en namngiven mottagare prövas detta av beslutsfattaren med delegation (kräver säker leverans, alltid överklagbart).
 - Maska med exakt text från handlingen, inte med koordinater. Maska bara det som är sekretess, till exempel namnet – inte hela meningen.
 - Om servern svarar att texten inte hittades: kontrollera stavningen mot handlingen och försök igen en gång. Annars stoppa och eskalera.
 - Originalet rörs aldrig – arbeta på kopia.

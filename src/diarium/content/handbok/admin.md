@@ -18,7 +18,7 @@ Gör så här varje morgon:
 - Öppna **Idag** (`/`) och börja med det som har röd eller gul tidsbricka.
 - Gå igenom **Att granska** för nya handlingar som AI-stödet har föreslagit uppgifter för.
 - Kontrollera **Inlämningar från personal** (`/inlamningar`) och **Uppgifter för arbetet** (`/tjanst`).
-- Kontrollera **Kalendarium** om styrdokument eller avtal närmar sig översyn.
+- Kontrollera **Kalendarium** om styrdokument, avtal eller samråd med kommunens arkivmyndighet närmar sig, och bocka av **Dag 1-checklistan** tills den döljs.
 
 ## Ärenden och klagomål
 
@@ -26,7 +26,7 @@ Skolan skiljer mellan **Klagomål till skolan** (som rektorn utreder och besvara
 
 ## Begäran om allmän handling
 
-En begäran prövas skyndsamt och anonymt (2 kap. 18 § tryckfrihetsförordningen). Registratorn samlar handlingarna och lämnar ut allt som är offentligt; beslut om maskning eller avslag fattas av den som har styrelsens delegation (6 kap. 3 § OSL). Full vägledning finns i [Kapitel 2](/hjalp/handbok/admin_begaran).
+En begäran prövas skyndsamt och anonymt (2 kap. 18 § tryckfrihetsförordningen). Registratorn samlar handlingarna och lämnar ut allt som är offentligt; beslut om maskning, förbehåll eller avslag fattas av den som har styrelsens delegation (6 kap. 3 § OSL), varefter registratorn sköter steg 4 (**Skicka**). Pågående begäranden, överklaganden och tillsynsärenden ger automatiskt **gallringsstopp**. Full vägledning finns i [Kapitel 2](/hjalp/handbok/admin_begaran) och [Kapitel 3](/hjalp/handbok/admin_styrdokument).
 
 ## Roller i diariet
 

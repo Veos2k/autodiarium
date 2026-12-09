@@ -23,15 +23,20 @@ Har skolan redan ett färdigt underskrivet dokument (t.ex. från Word) kan det l
 
 ## Informationshanteringsplan (IHP)
 
-Informationshanteringsplanen (`/installningar/ihp`) beskriver skolans processer, handlingstyper och bevarandetider enligt 29 kap. 16 e–16 f §§ skollagen:
+Informationshanteringsplanen (`/installningar/ihp`, publik vy på `/ihp`) beskriver skolans processer, handlingstyper och bevarandetider enligt 29 kap. 16 e–16 f §§ skollagen:
 
+- **9 KlaSSa-processer och 88 handlingstyper:** Planen bygger på SKR:s KlaSSa-struktur med 9 processer (`1.1`, `1.2`, `2.1`, `3.1`, `3.2 Trygghet och elevmiljö`, `3.3`, `3.4`, `3.5` och `9.9`) och 88 handlingstyper, inklusive en uppsamlingstyp (*"Övriga …"*) per process, med den bevarandetid som planen anger. Det är alltid **Process** och **Typ av handling** — aldrig taggar — som styr bevarandetiden.
 - **Uppgifter om huvudman** synkas automatiskt från *Inställningar → Skola och kontakt*.
 - Varje process visar först en läsbar översiktstabell över sina handlingstyper. Öppna **Redigera processen och typer av handlingar** när du vill ändra bevarandetider eller lägga till nya typer.
 - **Sjuårsregeln:** Under 2027–2028 ska allmänna handlingar bevaras i minst sju år, om inte kommunens gallringsbeslut tillåter kortare tid för motsvarande verksamhet.
 - **Standardrutiner** är hopfällda som standard och kan anpassas vid behov.
 - När du sparar utkastet granskar AI-stödet planen mot lagarna innan du tar fram underskrifts-PDF:en för styrelsen.
 
-## Kalendarium och gallring
+## Kalendarium, gallring och gallringsstopp
 
-- **Kalendarium (`/kalendarium`):** Samlar årliga översyner av styrdokument, informationshanteringsplan och egna avtal med påminnelser.
-- **Gallring (`/gallring`):** Visar handlingar vars bevarandetid har löpt ut. Gallring sker aldrig automatiskt – registratorn granskar och verkställer gallringen, och allt loggas utan att lämna kvar personuppgifter.
+- **Kalendarium (`/kalendarium`):** Samlar årliga översyner av styrdokument, informationshanteringsplan och egna avtal med påminnelser, samt tre riktade efterlevnadspåminnelser:
+  - **Samråd med kommunens arkivmyndighet inför 2029 (`#arkivmyndighet`):** Visas tills ni har fört samråd med kommunen och klarmarkerat punkten med ett klick (går att ångra).
+  - **Personuppgiftsbiträdesavtal (PUB):** Visas villkorligt bara när extern e-postserver (SMTP/IMAP) eller extern molnkopia är inställd och inget PUB-avtal har registrerats.
+  - **Konsekvensbedömning (DPIA):** Påminner och länkar direkt till DPIA-utkastet så länge det inte är underskrivet.
+- **Gallring (`/gallring`):** Visar handlingar vars bevarandetid har löpt ut. Gallring sker aldrig automatiskt och kräver **styrelsens delegation** (och underskrivet gallringsbeslut). Den som har delegation granskar och verkställer gallringen; allt skrivs i gallringsjournalen och loggas utan personuppgifter.
+- **Gallringsstopp / legal hold (`#stoppade-gallring`):** Både registrator och beslutsfattare kan sätta manuellt gallringsstopp på en enskild handling (fliken *Gallringsstopp*) eller ett helt ärende (panelen *Gallringsstopp*), till exempel vid tillsyn, tvist eller utredning. Dessutom lägger systemet automatiskt gallringsstopp på handlingar i öppna `TILLSYN`-ärenden, pågående begäranden, aktiva överklaganden och handlingar med begränsad behandling (GDPR art. 18). En handling med gallringshinder kan inte gallras förrän hindret upphör. När bevarandetiden har gått ut står den under *Hålls kvar av gallringsstopp eller pågående ärende* på `/gallring`.

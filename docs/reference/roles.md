@@ -9,8 +9,8 @@ Every person who logs in has one role. The role decides which pages they see and
 | Registrar | `ADMIN` | Registrator | The person who keeps the diarium: registration, requests, operator details, fees, delegation, plan, law wiki |
 | Decision-maker | `BESLUTSFATTARE` | Beslutsfattare | The principal (*rektor*) or the head of the operator |
 | Student health team | `EHT` | Elevhälsoteamet | Works only with student cases, in its own portal (`/eht`). Sees and decides nothing in the diarium |
-| Governing body | `HUVUDMAN` | Huvudman | The person at the operator (*huvudman*) who receives the principal's reports. Sees the reports and alarms sent to the governing body, at `/huvudman`: what, when and how far the school has come, never names or free text; the student cases at `/elevarenden`, readable only when closed and anonymized; and the klagomål to the governing body at `/klagomal`, where the board also notes jäv, requests the rektor's statement, writes the board memo and records the decision (skollagen 4 kap. 7–8 §§). Everything the role sees is without names: each person in the school register has a stable alias (`Elev 17`, table `huvudman_alias`), the same in every case, and `/huvudman/personer` lists the cases per alias so that the board recognizes a person who comes back (user 2026-11-12). `/huvudman/statistik` has the board's statistics, counts only, with download for the board meeting (user 2026-11-15). From 2026-11-16 the menu is Idag (`/huvudman`: Att göra, reports and alarms, klagomål), Sök (`/huvudman/sok`, only what the board already sees), Personer, Elevärenden and Statistik. Klagomål to the school (`KLAGOMAL_SKOLA`) are handled by the principal and never shown to the board, except as counts per area in the statistics |
-| Auditor | `REVISOR` | Revisor | Checks the log. Can search and browse the register entries, except student cases and their documents (those only at `/elevarenden`, anonymized when closed); opens a file only with a stated reason, which is logged. Of a secrecy-marked handling (or one where the AI has proposed a marking nobody has tried yet) the auditor gets only a masked version that may be shown to anyone (the same rule as the portal), never the original, and not the file name; with no such version: `403`. Does not see the AI's work: the assessment box at intake, `ai_skal`, correction proposals; in the log export the AI's reason shows as `[AI-stödets skäl]` (2026-11-16, review 2026-11-18). Search does not match hidden fields, document text or file names of marked handlings and shows no snippet from them. The random sample at `/granskning` leaves out makulerade documents (KR4, user 2026-11-21). A handling's page shows the auditor "Loggen för handlingen": when, who and which fields changed, never the values (V5, `docs/plan/2026-12-07_videouppfoljning.md`). Cannot change anything. |
+| Governing body | `HUVUDMAN` | Huvudman | The person at the operator (*huvudman*) who receives the principal's reports. Sees the reports and alarms sent to the governing body, at `/huvudman`: what, when and how far the school has come (including `Hemkommunen (skollagen 7 kap. 22 §)` on absence reports), never names or free text; the student cases at `/elevarenden`, readable only when closed and anonymized; and the klagomål to the governing body at `/klagomal`, where the board also notes jäv, requests the rektor's statement, writes the board memo and records the decision (skollagen 4 kap. 7–8 §§). A member with a personal conflict can self-declare jäv (`POST /api/huvudman/{id}/sjalv-jav`, `POST /api/klagomal/{id}/sjalv-jav`), hiding that case completely for themselves while other board members handle it normally. Everything the role sees is without names: each person in the school register has a stable alias (`Elev 17`, table `huvudman_alias`), the same in every case, and `/huvudman/personer` lists the cases per alias so that the board recognizes a person who comes back (user 2026-11-12). `/huvudman/statistik` has the board's statistics, counts only, with download for the board meeting (user 2026-11-15), and `/styrdokument/styrelsepaket.zip` downloads the board document bundle. The menu is Idag (`/huvudman`: Att göra, reports and alarms, klagomål), Skapa (`/skapa`, register klagomål directly), Sök (`/huvudman/sok`, only what the board already sees), Personer, Elevärenden and Statistik. Klagomål to the school (`KLAGOMAL_SKOLA`) are handled by the principal and never shown to the board, except as counts per area in the statistics |
+| Auditor | `REVISOR` | Revisor | Checks the log. Start page (`/`) includes the compliance overview **Regelefterlevnad och tillsyn** (`#revisor-tillsyn`: hash chain, AI calls/zero AI decisions, overdue requests/open PU incidents, culling queue & unreviewed > 2 working days, governing documents, inactive accounts > 90 days, annual samples). Can search and browse the register entries, except student cases and their documents (those only at `/elevarenden`, anonymized when closed); opens a file only with a stated reason, which is logged. Of a secrecy-marked handling (or one where the AI has proposed a marking nobody has tried yet) the auditor gets only a masked version that may be shown to anyone (the same rule as the portal), never the original, and not the file name; with no such version: `403`. Does not see the AI's work: the assessment box at intake, `ai_skal`, correction proposals; in the log export the AI's reason shows as `[AI-stödets skäl]` (2026-11-16, review 2026-11-18). Search does not match hidden fields, document text or file names of marked handlings and shows no snippet from them. The random sample at `/granskning` leaves out makulerade documents (KR4, user 2026-11-21). A handling's page shows the auditor "Loggen för handlingen": when, who and which fields changed, never the values (V5, `docs/plan/2026-12-07_videouppfoljning.md`). Cannot change anything. |
 
 The AI assistant has **no role** in the web interface. It works only through the [MCP tools](mcp-tools.md), and it
 can never decide, release or approve anything. See [People decide, the AI proposes](../explanation/human-in-the-loop.md).
@@ -20,8 +20,8 @@ can never decide, release or approve anything. See [People decide, the AI propos
 The system administrator can do everything in the Registrar column, so the tables below show the registrar.
 Only the **Settings and operation** table has a separate column.
 
-✓ = yes. **D** = yes, if the person is named in the registered delegation decision (and confirms with their own
-login code). – = no.
+✓ = yes. **D** = yes, if the person is named in the registered delegation decision (confirmed in the web with a
+browser confirmation popup; API/MCP clients confirm with their login code). – = no.
 
 ### Documents and cases
 
@@ -36,8 +36,11 @@ login code). – = no.
 | Reopen a closed case | ✓ | – | – |
 | Void a registration (*makulera*) | ✓ | – | – |
 | Restrict processing of a document (GDPR article 18), or lift it | ✓ | ✓ | – |
+| Set or lift manual disposal hold (*gallringsstopp*, legal hold) on a document or case | ✓ | ✓ | – |
+| Register a GDPR erasure request (`GDPR_RADERING`) and send 1-click refusal (`gdpr_radering_avslag`) | ✓ | ✓ | – |
 | Register a personal data breach (case type Personuppgiftsincident, 72-hour clock on Idag) | ✓ | ✓ | – |
-| Cull documents whose retention has passed (`/gallring`), under the board's signed decision | D | D | – |
+| Bulk actions on documents (`/api/handlingar/massa`) | ✓ | – | – |
+| Cull documents whose retention has passed (`/gallring`), under the board's signed decision (never while under gallringsstopp) | D | D | – |
 | Approve or reject correction proposals and new tags | ✓ | – | – |
 | Export the search result as CSV | ✓ | ✓ | ✓ (logged; hidden fields show as `[sekretess]`) |
 | See statistics (`/statistik` and `/statistik/export`, counts only) | ✓ | ✓ | ✓ |
@@ -141,13 +144,13 @@ Since 2026-10-25 ([plan](../plan/2026-10-25_larm_anonyma_elevarenden_statistik.m
 | Action | Registrar | Decision-maker | Auditor |
 |---|---|---|---|
 | Register a request, collect documents, comment, assign to a colleague | ✓ | ✓ | – |
-| Add or remove masking boxes before the decision | ✓ | ✓ | – |
+| Add, remove, or change legal provision (*Byt lagrum*) on individual masking boxes before the decision | ✓ | ✓ | – |
 | Decide to release documents **in full** | ✓ | ✓ | – |
-| Decide to **mask** or **refuse** (in part or in full) | D | D | – |
+| Decide to **mask** or **refuse** (in part or in full), or **release with conditions** (*förbehåll*, 10 kap. 14 § OSL, with optional AI check) | D | D | – |
 | Close a request because no documents exist | ✓ | ✓ | – |
 | Extend the time for a GDPR request by two months (article 12.3), with the reason | ✓ | ✓ | – |
-| … with a formal refusal that can be appealed | D | D | – |
-| Send the reply and the download link, mark as dispatched (*expediera*) | ✓ | ✓ | – |
+| … with a formal refusal that can be appealed (TF only; GDPR art. 15 decisions are not appealable — IMY/civil court) | D | D | – |
+| Send the reply and the download link, mark as dispatched (*expediera*; after a decision-maker decides, the registrar normally handles step 4 *Skicka*) | ✓ | ✓ | – |
 
 With the optional setting *fyra ögon* (four eyes), the person who added a masking box may not decide on it.
 
@@ -171,10 +174,13 @@ The auditor's start page is the log. Everyone's actions are in the log, includin
 | Governing documents (*styrdokument*): write the text, make the PDF for signing, register the signed copy, upload a document signed elsewhere, show or hide the personuppgiftsbiträdesavtal on the public page | ✓ | ✓ | – | – |
 | The plan against abusive treatment (`plan_krankande`, adopted by the rektor): write it, make the PDF, register the signed copy (S1, `docs/plan/2026-11-13_sex_beslut.md`) | ✓ | ✓ | ✓ | – |
 | The folder on the file server for copies of the governing documents | ✓ | – | – | – |
-| Users: add, deactivate, new login code, **change role** (logged with before and after) | ✓ | – | – | – |
+| School register: Google Workspace sync, CSV/Excel import without Google, InfoMentor guardians, manual add/deactivate | ✓ | ✓ | – | – |
+| Calendar (`/kalendarium`): custom events, 1-click archive authority consultation toggle (`#arkivmyndighet`) | ✓ | ✓ | – | – |
+| Pre-2027 practice mode (*Övningsläge*) and practice-data reset | ✓ | – | – | – |
+| Users: add, deactivate, new login code, **change role** (logged), set vacation mode for others | ✓ | – | – | – |
 | The default theme for everyone | ✓ | – | – | – |
 | **Säkerhetskopia**: copies, restore, exports, archive packages, settings, approve AI requests | ✓ | – | – | – |
-| Own account: theme, log out everywhere | ✓ | ✓ | ✓ | ✓ (and EHT) |
+| Own account (`/mitt-konto`): theme, e-mail notifications (except Auditor), vacation mode & deputy (Registrar, Decision-maker, EHT), Day 1 toggle (Registrar), password, log out everywhere | ✓ | ✓ | ✓ | ✓ (and EHT, HUVUDMAN) |
 
 There must always be at least one active system administrator: the last one cannot be deactivated or given another
 role, and nobody can change their own role. A database from before the role existed is upgraded on start: the first
@@ -188,7 +194,7 @@ active registrar becomes system administrator, and the change is written to the 
 | Public help pages (*För allmänheten*) | ✓ | ✓ | ✓ | ✓ |
 | Governing documents in force (`/styrdokument`: the text and the signed original; also for EHT and the governing body) | ✓ | ✓ | ✓ | ✓ |
 | Law wiki | ✓ | ✓ | ✓ | – (open to EHT and HUVUDMAN too) |
-| **Fråga AI** (the chat) | ✓ | ✓ | ✓ | – |
+| **Fråga AI** (the chat; EHT has its own EHT-scoped chat, HUVUDMAN has a status-only AI activity panel) | ✓ | ✓ | ✓ | – |
 
 The chat acts with the rights of the person who asks. It proposes changes as a Ja/Nej question and never makes a
 change by itself. It cannot decide on a request, approve an AI request about backups, or restore.

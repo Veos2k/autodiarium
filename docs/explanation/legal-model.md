@@ -36,15 +36,25 @@ Documents that came in or were made before 2027-01-01 are not covered (transitio
 - Arkivlagen applies: an archive description, a systematic archive list, and disposal only under the archive
   authority's rules. Autodiarium then refuses a disposal without a reference to such a rule.
 
-## Confidentiality and decisions
+## Confidentiality, decisions and disposal holds
 
-Confidentiality is assessed under OSL item by item. A refusal or a masking is a written decision by someone in the
-board's delegation decision (OSL 6 kap. 3 §), with an appeal instruction. The requester can appeal to the administrative
-court of appeal (*kammarrätten*) within three weeks (OSL 6 kap. 7–8 §§, 11 §, förvaltningslagen 43–46 §§). A decision to
-release cannot be appealed.
+Confidentiality is assessed under OSL item by item (with individual legal provisions per masking box where multiple
+provisions apply). A refusal, masking, or **release with conditions** (*förbehåll*, OSL 10 kap. 14 § — named recipient,
+secure delivery, always appealable) is a written decision by someone in the board's delegation decision (OSL 6 kap.
+3 §), with an appeal instruction. For public-document (TF) decisions, the requester can appeal to the administrative
+court of appeal (*kammarrätten*) within three weeks (OSL 6 kap. 7–8 §§, 11 §, förvaltningslagen 43–46 §§). Fee
+decisions can be appealed to *Skatteverket* (4 § förordning (2026:1760)). By contrast, decisions on GDPR registerutdrag
+(art. 15) cannot be appealed at all by an independent operator (7 kap. 2 § dataskyddslagen applies only to
+public authorities); individuals are directed to IMY (art. 77) and civil court (art. 79). A decision to release in full
+without conditions cannot be appealed. Documents subject to an open request, active appeal, open supervisory case
+(`TILLSYN`), GDPR art. 18 restriction, or manual legal hold (*gallringsstopp*) are blocked from disposal. This is a product rule, so that a document is not destroyed while someone can still
+ask for it or a court can still review it.
 
 ## Student cases
 
 Skollagen 6 kap. 10 § requires staff to tell the principal about serious or repeated kränkande behandling, and always
-about kränkning by staff; the principal reports to the operator, which investigates promptly (10 a §). The student case
-module follows these steps; see the plan `docs/plan/2026-10-21_eht.md`.
+about kränkning by staff; the principal reports to the operator, which investigates promptly (10 a §). For repeated or
+extended absence, skollagen 7 kap. 19 a § requires an investigation and report to the operator, and 7 kap. 22 § requires
+notifying the pupil's home municipality (*hemkommun*) for pupils subject to compulsory schooling. Confiscated items not
+returned after a lesson are documented under skollagen 5 kap. 22–24 §§. The student case module follows these steps;
+see the plan `docs/plan/2026-10-21_eht.md`.

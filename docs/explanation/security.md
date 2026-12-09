@@ -15,14 +15,16 @@ How Autodiarium protects the register, and why each measure is there.
 - **Lockout.** Ten wrong tries within 15 minutes lock the login for 15 minutes.
 - **Sessions.** The cookie holds only a random session id; the database stores only its hash. A session ends after two
   hours without activity and after twelve hours at most, and when the person logs out or is deactivated.
-- **Step-up.** A decision to mask or refuse is confirmed by the person again before it is saved.
+- **Step-up.** A decision to mask, attach conditions (*förbehåll*) or refuse is confirmed in the web with a browser
+  confirmation popup before it is saved; API and MCP clients confirm with their login code.
 
 See [Create an account and recover it](../how-to/konto.md).
 
 ## In the browser
 
 - **CSRF.** Every POST from a logged-in page must carry the token from the `csrf` cookie in the `X-CSRF` header. Only
-  the public forms (login, the report form, the public request form, the download page) are exempt.
+  the public/gated forms (login, Personalingång `/lamna-in` behind its verified session cookie, the report form, the
+  public request form, the public complaint form `/klagomal/lamna`, and the download page) are exempt.
 - **No inline code.** The Content Security Policy forbids inline JavaScript and CSS. Pages also send
   `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`, and HSTS when
   `DIARIUM_HTTPS=1`.
@@ -37,9 +39,11 @@ See [Create an account and recover it](../how-to/konto.md).
 
 ## The audit log
 
-Every change, decision, release, export, disposal, login and AI call is a row in the audit log. Each row holds a hash of
-the row before, so a row changed or removed afterwards breaks the chain. The auditor checks the chain on their page,
-and the system administrator with `diarium-verifiera`. Rows never contain personal names.
+Every change, decision, release, export, disposal, login, AI call and **READ access** (`db.logg_las`: student cases,
+EHT task forms, student cards, inline PDF page previews with 60s deduplication, documents, cases, requests, API reads
+and Fråga AI reads) is a row in the audit log. Each row holds a hash of the row before, so a row changed or removed
+afterwards breaks the chain. The auditor checks the chain on their page, and the system administrator with
+`diarium-verifiera`. Rows never contain personal names.
 
 ## Backups
 

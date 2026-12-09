@@ -13,7 +13,7 @@ system behind them.
 | The register entry: date, sender or recipient, a description | `handling` | The same. The description is written without names or sensitive details |
 | Requests for documents: who asked (optional, the requester may be anonymous), contact, what they asked for | `begaran` | To answer and to prove it was answered on time |
 | Student cases: participants, tasks, forms, notes | `arende`, `arende_deltagare`, `arende_uppgift` | The school's duties on kränkande behandling, absence and student health |
-| The school register: students, staff, guardians (name, e-mail, class, title, mentor, phone for guardians, gender for statistics, a yes/no flag for protected personal data) | `person`, `person_mentor`, `person_vardnadshavare` | To link reports and cases to the right people |
+| The school register: students, staff, guardians (name, e-mail, class, title, mentor, phone for guardians, gender for statistics, a yes/no flag for protected personal data — via Google sync, CSV/Excel import without Google, InfoMentor, or manual entry) | `person`, `person_mentor`, `person_vardnadshavare` | To link reports and cases to the right people |
 | Users: name, e-mail, role, login hashes | `anvandare`, `session`, `aktivering`, `inlogg_steg2` | Login and access control |
 | The audit log: who did what and when, without names | `audit_logg` | Accountability (GDPR art. 5.2) and the auditor's checks |
 
@@ -24,8 +24,10 @@ reason of protected personal data, passwords or login codes in plain text.
 
 Access follows the role ([Roles and permissions](../reference/roles.md)). The student health team and the principal
 see the student cases; the registrar does not see their participants. The auditor and the governing body read a
-student case only when it is closed and the names are replaced. Every view of a student case or a student card is
-logged. Mail from Autodiarium contains only counts and links, never names or details.
+student case only when it is closed and the names are replaced. Complete **READ access logging** (`db.logg_las`,
+without personal names) records every opening of student cases, EHT task forms, student cards, inline PDF page
+previews (with 60-second deduplication), documents, cases, requests, API reads and Fråga AI page/case reads. Mail
+from Autodiarium contains only counts and links, never names or details.
 
 ## Where the data goes
 
@@ -36,23 +38,30 @@ logged. Mail from Autodiarium contains only counts and links, never names or det
 - **Releases.** A released document goes to the requester after a person's assessment, masked where the law requires.
 - **Web search** (optional, Brave Search) searches only for the school's own details, such as opening hours.
 
-## Retention
+## Retention and legal hold (gallringsstopp)
 
-Documents are kept as the information management plan (*informationshanteringsplan*) says, and never disposed of
-earlier than seven years after they came in or were made. Disposal (*gallring*) needs the board's signed decision and
-a person with delegation, who disposes on the page `/gallring`. Each disposal is saved as a decision, logged and
-written in the disposal journal. A public document is not deleted because someone asks for erasure: the right to erasure does not apply when
-the law requires the school to keep it (GDPR art. 17.3 b).
+Documents are kept as the information management plan (*informationshanteringsplan*, 9 KlaSSa processes and 88 document
+types) says, and never disposed of earlier than seven years after they came in or were made. Disposal (*gallring*)
+needs the board's signed decision and a person with delegation, who disposes on the page `/gallring`. Each disposal is
+saved as a decision, logged and written in the disposal journal. Documents under **gallringsstopp** (manual legal hold
+on a document or case, or automatic hold from an open request, active appeal, open `TILLSYN` supervisory case, or GDPR
+art. 18 restriction) are blocked from disposal; once their retention period has passed they are listed under `#stoppade-gallring` on `/gallring`. A public document
+is not deleted because someone asks for erasure: the right to erasure does not apply when the law requires the school to
+keep it (GDPR art. 17.3 b).
 
 ## The rights of the data subject
 
-A request about one's own data is registered as its own kind of case (*Begäran enligt GDPR*) with a one-month target.
-The templates under Hjälp cover access, rectification, erasure, restriction and extension. A correction never changes
-a public document afterwards: a new, correct detail is added, and the old one stays in the document and the log.
+A request for access to one's own data (GDPR art. 15) is registered as *Begäran enligt GDPR* with a one-month target;
+because an independent school operator is not a public authority under 7 kap. 2 § dataskyddslagen, decisions on
+registerutdrag cannot be appealed and instead direct the individual to IMY (art. 77) and civil court
+(art. 79). Erasure requests (art. 17) are registered as `GDPR_RADERING` cases with a 1-click refusal template
+(`gdpr_radering_avslag`) where statutory retention applies. The templates under Hjälp cover access, rectification,
+erasure, restriction and extension. A correction never changes a public document afterwards: a new, correct detail is
+added, and the old one stays in the document and the log.
 
 The target can be extended once by two months (art. 12.3), within the first month and with a reason. A document can
-be marked as restricted (art. 18): it is kept and can still be requested, but it is not disposed of and the AI does
-not use it until the restriction is lifted.
+be marked as restricted (art. 18): it is kept and can still be requested under the principle of public access (assessed
+by a human), but it is blocked from disposal, internal staff release and AI processing until the restriction is lifted.
 
 ## Personal data breaches
 

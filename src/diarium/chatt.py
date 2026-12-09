@@ -175,9 +175,14 @@ def verktyg_for(roll):
             "function": {
                 "name": "skapa_arende",
                 "description": ("Föreslå ett nytt ärende. Personen får frågan Ja eller Nej i chatten. Står personen "
-                                "på en handling, kopplas handlingen till ärendet."),
+                                "på en handling, kopplas handlingen till ärendet. För begäran om radering (GDPR art. 17) "
+                                "använd typ='GDPR_RADERING'."),
                 "parameters": {"type": "object", "properties": {
-                    "rubrik": {"type": "string", "description": "Kort rubrik, högst 80 tecken, utan personuppgifter"}},
+                    "rubrik": {"type": "string", "description": "Kort rubrik, högst 80 tecken, utan personuppgifter"},
+                    "typ": {"type": "string",
+                            "enum": ["ARENDE", "GDPR_RADERING", "TILLSYN", "PU_INCIDENT", "KLAGOMAL_SKOLA",
+                                     "KLAGOMAL", "AVTAL", "PERSONAL"],
+                            "description": "Valfri ärendetyp (standard ARENDE; GDPR_RADERING för radering enligt art. 17)"}},
                     "required": ["rubrik"]},
             }
         })
@@ -196,14 +201,99 @@ def verktyg_for(roll):
             "type": "function",
             "function": {
                 "name": "registrera_begaran",
-                "description": ("Föreslå att en begäran som kom per telefon eller besök registreras. "
-                                "Personen får frågan Ja eller Nej i chatten."),
+                "description": ("Föreslå att en begäran registreras (telefon, besök, brev eller mejl). "
+                                "Personen får frågan Ja eller Nej i chatten. GDPR avser registerutdrag (art. 15); "
+                                "för radering (art. 17) använd skapa_arende med typ='GDPR_RADERING'."),
                 "parameters": {"type": "object", "properties": {
                     "text": {"type": "string", "description": "Vad personen begär, kort. Aldrig vem den sökande är."},
-                    "kanal": {"type": "string", "enum": ["TELEFON", "BESOK"]},
+                    "kanal": {"type": "string", "enum": ["TELEFON", "BESOK", "BREV", "MEJL"]},
                     "typ": {"type": "string", "enum": ["TF", "GDPR"],
-                            "description": "TF = allmän handling, GDPR = egna personuppgifter"}},
+                            "description": "TF = allmän handling, GDPR = registerutdrag (art. 15)"},
+                    "kalla_handling_id": {"type": "integer", "description": "Valfritt id på handlingen där begäran kom in"}},
                     "required": ["text", "kanal", "typ"]},
+            }
+        })
+        bas.append({
+            "type": "function",
+            "function": {
+                "name": "gallringsstopp",
+                "description": ("Föreslå att sätta eller häva manuellt gallringsstopp (legal hold) på den handling "
+                                "eller det ärende som personen tittar på nu. Personen får frågan Ja eller Nej."),
+                "parameters": {"type": "object", "properties": {
+                    "atgard": {"type": "string", "enum": ["satt", "hav"], "description": "satt för nytt stopp, hav för att häva"},
+                    "typ": {"type": "string", "enum": ["TILLSYN", "TVIST", "UTREDNING", "ANNAT"],
+                            "description": "Orsakstyp (krävs vid satt)"},
+                    "skal": {"type": "string", "description": "Kort skäl utan elevnamn (krävs vid satt)"}},
+                    "required": ["atgard"]},
+            }
+        })
+        bas.append({
+            "type": "function",
+            "function": {
+                "name": "begransa_behandling",
+                "description": ("Föreslå att begränsa behandlingen av den handling personen tittar på enligt GDPR art. 18 "
+                                "(döljs för AI och stoppas från gallring/tjänsteutlämnande, men kan prövas enligt TF), "
+                                "eller häva begränsningen. Personen får frågan Ja eller Nej."),
+                "parameters": {"type": "object", "properties": {
+                    "atgard": {"type": "string", "enum": ["satt", "hav"]},
+                    "skal": {"type": "string", "description": "Skäl (krävs vid satt)"}},
+                    "required": ["atgard"]},
+            }
+        })
+        bas.append({
+            "type": "function",
+            "function": {
+                "name": "skapa_uppgift",
+                "description": ("Föreslå en ny uppgift i det öppna ärende som personen tittar på nu (/arenden/{id}). "
+                                "Personen får frågan Ja eller Nej."),
+                "parameters": {"type": "object", "properties": {
+                    "text": {"type": "string", "description": "Vad som ska göras"},
+                    "ansvarig": {"type": "string", "description": "Användarens id (t.ex. '2') eller 'person:<id>' för personal"},
+                    "senast": {"type": "string", "description": "ÅÅÅÅ-MM-DD"},
+                    "instruktion": {"type": "string", "description": "Valfri kort instruktion"}},
+                    "required": ["text", "ansvarig", "senast"]},
+            }
+        })
+        bas.append({
+            "type": "function",
+            "function": {
+                "name": "tilldela_arende",
+                "description": ("Föreslå att tilldela det öppna ärende som personen tittar på (/arenden/{id}) till en "
+                                "användare och/eller sätta tidsmål. Det du inte anger behålls; ansvarig_id 0 tar bort ansvarig. "
+                                "Personen får frågan Ja eller Nej."),
+                "parameters": {"type": "object", "properties": {
+                    "ansvarig_id": {"type": "integer", "description": "Användarens id (0 tar bort ansvarig)"},
+                    "tidsmal_at": {"type": "string", "description": "Valfritt tidsmål ÅÅÅÅ-MM-DD"}}},
+            }
+        })
+        bas.append({
+            "type": "function",
+            "function": {
+                "name": "gdpr_forlang",
+                "description": ("Föreslå att förlänga tidsfristen för den GDPR-begäran (registerutdrag) som personen "
+                                "tittar på med upp till två månader (art. 12.3). Personen får frågan Ja eller Nej."),
+                "parameters": {"type": "object", "properties": {
+                    "skal": {"type": "string", "description": "Skäl för förlängningen"}},
+                    "required": ["skal"]},
+            }
+        })
+    if roll == "ADMIN":
+        bas.append({
+            "type": "function",
+            "function": {
+                "name": "kalendarium_atgard",
+                "description": ("Föreslå en åtgärd i kalendariet: lägg till egen händelse (lagg_till) eller markera/"
+                                "ångra samråd med kommunens arkivmyndighet (arkivmyndighet_klar / arkivmyndighet_angra). "
+                                "Personen får frågan Ja eller Nej."),
+                "parameters": {"type": "object", "properties": {
+                    "atgard": {"type": "string", "enum": ["lagg_till", "arkivmyndighet_klar", "arkivmyndighet_angra"]},
+                    "titel": {"type": "string", "description": "Händelsens titel (vid lagg_till)"},
+                    "datum": {"type": "string", "description": "ÅÅÅÅ-MM-DD (vid lagg_till)"},
+                    "upprepa": {"type": "string", "enum": ["", "AR", "HALVAR", "KVARTAL"], "description": "Valfri upprepning"},
+                    "paminn": {"type": "integer", "description": "Dagar före som påminnelsen visas (valfritt)"},
+                    "beskrivning": {"type": "string", "description": "Valfri beskrivning"},
+                    "notering": {"type": "string", "description": "Valfri notering (vid arkivmyndighet_klar)"}},
+                    "required": ["atgard"]},
             }
         })
     if roll == "ADMIN":
@@ -223,6 +313,7 @@ def verktyg_for(roll):
                         "datum": {"type": "string", "description": "ÅÅÅÅ-MM-DD TT:MM"},
                         "avsandare": {"type": "string"},
                         "mottagare": {"type": "string"},
+                        "upprattad_av": {"type": "string", "description": "Vem som skrivit/upprättat handlingen"},
                         "process_kod": {"type": "string", "description": "Processkod, till exempel 3.2"},
                         "handlingstyp": {"type": "string",
                                          "description": "Typ av handling ur den valda processens lista i informationshanteringsplanen (styr bevarandetiden). Tom sträng tar bort typen."},
@@ -230,7 +321,7 @@ def verktyg_for(roll):
                                              "description": "Tagg-slugs att lägga till"},
                         "taggar_ta_bort": {"type": "array", "items": {"type": "string"},
                                            "description": "Tagg-slugs att ta bort"},
-                        "kanal": {"type": "string", "description": "Kanalkod, till exempel MEJL, BREV, SKANNER, UPLOAD, TELEFON, BESOK"},
+                        "kanal": {"type": "string", "description": "Kanalkod, till exempel MEJL, BREV, SKANNER, UPLOAD, PORTAL, TELEFON, BESOK"},
                         "riktning": {"type": "string", "enum": ["INKOMMEN", "UPPRATTAD"]},
                         "allman_status": {"type": "string", "enum": sorted(service.ALLOWED_ALLMAN_STATUS),
                                           "description": "ALLMAN, EJ_ALLMAN (inte allmän), RINGA_BETYDELSE, FORE_2027"},
@@ -353,12 +444,16 @@ VERKTYG_TEXT = {
     "skapa_arende": "förberett nytt ärende", "koppla_till_arende": "förberett ärendekoppling",
     "registrera_begaran": "förberett ny begäran", "godkann_handling": "förberett godkännande",
     "expediera_begaran": "förberett expediering", "hantera_rattelse": "förberett rättelse",
-    "sekretess_foresla": "startat sekretessförslag",
+    "sekretess_foresla": "startat sekretessförslag", "gallringsstopp": "förberett gallringsstopp",
+    "begransa_behandling": "förberett begränsning (art. 18)", "skapa_uppgift": "förberett ny uppgift",
+    "tilldela_arende": "förberett tilldelning", "gdpr_forlang": "förberett förlängd tidsfrist",
+    "kalendarium_atgard": "förberett kalendarium",
     "elevarenden_sok": "sökt bland elevärenden", "las_elevarende": "läst elevärendet",
     "personer_sok": "sökt i skolregistret", "las_person": "läst personkortet",
     "matcha_namn": "matchat namn i skolregistret", "ta_arende": "förberett att ta ärendet",
     "lagg_till_deltagare": "förberett ny deltagare", "lagg_till_uppgift": "förberett ny uppgift",
     "skriv_anteckning": "förberett anteckning", "fyll_i_uppgift": "förberett AI-utkast",
+    "skapa_elevarende": "förberett nytt elevärende", "be_om_komplettering": "förberett kompletteringsfråga",
 }
 
 
@@ -743,13 +838,15 @@ async def svara(conn, user, fraga, historik, sida=None):
                                f"\n\n{chatt_installningar.granssnitt_karta(user, sida)}")
     if roll == "REVISOR":
         messages[0]["content"] += (
-            "\n\n## Vad revisorn kan göra\nRevisorn granskar att diariet sköts rätt, men har inte tillgång till innehållet "
-            "i diariet: inte sökningen, ärenden, handlingar, begäranden eller beslut. Du kan inte heller söka eller öppna "
-            "sådant åt revisorn. Ber revisorn dig söka efter ärenden, handlingar, elever, personer eller begäranden: säg "
-            "direkt och kort att revisorn inte har tillgång till det i Diariet. Sök inte i handboken i stället, och "
-            "erbjud aldrig att öppna ett ärende, en handling eller en begäran. Säg vad revisorn kan göra: verifiera "
-            "loggen på sidan [Verifiera loggen](/logg/verifiera), läsa [handboken för revisorn](/hjalp/handbok/revisor) "
-            "och lagwikin. Vill revisorn granska ett visst ärende, kan registratorn visa det.")
+            "\n\n## Vad revisorn kan göra\nRevisorn har läsande granskningsvyer i gränssnittet: startsidan Idag "
+            "(med Regelefterlevnad och tillsyn), Sök och Bläddra (diariets metadata utan dokumentfiler), Granskning "
+            "(/granskning med slumpade stickprov, förhandsgranskning och CSV-export), Elevärenden (/elevarenden, bara "
+            "metadata), Statistik (/statistik), Informationshanteringsplan (/ihp), Styrdokument (/styrdokument), "
+            "Verifiera loggen (/logg/verifiera) och på enskilda handlingar Loggen för handlingen (#handlingslogg). "
+            "Revisorn öppnar en dokumentfil bara med ett angivet skäl som loggas, och av en sekretessmarkerad handling bara "
+            "en maskerad version. Revisorn ser aldrig elevhälsans EHT-sidor eller innehåll i sekretessprövningar "
+            "och kan aldrig ändra något. Du som chatt har inte verktyg för att söka eller läsa enskilda handlingar/ärenden "
+            "åt revisorn — hänvisa revisorn till sidorna ovan, [handboken för revisorn](/hjalp/handbok/revisor) och lagwikin.")
     plats = sida_text(sida)
     if plats:
         messages[0]["content"] += f"\n\n## Sidan som personen tittar på nu\n{plats}"
@@ -850,7 +947,9 @@ async def svara(conn, user, fraga, historik, sida=None):
                 verktygsanrop += 1
                 if namn in ("andra_handling", "skapa_arende", "koppla_till_arende", "registrera_begaran", "godkann_handling",
                             "expediera_begaran", "hantera_rattelse", "hantera_tagg", "andra_installning",
-                            "sakerhetskopia_starta", "sakerhetskopia_installning"):
+                            "sakerhetskopia_starta", "sakerhetskopia_installning",
+                            "gallringsstopp", "begransa_behandling", "skapa_uppgift", "tilldela_arende",
+                            "gdpr_forlang", "kalendarium_atgard"):
                     res, fraga_ = bekrafta(conn, user, sida, namn, args)
                     if fraga_:
                         res = {"vantar_pa_svar": True, "fragan_som_visas": fraga_["fraga"],
@@ -887,7 +986,7 @@ async def svara(conn, user, fraga, historik, sida=None):
     # Gränsen är nådd: be om ett svar med det modellen redan har, utan fler verktyg.
     messages.append({"role": "user", "content": f"(Meddelande från Diariet, inte från personen.) Du har använt alla {MAX_UPPSLAG} uppslag för den här frågan. "
                      "Svara nu med det du redan vet, utan fler verktyg. Säg vad du inte hann kontrollera, och förklara "
-                     "kort varför det finns en gräns (se \"Hur många uppslag du kan göra\")."})
+                     "kort varför det finns en gräns (se \"Minne och arbetsgräns\")."})
     try:
         svar = await anropa_llm(messages, [])
         text = svar.get("content") if not svar.get("tool_calls") else None
@@ -1022,7 +1121,7 @@ def bekrafta(conn, user, sida, namn, args):
     if namn == "expediera_begaran":
         if user.get("roll") not in ("ADMIN", "BESLUTSFATTARE"):
             return {"fel": "verktyget är inte tillåtet"}, None
-        m = re.fullmatch(r"/begaran/(\d+)", str(sida or "").split("?")[0])
+        m = re.fullmatch(r"/(?:begaran|beslut)/(\d+)", str(sida or "").split("?")[0])
         if not m:
             return {"fel": "Öppna begäran först."}, None
         b = conn.execute("SELECT status FROM begaran WHERE id = ?", (int(m.group(1)),)).fetchone()
@@ -1031,11 +1130,190 @@ def bekrafta(conn, user, sida, namn, args):
         return {}, {"action": f"/api/begaran/{m.group(1)}/expediera", "falt": {},
                     "fraga": "Har du skickat handlingarna eller bokat tid för läsning på plats? "
                              "Vill du markera begäran som expedierad?"}
-    # Registratorn och beslutsfattaren registrerar. Rättelser och tagglistan hanterar bara registratorn.
-    if user.get("roll") not in (("ADMIN",) if namn in ("hantera_rattelse", "hantera_tagg") else ("ADMIN", "BESLUTSFATTARE")):
+    # Registratorn och beslutsfattaren registrerar. Rättelser, tagglistan och kalendariet hanterar bara registratorn.
+    if user.get("roll") not in (("ADMIN",) if namn in ("hantera_rattelse", "hantera_tagg", "kalendarium_atgard")
+                                else ("ADMIN", "BESLUTSFATTARE")):
         return {"fel": "verktyget är inte tillåtet"}, None
     if namn == "hantera_tagg":
         return _bekrafta_hantera_tagg(conn, hid, args)
+    if namn == "gallringsstopp":
+        vag = str(sida or "").split("?")[0]
+        ma = re.fullmatch(r"/arenden/(\d+)", vag)
+        atgard = str(args.get("atgard") or "").strip()
+        if atgard not in ("satt", "hav"):
+            return {"fel": "Ange atgard: 'satt' eller 'hav'."}, None
+        if hid:
+            tabell, oid, action = "handling", hid, f"/api/handlingar/{hid}/gallringsstopp"
+            rad = conn.execute("SELECT beskrivning, gallringsstopp_at FROM handling WHERE id = ? AND gallrad_at IS NULL",
+                               (hid,)).fetchone()
+            etikett = f"handling {hid} – {rad['beskrivning']}" if rad else ""
+        elif ma:
+            oid = int(ma.group(1))
+            tabell, action = "arende", f"/api/arenden/{oid}/gallringsstopp"
+            rad = conn.execute("SELECT arende_nr, rubrik, gallringsstopp_at FROM arende WHERE id = ?", (oid,)).fetchone()
+            etikett = f"ärende {rad['arende_nr']} – {rad['rubrik']}" if rad else ""
+        else:
+            return {"fel": "Öppna handlingen eller ärendet först."}, None
+        if not rad:
+            return {"fel": "Handlingen eller ärendet finns inte."}, None
+        if atgard == "hav":
+            if not rad["gallringsstopp_at"]:
+                return {"fel": "Det finns inget manuellt gallringsstopp att häva här."}, None
+            return {"vantar_pa_svar": True}, {
+                "action": action, "falt": {"upphor": "1"},
+                "fraga": f"Vill du häva det manuella gallringsstoppet på {etikett}?",
+            }
+        typ = str(args.get("typ") or "").strip().upper()
+        skal = " ".join(str(args.get("skal") or "").split())[:500]
+        if typ not in service.GALLRINGSSTOPP_TYPER:
+            return {"fel": "Välj typ bland: " + ", ".join(service.GALLRINGSSTOPP_TYPER) + "."}, None
+        if not skal:
+            return {"fel": "Ange ett kort skäl för gallringsstoppet (utan elevnamn)."}, None
+        typ_namn = service.GALLRINGSSTOPP_TYPER[typ]
+        return {"vantar_pa_svar": True}, {
+            "action": action, "falt": {"typ": typ, "skal": skal},
+            "fraga": f"Vill du sätta gallringsstopp ({typ_namn}: ”{skal}”) på {etikett}?",
+        }
+    if namn == "begransa_behandling":
+        if not hid:
+            return {"fel": "Öppna handlingen först."}, None
+        atgard = str(args.get("atgard") or "").strip()
+        if atgard not in ("satt", "hav"):
+            return {"fel": "Ange atgard: 'satt' eller 'hav'."}, None
+        h = conn.execute("SELECT beskrivning, begransad_at FROM handling WHERE id = ? AND gallrad_at IS NULL", (hid,)).fetchone()
+        if not h:
+            return {"fel": "Handlingen finns inte."}, None
+        if atgard == "hav":
+            if not h["begransad_at"]:
+                return {"fel": "Handlingen har ingen aktiv begränsning (art. 18)."}, None
+            return {"vantar_pa_svar": True}, {
+                "action": f"/api/handlingar/{hid}/begransa", "falt": {"upphor": "1"},
+                "fraga": f"Vill du häva begränsningen av behandling (GDPR art. 18) på handling {hid} – {h['beskrivning']}?",
+            }
+        skal = " ".join(str(args.get("skal") or "").split())[:500]
+        if not skal:
+            return {"fel": "Ange skäl för begränsning enligt GDPR art. 18."}, None
+        return {"vantar_pa_svar": True}, {
+            "action": f"/api/handlingar/{hid}/begransa", "falt": {"skal": skal},
+            "fraga": f"Vill du begränsa behandlingen (GDPR art. 18: ”{skal}”) för handling {hid} – {h['beskrivning']}? "
+                     "Handlingen döljs då för AI och stoppas från gallring, men kan fortfarande prövas enligt TF.",
+        }
+    if namn == "skapa_uppgift":
+        ma = re.fullmatch(r"/arenden/(\d+)", str(sida or "").split("?")[0])
+        if not ma:
+            return {"fel": "Öppna ärendet först (/arenden/{id})."}, None
+        aid = int(ma.group(1))
+        a = conn.execute("SELECT arende_nr, rubrik, status FROM arende WHERE id = ?", (aid,)).fetchone()
+        if not a:
+            return {"fel": "Ärendet finns inte."}, None
+        if a["status"] != "OPPEN":
+            return {"fel": "Ärendet är avslutat."}, None
+        text = " ".join(str(args.get("text") or "").split())[:500]
+        ansv = str(args.get("ansvarig") or "").strip()
+        senast = str(args.get("senast") or "").strip()[:10]
+        instr = " ".join(str(args.get("instruktion") or "").split())[:500]
+        if not text or not ansv or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", senast):
+            return {"fel": "Ange text, ansvarig (användar-id eller 'person:<id>') och datum ÅÅÅÅ-MM-DD."}, None
+        if ansv.startswith("person:") and ansv[7:].isdecimal():
+            p = conn.execute("SELECT namn FROM person WHERE id = ? AND aktiv = 1", (int(ansv[7:]),)).fetchone()
+            vem = p["namn"] if p else None
+        elif ansv.isdecimal():
+            u = conn.execute("SELECT namn FROM anvandare WHERE id = ? AND aktiv = 1", (int(ansv),)).fetchone()
+            vem = u["namn"] if u else None
+        else:
+            vem = None
+        if not vem:
+            return {"fel": "Hittade inte den ansvariga personen."}, None
+        falt = {"text": text, "ansvarig": ansv, "tidsmal_at": senast}
+        if instr:
+            falt["instruktion"] = instr
+        return {"vantar_pa_svar": True}, {
+            "action": f"/api/arenden/{aid}/uppgift", "falt": falt,
+            "fraga": f"Vill du lägga till uppgiften ”{text}” för {vem} i ärende {a['arende_nr']}, senast {senast}?",
+        }
+    if namn == "tilldela_arende":
+        ma = re.fullmatch(r"/arenden/(\d+)", str(sida or "").split("?")[0])
+        if not ma:
+            return {"fel": "Öppna ärendet först (/arenden/{id})."}, None
+        aid = int(ma.group(1))
+        a = conn.execute("SELECT arende_nr, rubrik, status, tilldelad_id, tidsmal_at FROM arende WHERE id = ?",
+                         (aid,)).fetchone()
+        if not a:
+            return {"fel": "Ärendet finns inte."}, None
+        if a["status"] != "OPPEN":
+            return {"fel": "Ärendet är avslutat."}, None
+        # Det som modellen inte anger behålls; bara ansvarig_id 0 tar bort ansvarig (granskning 2026-12-07).
+        tid = str(args.get("ansvarig_id") if args.get("ansvarig_id") is not None else "").strip()
+        tidsmal = str(args.get("tidsmal_at") or "").strip()[:10]
+        if tidsmal and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", tidsmal):
+            return {"fel": "Tidsmålet måste skrivas som ÅÅÅÅ-MM-DD."}, None
+        if tid and not tid.isdecimal():
+            return {"fel": "Ogiltigt användar-id."}, None
+        if not tid and not tidsmal:
+            return {"fel": "Ange en ny ansvarig (ansvarig_id 0 tar bort), ett nytt tidsmål eller båda."}, None
+        ny_tid = int(tid) if tid else a["tilldelad_id"]
+        vem = None
+        if ny_tid:
+            u = conn.execute("SELECT namn FROM anvandare WHERE id = ? AND aktiv = 1", (ny_tid,)).fetchone()
+            if not u:
+                return {"fel": "Användaren finns inte."}, None
+            vem = u["namn"]
+        tidsmal = tidsmal or (a["tidsmal_at"] or "")[:10]
+        falt = {"tilldelad_id": str(ny_tid) if vem else "", "tidsmal_at": tidsmal}
+        del_ansv = f"tilldela ärende {a['arende_nr']} till {vem}" if vem else f"ta bort ansvarig på ärende {a['arende_nr']}"
+        del_tid = f" med tidsmål {tidsmal}" if tidsmal else " utan tidsmål"
+        return {"vantar_pa_svar": True}, {
+            "action": f"/api/arenden/{aid}/tilldela", "falt": falt,
+            "fraga": f"Vill du {del_ansv}{del_tid}?",
+        }
+    if namn == "gdpr_forlang":
+        mb = re.fullmatch(r"/(?:begaran|beslut)/(\d+)", str(sida or "").split("?")[0])
+        if not mb:
+            return {"fel": "Öppna GDPR-begäran först."}, None
+        bid = int(mb.group(1))
+        b = conn.execute("SELECT b.status, b.forlangd_at, a.typ FROM begaran b LEFT JOIN arende a ON a.id = b.arende_id "
+                         "WHERE b.id = ?", (bid,)).fetchone()
+        if not b:
+            return {"fel": "Begäran finns inte."}, None
+        if b["typ"] != "BEGARAN_GDPR":
+            return {"fel": "Förlängning med 2 månader gäller bara begäran om registerutdrag enligt GDPR (art. 12.3), inte TF."}, None
+        if b["forlangd_at"]:
+            return {"fel": "Tidsfristen är redan förlängd."}, None
+        skal = " ".join(str(args.get("skal") or "").split())[:500]
+        if not skal:
+            return {"fel": "Ange skäl för förlängningen."}, None
+        return {"vantar_pa_svar": True}, {
+            "action": f"/api/begaran/{bid}/gdpr-forlang", "falt": {"skal": skal},
+            "fraga": f"Vill du förlänga tidsfristen för GDPR-begäran {bid} med upp till två månader (skäl: ”{skal}”)?",
+        }
+    if namn == "kalendarium_atgard":
+        atgard = str(args.get("atgard") or "").strip()
+        if atgard in ("arkivmyndighet_klar", "arkivmyndighet_angra"):
+            klar = "1" if atgard == "arkivmyndighet_klar" else "0"
+            notering = " ".join(str(args.get("notering") or "").split())[:500]
+            fraga = (f"Vill du markera samråd med kommunens arkivmyndighet som klart{f' (notering: ”{notering}”)' if notering else ''}?"
+                     if klar == "1" else "Vill du ångra klarmarkeringen för samråd med kommunens arkivmyndighet?")
+            return {"vantar_pa_svar": True}, {
+                "action": "/api/kalendarium/arkivmyndighet",
+                "falt": {"klar": klar, **({"notering": notering} if notering else {})},
+                "fraga": fraga,
+            }
+        if atgard == "lagg_till":
+            titel = " ".join(str(args.get("titel") or "").split())[:120]
+            datum = str(args.get("datum") or "").strip()[:10]
+            if not titel or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", datum):
+                return {"fel": "Ange titel och datum (ÅÅÅÅ-MM-DD) för kalenderhändelsen."}, None
+            upprepa = str(args.get("upprepa") or "").strip().upper()
+            if upprepa not in ("", "AR", "HALVAR", "KVARTAL"):
+                upprepa = ""
+            paminn = str(args.get("paminn") or "14")
+            beskr = " ".join(str(args.get("beskrivning") or "").split())[:500]
+            return {"vantar_pa_svar": True}, {
+                "action": "/api/kalendarium",
+                "falt": {"titel": titel, "datum": datum, "upprepa": upprepa, "paminn": paminn, "beskrivning": beskr},
+                "fraga": f"Vill du lägga till händelsen ”{titel}” ({datum}) i kalendariet?",
+            }
+        return {"fel": "Okänd kalendariumåtgärd."}, None
     if namn == "hantera_rattelse":
         try:
             rid = int(args.get("id"))
@@ -1052,13 +1330,20 @@ def bekrafta(conn, user, sida, namn, args):
                              f"till ”{r['nytt_varde']}”?"}
     if namn == "skapa_arende":
         rubrik = " ".join(str(args.get("rubrik") or "").split())
+        typ = str(args.get("typ") or "ARENDE").strip().upper()
+        tillatna_typer = ("ARENDE", "GDPR_RADERING", "TILLSYN", "PU_INCIDENT", "KLAGOMAL_SKOLA", "KLAGOMAL", "AVTAL", "PERSONAL")
+        if typ not in tillatna_typer:
+            return {"fel": "Välj ärendetyp bland: " + ", ".join(tillatna_typer) + "."}, None
+        if not rubrik and typ == "GDPR_RADERING":
+            rubrik = "Begäran om radering enligt GDPR"
         if not rubrik:
             return {"fel": "Skriv en rubrik."}, None
         fel = service.validate_beskrivning(rubrik)
         if fel:
             return {"fel": "Rubriken går inte: " + "; ".join(fel)}, None
-        falt = {"rubrik": rubrik}
-        fraga = f"Vill du skapa ärendet ”{rubrik}”"
+        falt = {"rubrik": rubrik, **({"typ": typ} if typ != "ARENDE" else {})}
+        typ_etikett = service.ARENDE_TYPER.get(typ, typ)
+        fraga = f"Vill du skapa ärendet ”{rubrik}”" + (f" ({typ_etikett})" if typ != "ARENDE" else "")
         if hid:
             falt["handling_id"] = hid
             fraga += f" och koppla handling {hid} till det"
@@ -1076,14 +1361,19 @@ def bekrafta(conn, user, sida, namn, args):
                                           "fraga": f"Vill du koppla handling {hid} till ärende {nr} – {a['rubrik']}?"}
     if namn == "registrera_begaran":
         text = " ".join(str(args.get("text") or "").split())[:2000]
-        kanal = args.get("kanal") if args.get("kanal") in ("TELEFON", "BESOK") else None
+        kanal = args.get("kanal") if args.get("kanal") in ("TELEFON", "BESOK", "BREV", "MEJL") else None
         typ = args.get("typ") if args.get("typ") in ("TF", "GDPR") else None
         if not text or not kanal or not typ:
-            return {"fel": "Ange vad som begärs, om det kom per telefon eller besök, och om det gäller "
-                           "allmän handling (TF) eller egna personuppgifter (GDPR)."}, None
-        vad = {"TF": "allmän handling", "GDPR": "egna personuppgifter"}[typ]
-        hur = {"TELEFON": "telefon", "BESOK": "besök"}[kanal]
-        return {"vantar_pa_svar": True}, {"action": "/api/begaran", "falt": {"text": text, "kanal": kanal, "typ": typ},
+            return {"fel": "Ange vad som begärs, kanal (TELEFON, BESOK, BREV eller MEJL) och typ "
+                           "(TF för allmän handling eller GDPR för registerutdrag)."}, None
+        falt = {"text": text, "kanal": kanal, "typ": typ}
+        khid = args.get("kalla_handling_id")
+        if khid is not None and str(khid).strip().isdecimal():
+            if conn.execute("SELECT 1 FROM handling WHERE id = ? AND gallrad_at IS NULL", (int(khid),)).fetchone():
+                falt["kalla_handling_id"] = int(khid)
+        vad = {"TF": "allmän handling", "GDPR": "egna personuppgifter (registerutdrag)"}[typ]
+        hur = {"TELEFON": "telefon", "BESOK": "besök", "BREV": "brev", "MEJL": "mejl"}[kanal]
+        return {"vantar_pa_svar": True}, {"action": "/api/begaran", "falt": falt,
                                           "fraga": f"Vill du registrera en begäran om {vad} ({hur}): ”{text}”? "
                                                    "Tidsmålet börjar räknas nu."}
     if namn == "sakerhetskopia_starta":
@@ -1158,25 +1448,37 @@ def bekrafta(conn, user, sida, namn, args):
 
 
 def vantar_pa_mig(conn, user):
-    """Bara antal, aldrig innehåll."""
-    n = lambda sql, *p: conn.execute(sql, p).fetchone()[0]
+    """Bara antal (heltal), aldrig innehåll."""
+    from . import gallring, kalendarium
+    n = lambda sql, *p: int(conn.execute(sql, p).fetchone()[0])
     return {
-        "handlingar_att_granska": n("SELECT COUNT(*) FROM handling WHERE granskad_av IS NULL AND gallrad_at IS NULL"),
+        "handlingar_att_granska": n(
+            "SELECT COUNT(*) FROM handling WHERE granskad_av IS NULL AND gallrad_at IS NULL "
+            "AND COALESCE(allman_status, '') != 'EJ_ALLMAN'"
+        ),
         "begaran_oppna": n("SELECT COUNT(*) FROM begaran WHERE status = 'NY'"),
         "begaran_som_du_ansvarar_for": n("SELECT COUNT(*) FROM begaran WHERE status IN ('NY', 'BESLUTAD') "
                                          "AND tilldelad_id = ?", user["id"]),
         "begaran_att_expediera": n("SELECT COUNT(*) FROM begaran WHERE status = 'BESLUTAD'"),
         "rattelseforslag": n("SELECT COUNT(*) FROM rattelse WHERE status = 'FORSLAG'"),
         "olasta_notiser_till_dig": n("SELECT COUNT(*) FROM notis WHERE anvandare_id = ? AND lest = 0", user["id"]),
+        "inlamningar_att_besluta": n("SELECT COUNT(*) FROM inlamning WHERE status = 'VANTAR'"),
+        "tjanstebegaran_oppna": n("SELECT COUNT(*) FROM tjanstebegaran WHERE status = 'NY'"),
+        "taggforslag": n("SELECT COUNT(*) FROM tagg WHERE godkand = 0 AND aktiv = 1"),
+        "kalendarium_snart": int(len(kalendarium.snart(conn))),
+        "gallring_redo": int(len(gallring.kandidater(conn))),
+        "overklaganden_aktiva": n("SELECT COUNT(*) FROM overklagande WHERE status NOT IN ('AVSLUTAT', 'DOM_ATGARDAD', 'FORFALLIT')"),
         "sidan": "/",
     }
 
 
 REVISOR_STANGT = ("/sok", "/arenden", "/handlingar", "/begaran", "/beslut", "/skapa", "/filer", "/installningar",
-                  "/diarieutdrag.csv", "/sok.csv")
-REVISOR_NEJ = ("Revisorn har inte tillgång till innehållet i diariet: inte sökningen, ärenden, handlingar, begäranden "
-               "eller beslut. Säg det kort och vänligt till personen, och erbjud inte att öppna eller söka något sådant. "
-               "Revisorn kan verifiera loggen (/logg/verifiera) och läsa handboken och lagwikin.")
+                  "/diarieutdrag.csv", "/sok.csv", "/gallring", "/kalendarium", "/inlamningar", "/tjanst",
+                  "/hamtlankar", "/plan-mot-krankande-behandling")
+REVISOR_NEJ = ("Revisorn har inte tillgång till att söka eller läsa enskilda handlingar, ärenden eller begäranden via chatten. "
+               "Revisorn kan själv använda sina läsvyer i gränssnittet (Idag, Sök, Bläddra, Granskning "
+               "/granskning, Elevärenden /elevarenden, Statistik /statistik, IHP /ihp, Styrdokument /styrdokument "
+               "och Verifiera loggen /logg/verifiera) samt läsa handboken och lagwikin.")
 
 
 def sida_hinder(conn, user, lank):
@@ -1189,15 +1491,19 @@ def sida_hinder(conn, user, lank):
     roll = user.get("roll")
     if roll == "REVISOR" and any(path == p or path.startswith(p + "/") for p in REVISOR_STANGT):
         return REVISOR_NEJ
-    if (path == "/skapa" or path.startswith("/beslut/")) and roll not in ("ADMIN", "BESLUTSFATTARE"):
+    if path == "/sakerhetskopia" and not user.get("sysadmin"):
+        return "Bara systemadministratören kan öppna Säkerhetskopia."
+    if (path == "/skapa" or path.startswith("/beslut/") or path in (
+            "/gallring", "/kalendarium", "/inlamningar", "/tjanst", "/hamtlankar",
+            "/sedan-sist", "/plan-mot-krankande-behandling") or path.startswith("/tjanst/")) and roll not in ("ADMIN", "BESLUTSFATTARE"):
         return "Personen har inte tillgång till den sidan."
-    if path == "/installningar" and roll != "ADMIN":
+    if (path == "/installningar" or path.startswith("/installningar/")) and roll != "ADMIN":
         return "Bara registratorn kan öppna Inställningar."
     if path == "/logg/verifiera" and roll != "REVISOR":
         return "Bara revisorn kan verifiera loggen."
-    m = re.fullmatch(r"/(handlingar|arenden|begaran)/(\d+)", path)
+    m = re.fullmatch(r"/(handlingar|arenden|begaran|beslut)/(\d+)", path)
     if m:
-        tabell = {"handlingar": "handling", "arenden": "arende", "begaran": "begaran"}[m.group(1)]
+        tabell = {"handlingar": "handling", "arenden": "arende", "begaran": "begaran", "beslut": "begaran"}[m.group(1)]
         if not conn.execute(f"SELECT 1 FROM {tabell} WHERE id = ?", (int(m.group(2)),)).fetchone():
             return "Den sidan finns inte. Använd bara länkar som du har fått av verktygen."
     m = re.fullmatch(r"/wiki/([\w-]+)", path)
@@ -1224,7 +1530,7 @@ def visa_sida(sida_lank, conn=None, user=None):
     return {"visas": lank}, lank
 
 
-CHATT_FALT = ("beskrivning", "datum", "avsandare", "mottagare", "process_kod", "handlingstyp", "riktning", "allman_status")
+CHATT_FALT = ("beskrivning", "datum", "avsandare", "mottagare", "upprattad_av", "process_kod", "handlingstyp", "riktning", "allman_status")
 # Ändringar som tar bort ett skydd. Frågan säger det tydligt, så att personen läser handlingen innan hen svarar Ja.
 SKYDD_BORT = "Obs: ändringen tar bort ett skydd. Kontrollera handlingen innan du svarar Ja."
 
@@ -1469,16 +1775,30 @@ def handling_text(conn, hid):
 
     Bara för registrator och beslutsfattare, som ändå kan öppna filen."""
     h = conn.execute("SELECT h.id, h.beskrivning, COALESCE(h.inkom_at, NULLIF(h.upprattad_at, '')) AS datum, "
-                     "h.riktning, h.avsandare, h.mottagare, h.process_kod, h.handlingstyp, h.bevaras_till, "
-                     "h.ai_vantar, h.allman_status, h.sekretess_lagrum, h.sekretess_falt, h.granskad_av, h.kanal, a.arende_nr "
+                     "h.riktning, h.avsandare, h.mottagare, h.upprattad_av, h.process_kod, h.handlingstyp, h.bevaras_till, "
+                     "h.ai_vantar, h.allman_status, h.sekretess_lagrum, h.sekretess_falt, h.granskad_av, h.kanal, "
+                     "h.datum_osaker, h.gallringsstopp_at, h.gallringsstopp_typ, h.gallringsstopp_skal, "
+                     "h.begransad_at, h.begransad_skal, h.makulerad_at, h.makulerad_orsak, "
+                     "h.sekretess_ai_at, h.auto_godkand_at, a.arende_nr "
                      "FROM handling h LEFT JOIN arende a ON a.id = h.arende_id "
                      "WHERE h.id = ? AND h.gallrad_at IS NULL", (hid,)).fetchone()
     if not h:
         return None
-    d = {k: h[k] for k in h.keys() if k not in ("sekretess_lagrum", "sekretess_falt")}
+    d = {k: h[k] for k in h.keys() if k not in (
+        "sekretess_lagrum", "sekretess_falt", "gallringsstopp_at", "gallringsstopp_typ", "gallringsstopp_skal",
+        "begransad_at", "begransad_skal", "makulerad_at", "makulerad_orsak")}
     d["sekretessmarkering"] = json.loads(h["sekretess_lagrum"] or "[]")
     d["dolda_i_diariet"] = json.loads(h["sekretess_falt"] or "[]")
     d["granskad"] = bool(h["granskad_av"])
+    if h["gallringsstopp_at"]:
+        d["gallringsstopp"] = {"at": h["gallringsstopp_at"], "typ": h["gallringsstopp_typ"], "skal": h["gallringsstopp_skal"]}
+    hinder = service.gallringshinder(conn, hid)
+    if hinder:
+        d["gallringshinder"] = hinder
+    if h["begransad_at"]:
+        d["begransad_art18"] = {"at": h["begransad_at"], "skal": h["begransad_skal"]}
+    if h["makulerad_at"]:
+        d["makulerad"] = {"at": h["makulerad_at"], "orsak": h["makulerad_orsak"]}
 
     # Processnamn
     from .katalog import IHP
@@ -1563,6 +1883,7 @@ def las_sida(conn, user, lank):
     if hinder:
         return {"fel": hinder}
     from . import chatt_installningar
+    from .db import logg_las
     ut = {"sida": path, "beskrivning": beskrivning, "sammanhang": sidans_sammanhang(conn, path)}
     layout = chatt_installningar.sida_layout(path, user)
     if layout:
@@ -1574,12 +1895,15 @@ def las_sida(conn, user, lank):
         uppg = handling_text(conn, int(m.group(1)))
         if not uppg:
             return {"fel": "Handlingen finns inte."}
+        logg_las(conn, "handling", m.group(1), user, kanal="WEBB", efter=json.dumps({"via": "chatten"}), dedup_sek=0)
         ut["uppgifter"] = json.loads(uppg)
         return ut
-    m = re.fullmatch(r"/begaran/(\d+)", path) or re.fullmatch(r"/arenden/(\d+)", path)
+    m = re.fullmatch(r"/(begaran|beslut|arenden)/(\d+)", path)
     if m:
         if not ut["sammanhang"]:
             return {"fel": "Sidan finns inte."}
+        tabell = "arende" if m.group(1) == "arenden" else "begaran"
+        logg_las(conn, tabell, m.group(2), user, kanal="WEBB", efter=json.dumps({"via": "chatten"}), dedup_sek=0)
         return ut
     return ut
 
@@ -1627,11 +1951,13 @@ def sidans_sammanhang(conn, sida):
         hist = handling_historik(conn, int(m.group(1)), namn)
         if hist:
             ut += f"\nHandlingens historik (senast först, bara fältnamn): {_j(hist)}"
-    m = re.fullmatch(r"/begaran/(\d+)", vag)
+    m = re.fullmatch(r"/(?:begaran|beslut)/(\d+)", vag)
     if m:
         bid = int(m.group(1))
         b = conn.execute("SELECT b.id, a.typ, b.kanal AS kom_in_via, b.status, b.mottagen_at, b.tidsmal_at, "
-                         "b.expedierad_at, a.arende_nr, "
+                         "b.expedierad_at, a.arende_nr, b.onskad_form, b.avgift_kr, b.avgift_betald_at, "
+                         "b.myndighet, b.extern_ref, b.lagstod, b.sokning_intygad_at, "
+                         "b.forlangd_at, b.forlangd_skal, "
                          "b.tilldelad_id, b.arende_id FROM begaran b LEFT JOIN arende a ON a.id = b.arende_id "
                          "WHERE b.id = ?", (bid,)).fetchone()
         if b:
@@ -1647,6 +1973,11 @@ def sidans_sammanhang(conn, sida):
                 kalla, av = r.pop("kalla"), r.pop("tillagd_av")
                 r["hittad_av"] = ("AI-stödet (förslag som en människa ska kontrollera)" if kalla == "AI"
                                   else namn.get(str(av)) or "en användare")
+                rutor = [dict(x) for x in conn.execute(
+                    "SELECT m.status, m.lagrum, COUNT(*) AS antal FROM maskning m JOIN fil f ON f.id = m.fil_id "
+                    "WHERE f.handling_id = ? GROUP BY m.status, m.lagrum", (r["handling_id"],))]
+                if rutor:
+                    r["maskningsrutor"] = rutor
                 d["handlingar"].append(r)
             d["kommentarer"] = [{"nar": r["skapad_at"], "vem": namn.get(str(r["anvandare_id"]), "okänd"), "text": r["text"],
                                  "tilldelade": namn.get(str(r["tilldelad_id"])) if r["tilldelad_id"] else None}
@@ -1655,23 +1986,66 @@ def sidans_sammanhang(conn, sida):
             d["beslut"] = [dict(r) for r in conn.execute(
                 "SELECT typ, omfattning, lagrum, motivering, beslutsfattare, beslutat_at FROM beslut WHERE arende_id = ? "
                 "ORDER BY id", (b["arende_id"],))] if b["arende_id"] else []
+            overkl = [dict(r) for r in conn.execute(
+                "SELECT id, status, inkom_at, kammarratt, malnummer, dom_utfall FROM overklagande WHERE begaran_id = ? "
+                "ORDER BY id", (bid,))]
+            if overkl:
+                d["overklaganden"] = overkl
             ut += (f"\nUppgifter om begäran (inte vad som begärs, och aldrig vem som begär). Fältet hittad_av säger vem "
                    f"som hittade varje handling. En kommentar om att någon har letat betyder inte att hen hittade handlingen: {_j(d)}. "
                    f"Pröva och besluta görs på sidan /beslut/{bid}.")
     m = re.fullmatch(r"/arenden/(\d+)", vag)
     if m:
-        a = conn.execute("SELECT id, arende_nr, rubrik, typ, process_kod, status, oppnad_at, avslutad_at FROM arende "
+        a = conn.execute("SELECT id, arende_nr, rubrik, typ, process_kod, status, oppnad_at, avslutad_at, "
+                         "tilldelad_id, tidsmal_at, bevaras_till, avslut_anteckning, "
+                         "gallringsstopp_at, gallringsstopp_typ, gallringsstopp_skal FROM arende "
                          "WHERE id = ?", (int(m.group(1)),)).fetchone()
         if a:
-            d = dict(a)
+            # Ett elevärende sköts i EHT: sidan visar inte uppgifterna eller avslutet för diariets roller (E4).
+            elev = a["typ"] in service.ELEVARENDE_TYPER
+            dolj = ("tilldelad_id", "gallringsstopp_at", "gallringsstopp_typ", "gallringsstopp_skal") + (
+                ("avslut_anteckning",) if elev else ())
+            d = {k: a[k] for k in a.keys() if k not in dolj}
+            d["ansvarig"] = namn.get(str(a["tilldelad_id"])) or "ingen"
+            if a["gallringsstopp_at"]:
+                d["gallringsstopp"] = {"at": a["gallringsstopp_at"], "typ": a["gallringsstopp_typ"], "skal": a["gallringsstopp_skal"]}
             d["handlingar"] = [{"id": r["id"], "datum": r["datum"], "beskrivning": r["beskrivning"],
                                 "granskad": bool(r["granskad_av"])} for r in conn.execute(
                 "SELECT id, COALESCE(inkom_at, NULLIF(upprattad_at, '')) AS datum, beskrivning, granskad_av FROM handling "
                 "WHERE arende_id = ? AND gallrad_at IS NULL ORDER BY id LIMIT 30", (a["id"],))]
+            d["uppgifter"] = [{"id": u["id"], "text": u["text"],
+                               "ansvarig": u["ansvarig_namn"] or namn.get(str(u["ansvarig"])) or u["ansvarig"],
+                               "senast": (u["tidsmal_at"] or "")[:10] or None, "klar": bool(u["klar_at"])}
+                              for u in conn.execute("SELECT id, text, ansvarig, ansvarig_namn, tidsmal_at, klar_at "
+                                                    "FROM arende_uppgift WHERE arende_id = ? ORDER BY id", (a["id"],))
+                              ] if not elev else []
             d["beslut"] = [dict(r) for r in conn.execute(
                 "SELECT typ, omfattning, lagrum, beslutsfattare, beslutat_at FROM beslut WHERE arende_id = ? ORDER BY id",
                 (a["id"],))]
-            ut += f"\nUppgifter om ärendet: {_j(d)}"
+            overkl = [dict(r) for r in conn.execute(
+                "SELECT id, status, inkom_at, malnummer, dom_utfall FROM overklagande WHERE arende_id = ? ORDER BY id",
+                (a["id"],))]
+            if overkl:
+                d["overklaganden"] = overkl
+            ansv_lista = [dict(r) for r in conn.execute(
+                "SELECT id, namn, roll FROM anvandare WHERE aktiv = 1 AND roll IN ('ADMIN', 'BESLUTSFATTARE') ORDER BY namn")]
+            ut += f"\nUppgifter om ärendet: {_j(d)}\nAktiva användare för uppgifter/tilldelning: {_j(ansv_lista)}"
+    if vag == "/gallring":
+        from . import gallring
+        redo = gallring.kandidater(conn)
+        stoppade = gallring.stoppade(conn)
+        ut += f"\nLäget på /gallring: {_j({'redo_att_gallra': len(redo), 'stoppade': len(stoppade)})}"
+    elif vag == "/kalendarium":
+        from . import kalendarium
+        ark = kalendarium.arkivmyndighet_status(conn)
+        snart = [{"titel": h["titel"], "datum": str(h["datum"])} for h in kalendarium.snart(conn)[:10]]
+        ut += (f"\nLäget på /kalendarium: {_j({'kommande_snart': snart, 'arkivmyndighet_kontaktad': bool(ark), 'arkivmyndighet_at': ark.get('at') if isinstance(ark, dict) else None})}")
+    elif vag == "/inlamningar":
+        v = conn.execute("SELECT COUNT(*) FROM inlamning WHERE status = 'VANTAR'").fetchone()[0]
+        ut += f"\nLäget på /inlamningar: {_j({'vantar_pa_beslut': v})}"
+    elif vag == "/tjanst":
+        v = conn.execute("SELECT COUNT(*) FROM tjanstebegaran WHERE status = 'NY'").fetchone()[0]
+        ut += f"\nLäget på /tjanst: {_j({'oppna_tjanstebegaran': v})}"
     return ut
 
 
@@ -1679,15 +2053,34 @@ SIDOR = [
     (r"/", "Idag (det som väntar på personen)"),
     (r"/sok", "Sök (listan med handlingar)"),
     (r"/begaran/(\d+)", "begäran {0}"),
+    (r"/begaran/(\d+)/overklaga", "Överklagande i begäran {0}"),
     (r"/beslut/(\d+)", "Beslut i begäran {0}"),
     (r"/handlingar/(\d+)", "handling {0}"),
     (r"/arenden/(\d+)", "ärende {0}"),
+    (r"/gallring", "Gallring (redo att gallra, gallringsstopp och gallringsjournal)"),
+    (r"/kalendarium", "Kalendarium (års- och lagpåminnelser samt samråd med arkivmyndigheten)"),
+    (r"/inlamningar", "Inlämningar från personal"),
+    (r"/tjanst", "Tjänstebegäranden"),
+    (r"/tjanst/(\d+)", "tjänstebegäran {0}"),
+    (r"/ihp", "Informationshanteringsplan (IHP)"),
+    (r"/styrdokument", "Styrdokument"),
+    (r"/styrdokument/([a-z0-9_]+)", "styrdokument {0}"),
+    (r"/plan-mot-krankande-behandling", "Plan mot kränkande behandling"),
+    (r"/hamtlankar", "Hämtlänkar"),
+    (r"/sedan-sist", "Sedan sist"),
+    (r"/granskning", "Granskning (revisorns stickprov)"),
+    (r"/elevarenden", "Elevärenden (översikt)"),
+    (r"/elevarenden/(\d+)", "elevärende {0} (översikt)"),
     (r"/sakerhetskopia", "Säkerhetskopia"),
     (r"/installningar", "Inställningar"),
+    (r"/installningar/ihp", "Inställningar – Informationshanteringsplan"),
+    (r"/installningar/styrdokument", "Inställningar – Styrdokument"),
+    (r"/installningar/styrdokument/([a-z0-9_]+)", "Inställningar – styrdokument {0}"),
+    (r"/installningar/lagwiki", "Inställningar – Lagwikin"),
     (r"/wiki(?:/([\w-]+))?", "lagwikin {0}"),
     (r"/hjalp(?:/.*)?", "hjälpen"),
     (r"/logg/verifiera", "Verifiera loggen (revisorns kontroll av loggen)"),
-    (r"/skapa", "Skapa (registrera nya handlingar)"),
+    (r"/skapa", "Skapa (registrera nya handlingar, tjänsteanteckning, begäran och ärenden)"),
     (r"/bladdra", "Bläddra (trädvy över processer, år och ärenden)"),
     (r"/statistik", "Statistik (nyckeltal och export)"),
     (r"/mitt-konto", "Mitt konto"),

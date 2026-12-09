@@ -9,13 +9,13 @@ Den här handboken är för dig som har rollen BESLUTSFATTARE. Du prövar om han
 - Fastställa beskrivningen enligt 29 kap. 16 e § skollagen, informationshanteringsplanen och versionen av AI-manualen, om delegationsordningen ger dig den rätten.
 
 ## Registrera och göra allt själv
-Du kan också registrera. Du har **Skapa** i menyn: lägg in filer och tjänsteanteckningar, starta ärenden och registrera en begäran som kommer in per telefon eller vid ett besök. På en liten skola gör ofta en person hela arbetet: tar emot begäran, tar fram handlingarna, prövar och skickar. Klicka då **Listan är klar – pröva nu** på begäran, så kommer du direkt till prövningen. Vill du att någon annan tittar på en svår fråga öppnar du **Vill du att någon annan prövar** och väljer den personen. Det finns inget krav på att två personer ska vara med.
+Du kan också registrera. Du har **Skapa** i menyn: lägg in filer, skanna papper direkt med **Skanna med kamera** (sparas inte i telefonens bildbibliotek), skriv **tjänsteanteckning** i 2 steg med AI-hjälp och 6 basuppgifter (datum, klockslag, författare, deltagare, sakuppgifter, nästa steg), starta ärenden och registrera en begäran. På en liten skola gör ofta en person hela arbetet: tar emot begäran, tar fram handlingarna, prövar och skickar. Klicka då **Listan är klar – pröva nu** på begäran, så kommer du direkt till prövningen. Vill du att någon annan tittar på en svår fråga öppnar du **Vill du att någon annan prövar** och väljer den personen. Det finns inget krav på att två personer ska vara med.
 
-Registratorn gör det mesta utan dig: samlar handlingarna, lämnar ut det som är offentligt och svarar när inget finns. Du får en begäran bara när någon ber dig ta hand om den, eller när den behöver ett beslut som bara du får fatta, till exempel sekretess, maskning eller avslag. Allt som pågår ser du ändå under **Allt som pågår** på Idag. Du kan öppna varje begäran, skriva en kommentar och ta den själv med **Jag tar den**.
+Registratorn gör det mesta utan dig: samlar handlingarna, lämnar ut det som är offentligt och svarar när inget finns. Du får en begäran bara när någon ber dig ta hand om den, eller när den behöver ett beslut som bara du får fatta, till exempel sekretess, maskning, förbehåll eller avslag. Allt som pågår ser du ändå under **Allt som pågår** på Idag. Du kan öppna varje begäran, skriva en kommentar och ta den själv med **Jag tar den**.
 
 Vill styrelsen att du ska ha ännu mindre att göra kan den ge registratorn rätt att besluta om avslag när handlingen inte finns. Det skrivs i delegationsordningen.
 
-Du får bara besluta inom din delegation. Du får besluta om maskning och avslag först när du finns med i styrelsens underskrivna delegationsbeslut, som registratorn har registrerat i diariet. Hänvisningen till delegationsbeslutet sparas med varje beslut. Efter beslutet skickar du handlingarna (eller bokar tid för läsning på plats) och markerar begäran som expedierad. Begäran visar vad som återstår. Fattade beslut hittar du i **Sök**, med filtret **Beslut**.
+Du får bara besluta inom din delegation. Du får besluta om maskning, avslag och förbehåll först när du finns med i styrelsens underskrivna delegationsbeslut, som registratorn har registrerat i diariet. Hänvisningen till delegationsbeslutet sparas med varje beslut. När du har fattat beslut i en begäran som har aktiv registrator visas **Beslutet är fattat – du är klar med din del**, och begäran försvinner från din *Väntar på dig* medan registratorn sköter steg 4 (**Skicka**). Behöver du ändå skicka svaret själv (eller om begäran är tilldelad dig) finns utskicket under den hopfällda delen *Vill du skicka svaret själv…*. Samma tydliga "Din del är klar"-mönster gäller efter yttrande i klagomål och efter rektorssteg i EHT. Fattade beslut hittar du i **Sök**, med filtret **Beslut**.
 
 ## Pröva uppgift för uppgift
 Sekretess gäller uppgifter, inte hela handlingar. Gå igenom handlingen och fråga för varje uppgift:
@@ -58,12 +58,13 @@ Du får fråga efter sökandens identitet eller syfte bara om det behövs för a
    - Eller rita en ruta: håll ned musknappen på sidan och dra. Då står det **Ritad ruta på sida …** i stället för textfältet. Använd det för skannade sidor, där texten inte går att söka. Papperskorgen tar bort den ritade rutan, så att du kan skriva en text i stället.
 
    Välj lagrum och klicka **Spara**. Raden under lagrummet säger vad det valda lagrummet skyddar. **Jämför alla lagrum** visar alla lagrum bredvid varandra.
-5. Varje ruta måste ha ett lagrum. Utan lagrum kan du inte fatta beslut.
-6. Kontrollera den maskerade versionen: texten under maskningen ska vara borta, inte bara överstruken.
-7. Finns det inga handlingar? Öppna begäransidan. I kortet **Nästa steg** klickar du **Inga handlingar finns**. Eftersom du får besluta blir svaret alltid ett beslut om avslag: handlingen finns inte. Fältet **Var har du letat?** är fyllt med det AI-stödet har letat: lägg till om ni har letat på fler ställen. Klicka **Fatta beslut och skicka**. Beslutet skrivs från en mall, med skäl och hur personen överklagar, och skickas direkt. Vill du läsa svaret först, klicka **Fatta beslut och skicka senare**. Har registratorn redan skickat ett svar utan beslut, behöver du inte göra något.
-8. Saknas en handling, eller är något med som inte ska vara det? Öppna begäransidan och ändra listan själv, eller skriv en kommentar och be en kollega ta över. Du kan också ta en begäran själv med **Jag tar den**.
-9. Vill personen ha hela diariet? Lägg till diarieutdraget under **Vill personen ha hela diariet?** på begäransidan. Avsändare och mottagare i elevärenden står som [sekretess]. Kan det inte antas att eleven eller någon närstående lider men, kryssa i **Visa avsändare och mottagare i elevärenden**. Döljs något, föreslår Beslut delvis utlämnande, och beslutet anger lagrummen och hur personen överklagar.
-10. Frågar personen om sig själv (12 kap. 1 § OSL) eller om sitt barn (12 kap. 3 § OSL)? Då maskas inte personens egna uppgifter, och de lämnas bara ut mot legitimation eller med rekommenderat brev, aldrig med e-post eller länk. Elevens namn står kvar i beslutet. Skriver du namnet i övervägandena varnar begäransidan, men beslutet sparas.
+5. Varje ruta måste ha ett lagrum. Utan lagrum kan du inte fatta beslut. Om en handling omfattas av flera lagrum kan du sätta olika lagrum på enskilda maskningsrutor genom knappen **Byt lagrum** i rutlistan.
+6. **Utlämnande med förbehåll (10 kap. 14 § OSL):** Kan risken för men undanröjas genom ett villkor till en namngiven mottagare (till exempel en forskare) fäller du ut **Utlämnande med förbehåll** i beslutsformuläret. Ange förbehållet och lagrum, bocka i de tre kontrollrutorna och använd gärna den valfria AI-kontrollen av utkastet. Förbehåll tvingar säker leverans (rekommenderat brev eller legitimation på plats) och kan alltid överklagas.
+7. Kontrollera den maskerade versionen: texten under maskningen ska vara borta, inte bara överstruken.
+8. Finns det inga handlingar? Öppna begäransidan. I kortet **Nästa steg** klickar du **Inga handlingar finns**. Eftersom du får besluta blir svaret alltid ett beslut om avslag: handlingen finns inte. Fältet **Var har du letat?** är fyllt med det AI-stödet har letat: lägg till om ni har letat på fler ställen. Klicka **Fatta beslut och skicka**. Beslutet skrivs från en mall, med skäl och hur personen överklagar, och skickas direkt. Vill du läsa svaret först, klicka **Fatta beslut och skicka senare**. Har registratorn redan skickat ett svar utan beslut, behöver du inte göra något.
+9. Saknas en handling, eller är något med som inte ska vara det? Öppna begäransidan och ändra listan själv, eller skriv en kommentar och be en kollega ta över. Du kan också ta en begäran själv med **Jag tar den**.
+10. Vill personen ha hela diariet? Lägg till diarieutdraget under **Vill personen ha hela diariet?** på begäransidan. Avsändare och mottagare i elevärenden står som [sekretess]. Kan det inte antas att eleven eller någon närstående lider men, kryssa i **Visa avsändare och mottagare i elevärenden**. Döljs något, föreslår Beslut delvis utlämnande, och beslutet anger lagrummen och hur personen överklagar.
+11. Frågar personen om sig själv (12 kap. 1 § OSL) eller om sitt barn (12 kap. 3 § OSL)? Då maskas inte personens egna uppgifter, och de lämnas bara ut mot legitimation eller med rekommenderat brev, aldrig med e-post eller länk. Elevens namn står kvar i beslutet. Skriver du namnet i övervägandena varnar begäransidan, men beslutet sparas.
 
 ## Checklistan
 
@@ -85,6 +86,8 @@ Ett beslut om avslag eller delvis avslag ska innehålla skälen och en besvärsh
 - Vi kontrollerar att det kom in i tid och skickar det vidare till kammarrätten.
 
 Sökanden har rätt till ett skriftligt beslut också när svaret först lämnades muntligt.
+
+**Obs om registerutdrag (GDPR art. 15):** Beslut om registerutdrag hos en enskild huvudman kan **inte** överklagas (7 kap. 2 § dataskyddslagen gäller bara myndigheter). Systemet använder automatiskt `besvarshanvisning_gdpr` som i stället hänvisar till klagomål hos IMY (artikel 77) och talan i allmän domstol (artikel 79).
 
 ## Om beslutet överklagas
 Sökanden kan överklaga ett avslag, ett delvis avslag eller en maskning till kammarrätten (6 kap. 7 och 8 §§ OSL). Överklagandet skickas till oss, inte direkt till domstolen. Så här går det till i Diariet:
@@ -118,15 +121,16 @@ Omprövningen får inte fördröja överlämnandet. Överklagandet ska skickas s
 
 Det nya beslutet ska skickas till sökanden på nytt. Det som registrerades för det första beslutet (till exempel rekommenderat brev och mottagningsbevis) nollställs, och det står i loggen.
 
-## Gallringsbeslut
-Du gallrar på sidan **Gallring** (länken finns i Kalendariet). Sidan visar bara de handlingar som får gallras nu: bevarandetiden enligt informationshanteringsplanen har gått ut, det har gått minst sju år, och handlingen ingår inte i en begäran som inte är besvarad och har inte begränsad behandling. Styrelsens beslut om gallring ska vara underskrivet, och du ska ha delegation. Välj handlingarna, kryssa i att du har kontrollerat dem och klicka **Gallra de valda handlingarna**. Beslutet sparas, gallringen loggas och skrivs i gallringsjournalen. Det går inte att ångra.
+## Gallringsbeslut och gallringsstopp
+Du gallrar på sidan **Gallring** (`/gallring`, länken finns i Kalendariet). Sidan visar bara de handlingar som får gallras nu: bevarandetiden enligt informationshanteringsplanen har gått ut, det har gått minst sju år, och handlingen omfattas inte av något gallringshinder. Under **Hålls kvar av gallringsstopp eller pågående ärende** (`#stoppade-gallring`) ser du de handlingar vars bevarandetid har gått ut men som har manuellt gallringsstopp (sätts på en handling under fliken *Gallringsstopp* eller på ett ärende under panelen *Gallringsstopp*) eller automatiskt gallringsstopp (öppen begäran, pågående överklagande, öppet `TILLSYN`-ärende eller begränsad behandling enligt GDPR art. 18). Styrelsens beslut om gallring ska vara underskrivet, och du ska ha delegation. Välj handlingarna, kryssa i att du har kontrollerat dem och klicka **Gallra de valda handlingarna**. Beslutet sparas, gallringen loggas och skrivs i gallringsjournalen. Det går inte att ångra.
 - **2027–2028:** handlingar ska bevaras i minst sju år, eller får gallras tidigare om det gäller för motsvarande kommunal verksamhet (29 kap. 16 f § skollagen).
 - **Från 2029-01-01:** gallring får bara ske med stöd av arkivmyndighetens föreskrifter eller beslut. Arkivmyndighet är kommunen där verksamheten bedrivs. Systemet stoppar gallring utan hänvisning till ett gallringsbeslut.
-- Gallra aldrig handlingar som ingår i ett öppet ärende, en pågående begäran eller en GDPR-begäran.
+- Gallra aldrig handlingar som ingår i ett öppet ärende, en pågående begäran, ett överklagande, ett tillsynsärende eller en GDPR-begäran.
 
-### Dataskydd: mer tid, begränsning och incidenter
+### Dataskydd: mer tid, radering, begränsning och incidenter
 - **Mer tid för ett registerutdrag.** Är en GDPR-begäran komplicerad eller omfattande får tiden förlängas med två månader (artikel 12.3). På begäransidan: **Förläng tiden med två månader**, med skälet. Det går en gång och bara inom den första månaden. Sedan står beskedet till personen ifyllt på sidan. Skicka det.
-- **Begränsa behandlingen.** Ber en person att behandlingen av hens uppgifter begränsas (artikel 18), till exempel medan ni kontrollerar en uppgift: på handlingens sida, **Begränsa behandlingen**, med skälet. Handlingen bevaras och kan begäras ut, men den gallras inte och AI-stödet använder den inte. Säg till personen innan begränsningen upphör.
+- **Begäran om radering (GDPR art. 17).** Registreras som ärendetyp `GDPR_RADERING` (1-månadsfrist). När allmänna handlingar måste bevaras enligt skollagen/arkivlagen skapar ett klick ett förifyllt standardsvar (`gdpr_radering_avslag`) och stänger ärendet.
+- **Begränsa behandlingen (art. 18).** Ber en person att behandlingen av hens uppgifter begränsas, till exempel medan ni kontrollerar en uppgift: på handlingens sida, **Begränsa behandlingen**, med skälet. Handlingen bevaras och kan begäras ut enligt TF, men den gallras inte och AI-stödet använder den inte. Säg till personen innan begränsningen upphör.
 - **Personuppgiftsincident.** Skapa, Starta ett ärende, typen **Personuppgiftsincident**, med tiden då skolan fick veta. Diariet visar timmarna som är kvar av de 72 under Väntar på dig. Anmäl till IMY, eller skriv i ärendet varför det inte behövs, och markera uppgiften klar.
 
 ### Klagomål till skolan
@@ -147,9 +151,11 @@ När någon klagar till huvudman sköter styrelsen klagomålet, och du svarar. P
 
 Du kan inte göra styrelsens steg: utse beredare, anteckna jäv, ställa frågorna, ta fram underlaget, fatta beslutet eller avsluta klagomålet. Klagomålet gäller din skola, och därför beslutar och avslutar styrelsen. Återrapporten gör du, eller registratorn åt dig.
 
-### Huvudman begär en redovisning
+### Huvudman, hemkommun och plan mot kränkande behandling
 
-Styrelsen kan begära en redovisning i ett ärende som du har anmält till huvudman. Då får du uppgiften **Svara huvudman** under Väntar på dig, med ett datum. Öppna uppgiften. Överst står vad huvudman frågar. Skriv svaret och klicka **Skicka svaret till huvudman**. Svaret blir en handling i ärendet, och huvudman läser det utan namn. Ärendet kan inte avslutas förrän du har svarat. Bara du som rektor kan svara.
+- **Redovisning till huvudman:** Styrelsen kan begära en redovisning i ett ärende som du har anmält till huvudman. Då får du uppgiften **Svara huvudman** under Väntar på dig, med ett datum. Öppna uppgiften, skriv svaret och klicka **Skicka svaret till huvudman**. Svaret blir en handling i ärendet, och huvudman läser det utan namn. Ärendet kan inte avslutas förrän du har svarat. Bara du som rektor kan svara.
+- **Underrättelse till hemkommunen vid frånvaro (7 kap. 22 § skollagen):** I frånvaroutredningar i EHT för skolpliktiga elever (inte förskola) får du som rektor ett eget steg när en frånvaroutredning har inletts. Huvudmannen ska då snarast lämna uppgift om det till elevens hemkommun. Själva underrättelsen lämnar du via kommunens säkra väg, utanför diariet. I steget registrerar du när och hur det gjordes.
+- **Plan mot kränkande behandling (6 kap. 8 § skollagen):** Huvudmannen ansvarar för att planen upprättas varje år. Du som rektor skriver och fastställer den, oftast på delegation, på `/plan-mot-krankande-behandling` (syns även under *Väntar på dig* på Idag när det är dags för ny plan).
 
 ## Fastställa dokument
 Det gäller beskrivningen enligt 29 kap. 16 e § skollagen, informationshanteringsplanen och nya versioner av AI-manualen. Läs ändringarna. Fatta sedan beslutet i diariet, så att det blir en egen handling.
@@ -162,7 +168,7 @@ I menyn finns **Lagwiki**. Där finns korta förklaringar av de lagar vi arbetar
 
 ![Wikisidan om sekretess i skolan, med förklaring av 23 kap. 2 § OSL](/static/hjalp/wiki_sida.png)
 
-Nere till höger finns **Fråga AI**. Där kan du ställa frågor om reglerna och om hur Diariet fungerar. AI:n kan också söka bland diariets uppgifter, till exempel diarienummer och beskrivning, men inte i filerna. När du har en handling öppen ser AI:n alla uppgifter på handlingen, också taggar och kanal, och texten i filen. En mycket lång fil blir avkortad. Då kan den ge synpunkter på uppgifterna innan du godkänner dem. AI:n läser sidan på nytt vid varje fråga. Den kan också läsa andra handlingar, ärenden och begäranden för att svara, utan att öppna dem för dig. Revisorn får inte texten ur filen.
+Nere till höger finns **Fråga AI**. Panelen har en **låsknapp** (håller chatten öppen över sidbyten och stänger inte automatiskt), en **i-knapp** (integritetsinfo) och en **?-knapp** (*Hjälp med den här sidan*, fast text utan AI). Panelen öppnas också automatiskt när AI:n arbetar med ett dokument eller utkast och stängs först en stund efter svaret om den inte var öppen innan eller är låst. Där kan du ställa frågor om reglerna, dina egna inställningar (tema, notiser, semesterläge) och om hur Diariet fungerar. AI:n kan också söka bland diariets uppgifter, till exempel diarienummer och beskrivning, men inte i filerna. När du har en handling, ett ärende eller en begäran/beslutssida öppen ser AI:n aktuella uppgifter (och filtext på handlingssidan; en mycket lång fil blir avkortad). Den kan också läsa andra handlingar, ärenden och begäranden för att svara (läsningen loggas i åtkomstloggen). Revisorn får inte texten ur filen.
 
 ![Hjälpchatten med en fråga och ett svar med länk till lagwikin](/static/hjalp/chatt.png)
 
@@ -178,4 +184,4 @@ Tänk på det här:
 
 ## Mitt konto
 
-Klicka på ditt namn uppe till höger. Där väljer du tema och hur datum visas, och du kan logga ut på alla enheter. Valen sparas på ditt konto.
+Klicka på ditt namn uppe till höger (`/mitt-konto`). Där kan du starta **Rundturen** igen, slå på **Semesterläge och ställföreträdare** (styr uppgifter och notiser till en kollega utan att ändra delegation), välja **E-post när något väntar**, byta **Utseende** (16 utvalda teman direkt och totalt 46 under *Fler teman*), skapa ett nytt **sexords-lösenord** och **logga ut på alla enheter**. Valen sparas på ditt konto och går även att ändra via Fråga AI.

@@ -34,9 +34,12 @@ def test_eht_chatt_verktyg_sok_ta_roller_wiki_och_ansikte(env, monkeypatch):
     r = chatta(client, "Visa alla protokoll i diariet")
     assert r.status_code == 200, r.text[:300]
     namn = {t["function"]["name"] for t in modell.sett[0]["tools"]}
-    assert namn == {"wiki_sok", "elevarenden_sok", "las_elevarende", "personer_sok", "las_person", "matcha_namn",
-                    "vantar_pa_mig", "visa_sida", "ta_arende", "lagg_till_deltagare", "lagg_till_uppgift",
-                    "skriv_anteckning", "fyll_i_uppgift", "las_installningar", "andra_installning"}
+    # Uppdaterad med EHT:s nya verktyg i FA4 (beslut: docs/plan/2026-12-09_fraga_ai_och_handbocker_synk.md):
+    # isolerad hjalp_sok (bara handbok/eht.md), skapa_elevarende, tilldela_arende och be_om_komplettering.
+    assert namn == {"wiki_sok", "hjalp_sok", "elevarenden_sok", "las_elevarende", "personer_sok", "las_person", "matcha_namn",
+                    "vantar_pa_mig", "visa_sida", "skapa_elevarende", "ta_arende", "tilldela_arende",
+                    "lagg_till_deltagare", "lagg_till_uppgift", "skriv_anteckning", "fyll_i_uppgift",
+                    "be_om_komplettering", "las_installningar", "andra_installning"}
     sok_, las_, visa_ = (json.loads(t) for t in modell.verktygssvar())
     assert "inte tillåtet" in sok_["fel"] and "inte tillåtet" in las_["fel"] and "finns inte i EHT" in visa_["fel"]
     assert not BeautifulSoup(r.text, "html.parser").select_one("[data-visa]")

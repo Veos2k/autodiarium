@@ -73,14 +73,17 @@ def test_verktyg_per_roll(roll, ska_ha_sok):
     assert ("sok" in namn) is ska_ha_sok
     assert not namn & SKRIVVERKTYG, "chatten får inte ha agentens skrivverktyg"
     assert ("andra_handling" in namn) is (roll == "ADMIN"), "bara registratorn ändrar uppgifter i diariet"
-    # Registratorn och beslutsfattaren registrerar. Revisorn läser bara.
-    skriv = {"skapa_arende", "koppla_till_arende", "registrera_begaran"}
+    # Registratorn och beslutsfattaren registrerar (inkl. FA4 Ja/Nej-verktyg 2026-12-09). Revisorn läser bara.
+    skriv = {"skapa_arende", "koppla_till_arende", "registrera_begaran", "gallringsstopp",
+             "begransa_behandling", "skapa_uppgift", "tilldela_arende", "gdpr_forlang"}
     assert (namn & skriv == skriv) is (roll != "REVISOR") and (not namn & skriv or roll != "REVISOR")
     godkann = {"godkann_handling", "expediera_begaran", "vantar_pa_mig"}
     assert (namn & godkann == godkann) is (roll != "REVISOR")
     assert ("hantera_rattelse" in namn) is (roll == "ADMIN")
     # Tagghantering i chatten med Ja/Nej-bekräftelse (beslut av användaren 2026-12-03, docs/plan/2026-12-03_ai_taggar.md).
     assert ("hantera_tagg" in namn) is (roll == "ADMIN")
+    # Kalendariumåtgärder i chatten (beslut: docs/plan/2026-12-09_fraga_ai_och_handbocker_synk.md, FA4).
+    assert ("kalendarium_atgard" in namn) is (roll == "ADMIN")
     assert not namn & {"besluta", "maskning_godkann", "begaran_beslut"}, "chatten fattar aldrig beslut i en begäran"
     # Säkerhetskopian sköts av systemadminen (användarens beslut 2026-10-03). Återställning finns inte bland verktygen.
     backup = {"sakerhetskopia_status", "sakerhetskopia_starta", "sakerhetskopia_installning"}
@@ -91,7 +94,7 @@ def test_verktyg_per_roll(roll, ska_ha_sok):
     # Alla roller kan läsa och föreslå ändringar inom sin egen behörighet (alltid Ja/Nej; hemligheter nekas).
     assert {"las_installningar", "andra_installning"} <= namn
     assert namn <= {"wiki_sok", "hjalp_sok", "mall_sok", "sok", "visa_sida", "las_sida", "hantera_rattelse",
-                    "hantera_tagg", "andra_handling", "sekretess_foresla", "las_installningar",
+                    "hantera_tagg", "kalendarium_atgard", "andra_handling", "sekretess_foresla", "las_installningar",
                     "andra_installning"} | skriv | godkann | backup
     for t in chatt.verktyg_for(roll):
         assert t["type"] == "function" and t["function"]["parameters"]["type"] == "object"
