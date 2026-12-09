@@ -160,7 +160,7 @@ def test_ai_stodet_skriver_ett_utkast_som_en_manniska_kompletterar(env, monkeypa
                 "registrerade": "Elever", "uppgifter": "Namn, klass, svar på prov och bedömning",
                 "rattslig_grund": "KOMPLETTERA", "atkomst": "Läraren som har provet",
                 "bitraden": "Leverantören av tjänsten. Var uppgifterna lagras: KOMPLETTERA", "lagringstid": "KOMPLETTERA",
-                "samlad_risk": "Låg", "risker": [
+                "samlad_risk": "Samlad risk efter åtgärderna: Låg.", "risker": [
                     {"risk": "Fusk anklagas felaktigt", "vad": "En elev misstänks utan grund", "atgarder": "Läraren bedömer själv"},
                     {"risk": "Prov | svar sprids", "vad": "Svaren delas", "atgarder": "Behörighet"},
                     {"risk": "Leverantören", "vad": "Uppgifter förs ut ur EU", "atgarder": "KOMPLETTERA"}]}
@@ -176,6 +176,7 @@ def test_ai_stodet_skriver_ett_utkast_som_en_manniska_kompletterar(env, monkeypa
     assert "| Fusk anklagas felaktigt | En elev misstänks utan grund | Läraren bedömer själv |" in text, text
     assert "| Prov / svar sprids |" in text, "ett lodstreck i svaret förstör inte tabellen"
     assert "Obehörig åtkomst" not in text, "riskerna för behandlingen ersätter de allmänna i mallen"
+    assert "Samlad risk efter åtgärderna: Låg.\n" in text, "rubriken upprepas inte (demon 2026-12-09)"
     assert "{{dso_yttrande}}" in text, "dataskyddsombudets råd fyller en människa i"
     notis = sida.select_one("#ai-utkast").get_text(" ", strip=True)
     assert "AI-stödet" in notis and "Läs" in notis, notis

@@ -53,7 +53,7 @@ konsekvensbedömning när minst två kriterier är uppfyllda.
 | Felaktiga uppgifter | Beslut om en elev bygger på fel uppgifter | Rutin för rättelse, den registrerade får se sina uppgifter |
 | Ändamålet glider | Uppgifterna används till något nytt | Ny bedömning innan något nytt börjar |
 
-Samlad risk efter åtgärderna: {{samlad_risk}}.
+Samlad risk efter åtgärderna: {{samlad_risk}}
 
 ## 6. Samråd
 - Dataskyddsombudets råd (artikel 35.2): {{dso_yttrande}}

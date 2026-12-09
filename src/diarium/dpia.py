@@ -257,8 +257,11 @@ def _llm(system, prompt, schema):
     return json.loads(r.json()["choices"][0]["message"]["content"])
 
 
-def _cell(s):
-    return " ".join(str(s or "").split()).replace("|", "/").replace(OKAND, "{{komplettera}}").strip() or "{{komplettera}}"
+def _cell(s, etikett=""):
+    s = " ".join(str(s or "").split())
+    if etikett and s.lower().startswith(etikett.lower() + ":"):  # modellen upprepar ibland rubriken
+        s = s[len(etikett) + 1:]
+    return s.replace("|", "/").replace(OKAND, "{{komplettera}}").strip() or "{{komplettera}}"
 
 
 def utkast_text(b, svar):
@@ -266,7 +269,7 @@ def utkast_text(b, svar):
     import re
     from . import styrdokument
     text = styrdokument.las_mall(MALL)
-    for k, x in {**varden(b), **{k: _cell(svar.get(k)) for k in FALT}}.items():
+    for k, x in {**varden(b), **{k: _cell(svar.get(k), FALT[k]) for k in FALT}}.items():
         text = text.replace("{{" + k + "}}", x)
     rader = "\n".join(f"| {_cell(r.get('risk'))} | {_cell(r.get('vad'))} | {_cell(r.get('atgarder'))} |"
                        for r in svar.get("risker") or [])
