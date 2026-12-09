@@ -465,3 +465,38 @@ def test_chatt_pa_elevarende_i_diariet_visar_inte_ehts_arbete(env, monkeypatch):
         sys_ = modell.sett[0]["messages"][0]["content"]
         assert "Uppgifter om ärendet" in sys_, roll
         assert uppgift not in sys_ and "avslut_anteckning" not in sys_, roll
+
+
+def test_gallringsstopp_i_chatten_har_samma_typer_som_diariet(env, monkeypatch):
+    """Verktyget erbjöd UTREDNING, som diariet inte tar emot, och saknade BEGARAN (granskning 2026-12-09)."""
+    from diarium import service
+    client, db = env
+    logga_in(client, "ADMIN")
+    hid = _rakna(db, "SELECT MIN(id) FROM handling WHERE gallrad_at IS NULL AND gallringsstopp_at IS NULL")
+    modell = FalskModell(anrop("gallringsstopp", atgard="satt", typ="BEGARAN", skal="Överklagandet är inte avgjort"),
+                         svar("Vill du sätta stopp?"))
+    monkeypatch.setattr(chatt, "anropa_llm", modell)
+    r = _chatta_pa(client, "Sätt gallringsstopp, överklagandet pågår", f"/handlingar/{hid}")
+    verktyg = {t["function"]["name"]: t["function"] for t in modell.sett[0]["tools"]}
+    typer = verktyg["gallringsstopp"]["parameters"]["properties"]["typ"]["enum"]
+    assert set(typer) == set(service.GALLRINGSSTOPP_TYPER)
+    assert _klicka_ja(client, r.text).status_code in (200, 204)
+    assert _rakna(db, "SELECT gallringsstopp_typ FROM handling WHERE id = ?", hid) == "BEGARAN"
+
+
+def test_kalendarium_i_chatten_kan_upprepa_handelsen(env, monkeypatch):
+    """Verktyget skickade upprepning som "AR"/"HALVAR"/"KVARTAL", men kalendariet tar månader (0, 12, 24, 36, 60):
+    Ja gav fel och händelsen sparades inte (granskning 2026-12-09)."""
+    from diarium import kalendarium
+    client, db = env
+    logga_in(client, "ADMIN")
+    modell = FalskModell(anrop("kalendarium_atgard", atgard="lagg_till", titel="Se över avtalet med städfirman",
+                               datum="2027-03-01", upprepa=12), svar("Vill du lägga till händelsen?"))
+    monkeypatch.setattr(chatt, "anropa_llm", modell)
+    r = _chatta_pa(client, "Påminn mig varje år om städavtalet", "/kalendarium")
+    verktyg = {t["function"]["name"]: t["function"] for t in modell.sett[0]["tools"]}
+    upprepa = verktyg["kalendarium_atgard"]["parameters"]["properties"]["upprepa"]["enum"]
+    assert set(upprepa) == set(kalendarium.UPPREPA)
+    assert "varje år" in r.text
+    assert _klicka_ja(client, r.text).status_code in (200, 204)
+    assert _rakna(db, "SELECT upprepa_manader FROM kalender WHERE titel = 'Se över avtalet med städfirman'") == 12

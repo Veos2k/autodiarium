@@ -14,6 +14,7 @@ import httpx
 from .katalog import wiki_sok, ladda_mallar, ladda_wiki, CONTENT_DIR, LAGRUM
 from . import service
 from .agent import get_llm_url, llm_huvud, llm_modell
+from .kalendarium import UPPREPA
 
 
 def verktyg_for(roll):
@@ -221,8 +222,9 @@ def verktyg_for(roll):
                                 "eller det ärende som personen tittar på nu. Personen får frågan Ja eller Nej."),
                 "parameters": {"type": "object", "properties": {
                     "atgard": {"type": "string", "enum": ["satt", "hav"], "description": "satt för nytt stopp, hav för att häva"},
-                    "typ": {"type": "string", "enum": ["TILLSYN", "TVIST", "UTREDNING", "ANNAT"],
-                            "description": "Orsakstyp (krävs vid satt)"},
+                    "typ": {"type": "string", "enum": list(service.GALLRINGSSTOPP_TYPER),
+                            "description": "Orsakstyp (krävs vid satt): " + "; ".join(
+                                f"{k} = {v}" for k, v in service.GALLRINGSSTOPP_TYPER.items())},
                     "skal": {"type": "string", "description": "Kort skäl utan elevnamn (krävs vid satt)"}},
                     "required": ["atgard"]},
             }
@@ -289,7 +291,8 @@ def verktyg_for(roll):
                     "atgard": {"type": "string", "enum": ["lagg_till", "arkivmyndighet_klar", "arkivmyndighet_angra"]},
                     "titel": {"type": "string", "description": "Händelsens titel (vid lagg_till)"},
                     "datum": {"type": "string", "description": "ÅÅÅÅ-MM-DD (vid lagg_till)"},
-                    "upprepa": {"type": "string", "enum": ["", "AR", "HALVAR", "KVARTAL"], "description": "Valfri upprepning"},
+                    "upprepa": {"type": "integer", "enum": list(UPPREPA), "description": "Valfri upprepning i månader: " + "; ".join(
+                        f"{k} = {v}" for k, v in UPPREPA.items())},
                     "paminn": {"type": "integer", "description": "Dagar före som påminnelsen visas (valfritt)"},
                     "beskrivning": {"type": "string", "description": "Valfri beskrivning"},
                     "notering": {"type": "string", "description": "Valfri notering (vid arkivmyndighet_klar)"}},
@@ -1303,15 +1306,18 @@ def bekrafta(conn, user, sida, namn, args):
             datum = str(args.get("datum") or "").strip()[:10]
             if not titel or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", datum):
                 return {"fel": "Ange titel och datum (ÅÅÅÅ-MM-DD) för kalenderhändelsen."}, None
-            upprepa = str(args.get("upprepa") or "").strip().upper()
-            if upprepa not in ("", "AR", "HALVAR", "KVARTAL"):
-                upprepa = ""
+            try:
+                upprepa = int(args.get("upprepa") or 0)
+            except (TypeError, ValueError):
+                upprepa = -1
+            if upprepa not in UPPREPA:
+                return {"fel": "Välj upprepning i månader: " + ", ".join(map(str, UPPREPA)) + "."}, None
             paminn = str(args.get("paminn") or "14")
             beskr = " ".join(str(args.get("beskrivning") or "").split())[:500]
             return {"vantar_pa_svar": True}, {
                 "action": "/api/kalendarium",
                 "falt": {"titel": titel, "datum": datum, "upprepa": upprepa, "paminn": paminn, "beskrivning": beskr},
-                "fraga": f"Vill du lägga till händelsen ”{titel}” ({datum}) i kalendariet?",
+                "fraga": f"Vill du lägga till händelsen ”{titel}” ({datum}, {UPPREPA[upprepa].lower()}) i kalendariet?",
             }
         return {"fel": "Okänd kalendariumåtgärd."}, None
     if namn == "hantera_rattelse":
