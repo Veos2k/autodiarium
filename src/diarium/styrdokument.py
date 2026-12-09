@@ -52,7 +52,7 @@ DOKUMENT = [
     ("plan_krankande", "Plan mot kränkande behandling", "dokument/plan_krankande", 2026,
      "Rektorn, på uppdrag av huvudman", "6 kap. 8 § skollagen"),
     ("incidentrutin", "Rutin: personuppgiftsincident", "dokument/incidentrutin", 2027, "Styrelsen", "GDPR art. 33–34"),
-    ("konsekvensbedomning", "Konsekvensbedömning för diariet och AI-stödet", "dokument/konsekvensbedomning", 2027,
+    ("konsekvensbedomning", "Konsekvensbedömning (DPIA) för diariet och AI-stödet", "dokument/konsekvensbedomning", 2027,
      "Styrelsen", "GDPR art. 35"),
     ("personuppgiftsbitradesavtal", "Personuppgiftsbiträdesavtal", "dokument/personuppgiftsbitradesavtal", 2027,
      "Styrelsen och leverantören", "GDPR art. 28"),

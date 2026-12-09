@@ -31,7 +31,8 @@ def test_styrdokument_2029_uppskjutna_vid_behov_och_dpia_obligatorisk(env):
     saknas = s.select_one("#grupp-1")
     assert saknas is not None
     tsak = saknas.get_text(" ", strip=True)
-    assert "Konsekvensbedömning för diariet och AI-stödet" in tsak
+    # Namnet säger "DPIA" så att dokumentet går att hitta på sidan (användaren 2026-12-09).
+    assert "Konsekvensbedömning (DPIA) för diariet och AI-stödet" in tsak
     assert "Registerförteckning" in tsak
     assert "Arkivbeskrivning" not in tsak
     assert "Beslut om gallring" not in tsak
