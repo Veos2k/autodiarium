@@ -152,21 +152,35 @@ def test_ai_stodet_skriver_ett_utkast_som_en_manniska_kompletterar(env, monkeypa
     bid = _id(client, "Digitala prov")
     fragor = []
 
-    def fejk(system, prompt):
+    # Den lokala modellen gav fritt tillbaka mallen oförändrad (demon 2026-12-09). Nu fyller den fälten i ett
+    # JSON-schema, och diariet sätter in dem i mallen.
+    def fejk(system, prompt, schema):
         fragor.append(system + "\n" + prompt)
-        return "# Konsekvensbedömning: digitala prov\n\nLeverantören lagrar proven i {{komplettera}}.\n"
+        return {"andamal": "Att elever kan skriva prov digitalt och att lärare kan bedöma dem.",
+                "registrerade": "Elever", "uppgifter": "Namn, klass, svar på prov och bedömning",
+                "rattslig_grund": "KOMPLETTERA", "atkomst": "Läraren som har provet",
+                "bitraden": "Leverantören av tjänsten. Var uppgifterna lagras: KOMPLETTERA", "lagringstid": "KOMPLETTERA",
+                "samlad_risk": "Låg", "risker": [
+                    {"risk": "Fusk anklagas felaktigt", "vad": "En elev misstänks utan grund", "atgarder": "Läraren bedömer själv"},
+                    {"risk": "Prov | svar sprids", "vad": "Svaren delas", "atgarder": "Behörighet"},
+                    {"risk": "Leverantören", "vad": "Uppgifter förs ut ur EU", "atgarder": "KOMPLETTERA"}]}
     monkeypatch.setattr(dpia, "LLM", fejk)
     r = client.post(f"/api/behandlingar/{bid}/ai", headers=_h(client))
     assert r.status_code == 200, r.text
     assert "Exam.net" in fragor[0] and "Tre kriterier" in fragor[0], "AI-stödet får behandlingen och bedömningen"
-    assert "{{komplettera}}" in fragor[0], "det som AI-stödet inte vet lämnar det åt en människa"
+    assert "KOMPLETTERA" in fragor[0], "det som AI-stödet inte vet lämnar det åt en människa"
 
     sida = _text(client, f"/installningar/styrdokument/dpia_{bid}")
-    assert "Leverantören lagrar proven" in sida.select_one("#sd-text").get_text()
+    text = sida.select_one("#sd-text").get_text()
+    assert "Att elever kan skriva prov digitalt" in text and "| Rättslig grund | {{komplettera}} |" in text, text
+    assert "| Fusk anklagas felaktigt | En elev misstänks utan grund | Läraren bedömer själv |" in text, text
+    assert "| Prov / svar sprids |" in text, "ett lodstreck i svaret förstör inte tabellen"
+    assert "Obehörig åtkomst" not in text, "riskerna för behandlingen ersätter de allmänna i mallen"
+    assert "{{dso_yttrande}}" in text, "dataskyddsombudets råd fyller en människa i"
     notis = sida.select_one("#ai-utkast").get_text(" ", strip=True)
     assert "AI-stödet" in notis and "Läs" in notis, notis
     assert "komplettera" in sida.select_one("#text").get_text(), "luckan syns"
-    r = client.post(f"/api/styrdokument/dpia_{bid}/utkast", data={"text": sida.select_one("#sd-text").get_text()}, headers=_h(client))
+    r = client.post(f"/api/styrdokument/dpia_{bid}/utkast", data={"text": text}, headers=_h(client))
     assert r.status_code == 400, "det som AI-stödet inte visste måste fyllas i först"
 
     jobb = client.get(f"/api/ai/aktivitet?bevaka=dpia:{bid}").json()["jobb"]

@@ -222,23 +222,57 @@ def bedomning_md(conn):
 
 # --- AI-stödet skriver ett utkast, i bakgrunden ---
 
-SYSTEM = ("Du skriver ett utkast till en konsekvensbedömning avseende dataskydd (GDPR artikel 35) för en svensk skola. "
-          "Skriv på enkel och saklig svenska, med korta meningar. Följ mallen: behåll rubrikerna och ordningen, och skriv "
-          "avsnitten för just den här behandlingen. Hitta inte på fakta om skolan, systemet, leverantören eller avtalen. "
-          "Där du inte vet något säkert, skriv {{komplettera}}, så fyller en människa i det. Behåll alla andra {{...}} "
-          "som de står. Svara bara med dokumentet i Markdown.")
+# Fälten som AI-stödet fyller i mallen. Dataskyddsombudets råd och de registrerades synpunkter fyller en människa i.
+FALT = {"andamal": "Ändamål", "registrerade": "Registrerade", "uppgifter": "Personuppgifter",
+        "rattslig_grund": "Rättslig grund", "atkomst": "Vem som har åtkomst",
+        "bitraden": "Personuppgiftsbiträden och var uppgifterna lagras", "lagringstid": "Hur länge uppgifterna sparas",
+        "samlad_risk": "Samlad risk efter åtgärderna"}
+_TEXT = {"type": "string", "maxLength": 1200}
+SCHEMA = {"type": "object", "additionalProperties": False, "required": [*FALT, "risker"], "properties": {
+    **{k: _TEXT for k in FALT},
+    "risker": {"type": "array", "minItems": 3, "maxItems": 8, "items": {
+        "type": "object", "additionalProperties": False, "required": ["risk", "vad", "atgarder"],
+        "properties": {"risk": _TEXT, "vad": _TEXT, "atgarder": _TEXT}}}}}
+OKAND = "KOMPLETTERA"
+
+SYSTEM = ("Du hjälper en svensk skola att skriva ett utkast till en konsekvensbedömning avseende dataskydd (GDPR "
+          "artikel 35) för en behandling av personuppgifter. Skriv på enkel och saklig svenska, med korta meningar. "
+          "Fyll i varje fält för just den här behandlingen: " + "; ".join(f"{k} = {v}" for k, v in FALT.items()) + ". "
+          "Under risker: de risker som är viktigast för just den här behandlingen och för de registrerade, vad som kan "
+          "hända och vilka åtgärder som minskar risken. Utgå från behandlingen, systemet och bedömningen. Hitta inte på "
+          "fakta om skolan, leverantören, avtalen, lagringstider eller lagrum. Där du inte vet något säkert, skriv "
+          f"{OKAND} i stället, eller lägg till {OKAND} efter det som du föreslår, så fyller en människa i det.")
 
 
-def _llm(system, prompt):
+def _llm(system, prompt, schema):
     """Ett anrop till den lokala språkmodellen (samma som chatten). Går att byta ut i testerna."""
     import httpx
     from .agent import get_llm_url, llm_huvud, llm_modell
     body = {"model": llm_modell(), "temperature": 0.2,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
-            "chat_template_kwargs": {"enable_thinking": False}}
+            "response_format": {"type": "json_schema", "json_schema": {"name": "dpia", "schema": schema}},
+            "chat_template_kwargs": {"enable_thinking": True}}
     r = httpx.post(f"{get_llm_url()}/v1/chat/completions", json=body, headers=llm_huvud(), timeout=1200)
     r.raise_for_status()
-    return r.json()["choices"][0]["message"]["content"]
+    return json.loads(r.json()["choices"][0]["message"]["content"])
+
+
+def _cell(s):
+    return " ".join(str(s or "").split()).replace("|", "/").replace(OKAND, "{{komplettera}}").strip() or "{{komplettera}}"
+
+
+def utkast_text(b, svar):
+    """Mallen med behandlingen och AI-stödets svar. Riskerna i svaret ersätter de allmänna riskerna i mallen."""
+    import re
+    from . import styrdokument
+    text = styrdokument.las_mall(MALL)
+    for k, x in {**varden(b), **{k: _cell(svar.get(k)) for k in FALT}}.items():
+        text = text.replace("{{" + k + "}}", x)
+    rader = "\n".join(f"| {_cell(r.get('risk'))} | {_cell(r.get('vad'))} | {_cell(r.get('atgarder'))} |"
+                       for r in svar.get("risker") or [])
+    if rader:
+        text = re.sub(r"(?m)^(\| Risk \|.*\n\|[-| ]+\|\n)(?:\|.*\n)+", lambda m: m[1] + rader + "\n", text, count=1)
+    return text
 
 
 LLM = _llm
@@ -275,21 +309,15 @@ def starta_ai(db_path, bid, user):
 
 
 def _kor_ai(db_path, bid):
-    from . import styrdokument
     from .db import connect
     conn = connect(db_path)
     try:
         b = hamta(conn, bid)
-        mall = styrdokument.las_mall(MALL)
-        for k, x in varden(b).items():
-            mall = mall.replace("{{" + k + "}}", x)
         prompt = (f"Behandlingen: {b['namn']}\nSystem: {b['system'] or 'inte angivet'}\nBeskrivning: {b['beskrivning'] or '–'}\n"
                   f"Kriterier i IMY:s förteckning: {varden(b).get('behandling_kriterier', 'inga')}\n"
-                  f"Bedömningen: {b['motivering']}\n\nMallen:\n{mall}")
+                  f"Bedömningen: {b['motivering']}")
         try:
-            text = (LLM(SYSTEM, prompt) or "").strip()
-            if not text:
-                raise ValueError("AI-stödet svarade inte med någon text.")
+            text = utkast_text(b, LLM(SYSTEM, prompt, SCHEMA)).strip()
             with conn:
                 conn.execute("UPDATE behandling SET ai_status = 'KLAR', ai_text = ?, ai_at = ? WHERE id = ?", (text + "\n", _nu(), bid))
                 logg(conn, "AI", "UPDATE", "behandling", bid, efter=json.dumps({"ai_utkast": "klart"}), kanal="dpia")
