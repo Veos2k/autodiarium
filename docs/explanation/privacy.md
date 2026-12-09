@@ -3,7 +3,9 @@
 This page is for the data protection officer. It says what personal data Autodiarium holds, why, and how it is
 protected. The governing documents *Registerförteckning* and *Konsekvensbedömning* (under Settings → Styrdokument,
 and on the public page `/styrdokument` when they are in force) are the school's own records; this page describes the
-system behind them.
+system behind them. The *Konsekvensbedömning* template is a complete data protection impact assessment (GDPR art. 35)
+for a standard installation; the school fills in its own details, the DPO's advice and the views of the data subjects.
+It must be reviewed when the risk changes (art. 35.11); the calendar also reminds once a year, as a routine.
 
 ## What is stored
 

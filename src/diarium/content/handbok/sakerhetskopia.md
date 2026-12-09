@@ -27,7 +27,7 @@ Sidan har fem delar:
 - Kopian som lämnar huset är alltid **krypterad**. Molntjänsten kan inte läsa den.
 - Krypteringen görs med en **publik nyckel**. Den hemliga nyckeln, som behövs för att läsa kopian, finns **inte** på servern. Den ska ligga på två säkra ställen, till exempel i ett kassaskåp och i en lösenordstjänst. Lägg aldrig den hemliga nyckeln i molntjänsten.
 - Den publika nyckeln lägger du till på sidan: klistra in den under Inställningar → "Lägg till en publik nyckel", och välj den i listan.
-- Molntjänsten läggs upp en gång av IT med programmet rclone. Använd bara ett Google Workspace-konto där skolan har godkänt Googles villkor för personuppgiftsbiträden, aldrig ett privat Gmail-konto, och helst ett konto som bara används för kopiorna. Be IT lägga ett extra krypteringslager (rclone crypt) ovanpå, så att kopian är krypterad två gånger. Välj sedan molntjänstens namn under Inställningar och klicka **Testa molntjänsten**.
+- Molntjänsten läggs upp en gång av IT med programmet rclone. Använd bara ett Google Workspace-konto där skolan har godkänt Googles villkor för personuppgiftsbiträden. Använd aldrig ett privat Gmail-konto, och helst ett konto som bara används för kopiorna. Be IT lägga ett extra krypteringslager (rclone crypt) ovanpå, så att kopian är krypterad två gånger. Välj sedan molntjänstens namn under Inställningar och klicka **Testa molntjänsten**.
 - Varför det är tillåtet att lägga kopian hos Google står i rapporten om säkerhetskopian (docs/research/juridik_backup.md).
 
 ## Provläsning

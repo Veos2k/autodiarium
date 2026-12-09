@@ -4918,7 +4918,7 @@ def register_ui_routes(app):
             huvudman_kommun = kalendarium._installning(conn, "huvudman_kommuner")
             pub_tjanster = kalendarium.pub_behovs(conn)
             from . import styrdokument as _sd
-            dpia_saknas = any(d["nyckel"] == "konsekvensbedomning" and d["kod"] == "SAKNAS" for d in _sd.oversikt(conn))
+            dpia = next(d["kod"] for d in _sd.oversikt(conn) if d["nyckel"] == "konsekvensbedomning")
         finally:
             conn.close()
         manader = []
@@ -4950,7 +4950,7 @@ def register_ui_routes(app):
                                                     "arkiv_status": arkiv_status,
                                                     "huvudman_kommun": huvudman_kommun,
                                                     "pub_tjanster": pub_tjanster,
-                                                    "dpia_saknas": dpia_saknas,
+                                                    "dpia": None if dpia == "GALLER" else dpia,
                                                     "fore_2029": idag.year <= 2029})
         return Response(html, media_type="text/html")
 

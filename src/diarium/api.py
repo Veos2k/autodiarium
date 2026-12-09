@@ -3893,9 +3893,10 @@ async def anvandare_ny_kod(request: Request, id: int):
 
 @app.post("/api/anvandare/franvaro")
 async def anvandare_franvaro_val(request: Request):
-    """Administratör sätter eller stänger av semesterläge via användarlistans formulär (P2-EXT-01)."""
+    """Systemadministratören sätter eller stänger av semesterläge via användarlistans formulär (P2-EXT-01). Bara systemadministratören
+    (användaren 2026-12-09); var och en ställer in sitt eget på /mitt-konto."""
     from . import semesterlage
-    user = require_role(request, "ADMIN")
+    user = require_sysadmin(request)
     data = await las_data(request)
     raw_id = str(data.get("anvandare_id") or "").strip()
     if not raw_id.isdigit():
@@ -3920,9 +3921,10 @@ async def anvandare_franvaro_val(request: Request):
 
 @app.post("/api/anvandare/{id}/franvaro")
 async def anvandare_franvaro(request: Request, id: int):
-    """Administratör sätter eller stänger av semesterläge och ställföreträdare för en användare (P2-EXT-01)."""
+    """Systemadministratören sätter eller stänger av semesterläge och ställföreträdare för en användare (P2-EXT-01). Bara systemadministratören
+    (användaren 2026-12-09); var och en ställer in sitt eget på /mitt-konto."""
     from . import semesterlage
-    user = require_role(request, "ADMIN")
+    user = require_sysadmin(request)
     data = await las_data(request)
     conn = get_db()
     try:

@@ -194,10 +194,23 @@ active registrar becomes system administrator, and the change is written to the 
 | Public help pages (*För allmänheten*) | ✓ | ✓ | ✓ | ✓ |
 | Governing documents in force (`/styrdokument`: the text and the signed original; also for EHT and the governing body) | ✓ | ✓ | ✓ | ✓ |
 | Law wiki | ✓ | ✓ | ✓ | – (open to EHT and HUVUDMAN too) |
-| **Fråga AI** (the chat; EHT has its own EHT-scoped chat, HUVUDMAN has a status-only AI activity panel) | ✓ | ✓ | ✓ | – |
+| **Fråga AI** (see the table below) | ✓ | ✓ | ✓ (fewer tools) | Only staff in *Personalingången* (fewer tools) |
 
 The chat acts with the rights of the person who asks. It proposes changes as a Ja/Nej question and never makes a
 change by itself. It cannot decide on a request, approve an AI request about backups, or restore.
+
+#### Fråga AI in each entrance
+
+| Who | Where | What the chat may do |
+|---|---|---|
+| Registrar | The diarium | Search and read the diarium like the registrar, open pages, and propose changes with Ja/Nej (register, edit a document, cases, requests, *gallringsstopp*, tags, corrections, calendar). |
+| System administrator | The diarium | The same as the registrar, plus the backup jobs and backup settings (Ja/Nej). Restore is done only on `/sakerhetskopia`. |
+| Decision-maker | The diarium; the EHT chat on `/eht` pages | Search and read like the decision-maker, and propose changes with Ja/Nej. Tags, corrections and the calendar are for the registrar only. |
+| Auditor | The diarium | Help, the law wiki and templates. It opens the auditor's read-only pages and can change the auditor's own settings (Ja/Nej). No search, and no reading of documents, cases or requests: the auditor uses the read-only pages for that. |
+| Student health team | `/eht` (its own chat, `eht_chatt.py`) | Student cases only: participants, tasks, notes, questions to the person who reported. No diarium content, no free text from the forms. |
+| Governing body | Every page | Status only: what the AI is doing now. No questions. |
+| Staff without an account | *Personalingången* (`/lamna-in`, after the link in an e-mail) | The staff help, the staff handbook, the law wiki and the governing documents. It sees the names of the fields in the form on the page, never what is written in them, and never cases or files. It can open a page and propose a text for a field (Ja/Nej); the person sends the form. Names from the school register are replaced with [namn]. At most 20 questions an hour and 40 in all per link. Pupils' addresses never get a link. |
+| The public | – | No chat. |
 
 ## The right to decide (delegation)
 

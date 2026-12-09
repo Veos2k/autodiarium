@@ -318,7 +318,9 @@ def test_semesterlage_mitt_konto_att_gora_epostnotis_och_roller(env):
     finally:
         conn.close()
 
-    # 4. Stäng av semesterläget -> rektor_id återställs och banderollen försvinner.
+    # 4. Stäng av semesterläget -> rektor_id återställs och banderollen försvinner. Bara systemadministratören ställer
+    # in semesterläge åt någon annan (användaren 2026-12-09), så steget görs som systemadmin och inte som registratorn.
+    logga_in(client, "SYSADMIN")
     r_av = client.post(f"/api/anvandare/{rektor}/franvaro", data={"franvarande_till": "", "ersattare_id": ""}, headers=csrf())
     assert r_av.status_code == 200 and r_av.json()["franvarande_till"] is None
     conn = connect(db)
@@ -327,3 +329,28 @@ def test_semesterlage_mitt_konto_att_gora_epostnotis_och_roller(env):
     finally:
         conn.close()
     assert BeautifulSoup(client.get("/").text, "html.parser").find(id="semesterlage-banner") is None
+
+
+def test_bara_systemadmin_staller_in_semesterlage_at_nagon_annan(env):
+    """Användaren 2026-12-09: semesterläge åt en kollega ställs bara in av systemadministratören, både på sidan och via
+    API:t. Registratorn ställer bara in sitt eget (/api/konto/franvaro)."""
+    from datetime import date, timedelta
+    from test_ui_flows import rader
+
+    client, db = env
+    csrf = lambda: {"X-CSRF": client.cookies.get("csrf", ""), "HX-Request": "true"}
+    rektor = rader(db, "SELECT id FROM anvandare WHERE roll = 'BESLUTSFATTARE' AND aktiv = 1 ORDER BY id LIMIT 1")
+    admin = rader(db, "SELECT id FROM anvandare WHERE roll = 'ADMIN' AND aktiv = 1 ORDER BY id LIMIT 1")
+    data = {"franvarande_till": (date.today() + timedelta(days=7)).isoformat(), "ersattare_id": str(admin)}
+
+    logga_in(client, "ADMIN")
+    assert client.post(f"/api/anvandare/{rektor}/franvaro", data=data, headers=csrf()).status_code == 403
+    assert client.post("/api/anvandare/franvaro", data={**data, "anvandare_id": str(rektor)}, headers=csrf()).status_code == 403
+    assert BeautifulSoup(client.get("/installningar").text, "html.parser").find(id="anvandare-franvaro") is None
+
+    logga_in(client, "SYSADMIN")
+    assert BeautifulSoup(client.get("/installningar").text, "html.parser").find(id="anvandare-franvaro") is not None
+    r = client.post("/api/anvandare/franvaro", data={**data, "anvandare_id": str(rektor)}, headers=csrf())
+    assert r.status_code == 200 and r.json()["franvarande_till"] == data["franvarande_till"]
+    assert client.post(f"/api/anvandare/{rektor}/franvaro", data={"franvarande_till": "", "ersattare_id": ""},
+                       headers=csrf()).json()["franvarande_till"] is None

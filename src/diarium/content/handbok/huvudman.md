@@ -6,7 +6,7 @@ Den här handboken är för dig som har rollen HUVUDMAN: du sitter i styrelsen. 
 
 Din startsida är **Idag**. Överst står **Att göra**: det som väntar på dig. Sedan kommer **Anmälningar och larm**, **Klagomål till huvudman** och personuppgiftsincidenterna.
 
-Under **Sök** söker du i allt som du ser på Idag, under Elevärenden och i klagomålen: ett ärendenummer, ett alias som Elev 17, eller ett ord ur rubriken. Välj *Visa* för en sort, till exempel bara klagomål, och *År* eller *Läge* för att göra sökningen smalare. Du hittar inga namn och inga handlingar.
+Under **Sök** söker du i allt som du ser på Idag, under Elevärenden och i klagomålen. Du kan söka på ett ärendenummer, ett alias som Elev 17 eller ett ord ur rubriken. Välj *Visa* för en sort, till exempel bara klagomål. Välj *År* eller *Läge* för att göra sökningen smalare. Du hittar inga namn och inga handlingar.
 
 ### Anmälningar och larm
 
@@ -14,7 +14,7 @@ Rektorn anmäler kränkningar och frånvaroutredningar hit, och elevhälsan elle
 
 Klicka på en rad för att läsa den. Där står vad det gäller, när det skickades, vilka personer det gäller och vilka steg skolan har gjort. På frånvaroanmälningar för skolpliktiga elever syns även statusraden **Hemkommunen (skollagen 7 kap. 22 §)**. Klicka **Jag har läst anmälan** (eller **Jag har läst larmet**). Rektorn ser i ärendet att du har läst.
 
-**Eget jäv:** Har du själv en personlig koppling till en anmälan, ett larm eller ett klagomål klickar du **Anmäl eget jäv (dölj ärendet för mig)** direkt i ärendet. Ärendet står då bara som *Dolt (eget jäv anmält)* i din lista, utan innehåll. Övriga ledamöter handlägger det som vanligt. Jävet sparas i loggen.
+**Eget jäv:** Har du själv en personlig koppling till en anmälan, ett larm eller ett klagomål? Klicka då **Anmäl eget jäv (dölj ärendet för mig)** direkt i ärendet. Ärendet står då bara som *Dolt (eget jäv anmält)* i din lista, utan innehåll. Övriga ledamöter handlägger det som vanligt. Jävet sparas i loggen.
 
 ## Följ upp: begär en redovisning och bedöm
 
@@ -22,11 +22,11 @@ Huvudman ska se till att skolan utreder och gör det som behövs (skollagen 6 ka
 
 1. **Begär en redovisning av rektorn.** Skriv vad rektorn ska svara på och välj ett datum. Menar du en person: skriv aliaset, till exempel Elev 17. Rektorn ser personens namn. Rektorn får en uppgift med datumet, och ärendet kan inte avslutas förrän rektorn har svarat.
 2. **Läs svaret.** Du får ett mejl med en länk när rektorn har svarat. Svaret står utan namn och klasser: AI-stödet tar bort dem först. Står det att texten kontrolleras: ladda om sidan om någon minut.
-3. **Skriv din bedömning.** Välj *Räcker*, *Räcker inte* eller *Brist i verksamheten*, och hur beslutet fattades (på ett sammanträde eller enligt delegation). Skriv protokollets paragraf om det finns en. Räcker det inte, skriver du vad som ska göras och ett datum: rektorn får en ny uppgift att åtgärda och återrapportera. *Räcker* avslutar din uppföljning.
+3. **Skriv din bedömning.** Välj *Räcker*, *Räcker inte* eller *Brist i verksamheten*. Välj också hur beslutet fattades: på ett sammanträde eller enligt delegation. Skriv protokollets paragraf om det finns en. Räcker det inte, skriver du vad som ska göras och ett datum. Då får rektorn en ny uppgift att åtgärda och återrapportera. *Räcker* avslutar din uppföljning.
 
-Ärendet kan vara avslutat innan du bedömer det. Då skriver du bedömningen ändå; den läggs i ärendet. Räcker det inte, eller finns en brist, öppnas ärendet igen, och rektorn får uppgiften att åtgärda och återrapportera senast det datum du skriver. Rektorn kan inte svara på en ny begäran förrän den förra är besvarad: du skickar en begäran åt gången.
+Ärendet kan vara avslutat innan du bedömer det. Då skriver du bedömningen ändå; den läggs i ärendet. Räcker det inte, eller finns en brist, öppnas ärendet igen. Då får rektorn uppgiften att åtgärda och återrapportera senast det datum du skriver. Rektorn kan inte svara på en ny begäran förrän den förra är besvarad. Du skickar en begäran åt gången.
 
-Överst på Idag står **Att göra**: anmälningar att läsa, svar att bedöma, svar som är sena, avslutade kränkningsärenden som väntar på din bedömning och klagomål där styrelsen har nästa steg. Lagen kräver att huvudman själv utreder en anmäld kränkning (6 kap. 10 a §). Därför står bara de som Bedöma. En anmälan om frånvaro eller ett larm läser du. Du kan ändå begära en redovisning och skriva en bedömning.
+Överst på Idag står **Att göra**. Där ser du anmälningar att läsa och svar att bedöma. Du ser också svar som är sena och avslutade kränkningsärenden som väntar på din bedömning. Där står också klagomål där styrelsen har nästa steg. Lagen kräver att huvudman själv utreder en anmäld kränkning (6 kap. 10 a §). Därför står bara de som Bedöma. En anmälan om frånvaro eller ett larm läser du. Du kan ändå begära en redovisning och skriva en bedömning.
 
 **Beslutar styrelsen på ett sammanträde?** Registratorn kan föra in beslutet åt styrelsen i samma formulär. Det blir en handling i ärendet, och det står vem som förde in det. Rektorn kan aldrig skriva styrelsens beslut.
 
@@ -46,7 +46,7 @@ Ett klagomål som rektorn kan ta hand om direkt, till exempel om maten, schemat 
 
 Öppna ett klagomål. Överst står stegen. Det steg som är nu har den fyllda knappen. Styrelsens steg:
 1. **Utse den som bereder ärendet.**
-2. **Kontrollera jäv.** En ledamot som har koppling till saken deltar inte — en ledamot kan själv anmäla eget jäv via **Anmäl eget jäv (dölj ärendet för mig)** så döljs klagomålet direkt för den personen. Klicka sedan **Anteckna jäv**, eller **Ingen ledamot har jäv**.
+2. **Kontrollera jäv.** En ledamot som har koppling till saken deltar inte. En ledamot kan själv anmäla eget jäv via **Anmäl eget jäv (dölj ärendet för mig)**. Då döljs klagomålet direkt för den personen. Klicka sedan **Anteckna jäv**, eller **Ingen ledamot har jäv**.
 3. **Frågor till rektor.** Skriv frågorna, en i taget, och klicka **Lägg till frågan**. Klicka sedan **Begär yttrande från rektor** och välj ett datum.
 4. När rektorn har svarat: läs svaren och **Rektorns yttrande**, och klicka **Skapa underlag till styrelsen**. Underlaget är en handling i ärendet, och yttrandet står i det.
 5. **Styrelsens beslut:** välj Inga brister eller Brist konstaterad, och skriv motiveringen. Huvudman ska se till att en brist åtgärdas (skollagen 4 kap. 7 §). Därför skriver du vad bristen består i, så att rektorn vet vad som ska göras, och väljer ett datum för återrapporten. Välj också hur beslutet fattades: på ett sammanträde eller enligt delegation. Skriv protokollet om det finns.
@@ -54,11 +54,11 @@ Ett klagomål som rektorn kan ta hand om direkt, till exempel om maten, schemat 
 7. Har styrelsen konstaterat en brist: när rektorn har åtgärdat och återrapporterat får du ett mejl. Läs återrapporten och välj **Räcker** eller **Räcker inte**. Räcker den inte: skriv vad som saknas. Rektorn får steget tillbaka och återrapporterar igen. Klagomålet kan inte avslutas förrän åtgärden räcker.
 8. **Avsluta klagomålet.** När allt är gjort klickar du **Avsluta klagomålet**. Det är styrelsen som säger att klagomålet är klart, inte rektorn.
 
-Du får ett mejl med en länk när ett nytt klagomål kommer in, när rektorns yttrande har kommit in och när rektorn har återrapporterat en åtgärd.
+Du får ett mejl med en länk när ett nytt klagomål kommer in. Du får också mejl när rektorns yttrande har kommit in och när rektorn har återrapporterat en åtgärd.
 
 Texten i klagomålet är kontrollerad av AI-stödet innan du ser den, så att inga namn står där. Står det att texten kontrolleras: ladda om sidan om någon minut.
 
-Rektorn gör aldrig styrelsens steg: klagomålet gäller rektorns skola, och bara styrelsen (eller registratorn åt styrelsen) avslutar det när allt är klart.
+Rektorn gör aldrig styrelsens steg. Klagomålet gäller rektorns skola, och bara styrelsen (eller registratorn åt styrelsen) avslutar det när allt är klart.
 
 ## Kom ett klagomål direkt till dig?
 
@@ -66,8 +66,8 @@ Ibland mejlar eller ringer någon ett klagomål direkt till dig, till exempel ti
 
 **Registrera själv i Autodiarium (snabbast):**
 1. Klicka på **Skapa** i menyn (eller **Registrera klagomål** under *Klagomål till huvudman* på **Idag**).
-2. Dra in mejlet eller filerna du fick (till exempel `.eml`, `.msg`, `.pdf` eller bild). AI-stödet läser innehållet och fyller i rubrik, område, kanal, datum, sammanfattning och kontaktuppgift som förslag.
-3. Kontrollera att uppgifterna stämmer (och att rubriken inte innehåller några personnamn) och klicka **Registrera klagomålet**. Ärendet skapas direkt i diariet och registratorn får en notis för att granska handlingarna.
+2. Dra in mejlet eller filerna du fick, till exempel `.eml`, `.msg`, `.pdf` eller bild. AI-stödet läser innehållet. Det fyller i rubrik, område, kanal, datum, sammanfattning och kontaktuppgift som förslag.
+3. Kontrollera att uppgifterna stämmer, och att rubriken inte innehåller några personnamn. Klicka sedan **Registrera klagomålet**. Ärendet skapas direkt i diariet, och registratorn får en notis för att granska handlingarna.
 
 **Eller vidarebefordra till diariet:**
 1. **Vidarebefordra mejlet samma dag** till diariets adress utan att ändra texten, eller lämna papperet till registratorn och säg vilken dag det kom.
@@ -80,7 +80,7 @@ Under **Statistik** ser du siffrorna som styrelsen följer upp, till exempel på
 - **Välj period** med *Visa per*: månad, vecka, år eller **egna datum**. Med pilarna går du till förra eller nästa period.
 - **Egna datum**: välj *Från* och *Till* och klicka på *Visa*. Till exempel från förra styrelsemötet till i dag. Jämförelsen gäller lika många dagar närmast före, och samma datum året innan. Pilarna flyttar lika många dagar.
 - **Jämförelsen** visar varje siffra för perioden, för perioden innan (till exempel förra månaden) och för samma period året innan. Har perioden inte tagit slut än jämförs lika många dagar.
-- **Talen överst** leder till sin del. Varje ämne har en egen färg, samma på alla dina sidor: kränkande behandling rosa, klagomål blågrönt, frånvaro och larm orange, styrelsens uppföljning indigo, personuppgiftsincidenter lila och begäran om handlingar blå.
+- **Talen överst** leder till sin del. Varje ämne har en egen färg, samma på alla dina sidor. Kränkande behandling är rosa, klagomål blågrönt och frånvaro och larm orange. Styrelsens uppföljning är indigo, personuppgiftsincidenter lila och begäran om handlingar blå.
 - **Klart inom tidsfristen** är andelen steg med en sista dag som blev klara i tid. Det gäller till exempel rektorns anmälan och utredning när en elev har blivit kränkt, rektorns redovisning till styrelsen och svaret på en begäran om handlingar. *Försenat* är steg som inte är klara fast sista dagen har passerat.
 - **Fäll ihop eller ut** en del genom att klicka på rubriken. Siffran och jämförelsen står kvar i rubriken.
 - **Ladda ner** allt som visas, som PowerPoint till styrelsemötet, eller som PDF eller Excel.
@@ -89,7 +89,7 @@ Statistiken har bara antal, andelar och dagar. Inga namn, och ingen fördelning 
 
 ## Personuppgiftsincidenter
 
-Huvudman är personuppgiftsansvarig. När skolan registrerar en personuppgiftsincident får du ett mejl med en länk. Längst ner på startsidan står incidenterna: när de registrerades, när 72 timmar har gått och om steget till IMY är gjort (anmälan, eller varför den inte behövs). Registratorn gör steget. Vad incidenten gäller står inte här, av hänsyn till sekretessen.
+Huvudman är personuppgiftsansvarig. När skolan registrerar en personuppgiftsincident får du ett mejl med en länk. Längst ner på startsidan står incidenterna. Där ser du när de registrerades och när 72 timmar har gått. Där ser du också om steget till IMY är gjort, det vill säga anmälan eller varför den inte behövs. Registratorn gör steget. Vad incidenten gäller står inte här, av hänsyn till sekretessen.
 
 ## Elevärenden
 

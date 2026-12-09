@@ -481,8 +481,8 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | Method | Path | Who | Does |
 |---|---|---|---|
 | `POST` | `/api/konto/franvaro` | ADMIN, SYSADMIN, BESLUTSFATTARE, EHT | Set or clear own vacation mode (`franvarande_till`, `ersattare_id`) |
-| `POST` | `/api/anvandare/franvaro` | ADMIN, SYSADMIN | Set or clear vacation mode and deputy for a selected user (`anvandare_id`, `franvarande_till`, `ersattare_id`) |
-| `POST` | `/api/anvandare/{id}/franvaro` | ADMIN, SYSADMIN | Set or clear vacation mode and deputy for a user |
+| `POST` | `/api/anvandare/franvaro` | SYSADMIN | Set or clear vacation mode and deputy for a selected user (`anvandare_id`, `franvarande_till`, `ersattare_id`) |
+| `POST` | `/api/anvandare/{id}/franvaro` | SYSADMIN | Set or clear vacation mode and deputy for a user |
 | `POST` | `/api/handlingar/massa` | ADMIN, SYSADMIN | Bulk triage (max 50 documents per call): set `process_kod`, link to an open `arende`, or queue `sekretess` proposal; each change logged |
 | `POST` | `/api/overklaganden/{id}/malnummer` | ADMIN, BESLUTSFATTARE (`kan_besluta`) | Save or clear the court case number (`malnummer`) on an appeal |
 | `POST` | `/api/begaran/{id}/avgift-betald` | ADMIN, BESLUTSFATTARE | Non-blocking accounting toggle (`betald=1|0`) for fee-bearing requests (never blocks release) |

@@ -444,3 +444,36 @@ def test_begaran_som_ar_beslutad_men_inte_skickad_haller_kvar_handlingen(env):
             assert bool(gallringshinder(c, hid)) is hinder, status
     finally:
         c.close()
+
+
+
+def test_dpia_kortet_sager_vad_som_saknas_och_oversynen_foljer_artikel_35_11(env):
+    """Användaren 2026-12-09 (punkt 5): "Saknas" var otydligt: ingen bedömning alls, eller ingen underskriven kopia?
+    Kortet säger nu vad som gäller i varje läge, och den årliga påminnelsen nämner när lagen kräver översyn."""
+    from diarium import kalendarium
+    client, db = env
+    logga_in(client, "ADMIN")
+    kort = BeautifulSoup(client.get("/kalendarium").text, "html.parser").select_one("#arkivmyndighet").get_text(" ", strip=True)
+    assert "Ingen konsekvensbedömning är registrerad i diariet" in kort, kort
+    assert "underskriven" in kort and "ladda upp" in kort.lower(), kort
+
+    r = client.post("/api/styrdokument/konsekvensbedomning/utkast", data={"text": "Konsekvensbedömning, test."}, headers=_h(client))
+    assert r.status_code == 200, r.text
+    kort = BeautifulSoup(client.get("/kalendarium").text, "html.parser").select_one("#arkivmyndighet").get_text(" ", strip=True)
+    assert "väntar på underskrift" in kort and "gäller först" in kort, kort
+    assert "Ingen konsekvensbedömning" not in kort
+
+    d = fitz.open()
+    d.new_page().insert_text((50, 80), "Underskrivet")
+    png = d[0].get_pixmap().tobytes("png")
+    r = client.post(f"/api/styrdokument/{r.json()['id']}/underskriven", data={"bekraftar": "1"},
+                    files={"file": ("dpia.png", png, "image/png")}, headers=_h(client))
+    assert r.status_code == 200, r.text
+    sida = BeautifulSoup(client.get("/kalendarium").text, "html.parser")
+    assert "Konsekvensbedömning (DPIA" not in (sida.select_one("#arkivmyndighet") or sida).get_text(), "gäller: inget att göra"
+    c = _conn(db)
+    try:
+        over = [h for h in kalendarium.handelser(c) if h["titel"].startswith("Se över: Konsekvensbedömning")]
+    finally:
+        c.close()
+    assert len(over) == 1 and "artikel 35.11" in over[0]["text"] and "ny AI-modell" in over[0]["text"], over

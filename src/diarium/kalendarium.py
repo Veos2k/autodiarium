@@ -110,6 +110,12 @@ def arkivmyndighet_spara(conn, klar, notering, user):
                  efter=json.dumps({"klar": False}))
 
 
+# Artikel 35.11 kräver översyn när risken ändras; året är skolans rutin (användaren 2026-12-09).
+OVERSYN_DPIA = ("Se över konsekvensbedömningen. Lagen (GDPR artikel 35.11) kräver översyn när risken ändras, till exempel "
+                "vid en ny AI-modell, en ny funktion, en ny molntjänst eller en incident. Att se över den varje år är "
+                "skolans rutin.")
+
+
 def _system(conn, idag):
     """Händelserna som följer av lagarna och läget i diariet."""
     from . import styrdokument, lagkallor
@@ -119,7 +125,8 @@ def _system(conn, idag):
         if d["kod"] in ("GALLER", "SASES_OVER") and _datum(d.get("datum")):
             nar = _datum(d["datum"]) + timedelta(days=OVERSYN_DAGAR)
             ut.append({"datum": nar, "titel": f"Se över: {d['titel']}", "kalla": "Styrdokument", "paminn": 60,
-                       "text": f"Styrelsen ser över dokumentet varje år. Lagstöd: {d['lagstod']}.", "lank": d["lank"],
+                       "text": OVERSYN_DPIA if d["nyckel"] == "konsekvensbedomning" else
+                       f"Styrelsen ser över dokumentet varje år. Lagstöd: {d['lagstod']}.", "lank": d["lank"],
                        # Raden länkar till dokumentet självt, inte bara till sidan där det ändras (K1, 2026-11-12).
                        "fil": _fil(d)})
         elif d["kod"] == "UNDERSKRIFT":

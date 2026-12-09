@@ -7,9 +7,10 @@ check can run, and for the registrar who approves.
 
 ## How it works
 
-1. Autodiarium downloads the current text of eight laws from two official sources:
+1. Autodiarium downloads the current text of nine laws from two official sources:
    - **data.riksdagen.se** (the Swedish Parliament's open data): TF, OSL, the Education Act, the Archives Act, the
-     Data Protection Act and the Administrative Procedure Act, consolidated with all amendments.
+     Data Protection Act, the Administrative Procedure Act and the fee ordinance for independent schools
+     (förordning 2026:1760), consolidated with all amendments.
    - **publications.europa.eu** (the EU Publications Office): the GDPR and the AI Act, in the newest consolidated
      version. The EU says that consolidated texts have no legal effect; the acts published in the Official
      Journal apply. The page therefore shows which amending acts made each change.

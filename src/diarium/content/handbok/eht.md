@@ -25,7 +25,7 @@ Du kan också börja från en elev: sök fram eleven under **Sök**, öppna Elev
 
 - **Uppgifter:** klicka på en uppgift för att fylla i den. AI-stödet har ofta redan gjort ett förslag. Läs det och ändra det som är fel. Det som bara du vet, till exempel vad som sades i ett samtal, skriver du själv. När du klickar knappen längst ner sparas formuläret som en handling i ärendet.
 - **Deltagare:** skriv in eleven och andra som hör till ärendet. Namnen står bara här, aldrig i rubriken eller i anteckningarnas rubriker.
-- **Anteckningar och filer:** skriv en **2-stegs AI-tjänsteanteckning** efter samtal eller möten med 6 basuppgifter (typ, datum, klockslag, rubrik utan namn, deltagare, sakuppgifter och nästa steg; elevsök finns direkt vid anteckningsfältet). Du kan även ladda upp filer eller använda **Skanna med kamera** direkt i webbläsaren (bilden sparas aldrig i mobilens fotobibliotek).
+- **Anteckningar och filer:** skriv en **2-stegs AI-tjänsteanteckning** efter samtal eller möten. Den har 6 basuppgifter: typ, datum, klockslag, rubrik utan namn, deltagare, sakuppgifter och nästa steg. Elevsök finns direkt vid anteckningsfältet. Du kan även ladda upp filer eller använda **Skanna med kamera** direkt i webbläsaren. Bilden sparas aldrig i mobilens fotobibliotek.
 - **Lägg till uppgiften:** lägg till det som ska göras, av vem (EHT/rektor eller personal i skolregistret) och till vilken dag.
 - **Fullständig åtkomstloggning (READ):** Varje öppning av ett elevärende, ett uppgiftsformulär, en förhandsvisning eller ett Elevkort (även via Fråga AI) sparas automatiskt i åtkomstloggen utan elevnamn.
 
@@ -33,8 +33,8 @@ Skolsköterskans och psykologens journaler finns inte i Autodiarium. De hör til
 
 ## Anmälan till huvudman och hemkommun
 
-- **Kränkande behandling (6 kap. 10 § skollagen):** En allvarlig eller upprepad kränkning, eller en kränkning från någon i personalen, anmäler rektorn till huvudman, skyndsamt. Rektorn gör det i ärendet med knappen **Anmäl** i stegen eller **Skicka till huvudman**. När rektorn har skickat anmälan är rektorn klar med det steget och EHT driver utredningen vidare. Huvudman ser vad det gäller, när det hände och hur långt skolan har kommit; namn och detaljer stannar i elevärendet.
-- **Underrättelse till hemkommunen vid frånvaro (7 kap. 22 § skollagen):** När en frånvaroutredning inleds för en skolpliktig elev (gäller inte förskola) ska huvudmannen snarast lämna uppgift om det till elevens hemkommun. Rektorn lämnar uppgiften via kommunens säkra väg, utanför diariet, och registrerar i sitt steg i frånvaroärendet när och hur det gjordes.
+- **Kränkande behandling (6 kap. 10 § skollagen):** En allvarlig eller upprepad kränkning ska anmälas. Det gäller också en kränkning från någon i personalen. Rektorn anmäler till huvudman, skyndsamt. Rektorn gör det i ärendet med knappen **Anmäl** i stegen eller **Skicka till huvudman**. När rektorn har skickat anmälan är rektorn klar med det steget, och EHT driver utredningen vidare. Huvudman ser vad det gäller, när det hände och hur långt skolan har kommit. Namn och detaljer stannar i elevärendet.
+- **Underrättelse till hemkommunen vid frånvaro (7 kap. 22 § skollagen):** En frånvaroutredning kan inledas för en skolpliktig elev. Då ska huvudmannen snarast lämna uppgift om det till elevens hemkommun. Det gäller inte förskola. Rektorn lämnar uppgiften via kommunens säkra väg, utanför diariet. I sitt steg i frånvaroärendet registrerar rektorn när och hur det gjordes.
 
 ## Avsluta ärendet
 
@@ -44,7 +44,7 @@ När ärendet är avslutat byter diariet ut namnen mot Elev A, Personal A och s�
 
 ## Uppgifter till personalen
 Ibland ber en i personalen om uppgifter för sitt arbete, till exempel en mentor som behöver en utredning. Du, rektorn eller registratorn kan pröva och lämna ut, i ett steg. Den som hinner först svarar. Begäran står överst under **Väntar på dig**.
-1. AI-stödet har redan sökt i diariet. Gäller begäran en elev, letar det bara bland handlingarna om just den eleven. Under **Det här lämnas ut** är det ikryssat som AI-stödet föreslår, och vid varje handling står varför. Står det en notering överst, läs den. Den säger till exempel att flera elever har samma namn, eller att inga handlingar gäller eleven. Säger begäran bara ett förnamn, gäller förslaget alla med det namnet. En handling om en annan elev med samma förnamn och en annan klass än den som begäran säger står okryssad, med skälet. AI-stödet kan också skriva en kort kommentar, till exempel att begäran är oklar. Är begäran för allmän, som "ge mig allt", föreslår AI-stödet att du säger nej. Du avgör. Klicka **Läs** för att läsa en fil. Läsningen sparas i loggen.
+1. AI-stödet har redan sökt i diariet. Gäller begäran en elev, letar det bara bland handlingarna om just den eleven. Under **Det här lämnas ut** är det ikryssat som AI-stödet föreslår, och vid varje handling står varför. Står det en notering överst, läs den. Den säger till exempel att flera elever har samma namn, eller att inga handlingar gäller eleven. Säger begäran bara ett förnamn, gäller förslaget alla med det namnet. En handling om en annan elev med samma förnamn och en annan klass står okryssad. Skälet står bredvid. AI-stödet kan också skriva en kort kommentar, till exempel att begäran är oklar. Är begäran för allmän, som "ge mig allt", föreslår AI-stödet att du säger nej. Du avgör. Klicka **Läs** för att läsa en fil. Läsningen sparas i loggen.
 2. Kryssa ur det som inte behövs. Saknas något: sök under **Sök i diariet**, med sökord eller ärendenummer, kryssa i träffarna och klicka **Lägg till de valda i urvalet**. Allt du ändrar sparas direkt.
 3. Varje handling har en nivå:
    - **Öppen**: ingen sekretess.
@@ -70,8 +70,8 @@ Länken **Plan mot kränkande behandling** står överst på Elevärenden. Plane
 
 ## Hjälpchatten
 
-Klicka **Fråga AI** längst ner till höger. Panelen har **låsknapp** (håller chatten öppen över sidor), **i-knapp** (integritetsinfo) och **?-knapp** (*Hjälp med den här sidan*, fast text utan AI), och öppnas automatiskt när AI:n arbetar med ett utkast. AI-stödet kan söka bland elevärendena och i EHT-handboken, läsa ett ärende eller Elevkort, matcha namn, formulera om texter, svara på frågor om lagen samt föreslå nya ärenden, uppgifter, deltagare, anteckningar, kompletteringar och egna inställningar på Mitt konto. Det gör inget förrän du klickar **Ja**, och det fattar inga beslut.
+Klicka **Fråga AI** längst ner till höger. Panelen har **låsknapp**, som håller chatten öppen över sidor. Den har **i-knapp** (integritetsinfo) och **?-knapp** (*Hjälp med den här sidan*, fast text utan AI). Panelen öppnas automatiskt när AI:n arbetar med ett utkast. AI-stödet kan söka bland elevärendena och i EHT-handboken. Det kan läsa ett ärende eller Elevkort, matcha namn, formulera om texter och svara på frågor om lagen. Det kan också föreslå nya ärenden, uppgifter, deltagare, anteckningar, kompletteringar och egna inställningar på Mitt konto. Det gör inget förrän du klickar **Ja**, och det fattar inga beslut.
 
 ## Mitt konto
 
-Klicka på ditt namn uppe till höger (`/mitt-konto`). Där kan du starta **Rundturen** igen, slå på **Semesterläge och ställföreträdare** (styr uppgifter och notiser till en kollega när du är borta), ställa in **E-post när något väntar**, byta **Utseende/tema** (16 utvalda direkt, totalt 46 under *Fler teman* eller via Fråga AI), få ett nytt sexords-lösenord och logga ut på alla enheter.
+Klicka på ditt namn uppe till höger (`/mitt-konto`). Där kan du starta **Rundturen** igen. Du kan också slå på **Semesterläge och ställföreträdare**, som styr uppgifter och notiser till en kollega när du är borta. Du kan ställa in **E-post när något väntar** och byta **Utseende/tema**. Där finns 16 utvalda teman direkt och totalt 46 under *Fler teman* eller via Fråga AI. Du kan också få ett nytt sexords-lösenord och logga ut på alla enheter.

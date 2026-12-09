@@ -214,3 +214,14 @@ def test_eu_andring_blir_forslag(env, monkeypatch):
     assert "konsoliderad 2026-07-27, ändrad genom 32026R1744" in lage
     f = s.select_one("#forslag article")
     assert f and "AI-förordningen" in f.get_text() and "art 4" in f.get_text()
+
+
+def test_avgiftsforordningen_for_skolor_finns_och_bevakas():
+    """Användaren 2026-12-09: förordning (2026:1760) ska finnas i docs/lagkallor. Den bevakas som de andra lagarna, så
+    att en ändring syns vid den årliga lagkontrollen (wikin, beslut_avgift och beslut_avgifter bygger på 2 och 4 §§)."""
+    from diarium import lagkallor as lk
+    text = lk.baslinje("avgift_skola")
+    assert text.startswith("Förordning (2026:1760) om avgifter för utlämnande av allmänna handlingar")
+    p = lk.paragrafer(text)
+    assert "Skatteverket" in p["4"] and "30 dagar" in p["4"]
+    assert lk.KALLOR["avgift_skola"]["url"] == "https://data.riksdagen.se/dokument/sfs-2026-1760.text"

@@ -22,11 +22,11 @@ Gör så här varje morgon:
 
 ## Ärenden och klagomål
 
-Skolan skiljer mellan **Klagomål till skolan** (som rektorn utreder och besvarar direkt) och **Klagomål till huvudman** (som gäller rektor, ledning eller allvarliga brister och handläggs av styrelsen). Läs mer om ärenden, taggar och granskning i [Kapitel 1](/hjalp/handbok/admin_rutin).
+Skolan skiljer mellan två sorters klagomål. **Klagomål till skolan** utreder och besvarar rektorn direkt. **Klagomål till huvudman** gäller rektor, ledning eller allvarliga brister och handläggs av styrelsen. Läs mer om ärenden, taggar och granskning i [Kapitel 1](/hjalp/handbok/admin_rutin).
 
 ## Begäran om allmän handling
 
-En begäran prövas skyndsamt och anonymt (2 kap. 18 § tryckfrihetsförordningen). Registratorn samlar handlingarna och lämnar ut allt som är offentligt; beslut om maskning, förbehåll eller avslag fattas av den som har styrelsens delegation (6 kap. 3 § OSL), varefter registratorn sköter steg 4 (**Skicka**). Pågående begäranden, överklaganden och tillsynsärenden ger automatiskt **gallringsstopp**. Full vägledning finns i [Kapitel 2](/hjalp/handbok/admin_begaran) och [Kapitel 3](/hjalp/handbok/admin_styrdokument).
+En begäran prövas skyndsamt och anonymt (2 kap. 18 § tryckfrihetsförordningen). Registratorn samlar handlingarna och lämnar ut allt som är offentligt. Beslut om maskning, förbehåll eller avslag fattas av den som har styrelsens delegation (6 kap. 3 § OSL). Sedan sköter registratorn steg 4 (**Skicka**). Pågående begäranden, överklaganden och tillsynsärenden ger automatiskt **gallringsstopp**. Full vägledning finns i [Kapitel 2](/hjalp/handbok/admin_begaran) och [Kapitel 3](/hjalp/handbok/admin_styrdokument).
 
 ## Roller i diariet
 
@@ -34,7 +34,7 @@ Det finns sex roller: **Systemadmin**, **Registrator**, **Beslutsfattare** (rekt
 
 ## Styrdokument, inställningar och säkerhetskopia
 
-Under **Inställningar** (`/installningar`) är allt som behövs från dag 1 samlat i fem grupper: *Skola och kontakt*, *Användare och beslutsrätt*, *E-post och vägar in*, *Begäran, styrdokument och elevhälsa* samt *Säkerhetskopia och övningsläge*. Övriga inställningar ligger samlade under **Avancerat**. Läs mer i [Kapitel 3](/hjalp/handbok/admin_styrdokument) och [Kapitel 4](/hjalp/handbok/admin_drift).
+Under **Inställningar** (`/installningar`) är allt som behövs från dag 1 samlat i fem grupper. De heter *Skola och kontakt*, *Användare och beslutsrätt*, *E-post och vägar in*, *Begäran, styrdokument och elevhälsa* samt *Säkerhetskopia och övningsläge*. Övriga inställningar ligger samlade under **Avancerat**. Läs mer i [Kapitel 3](/hjalp/handbok/admin_styrdokument) och [Kapitel 4](/hjalp/handbok/admin_drift).
 
 ## Vad AI-stödet får och inte får göra
 

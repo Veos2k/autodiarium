@@ -5,17 +5,17 @@ Den här sidan sammanfattar det viktigaste för dig som är registrator i en lit
 ## Varje morgon (5–10 minuter)
 
 1. Öppna **Idag** (`/`). Överst ser du arbetets fyra steg: **1 Ta emot**, **2 Samla handlingar**, **3 Pröva och besluta**, **4 Skicka**.
-2. Kolla **Att granska** (steg 1): gröna förslag från AI-stödet kan godkännas i klump efter en snabb kontroll; gula och röda öppnar du och kontrollerar mot filen.
+2. Kolla **Att granska** (steg 1). Gröna förslag från AI-stödet kan godkännas i klump efter en snabb kontroll. Gula och röda öppnar du och kontrollerar mot filen.
 3. Kolla **Inlämningar från personal** (`/inlamningar`) och **Uppgifter för arbetet** (`/tjanst`) i genvägsraden på Idag.
 4. Svara på nya begäranden om allmän handling så snabbt som möjligt (skolans tidsmål visas som en bricka bredvid varje begäran).
 
 ## När en handling kommer in
 
 - **Automatiskt:** E-post till diariets adress (IMAP), inlämningsmappar och godkända filer från **Personalingång** (`/lamna-in`) registreras direkt och hamnar under **Att granska**.
-- **För hand:** Klicka **Skapa** (`/skapa`) för papperspost, **Skanna med kamera** direkt i webbläsaren (sparas inte i telefonens bildbibliotek), **2-stegs AI-tjänsteanteckningar** (6 basuppgifter) eller nya ärenden.
+- **För hand:** Klicka **Skapa** (`/skapa`) för papperspost. Där kan du också använda **Skanna med kamera** direkt i webbläsaren (sparas inte i telefonens bildbibliotek). Där finns också **2-stegs AI-tjänsteanteckningar** (6 basuppgifter) och nya ärenden.
 - **Beskrivningen:** Skriv kort och sakligt (högst 80 tecken), **aldrig** namn på elever, vårdnadshavare eller personal och aldrig känsliga uppgifter.
 - **Sekretess:** Kryssa i lagrum (till exempel `OSL 23:2` i grundskolan eller `OSL 23:1` i förskolan) som markering. Dölj avsändare/mottagare om namnet i sig kan röja en skyddad uppgift.
-- **Process och typ:** Välj någon av de **9 KlaSSa-processerna** först – listan **Typ av handling** filtreras då automatiskt och styr bevarandetiden enligt informationshanteringsplanen (taggar styr aldrig bevarandetid).
+- **Process och typ:** Välj någon av de **9 KlaSSa-processerna** först. Då filtreras listan **Typ av handling** automatiskt, och processen styr bevarandetiden enligt informationshanteringsplanen (taggar styr aldrig bevarandetid).
 - **Ärende:** Koppla handlingen till ett öppet ärende eller klicka **Starta nytt ärende** direkt under *Ärende och åtgärder* på handlingssidan.
 
 ## När någon begär ut en allmän handling
@@ -23,8 +23,8 @@ Den här sidan sammanfattar det viktigaste för dig som är registrator i en lit
 1. **Fråga inte vem eller varför** (2 kap. 18 § tryckfrihetsförordningen). Den som begär får vara anonym och läsa på plats gratis.
 2. Öppna begäran från **Idag**. Kontrollera AI-stödets föreslagna handlingar och sök själv också. Klicka **Listan är klar – pröva nu**.
 3. **Allt offentligt?** Registratorn kan själv lämna ut direkt.
-4. **Sekretess, maskning eller förbehåll?** Den som har delegation från styrelsen (oftast rektorn) prövar och fattar beslutet under **Pröva och besluta** (inkl. eventuellt förbehåll enligt 10 kap. 14 § OSL). Därefter är beslutsfattaren klar med sin del.
-5. **Skicka svaret (registratorn, steg 4)** via e-post med hämtlänk, som utskrift eller mot legitimation/rekommenderat brev när uppgifter med sekretess lämnas ut till den som berörs.
+4. **Sekretess, maskning eller förbehåll?** Den som har delegation från styrelsen, oftast rektorn, prövar och fattar beslutet under **Pröva och besluta**. Där ingår eventuellt förbehåll enligt 10 kap. 14 § OSL. Därefter är beslutsfattaren klar med sin del.
+5. **Skicka svaret (registratorn, steg 4)** via e-post med hämtlänk eller som utskrift. När uppgifter med sekretess lämnas ut till den som berörs sker det mot legitimation eller med rekommenderat brev.
 6. **GDPR (registerutdrag och radering):** Beslut om registerutdrag (art. 15) kan inte överklagas (hänvisas till IMY/allmän domstol). Begäran om radering registreras som ärendetyp `GDPR_RADERING` med 1-klicks standardsvar.
 
 ## Akuta händelser och gallringsstopp
@@ -36,7 +36,7 @@ Den här sidan sammanfattar det viktigaste för dig som är registrator i en lit
 
 ## Kom igång inför 2027 (Dag 1-checklistan)
 
-På **Idag** ser du checklistan **Dag 1 – Kom igång** tills du döljer den eller alla fem steg är klara (kan visas igen under **Mitt konto**):
+På **Idag** ser du checklistan **Dag 1 – Kom igång**. Den syns tills du döljer den eller alla fem steg är klara. Du kan visa den igen under **Mitt konto**:
 
 1. **Skola och kontakt:** Fyll i huvudmans namn, organisationsnummer, kontaktuppgifter och kammarrätt under **Inställningar**.
 2. **E-post och Personalingång:** Ange skolans e-postdomän och kontrollera e-postserver eller inlämningsmappar.
