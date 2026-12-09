@@ -351,7 +351,9 @@ def verktyg_for(roll):
                                 "eller att ta bort/dölja en tagg ur tagglistan. Använd detta när personen ber om att "
                                 "skapa, lägga till, dölja eller ta bort en tagg i själva tagglistan (för att sätta eller "
                                 "ta bort befintliga taggar på den öppna handlingen, använd andra_handling). "
-                                "Personen får alltid frågan Ja eller Nej i chatten innan något sparas."),
+                                "Personen får alltid frågan Ja eller Nej i chatten innan något sparas. Använd det bara "
+                                "när personen själv ber om en tagg: gallringsstopp, sekretess och begränsad behandling "
+                                "är inte taggar och har egna verktyg."),
                 "parameters": {
                     "type": "object",
                     "properties": {
