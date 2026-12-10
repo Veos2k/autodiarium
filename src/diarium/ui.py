@@ -182,8 +182,9 @@ def _kalender_snart(conn, roll):
 
 
 def _dso_text(s):
-    """Sammanställ dataskyddsombudets namn och e-post från inställningarna. Tomt om skolan inte har något."""
-    if s.get("huvudman_dso_finns") == "nej":
+    """Sammanställ dataskyddsombudets namn och e-post från inställningarna (styrdokument.installningar_dso). Tomt om
+    skolan inte har något."""
+    if s.get("inget_dso"):
         return ""
     dso_namn = (s.get("huvudman_dso") or s.get("huvudman_dso_namn") or "").strip()
     dso_epost = (s.get("huvudman_dso_epost") or "").strip()
@@ -196,8 +197,9 @@ def _dso_text(s):
 
 def dso_kontakt(s):
     """Vem de registrerade kontaktar om dataskydd, så som svaren skriver det: dataskyddsombudet, eller skolan själv
-    när styrelsen har bedömt att skolan inte behöver ett dataskyddsombud (beslut av användaren 2026-12-09)."""
-    if s.get("huvudman_dso_finns") == "nej":
+    när styrelsens beslut att skolan inte behöver ett dataskyddsombud gäller (beslut av användaren 2026-12-09).
+    s: styrdokument.installningar_dso."""
+    if s.get("inget_dso"):
         epost = (s.get("huvudman_epost") or "").strip()
         return f"oss: {epost}" if epost else ""
     dso = _dso_text(s)
@@ -210,7 +212,8 @@ def fyll_uppgifter(html):
     from .api import get_db as _get_db
     conn = _get_db()
     try:
-        s = {r["nyckel"]: r["varde"] for r in conn.execute("SELECT nyckel, varde FROM installning")}
+        from .styrdokument import installningar_dso
+        s = installningar_dso(conn)
         from .service import mal_dagar, kammarratt
         mal = mal_dagar(conn)
         domstol = kammarratt(conn)
@@ -480,7 +483,8 @@ def svarsmall(conn, mall_id, arende_nr, b, extra=None):
         "{{sokta_system}}": sokta_system_text(b, med_sokord=False),
         "{{kontaktperson}}": kontaktperson(conn),
     }
-    s = {r["nyckel"]: r["varde"] for r in conn.execute("SELECT nyckel, varde FROM installning")}
+    from .styrdokument import installningar_dso
+    s = installningar_dso(conn)
     for nyckel, plats, etikett in UPPGIFTER:
         varden["{{" + plats + "}}"] = s.get(nyckel) or f"[{etikett.lower()}]"
 
@@ -4120,7 +4124,8 @@ def register_ui_routes(app):
         _c = get_db()
         try:
             portal = portal_pa(_c)
-            s = {r["nyckel"]: r["varde"] for r in _c.execute("SELECT nyckel, varde FROM installning")}
+            from .styrdokument import installningar_dso
+            s = installningar_dso(_c)
             mal = mal_dagar(_c)
             domstol = kammarratt(_c)
         finally:
@@ -4993,7 +4998,7 @@ def register_ui_routes(app):
             sd = styrdokument.vantar(conn, nyckel)
             text = (sd or g or {}).get("text_md") or styrdokument.mall_text(conn, nyckel)
             publik = styrdokument.publiceras(conn, nyckel)
-            inget_dso = conn.execute("SELECT 1 FROM installning WHERE nyckel = 'huvudman_dso_finns' AND varde = 'nej'").fetchone()
+            inget_dso = styrdokument.inget_dataskyddsombud(conn)
             eht_plan_stat = None
             if nyckel == "plan_krankande":
                 from . import eht_statistik as _eht_stat
@@ -5081,6 +5086,8 @@ def register_ui_routes(app):
             settings = {}
             for row in conn.execute("SELECT nyckel, varde FROM installning"):
                 settings[row["nyckel"]] = row["varde"]
+            from .styrdokument import inget_dataskyddsombud
+            inget_dso = inget_dataskyddsombud(conn)
             sparad_tema = settings.get("tema")
             huvudman_namn = settings.get("huvudman_namn", "")
             huvudman_postadress = settings.get("huvudman_postadress", "")
@@ -5233,7 +5240,7 @@ def register_ui_routes(app):
             "ai_arbetstid_till": settings.get("ai_arbetstid_till", "06:00"),
             "sekretess_tid": settings.get("sekretess_tid", "direkt"),
             "auto_godkann": settings.get("auto_godkann", "av"),
-            "dso_finns": settings.get("huvudman_dso_finns", "ja"),
+            "inget_dso": inget_dso,
             "portal": settings.get("portal", "av"),
             "kammarratt": settings.get("kammarratt", ""), "standard_kammarratt": STANDARD_KAMMARRATT,
             "kammarratter": KAMMARRATTER,

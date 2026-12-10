@@ -295,7 +295,7 @@ def verktyg_spec(roll, sysadmin=False):
 
 def las_installningar(conn, user):
     """Läs aktuella inställningar filtrerat efter roll. Läcker aldrig HEMLIGA_INSTALLNINGAR eller andras konton."""
-    from . import assistent, epostnotis, lagkallor, ovningslage, semesterlage, service, varumarke
+    from . import assistent, epostnotis, lagkallor, ovningslage, semesterlage, service, styrdokument, varumarke
 
     roll = user.get("roll")
     sysadmin = bool(user.get("sysadmin"))
@@ -388,6 +388,8 @@ def las_installningar(conn, user):
             "avgift_fri_sidor": inst.get("avgift_fri_sidor", ""),
             "avgift_grund_kr": inst.get("avgift_grund_kr", ""),
             "swish_nummer": inst.get("swish_nummer", ""),
+            # Läses bara: styrelsens underskrivna beslut styr, inte en inställning (beslut av användaren 2026-12-09).
+            "inget_dataskyddsombud": styrdokument.inget_dataskyddsombud(conn),
             "fyra_ogon": "pa" if inst.get("fyra_ogon") == "1" else "av",
             "portal": inst.get("portal", "av"),
             "auto_godkann": inst.get("auto_godkann", "av"),

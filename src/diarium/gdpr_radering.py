@@ -41,7 +41,8 @@ class EpostFel(OSError):
 def _dso_text(conn):
     """Vem den registrerade kontaktar om dataskydd, och huvudmannens namn."""
     from .ui import dso_kontakt
-    s = {r[0]: r[1] for r in conn.execute("SELECT nyckel, varde FROM installning")}
+    from .styrdokument import installningar_dso
+    s = installningar_dso(conn)
     return dso_kontakt(s) or "vårt dataskyddsombud", (s.get("huvudman_namn") or "").strip()
 
 

@@ -4557,7 +4557,8 @@ def _gdpr_ersattningar(conn, beg, typ, fil_ids, maskerat, lagrum, motivering, hu
         rader.append(f"- {h['beskrivning'] or 'Handling'}: {h['process'] or 'ärenden i skolan'}, {sparas}.")
     platser = [p for p in json_mod.loads(beg["sokning_platser"] or "[]") if p != "Intygat vid beslutet"]
     from .ui import dso_kontakt
-    dso = dso_kontakt({r[0]: r[1] for r in conn.execute("SELECT nyckel, varde FROM installning")})
+    from .styrdokument import installningar_dso
+    dso = dso_kontakt(installningar_dso(conn))
     return {
         "{{gdpr_beslut}}": beslut,
         "{{gdpr_maskerat}}": f"Lämnas inte ut (maskerat): {maskerat}" if maskerat else "",

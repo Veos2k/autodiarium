@@ -203,29 +203,58 @@ def test_bara_registratorn_arbetar_med_konsekvensbedomningarna(env):
         assert client.get(f"/api/ai/aktivitet?bevaka=dpia:{bid}").json()["jobb"] == [], roll
 
 
+def _registrera_beslut(client, nyckel):
+    """Fyll i utkastet, ladda ner PDF:en och ladda upp det underskrivna beslutet, som registratorn gör."""
+    import re
+    text = _text(client, f"/installningar/styrdokument/{nyckel}").select_one("#sd-text").get_text()
+    r = client.post(f"/api/styrdokument/{nyckel}/utkast", data={"text": re.sub(r"\{\{\s*\w+\s*\}\}", "Nej, se ovan.", text)},
+                    headers=_h(client))
+    assert r.status_code == 200, r.text[:300]
+    sid = r.json()["id"]
+    client.get(f"/api/styrdokument/{sid}/pdf")
+    r = client.post(f"/api/styrdokument/{sid}/underskriven", files={"file": ("beslut.jpg", b"\xff\xd8beslut", "image/jpeg")},
+                    data={"bekraftar": "1"}, headers=_h(client))
+    assert r.status_code == 200, r.text[:300]
+
+
 def test_skolan_utan_dataskyddsombud(env):
-    """Styrelsen kan bedöma att skolan inte behöver ett dataskyddsombud (artikel 37). Då säger dokumenten och svaren
-    det, och frågor om dataskydd går till skolans e-post (beslut av användaren 2026-12-09)."""
+    """Styrelsen kan besluta att skolan inte behöver ett dataskyddsombud (artikel 37). Beslutet är ett styrdokument som
+    styrelsen skriver under, och det är öppet för alla. Så länge beslutet gäller säger dokumenten och svaren det, och
+    frågor om dataskydd går till skolans e-post. Det finns ingen inställning att ändra för hand: det underskrivna
+    beslutet styr (beslut av användaren 2026-12-09; det ersatte ja/nej-inställningen som byggdes samma dag, därför
+    är testet omskrivet och inte försvagat)."""
     import sqlite3
+    from diarium.api import app
+    from fastapi.testclient import TestClient
     from diarium.ui import svarsmall
     client, db = env
     logga_in(client, "REVISOR")
-    assert client.post("/api/installningar/uppgifter", data={"huvudman_dso_finns": "nej"},
+    assert client.post("/api/styrdokument/beslut_dataskyddsombud/utkast", data={"text": "x"},
                        headers=_h(client)).status_code == 403
     logga_in(client, "ADMIN")
-    r = client.post("/api/installningar/uppgifter", data={"huvudman_dso_finns": "kanske"}, headers=_h(client))
-    assert r.status_code == 400 and r.headers.get("X-Fel-Falt") == "huvudman_dso_finns"
-    r = client.post("/api/installningar/uppgifter", data={"huvudman_dso_finns": "nej", "huvudman_epost": "info@skolan.example"},
-                    headers=_h(client))
-    assert r.status_code == 200, r.text
-    assert _text(client, "/installningar").select_one('input[name="huvudman_dso_finns"][value="nej"]').has_attr("checked")
+    assert client.post("/api/installningar/uppgifter", data={"huvudman_epost": "info@skolan.example"},
+                       headers=_h(client)).status_code == 200
+    sida = _text(client, "/installningar")
+    assert not sida.select_one('input[name="huvudman_dso_finns"]'), "ingen inställning för hand"
+    lage = sida.select_one("#dso-lage")
+    assert lage.select_one('a[href="/installningar/styrdokument/beslut_dataskyddsombud"]')
+    assert "har ett dataskyddsombud" in lage.get_text()
+    oversikt = _text(client, "/installningar/styrdokument")
+    assert oversikt.find("a", href="/installningar/styrdokument/beslut_dataskyddsombud")
 
     c = sqlite3.connect(db)
     c.row_factory = sqlite3.Row
+    assert "Kontakta vårt dataskyddsombud: " in svarsmall(c, "gdpr_kvittens", "2026-0009", {"sokande": "Anna"})
+    assert not _text(client, "/installningar/styrdokument/incidentrutin").select_one("#dso-saknas")
+
+    _registrera_beslut(client, "beslut_dataskyddsombud")
+
     kvitto = svarsmall(c, "gdpr_kvittens", "2026-0009", {"sokande": "Anna"})
     assert "Kontakta oss: info@skolan.example." in kvitto and "dataskyddsombud" not in kvitto, kvitto
     sida = client.get("/hjalp/externa/personuppgifter").text
     assert "kontakta oss: info@skolan.example" in sida and "Dataskyddsombud:" not in sida
+    lage = _text(client, "/installningar").select_one("#dso-lage")
+    assert "inte behöver" in lage.get_text() and lage.select_one('a[href="/styrdokument/beslut_dataskyddsombud"]')
 
     assert _ny(client).status_code == 200
     bid = _id(client, "Digitala prov")
@@ -236,8 +265,8 @@ def test_skolan_utan_dataskyddsombud(env):
     notis = _text(client, "/installningar/styrdokument/incidentrutin").select_one("#dso-saknas")
     assert notis and "inget dataskyddsombud" in notis.get_text(), "texten nämner dataskyddsombudet som en roll"
 
-    r = client.post("/api/installningar/uppgifter", data={"huvudman_dso_finns": "ja"}, headers=_h(client))
-    assert r.status_code == 200
-    assert "Kontakta vårt dataskyddsombud: " in svarsmall(c, "gdpr_kvittens", "2026-0009", {"sokande": "Anna"})
-    assert not _text(client, "/installningar/styrdokument/incidentrutin").select_one("#dso-saknas")
+    # Beslutet är öppet för alla, som de andra styrdokumenten.
+    anonym = BeautifulSoup(TestClient(app).get("/styrdokument").text, "html.parser")
+    rad = anonym.select_one("#gallande tr[data-nyckel=beslut_dataskyddsombud]")
+    assert rad and rad.find("a", href="/styrdokument/beslut_dataskyddsombud/fil")
     c.close()

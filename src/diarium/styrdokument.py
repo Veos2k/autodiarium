@@ -42,6 +42,10 @@ DOKUMENT = [
      "6 kap. 3 § OSL"),
     ("policy_dataskydd", "Policy för dataskydd och informationssäkerhet", "dokument/policy_dataskydd", 2027, "Styrelsen",
      "GDPR art. 5, 24 och 32"),
+    # Bara när styrelsen har bedömt att skolan inte behöver ett dataskyddsombud. Gäller beslutet säger dokumenten och
+    # svaren det (inget_dataskyddsombud, beslut av användaren 2026-12-09).
+    ("beslut_dataskyddsombud", "Beslut om dataskyddsombud", "dokument/beslut_dataskyddsombud", 2027, "Styrelsen",
+     "GDPR art. 37"),
     ("registerforteckning", "Registerförteckning", "dokument/registerforteckning", 2027, "Styrelsen", "GDPR art. 30"),
     ("rutin_registrerades_rattigheter", "Rutin för de registrerades rättigheter",
      "dokument/rutin_registrerades_rattigheter", 2027, "Styrelsen", "GDPR art. 12 och 15–21"),
@@ -68,7 +72,7 @@ NAMN = {d[0]: d[1] for d in DOKUMENT}
 REKTORNS = {"plan_krankande"}
 # Villkorliga styrdokument (Decision #3 / P4-SLIM-03): krävs bara vid behov (kortare gallring än 7 år resp. externt biträde).
 # Konsekvensbedömning (GDPR art. 35) och registerförteckning (GDPR art. 30) förblir obligatoriska.
-VID_BEHOV = {"beslut_gallring", "personuppgiftsbitradesavtal"}
+VID_BEHOV = {"beslut_gallring", "personuppgiftsbitradesavtal", "beslut_dataskyddsombud"}
 ARKIV_2029_START = "2028-07-01"
 
 
@@ -124,6 +128,20 @@ def _rad(r):
     return dict(r) if r else None
 
 
+def inget_dataskyddsombud(conn):
+    """Sant när styrelsens underskrivna beslut att skolan inte behöver ett dataskyddsombud gäller. Det finns ingen
+    inställning för det: beslutet styr (beslut av användaren 2026-12-09)."""
+    return gallande(conn, "beslut_dataskyddsombud") is not None
+
+
+def installningar_dso(conn):
+    """Inställningarna, med inget_dso: om beslutet att skolan inte behöver ett dataskyddsombud gäller. Det är vad
+    ui.dso_kontakt och mallarna läser."""
+    s = {r[0]: r[1] for r in conn.execute("SELECT nyckel, varde FROM installning")}
+    s["inget_dso"] = inget_dataskyddsombud(conn)
+    return s
+
+
 def gallande(conn, nyckel):
     forbered(conn)
     return _rad(conn.execute("SELECT * FROM styrdokument WHERE nyckel = ? AND status = 'GALLER' ORDER BY id DESC LIMIT 1",
@@ -168,14 +186,14 @@ def _handlingsbestand(conn):
 
 def varden(conn):
     """Uppgifter som mallarna kan använda, från Inställningar."""
-    s = {r[0]: r[1] for r in conn.execute("SELECT nyckel, varde FROM installning")}
+    s = installningar_dso(conn)
     from .ui import UPPGIFTER, avgift_text
     v = {plats: s.get(nyckel) or "" for nyckel, plats, _ in UPPGIFTER}
     v.setdefault("huvudman", s.get("huvudman_namn") or "")
     v["organisationsnummer"] = s.get("huvudman_orgnr") or ""
     v["kommun"] = s.get("huvudman_kommuner") or ""
     v["skolenheter"] = s.get("huvudman_enheter") or ""
-    if s.get("huvudman_dso_finns") == "nej":
+    if s["inget_dso"]:
         v["dataskyddsombud"] = "Inget. Styrelsen har bedömt att skolan inte behöver ett dataskyddsombud (artikel 37)."
         v["dso_yttrande"] = "Skolan har inget dataskyddsombud."
     else:

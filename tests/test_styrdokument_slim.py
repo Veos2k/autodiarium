@@ -25,6 +25,7 @@ def test_styrdokument_2029_uppskjutna_vid_behov_och_dpia_obligatorisk(env):
     assert vb is not None and not vb.has_attr("open")
     tvb = vb.get_text(" ", strip=True)
     assert "Beslut om gallring" in tvb and "Personuppgiftsbiträdesavtal" in tvb
+    assert "Beslut om dataskyddsombud" in tvb, "bara när styrelsen bedömer att skolan inte behöver ett"
     assert "Vid behov" in tvb
 
     # DPIA (konsekvensbedomning) och registerforteckning är obligatoriska i Saknas (grupp-1).
@@ -43,9 +44,10 @@ def test_styrdokument_2029_uppskjutna_vid_behov_och_dpia_obligatorisk(env):
     c = connect(env[1])
     try:
         ov = styrdokument.oversikt(c)
-        # 18: bedömningen av vilka behandlingar som kräver en konsekvensbedömning är ett nytt dokument
-        # (docs/plan/2026-12-09_konsekvensbedomningar.md). Utan egna behandlingar tillkommer inga dpia_<id>.
-        assert len(ov) == len(styrdokument.DOKUMENT) == 18
+        # 19: bedömningen av vilka behandlingar som kräver en konsekvensbedömning och styrelsens beslut om
+        # dataskyddsombud är nya dokument (docs/plan/2026-12-09_konsekvensbedomningar.md). Utan egna behandlingar
+        # tillkommer inga dpia_<id>.
+        assert len(ov) == len(styrdokument.DOKUMENT) == 19
         assert all({"nyckel", "titel", "kravs", "beslutas_av", "lagstod", "kod"} <= set(d) for d in ov)
     finally:
         c.close()

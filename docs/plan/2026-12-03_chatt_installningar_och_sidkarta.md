@@ -63,3 +63,10 @@ Beslut av användaren 2026-12-03:
 | `chatt_installningar.py`, `chatt.py`, `eht_chatt.py`, prompts, handbok, `code-map.md` | klar |
 | Firefox-kontroll med live Strata LLM & full testsvit | klar (live jultema + sliders-guide i Firefox, 2 335/2 335 gröna) |
 | Commit, push, deploy och live-kontroll | klar (`c2f765c`, verifierad på `https://alien.1-up.se`) |
+
+Tillägg (beslut av användaren 2026-12-09): systemadministratören ska kunna gå in för alla. Alla inställningar som inte är
+personliga ska därför finnas för `SYSADMIN`, på sidorna och i Fråga AI. Kontroll 2026-12-09: sidorna under
+`/installningar` visar redan samma formulär för `SYSADMIN` som för `ADMIN` (de andra rollerna har inga egna
+rollinställningar). Testet `test_sysadmin_ser_alla_rollinstallningar_pa_sidorna` håller det så. Om skolan har ett
+dataskyddsombud är ingen inställning: styrelsens beslut `beslut_dataskyddsombud` styr
+(`docs/plan/2026-12-09_konsekvensbedomningar.md`).

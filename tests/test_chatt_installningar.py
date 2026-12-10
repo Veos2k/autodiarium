@@ -397,3 +397,38 @@ def test_granssnitt_karta_stammer_med_mallar_och_las_sida(env, monkeypatch):
     assert "/mitt-konto" in eht_prompt
     assert "/installningar" not in eht_prompt
     assert "Diariet" not in eht_prompt.split("## Vad du inte kan göra")[0].replace("Autodiarium", "")
+
+
+# --- Systemadmin ska kunna gå in för alla: samma rollinställningar som registratorn ----
+# Beslut av användaren 2026-12-09: alla inställningar som inte är personliga ska finnas för systemadmin.
+
+INSTALLNINGSSIDOR = ("/installningar", "/installningar/styrdokument", "/installningar/lagwiki",
+                     "/installningar/konsekvensbedomningar", "/installningar/ihp")
+
+
+def _formular(client):
+    ut = set()
+    for sida in INSTALLNINGSSIDOR:
+        r = client.get(sida)
+        if r.status_code != 200:
+            continue
+        for form in BeautifulSoup(r.text, "html.parser").find_all("form"):
+            act = form.get("hx-post") or form.get("action") or ""
+            if act.startswith("/api/konto"):
+                continue
+            for inp in form.find_all(["input", "select", "textarea"]):
+                if inp.get("name"):
+                    ut.add((sida, act, inp["name"]))
+    return ut
+
+
+@pytest.mark.parametrize("roll", ["ADMIN", "BESLUTSFATTARE", "EHT", "HUVUDMAN", "REVISOR"])
+def test_sysadmin_ser_alla_rollinstallningar_pa_sidorna(env, roll):
+    client, _ = env
+    logga_in(client, roll)
+    andra = _formular(client)
+    client.cookies.clear()
+    logga_in(client, "SYSADMIN")
+    sam = _formular(client)
+    assert andra <= sam, sorted(andra - sam)
+

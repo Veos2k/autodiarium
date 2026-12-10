@@ -53,18 +53,27 @@ Förslag, inte beslutat (senior 2026-12-09, dataskyddsombudet bekräftar):
 
 ## Skola utan dataskyddsombud (beslut av användaren 2026-12-09)
 
-Användaren bad om en inställning för en skola som inte har något dataskyddsombud. Skyldigheten att göra
+Användaren bad om ett läge för en skola som inte har något dataskyddsombud. Skyldigheten att göra
 konsekvensbedömningar gäller ändå (artikel 35 gäller den personuppgiftsansvarige). Det enda som faller bort är
 dataskyddsombudets råd (artikel 35.2, "om ett sådant har utsetts").
 
-- Inställningen `huvudman_dso_finns` (ja/nej) under Inställningar → Huvudman. Standard: ja.
-- Nej: `{{dataskyddsombud}}` blir "Inget. Styrelsen har bedömt att skolan inte behöver ett dataskyddsombud (artikel 37)."
-  och `{{dso_yttrande}}` blir "Skolan har inget dataskyddsombud."
-- Svaren till de registrerade: `{{kontaktperson_dso}}` bär nu själva rollen ("vårt dataskyddsombud: …" eller
-  "oss: <skolans e-post>"), så mallarna stämmer i båda fallen. Med dataskyddsombud är texten densamma som förut.
+Läget är ingen inställning (ändrat av användaren samma dag; en ja/nej-inställning byggdes först och togs bort).
+Styrelsen beslutar det i styrdokumentet `beslut_dataskyddsombud` (mallen `dokument/beslut_dataskyddsombud`, bedömning
+enligt artikel 37.1 a–c). Det skrivs under och registreras som de andra styrdokumenten och är öppet på `/styrdokument`.
+Det krävs bara vid behov (`VID_BEHOV`).
+
+- Gäller beslutet (`styrdokument.inget_dataskyddsombud`): `{{dataskyddsombud}}` blir "Inget. Styrelsen har bedömt att
+  skolan inte behöver ett dataskyddsombud (artikel 37)." och `{{dso_yttrande}}` blir "Skolan har inget dataskyddsombud."
+- Finns inget gällande beslut: skolan har ett dataskyddsombud, som förut.
+- Svaren till de registrerade: `{{kontaktperson_dso}}` bär själva rollen ("vårt dataskyddsombud: …" eller
+  "oss: <skolans e-post>"), så mallarna stämmer i båda fallen.
+- Inställningar → Huvudman visar läget (`#dso-lage`) med länk till beslutet. Fråga AI visar det, men kan inte ändra det.
 - Styrdokument vars text ger dataskyddsombudet en uppgift (incidentrutinen, policyn, delegationsordningen …) visar en
   varning tills texten är ändrad. Texten skrivs inte om automatiskt: styrelsen bestämmer vem som gör uppgiften.
 
 | Del | Status |
 |---|---|
-| Inställning, dokument, svar, varning | Klart 2026-12-09 (`test_skolan_utan_dataskyddsombud`) |
+| Beslutet som styrdokument, läget, dokument, svar, varning | Klart 2026-12-09 (`test_skolan_utan_dataskyddsombud`) |
+
+Kvar (förslag, inte beslutat): ett sätt att upphäva beslutet om skolan senare utser ett dataskyddsombud. I dag
+ersätts ett gällande styrdokument bara av en ny version.

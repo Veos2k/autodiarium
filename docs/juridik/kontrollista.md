@@ -74,6 +74,7 @@ Radnumren gäller när listan skrevs (2026-10-17). Sök på texten om raden har 
 | `src/diarium/content/dokument/sekretessforbindelse.md` |  | Hela mallen | Mallen är inte granskad av jurist. |
 | `src/diarium/content/dokument/forordnande_registrator.md` |  | Hela mallen | Mallen är inte granskad av jurist. |
 | `src/diarium/content/dokument/konsekvensbedomning.md` |  | Hela mallen | Mallen är inte granskad av jurist. |
+| `src/diarium/content/dokument/beslut_dataskyddsombud.md` |  | Hela mallen | Mallen är inte granskad av jurist. Om skolan behöver ett dataskyddsombud (artikel 37.1 a–c) bedömer styrelsen. |
 | `src/diarium/content/dokument/delegationsordning.md` |  | Hela mallen | Mallen är inte granskad av jurist. |
 | `src/diarium/content/dokument/personuppgiftsbitradesavtal.md` |  | Hela mallen | Mallen är inte granskad av jurist. |
 | `src/diarium/content/dokument/andringskontroll_ai.md` |  | Hela mallen | Mallen är inte granskad av jurist. |
@@ -111,6 +112,7 @@ De här hänvisningarna finns i lagen men är inte med i listan över kända lag
 - `begaran_tf.md: 12 kap. 1 §` (sekretess gäller inte mot den enskilde själv; L2 i docs/plan/2026-11-13_utgaende_texter.md, kontrollerad mot docs/lagkallor/osl.txt 2026-11-15)
 - `provning_och_maskning.md: 12 kap. 1 §` (samma)
 - `konsekvensbedomning.md: 3 kap. 3 §` (dataskyddslagen: känsliga uppgifter, första stycket 1, andra stycket sökförbud, tredje stycket andra än myndigheter jämställs; kontrollerad mot docs/lagkallor/dsl.txt 2026-12-09)
+- `beslut_dataskyddsombud.md: 3 kap. 3 §` (dataskyddslagen: andra än myndigheter jämställs med myndigheter bara för känsliga uppgifter i den paragrafen; kontrollerad mot docs/lagkallor/dsl.txt 2026-12-09)
 - `konsekvensbedomning.md: 3 kap. 8 §` (dataskyddslagen: uppgifter om lagöverträdelser; kontrollerad mot docs/lagkallor/dsl.txt 2026-12-09; dataskyddsombudet bekräftar stödet, se avsnitt 6 i mallen)
 - `besvarshanvisning_gdpr.md: 7 kap. 2 §` (dataskyddslagen: bara en myndighets beslut om registerutdrag kan överklagas; en enskild huvudman jämställs med myndighet bara i OSL, 2 kap. 3 a §. Kontrollerad mot docs/lagkallor/dsl.txt och prop. 2025/26:191 2026-12-06, G50)
 - `admin.md: 12 kap. 1 §` (samma)

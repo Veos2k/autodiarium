@@ -37,10 +37,11 @@
     <span id="sparat-huvudman" class="sparat" role="status" aria-live="polite"></span>
     {% for u in uppgifter %}
     {% if u.nyckel == "huvudman_dso" %}
-    <fieldset><legend>Har skolan ett dataskyddsombud?</legend>
-        <label><input type="radio" name="huvudman_dso_finns" value="ja"{% if dso_finns != "nej" %} checked{% endif %}> Ja</label>
-        <label><input type="radio" name="huvudman_dso_finns" value="nej"{% if dso_finns == "nej" %} checked{% endif %}> Nej. Styrelsen har bedömt att skolan inte behöver ett (artikel 37 i dataskyddsförordningen). Frågor om dataskydd går då till skolans e-post.</label>
-    </fieldset>
+    <p class="notis" id="dso-lage">{% if inget_dso %}Styrelsen har beslutat att skolan inte behöver ett dataskyddsombud
+        (<a href="/styrdokument/beslut_dataskyddsombud">beslutet</a>). Frågor om dataskydd går till skolans e-post.
+        {% else %}Skolan har ett dataskyddsombud. Fyll i namn och e-post nedan. Har styrelsen bedömt att skolan inte
+        behöver ett? Skriv <a href="/installningar/styrdokument/beslut_dataskyddsombud">beslutet om dataskyddsombud</a>.
+        När det är underskrivet och registrerat går frågor om dataskydd till skolans e-post.{% endif %}</p>
     {% endif %}
     <div class="form-row">
         <label for="{{ u.nyckel }}">{{ u.etikett }}</label>
