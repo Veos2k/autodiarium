@@ -324,8 +324,12 @@ def test_pu4_paminnelser_och_eskalering_foremal_och_allmanna_uppgifter(env, mejl
     assert any(m[0] == ANMALAN["epost"] and nr_dag in m[1] + m[2] and "rektor" in m[2].lower() for m in mejl)
 
     # Dag 3 kl. 08.05 -> VARDNADSHAVARE eskaleras till rektor inför 4-dagarsgränsen!
+    # Ändrat medvetet (2026-12-11): från en fredag är nästa arbetsdag måndag, som också är dag 3. Då eskalerades
+    # VARDNADSHAVARE redan i steget ovan, och testet föll varje fredag fast koden gjorde rätt. Raderna nedanför
+    # kontrollerar eskaleringen lika strikt varje dag.
     mejl.clear()
-    assert personal_uppgift.paminn(c, nu=datetime(dag3.year, dag3.month, dag3.day, 8, 5, tzinfo=TZ), tvinga=True) >= 1
+    n_vh = personal_uppgift.paminn(c, nu=datetime(dag3.year, dag3.month, dag3.day, 8, 5, tzinfo=TZ), tvinga=True)
+    assert n_vh >= 1 if nasta_arb < dag3 else nasta_arb == dag3
     assert c.execute("SELECT tilldelad_id FROM arende WHERE id = ?", (a_vh,)).fetchone()["tilldelad_id"] is not None
     assert c.execute("SELECT 1 FROM arende_uppgift WHERE arende_id = ? AND mall = 'FOREMAL_ESKALERAD'", (a_vh,)).fetchone()
     assert c.execute("SELECT 1 FROM notis WHERE roll = 'BESLUTSFATTARE' AND skal = 'foremal_ej_aterlamnat' AND lank = ?", (f"/arenden/{a_vh}",)).fetchone()

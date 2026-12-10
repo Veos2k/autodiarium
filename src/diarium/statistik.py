@@ -262,7 +262,7 @@ def sekretess_andel(conn, fran, till, verksamhet=None):
 def arenden_status(conn):
     """Mått 9: Öppna vs avslutade ärenden, ålder på öppna."""
     r = conn.execute(
-        "SELECT status, COUNT(*) AS antal FROM arende GROUP BY status")
+        "SELECT status, COUNT(*) AS antal FROM arende WHERE ersatt_av IS NULL GROUP BY status")
     status = {row["status"]: row["antal"] for row in r.fetchall()}
     # Age of open cases
     r2 = conn.execute(

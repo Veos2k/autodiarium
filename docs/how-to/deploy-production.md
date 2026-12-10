@@ -34,11 +34,13 @@ The commands below use these names. Change them if your school uses others.
 
 ```bash
 sudo apt update
-sudo apt install git curl ca-certificates gnupg rclone ghostscript caddy
+sudo apt install git curl ca-certificates gnupg rclone ghostscript caddy tesseract-ocr tesseract-ocr-swe
 ```
 
 - `gnupg` and `rclone` are for encrypted backups outside the building.
 - `ghostscript` makes the PDF/A copies in archive packages.
+- `tesseract-ocr` and `tesseract-ocr-swe` read the text on scanned pages, on the server, without the AI.
+  Without them a scanned page can still be masked by drawing a box.
 - `caddy` is the web server in front of Autodiarium. It gets the HTTPS certificate by itself.
   You can use another reverse proxy; see [Other reverse proxies](#other-reverse-proxies).
 

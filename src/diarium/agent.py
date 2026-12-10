@@ -890,9 +890,14 @@ async def foresla_maskning(call_tool, llm, text, hid, lagrum, sokande="", skal_u
         from .katalog import LAGRUM
         flera = "" if len(alla) == 1 else "\nHandlingen har flera lagrum. Ge varje ruta det lagrum som skyddar just den uppgiften:\n" + \
             "\n".join(f"- {x}: {LAGRUM.get(x, {}).get('skyddar', '')}" for x in alla)
+        # Maska bara i den fil som maskas (pdfkopia.pdf_kopia): den senaste PDF-kopian, annars originalet. En skannad
+        # PDF har en sökbar kopia, och originalet har då bara texten på sidorna som inte var skannade.
+        nyast = {f.get("harledd_fran"): f["id"] for f in h.get("filer", []) if f.get("roll") == "PDF"}
         for f in h.get("filer", []):
             if not (f.get("mime") == "application/pdf" and f.get("extraherad_text")
                     and f.get("roll") in ("ORIGINAL", "BILAGA", "PDF")):
+                continue
+            if f["id"] in nyast or (f.get("roll") == "PDF" and nyast.get(f.get("harledd_fran")) != f["id"]):
                 continue
             doc_text = f["extraherad_text"][:8000]
             rutor_schema = {

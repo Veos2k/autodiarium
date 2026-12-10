@@ -25,6 +25,7 @@
 </p>
 {% endif %}
 <h2>{{ arende.rubrik }}</h2>
+{% if arende.ersatt_av %}<p class="notis varning" id="arende-ersatt" role="note"><strong>Felregistrerat ärende.</strong> Ärendet hade fel typ. Handlingarna flyttades till ärende {% if arende.ersatt_av_lank %}<a href="/arenden/{{ arende.ersatt_av }}">{{ arende.ersatt_av_nr }}</a>{% else %}{{ arende.ersatt_av_nr }}{% endif %}. Det här ärendet sparas, så att det går att se vad som ändrades. Ingen arbetar i det längre.</p>{% endif %}
 {% if namnvakt_varning %}<p class="notis varning" id="namnvakt-varning" role="alert"><strong>Varning:</strong> Ärendets rubrik verkar innehålla ett deltagarnamn. Byt ut namnet så att det inte syns i diariet.</p>{% endif %}
 {% if arende.gallringsstopp_at %}<p class="notis varning" id="arende-gallringsstopp" role="note"><strong>Gallringsstopp för hela ärendet sedan {{ arende.gallringsstopp_at | dag }} ({{ gallringsstopp_typer.get(arende.gallringsstopp_typ, "Gallringsstopp") }}).</strong> Skäl: {{ arende.gallringsstopp_skal | trim | trim('.') }}. Inga handlingar i ärendet får gallras förrän stoppet hävs.</p>{% elif gallringsstopp_tillsyn %}<p class="notis varning" id="arende-gallringsstopp" role="note"><strong>Pågående tillsynsärende:</strong> Handlingar i ärendet gallras inte så länge tillsynen är öppen.</p>{% endif %}
 {% if arende.avslutad_at %}{{ lage_ruta(true, (arende.avslutad_at | datum).split(" ")[0]) }}{% else %}{{ lage_ruta(false, text="Ärendet är inte avslutat än.") }}{% endif %}
@@ -419,7 +420,7 @@
         nu_steg = klagomal.nasta, steg_nr = klagomal.steg_nr, rektor_tur = klagomal.rektor_tur %}{% include "_klagomal.html" %}{% endwith %}
 {% endif %}
 
-{% if user.roll in ("ADMIN", "BESLUTSFATTARE") and arende.typ_kod in arende_typer %}
+{% if user.roll in ("ADMIN", "BESLUTSFATTARE") and arende.typ_kod in arende_typer and not arende.ersatt_av %}
 {# Rubriken och processen går att ändra (fel hittat av användaren 2026-09-27: en rubrik som blev fel gick inte att rätta). #}
 <details class="installning" id="uppgifter"{% if visa_uppgifter %} open{% endif %}>
 <summary><span class="del-ikon">{{ ikon("penna") }}</span><span class="sum-rubrik">Ändra rubrik och typ</span></summary>
@@ -434,6 +435,11 @@
         <label for="a-typ">Typ</label>
         <select id="a-typ" name="typ" data-visa-for-typ>{% for k, namn in arende_typer.items() %}<option value="{{ k }}"{% if arende.typ_kod == k %} selected{% endif %}>{{ namn }}</option>{% endfor %}</select>
         <small>Vad ärendet gäller. Allmän när ingen annan typ passar. Typen går att välja i Sök.</small>
+    </div>
+    {# Typ på andra sidan om elevhälsans spärr: ett nytt ärende tar över handlingarna (F1, arende_ersatt). #}
+    <div class="form-row" data-bara-for-typ="{% for k in arende_typer %}{% if (k in elevarende_typer) != elev %}{{ k }} {% endif %}{% endfor %}" hidden>
+        <label class="kryss"><input type="checkbox" name="bekrafta" value="1"> Gör ett nytt ärende av den här typen och flytta handlingarna dit</label>
+        <small>{% if elev %}Ett vanligt ärende syns för registratorn. Elevhälsan ser det inte.{% else %}Ett elevärende syns bara för elevhälsan och rektorn. Du ser det inte efteråt.{% endif %} Det här ärendet sparas, markerat som felregistrerat.</small>
     </div>
     <div class="form-row" data-bara-for-typ="KLAGOMAL KLAGOMAL_SKOLA"{% if arende.typ_kod not in klagomal_typer %} hidden{% endif %}>
         {% include "_klagomal_val.html" %}

@@ -433,7 +433,9 @@ def _svarta(bas_sha, text_sha, fraser, ord_):
         if len(kalla) != len(bas):
             return None
         rutor, text = _rutor(kalla, fraser, ord_)
-        if not text:
+        # Maskinläst text (OCR) kan ha fel, så ett namn kan saknas i den. Ingen människa har kontrollerat svärtningen.
+        from .skanning import maskinlast
+        if not text or any(maskinlast(s) for s in kalla):
             return None
         har_textlager = text_sha == bas_sha
         for s, r in rutor:

@@ -247,7 +247,7 @@ def _data(conn):
            "WHERE a.typ = 'KLAGOMAL'")
     for k in kl:
         k["datum"] = k["inkom_at"] or k["oppnad_at"]
-    kls = q("SELECT id, oppnad_at AS datum, status, avslutad_at, omrade FROM arende WHERE typ = 'KLAGOMAL_SKOLA'")
+    kls = q("SELECT id, oppnad_at AS datum, status, avslutad_at, omrade FROM arende WHERE typ = 'KLAGOMAL_SKOLA' AND ersatt_av IS NULL")
     beg = q("SELECT b.id, b.arende_id, b.mottagen_at, b.tidsmal_at, b.expedierad_at, b.lamnad_at, a.typ, a.avslutad_at "
             "FROM begaran b JOIN arende a ON a.id = b.arende_id WHERE b.status <> 'MAKULERAD'")
     beslut = {}
@@ -261,10 +261,10 @@ def _data(conn):
     return {
         "anm": q("SELECT id, sort, skickad_at, sedd_at FROM huvudman_anmalan"),
         "steg": q("SELECT anmalan_id, sort, bedomning, senast, svar_at, skapad_at FROM huvudman_steg ORDER BY id"),
-        "kr": q("SELECT id, oppnad_at, status, avslutad_at FROM arende WHERE typ = 'KRANKNING'"),
+        "kr": q("SELECT id, oppnad_at, status, avslutad_at FROM arende WHERE typ = 'KRANKNING' AND ersatt_av IS NULL"),
         "kl": kl, "kls": kls, "beg": beg,
         "inc": q("SELECT a.oppnad_at, a.tidsmal_at, (SELECT klar_at FROM arende_uppgift u WHERE u.arende_id = a.id "
-                 "AND u.mall = 'IMY_72H' ORDER BY u.id LIMIT 1) AS klar_at FROM arende a WHERE a.typ = 'PU_INCIDENT'"),
+                 "AND u.mall = 'IMY_72H' ORDER BY u.id LIMIT 1) AS klar_at FROM arende a WHERE a.typ = 'PU_INCIDENT' AND a.ersatt_av IS NULL"),
         "ov": q("SELECT inkom_at, dom_utfall FROM overklagande"),
         "kls_uppg": q("SELECT u.arende_id, u.mall, u.tidsmal_at, u.klar_at FROM arende_uppgift u JOIN arende a "
                       "ON a.id = u.arende_id WHERE a.typ = 'KLAGOMAL_SKOLA' "

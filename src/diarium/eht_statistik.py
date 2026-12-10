@@ -109,7 +109,7 @@ def berakna(conn, fran, till, skala, idag, typer, typ_namn, urval=None):
     from .statistik import bucket, serie_labels
     q = ",".join("?" * len(typer))
     arenden = [dict(r) for r in conn.execute(
-        f"SELECT id, typ, status, oppnad_at, avslutad_at FROM arende WHERE typ IN ({q})", typer)]
+        f"SELECT id, typ, status, oppnad_at, avslutad_at FROM arende WHERE typ IN ({q}) AND ersatt_av IS NULL", typer)]
     uppg = [dict(r) for r in conn.execute(
         f"SELECT u.arende_id, u.mall, u.tidsmal_at, u.klar_at, u.data, a.typ FROM arende_uppgift u "
         f"JOIN arende a ON a.id = u.arende_id WHERE a.typ IN ({q})", typer)]

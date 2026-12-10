@@ -2127,6 +2127,13 @@ def register_ui_routes(app):
             arende_dict = dict(arende)
             arende_dict["status_kod"] = arende_dict["status"]
             arende_dict["typ_kod"] = arende_dict["typ"]
+            if arende_dict.get("ersatt_av"):
+                # Felregistrerat (F3): numret på ärendet som tog över, och en länk om användaren får se det.
+                from .service import ELEVARENDE_TYPER, far_arbeta_i_arende
+                e = conn.execute("SELECT arende_nr, typ FROM arende WHERE id = ?", (arende_dict["ersatt_av"],)).fetchone()
+                arende_dict["ersatt_av_nr"] = e["arende_nr"]
+                arende_dict["ersatt_av_lank"] = (far_arbeta_i_arende(user["roll"], e["typ"])
+                                                 or (user["roll"] == "REVISOR" and e["typ"] not in ELEVARENDE_TYPER))
             arende_dict["avslut_anteckning"] = arende_dict.get("avslut_anteckning") or ""
             arende_dict["status"] = KODER.get(arende_dict["status"], arende_dict["status"])
             arende_dict["typ"] = KODER.get(arende_dict["typ"], arende_dict["typ"])
@@ -2279,7 +2286,7 @@ def register_ui_routes(app):
         from .soklista import _like
         typer = ",".join("?" * len(ELEVARENDE_TYPER))
         villkor = [f"(a.typ IN ({typer}) OR a.id IN (SELECT arende_id FROM arende_inbjudan WHERE anvandare_id = ?))"
-                   if inbjudna else f"a.typ IN ({typer})"]
+                   if inbjudna else f"a.typ IN ({typer})", "a.ersatt_av IS NULL"]
         param = list(ELEVARENDE_TYPER) + ([user["id"]] if inbjudna else [])
         if u["status"] == "oppen":
             villkor.append("a.status = 'OPPEN'")

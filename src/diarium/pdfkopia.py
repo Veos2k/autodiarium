@@ -6,7 +6,8 @@ ska maskas och lämnas ut: maskning görs i en kopia, aldrig i originalet (2 kap
 
 Kopian görs när handlingen kommer in. För äldre handlingar görs den när den behövs (beslutsvyn, AI-stödets förslag på
 maskning). Kontorsdokument konverteras med LibreOffice när det finns, annars skrivs texten ut. Bilder blir en PDF-sida
-med bilden. Mejl skrivs ut med avsändare, mottagare, datum, ämne och text. En PDF behöver ingen kopia.
+med bilden. Mejl skrivs ut med avsändare, mottagare, datum, ämne och text. En PDF behöver ingen kopia, utom när den har
+skannade sidor utan text: då gör servern en sökbar kopia med texten (skanning.py). Den senaste kopian är den som maskas.
 """
 import html
 import io
@@ -120,28 +121,44 @@ def skapa_pdf(data, mime, namn, text=""):
     return None
 
 
+SOKBAR = " (sökbar kopia).pdf"  # namnet på en kopia där servern har läst texten i de skannade sidorna
+
+
 def pdf_kopia(conn, store, fil_id):
-    """Id för den fil som kan maskas: originalet om det är en PDF, annars PDF-kopian (som görs om den saknas).
-    None om filen inte går att göra om till PDF."""
-    from .service import stockholm_now
+    """Id för den fil som kan maskas: den senaste PDF-kopian, annars originalet om det är en PDF. Kopian görs om den
+    saknas. Har filen skannade sidor utan text läser servern texten en gång (skanning.py) och gör en sökbar kopia,
+    om ingen har börjat maska i den gamla. None om filen inte går att göra om till PDF."""
+    from . import skanning
     f = conn.execute("SELECT id, handling_id, sha256, mime, ursprungsnamn, extraherad_text, roll FROM fil WHERE id = ?",
                      (fil_id,)).fetchone()
     if not f:
         return None
-    if f["mime"] == "application/pdf" or _ext(f["ursprungsnamn"]) == ".pdf" or f["roll"] == "PDF":
+    if f["roll"] == "PDF":
         return f["id"]
-    finns = conn.execute("SELECT id FROM fil WHERE harledd_fran = ? AND roll = 'PDF' ORDER BY id LIMIT 1", (fil_id,)).fetchone()
-    if finns:
-        return finns[0]
-    if not kan_konverteras(f["mime"], f["ursprungsnamn"]):
+    ar_pdf = f["mime"] == "application/pdf" or _ext(f["ursprungsnamn"]) == ".pdf"
+    kopia = conn.execute("SELECT id, sha256, ursprungsnamn FROM fil WHERE harledd_fran = ? AND roll = 'PDF' "
+                         "ORDER BY id DESC LIMIT 1", (fil_id,)).fetchone()
+    nu = kopia or (f if ar_pdf else None)  # filen som maskas i dag
+    if nu is not None and ((kopia and kopia["ursprungsnamn"].endswith(SOKBAR)) or not skanning.finns() or conn.execute(
+            "SELECT 1 FROM maskning WHERE fil_id = ? AND status != 'BORTTAGEN'", (nu["id"],)).fetchone()):
+        return nu["id"]
+    if nu is None and not kan_konverteras(f["mime"], f["ursprungsnamn"]):
         return None
     try:
-        data = store.read(f["sha256"])
+        data = store.read((nu or f)["sha256"])
     except (FileNotFoundError, ValueError):
-        return None  # gallrad eller makulerad: filen finns inte längre
-    pdf = skapa_pdf(data, f["mime"], f["ursprungsnamn"], f["extraherad_text"] or "")
+        return nu["id"] if nu else None  # gallrad eller makulerad: filen finns inte längre
+    pdf = data if nu else skapa_pdf(data, f["mime"], f["ursprungsnamn"], f["extraherad_text"] or "")
     if not pdf:
         return None
+    try:
+        last = skanning.lagg_till_text(pdf)
+    except Exception as e:
+        print(f"pdf_kopia {fil_id}: texten i den skannade sidan gick inte att läsa: {e}")
+        last = None
+    if last is None and nu:
+        return nu["id"]  # inga sidor utan text
+    pdf, ocr_text = last or (pdf, "")
     import pymupdf
     try:
         with pymupdf.open(stream=pdf, filetype="pdf") as doc:
@@ -149,20 +166,36 @@ def pdf_kopia(conn, store, fil_id):
     except Exception:
         text = ""
     sha = store.write(pdf)
-    namn = os.path.splitext(f["ursprungsnamn"] or "fil")[0] + " (PDF-kopia).pdf"
+    namn = os.path.splitext(f["ursprungsnamn"] or "fil")[0] + (SOKBAR if last else " (PDF-kopia).pdf")
     from .db import logg
+    from .service import stockholm_now
+    nu_tid = stockholm_now().isoformat()
     with conn:
         nytt = conn.execute(
             "INSERT INTO fil (handling_id, sha256, mime, storlek, ursprungsnamn, roll, harledd_fran, extraherad_text, skapad_at) "
             "VALUES (?, ?, 'application/pdf', ?, ?, 'PDF', ?, ?, ?)",
-            (f["handling_id"], sha, len(pdf), namn, f["id"], text, stockholm_now().isoformat())).lastrowid
+            (f["handling_id"], sha, len(pdf), namn, f["id"], text, nu_tid)).lastrowid
         logg(conn, "SYSTEM", "CREATE", "fil", nytt, kanal="pdf-kopia",
-             efter='{"roll": "PDF", "harledd_fran": %d}' % f["id"])
+             efter='{"roll": "PDF", "harledd_fran": %d, "maskinlast": %s}' % (f["id"], "true" if last else "false"))
+        if ocr_text and not conn.execute("SELECT 1 FROM fil WHERE harledd_fran = ? AND roll = 'OCR'", (f["id"],)).fetchone():
+            # Texten blir sökbar och AI-stödet kan klassa handlingen utan att läsa bilden själv.
+            innehall = ("Text maskinläst på servern ur " + (f["ursprungsnamn"] or "filen") +
+                        ". Texten kan innehålla fel.\n\n" + ocr_text).encode("utf-8")
+            ocr_id = conn.execute(
+                "INSERT INTO fil (handling_id, sha256, mime, storlek, ursprungsnamn, roll, harledd_fran, extraherad_text, "
+                "skapad_at) VALUES (?, ?, 'text/plain; charset=utf-8', ?, ?, 'OCR', ?, ?, ?)",
+                (f["handling_id"], store.write(innehall), len(innehall), (f["ursprungsnamn"] or "fil") + ".txt", f["id"],
+                 ocr_text, nu_tid)).lastrowid
+            logg(conn, "SYSTEM", "CREATE", "fil", ocr_id, kanal="ocr-tesseract",
+                 efter='{"roll": "OCR", "harledd_fran": %d}' % f["id"])
+            from .service import fts_uppdatera
+            fts_uppdatera(conn, f["handling_id"])
     return nytt
 
 
 def pdf_kopior_for_handling(conn, store, handling_id):
-    """Gör PDF-kopior av handlingens original och bilagor som inte är PDF. Fel stoppar aldrig intaget."""
+    """Gör PDF-kopior av handlingens original och bilagor som inte är PDF, och sökbara kopior av skannade PDF:er.
+    Fel stoppar aldrig intaget."""
     ut = []
     for f in conn.execute("SELECT id FROM fil WHERE handling_id = ? AND roll IN ('ORIGINAL', 'BILAGA') ORDER BY id",
                           (handling_id,)).fetchall():

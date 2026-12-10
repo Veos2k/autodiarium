@@ -2722,7 +2722,7 @@ def handling_hamta(conn, handling_id, aktor=("AI", None)):
 
     # Hämta filer
     filer = conn.execute(
-        "SELECT id, roll, mime, extraherad_text FROM fil WHERE handling_id = ? ORDER BY id",
+        "SELECT id, roll, mime, extraherad_text, harledd_fran FROM fil WHERE handling_id = ? ORDER BY id",
         (handling_id,)
     ).fetchall()
     row["filer"] = [dict(f) for f in filer]
@@ -4704,8 +4704,8 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     # En maskning i en PDF-kopia hör till originalet: originalet lämnas då ut som maskad PDF-kopia.
     kopia_av = {}
     for fid in fil_ids:
-        k = conn.execute("SELECT id FROM fil WHERE harledd_fran = ? AND roll = 'PDF'", (fid,)).fetchone()
-        if k:
+        # En bild kan ha två kopior: den första utan text och en sökbar (pdfkopia.pdf_kopia).
+        for k in conn.execute("SELECT id FROM fil WHERE harledd_fran = ? AND roll = 'PDF'", (fid,)):
             kopia_av[k[0]] = fid
 
     # Verifiera maskningar
@@ -4755,8 +4755,8 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
         if fid in maskning_fil_map:
             # Redact (i PDF-kopian när originalet inte är en PDF)
             from .redact import apply_redactions
-            kopia_id = next((k for k, o in kopia_av.items() if o == fid), None)
-            if kopia_id and any(m["fil_id"] == kopia_id for m in maskning_fil_map[fid]):
+            kopia_id = next((m["fil_id"] for m in maskning_fil_map[fid] if m["fil_id"] in kopia_av), None)
+            if kopia_id:
                 f = conn.execute("SELECT * FROM fil WHERE id = ?", (kopia_id,)).fetchone()
             original_bytes = store.read(f["sha256"])
             rutor = [{"sida": m["sida"] or 0, "x0": m["x0"] or 0, "y0": m["y0"] or 0,
@@ -6228,6 +6228,53 @@ def gallringsstopp_hav(conn, tabell, objekt_id, aktor_id):
 # Det som bara hör till ärendets struktur och får följa med när ärendet tas bort. Allt annat som pekar på ärendet är
 # egen dokumentation eller en egen process, och stoppar borttagningen (arende_ta_bort_hinder).
 _ARENDE_STRUKTUR = ("arende_uppgift", "arende_inbjudan", "arende_forslag", "klagomal", "klagomal_fraga", "klagomal_handelse")
+
+
+def arende_ersatt(conn, arende_id, typ, rubrik=None, aktor=("SYSTEM", None)):
+    """Rätta ett ärende som har fel sida om elevhälsans spärr: ett elevärende som skulle vara ett vanligt ärende, eller
+    tvärtom (docs/plan/2026-12-10_skannade_sidor_och_felregistrerat_arende.md, F1–F4).
+
+    Typen bestämmer vem som ser ärendet, så ärendet byter inte typ. Ett nytt ärende av rätt typ skapas, och handlingarna
+    flyttas dit med sina diarienummer. Det gamla ärendet finns kvar, avslutat och markerat med ersatt_av: det tas inte
+    bort, eftersom det inte finns någon gallringsregel för det (29 kap. 16 f § skollagen, från 2029 arkivlagen 10 §). Deltagare, uppgifter och anteckningar
+    stannar i det gamla ärendet. Returnerar det nya ärendets id."""
+    a = conn.execute("SELECT * FROM arende WHERE id = ?", (arende_id,)).fetchone()
+    if a is None:
+        raise LookupError("arende")
+    if a["ersatt_av"]:
+        raise ValueError("Ärendet är redan ersatt av ett annat ärende.")
+    if a["typ"] not in ARENDE_TYPER or typ not in ARENDE_TYPER:
+        raise ValueError("Välj en typ i listan. En begäran byter inte typ.")
+    if a["status"] != "OPPEN":
+        raise ValueError("Ärendet är avslutat. Öppna det igen först.")
+    from . import klagomal
+    if a["typ"] == klagomal.TYP and klagomal.paborjat(conn, arende_id):
+        raise ValueError("Klagomålet har börjat hanteras. Då byter ärendet inte typ.")
+    for tabell, vad in (("beslut", "ett beslut"), ("begaran", "en begäran"),
+                        ("huvudman_anmalan", "en anmälan till huvudmannen"), ("overklagande", "ett överklagande")):
+        if conn.execute(f"SELECT 1 FROM {tabell} WHERE arende_id = ? LIMIT 1", (arende_id,)).fetchone():
+            raise ValueError(f"Ärendet har {vad}. Det hör till ärendet och flyttas inte. Avsluta ärendet i stället, "
+                             "och lägg ett nytt ärende av rätt typ för det som kommer sedan.")
+    handlingar = [r[0] for r in conn.execute("SELECT id FROM handling WHERE arende_id = ? ORDER BY id", (arende_id,))]
+    for hid in handlingar:
+        hinder = ur_arende_hinder(conn, hid)
+        if hinder:
+            raise ValueError(f"Handling {hid} kan inte flyttas. {hinder}")
+    ny = arende_skapa(conn, rubrik or a["rubrik"], typ=typ, aktor=aktor)
+    nr = conn.execute("SELECT arende_nr FROM arende WHERE id = ?", (ny,)).fetchone()[0]
+    with conn:
+        conn.execute("UPDATE handling SET arende_id = ? WHERE arende_id = ?", (ny, arende_id))
+        for hid in handlingar:
+            logg(conn, aktor[0], "UPDATE", "handling", hid, fore=json.dumps({"arende_id": arende_id}),
+                 efter=json.dumps({"arende_id": ny}), kanal="arende_ersatt", aktor_id=aktor[1])
+        conn.execute("UPDATE arende SET ersatt_av = ?, status = 'AVSLUTAD', avslutad_at = ? WHERE id = ?",
+                     (ny, stockholm_now().isoformat(), arende_id))
+        logg(conn, aktor[0], "UPDATE", "arende", arende_id, fore=json.dumps({"typ": a["typ"], "status": a["status"]}),
+             efter=json.dumps({"ersatt_av": ny, "nr": nr, "typ": typ, "status": "AVSLUTAD", "handlingar": handlingar}),
+             kanal="arende_ersatt", aktor_id=aktor[1])
+        arende_bevaras_till_uppdatera(conn, arende_id)
+        arende_bevaras_till_uppdatera(conn, ny)
+    return ny
 
 
 def arende_ta_bort_hinder(conn, arende_id):

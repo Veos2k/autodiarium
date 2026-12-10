@@ -36,7 +36,8 @@ CREATE TABLE IF NOT EXISTS arende (
     gallringsstopp_at TEXT,
     gallringsstopp_av INTEGER,
     gallringsstopp_typ TEXT,
-    gallringsstopp_skal TEXT
+    gallringsstopp_skal TEXT,
+    ersatt_av INTEGER REFERENCES arende(id)  -- felregistrerat: handlingarna flyttade dit (service.arende_ersatt)
 );
 
 CREATE TABLE IF NOT EXISTS handling (
@@ -1157,7 +1158,8 @@ def _nya_kolumner(conn):
                              ("arende", ("anmalan_data TEXT", "oklara_namn TEXT", "handelse_id INTEGER", "allvar TEXT",
                                          "anonym TEXT", "anonymiserad_at TEXT", "omrade TEXT", "allvar_omprovad TEXT",
                                          "gallringsstopp_at TEXT", "gallringsstopp_av INTEGER",
-                                         "gallringsstopp_typ TEXT", "gallringsstopp_skal TEXT")),
+                                         "gallringsstopp_typ TEXT", "gallringsstopp_skal TEXT",
+                                         "ersatt_av INTEGER REFERENCES arende(id)")),
                              ("person", ("fornamn TEXT", "efternamn TEXT", "telefon TEXT",
                                          "skydd INTEGER NOT NULL DEFAULT 0", "kon TEXT", "enhet TEXT")),
                              ("session", ("visa_som INTEGER REFERENCES anvandare(id)",)),

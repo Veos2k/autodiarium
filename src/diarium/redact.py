@@ -6,6 +6,8 @@ import unicodedata
 
 import pymupdf
 
+from .skanning import maskinlast
+
 
 RASTER_DPI_PRODUKTION = 200
 RASTER_DPI = RASTER_DPI_PRODUKTION
@@ -151,7 +153,12 @@ def apply_redactions(pdf_bytes, rutor):
 
         for s, rl in rutor_per_sida.items():
             page = doc[s]
+            # Osynlig OCR-text följer inte bokstäverna exakt: rutan görs större i stället för mindre.
+            ocr = maskinlast(page)
             for ruta, rc, o in zip(rl, rects[s], orig[s]):
+                if ocr:
+                    page.add_redact_annot(rc + (-1.5, -1.5, 1.5, 1.5), fill=(0, 0, 0))
+                    continue
                 # En ruta över en rad text kan nudda raden över/under (några punkters radöverlapp, hittat 2026-10-10).
                 # Krymp därför högst 3 pt när det faktiskt finns textlager under rutan. På skannade/bildbaserade PDF:er
                 # (inget textlager under rutan) eller höga flerradiga rutor får rutan aldrig krympas med 40 %.

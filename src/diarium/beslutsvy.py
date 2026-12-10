@@ -47,7 +47,10 @@ def _sidor(store, fil, rutor):
                 "left": round(100 * r["x0"] / w, 2), "top": round(100 * r["y0"] / h, 2),
                 "width": round(100 * (r["x1"] - r["x0"]) / w, 2), "height": round(100 * (r["y1"] - r["y0"]) / h, 2),
             })
-        sidor.append({"nr": nr, "rutor": pa_sidan, "w": round(w, 1), "h": round(h, 1)})
+        # Skannad sida: texten är maskinläst (kan vara fel), eller saknas helt (bara ritade rutor går).
+        from .skanning import maskinlast
+        sidor.append({"nr": nr, "rutor": pa_sidan, "w": round(w, 1), "h": round(h, 1),
+                      "maskinlast": maskinlast(doc[nr - 1]), "utan_text": not doc[nr - 1].get_text().strip()})
     return sidor
 
 
@@ -135,13 +138,14 @@ def beslut_data(conn, store, user=None, begaran_id=None):
             fil = conn.execute("SELECT id, sha256, mime FROM fil WHERE handling_id = ? AND roll = 'ORIGINAL' "
                                "ORDER BY id LIMIT 1", (h["id"],)).fetchone()
             h["original_id"] = fil["id"] if fil else None
-            if fil and fil["mime"] != "application/pdf":
-                # Maskning görs i en PDF-kopia. Originalet ändras aldrig (se pdfkopia.py).
+            if fil:
+                # Maskning görs i en PDF-kopia när originalet inte är en PDF eller har skannade sidor. Originalet
+                # ändras aldrig (se pdfkopia.py).
                 from .pdfkopia import pdf_kopia
                 kid = pdf_kopia(conn, store, fil["id"])
-                if kid:
+                if kid and kid != fil["id"]:
+                    h["pdf_kopia"] = fil["mime"] != "application/pdf"
                     fil = conn.execute("SELECT id, sha256, mime FROM fil WHERE id = ?", (kid,)).fetchone()
-                    h["pdf_kopia"] = True
             h["fil_id"] = fil["id"] if fil else None
             rutor = [dict(r) for r in conn.execute(
                 "SELECT id, sida, x0, y0, x1, y1, lagrum, kalla, skapad_av FROM maskning WHERE fil_id = ? AND status = 'FORSLAG' "

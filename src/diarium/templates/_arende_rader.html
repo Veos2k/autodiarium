@@ -7,7 +7,7 @@
             <td class="datumcell">{{ (a.oppnad_at | datum).split(" ")[0] }}</td>
             <td class="sekrcell">{{ a.antal }}</td>
             <td class="beslutcell" data-etikett="Beslut">{% if a.beslut_typ %}<span class="badge {{ 'badge-ok' if a.beslut_typ == 'UTLAMNANDE' else ('badge-varning' if a.beslut_typ == 'DELVIS_AVSLAG' else 'badge-fel') }}">{{ {"UTLAMNANDE": "Utlämnat", "DELVIS_AVSLAG": "Maskning", "AVSLAG": "Avslag"}.get(a.beslut_typ, a.beslut_typ) }}</span>{% if a.beslutat_at %}<br><small>{{ (a.beslutat_at | datum).split(" ")[0] }}</small>{% endif %}{% else %}–{% endif %}</td>
-            <td class="statuscell">{% if a.status == "OPPEN" %}<span class="badge badge-info">Öppet</span>{% else %}<span class="badge">Avslutat</span>{% if a.avslutad_at %}<br><small>{{ (a.avslutad_at | datum).split(" ")[0] }}</small>{% endif %}{% endif %}</td>
+            <td class="statuscell">{% if a.status == "OPPEN" %}<span class="badge badge-info">Öppet</span>{% else %}<span class="badge">{% if a.ersatt_av %}Felregistrerat{% else %}Avslutat{% endif %}</span>{% if a.ersatt_av_nr %}<br><small>Ersatt av {{ a.ersatt_av_nr }}</small>{% elif a.avslutad_at %}<br><small>{{ (a.avslutad_at | datum).split(" ")[0] }}</small>{% endif %}{% endif %}</td>
         </tr>
         {% endfor %}
 {# Långa listor (användaren 2026-10-09: diariet får 10 000–100 000 handlingar). Nästa sida laddas när raden syns,

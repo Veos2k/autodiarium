@@ -70,6 +70,8 @@ Radnumren gäller när listan skrevs (2026-10-17). Sök på texten om raden har 
 
 | Fil | Rad | Vad | Att kontrollera |
 |---|---|---|---|
+| `src/diarium/service.py` | arende_ersatt | Ett felregistrerat ärende (fel sida om elevhälsans spärr) sparas, avslutat och markerat, och ett nytt ärende tar över handlingarna. Det gamla gallras inte. | Finns det stöd att gallra eller ta bort det gamla ärendet (29 kap. 16 f § skollagen, från 2029 arkivlagen 10 §, skolans gallringsbeslut)? Räcker det att det bara syns för revisorn? Se `docs/plan/2026-12-10_skannade_sidor_och_felregistrerat_arende.md`. |
+| `src/diarium/pdfkopia.py` | SOKBAR | En skannad sida får text av Tesseract i en ny PDF-kopia. Originalet ändras inte. Kopian lämnas inte ut i portalen utan att en människa har granskat maskningen. | Är kopian en ny allmän handling eller ett arbetsmaterial? Behöver den diarieföras eller bevaras (TF 2 kap., arkivlagen)? |
 | `src/diarium/delegation.py` | LAGSTOD | Lagstödet i delegationsbeslutet och beslutet om återkallelse | Hela texten: stämmer paragraferna och beskrivningen? |
 | `src/diarium/content/dokument/sekretessforbindelse.md` |  | Hela mallen | Mallen är inte granskad av jurist. |
 | `src/diarium/content/dokument/forordnande_registrator.md` |  | Hela mallen | Mallen är inte granskad av jurist. |

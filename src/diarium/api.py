@@ -2411,13 +2411,36 @@ async def arende_uppgifter(request: Request, id: int):
     form = await request.form()
     conn = get_db()
     try:
-        from .service import ELEVARENDE_TYPER
+        from .service import ARENDE_TYPER, ELEVARENDE_TYPER, arende_ersatt
+        if conn.execute("SELECT ersatt_av FROM arende WHERE id = ?", (id,)).fetchone()["ersatt_av"]:
+            raise HTTPException(409, "Ärendet är felregistrerat och ändras inte. Ändra i ärendet som ersatte det.")
         ny_typ = form.get("typ")
-        if ny_typ is not None and (typ_nu in ELEVARENDE_TYPER) != (str(ny_typ) in ELEVARENDE_TYPER):
-            # Typen bestämmer vem som ser ärendet (elevhälsans spärr). Ett ärende blir inte elevärende, eller slutar
-            # vara det, genom att typen byts (säkerhetsgranskningen pass 03).
-            raise HTTPException(400, "Ett elevärende byter inte typ till ett vanligt ärende, eller tvärtom.",
-                                headers={"X-Fel-Falt": "typ"})
+        if ny_typ is not None and str(ny_typ) in ARENDE_TYPER and \
+                (typ_nu in ELEVARENDE_TYPER) != (str(ny_typ) in ELEVARENDE_TYPER):
+            # Typen bestämmer vem som ser ärendet (elevhälsans spärr), så ärendet byter inte typ (pass 03). Ett nytt
+            # ärende av rätt typ tar över handlingarna, och det gamla finns kvar (F1–F4 i
+            # docs/plan/2026-12-10_skannade_sidor_och_felregistrerat_arende.md). Registratorn ser inte elevärenden:
+            # hen kan flytta ett ärende in bakom spärren, men bara rektorn tar ut ett.
+            if typ_nu in ELEVARENDE_TYPER and user["roll"] != "BESLUTSFATTARE":
+                raise HTTPException(403, "Bara rektorn flyttar ett elevärende till ett vanligt ärende.")
+            if not form.get("bekrafta"):
+                raise HTTPException(409, "Ett elevärende och ett vanligt ärende syns för olika personer. Därför byter "
+                                         "ärendet inte typ. I stället gör diariet ett nytt ärende och flyttar "
+                                         "handlingarna dit. Det gamla ärendet sparas, markerat som felregistrerat. "
+                                         "Kryssa i rutan och spara igen.", headers={"X-Fel-Falt": "bekrafta"})
+            try:
+                ny = arende_ersatt(conn, id, str(ny_typ), rubrik=form.get("rubrik"),
+                                   aktor=("ANVANDARE", str(user["id"])))
+            except ValueError as e:
+                raise HTTPException(409 if "rubrik" not in str(e) else 400,
+                                    _rubrik_fel(e) if "rubrik ogiltig" in str(e) else str(e))
+            nr = conn.execute("SELECT arende_nr FROM arende WHERE id = ?", (ny,)).fetchone()[0]
+            from .service import far_arbeta_i_arende
+            ser = far_arbeta_i_arende(user["roll"], str(ny_typ))
+            return Response(content=json.dumps({"ersatt_av": ny}), media_type="application/json",
+                            headers=kvitto(f"Klart. Handlingarna ligger nu i ärende {nr}."
+                                           + ("" if ser else " Det är ett elevärende: elevhälsan och rektorn tar det därifrån."),
+                                           **{"HX-Redirect": f"/arenden/{ny if ser else id}"}))
         try:
             # Ingen process: ärendets tid kommer från handlingarna (användaren 2026-11-10).
             andrat = arende_andra(conn, id, rubrik=form.get("rubrik"), typ=form.get("typ"),
@@ -4872,11 +4895,13 @@ async def arende_oppna_endpoint(request: Request, id: int):
         raise HTTPException(403, "Bara registratorn öppnar ett avslutat ärende igen.")
     conn = get_db()
     try:
-        a = conn.execute("SELECT status FROM arende WHERE id = ?", (id,)).fetchone()
+        a = conn.execute("SELECT status, ersatt_av FROM arende WHERE id = ?", (id,)).fetchone()
         if not a:
             raise HTTPException(404, "Ärendet finns inte.")
         if a["status"] != "AVSLUTAD":
             raise HTTPException(409, "Ärendet är redan öppet.")
+        if a["ersatt_av"]:
+            raise HTTPException(409, "Ärendet är felregistrerat. Handlingarna ligger i ärendet som ersatte det.")
         with conn:
             # Öppnas ett elevärende igen gäller den anonyma kopian inte längre (eht_anonym, 2026-10-25).
             conn.execute("UPDATE arende SET status = 'OPPEN', avslutad_at = NULL, anonym = NULL, anonymiserad_at = NULL "

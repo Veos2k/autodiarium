@@ -93,6 +93,7 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `watch.py` | The scanner folder and IMAP polling |
 | `ocr.py` | Page images for text recognition, and saving the recognised text as a derived file |
 | `pdfkopia.py` | PDF copies of documents that are not PDF, for masking and release; the original is never changed |
+| `skanning.py` | Local text recognition (Tesseract via PyMuPDF) for scanned pages: an invisible text layer over the unchanged image, so that a scanned page can be searched, classified and masked without the AI |
 | `redact.py` | Masking a PDF: black boxes, rasterising the page, checking that no text is left under a box |
 | `delegation.py` | Delegation decisions: draft, signed copy, who may decide |
 | `delegation_rutter.py` | The delegation, governing-document draft and calendar API routes (`/api/delegation/…`, `/api/styrdokument/…`, `/kalendarium.ics`, `/api/kalendarium/…`). Moved out of `api.py` 2026-11-22 |

@@ -280,12 +280,13 @@ def eht_far(path):
 def eht_grind(user, request):
     """Släpp igenom användaren, utom en EHT-användare på en väg utanför EHT_VAGAR: en sida skickar till /eht,
     ett API-anrop får 403."""
-    from .soklista import SKYDDA_INNEHALL, UTAN_ELEVARENDEN
+    from .soklista import MED_ERSATTA, SKYDDA_INNEHALL, UTAN_ELEVARENDEN
     roll = user.get("roll") if user else None
     # Elevärendena bara anonymiserade för REVISOR/HUVUDMAN (2026-10-25); revisorn ser inte innehållet (2026-11-18).
     # Återställ uttryckligen för andra roller så ett återanvänt sammanhang aldrig ärver flaggorna.
     UTAN_ELEVARENDEN.set(roll in ("REVISOR", "HUVUDMAN"))
     SKYDDA_INNEHALL.set(roll == "REVISOR")
+    MED_ERSATTA.set(roll == "REVISOR")
     if not user or roll not in ("EHT", "HUVUDMAN"):
         return user
     path = request.scope.get("path", "")

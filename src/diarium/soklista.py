@@ -40,6 +40,8 @@ VERKSAMHET_TAGGAR = {
 import contextvars  # noqa: E402
 
 UTAN_ELEVARENDEN = contextvars.ContextVar("utan_elevarenden", default=False)
+# Ett felregistrerat ärende (arende.ersatt_av) syns bara för revisorn, som kan kontrollera rättelsen. auth.eht_grind.
+MED_ERSATTA = contextvars.ContextVar("med_ersatta", default=False)
 # Revisorn ser diariet och loggen, inte innehållet (RV4; granskningen 2026-11-18). auth.eht_grind sätter SKYDDA_INNEHALL för
 # revisorn. Då träffar en sökning inte dolda fält, dokumentets text eller filnamnen i en sekretessmarkerad handling, och
 # visar inget utdrag ur dokumentet. Annars visade utdraget namnen, och en träff visade att ett namn står i handlingen.
@@ -629,6 +631,8 @@ def _arende_villkor(q="", status="", process="", typ="", beslut=""):
     villkor, par = [], []
     if UTAN_ELEVARENDEN.get():
         villkor.append(f"a.id NOT IN {_ELEV}")
+    if not MED_ERSATTA.get():
+        villkor.append("a.ersatt_av IS NULL")
     # Beslut (användaren 2026-10-11, i stället för listan Senaste beslut): det senaste beslutet i ärendet, eller inget.
     if beslut in BESLUT_VAL:
         villkor.append(_SENASTE_BESLUT + " = ?"); par.append(beslut)
@@ -675,7 +679,8 @@ def arende_lista(conn, q="", status="", process="", typ="", sort="nr", ordning="
     rikt = "ASC" if ordning == "stigande" else "DESC"
     grans = f" LIMIT {int(per_sida)} OFFSET {(max(1, int(sida)) - 1) * int(per_sida)}" if per_sida else ""
     rader = conn.execute(
-        "SELECT a.id, a.arende_nr, a.rubrik, a.typ, a.status, a.process_kod, a.oppnad_at, a.avslutad_at, "
+        "SELECT a.id, a.arende_nr, a.rubrik, a.typ, a.status, a.process_kod, a.oppnad_at, a.avslutad_at, a.ersatt_av, "
+        "(SELECT e.arende_nr FROM arende e WHERE e.id = a.ersatt_av) AS ersatt_av_nr, "
         + _ARENDE_PROCESSER + " AS processer, "
         + handlingar_i_arendet("a.id") + " AS antal, "
         + _SENASTE_BESLUT + " AS beslut_typ, (SELECT MAX(s.beslutat_at) FROM beslut s WHERE s.arende_id = a.id) AS beslutat_at "

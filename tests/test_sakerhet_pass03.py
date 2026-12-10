@@ -74,10 +74,14 @@ def test_rektorn_byter_inte_ett_elevarende_till_ett_vanligt_arende(env):
     aid, _, _ = _elev(db)
     vanligt = rader(db, "SELECT id FROM arende WHERE typ = 'ARENDE' AND status != 'AVSLUTAD' ORDER BY id LIMIT 1")
     logga_in(client, "BESLUTSFATTARE")
+    # Ändrat medvetet (2026-12-10, F1 i docs/plan/2026-12-10_skannade_sidor_och_felregistrerat_arende.md): typen byts
+    # fortfarande aldrig över spärren, men svaret är 409 med en förklaring. Med krysset gör diariet ett nytt ärende.
     r = client.post(f"/api/arenden/{aid}/uppgifter", data={"typ": "ARENDE"}, headers=_h(client))
-    assert r.status_code == 400 and r.headers["x-fel-falt"] == "typ"
-    assert client.post(f"/api/arenden/{vanligt}/uppgifter", data={"typ": "KRANKNING"}, headers=_h(client)).status_code == 400
+    assert r.status_code == 409 and r.headers["x-fel-falt"] == "bekrafta"
+    r = client.post(f"/api/arenden/{vanligt}/uppgifter", data={"typ": "KRANKNING"}, headers=_h(client))
+    assert r.status_code == 409 and r.headers["x-fel-falt"] == "bekrafta"
     assert rader(db, f"SELECT typ FROM arende WHERE id = {aid}") == "KRANKNING"
+    assert rader(db, f"SELECT typ FROM arende WHERE id = {vanligt}") == "ARENDE"
 
 
 def test_en_annan_beslutsfattare_skickar_inte_rattelse_och_expedierar_inte(env):

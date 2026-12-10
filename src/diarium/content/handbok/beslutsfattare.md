@@ -55,7 +55,7 @@ Du får fråga efter sökandens identitet eller syfte bara om det behövs för a
 3. Ta bort en ruta som inte behövs i listan **Maskningsrutor**: klicka på papperskorgen på raden.
 4. Lägg till en maskning i rutan **Maska mer**. Den har två sätt:
    - Skriv en text i **Vad ska maskas?**, till exempel ett namn. Systemet lägger en ruta överallt där texten står som hela ord i handlingen. "Liv" maskar alltså inte "livet". Ska bara en del av ett ord maskas: rita en ruta.
-   - Eller rita en ruta: håll ned musknappen på sidan och dra. Då står det **Ritad ruta på sida …** i stället för textfältet. Använd det för skannade sidor, där texten inte går att söka. Papperskorgen tar bort den ritade rutan, så att du kan skriva en text i stället.
+   - Eller rita en ruta: dra med musen eller med fingret över sidan. Då står det **Ritad ruta på sida …** i stället för textfältet. Använd det för en sida som är en bild utan text. En skannad sida får text av diariet, men texten kan vara fel: kontrollera alltid den svarta rutan. Papperskorgen tar bort den ritade rutan, så att du kan skriva en text i stället.
 
    Välj lagrum och klicka **Spara**. Raden under lagrummet säger vad det valda lagrummet skyddar. **Jämför alla lagrum** visar alla lagrum bredvid varandra.
 5. Varje ruta måste ha ett lagrum. Utan lagrum kan du inte fatta beslut. Om en handling omfattas av flera lagrum kan du sätta olika lagrum på enskilda maskningsrutor genom knappen **Byt lagrum** i rutlistan.

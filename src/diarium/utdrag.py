@@ -190,8 +190,9 @@ def _filer(conn, store, handlingar, maskning, med_innehall, skriv_fil=None):
             skyddad_fil = bool(h["sekretess_lagrum"] or h["dolda"] or not h["granskad_at"])
             if maskning and skyddad_fil:
                 # Godkända maskningar i filen eller i dess PDF-kopia.
-                kopia = conn.execute("SELECT * FROM fil WHERE harledd_fran = ? AND roll = 'PDF'", (f["id"],)).fetchone()
-                for kalla in [f] + ([kopia] if kopia else []):
+                kopior = conn.execute("SELECT * FROM fil WHERE harledd_fran = ? AND roll = 'PDF' ORDER BY id DESC",
+                                      (f["id"],)).fetchall()
+                for kalla in [f] + kopior:
                     rutor = [{"sida": m["sida"] or 0, "x0": m["x0"] or 0, "y0": m["y0"] or 0, "x1": m["x1"] or 600,
                               "y1": m["y1"] or 800, "lagrum": m["lagrum"]}
                              for m in conn.execute("SELECT * FROM maskning WHERE fil_id = ? AND status = 'GODKAND'", (kalla["id"],))]

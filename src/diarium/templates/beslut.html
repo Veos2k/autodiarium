@@ -152,7 +152,7 @@
                 {% for f in ("sida", "x0", "y0", "x1", "y1") %}<input type="hidden" name="{{ f }}" value="">{% endfor %}
                 <fieldset>
                     <legend class="visually-hidden">Maska mer</legend>
-                    <p class="maska-hjalp"><small>Skriv en text, så maskas den överallt i handlingen. Eller rita en ruta på sidan: håll ned musknappen och dra.</small></p>
+                    <p class="maska-hjalp"><small>Skriv en text, så maskas den överallt i handlingen. Eller rita en ruta på sidan: dra med musen eller med fingret.</small></p>
                     <div class="maska-rad">
                         <div class="form-row maska-vad"><label for="mt-text-{{ h.id }}">Vad ska maskas?</label>
                             <input type="text" id="mt-text-{{ h.id }}" name="text" placeholder="Till exempel ett namn">
@@ -181,6 +181,8 @@
         <div class="granska-dok">
         {% if h.sidor %}
         {% if h.pdf_kopia %}<p><small>Originalet är inte en PDF. Du ser och maskar en PDF-kopia av det. Originalet sparas oförändrat i diariet, och personen får den maskade kopian.</small></p>{% endif %}
+        {% if h.sidor | selectattr("maskinlast") | list %}<p class="notis skannad-sida" role="note"><strong>Skannad sida.</strong> Diariet har läst texten i bilden. Texten kan vara fel, så en sökning kan missa ett namn. Läs sidan själv, och rita en ruta över det som inte blev maskat.</p>
+        {% elif h.sidor | selectattr("utan_text") | list %}<p class="notis skannad-sida" role="note"><strong>Sidan är en bild utan text.</strong> Det går inte att söka i den. Rita en ruta över det som ska maskas.</p>{% endif %}
         {# Delvis sekretess utan rutor lämnar ut allt (fel hittat av användaren 2026-10-09). #}
         {% if h.status == "DELVIS" and not h.rutor and not h.utdrag %}<p class="notis varning inget-maskat" role="status"><strong>Inget är maskat.</strong> Bedömningen är delvis sekretess, men handlingen har inga maskningsrutor. Lämnas den ut så här syns allt. Lägg till rutor över det som ska döljas, eller ändra bedömningen.</p>{% endif %}
         <details class="sidvisning"{% if h.rutor or h.status == "DELVIS" %} open{% endif %}>
