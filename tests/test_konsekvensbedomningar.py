@@ -201,3 +201,43 @@ def test_bara_registratorn_arbetar_med_konsekvensbedomningarna(env):
         assert client.post(f"/api/behandlingar/{bid}/ta-bort", headers=_h(client)).status_code == 403, roll
         assert client.get(f"/installningar/styrdokument/dpia_{bid}").status_code == 403, roll
         assert client.get(f"/api/ai/aktivitet?bevaka=dpia:{bid}").json()["jobb"] == [], roll
+
+
+def test_skolan_utan_dataskyddsombud(env):
+    """Styrelsen kan bedöma att skolan inte behöver ett dataskyddsombud (artikel 37). Då säger dokumenten och svaren
+    det, och frågor om dataskydd går till skolans e-post (beslut av användaren 2026-12-09)."""
+    import sqlite3
+    from diarium.ui import svarsmall
+    client, db = env
+    logga_in(client, "REVISOR")
+    assert client.post("/api/installningar/uppgifter", data={"huvudman_dso_finns": "nej"},
+                       headers=_h(client)).status_code == 403
+    logga_in(client, "ADMIN")
+    r = client.post("/api/installningar/uppgifter", data={"huvudman_dso_finns": "kanske"}, headers=_h(client))
+    assert r.status_code == 400 and r.headers.get("X-Fel-Falt") == "huvudman_dso_finns"
+    r = client.post("/api/installningar/uppgifter", data={"huvudman_dso_finns": "nej", "huvudman_epost": "info@skolan.example"},
+                    headers=_h(client))
+    assert r.status_code == 200, r.text
+    assert _text(client, "/installningar").select_one('input[name="huvudman_dso_finns"][value="nej"]').has_attr("checked")
+
+    c = sqlite3.connect(db)
+    c.row_factory = sqlite3.Row
+    kvitto = svarsmall(c, "gdpr_kvittens", "2026-0009", {"sokande": "Anna"})
+    assert "Kontakta oss: info@skolan.example." in kvitto and "dataskyddsombud" not in kvitto, kvitto
+    sida = client.get("/hjalp/externa/personuppgifter").text
+    assert "kontakta oss: info@skolan.example" in sida and "Dataskyddsombud:" not in sida
+
+    assert _ny(client).status_code == 200
+    bid = _id(client, "Digitala prov")
+    text = _text(client, f"/installningar/styrdokument/dpia_{bid}").select_one("#sd-text").get_text()
+    assert "| Dataskyddsombud | Inget." in text, text
+    assert "Dataskyddsombudets råd (artikel 35.2): Skolan har inget dataskyddsombud." in text
+    assert not _text(client, f"/installningar/styrdokument/dpia_{bid}").select_one("#dso-saknas")
+    notis = _text(client, "/installningar/styrdokument/incidentrutin").select_one("#dso-saknas")
+    assert notis and "inget dataskyddsombud" in notis.get_text(), "texten nämner dataskyddsombudet som en roll"
+
+    r = client.post("/api/installningar/uppgifter", data={"huvudman_dso_finns": "ja"}, headers=_h(client))
+    assert r.status_code == 200
+    assert "Kontakta vårt dataskyddsombud: " in svarsmall(c, "gdpr_kvittens", "2026-0009", {"sokande": "Anna"})
+    assert not _text(client, "/installningar/styrdokument/incidentrutin").select_one("#dso-saknas")
+    c.close()

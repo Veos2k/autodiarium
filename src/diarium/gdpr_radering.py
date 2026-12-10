@@ -39,19 +39,10 @@ class EpostFel(OSError):
 
 
 def _dso_text(conn):
-    """Dataskyddsombudets namn och e-post från inställningarna, eller neutral fallback."""
-    s = {r[0]: r[1] for r in conn.execute(
-        "SELECT nyckel, varde FROM installning WHERE nyckel IN "
-        "('huvudman_dso', 'huvudman_dso_namn', 'huvudman_dso_epost', 'huvudman_namn')")}
-    dso_namn = (s.get("huvudman_dso") or s.get("huvudman_dso_namn") or "").strip()
-    dso_epost = (s.get("huvudman_dso_epost") or "").strip()
-    if dso_namn and "@" in dso_namn and not dso_epost:
-        dso = dso_namn
-    elif dso_namn and dso_epost:
-        dso = f"{dso_namn}, {dso_epost}"
-    else:
-        dso = dso_namn or dso_epost or "skolans dataskyddsombud"
-    return dso, (s.get("huvudman_namn") or "").strip()
+    """Vem den registrerade kontaktar om dataskydd, och huvudmannens namn."""
+    from .ui import dso_kontakt
+    s = {r[0]: r[1] for r in conn.execute("SELECT nyckel, varde FROM installning")}
+    return dso_kontakt(s) or "vårt dataskyddsombud", (s.get("huvudman_namn") or "").strip()
 
 
 def _ansvarig_for(conn, aktor):

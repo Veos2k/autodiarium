@@ -17,6 +17,6 @@ Skäl: Uppgifterna finns i allmänna handlingar. Vi är skyldiga enligt lag att 
 
 Uppgifterna gallras när bevarandetiden har gått ut.
 
-Du har rätt att lämna klagomål till Integritetsskyddsmyndigheten (IMY) och att begära rättslig prövning i allmän domstol (artikel 12.4 dataskyddsförordningen). Frågor? Kontakta vårt dataskyddsombud: {{kontaktperson_dso}}.
+Du har rätt att lämna klagomål till Integritetsskyddsmyndigheten (IMY) och att begära rättslig prövning i allmän domstol (artikel 12.4 dataskyddsförordningen). Frågor? Kontakta {{kontaktperson_dso}}.
 
 {{beslutsfattare}}, {{beslutsdatum}}

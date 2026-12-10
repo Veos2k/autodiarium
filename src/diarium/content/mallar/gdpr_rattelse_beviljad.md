@@ -15,4 +15,4 @@ Rättelsen görs genom att en ny, korrekt uppgift läggs till. Den tidigare uppg
 
 Om uppgifterna har lämnats till någon annan meddelar vi dem rättelsen, om det inte är omöjligt eller orimligt svårt.
 
-Frågor? Kontakta vårt dataskyddsombud: {{kontaktperson_dso}}.
+Frågor? Kontakta {{kontaktperson_dso}}.

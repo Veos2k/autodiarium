@@ -19,4 +19,4 @@ Vi sparar bara att kontrollen är gjord, inte kopior av din legitimation.
 
 Tiden för vårt svar räknas från när vi har kunnat bekräfta vem du är.
 
-Frågor? Kontakta vårt dataskyddsombud: {{kontaktperson_dso}}.
+Frågor? Kontakta {{kontaktperson_dso}}.

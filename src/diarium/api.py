@@ -501,9 +501,11 @@ async def installningar_uppgifter_post(request: Request):
             for key in [n for n, _, _ in UPPGIFTER] + ["avgift_kopia_kr_per_sida", "avgift_fri_sidor", "avgift_grund_kr", "swish_nummer",
                                                        "mal_utan_sekretess_dagar", "mal_med_sekretess_dagar", "kammarratt",
                                                        "ai_arbetstid_fran", "ai_arbetstid_till", "sekretess_tid", "portal",
-                                                       "auto_godkann"]:
+                                                       "auto_godkann", "huvudman_dso_finns"]:
                 if key not in body:
                     continue
+                if key == "huvudman_dso_finns" and body[key] not in ("ja", "nej"):
+                    raise HTTPException(400, "Välj ja eller nej.", headers={"X-Fel-Falt": key})
                 if key == "auto_godkann":
                     # AI-stödets förslag godkänns automatiskt (användaren 2026-10-22). Av som standard. En människa
                     # kontrollerar ändå allt innan det lämnas ut eller syns i det öppna diariet.

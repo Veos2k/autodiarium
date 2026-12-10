@@ -4556,9 +4556,8 @@ def _gdpr_ersattningar(conn, beg, typ, fil_ids, maskerat, lagrum, motivering, hu
             if h["process_kod"] else "hur länge den sparas är inte bestämt än"
         rader.append(f"- {h['beskrivning'] or 'Handling'}: {h['process'] or 'ärenden i skolan'}, {sparas}.")
     platser = [p for p in json_mod.loads(beg["sokning_platser"] or "[]") if p != "Intygat vid beslutet"]
-    dso = ", ".join(r[0] for r in conn.execute(
-        "SELECT varde FROM installning WHERE nyckel IN ('huvudman_dso', 'huvudman_dso_epost') AND TRIM(varde) != '' "
-        "ORDER BY nyckel"))
+    from .ui import dso_kontakt
+    dso = dso_kontakt({r[0]: r[1] for r in conn.execute("SELECT nyckel, varde FROM installning")})
     return {
         "{{gdpr_beslut}}": beslut,
         "{{gdpr_maskerat}}": f"Lämnas inte ut (maskerat): {maskerat}" if maskerat else "",
@@ -4566,7 +4565,7 @@ def _gdpr_ersattningar(conn, beg, typ, fil_ids, maskerat, lagrum, motivering, hu
         "{{gdpr_handlingar}}": "\n".join(rader) or "Inga handlingar lämnas ut.",
         "{{huvudman}}": huvudman_namn or "[uppgift saknas: huvudman – fyll i under Inställningar]",
         "{{sokta_system}}": ", ".join(platser) or "diariet",
-        "{{kontaktperson_dso}}": dso or "[uppgift saknas: dataskyddsombud – fyll i under Inställningar]",
+        "{{kontaktperson_dso}}": dso or "vårt dataskyddsombud: [uppgift saknas: dataskyddsombud – fyll i under Inställningar]",
     }
 
 def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,

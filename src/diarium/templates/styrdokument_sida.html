@@ -67,6 +67,10 @@
 </section>
 {% endif %}
 
+{% if dso_saknas %}
+<p class="notis varning" role="status" id="dso-saknas">Skolan har inget dataskyddsombud, men texten ger dataskyddsombudet uppgifter. Skriv vem som gör det i stället, innan styrelsen skriver under.</p>
+{% endif %}
+
 {% if behandling %}
 <section class="kort" id="ai-utkast">
 <h2><span class="del-ikon">{{ ikon("puls") }}</span>Utkast från AI-stödet</h2>

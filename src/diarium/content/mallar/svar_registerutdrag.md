@@ -21,4 +21,4 @@ I registerutdraget står hur vi behandlar dina personuppgifter: varför vi har d
 
 {{avgift}}
 
-Frågor om dina personuppgifter? Kontakta vårt dataskyddsombud: {{kontaktperson_dso}}. Andra frågor: {{kontaktperson}}.
+Frågor om dina personuppgifter? Kontakta {{kontaktperson_dso}}. Andra frågor: {{kontaktperson}}.

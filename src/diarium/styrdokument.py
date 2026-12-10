@@ -175,7 +175,11 @@ def varden(conn):
     v["organisationsnummer"] = s.get("huvudman_orgnr") or ""
     v["kommun"] = s.get("huvudman_kommuner") or ""
     v["skolenheter"] = s.get("huvudman_enheter") or ""
-    v["dataskyddsombud"] = ", ".join(x for x in (s.get("huvudman_dso"), s.get("huvudman_dso_epost")) if x)
+    if s.get("huvudman_dso_finns") == "nej":
+        v["dataskyddsombud"] = "Inget. Styrelsen har bedömt att skolan inte behöver ett dataskyddsombud (artikel 37)."
+        v["dso_yttrande"] = "Skolan har inget dataskyddsombud."
+    else:
+        v["dataskyddsombud"] = ", ".join(x for x in (s.get("huvudman_dso"), s.get("huvudman_dso_epost")) if x)
     v["kontaktperson"] = s.get("kontaktperson") or ""
     v["avgift_text"] = avgift_text(s)
     v["system"] = v.get("system") or "Diariet (Autodiarium), e-post"

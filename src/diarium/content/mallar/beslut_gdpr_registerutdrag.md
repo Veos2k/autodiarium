@@ -48,6 +48,6 @@ Var vi har sökt: {{sokta_system}}
 Beslutet har fattats av {{beslutsfattare}} med stöd av delegationsbeslut {{delegationsbeslut_ref}}.
 Datum: {{beslutsdatum}}
 
-Frågor om dina personuppgifter? Kontakta vårt dataskyddsombud: {{kontaktperson_dso}}.
+Frågor om dina personuppgifter? Kontakta {{kontaktperson_dso}}.
 
 {{besvarshanvisning}}

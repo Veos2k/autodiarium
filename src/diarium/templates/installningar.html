@@ -36,6 +36,12 @@
       hx-target="#sparat-huvudman">
     <span id="sparat-huvudman" class="sparat" role="status" aria-live="polite"></span>
     {% for u in uppgifter %}
+    {% if u.nyckel == "huvudman_dso" %}
+    <fieldset><legend>Har skolan ett dataskyddsombud?</legend>
+        <label><input type="radio" name="huvudman_dso_finns" value="ja"{% if dso_finns != "nej" %} checked{% endif %}> Ja</label>
+        <label><input type="radio" name="huvudman_dso_finns" value="nej"{% if dso_finns == "nej" %} checked{% endif %}> Nej. Styrelsen har bedömt att skolan inte behöver ett (artikel 37 i dataskyddsförordningen). Frågor om dataskydd går då till skolans e-post.</label>
+    </fieldset>
+    {% endif %}
     <div class="form-row">
         <label for="{{ u.nyckel }}">{{ u.etikett }}</label>
         {% if u.nyckel in ("huvudman_enheter", "huvudman_utbyten") %}

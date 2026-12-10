@@ -17,4 +17,4 @@ Innan vi lämnar ut uppgifter måste vi kontrollera att du är den du säger. Vi
 
 Det här är en annan sak än en begäran om allmän handling. Vill du i stället ta del av allmänna handlingar kan du vara anonym.
 
-Frågor? Kontakta vårt dataskyddsombud: {{kontaktperson_dso}}.
+Frågor? Kontakta {{kontaktperson_dso}}.

@@ -49,3 +49,22 @@ Förslag, inte beslutat (senior 2026-12-09, dataskyddsombudet bekräftar):
 
 ## Kvar
 - Dataskyddsombudet bekräftar bedömningarna och förslagen ovan.
+
+
+## Skola utan dataskyddsombud (beslut av användaren 2026-12-09)
+
+Användaren bad om en inställning för en skola som inte har något dataskyddsombud. Skyldigheten att göra
+konsekvensbedömningar gäller ändå (artikel 35 gäller den personuppgiftsansvarige). Det enda som faller bort är
+dataskyddsombudets råd (artikel 35.2, "om ett sådant har utsetts").
+
+- Inställningen `huvudman_dso_finns` (ja/nej) under Inställningar → Huvudman. Standard: ja.
+- Nej: `{{dataskyddsombud}}` blir "Inget. Styrelsen har bedömt att skolan inte behöver ett dataskyddsombud (artikel 37)."
+  och `{{dso_yttrande}}` blir "Skolan har inget dataskyddsombud."
+- Svaren till de registrerade: `{{kontaktperson_dso}}` bär nu själva rollen ("vårt dataskyddsombud: …" eller
+  "oss: <skolans e-post>"), så mallarna stämmer i båda fallen. Med dataskyddsombud är texten densamma som förut.
+- Styrdokument vars text ger dataskyddsombudet en uppgift (incidentrutinen, policyn, delegationsordningen …) visar en
+  varning tills texten är ändrad. Texten skrivs inte om automatiskt: styrelsen bestämmer vem som gör uppgiften.
+
+| Del | Status |
+|---|---|
+| Inställning, dokument, svar, varning | Klart 2026-12-09 (`test_skolan_utan_dataskyddsombud`) |

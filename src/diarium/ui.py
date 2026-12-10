@@ -182,7 +182,9 @@ def _kalender_snart(conn, roll):
 
 
 def _dso_text(s):
-    """Sammanställ dataskyddsombudets namn och e-post från inställningarna."""
+    """Sammanställ dataskyddsombudets namn och e-post från inställningarna. Tomt om skolan inte har något."""
+    if s.get("huvudman_dso_finns") == "nej":
+        return ""
     dso_namn = (s.get("huvudman_dso") or s.get("huvudman_dso_namn") or "").strip()
     dso_epost = (s.get("huvudman_dso_epost") or "").strip()
     if dso_namn and "@" in dso_namn and not dso_epost:
@@ -190,6 +192,16 @@ def _dso_text(s):
     if dso_namn and dso_epost:
         return f"{dso_namn}, {dso_epost}"
     return dso_namn or dso_epost
+
+
+def dso_kontakt(s):
+    """Vem de registrerade kontaktar om dataskydd, så som svaren skriver det: dataskyddsombudet, eller skolan själv
+    när styrelsen har bedömt att skolan inte behöver ett dataskyddsombud (beslut av användaren 2026-12-09)."""
+    if s.get("huvudman_dso_finns") == "nej":
+        epost = (s.get("huvudman_epost") or "").strip()
+        return f"oss: {epost}" if epost else ""
+    dso = _dso_text(s)
+    return f"vårt dataskyddsombud: {dso}" if dso else ""
 
 
 def fyll_uppgifter(html):
@@ -217,7 +229,7 @@ def fyll_uppgifter(html):
             _c2.close()
     except Exception:
         pass
-    dso = _dso_text(s)
+    dso = dso_kontakt(s)
     if dso:
         varden["kontaktperson_dso"] = dso
     varden["avgift_text"] = avgift_text(s)
@@ -473,7 +485,7 @@ def svarsmall(conn, mall_id, arende_nr, b, extra=None):
         varden["{{" + plats + "}}"] = s.get(nyckel) or f"[{etikett.lower()}]"
 
     # kontaktperson_dso: sammanställ namn och e-post
-    varden["{{kontaktperson_dso}}"] = _dso_text(s) or "[dataskyddsombud, namn och e-post]"
+    varden["{{kontaktperson_dso}}"] = dso_kontakt(s) or "vårt dataskyddsombud: [dataskyddsombud, namn och e-post]"
     varden["{{plats}}"] = varden["{{besoksadress}}"]
     varden["{{tider}}"] = varden["{{oppettider}}"]
     varden.update(extra or {})
@@ -4981,6 +4993,7 @@ def register_ui_routes(app):
             sd = styrdokument.vantar(conn, nyckel)
             text = (sd or g or {}).get("text_md") or styrdokument.mall_text(conn, nyckel)
             publik = styrdokument.publiceras(conn, nyckel)
+            inget_dso = conn.execute("SELECT 1 FROM installning WHERE nyckel = 'huvudman_dso_finns' AND varde = 'nej'").fetchone()
             eht_plan_stat = None
             if nyckel == "plan_krankande":
                 from . import eht_statistik as _eht_stat
@@ -4993,6 +5006,8 @@ def register_ui_routes(app):
             "accept": styrdokument.ACCEPT,
             "eht_plan_stat": eht_plan_stat, "behandling": behandling,
             "ai_pagar": bool(behandling) and dpia_mod.pagar(behandling),
+            # Texten ger dataskyddsombudet en uppgift, men skolan har inget.
+            "dso_saknas": bool(inget_dso) and bool(re.search(r"ataskyddsombudet\b", text)),
             # Rektorn har ingen översikt över styrdokumenten: tillbaka till planen.
             "tillbaka_till": ("/installningar/styrdokument", "Till Styrdokument") if user["roll"] == "ADMIN"
             else ("/plan-mot-krankande-behandling", "Till planen")})
@@ -5218,6 +5233,7 @@ def register_ui_routes(app):
             "ai_arbetstid_till": settings.get("ai_arbetstid_till", "06:00"),
             "sekretess_tid": settings.get("sekretess_tid", "direkt"),
             "auto_godkann": settings.get("auto_godkann", "av"),
+            "dso_finns": settings.get("huvudman_dso_finns", "ja"),
             "portal": settings.get("portal", "av"),
             "kammarratt": settings.get("kammarratt", ""), "standard_kammarratt": STANDARD_KAMMARRATT,
             "kammarratter": KAMMARRATTER,

@@ -17,4 +17,4 @@ Enligt artikel 12.3 i dataskyddsförordningen får tiden förlängas med högst 
 
 Om du inte är nöjd med hur vi har hanterat dina personuppgifter kan du lämna klagomål till Integritetsskyddsmyndigheten (IMY), www.imy.se.
 
-Frågor? Kontakta vårt dataskyddsombud: {{kontaktperson_dso}}.
+Frågor? Kontakta {{kontaktperson_dso}}.

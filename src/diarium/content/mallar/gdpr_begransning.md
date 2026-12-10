@@ -19,4 +19,4 @@ Vi meddelar dig innan en begränsning upphör.
 
 Om du inte är nöjd med hur vi har hanterat dina personuppgifter kan du lämna klagomål till Integritetsskyddsmyndigheten (IMY), www.imy.se.
 
-Frågor? Kontakta vårt dataskyddsombud: {{kontaktperson_dso}}.
+Frågor? Kontakta {{kontaktperson_dso}}.

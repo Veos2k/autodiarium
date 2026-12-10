@@ -10,7 +10,7 @@
 Den här informationen lämnar vi enligt dataskyddsförordningen (GDPR). Den gäller personuppgifter som behandlas i vårt diarium, i ärenden och i allmänna handlingar.
 
 ## Personuppgiftsansvarig
-{{huvudman}}, organisationsnummer {{orgnr}}. Dataskyddsombud: {{kontaktperson_dso}}.
+{{huvudman}}, organisationsnummer {{orgnr}}. Frågor om dataskydd: kontakta {{kontaktperson_dso}}.
 
 ## Varför vi behandlar uppgifterna
 - Vi måste registrera eller hålla ordning på allmänna handlingar, pröva och lämna ut dem efter sekretessprövning samt bevara dem. Det följer av offentlighets- och sekretesslagen, skollagen (bland annat 29 kap. 16 a–16 f §§ samt 6 kap. 10 § skollagen) och från 2029 arkivlagen.
