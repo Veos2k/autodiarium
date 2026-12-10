@@ -62,7 +62,13 @@ Styrelsen beslutar det i styrdokumentet `beslut_dataskyddsombud` (mallen `dokume
 enligt artikel 37.1 a–c). Det skrivs under och registreras som de andra styrdokumenten och är öppet på `/styrdokument`.
 Det krävs bara vid behov (`VID_BEHOV`).
 
-- Gäller beslutet (`styrdokument.inget_dataskyddsombud`): `{{dataskyddsombud}}` blir "Inget. Styrelsen har bedömt att
+- Beslutet har två val (användaren 2026-12-10): **Skolan behöver inget dataskyddsombud** (`INGET_DSO`) eller
+  **Skolan har ett dataskyddsombud** (`DSO`). Mallen markerar valen med `<!-- val KOD: etikett -->` … `<!-- /val -->`
+  (`styrdokument.valen`); sidan visar valet som två knappar (`#sd-val`, `?val=KOD`) och texten följer valet. Valet
+  sparas i `styrdokument.val` och krävs, även för ett beslut som registreras färdigt (400, `X-Fel-Falt: val`). Ett nytt
+  beslut med `DSO` ersätter ett beslut med `INGET_DSO` och stänger av läget: det är så beslutet upphävs. Ett beslut
+  från före valet (`val` tomt) betyder `INGET_DSO`, det enda som mallen då kunde säga.
+- Gäller ett beslut med `INGET_DSO` (`styrdokument.inget_dataskyddsombud`): `{{dataskyddsombud}}` blir "Inget. Styrelsen har bedömt att
   skolan inte behöver ett dataskyddsombud (artikel 37)." och `{{dso_yttrande}}` blir "Skolan har inget dataskyddsombud."
 - Finns inget gällande beslut: skolan har ett dataskyddsombud, som förut.
 - Svaren till de registrerade: `{{kontaktperson_dso}}` bär själva rollen ("vårt dataskyddsombud: …" eller
@@ -74,6 +80,7 @@ Det krävs bara vid behov (`VID_BEHOV`).
 | Del | Status |
 |---|---|
 | Beslutet som styrdokument, läget, dokument, svar, varning | Klart 2026-12-09 (`test_skolan_utan_dataskyddsombud`) |
+| Två val i beslutet; ett nytt beslut med dataskyddsombud stänger av läget | Klart 2026-12-10 (`test_styrelsens_val_i_beslutet_om_dataskyddsombud_styr_laget`) |
 
-Kvar (förslag, inte beslutat): ett sätt att upphäva beslutet om skolan senare utser ett dataskyddsombud. I dag
-ersätts ett gällande styrdokument bara av en ny version.
+Andra styrdokument med ett liknande val: inga i dag (genomgånget 2026-12-10). Beslutet om avgifter jämförs redan med
+inställningarna (`avgifter_i_beslutet`). Markeringarna i mallen fungerar för fler dokument om det behövs.

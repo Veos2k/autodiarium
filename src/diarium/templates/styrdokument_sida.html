@@ -11,6 +11,7 @@
 {% if g %}<p><span class="badge badge-ok">Gäller</span> sedan {{ g.registrerad_at | dag }}{% if g.signering == "DIGITAL" %}, underskrivet digitalt{% endif %}.{% if d.kod == "SASES_OVER" %} <span class="badge badge-varning">Dags att se över</span> Det är mer än ett år sedan dokumentet fastställdes. Läs det och gör en ny version om något har ändrats.{% endif %}</p>
 <p class="knapprad"><a class="knapp sekundar" href="/handlingar/{{ g.handling_id }}">{{ ikon("dokument") }} Det underskrivna dokumentet</a>{% if publik %}
     <a class="knapp sekundar" href="{{ '/styrdokument/' ~ d.nyckel if g.text_md else '/styrdokument' }}">{{ ikon("oga") }} Visa på den öppna sidan</a>{% endif %}</p>
+{% if g and galler_val %}<p id="lage-val">Styrelsens beslut: <strong>{{ galler_val }}</strong>.</p>{% endif %}
 {% elif sd %}<p><span class="badge badge-varning">Väntar på underskrift</span> Det finns inget underskrivet dokument än. Utkastet nedan väntar på underskrift.</p>
 {% else %}<p><span class="badge badge-fel">Saknas</span> Det finns inget underskrivet dokument än. Det krävs från {{ d.kravs }}.</p>{% endif %}
 {% if g and sd %}<p><span class="badge badge-varning">Väntar på underskrift</span> En ny version väntar på underskrift. Den gällande gäller tills den nya är registrerad.</p>{% endif %}
@@ -92,7 +93,14 @@
 <h2>{% if sd %}Texten som väntar på underskrift{% elif g %}Gör en ny version{% else %}Skriv dokumentet{% endif %}</h2>
 {% if luckor %}<p class="notis varning" role="status">Fyll i det här innan dokumentet kan skrivas ut: {% for l in luckor %}<code>{{ "{{" }}{{ l }}{{ "}}" }}</code>{% if not loop.last %}, {% endif %}{% endfor %}. Det står markerat i texten. Uppgifter om huvudman fylls i av sig själva när de finns under Inställningar.</p>{% endif %}
 <p>{% if g or sd %}Ändra det som behöver ändras.{% else %}Mallen är ett förslag. Ändra det som inte stämmer för er.{% endif %} Diariet lägger till underskrifter och kontrollkod på PDF:en.{% if sd %} Gör du dokumentet för underskrift igen, tas utkastet som väntar bort.{% endif %}</p>
+{% if valen %}
+<nav id="sd-val" aria-label="Vad styrelsen beslutar">
+<p>Vad beslutar styrelsen? Texten nedan följer valet.</p>
+<p class="knapprad">{% for kod, etikett in valen.items() %}<a class="knapp{{ '' if kod == val else ' sekundar' }}" href="/installningar/styrdokument/{{ d.nyckel }}?val={{ kod }}"{% if kod == val %} aria-current="true"{% endif %}>{{ etikett }}</a>{% endfor %}</p>
+</nav>
+{% endif %}
 <form hx-post="/api/styrdokument/{{ d.nyckel }}/utkast" hx-disabled-elt="find button" data-kraver-inmatning>
+    {% if valen %}<input type="hidden" name="val" value="{{ val }}">{% endif %}
     {# Redigeraren (app.js MKD, användaren 2026-11-03) ersätter textrutan; Markdown visar texten som den sparas. #}
     <div class="form-row"><label for="sd-text" class="dold">Texten</label>
         <textarea id="sd-text" name="text" rows="24" maxlength="100000" required data-mkd>{{ text }}</textarea></div>
@@ -106,6 +114,9 @@
 <form hx-post="/api/styrdokument/{{ d.nyckel }}/fardigt" hx-encoding="multipart/form-data" hx-disabled-elt="find button" data-kraver-inmatning>
     <div class="form-row"><label for="sd-fardigt">Det underskrivna dokumentet (PDF, Word, JPG eller PNG)</label>
         <input type="file" id="sd-fardigt" name="file" accept="{{ accept }}" required></div>
+    {% if valen %}<fieldset id="fardigt-val"><legend>Vad beslutade styrelsen?</legend>
+    {% for kod, etikett in valen.items() %}<label><input type="radio" name="val" value="{{ kod }}" required> {{ etikett }}</label>
+    {% endfor %}</fieldset>{% endif %}
     <label><input type="checkbox" name="bekraftar" value="1"> Dokumentet är underskrivet.</label>
     <p><small>En digitalt signerad PDF känner diariet igen själv. Då behöver du inte kryssa i rutan.</small></p>
     <div class="knapprad"><button type="submit">Registrera det underskrivna dokumentet</button></div>

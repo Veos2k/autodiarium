@@ -107,6 +107,7 @@ _SKOLREGISTER_ICKE_HEMLIGA = (
     "eht_huvudman_epost",
     "eht_anmal_doman",
     "lamna_in",
+    "eht_anmalan",
 )
 _SYSADMIN_NYCKLAR = {"system_tema", "ai_namn", "varumarke_namn", "ovningslage", "styrdokument_mapp"}
 
@@ -236,7 +237,7 @@ def verktyg_spec(roll, sysadmin=False):
             "sekretess_tid (direkt/arbetstid)",
             "ai_arbetstid_fran, ai_arbetstid_till",
             "smtp_host, smtp_port, smtp_user, smtp_from, publik_url, imap_pa, imap_host",
-            "google_admin, google_elev_ou, google_personal_ou, google_mentor_prefix, eht_huvudman_epost, eht_anmal_doman, lamna_in",
+            "google_admin, google_elev_ou, google_personal_ou, google_mentor_prefix, eht_huvudman_epost, eht_anmal_doman, lamna_in, eht_anmalan",
             "lagwiki_intervall (AR/HALVAR/AV)",
         ]
     if sysadmin:
@@ -740,16 +741,17 @@ def bekrafta_installning(conn, user, args):
         from .api import _skolregister_fel
 
         val = varde
-        if nyckel == "lamna_in":
+        etikett = {"lamna_in": "personalingången (Lämna in)",
+                   "eht_anmalan": "anmälan om elever på Personalingång"}.get(nyckel, nyckel)
+        if nyckel in ("lamna_in", "eht_anmalan"):
             pa = _pa_av(val)
             if pa is None:
-                return {"fel": "Ange på (öppen) eller av (stängd) för personalingången Lämna in."}, None
+                return {"fel": f"Ange på (öppen) eller av (stängd) för {etikett}."}, None
             val = "pa" if pa else "av"
         fel = _skolregister_fel(nyckel, val)
         if fel:
             return {"fel": fel[0]}, None
-        etikett = "personalingången (Lämna in)" if nyckel == "lamna_in" else nyckel
-        visat = ("öppen" if val == "pa" else "stängd") if nyckel == "lamna_in" else (f"”{val}”" if val else "tomt")
+        visat = ("öppen" if val == "pa" else "stängd") if nyckel in ("lamna_in", "eht_anmalan") else (f"”{val}”" if val else "tomt")
         return {"vantar_pa_svar": True}, {
             "action": "/api/installningar/skolregister",
             "falt": {nyckel: val},

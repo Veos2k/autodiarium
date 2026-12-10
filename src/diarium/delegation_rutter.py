@@ -100,9 +100,12 @@ def registrera_rutter(app):
         conn = get_db()
         try:
             try:
-                sid = styrdokument.skapa_utkast(conn, nyckel, str(form.get("text", ""))[:100_000], user)
+                sid = styrdokument.skapa_utkast(conn, nyckel, str(form.get("text", ""))[:100_000], user,
+                                                val=form.get("val") or None)
             except LookupError as e:
                 raise HTTPException(404, str(e))
+            except styrdokument.ValSaknas as e:
+                raise HTTPException(400, str(e), headers={"X-Fel-Falt": "val"})
             except ValueError as e:
                 raise HTTPException(400, str(e), headers={"X-Fel-Falt": "text"})
             return JSONResponse({"id": sid}, headers={"HX-Refresh": "true"})

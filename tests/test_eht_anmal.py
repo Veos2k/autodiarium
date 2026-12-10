@@ -557,3 +557,26 @@ def test_ha8_hemkommunsteg_for_franvaro_och_inte_forskola(env):
     st_efter = BeautifulSoup(h_txt, "html.parser").find(id="hemkommun-status").get_text(" ", strip=True).lower()
     assert "underrättad" in st_efter and "inte underrättad" not in st_efter
     assert all(w not in h_txt for w in ("Oskar", "Frånvarosson", "Upplands-Bro", "UBN-2026-99"))
+
+
+def test_registratorn_stanger_anmalan_om_elever_pa_sidan_installningar(env):
+    """eht_anmalan fanns bara i databasen (användaren 2026-12-10: lägg till den på sidan). Registratorn och
+    systemadministratören öppnar och stänger vägen "Något har hänt en elev" under Inställningar. Revisorn får inte."""
+    from fastapi.testclient import TestClient
+    from diarium.api import app
+    client, db = env
+    oppen = TestClient(app)
+    assert oppen.get("/anmal", follow_redirects=False).status_code in (302, 303, 307)
+    logga_in(client, "REVISOR")
+    assert client.post("/api/installningar/skolregister", data={"eht_anmalan": "av"}, headers=cid(client)).status_code == 403
+    logga_in(client, "ADMIN")
+    falt = BeautifulSoup(client.get("/installningar").text, "html.parser").find("select", {"name": "eht_anmalan"})
+    assert falt and falt.find("option", {"value": "pa"}).has_attr("selected")
+    r = client.post("/api/installningar/skolregister", data={"eht_anmalan": "kanske"}, headers=cid(client))
+    assert r.status_code == 400 and r.headers.get("X-Fel-Falt") == "eht_anmalan"
+    assert client.post("/api/installningar/skolregister", data={"eht_anmalan": "av"}, headers=cid(client)).status_code in (200, 204)
+    assert rader(db, "SELECT varde FROM installning WHERE nyckel = 'eht_anmalan'") == "av"
+    assert oppen.get("/anmal").status_code == 404, "vägen är stängd för alla"
+    logga_in(client, "SYSADMIN")
+    falt = BeautifulSoup(client.get("/installningar").text, "html.parser").find("select", {"name": "eht_anmalan"})
+    assert falt and falt.find("option", {"value": "av"}).has_attr("selected")

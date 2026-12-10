@@ -181,6 +181,7 @@ def test_rita_kan_andra_skolinstallningar_men_nekas_sysadmin_installningar(env, 
         ("huvudman_telefon", "08-555 12 34", "/api/installningar/uppgifter", "huvudman_telefon", "08-555 12 34"),
         ("lagwiki_intervall", "HALVAR", "/api/lagwiki/intervall", "lagwiki_intervall", "HALVAR"),
         ("lamna_in", "av", "/api/installningar/skolregister", "lamna_in", "av"),
+        ("eht_anmalan", "av", "/api/installningar/skolregister", "eht_anmalan", "av"),
         ("smtp_port", "465", "/api/installningar/epost", "smtp_port", "465"),
     ]
     for nyckel, varde, action, db_nyckel, vantat in fall:

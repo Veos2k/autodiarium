@@ -4996,7 +4996,15 @@ def register_ui_routes(app):
             behandling = styrdokument._behandling(conn, nyckel)
             g = styrdokument.gallande(conn, nyckel)
             sd = styrdokument.vantar(conn, nyckel)
-            text = (sd or g or {}).get("text_md") or styrdokument.mall_text(conn, nyckel)
+            # Ett dokument med flera möjliga beslut (valen): visa det valda, annars det som gäller eller väntar.
+            valen = styrdokument.valen(nyckel)
+            val = request.query_params.get("val") if request.query_params.get("val") in valen else None
+            nu_val = (sd or g or {}).get("val") or (next(iter(valen)) if valen else None)
+            if val and val != nu_val:
+                text = styrdokument.mall_text(conn, nyckel, val)
+            else:
+                val = nu_val
+                text = (sd or g or {}).get("text_md") or styrdokument.mall_text(conn, nyckel, val)
             publik = styrdokument.publiceras(conn, nyckel)
             inget_dso = styrdokument.inget_dataskyddsombud(conn)
             eht_plan_stat = None
@@ -5008,6 +5016,7 @@ def register_ui_routes(app):
         html = render_template("styrdokument_sida.html", {
             "active": "installningar" if user["roll"] == "ADMIN" else "eht", "user": user, "d": d, "g": g, "sd": sd, "text": text, "luckor": styrdokument.luckor(text),
             "publik": publik, "valbar": nyckel in styrdokument.VALBAR_PUBLICERING and user["roll"] == "ADMIN",
+            "valen": valen, "val": val, "galler_val": valen.get((g or {}).get("val") or ""),
             "accept": styrdokument.ACCEPT,
             "eht_plan_stat": eht_plan_stat, "behandling": behandling,
             "ai_pagar": bool(behandling) and dpia_mod.pagar(behandling),
@@ -5148,7 +5157,8 @@ def register_ui_routes(app):
             from . import skolregister as _skolregister
             skolregister_varde = {n: settings.get(n, "") for n in
                                   ("google_admin", "google_elev_ou", "google_personal_ou",
-                                   "google_mentor_prefix", "eht_huvudman_epost", "eht_anmal_doman", "lamna_in")}
+                                   "google_mentor_prefix", "eht_huvudman_epost", "eht_anmal_doman", "lamna_in",
+                                   "eht_anmalan")}
             skolregister_nyckel_sparat = bool(settings.get("google_nyckel"))
             skolregister_senast = _skolregister.senast(conn)
             # Vårdnadshavarna från InfoMentor (import av en fil).

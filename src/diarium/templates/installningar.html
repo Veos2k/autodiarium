@@ -314,6 +314,18 @@ ett underskrivet delegationsbeslut (Vem får besluta, nedan).</p>
         <small>Personalen bekräftar sin e-postadress med en länk. Domänen nedan styr vilka e-postadresser som får använda Personalingång och anmälan till elevhälsan.</small>
     </div>
 </form>
+{# eht_anmalan fanns bara i databasen; nu på sidan (användaren 2026-12-10). #}
+<form data-autospara hx-post="/api/installningar/skolregister" hx-trigger="change" hx-target="#sparat-eht-anmalan" data-kraver-inmatning>
+    <span id="sparat-eht-anmalan" class="sparat" role="status" aria-live="polite"></span>
+    <div class="form-row">
+        <label for="eht_anmalan">På Personalingång kan personalen anmäla när något har hänt en elev</label>
+        <select id="eht_anmalan" name="eht_anmalan">
+            <option value="pa"{% if skolregister.eht_anmalan != "av" %} selected{% endif %}>Öppen</option>
+            <option value="av"{% if skolregister.eht_anmalan == "av" %} selected{% endif %}>Stängd</option>
+        </select>
+        <small>Anmälan går till elevhälsan. Stängd: personalen anmäler på något annat sätt, till exempel direkt till elevhälsan.</small>
+    </div>
+</form>
 {# Anmälan på webben bara från skolans e-postdomän (användaren 2026-11-01). Anmälaren verifierar adressen med en länk. #}
 <form data-autospara hx-post="/api/installningar/skolregister" hx-trigger="change" hx-target="#sparat-anmal-doman" data-kraver-inmatning>
     <span id="sparat-anmal-doman" class="sparat" role="status" aria-live="polite"></span>

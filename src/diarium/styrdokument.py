@@ -121,7 +121,9 @@ def forbered(conn):
     conn.execute("""CREATE TABLE IF NOT EXISTS styrdokument (
         id INTEGER PRIMARY KEY, nyckel TEXT NOT NULL, status TEXT NOT NULL, text_md TEXT NOT NULL, ref_id INTEGER,
         skapad_at TEXT, skapad_av TEXT, utkast_sha TEXT, handling_id INTEGER, signering TEXT,
-        registrerad_at TEXT, registrerad_av TEXT)""")
+        registrerad_at TEXT, registrerad_av TEXT, val TEXT)""")
+    if "val" not in {r[1] for r in conn.execute("PRAGMA table_info(styrdokument)")}:
+        conn.execute("ALTER TABLE styrdokument ADD COLUMN val TEXT")
 
 
 def _rad(r):
@@ -129,9 +131,12 @@ def _rad(r):
 
 
 def inget_dataskyddsombud(conn):
-    """Sant när styrelsens underskrivna beslut att skolan inte behöver ett dataskyddsombud gäller. Det finns ingen
-    inställning för det: beslutet styr (beslut av användaren 2026-12-09)."""
-    return gallande(conn, "beslut_dataskyddsombud") is not None
+    """Sant när styrelsens underskrivna beslut säger att skolan inte behöver ett dataskyddsombud. Det finns ingen
+    inställning för det: beslutet styr (beslut av användaren 2026-12-09). Ett nytt beslut med valet DSO (skolan har ett
+    dataskyddsombud) stänger av läget (användaren 2026-12-10). Ett beslut från före valet (val NULL) kunde bara
+    betyda INGET_DSO."""
+    g = gallande(conn, "beslut_dataskyddsombud")
+    return g is not None and (g.get("val") or "INGET_DSO") == "INGET_DSO"
 
 
 def installningar_dso(conn):
@@ -198,6 +203,8 @@ def varden(conn):
         v["dso_yttrande"] = "Skolan har inget dataskyddsombud."
     else:
         v["dataskyddsombud"] = ", ".join(x for x in (s.get("huvudman_dso"), s.get("huvudman_dso_epost")) if x)
+    # Beslutet om dataskyddsombud med valet DSO namnger ombudet även när ett beslut utan ombud gäller i dag.
+    v["utsett_dataskyddsombud"] = ", ".join(x for x in (s.get("huvudman_dso"), s.get("huvudman_dso_epost")) if x)
     v["kontaktperson"] = s.get("kontaktperson") or ""
     v["avgift_text"] = avgift_text(s)
     v["system"] = v.get("system") or "Diariet (Autodiarium), e-post"
@@ -210,6 +217,27 @@ def varden(conn):
     return {k: x for k, x in v.items() if x}
 
 
+_VAL = re.compile(r"(?ms)^<!-- val (\w+): (.+?) -->\n(.*?)(?=^<!-- val |^<!-- /val -->)")
+
+
+def valen(nyckel):
+    """Valen i ett dokument där styrelsen väljer mellan två eller fler beslut, {kod: etikett}. Mallen markerar varje
+    val med <!-- val KOD: etikett --> ... <!-- /val -->. Tomt för de andra dokumenten."""
+    mall = MALL.get(nyckel)
+    if not mall:
+        return {}
+    with open(os.path.join(CONTENT, mall + ".md"), encoding="utf-8") as fh:
+        return {m[1]: m[2] for m in _VAL.finditer(fh.read())}
+
+
+def _valt(text, val):
+    """Mallens text med bara det valda beslutet."""
+    delar = {m[1]: m[3] for m in _VAL.finditer(text)}
+    if not delar:
+        return text
+    return re.sub(r"(?ms)^<!-- val \w+: .+? -->\n.*?^<!-- /val -->\n?", lambda _: delar.get(val, ""), text, count=1)
+
+
 def las_mall(mall):
     """Mallen i content/ utan sidhuvud, underskrift och version (dem lägger diariet till på PDF:en)."""
     with open(os.path.join(CONTENT, mall + ".md"), encoding="utf-8") as fh:
@@ -220,11 +248,12 @@ def las_mall(mall):
     return re.sub(r"(?m)^> Mall.*\n?", "", text)
 
 
-def mall_text(conn, nyckel):
-    """Mallens text, med de uppgifter som finns ifyllda. För en egen behandling: AI-stödets utkast om det finns."""
+def mall_text(conn, nyckel, val=None):
+    """Mallens text, med de uppgifter som finns ifyllda. För en egen behandling: AI-stödets utkast om det finns. val:
+    det beslut som styrelsen väljer, när mallen har flera (valen)."""
     from . import dpia
     b = _behandling(conn, nyckel)
-    text = (b and b["ai_text"]) or las_mall(dpia.MALL if b else MALL[nyckel])
+    text = (b and b["ai_text"]) or _valt(las_mall(dpia.MALL if b else MALL[nyckel]), val)
     v = {**varden(conn), **(dpia.varden(b) if b else {})}
     return re.sub(r"\{\{\s*(\w+)\s*\}\}", lambda m: v.get(m.group(1), m.group(0)), text).strip() + "\n"
 
@@ -246,11 +275,22 @@ def kontrollkod(d):
     return f"S{d['id']}-" + hashlib.sha256(f"{d['id']}|{d['skapad_at']}|{d['text_md']}".encode()).hexdigest()[:6].upper()
 
 
-def skapa_utkast(conn, nyckel, text, user, ref_id=None):
-    """Ett nytt utkast för underskrift. Ersätter ett tidigare utkast av samma dokument. Returnerar id."""
+class ValSaknas(ValueError):
+    """Dokumentet har flera möjliga beslut och inget av dem är valt."""
+
+
+def _kontrollera_val(nyckel, val):
+    if valen(nyckel) and val not in valen(nyckel):
+        raise ValSaknas("Välj vad styrelsen beslutar.")
+
+
+def skapa_utkast(conn, nyckel, text, user, ref_id=None, val=None):
+    """Ett nytt utkast för underskrift. Ersätter ett tidigare utkast av samma dokument. Returnerar id. val: det beslut
+    som styrelsen väljer, när dokumentet har flera (valen); det följer med när utkastet registreras."""
     namn = titel(conn, nyckel)
     if not namn:
         raise LookupError("Dokumentet finns inte.")
+    _kontrollera_val(nyckel, val)
     text = (text or "").strip()
     if not text:
         raise ValueError("Dokumentet är tomt.")
@@ -260,10 +300,12 @@ def skapa_utkast(conn, nyckel, text, user, ref_id=None):
     nu = _nu().isoformat()
     with conn:
         conn.execute("UPDATE styrdokument SET status = 'BORTTAGET' WHERE nyckel = ? AND status = 'UTKAST'", (nyckel,))
-        sid = conn.execute("INSERT INTO styrdokument (nyckel, status, text_md, ref_id, skapad_at, skapad_av) "
-                           "VALUES (?, 'UTKAST', ?, ?, ?, ?)", (nyckel, text, ref_id, nu, str(user["id"]))).lastrowid
+        sid = conn.execute("INSERT INTO styrdokument (nyckel, status, text_md, ref_id, skapad_at, skapad_av, val) "
+                           "VALUES (?, 'UTKAST', ?, ?, ?, ?, ?)", (nyckel, text, ref_id, nu, str(user["id"]),
+                                                                    val if valen(nyckel) else None)).lastrowid
         logg(conn, "ANVANDARE", "CREATE", "styrdokument", sid, aktor_id=str(user["id"]),
-             efter=json.dumps({"dokument": namn, "status": "UTKAST"}, ensure_ascii=False))
+             efter=json.dumps({"dokument": namn, "status": "UTKAST", **({"val": val} if valen(nyckel) else {})},
+                              ensure_ascii=False))
     return sid
 
 
@@ -591,7 +633,7 @@ def styrelsepaket_zip(conn, store):
 
 
 
-def registrera_fardigt(conn, store, nyckel, data, filnamn, mime, user, bekraftar):
+def registrera_fardigt(conn, store, nyckel, data, filnamn, mime, user, bekraftar, val=None):
     """Ett styrdokument som redan är skrivet och underskrivet utanför diariet, till exempel i Word och med BankID
     (användaren 2026-11-03). Det registreras och gäller direkt, och ersätter ett utkast som väntar. Returnerar handlingens
     id. Delegationsbeslutet och informationshanteringsplanen styr diariet och görs alltid i diariet."""
@@ -603,11 +645,13 @@ def registrera_fardigt(conn, store, nyckel, data, filnamn, mime, user, bekraftar
         raise ValueError(f"Filen ska vara {FILTYPER_TEXT}.")
     if not (mime == "application/pdf" and digitalt_signerad(data)) and not bekraftar:
         raise ValueError("Bekräfta att dokumentet är underskrivet.")
+    _kontrollera_val(nyckel, val)
     forbered(conn)
     with conn:
         # Texten finns i filen. En tom text betyder att dokumentet skrevs utanför diariet.
-        sid = conn.execute("INSERT INTO styrdokument (nyckel, status, text_md, skapad_at, skapad_av) VALUES (?, 'UTKAST', '', ?, ?)",
-                           (nyckel, _nu().isoformat(), str(user["id"]))).lastrowid
+        sid = conn.execute("INSERT INTO styrdokument (nyckel, status, text_md, skapad_at, skapad_av, val) "
+                           "VALUES (?, 'UTKAST', '', ?, ?, ?)", (nyckel, _nu().isoformat(), str(user["id"]),
+                                                                 val if valen(nyckel) else None)).lastrowid
     try:
         hid = registrera(conn, store, sid, data, filnamn, mime, user, bekraftar, fardigt=True)
     except Exception:

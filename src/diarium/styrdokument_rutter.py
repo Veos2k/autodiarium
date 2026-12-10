@@ -114,9 +114,12 @@ def registrera_rutter(app):
         try:
             try:
                 hid = sd.registrera_fardigt(conn, get_store(), nyckel, data, file.filename if file else None,
-                                            (file.content_type if file else "") or "", user, form.get("bekraftar") == "1")
+                                            (file.content_type if file else "") or "", user, form.get("bekraftar") == "1",
+                                            val=form.get("val") or None)
             except LookupError as e:
                 raise HTTPException(404, str(e))
+            except sd.ValSaknas as e:
+                raise HTTPException(400, str(e), headers={"X-Fel-Falt": "val"})
             except ValueError as e:
                 raise HTTPException(400, str(e))
             sd.kopiera_tyst(conn, get_store())
