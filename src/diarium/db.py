@@ -3,7 +3,9 @@
 ponytail: sqlite via stdlib sqlite3. Flytta till PostgreSQL när >1
 simultan skribent eller >100k dokument.
 """
+import contextlib
 import contextvars
+import fcntl
 import os
 import sqlite3
 import json
@@ -1085,11 +1087,26 @@ def connect(path):
     else:
         conn.execute("PRAGMA journal_mode=WAL")
     if _schema_nyckel(conn, path) not in _KLARA:
-        init_db(conn)
+        # Flera tjänster kan starta mot samma nya databas. Bara en i taget skapar schemat (granskningen pa2, 2026-12-10).
+        with _schemalas(path):
+            init_db(conn)
         nyckel = _schema_nyckel(conn, path)
         if nyckel:
             _KLARA.add(nyckel)
     return conn
+
+
+@contextlib.contextmanager
+def _schemalas(path):
+    if not path or str(path) == ":memory:" or str(path).startswith("file:"):
+        yield
+        return
+    with open(path, "rb") as f:  # flock på databasfilen; SQLite använder egna lås (fcntl), så de stör inte varandra
+        fcntl.flock(f, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(f, fcntl.LOCK_UN)
 
 
 def _nya_kolumner(conn):
@@ -1676,6 +1693,10 @@ def logg(conn, aktor_typ, atgard, tabell=None, rad_id=None,
         # Hemliga värden skrivs aldrig i loggen. Revisorn kan exportera loggen (slutgranskningen 2026-10-17).
         fore = "satt" if fore else fore
         efter = "satt" if efter else efter
+    # Lås för skrivning innan den sista hashen läses. Annars kan en annan tjänst skriva en rad emellan, och kedjan delar
+    # sig (granskningen pa2, 2026-12-10). En öppen transaktion har redan skrivit och har därför redan låset.
+    if not conn.in_transaction:
+        conn.execute("BEGIN IMMEDIATE")
     prev = get_last_hash(conn)
     rad = {
         "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),

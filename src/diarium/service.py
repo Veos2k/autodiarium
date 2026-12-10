@@ -475,7 +475,8 @@ def tidsandel(mottagen, tidsmal, nu):
     return gatt / total if total > 0 else 1.0
 
 
-PERSONNUMMER_RE = re.compile(r"\b(\d{2})?\d{6}[-+]\d{4}\b")
+# Strecket är frivilligt: 9001011234 och 199001011234 är också personnummer (granskningen pa2, 2026-12-10).
+PERSONNUMMER_RE = re.compile(r"\b(\d{2})?\d{6}[-+]?\d{4}\b")
 EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 
 

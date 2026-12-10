@@ -180,7 +180,7 @@ def _mejla(till, amne, text, avsandare="Elevhälsan"):
 
 def _lank(vag):
     from . import epost
-    bas = (epost.sparad("publik_url") or "").rstrip("/")
+    bas = (epost.publik_url() or "").rstrip("/")
     return f"{bas}{vag}" if bas else vag
 
 
