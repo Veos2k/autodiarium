@@ -4165,8 +4165,8 @@ dl.kompakt-fakta dd small { font-weight: 400; color: var(--muted); }
 /* P1-IMP-07: mobilplacering för #chatt så den aldrig täcker innehåll vid 390px. */
 @media (max-width: 640px) {
   body:has(> .chatt) main.container { padding-bottom: 6.5rem; }
-  body > .chatt:not([open]) { right: .75rem; bottom: .75rem; }
-  body > .chatt[open] { left: .5rem; right: .5rem; bottom: .5rem; width: auto; max-height: 82dvh; }
+  body > .chatt:not([open]) { right: .75rem; bottom: max(.75rem, env(safe-area-inset-bottom)); }
+  body > .chatt[open] { left: .5rem; right: .5rem; bottom: max(.5rem, env(safe-area-inset-bottom)); width: auto; max-height: 82dvh; }
   main .chatt:not([open]) { position: static; margin: 1.25rem 0 0 auto; width: fit-content; box-shadow: none; border: 0; background: transparent; }
   main #chatt:not([open]) > summary { width: auto; height: auto; padding: .45rem .9rem .45rem .55rem; border-radius: 999px;
     display: inline-flex; align-items: center; gap: .5rem; background: var(--surface); color: var(--text);
@@ -4174,7 +4174,7 @@ dl.kompakt-fakta dd small { font-weight: 400; color: var(--muted); }
   main #chatt:not([open]) > summary > span:not(.chatt-minimera) { position: static; width: auto; height: auto; overflow: visible;
     clip: auto; white-space: nowrap; font-size: .92rem; }
   main #chatt:not([open]) .chatt-ansikte { width: 2.2rem; height: 2.2rem; filter: none; }
-  main .chatt[open] { position: fixed; left: .5rem; right: .5rem; bottom: .5rem; width: auto; max-height: 82dvh; }
+  main .chatt[open] { position: fixed; left: .5rem; right: .5rem; bottom: max(.5rem, env(safe-area-inset-bottom)); width: auto; max-height: 82dvh; }
 }
 
 /* P1-IMP-04: snabbvalschips för plats på olycksfall och lugn förskolenotis. */
