@@ -4,3 +4,6 @@ __pycache__/
 data/
 tmp/persona_qa/
 .env.persona_qa
+# Lokala granskningar (säkerhetsfynd ska inte ligga i ett publikt repo)
+audits/
+graphify-out/
