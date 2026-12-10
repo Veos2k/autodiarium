@@ -27,8 +27,10 @@ fi
 echo "Updating from $nu to $ny. To go back: sudo diarium-uppdatera $nu"
 
 echo "1/5 Backup"
-diarium sakerhetskopia >/tmp/diarium-uppdatera-kopia.json || {
-    cat /tmp/diarium-uppdatera-kopia.json >&2
+kopia=$(mktemp)
+trap 'rm -f "$kopia"' EXIT
+diarium sakerhetskopia >"$kopia" || {
+    cat "$kopia" >&2
     echo "The backup failed, so nothing was changed. Set a backup folder on the page Säkerhetskopia." >&2
     exit 1
 }

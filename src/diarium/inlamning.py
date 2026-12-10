@@ -137,8 +137,8 @@ def hitta(conn, token):
         return []
     rader = conn.execute("SELECT id, filnamn, storlek, epost, namn, vad, riktning, kanal, datum, giltig_till FROM inlamning "
                          "WHERE token_hash = ? AND status = 'UTKAST' ORDER BY id", (_hash(token),)).fetchall()
-    nu = _nu().isoformat(timespec="seconds")
-    return [dict(r) for r in rader if r["giltig_till"] >= nu]
+    from .service import utgangen
+    return [dict(r) for r in rader if not utgangen(r["giltig_till"])]
 
 
 def bekrafta(conn, token):

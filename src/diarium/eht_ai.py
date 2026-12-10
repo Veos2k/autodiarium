@@ -149,7 +149,8 @@ def stada(mall, svar, deltagar_id, forskola=False):
                     continue
                 rad = {}
                 for u in f["falt"]:
-                    x = str(r.get(u["namn"]) or "").strip()
+                    # Ett delfält som bara människan fyller i tas inte från modellen, som i _schema (säkerhetsgranskningen pass 03).
+                    x = "" if u.get("ai") is False else str(r.get(u["namn"]) or "").strip()
                     if u["typ"] == "val" and x not in u["val"]:
                         x = ""
                     if u["typ"] == "datum":

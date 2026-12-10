@@ -128,8 +128,12 @@ def test_en_behandling_som_kraver_konsekvensbedomning_far_ett_eget_styrdokument(
     finally:
         c.close()
     assert len(over) == 1 and "artikel 35.11" in over[0]["text"], over
-    # Den gällande konsekvensbedömningen tas inte bort i det tysta.
+    # Den gällande konsekvensbedömningen tas inte bort i det tysta, och döljs inte med svaret nej (säkerhetsgranskningen pass 03).
     assert client.post(f"/api/behandlingar/{bid}/ta-bort", headers=_h(client)).status_code == 409
+    r = client.post(f"/api/behandlingar/{bid}", data={"namn": "Digitala prov", "dpia": "nej", "motivering": "Inte längre."},
+                    headers=_h(client))
+    assert r.status_code == 409 and "gäller" in r.json()["detail"], r.text
+    assert "Gäller" in _text(client, SIDA).find("tr", attrs={"data-namn": "Digitala prov"}).get_text()
 
 
 def test_bedomningen_av_alla_behandlingar_ar_ett_styrdokument_for_styrelsen(env):

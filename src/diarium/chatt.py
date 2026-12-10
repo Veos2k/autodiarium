@@ -954,7 +954,7 @@ async def svara(conn, user, fraga, historik, sida=None):
                             "expediera_begaran", "hantera_rattelse", "hantera_tagg", "andra_installning",
                             "sakerhetskopia_starta", "sakerhetskopia_installning",
                             "gallringsstopp", "begransa_behandling", "skapa_uppgift", "tilldela_arende",
-                            "gdpr_forlang", "kalendarium_atgard"):
+                            "gdpr_forlang", "kalendarium_atgard", "sekretess_foresla"):
                     res, fraga_ = bekrafta(conn, user, sida, namn, args)
                     if fraga_:
                         res = {"vantar_pa_svar": True, "fragan_som_visas": fraga_["fraga"],
@@ -975,9 +975,6 @@ async def svara(conn, user, fraga, historik, sida=None):
                     res, lank = visa_sida(args.get("lank"), conn, user)
                     effekt["visa"] = lank or effekt["visa"]
                     result = json.dumps(res, ensure_ascii=False)
-                elif namn == "sekretess_foresla":
-                    # Aktören är personen som chattar, aldrig ett argument från modellen.
-                    result = run_verktyg(conn, namn, {**args, "aktor_id": str(user["id"])})
                 elif namn == "las_sida":
                     res = las_sida(conn, user, args.get("lank"))
                     result = json.dumps(res, ensure_ascii=False)
@@ -1040,32 +1037,6 @@ def run_verktyg(conn, namn, args):
             from . import backup
             return json.dumps(backup.oversikt_json(conn), ensure_ascii=False)
 
-        elif namn == "sekretess_foresla":
-            from .service import sekretess_begar
-            handling_ids = args.get("handling_ids")
-            arende_nr = args.get("arende_nr")
-            if not handling_ids and not arende_nr:
-                return json.dumps({"fel": "Ange antingen handling_ids eller arende_nr."}, ensure_ascii=False)
-            if arende_nr:
-                # Hämta handlingar i ärendet
-                arende = conn.execute("SELECT id FROM arende WHERE arende_nr = ?", (arende_nr,)).fetchone()
-                if not arende:
-                    return json.dumps({"fel": f"Ärende {arende_nr} finns inte."}, ensure_ascii=False)
-                handling_ids = [r["id"] for r in conn.execute(
-                    "SELECT id FROM handling WHERE arende_id = ? AND gallrad_at IS NULL", (arende["id"],))]
-            if not handling_ids:
-                return json.dumps({"fel": "Inga handlingar att arbeta med."}, ensure_ascii=False)
-            if len(handling_ids) > 50:
-                return json.dumps({"fel": "Max 50 handlingar i taget."}, ensure_ascii=False)
-            # Aktor: användaren som chattar (finns i args från chattflödet)
-            aktor_id = str(args.get("aktor_id") or "")
-            if not aktor_id.isdecimal():
-                return json.dumps({"fel": "okänd användare"}, ensure_ascii=False)
-            antal = sekretess_begar(conn, handling_ids, ("ANVANDARE", aktor_id))
-            return json.dumps({
-                "antal": antal,
-                "text": "AI-stödet går igenom dem nu. Förslagen syns på handlingarna."
-            }, ensure_ascii=False)
 
         else:
             return json.dumps({"fel": "okänt verktyg"}, ensure_ascii=False)
@@ -1109,6 +1080,28 @@ def bekrafta(conn, user, sida, namn, args):
     hid = _sidans_handling(sida)
     if namn == "andra_handling":
         return andra_handling(conn, user, sida, args)
+    if namn == "sekretess_foresla":
+        # Ett Ja först: text i en handling ska inte kunna starta prövningar (säkerhetsgranskningen pass 03).
+        ids = [int(x) for x in (args.get("handling_ids") or []) if str(x).isdecimal()]
+        if args.get("arende_nr"):
+            a = conn.execute("SELECT id FROM arende WHERE arende_nr = ?", (str(args["arende_nr"]),)).fetchone()
+            if not a:
+                return {"fel": f"Ärende {args['arende_nr']} finns inte."}, None
+            ids = [r[0] for r in conn.execute("SELECT id FROM handling WHERE arende_id = ? AND gallrad_at IS NULL "
+                                              "AND makulerad_at IS NULL", (a["id"],))]
+        ids = [r[0] for r in conn.execute(f"SELECT id FROM handling WHERE id IN ({','.join('?' * len(ids))}) "
+                                          "AND gallrad_at IS NULL AND makulerad_at IS NULL", ids)] if ids else []
+        if not ids:
+            return {"fel": "Inga handlingar att arbeta med."}, None
+        if len(ids) > 50:
+            return {"fel": "Max 50 handlingar i taget."}, None
+        fraga = (f"Vill du att AI-stödet prövar sekretessen för handling {ids[0]}?" if len(ids) == 1 else
+                 f"Vill du att AI-stödet prövar sekretessen för {len(ids)} handlingar?")
+        if user.get("roll") == "ADMIN":
+            return {}, {"action": "/api/handlingar/massa", "falt": {"atgard": "sekretess", "handling_ids": ids}, "fraga": fraga}
+        if len(ids) == 1:
+            return {}, {"action": f"/api/handlingar/{ids[0]}/sekretess-forslag", "falt": {}, "fraga": fraga}
+        return {"fel": "Öppna en handling i taget och be om prövningen där."}, None
     if namn == "godkann_handling":
         if user.get("roll") not in ("ADMIN", "BESLUTSFATTARE"):
             return {"fel": "verktyget är inte tillåtet"}, None
@@ -1837,7 +1830,8 @@ def handling_text(conn, hid):
     if not texten or not texten["extraherad_text"]:
         texten = conn.execute("SELECT extraherad_text FROM fil WHERE handling_id = ? "
                              "AND extraherad_text IS NOT NULL AND extraherad_text != '' LIMIT 1", (hid,)).fetchone()
-    fulltext = texten["extraherad_text"] if texten else ""
+    # Begränsad behandling (artikel 18): filens text går inte till AI-stödet (säkerhetsgranskningen pass 03).
+    fulltext = texten["extraherad_text"] if texten and not h["begransad_at"] else ""
     if len(fulltext) > 20000:
         d["text_ur_filen"] = fulltext[:20000]
         d["texten_ar_avkortad"] = True

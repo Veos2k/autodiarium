@@ -7,3 +7,4 @@ tmp/persona_qa/
 # Lokala granskningar (säkerhetsfynd ska inte ligga i ett publikt repo)
 audits/
 graphify-out/
+tmp/

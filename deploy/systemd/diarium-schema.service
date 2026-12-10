@@ -5,6 +5,7 @@ Description=Autodiarium: backup schedule and law wiki check (only if the web ser
 Type=oneshot
 User=diarium
 Group=diarium
+UMask=0027
 EnvironmentFile=/etc/diarium/diarium.env
 ExecStart=/opt/diarium/.venv/bin/diarium-sakerhetskopia --schema
 Nice=10

@@ -1,6 +1,11 @@
 {
   "version": 1,
   "disable_existing_loggers": false,
+  "filters": {
+    "utan_nyckel": {
+      "()": "diarium.loggtid.UtanNyckel"
+    }
+  },
   "formatters": {
     "default": {
       "()": "uvicorn.logging.DefaultFormatter",
@@ -24,7 +29,10 @@
     "access": {
       "formatter": "access",
       "class": "logging.StreamHandler",
-      "stream": "ext://sys.stdout"
+      "stream": "ext://sys.stdout",
+      "filters": [
+        "utan_nyckel"
+      ]
     }
   },
   "loggers": {

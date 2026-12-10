@@ -333,10 +333,7 @@ def importera(kalla, db_mal, store_mal, skriv_over=False):
             if not under:
                 raise OSError("Exporten innehåller ingen export-mapp.")
             med_mapp = os.path.join(med_mapp, under[0])
-            _importera_från_mapp(med_mapp, kalla, db_mal, store_mal)
-            with open(os.path.join(med_mapp, "export.json"), encoding="utf-8") as f:
-                antal = json.load(f)["antal"]
-            return {"ok": True, "db": db_mal, "filer": store_mal, "antal": antal}
+            return _importera_från_mapp(med_mapp, kalla, db_mal, store_mal)
     else:
         res = kontrollera_export(kalla)
         if not res["ok"]:
@@ -471,7 +468,7 @@ def _importera_från_mapp(mapp, kalla, db_mal, store_mal):
             os.remove(db_mal + suffix)
     os.replace(tmp_db, db_mal)
 
-    return {"ok": True, "db": db_mal, "filer": store_mal, "antal": antal}
+    return {"ok": True, "db": db_mal, "filer": store_mal, "antal": antal, "skapad": info.get("skapad")}
 
 
 def main_export(argv=None):

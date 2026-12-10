@@ -16,6 +16,19 @@ _PER_TIMME = 10
 _FORSLAG_SENASTE = {}  # epost -> tidpunkter (högst 30 AI-analyser/timme per personal)
 _FORSLAG_LAS = threading.Lock()
 _FORSLAG_PER_TIMME = 30
+
+
+def _rakna_forslag(epost):
+    """Högst _FORSLAG_PER_TIMME AI-analyser i timmen per e-postadress, annars 429."""
+    nyckel = epost.lower()
+    nu_ts = time.time()
+    with _FORSLAG_LAS:
+        for k in [k for k, v_ in _FORSLAG_SENASTE.items() if not v_ or nu_ts - v_[-1] >= 3600]:
+            _FORSLAG_SENASTE.pop(k, None)
+        senaste = [t for t in _FORSLAG_SENASTE.get(nyckel, []) if nu_ts - t < 3600]
+        if len(senaste) >= _FORSLAG_PER_TIMME:
+            raise HTTPException(429, "Du har kört många AI-kontroller den senaste timmen. Försök igen om en stund.")
+        _FORSLAG_SENASTE[nyckel] = senaste + [nu_ts]
 _UTAN_SPAR = {"X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store"}
 
 _FALT_ETIKETT = {
@@ -114,15 +127,7 @@ def registrera_rutter(app):
             s = pt.hitta(conn, request)
             if not s:
                 raise HTTPException(403, "Öppna Personalingång med din e-postadress först.")
-            nyckel = s["epost"].lower()
-            nu_ts = time.time()
-            with _FORSLAG_LAS:
-                for k in [k for k, v_ in _FORSLAG_SENASTE.items() if not v_ or nu_ts - v_[-1] >= 3600]:
-                    _FORSLAG_SENASTE.pop(k, None)
-                senaste = [t for t in _FORSLAG_SENASTE.get(nyckel, []) if nu_ts - t < 3600]
-                if len(senaste) >= _FORSLAG_PER_TIMME:
-                    raise HTTPException(429, "Du har kört många AI-kontroller den senaste timmen. Försök igen om en stund.")
-                _FORSLAG_SENASTE[nyckel] = senaste + [nu_ts]
+            _rakna_forslag(s["epost"])
             form = await request.form()
             text = str(form.get("text") or "").strip()
             if len(text) < 5 or len(text) > 8000:
@@ -179,6 +184,7 @@ def registrera_rutter(app):
                         conn, s, v=v, steg=1, valda=[p["id"] for p in elever],
                         fel="Skriv vad som sades eller hände (minst 5 tecken).", falt="text", status=400,
                     )
+                _rakna_forslag(s["epost"])  # samma tak som Låt AI-stödet kontrollera (säkerhetsgranskningen pass 03)
                 elev_strangar = skapa.formatera_elever(elever)
                 conn.close()
                 conn = None

@@ -1,5 +1,6 @@
 """Sedan sist: vad andra användare har gjort sedan personens förra inloggning (ur loggen)."""
 import json
+import re
 
 from .service import _utc, diarienummer
 
@@ -68,6 +69,19 @@ def _rattelse(conn, rad_id):
 def _overklagande(conn, rad_id):
     r = conn.execute("SELECT begaran_id FROM overklagande WHERE id = ?", (rad_id,)).fetchone()
     return _begaran(conn, r[0]) if r and r[0] is not None else None
+
+
+def _elev(conn, lank):
+    """Gäller länken ett elevärende eller en handling i ett (säkerhetsgranskningen pass 03)?"""
+    from .service import ELEVARENDE_TYPER
+    from .soklista import elev_handling
+    m = re.fullmatch(r"/(arenden|handlingar)/(\d+)", lank or "")
+    if not m:
+        return False
+    if m[1] == "handlingar":
+        return elev_handling(conn, int(m[2]))
+    typ = conn.execute("SELECT typ FROM arende WHERE id = ?", (int(m[2]),)).fetchone()
+    return bool(typ) and typ[0] in ELEVARENDE_TYPER
 
 
 INSTALLNINGAR = "/installningar"  # bara registratorn kan öppna sidan: andra får händelsen utan länk
@@ -295,6 +309,7 @@ def andras_handelser(conn, user, fran):
     Samma person, objekt och verb visas en gång (den senaste)."""
     namn = {str(r[0]): r[1] for r in conn.execute("SELECT id, namn FROM anvandare")}
     ut, sedda = [], set()
+    utan_elev = user["roll"] in ("REVISOR", "HUVUDMAN")  # som auth.eht_grind: elevärendena syns inte för dem
     for r in conn.execute("SELECT ts, aktor_id, tabell, rad_id, atgard, fore, efter, orsak FROM audit_logg "
                           "WHERE aktor_typ = 'ANVANDARE' AND aktor_id != ? ORDER BY id DESC LIMIT 1000",
                           (str(user["id"]),)):
@@ -314,6 +329,8 @@ def andras_handelser(conn, user, fran):
             continue
         sedda.add(nyckel)
         vad = typ[1](conn, r["rad_id"])
+        if vad and utan_elev and _elev(conn, vad[1]):
+            continue
         if vad:
             lank = None if vad[1] == INSTALLNINGAR and user["roll"] != "ADMIN" else vad[1]
             # Verbet kan ange var objektet står ("lade {} i ett ärende"), annars står det sist.

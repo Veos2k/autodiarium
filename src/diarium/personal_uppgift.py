@@ -29,6 +29,8 @@ from .service import (
 
 MAX_INSTRUKTION = 500
 MAX_SVAR = 2000
+# En person som är borttagen ur skolregistret ser inte, gör inte och påminns inte om sina uppgifter (säkerhetsgranskningen pass 03).
+_AKTIV = "AND NOT EXISTS (SELECT 1 FROM person p WHERE p.id = u.ansvarig_person_id AND p.aktiv = 0) "
 _SENAST_PAMINT = [0.0]
 
 
@@ -497,7 +499,7 @@ def mina_uppgifter(conn, epost):
         "SELECT u.id, u.arende_id, u.text, u.tidsmal_at, u.mall, u.instruktion, u.skapad_at, "
         "u.paminnelse_at, u.eskalerad_at, a.arende_nr, a.typ, a.anmalan_data "
         "FROM arende_uppgift u JOIN arende a ON a.id = u.arende_id "
-        "WHERE lower(u.ansvarig_epost) = ? AND u.klar_at IS NULL AND a.status = 'OPPEN' "
+        "WHERE lower(u.ansvarig_epost) = ? AND u.klar_at IS NULL AND a.status = 'OPPEN' " + _AKTIV +
         "ORDER BY u.tidsmal_at, u.id",
         (ep,),
     ).fetchall()
@@ -662,7 +664,7 @@ def klarmarkera(conn, store, uppgift_id, epost, svar_text="", vh_informerad=Fals
     u = conn.execute(
         "SELECT u.*, a.arende_nr, a.typ, a.status AS arende_status, a.tilldelad_id "
         "FROM arende_uppgift u JOIN arende a ON a.id = u.arende_id "
-        "WHERE u.id = ? AND lower(COALESCE(u.ansvarig_epost, '')) = ?",
+        "WHERE u.id = ? AND lower(COALESCE(u.ansvarig_epost, '')) = ?" + _AKTIV,
         (uppgift_id, ep),
     ).fetchone()
     if not u:
@@ -884,7 +886,7 @@ def paminn(conn, nu=None, tvinga=False):
         "SELECT u.id, u.arende_id, u.text, u.tidsmal_at, u.mall, u.ansvarig_epost, "
         "u.paminnelse_at, u.eskalerad_at, a.arende_nr, a.typ, a.anmalan_data "
         "FROM arende_uppgift u JOIN arende a ON a.id = u.arende_id "
-        "WHERE u.ansvarig_epost IS NOT NULL AND u.klar_at IS NULL AND a.status = 'OPPEN' "
+        "WHERE u.ansvarig_epost IS NOT NULL AND u.klar_at IS NULL AND a.status = 'OPPEN' " + _AKTIV +
         "ORDER BY u.tidsmal_at, u.id"
     ).fetchall()
 

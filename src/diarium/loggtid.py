@@ -4,7 +4,9 @@ Demon skriver tjänsternas utskrifter till filer (/tmp/diarium-*.log), och de ha
 när ett fel hände. Skriver tjänsten till journalen (systemd sätter då JOURNAL_STREAM) sätter journalen själv tiden,
 och då görs inget här.
 """
+import logging
 import os
+import re
 import sys
 import time
 
@@ -50,3 +52,19 @@ def tidsstampla():
                 for x in (h if isinstance(h, list) else [h]):
                     if isinstance(x, logging.StreamHandler) and getattr(x, "stream", None) is strom:
                         x.setStream(ny)
+
+
+_NYCKEL_I_VAG = re.compile(r"(/(?:hamta|komplettera|samtal|aktivering|anmal/(?:bekrafta|avbryt)|lamna-in/(?:bekrafta|avbryt|oppna)"
+                           r"|huvudman/personer)/)[^/?\s]+|((?:token|kod|lank)=)[^&\s]+")
+
+
+class UtanNyckel(logging.Filter):
+    """Åtkomstloggen skriver inte länkarnas nycklar (en hämtlänk i loggen gick att använda; säkerhetsgranskningen pass 03).
+    Används i deploy/uvicorn-logg.json."""
+
+    def filter(self, record):
+        if isinstance(record.args, tuple) and len(record.args) >= 3 and isinstance(record.args[2], str):
+            args = list(record.args)
+            args[2] = _NYCKEL_I_VAG.sub(lambda m: (m[1] or m[2]) + "…", args[2])
+            record.args = tuple(args)
+        return True

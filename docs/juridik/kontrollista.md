@@ -92,6 +92,8 @@ Radnumren gäller när listan skrevs (2026-10-17). Sök på texten om raden har 
 | `src/diarium/content/handbok/admin.md` |  | Säkerhetskopior utomlands: se docs/research/juridik_backup.md | Kontrollera mot lagtexten. |
 | `src/diarium/content/externa/beskrivning_16e_utkast.md` |  | Hela utkastet till beskrivning enligt 29 kap. 16 e § | Kontrollera mot lagtexten. |
 | `src/diarium/content/uppdrag/sekretess.md` |  | Socialtjänsten begär uppgifter om en elev: passar OSL 23:2 eller 23:2 st.2 bäst? | Kontrollera mot lagtexten. |
+| `src/diarium/klagomal_rutter.py` |  | Filer som kommer in med ett klagomål får samma sekretessgolv som klagomålet (OSL 23:2 st.3, avsändaren), 2026-12-10 | Passar golvet för alla sorters bilagor? |
+| `src/diarium/service.py` | `begransade` | Begränsad behandling (artikel 18): handlingen läses inte av AI-stödet eller OCR och visas inte som gällande styrdokument, 2026-12-10 | Räcker det för artikel 18.2, eller ska fler funktioner stängas? |
 | `src/diarium/katalog.py` | 61 | Sekretesskatalogen (LAGRUM): skaderekvisit och tolkningar | Arbetsversion, kontrollera hela katalogen. |
 | `src/diarium/overklagande.py` | 712 | Omprövning efter överklagande | Kontrollera mot slutlig lydelse av SFS 2026:714. |
 

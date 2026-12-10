@@ -78,7 +78,8 @@ def poll_folder(scan_dir, kanal="SKANNER", behall=False, beskrivning=None, done=
     try:
         for filename in sorted(os.listdir(scan_dir)):
             filepath = os.path.join(scan_dir, filename)
-            if not os.path.isfile(filepath) or _HOPPA.search(filename) or filename in SKYLTAR:
+            # En symbolisk länk läses inte: den kan peka på vilken fil som helst som tjänsten får läsa (pass 03).
+            if os.path.islink(filepath) or not os.path.isfile(filepath) or _HOPPA.search(filename) or filename in SKYLTAR:
                 continue
             st = os.stat(filepath)
             if time.time() - st.st_mtime < VILA:
@@ -89,7 +90,7 @@ def poll_folder(scan_dir, kanal="SKANNER", behall=False, beskrivning=None, done=
             try:
                 if st.st_size > MAX_FIL:  # läses aldrig in i minnet (säkerhetsgranskningen 2026-10-21)
                     raise ValueError(f"filen är större än {MAX_FIL // 1_000_000} MB")
-                with open(filepath, "rb") as f:
+                with os.fdopen(os.open(filepath, os.O_RDONLY | os.O_NOFOLLOW), "rb") as f:
                     data = f.read()
                 if not data:
                     continue
@@ -249,6 +250,9 @@ def poll_imap():
             return
 
         for msg_id in messages[0].split():
+            if _for_stort(imap.fetch(msg_id, "(RFC822.SIZE)")):
+                print(f"Skipped IMAP {msg_id}: larger than {MAX_FIL // 1_000_000} MB")
+                continue
             status, msg_data = imap.fetch(msg_id, "(INTERNALDATE RFC822)")
             if status != "OK" or not msg_data or not msg_data[0]:
                 continue
@@ -294,6 +298,22 @@ def _imap_start(conn, imap):
     return senaste
 
 
+def _for_stort(svar):
+    """Är mejlet större än MAX_FIL, enligt svaret på FETCH (RFC822.SIZE)?"""
+    status, data = svar
+    m = re.search(rb"RFC822\.SIZE (\d+)", data[0] if status == "OK" and data and isinstance(data[0], bytes) else b"")
+    return bool(m) and int(m[1]) > MAX_FIL
+
+
+def _hoppade(conn):
+    """Ett mejl hoppades över. Systemadminen ser det på Idag i 7 dagar (slutgranskningen M11). Bara tiden sparas."""
+    from datetime import datetime, timezone
+    hoppade = json.loads((conn.execute("SELECT varde FROM installning WHERE nyckel = 'imap_hoppade'")
+                          .fetchone() or ["[]"])[0] or "[]")
+    hoppade = (hoppade + [datetime.now(timezone.utc).isoformat(timespec="seconds")])[-50:]
+    conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('imap_hoppade', ?)", (json.dumps(hoppade),))
+
+
 def _imap_hamta(conn, store, imap, senaste):
     """Registrera mejl med uid större än senaste, som poll_imap gör. Returnerar (senaste, antal nya).
 
@@ -304,6 +324,17 @@ def _imap_hamta(conn, store, imap, senaste):
         return senaste, 0
     for uid in [u.decode() for u in svar[0].split()]:
         if int(uid) <= senaste:
+            continue
+        if _for_stort(imap.uid("fetch", uid, "(RFC822.SIZE)")):
+            # Läses aldrig in i minnet (säkerhetsgranskningen pass 03). Mejlet ligger kvar oläst i brevlådan, och
+            # systemadminen ser på Idag att ett mejl hoppades över.
+            print(f"Skipped IMAP uid {uid}: larger than {MAX_FIL // 1_000_000} MB")
+            with conn:
+                _hoppade(conn)
+            senaste = int(uid)
+            with conn:
+                conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('imap_senaste_uid', ?)",
+                             (str(senaste),))
             continue
         status, data = imap.uid("fetch", uid, "(INTERNALDATE BODY.PEEK[])")
         if status != "OK" or not data or not data[0]:
@@ -339,13 +370,7 @@ def _imap_hamta(conn, store, imap, senaste):
                     conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES (?, ?)", (nyckel, str(forsok)))
                     return senaste, nya
                 conn.execute("DELETE FROM installning WHERE nyckel = ?", (nyckel,))
-                # Systemadminen ser det på Idag i 7 dagar (slutgranskningen M11). Bara tiden sparas, inget ur mejlet.
-                from datetime import datetime, timezone
-                hoppade = json.loads((conn.execute("SELECT varde FROM installning WHERE nyckel = 'imap_hoppade'")
-                                      .fetchone() or ["[]"])[0] or "[]")
-                hoppade = (hoppade + [datetime.now(timezone.utc).isoformat(timespec="seconds")])[-50:]
-                conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('imap_hoppade', ?)",
-                             (json.dumps(hoppade),))
+                _hoppade(conn)
         senaste = int(uid)
         # Spara var vi är efter varje mejl. Annars läses samma mejl in igen efter en omstart.
         with conn:

@@ -375,13 +375,15 @@ def _personer(conn, hid):
 
 
 def _rutor(doc, fraser, ord_):
-    """Rutorna att svärta, och om det fanns text att läsa alls."""
+    """Rutorna att svärta, och om varje sida hade text att läsa. En sida utan text (en inskannad sida) kan inte
+    kontrolleras, så då visas inte dokumentet (säkerhetsgranskningen pass 03)."""
     import pymupdf
-    rutor, text = [], False
+    rutor, text = [], len(doc) > 0
     for s, page in enumerate(doc):
         rader = {}
-        for w in page.get_text("words"):
-            text = True
+        ord_pa_sidan = page.get_text("words")
+        text = text and bool(ord_pa_sidan)
+        for w in ord_pa_sidan:
             rader.setdefault((w[5], w[6]), []).append(w)
             if w[4].strip(".,;:()<>[]\"'!?").casefold() in ord_:
                 rutor.append((s, pymupdf.Rect(w[:4])))

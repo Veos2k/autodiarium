@@ -178,8 +178,10 @@ def test_diariets_egna_mejl_registreras_aldrig(env, tmp_path, monkeypatch):
     monkeypatch.setenv("DIARIUM_SMTP_USER", "diarium@skola.se")
     eget = (b"From: Diarium [Kvitto] <diarium@skola.se>\r\nTo: diarium@skola.se\r\nSubject: Kvitto\r\n"
             b"Message-ID: <e%d@skola.se>\r\n\r\nKvitto.\r\n")
-    rubrik = (b"From: Diarium <noreply@skola.se>\r\nX-Autodiarium-Utskick: 1\r\nSubject: Fraga\r\n"
-              b"Message-ID: <r%d@skola.se>\r\n\r\nFraga.\r\n")
+    # Ändrat medvetet (säkerhetsgranskningen pass 03, 2026-12-10): rubriken är en HMAC av Message-ID, inte "1", som
+    # vem som helst kunde sätta. Ett mejl med "1" registreras nu; det prövas i test_sakerhet_pass03.py.
+    rubrik = (b"From: Diarium <noreply@skola.se>\r\nX-Autodiarium-Utskick: %s\r\nSubject: Fraga\r\n"
+              b"Message-ID: <r%%d@skola.se>\r\n\r\nFraga.\r\n") % epost.utskick_markering("<r2@skola.se>").encode()
 
     class Brevlada(FalskImap):
         def uid(self, kommando, *arg):

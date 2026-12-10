@@ -1533,7 +1533,10 @@ async def bekrafta_begaran(handling_text, llm):
         print("bekrafta_begaran misslyckades: " + str(e))
         return None
     begar = sv.get("begar")
-    return begar if begar in ("TF", "GDPR") and str(sv.get("citat") or "").strip() else None
+    # Citatet måste finnas i handlingen: annars kan text i handlingen styra svaret (säkerhetsgranskningen pass 03).
+    ren = lambda t: " ".join(str(t or "").split()).casefold()  # noqa: E731
+    citat = ren(sv.get("citat"))
+    return begar if begar in ("TF", "GDPR") and citat and citat in ren(handling_text) else None
 
 
 async def _las_sekretesskatalog(session):

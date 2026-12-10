@@ -178,7 +178,9 @@ def registrera_rutter(app):
             h = tj.visning(conn, s["epost"], tid, handling_id)
             if not h:
                 raise HTTPException(404, "Handlingen finns inte, eller går inte att öppna längre.")
-            tj.oppnad(conn, tid, handling_id)
+            # En länk från en annan webbplats räknas inte som att personen öppnade handlingen (säkerhetsgranskningen pass 03).
+            if request.headers.get("sec-fetch-site") != "cross-site":
+                tj.oppnad(conn, tid, handling_id)
             html = render_template("tjanst_visa.html", {
                 "active": None, "user": None, "porten": s, "hjalp": pt.hjalp_ctx(conn, s),
                 "h": h, "tid": tid, "bild_bas": f"/lamna-in/mina/sida/{tid}", "ar_egen": False,
@@ -267,7 +269,7 @@ def registrera_rutter(app):
             "urval": urval, "valda": {u["handling_id"] for u in urval if u["vald"]}, "q": q,
             "utan_arende": utan_arende, "traffar": traffar,
             "inget_arende": bool(q and not utan_arende and tj.ARENDE_NR.fullmatch(q) and not tj.handlingar_i(conn, q, roll=roll)[0]),
-            "rader": tj.rader(conn, t["id"]), "niva_namn": tj.NIVA_NAMN, "dagar": tj.OPPEN_DAGAR})
+            "rader": tj.rader(conn, t["id"], roll=roll), "niva_namn": tj.NIVA_NAMN, "dagar": tj.OPPEN_DAGAR})
         return Response(html, media_type="text/html", status_code=status)
 
     @app.get("/tjanst")

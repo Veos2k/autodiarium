@@ -89,7 +89,9 @@ def test_avslutat_anonymiseras_och_huvudmannen_och_revisorn_laser_det(env, ai):
         assert "Elev A" in sida and "fick stöd av kuratorn" in sida
         assert "1 elev" in sida
     # Öppnas ärendet igen gäller kopian inte längre.
-    logga_in(client, "ADMIN")
+    # Ändrat medvetet (säkerhetsgranskningen pass 03, 2026-12-10): rektorn öppnar ett elevärende igen, inte registratorn
+    # (E4/E5: registratorn arbetar inte i elevärenden). Registratorns 403 prövas i test_sakerhet_pass03.py.
+    logga_in(client, "BESLUTSFATTARE")
     assert client.post(f"/api/arenden/{aid}/oppna", headers=cid(client)).status_code == 200
     logga_in(client, "REVISOR")
     assert client.get(f"/elevarenden/{aid}").status_code == 404

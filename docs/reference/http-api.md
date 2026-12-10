@@ -18,6 +18,10 @@ The Swedish words in the paths are explained in the [glossary](glossary.md). Who
 **CSRF.** A request that changes something (`POST`, `PUT`, `PATCH`, `DELETE`) with the session cookie must send the
 value of the `csrf` cookie, in the header `X-CSRF` or the form field `csrf`. Requests with `Authorization: Bearer`,
 and the routes `/inlogg`, `/inlogg/…`, `/glomt`, `/aktivering/…` and `/hamta/…`, do not need it.
+Without the header, the server reads the `csrf` field only from an `application/x-www-form-urlencoded` body of at most
+1 MB (`413` `Formuläret är för stort.` above that); any other body without the header gets `403` before it is read.
+The login routes, `/glomt` and `/lamna-in/oppna/…` answer `403` to a request that the browser marks as cross-site
+(`Sec-Fetch-Site: cross-site`). `/anmal` reads its form only after the gate check (2026-12-10).
 
 **Step-up.** A program that decides must confirm it with its own login code: the form field `step_up`, or the
 header `X-Step-Up`. In the web the person confirms the decision with a popup instead (2026-10-12), because the

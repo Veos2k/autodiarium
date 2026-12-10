@@ -284,11 +284,15 @@ def fil_att_lasa(conn, tid, fil_id, roll=None, godkand_traff=False):
     return r
 
 
-def rader(conn, tid):
+def rader(conn, tid, roll=None):
+    """Handlingarna som lämnats ut. EHT ser bara sina egna, som i urval (säkerhetsgranskningen pass 03)."""
     ut = [dict(r) for r in conn.execute(
-        "SELECT th.*, h.lopnr, h.beskrivning, a.arende_nr FROM tjanstebegaran_handling th JOIN handling h "
+        "SELECT th.*, h.lopnr, h.beskrivning, h.sekretess_lagrum, h.process_kod, a.arende_nr, a.typ AS arende_typ"
+        " FROM tjanstebegaran_handling th JOIN handling h "
         "ON h.id = th.handling_id LEFT JOIN arende a ON a.id = h.arende_id WHERE th.tjanstebegaran_id = ? ORDER BY h.id",
         (tid,))]
+    if roll == "EHT":
+        ut = [r for r in ut if eht_far_se(r["arende_typ"], r["sekretess_lagrum"], r["process_kod"])]
     for r in ut:
         r["filer"] = visningsfiler(conn, r["handling_id"])
     return ut
@@ -296,11 +300,11 @@ def rader(conn, tid):
 
 def mina(conn, epost):
     """Personens begäranden med handlingarna och filerna som går att öppna (TJ7)."""
-    nu = _tid()
+    from .service import utgangen
     ut = []
     for t in conn.execute("SELECT * FROM tjanstebegaran WHERE epost = ? ORDER BY id DESC", (epost,)):
         t = dict(t)
-        oppen = bool(t["oppen_till"] and t["oppen_till"] > nu)
+        oppen = not utgangen(t["oppen_till"])
         hs = rader(conn, t["id"])
         for h in hs:
             if not (oppen and h["status"] == "UTLAMNAD"):
@@ -315,7 +319,7 @@ def _oppen(conn, epost, tid, handling_id):
         "SELECT th.handling_id, h.sekretess_lagrum, a.typ AS arende_typ FROM tjanstebegaran_handling th "
         "JOIN tjanstebegaran t ON t.id = th.tjanstebegaran_id "
         "JOIN handling h ON h.id = th.handling_id LEFT JOIN arende a ON a.id = h.arende_id "
-        "WHERE t.id = ? AND th.handling_id = ? AND t.epost = ? AND th.status = 'UTLAMNAD' AND t.oppen_till > ? "
+        "WHERE t.id = ? AND th.handling_id = ? AND t.epost = ? AND th.status = 'UTLAMNAD' AND julianday(t.oppen_till) > julianday(?) "
         "AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL AND h.begransad_at IS NULL",
         (tid, handling_id, epost, _tid())).fetchone()
     return r is not None and niva(r["sekretess_lagrum"], r["arende_typ"]) != SPARRAD

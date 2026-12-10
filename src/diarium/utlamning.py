@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 
 from . import leverans
 from .db import logg
-from .service import (arende_avsluta, avgift_rad, begaran_kalla_sekretess, fts_uppdatera, get_avgift,
+from .service import (utgangen, arende_avsluta, avgift_rad, begaran_kalla_sekretess, fts_uppdatera, get_avgift,
                       pdf_fran_markdown, plus_ar, rakna_sidor, stockholm_now, _epost_adress)
 
 GILTIG_DAGAR = 30
@@ -299,7 +299,7 @@ def _status(r, nu=None):
         return "ATERKALLAD"
     if r["antal"] >= r["max_antal"]:
         return "SLUT"
-    if r["giltig_till"] < nu.isoformat():
+    if utgangen(r["giltig_till"], nu):
         return "UTGANGEN"
     return "GILTIG"
 

@@ -52,6 +52,15 @@ def _skyddat(villkor):
     return f"({villkor} AND NOT {MARKERAD_SQL})" if SKYDDA_INNEHALL.get() else villkor
 
 
+def _beskrivning_sql(h="h"):
+    """Villkor på beskrivningen. En beskrivning som är dold i diariet träffas inte när innehållet ska skyddas: annars
+    visar träffen vad som står i den (säkerhetsgranskningen pass 03)."""
+    villkor = f"ulower(COALESCE({h}.beskrivning, '')) LIKE ? ESCAPE '\\'"
+    if SKYDDA_INNEHALL.get():
+        return f"({villkor} AND COALESCE({h}.sekretess_falt, '') NOT LIKE '%\"beskrivning\"%')"
+    return villkor
+
+
 def _markerad(r):
     return any((r.get(k) or "[]").strip() not in ("", "[]") for k in ("sekretess_lagrum", "sekretess_falt"))
 _ELEV = "(SELECT id FROM arende WHERE typ IN ('KRANKNING', 'ELEVHALSA', 'FRANVARO'))"  # ELEVARENDE_TYPER
@@ -87,7 +96,8 @@ def csv_cell(v):
     if v is None:
         return ""
     s = str(v)
-    return "'" + s if s[:1] in ("=", "+", "-", "@", "\t", "\r") else s
+    # Också efter blanksteg eller radbrytning först: kalkylprogrammet hoppar över dem (säkerhetsgranskningen pass 03).
+    return "'" + s if s.lstrip(" \t\r\n")[:1] in ("=", "+", "-", "@") or s[:1] in ("\t", "\r") else s
 
 
 def forbered(conn):
@@ -324,7 +334,7 @@ def _term_sql(t):
     """SQL-villkor för en term och dess parametrar. Termen kan träffa alla uppgifter om handlingen."""
     p = _like(t)
     delar = [
-        "ulower(COALESCE(h.beskrivning, '')) LIKE ? ESCAPE '\\'",
+        _beskrivning_sql(),
         _skyddat("ulower(COALESCE(h.avsandare, '')) LIKE ? ESCAPE '\\'"),
         _skyddat("ulower(COALESCE(h.mottagare, '')) LIKE ? ESCAPE '\\'"),
         "ulower(COALESCE(h.sekretess_lagrum, '')) LIKE ? ESCAPE '\\'",
@@ -549,7 +559,8 @@ def _traff_i_for_rader(conn, rader, termer):
         traff_i = set()
         for t in termer:
             falt = set()
-            if t in (r.get("beskrivning") or "").lower():
+            if t in (r.get("beskrivning") or "").lower() and not (
+                    SKYDDA_INNEHALL.get() and "beskrivning" in (r.get("sekretess_falt") or "")):
                 falt.add("beskrivning")
             if (t in (r.get("avsandare") or "").lower() or t in (r.get("mottagare") or "").lower()) and not (
                     SKYDDA_INNEHALL.get() and _markerad(r)):
@@ -627,7 +638,7 @@ def _arende_villkor(q="", status="", process="", typ="", beslut=""):
         # Ärendets nummer och rubrik, eller en handling i ärendet: beskrivningen eller dokumentets text (2026-10-08).
         fts = _fts(t.lower())
         villkor.append("(ulower(a.arende_nr || ' ' || a.rubrik) LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM handling h "
-                       "WHERE h.arende_id = a.id AND (ulower(COALESCE(h.beskrivning, '')) LIKE ? ESCAPE '\\'"
+                       "WHERE h.arende_id = a.id AND (" + _beskrivning_sql()
                        + (" OR " + _skyddat("h.id IN (SELECT rowid FROM fts_handling WHERE fts_handling MATCH ?)")
                           if fts else "") + ")))")
         par += [_like(t.lower()), _like(t.lower())] + ([fts] if fts else [])

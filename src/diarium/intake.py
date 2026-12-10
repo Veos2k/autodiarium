@@ -80,6 +80,14 @@ MAX_MEJL = int(os.environ.get("DIARIUM_MAX_FIL", 50_000_000))
 TEXT_MAX_LANGD = 2_000_000
 
 
+
+def _xml(raw):
+    """XML ur en fil utifrån. En DOCTYPE behövs aldrig i ett kontorsdokument och kan definiera entiteter som växer till
+    gigabyte, så den läses inte (säkerhetsgranskningen pass 03)."""
+    if re.search(rb"<!(DOCTYPE|ENTITY)" if isinstance(raw, bytes) else r"<!(DOCTYPE|ENTITY)", raw):
+        raise ValueError("XML med DOCTYPE läses inte")
+    return ET.fromstring(raw)
+
 def sokbar(namn):
     """True endast för filer med tillåten ändelse (case-insensitive)."""
     if not namn:
@@ -176,7 +184,7 @@ def gissa_mime(namn, data):
                 if any(n.startswith("ppt/") for n in names):
                     return "application/vnd.openxmlformats-officedocument.presentationml.presentation"
                 # OpenDocument via mimetype-fil
-                if "mimetype" in names:
+                if "mimetype" in names and z.getinfo("mimetype").file_size < 200:  # ingen zipbomb (pass 03)
                     try:
                         mt = z.read("mimetype").decode("ascii", errors="ignore").strip()
                         if "spreadsheet" in mt:
@@ -267,7 +275,7 @@ def _docx_text(data):
         return ""
     try:
         raw = z.read("word/document.xml")
-        root = ET.fromstring(raw)
+        root = _xml(raw)
         ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
         paragrafer = root.findall(".//w:p", ns)
         rader = []
@@ -298,7 +306,7 @@ def _xlsx_text(data):
         shared = []
         try:
             raw = z.read("xl/sharedStrings.xml")
-            root = ET.fromstring(raw)
+            root = _xml(raw)
             ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
             for si in root.findall(f".//{{{ns}}}si"):
                 delar = []
@@ -317,7 +325,7 @@ def _xlsx_text(data):
                 continue
             try:
                 raw = z.read(name)
-                root = ET.fromstring(raw)
+                root = _xml(raw)
                 ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
                 for row in root.findall(f".//{{{ns}}}row"):
                     celler = []
@@ -365,7 +373,7 @@ def _pptx_text(data):
                 continue
             try:
                 raw = z.read(name)
-                root = ET.fromstring(raw)
+                root = _xml(raw)
                 for t in root.findall(f".//{{{ns}}}t"):
                     if t.text:
                         result.append(t.text)
@@ -387,7 +395,7 @@ def _odf_text(data):
         return ""
     try:
         raw = z.read("content.xml")
-        root = ET.fromstring(raw)
+        root = _xml(raw)
         ns = "urn:oasis:names:tc:opendocument:xmlns:text:1.0"
         rader = []
         for el in root.iter():
@@ -529,7 +537,7 @@ def _xml_text(data):
     """Extrahera all text från XML (alla text-noder, inga taggar)."""
     try:
         raw_str = _decode_text(data)
-        root = ET.fromstring(raw_str)
+        root = _xml(raw_str)
         delar = []
         for el in root.iter():
             if el.text:

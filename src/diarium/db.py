@@ -1685,7 +1685,7 @@ def logg(conn, aktor_typ, atgard, tabell=None, rad_id=None,
          aktor_id=None, modell=None, manual_version=None):
     """Lägg till en rad i audit_logg med hashkedja. Ingen commit (kallelsen ansvarar)."""
     som = VISA_SOM_AV.get()
-    if som and aktor_typ == "ANVANDARE":
+    if som and aktor_typ in ("ANVANDARE", "GRANSKNING"):  # GRANSKNING: filen som lästes (säkerhetsgranskningen pass 03)
         # Systemadministratören ser Autodiarium som en annan användare: det är hen som läser (auth.visa_som_grind).
         aktor_id = str(som)
         kanal = "visa som" + (f", {kanal}" if kanal else "")
@@ -1752,21 +1752,15 @@ def logg_las(conn, tabell, rad_id, user, kanal="WEBB", efter=None, dedup_sek=60)
 
 def verifiera_kedja(conn):
     """Verifiera hashkedjan i audit_logg. Returnerar (ok, brott)."""
-    rows = conn.execute(
-        "SELECT id, prev_hash, hash FROM audit_logg ORDER BY id ASC"
-    ).fetchall()
     prev = None
     brott = []
-    for row in rows:
-        rid, stored_prev, stored_hash = row
-        # Uppbygga rad för hash-beräkning
-        full = conn.execute(
-            "SELECT ts, aktor_typ, aktor_id, kanal, atgard, tabell, rad_id, "
-            "fore, efter, orsak, modell, manual_version FROM audit_logg "
-            "WHERE id = ?", (rid,)
-        ).fetchone()
-        if full is None:
-            continue
+    # En fråga för alla rader (prestandagranskningen pa4: en fråga per rad förut).
+    for row in conn.execute(
+        "SELECT id, prev_hash, hash, ts, aktor_typ, aktor_id, kanal, atgard, tabell, rad_id, "
+        "fore, efter, orsak, modell, manual_version FROM audit_logg ORDER BY id ASC"
+    ):
+        rid, stored_prev, stored_hash = row[0], row[1], row[2]
+        full = tuple(row)[3:]
         rad = {
             "ts": full[0], "aktor_typ": full[1], "aktor_id": full[2],
             "kanal": full[3], "atgard": full[4], "tabell": full[5],

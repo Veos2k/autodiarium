@@ -63,6 +63,16 @@ class CSRFMiddleware:
 
         # Check if cookie-authenticated
         headers = dict(scope.get("headers", []))
+        # Inloggningen saknar CSRF-kod. En annan webbplats får ändå inte skicka formuläret: då kunde den logga in
+        # besökaren på sitt eget konto (säkerhetsgranskningen pass 03). Webbläsaren anger varifrån formuläret kom.
+        vag = scope.get("path", "")
+        if (headers.get(b"sec-fetch-site") == b"cross-site"
+                and (vag in ("/inlogg", "/glomt") or vag.startswith(("/inlogg/", "/aktivering/", "/lamna-in/oppna/")))):
+            await send({"type": "http.response.start", "status": 403,
+                        "headers": [[b"content-type", b"application/json"]]})
+            await send({"type": "http.response.body", "body": json.dumps(
+                {"detail": "Logga in från diariets egen sida."}, ensure_ascii=False).encode("utf-8")})
+            return
         auth = None
         for k, v in scope.get("headers", []):
             if k == b"authorization":
@@ -97,18 +107,25 @@ class CSRFMiddleware:
             if k == b"x-csrf":
                 csrf_header = v.decode("utf-8")
 
-        if not csrf_header:
-            # Check form body for csrf field
-            body_chunks = []
+        content_type = headers.get(b"content-type", b"").decode("latin-1").lower()
+        if not csrf_header and content_type.startswith("application/x-www-form-urlencoded"):
+            # Check form body for csrf field. Bara ett litet formulär läses in före kontrollen (säkerhetsgranskningen pass 03).
+            body_chunks, storlek = [], 0
             while True:
                 message = await receive()
                 if message["type"] == "http.request":
                     body_chunks.append(message.get("body", b""))
+                    storlek += len(body_chunks[-1])
+                    if storlek > 1_000_000:
+                        await send({"type": "http.response.start", "status": 413,
+                                    "headers": [[b"content-type", b"application/json"]]})
+                        await send({"type": "http.response.body", "body": json.dumps(
+                            {"detail": "Formuläret är för stort."}, ensure_ascii=False).encode("utf-8")})
+                        return
                 if not message.get("more_body", False):
                     break
             body = b"".join(body_chunks)
-            content_type = headers.get(b"content-type", b"").decode("latin-1").lower()
-            if b"csrf=" in body and content_type.startswith("application/x-www-form-urlencoded"):
+            if b"csrf=" in body:
                 import urllib.parse
                 params = urllib.parse.parse_qs(body.decode("utf-8", errors="ignore"))
                 if "csrf" in params:
@@ -2154,9 +2171,13 @@ async def handling_sekretess_forslag(request: Request, id: int):
         # Sätt tillbaka process_kod till NULL så att AI-stödet klassar om handlingen
         # (användaren 2026-10-12: "Pröva igen" ska inte bara pröva sekretess,
         # utan även återskapa beskrivning och säkerhetsnivå).
-        if not conn.execute("SELECT 1 FROM handling WHERE id = ?", (id,)).fetchone():
+        h = conn.execute("SELECT process_kod FROM handling WHERE id = ?", (id,)).fetchone()
+        if not h:
             raise HTTPException(404, "Handlingen finns inte.")
         conn.execute("UPDATE handling SET process_kod = NULL WHERE id = ?", (id,))
+        if h["process_kod"]:  # säkerhetsgranskningen pass 03: ändringen syns i loggen
+            logg(conn, "ANVANDARE", "UPDATE", "handling", id, aktor_id=str(user["id"]),
+                 fore=json.dumps({"process_kod": h["process_kod"]}), orsak="Pröva igen")  # inget efter: AI-stödet klassar om
         conn.commit()
         antal = sekretess_begar(conn, [id], ("ANVANDARE", str(user["id"])))
         from .ai_narvaro import jobb_handling, jobb_header
@@ -2386,9 +2407,17 @@ async def arende_uppgifter(request: Request, id: int):
     värde."""
     from .service import arende_andra, namnvakt as _namnvakt
     user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    typ_nu = _far_arbeta_forst(user, id)
     form = await request.form()
     conn = get_db()
     try:
+        from .service import ELEVARENDE_TYPER
+        ny_typ = form.get("typ")
+        if ny_typ is not None and (typ_nu in ELEVARENDE_TYPER) != (str(ny_typ) in ELEVARENDE_TYPER):
+            # Typen bestämmer vem som ser ärendet (elevhälsans spärr). Ett ärende blir inte elevärende, eller slutar
+            # vara det, genom att typen byts (säkerhetsgranskningen pass 03).
+            raise HTTPException(400, "Ett elevärende byter inte typ till ett vanligt ärende, eller tvärtom.",
+                                headers={"X-Fel-Falt": "typ"})
         try:
             # Ingen process: ärendets tid kommer från handlingarna (användaren 2026-11-10).
             andrat = arende_andra(conn, id, rubrik=form.get("rubrik"), typ=form.get("typ"),
@@ -2775,6 +2804,7 @@ async def arende_ta_bort_handling(request: Request, aid: int):
     """Ta bort en handling ur ärendet. Handlingen finns kvar i diariet, utan ärende."""
     from .service import handling_ur_arende
     user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    _far_arbeta_forst(user, aid)
     form = await request.form()
     hid = str(form.get("handling_id", ""))
     if not hid.isdecimal():
@@ -2809,6 +2839,11 @@ async def handling_till_arende(request: Request, id: int):
             raise HTTPException(400, f"Det finns inget ärende med numret {nr or '(tomt)'}. Skriv till exempel 2027-0003.")
         if a["status"] == "AVSLUTAD":
             raise HTTPException(409, "Ärendet är avslutat. Välj ett öppet ärende.")
+        # Både ärendet som handlingen ligger i och det nya: ett elevärende sköts av elevhälsan och rektorn (pass 03).
+        fran = conn.execute("SELECT arende_id FROM handling WHERE id = ?", (id,)).fetchone()["arende_id"]
+        if fran:
+            _far_arbeta(conn, user, fran)
+        _far_arbeta(conn, user, a["id"])
         handling_koppla(conn, id, a["id"], aktor=("ANVANDARE", str(user["id"])))
         _via_chatten(conn, form, user, "handling", id)
         if form.get("tillbaka") == "arende":
@@ -3832,6 +3867,9 @@ async def anvandare_inaktivera(request: Request, id: int):
         conn.execute("UPDATE anvandare SET aktiv = 0, far_besluta = 0, forsta_inlogg_utan_kod_till = NULL WHERE id = ?",
                      (rad["id"],))
         avsluta_alla(conn, rad["id"])
+        # Länkar och påbörjade inloggningar från före avstängningen gäller inte efter den (säkerhetsgranskningen pass 03).
+        from .konto import stang_oppna
+        stang_oppna(conn, rad["id"])
         aterkallelse_ta_bort_person(conn, rad["id"], user)
         return {"aktiv": rad["aktiv"], "far_besluta": far}, {"aktiv": 0, "far_besluta": 0}
     return _anvandare_andra(request, id, andring)
@@ -4242,6 +4280,8 @@ async def begaran_expediera(request: Request, id: int):
             raise HTTPException(404, "Begäran finns inte.")
         if b["status"] != "BESLUTAD":
             raise HTTPException(409, "Begäran kan expedieras först när beslutet är fattat.")
+        if not _far_skicka(conn, user, id):
+            raise HTTPException(403, "Bara registratorn och den som fattade beslutet kan expediera.")
         from .service import expediera
         from .guide import nasta
         try:
@@ -4509,6 +4549,9 @@ async def begaran_rattelse(request: Request, id: int):
     ny = str(form.get("ny_avgift", "")).strip().replace(",", ".")
     conn = get_db()
     try:
+        _begaran_fanns(conn, id)
+        if not _far_skicka(conn, user, id):
+            raise HTTPException(403, "Bara registratorn och den som fattade beslutet kan skicka en rättelse.")
         try:
             ny_avgift = float(ny) if ny and form.get("sank_avgift") else None
             res = utlamning.skicka_rattelse(conn, get_store(), id, user, str(form.get("text", "")), ny_avgift)
@@ -4822,7 +4865,11 @@ async def eht_anteckning(request: Request, id: int):
 @app.post("/api/arenden/{id}/oppna")
 async def arende_oppna_endpoint(request: Request, id: int):
     """Öppna ett avslutat ärende igen (bara registratorn)."""
-    user = require_role(request, "ADMIN")
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    # Ett elevärende öppnas av rektorn, inte av registratorn. Ett vanligt ärende bara av registratorn (pass 03).
+    from .service import ELEVARENDE_TYPER
+    if _far_arbeta_forst(user, id) not in ELEVARENDE_TYPER and user["roll"] != "ADMIN":
+        raise HTTPException(403, "Bara registratorn öppnar ett avslutat ärende igen.")
     conn = get_db()
     try:
         a = conn.execute("SELECT status FROM arende WHERE id = ?", (id,)).fetchone()

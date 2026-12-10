@@ -117,6 +117,7 @@ mejlet, titta i skräpposten.</p>
 </div>
 {% elif lage == "oppna" %}
 <h2 id="li-rubrik">Öppna Personalingång</h2>
+<p id="li-oppna-epost">Länken gäller e-postadressen <strong>{{ epost }}</strong>. Är det inte din adress? Öppna inte sidan.</p>
 <p>Sidan är sedan öppen i den här webbläsaren i {{ "7 dagar" if kom_ihag else "12 timmar" }}. Använder du en dator som andra också använder, klicka
 Byt e-postadress på sidan när du är klar.</p>
 <form method="post" action="/lamna-in/oppna/{{ kod_url }}"><button type="submit" id="porten-oppna">Öppna Personalingång</button></form>

@@ -100,6 +100,9 @@ def test_elevhalsoarende_bevaras_minst_som_elevhalsans_process(env):
     assert ny is None or int(ny[:4]) >= int(oppnad[:4]) + 10, f"Elevhälsa ska bevaras minst 10 år, inte till {ny}"
     assert rader(db, "SELECT bevaras_till FROM arende WHERE id = ?", (aid,)) == ny, "det sparade datumet ska vara samma"
     # Processvalet finns inte längre på ärendet: ett inskickat värde ändrar ingenting.
+    # Ändrat medvetet (säkerhetsgranskningen pass 03, 2026-12-10): rektorn skickar, inte registratorn, som inte får
+    # ändra uppgifter i ett elevärende (E4/E5). Registratorns 403 prövas i test_sakerhet_pass03.py.
+    logga_in(client, "BESLUTSFATTARE")
     r = client.post(f"/api/arenden/{aid}/uppgifter", headers=cid(client), data={"process_kod": "9.9"})
     assert r.status_code == 200, (r.status_code, r.text[:200])
     assert rader(db, "SELECT process_kod FROM arende WHERE id = ?", (aid,)) is None

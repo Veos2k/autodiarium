@@ -57,15 +57,21 @@ def _ersatt_ord(text, ord_, med):
     return re.sub(monster, _byt, text, flags=flaggor)
 
 
-def pseudonymer(conn, aid):
-    """{namn eller namndel: pseudonym}: ärendets deltagare får Elev A, Personal A osv. (samma bokstav för hela namnet,
-    förnamnet och efternamnet), alla andra i skolregistret [namn]. Längst först, så att hela namn byts före delar."""
+def _deltagar_karta(conn, aid):
+    """{namn eller namndel: pseudonym} för ärendets egna deltagare."""
     karta = {}
     for d, pseudo in _med_pseudo(conn, aid):
         delar = [d["namn"].strip()] + [x for x in re.split(r"[\s-]+", d["namn"].strip()) if len(x) >= 2]
         delar += [x for x in (d["fornamn"], d["efternamn"]) if x and len(x) >= 2]
         for x in delar:
             karta.setdefault(x, pseudo)
+    return karta
+
+
+def pseudonymer(conn, aid):
+    """{namn eller namndel: pseudonym}: ärendets deltagare får Elev A, Personal A osv. (samma bokstav för hela namnet,
+    förnamnet och efternamnet), alla andra i skolregistret [namn]. Längst först, så att hela namn byts före delar."""
+    karta = _deltagar_karta(conn, aid)
     for p in conn.execute("SELECT namn, fornamn, efternamn FROM person"):
         for x in [p["namn"]] + [y for y in (p["fornamn"], p["efternamn"]) if y] + re.split(r"[\s-]+", p["namn"] or ""):
             if x and len(x) >= 2 and x[:1].isupper():
@@ -75,6 +81,10 @@ def pseudonymer(conn, aid):
     for (k,) in conn.execute("SELECT DISTINCT klass FROM person WHERE klass IS NOT NULL"):
         if k and len(k.strip()) >= 2:
             karta.setdefault(k.strip(), KLASS)
+    return _langst_forst(karta)
+
+
+def _langst_forst(karta):
     return dict(sorted(karta.items(), key=lambda kv: -len(kv[0])))
 
 
@@ -379,7 +389,8 @@ def lista(conn, alias=False):
             klara.append({**rad, "rubrik": (med_alias(conn, r["id"], {"rubrik": kopia.get("rubrik", "")})["rubrik"]
                                             if alias else kopia.get("rubrik", ""))})
         else:
-            ovriga.append({**rad, "rubrik": tvatta(r["rubrik"], karta)})
+            # Också mot ärendets egna deltagare, som i anonymisera (säkerhetsgranskningen pass 03).
+            ovriga.append({**rad, "rubrik": tvatta(r["rubrik"], _langst_forst({**karta, **_deltagar_karta(conn, r["id"])}))})
     for rad in klara + ovriga:
         rad["rubrik"] = visa_rubrik(rad["rubrik"])
     return klara, ovriga

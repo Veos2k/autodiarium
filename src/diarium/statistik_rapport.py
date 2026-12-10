@@ -141,7 +141,8 @@ def _bladnamn(namn, sedda):
 def till_xlsx(rapp):
     import xlsxwriter
     buf = io.BytesIO()
-    wb = xlsxwriter.Workbook(buf, {"in_memory": True})
+    # Text blir aldrig en formel eller länk: en klass eller ett namn kan komma utifrån (säkerhetsgranskningen pass 03).
+    wb = xlsxwriter.Workbook(buf, {"in_memory": True, "strings_to_formulas": False, "strings_to_urls": False})
     fet = wb.add_format({"bold": True})
     stor = wb.add_format({"bold": True, "font_size": 14})
     huvud = wb.add_format({"bold": True, "bg_color": "#e5e7eb", "border": 1})

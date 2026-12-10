@@ -140,7 +140,8 @@ def skapa(conn, aid, fragor, av="AI", aktor_id=None):
 def _bygg_hitta(conn, r):
     """Berika en giltig rad från anmal_komplettering + arende (gemensamt för token-länk och porten-session)."""
     oppet = r and (r["arende_status"] == "OPPEN" or r["sort"] == "KOMPLETTERING")  # frågorna: också efter avslutet
-    if not r or r["status"] != "VANTAR" or not oppet or r["giltig_till"] < _nu().isoformat(timespec="seconds"):
+    from .service import utgangen
+    if not r or r["status"] != "VANTAR" or not oppet or utgangen(r["giltig_till"]):
         return None
     from . import eht_vanlig
     anm = json.loads(r["anmalan_data"] or "{}")

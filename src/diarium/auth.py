@@ -178,11 +178,11 @@ def anvandare(conn, request):
     auth = request.headers.get("authorization", "")
     if auth.startswith("Bearer "):
         nyckel = adress(request)
-        if SPARR.spärrad(nyckel):
+        if kod_sparrad(nyckel):
             return None
         user = fran_kod(conn, auth[7:])
         if user is None:
-            SPARR.misslyckad(nyckel)
+            kod_fel(nyckel)
         return revisor_grind(conn, eht_grind(user, request), request)
     return revisor_grind(conn, eht_grind(visa_som_grind(fran_session(conn, request.cookies.get("token")), request), request),
                          request)
@@ -191,6 +191,18 @@ def anvandare(conn, request):
 _REV_ARENDE = re.compile(r"^/(api/)?arenden/(\d+)(/|$)")
 _REV_HANDLING = re.compile(r"^/(api/)?handlingar/(\d+)(/|$)")
 _REV_FIL = re.compile(r"^/(api/)?filer/(\d+)(/|$)")
+def _som_tal(text):
+    """Läser routern texten som ett tal?"""
+    from urllib.parse import unquote
+    try:
+        int(unquote(text))
+        return True
+    except ValueError:
+        return False
+
+
+# Numret som vägen läser. Routern gör om "+12", "12 " och "1_2" till 12, så spärren godtar bara siffror (pass 03).
+_REV_NUMMER = re.compile(r"^/(api/)?(arenden|handlingar|filer)/([^/]+)")
 
 
 def revisor_grind(conn, user, request):
@@ -201,6 +213,9 @@ def revisor_grind(conn, user, request):
     from fastapi import HTTPException
     from .soklista import _ELEV, elev_handling
     path = request.scope.get("path", "")
+    m = _REV_NUMMER.match(path)
+    if m and not re.fullmatch(r"\d+", m[3]) and _som_tal(m[3]):
+        raise HTTPException(404, "Sidan finns inte.")
     m = _REV_ARENDE.match(path)
     if m and conn.execute(f"SELECT 1 FROM arende WHERE id = ? AND id IN {_ELEV}", (int(m[2]),)).fetchone():
         if m[1]:
@@ -290,7 +305,8 @@ def eht_grind(user, request):
 class Sparr:
     """Räknar misslyckade inloggningar per adress. Finns i minnet: en omstart nollställer."""
 
-    def __init__(self):
+    def __init__(self, forsok=FORSOK):
+        self.forsok = forsok
         self._fel = {}
         self._las = threading.Lock()
 
@@ -303,7 +319,7 @@ class Sparr:
         with self._las:
             self._rensa(nyckel, nu)
             fel = [t for t in self._fel[nyckel] if nu - t < FONSTER_S]
-            if len(fel) >= FORSOK:
+            if len(fel) >= self.forsok:
                 return int(SPARR_S - (nu - fel[-1])) + 1
         return 0
 
@@ -313,7 +329,7 @@ class Sparr:
         with self._las:
             self._rensa(nyckel, nu)
             self._fel[nyckel].append(nu)
-            return len([t for t in self._fel[nyckel] if nu - t < FONSTER_S]) == FORSOK
+            return len([t for t in self._fel[nyckel] if nu - t < FONSTER_S]) == self.forsok
 
     def lyckad(self, nyckel):
         """Används inte vid inloggning: då kunde den som har en giltig kod nollställa spärren och gissa vidare."""
@@ -322,3 +338,18 @@ class Sparr:
 
 
 SPARR = Sparr()
+# Fel inloggningskoder från alla adresser tillsammans. Spärren per adress räcker inte mot den som har många adresser
+# (säkerhetsgranskningen pass 03). Gränsen är hög, så att en enskild person inte kan stänga ute programmen.
+KODER_TOTALT = 100
+SPARR_KOD = Sparr(KODER_TOTALT)
+
+
+def kod_sparrad(nyckel):
+    """Sekunder kvar av spärren för en kod från adressen, eller 0."""
+    return SPARR.spärrad(nyckel) or SPARR_KOD.spärrad("alla")
+
+
+def kod_fel(nyckel):
+    """En fel kod. Sant om felet gav spärr för adressen."""
+    SPARR_KOD.misslyckad("alla")
+    return SPARR.misslyckad(nyckel)

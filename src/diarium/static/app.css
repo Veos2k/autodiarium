@@ -175,7 +175,7 @@ main h2[id], main h3[id] { scroll-margin-top: 5rem; }
 .traff h2 { font-size: 1.15rem; margin-bottom: .25rem; }
 
 /* Hjälpchatten: fast panel nere till höger */
-.chatt { position: fixed; right: 1rem; bottom: 1rem; z-index: 50; width: min(26rem, calc(100vw - 2rem));
+.chatt { position: fixed; right: 1rem; bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 50; width: min(26rem, calc(100vw - 2rem));
   background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radie);
   box-shadow: 0 8px 24px rgba(0,0,0,.18); }
 .chatt:not([open]) { width: auto; }
@@ -461,7 +461,7 @@ table.kontroll-val .val-text { display: none; }
   .granskning-checklista table.kontroll-val td { display: inline-block; width: auto; margin-right: 1rem; text-align: left; }
   table.kontroll-val label { display: inline-flex; align-items: center; gap: .35rem; min-height: 2.75rem; font-weight: normal; white-space: nowrap; }
   table.kontroll-val .val-text { display: inline; }
-  #taggforslag th, #taggforslag td, #taggforslag td.tagg-kallor { width: auto; min-width: 0; white-space: normal; }
+  #taggforslag th, #taggforslag td, #taggforslag td.tagg-kallor, #taggforslag th:nth-child(2), #taggforslag td:nth-child(2) { width: auto; min-width: 0; white-space: normal; }
 }
 
 /* Breda tabeller: rulla i sin egen ram i stället för att klippa kolumner (tabellen har overflow: hidden för de runda hörnen) */
@@ -1688,9 +1688,9 @@ details.anmal-person-ruta[open] > summary { margin-bottom: .6rem; }
 .ant-falt-rubrik-rad label { margin-bottom: 0; }
 .ant-falt-status { display: block; margin-top: .2rem; font-size: .84rem; color: var(--muted); min-height: 1em; }
 .ant-falt-status:empty { display: none; }
-.form-row.ant-saknas label { color: var(--fara, #b42318); }
-.form-row.ant-saknas input, .form-row.ant-saknas select, .form-row.ant-saknas textarea { border-color: var(--fara, #b42318); box-shadow: 0 0 0 1px var(--fara, #b42318); }
-.form-row.ant-saknas .ant-falt-status { color: var(--fara, #b42318); font-weight: 600; }
+.form-row.ant-saknas label { color: var(--danger); }
+.form-row.ant-saknas input, .form-row.ant-saknas select, .form-row.ant-saknas textarea { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+.form-row.ant-saknas .ant-falt-status { color: var(--danger); font-weight: 600; }
 details.maska-mer > summary { cursor: pointer; font-weight: 600; color: var(--primary); }
 /* Pröva handling i Beslut (beslut av användaren 2026-11-23): bedömning och maskningsverktyg först i två kolumner,
    därefter dokumentet i full bredd under för bästa läsbarhet. */
@@ -2558,7 +2558,7 @@ button.ta-bort-elev:hover, button.ta-bort-elev:focus-visible { background: color
 .vem-fyller { display: inline-block; margin-left: .45rem; padding: .05rem .5rem; border-radius: 999px; font-size: .75rem;
   font-weight: 600; vertical-align: .1em; white-space: nowrap; }
 .vem-fyller.ai { background: color-mix(in srgb, var(--primary) 12%, var(--surface)); color: var(--primary); }
-.vem-fyller.du { background: color-mix(in srgb, #b45309 13%, var(--surface)); color: #8a3d00; }
+.vem-fyller.du { background: color-mix(in srgb, #b45309 13%, var(--surface)); color: color-mix(in srgb, #b45309 55%, var(--text)); }
 .eht-ai-steg { margin: 0 0 .5rem; }
 .eht-ai-panel > .eht-ai-del { flex: 1 1 100%; padding-top: .9rem; border-top: 1px dashed var(--border-strong); }
 .eht-ai-panel:has(form.htmx-request) > .eht-ai-del { display: none; }
@@ -2754,7 +2754,7 @@ meter.andel { width: 6rem; height: .7rem; vertical-align: middle; }
 .eht-kontroll { margin: .5rem 0 0; font-size: .92rem; }
 .eht-kontroll summary { cursor: pointer; font-weight: 600; }
 .eht-kontroll ul { margin: .35rem 0 0 1.2rem; padding: 0; }
-.eht-kontroll.varning { color: var(--fel, #b42318); }
+.eht-kontroll.varning { color: var(--danger); }
 
 /* Utökad utredning (användaren 2026-10-24): frågorna ihopfällda tills man väljer dem. */
 details.eht-utokad { margin: 1rem 0; border: 1px solid var(--border); border-radius: .6rem; padding: .6rem 1rem; }

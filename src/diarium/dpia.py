@@ -172,9 +172,14 @@ def lagg_till_forslag(conn, user, nyckel):
 
 
 def andra(conn, user, bid, falt):
-    if not hamta(conn, bid):
+    from . import styrdokument
+    b = hamta(conn, bid)
+    if not b:
         raise LookupError("Behandlingen finns inte.")
     v = _las(falt)
+    # Som ta_bort: en gällande konsekvensbedömning döljs inte genom att svaret blir nej (säkerhetsgranskningen pass 03).
+    if b["nyckel"] and not v["dpia"] and styrdokument.gallande(conn, b["nyckel"]):
+        raise RuntimeError("Konsekvensbedömningen för behandlingen gäller. Ändra bedömningen i stället för att svara nej.")
     with conn:
         conn.execute("UPDATE behandling SET namn = :namn, system = :system, beskrivning = :beskrivning, kriterier = :kriterier, "
                      "dpia = :dpia, motivering = :motivering, andrad_at = :nu WHERE id = :id", {**v, "nu": _nu(), "id": bid})

@@ -101,7 +101,7 @@ def skicka_lank(conn, epost, dator, val="", mejla=True, kom_ihag=False):
 
 def lank(conn, kod):
     """Raden för en länk som gäller, annars None."""
-    return conn.execute("SELECT * FROM porten WHERE lank_hash = ? AND lank_till > ?", (_hash(kod), _tid())).fetchone()
+    return conn.execute("SELECT * FROM porten WHERE lank_hash = ? AND julianday(lank_till) > julianday(?)", (_hash(kod), _tid())).fetchone()
 
 
 def oppna(conn, kod):
@@ -122,7 +122,7 @@ def hitta(conn, request):
     kod = request.cookies.get(KAKA)
     if not kod:
         return None
-    return conn.execute("SELECT id, epost FROM porten WHERE sess_hash = ? AND sess_till > ?", (_hash(kod), _tid())).fetchone()
+    return conn.execute("SELECT id, epost FROM porten WHERE sess_hash = ? AND julianday(sess_till) > julianday(?)", (_hash(kod), _tid())).fetchone()
 
 
 def stoppa(conn, request):

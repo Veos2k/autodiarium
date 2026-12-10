@@ -228,6 +228,14 @@ def senaste_kod(conn, anv_id, vilken):
                         " ORDER BY id DESC", (anv_id, vilken)).fetchone()
 
 
+def stang_oppna(conn, anv_id):
+    """Kontots öppna länkar, koder och påbörjade inloggningar slutar gälla. Efter en återställning, ett nytt lösenord
+    eller en avstängning ska inget som skickades före dem fungera (säkerhetsgranskningen pass 03). Ingen commit."""
+    t = st_format(nu())
+    conn.execute("UPDATE aktivering SET forbrukad_at = ? WHERE anvandare_id = ? AND forbrukad_at IS NULL", (t, anv_id))
+    conn.execute("UPDATE inlogg_steg2 SET forbrukad_at = ? WHERE anvandare_id = ? AND forbrukad_at IS NULL", (t, anv_id))
+
+
 def starta(conn, anv_id, vem):
     """Börja om från början: nollställ inloggningen, avsluta alla, skicka en ny engångslänk (spec 3 och 8).
 
@@ -249,7 +257,7 @@ def starta(conn, anv_id, vem):
     t = st_format(nu())
     # Alla gamla länkar och koder slutar gälla. En glömt-länk går också till reservadressen; efter en återställning
     # gav den annars ett lösenord och en inloggning utan kod (granskningen 2026-11-18).
-    conn.execute("UPDATE aktivering SET forbrukad_at = ? WHERE anvandare_id = ? AND forbrukad_at IS NULL", (t, anv_id))
+    stang_oppna(conn, anv_id)
     conn.execute("INSERT INTO aktivering (anvandare_id, typ, epost, hash, gjord_for, skapad_at, foresl_at)"
                  " VALUES (?, 'LANK', ?, ?, 'LOSEN', ?, ?)", (anv_id, anv["epost"], varde_hash(varde), t, t))
     logg(conn, vem, "ATERSTALLNING_START", "anvandare", anv_id)
@@ -265,10 +273,13 @@ def glomt_lank(conn, anv_id):
     Nu händer ingenting förrän länken används: då byts lösenordet och alla inloggningar avslutas.
     Länken går till inloggningsadressen och till reservadressen, om den är bekräftad. Ingen commit."""
     from . import epost
-    if antal_sista_dygnet(conn, anv_id) >= MAX_PER_DAG:
+    # Glömt-länkar får bara ta hälften av dygnets länkar. Den som skriver någons adress tio gånger stänger då inte
+    # systemadministratörens återställning (säkerhetsgranskningen pass 03).
+    if antal_sista_dygnet(conn, anv_id) >= MAX_PER_DAG // 2:
         logg(conn, "SJÄLVSERVICE", "LANK_GRANS", "anvandare", anv_id)
         return None
-    anv = conn.execute("SELECT id, namn, epost, aterhall_epost, aterhall_verifierad_at FROM anvandare WHERE id = ?",
+    anv = conn.execute("SELECT id, namn, epost, aterhall_epost, aterhall_verifierad_at, aktiverad_at FROM anvandare"
+                       " WHERE id = ?",
                        (anv_id,)).fetchone()
     varde = ny_lank()
     t = st_format(nu())
@@ -277,14 +288,19 @@ def glomt_lank(conn, anv_id):
     logg(conn, "SJÄLVSERVICE", "GLOMT_LANK", "anvandare", anv_id)
     if epost.installd():
         text = text_losen(anv["namn"], lank_url(varde, epost.publik_url()))
-        for adress in {anv["epost"], anv["aterhall_epost"] if anv["aterhall_verifierad_at"] else None} - {None, ""}:
+        # Reservadressen får länken bara för ett färdigt konto. Före det gav länken en inloggning utan kod, och den
+        # genvägen är bara till för den som visat att den har inloggningsadressen (säkerhetsgranskningen pass 03).
+        reserv = anv["aterhall_epost"] if anv["aterhall_verifierad_at"] and anv["aktiverad_at"] else None
+        for adress in {anv["epost"], reserv} - {None, ""}:
             _posta(adress, AMNE["LOSEN"], text, "Nytt lösenord")
     return varde
 
 
 def hitta_lank(conn, varde):
     """Länken som hör till värdet, om den är aktuell. Läser bara (användaren 2026-10-12)."""
-    for rad in conn.execute("SELECT * FROM aktivering WHERE typ = 'LANK' AND hash = ?", (varde_hash(varde),)):
+    # Ett avstängt konto får inget lösenord genom en gammal länk (säkerhetsgranskningen pass 03).
+    for rad in conn.execute("SELECT k.* FROM aktivering k JOIN anvandare a ON a.id = k.anvandare_id"
+                            " WHERE k.typ = 'LANK' AND k.hash = ? AND a.aktiv = 1", (varde_hash(varde),)):
         if ar_aktuell(rad):
             return rad
     return None
@@ -299,6 +315,9 @@ def visa_losenord(conn, rad):
     # förbi koden (granskningen 2026-11-18).
     conn.execute("UPDATE aktivering SET forbrukad_at = ? WHERE anvandare_id = ? AND typ = 'LANK' AND gjord_for = 'LOSEN'"
                  " AND forbrukad_at IS NULL", (st_format(nu()), rad["anvandare_id"]))
+    # En påbörjad inloggning med det gamla lösenordet gäller inte heller (säkerhetsgranskningen pass 03).
+    conn.execute("UPDATE inlogg_steg2 SET forbrukad_at = ? WHERE anvandare_id = ? AND forbrukad_at IS NULL",
+                 (st_format(nu()), rad["anvandare_id"]))
     l = slumpa_losenord()
     from . import auth
     auth.avsluta_alla(conn, rad["anvandare_id"])  # nytt lösenord: gamla inloggningar gäller inte längre
@@ -427,6 +446,14 @@ def text_inlogg(namn, kod, url):
             "Försökte du inte logga in nyss? Då kan någon känna till ditt lösenord. Byt det med "
             "Glömt lösenordet? på inloggningssidan.\n\n"
             f"Hälsningar\n{_avsandare()}")
+
+
+def for_manga_fel_koder(conn, anv_id):
+    """Tio fel koder den senaste timmen, i alla kontots steg tillsammans? Varje lösenordsinloggning ger ett nytt steg
+    med tio nya försök, så gränsen måste gälla kontot (säkerhetsgranskningen pass 03). Läser bara."""
+    timme = st_format(nu() - timedelta(hours=1))
+    return conn.execute("SELECT COALESCE(SUM(forsoek), 0) FROM inlogg_steg2 WHERE anvandare_id = ? AND skapad_at > ?",
+                        (anv_id, timme)).fetchone()[0] >= MAX_FORSOEK
 
 
 def starta_inlogg(conn, anv):

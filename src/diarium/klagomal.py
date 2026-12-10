@@ -633,7 +633,8 @@ def _kallor(conn, arende_id):
     ut = [("rubrik", "Rubrik", a["rubrik"]), ("vad", "Vad klagomålet gäller", k["vad"]), ("enhet", "Enhet", k["enhet"]),
           ("arskurs", "Årskurs", k["arskurs"]), ("motivering", "Beslutets motivering", k["beslut_motivering"]),
           ("yttrande", "Rektors yttrande", k.get("yttrande_text")), ("atgard", "Rektors återrapport", k.get("atgard_text")),
-          ("atgard_kommentar", "Styrelsens bedömning av återrapporten", k.get("atgard_kommentar"))]
+          ("atgard_kommentar", "Styrelsens bedömning av återrapporten", k.get("atgard_kommentar")),
+          ("protokoll", "Protokoll", k.get("beslut_protokoll"))]  # fritext, tvättas som de andra (säkerhetsgranskningen pass 03)
     for i, j in enumerate(k["jav_lista"]):
         ut.append((f"j{i}", "Jäv, skäl", j.get("skal")))
     for f in k["fragor"]:
@@ -743,7 +744,8 @@ def _for_huvudmannen(conn, arende_id, k, kron):
     k = dict(k)
     k.update(vad=t("vad", k["vad"]), enhet=t("enhet", k["enhet"]), arskurs=t("arskurs", k["arskurs"]), kontakt="",
              beslut_motivering=t("motivering", k["beslut_motivering"]), yttrande_text=t("yttrande", k.get("yttrande_text")),
-             atgard_text=t("atgard", k.get("atgard_text")), atgard_kommentar=t("atgard_kommentar", k.get("atgard_kommentar")))
+             atgard_text=t("atgard", k.get("atgard_text")), atgard_kommentar=t("atgard_kommentar", k.get("atgard_kommentar")),
+             beslut_protokoll=t("protokoll", k.get("beslut_protokoll")))
     k["jav_lista"] = [{"namn": j["namn"], "skal": t(f"j{i}", j.get("skal"))} for i, j in enumerate(k["jav_lista"])]
     k["fragor"] = [{**f, "text": t(f"f{f['id']}.text", f["text"]), "svar": t(f"f{f['id']}.svar", f["svar"])}
                    for f in k["fragor"]]
@@ -800,7 +802,7 @@ def vy(conn, arende_id, roll):
     elif roll == "REVISOR":
         # P3-IMP-14: revisorn ser stegen och beslutet, aldrig fria fält med namn/personuppgifter.
         for f in ("vad", "arskurs", "enhet", "kontakt", "yttrande_text",
-                  "beslut_motivering", "atgard_text", "atgard_kommentar"):
+                  "beslut_motivering", "atgard_text", "atgard_kommentar", "beslut_protokoll"):
             k[f] = ""
         k["jav_lista"] = []
         k["fragor"] = []

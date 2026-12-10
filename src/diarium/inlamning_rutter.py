@@ -169,7 +169,7 @@ def registrera_rutter(app):
             rad = pt.lank(conn, kod)
             if not rad:
                 return pt.sida(conn, fel=_GAMMAL, status=404)
-            return pt.sida(conn, "oppna", kod_url=quote(kod, safe=""), kom_ihag=bool(rad["kom_ihag"]))
+            return pt.sida(conn, "oppna", kod_url=quote(kod, safe=""), kom_ihag=bool(rad["kom_ihag"]), epost=rad["epost"])
         finally:
             conn.close()
 

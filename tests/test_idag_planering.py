@@ -85,6 +85,11 @@ def test_arende_typer_overvaganden_och_avslut_anteckning(env, monkeypatch):
     assert rader(db, f"SELECT typ FROM arende WHERE id = {aid}") == "KRANKNING"
     assert client.post("/api/arenden", data={"rubrik": "Test", "typ": "BEGARAN_TF"}, headers=h).status_code == 400
     assert "Kränkande behandling" in BeautifulSoup(client.get(f"/arenden/{aid}").text, "html.parser").select_one("dl.uppgifter").get_text()
+    # Ändrat medvetet (säkerhetsgranskningen pass 03): registratorn arbetar inte i ett elevärende (E4/E5) och kan inte
+    # flytta det ut ur elevhälsans spärr genom att byta typ. Typbytet prövas i stället på ett vanligt ärende.
+    assert client.post(f"/api/arenden/{aid}/uppgifter", data={"typ": "KLAGOMAL"}, headers=h).status_code == 403
+    assert rader(db, f"SELECT typ FROM arende WHERE id = {aid}") == "KRANKNING"
+    aid = client.post("/api/arenden", data={"rubrik": "Anmälan om kränkande behandling", "typ": "ARENDE"}, headers=h).json()["id"]
     assert client.post(f"/api/arenden/{aid}/uppgifter", data={"typ": "KLAGOMAL"}, headers=h).status_code == 200
     assert rader(db, f"SELECT typ FROM arende WHERE id = {aid}") == "KLAGOMAL"
     bid_ar = rader(db, "SELECT arende_id FROM begaran LIMIT 1")

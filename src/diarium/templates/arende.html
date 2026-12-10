@@ -92,7 +92,7 @@
 {% if begaran %}
 <section class="kort">
 <h2><span class="del-ikon">{{ ikon("begaran") }}</span>Begäran</h2>
-<blockquote>{{ begaran.begaran_text }}</blockquote>
+{% if begaran.begaran_text %}<blockquote>{{ begaran.begaran_text }}</blockquote>{% endif %}
 <dl class="uppgifter">
     <dt>Kom in via</dt><dd>{{ begaran.kanal }}</dd>
     <dt>Mottagen</dt><dd>{{ begaran.mottagen_at | datum }}</dd>

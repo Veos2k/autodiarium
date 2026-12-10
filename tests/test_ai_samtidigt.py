@@ -32,9 +32,12 @@ def test_bekrafta_begaran_och_klassningens_partial():
             return svar
         return llm
 
-    k = lambda svar: asyncio.run(bekrafta_begaran("text", _llm(svar)))  # noqa: E731
+    # Ändrat medvetet (säkerhetsgranskningen pass 03): citatet måste stå i handlingen, så testet skickar en riktig text.
+    text = "Hej!\nJag vill ha kopior av   protokollen. Skicka mina personuppgifter."
+    k = lambda svar: asyncio.run(bekrafta_begaran(text, _llm(svar)))  # noqa: E731
     assert k({"begar": "TF", "citat": "Jag vill ha kopior av protokollen."}) == "TF"
     assert k({"begar": "GDPR", "citat": "Skicka mina personuppgifter."}) == "GDPR"
+    assert k({"begar": "TF", "citat": "Jag vill ta del av alla betyg."}) is None, "citatet finns inte i handlingen"
     assert k({"begar": "INGEN", "citat": ""}) is None
     assert k({"begar": "TF", "citat": " "}) is None
     assert k(OSError("ingen modell")) is None
@@ -46,7 +49,7 @@ def test_bekrafta_begaran_och_klassningens_partial():
         return {"begar": "TF", "citat": "Jag vill ta del av protokollen."}
 
     llm = functools.partial(ask, schema={"klassning": True})
-    assert asyncio.run(bekrafta_begaran("text", llm)) == "TF"
+    assert asyncio.run(bekrafta_begaran("Jag vill ta del av protokollen.", llm)) == "TF"
     assert fick[0]["properties"]["begar"]["enum"] == ["TF", "GDPR", "INGEN"]
 
 

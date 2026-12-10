@@ -87,11 +87,19 @@ async def _sidtext(url):
     if not _publik(url):
         return None
     try:
-        async with httpx.AsyncClient(timeout=VANTA, follow_redirects=True, max_redirects=3) as c:
-            r = await c.get(url, headers={"User-Agent": "Autodiarium (skolans kontaktuppgifter)"})
+        # Varje omdirigering prövas innan den följs: annars kunde webbplatsen skicka servern vidare till en adress i
+        # det interna nätet (säkerhetsgranskningen pass 03).
+        async with httpx.AsyncClient(timeout=VANTA, follow_redirects=False) as c:
+            for _ in range(4):
+                r = await c.get(url, headers={"User-Agent": "Autodiarium (skolans kontaktuppgifter)"})
+                if not r.is_redirect:
+                    break
+                url = str(r.url.join(r.headers.get("location", "")))
+                if not _publik(url):
+                    return None
+            else:
+                return None
         if r.status_code != 200 or "html" not in r.headers.get("content-type", "") or len(r.content) > MAX_SIDA:
-            return None
-        if not _publik(str(r.url)):
             return None
         p = _Text()
         p.feed(r.text)

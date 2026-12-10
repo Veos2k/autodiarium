@@ -50,7 +50,7 @@ def vantande(conn, store, max_filer=10, max_sidor=20):
         FROM fil f
         JOIN handling h ON h.id = f.handling_id
         WHERE f.roll IN ('ORIGINAL', 'BILAGA')
-          AND h.gallrad_at IS NULL
+          AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL AND h.begransad_at IS NULL
           AND (f.extraherad_text IS NULL OR f.extraherad_text = '')
           AND (f.mime LIKE 'image/%' OR f.mime = 'application/pdf')
           AND NOT EXISTS (
@@ -133,6 +133,8 @@ def spara(conn, store, fil_id, text, konfidens=None):
         raise ValueError(f"fil {fil_id} har redan en OCR-rad")
 
     handling_id = row[1]
+    if conn.execute("SELECT 1 FROM handling WHERE id = ? AND begransad_at IS NOT NULL", (handling_id,)).fetchone():
+        raise ValueError(f"handling {handling_id} har begränsad behandling (artikel 18): AI-stödet använder den inte")
     ursprungsnamn = row[4] or "okand"
 
     # Make stored bytes unique per source file

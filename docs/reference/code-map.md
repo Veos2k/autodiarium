@@ -80,7 +80,7 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 |---|---|
 | `db.py` | The schema, migrations, triggers, the audit log and its hash chain (`logg`, `logg_las` for READ access logging, `verifiera_kedja`), `connect`, `db_sokvag` |
 | `store.py` | The content-addressed file store |
-| `service.py` | The business rules: classify and review documents, cases, requests, target times, decisions, masking, disposal, disposal holds (`gallringsstopp_*`, `gallringshinder`), voiding, corrections, tags, the gallring journal, the rules that apply now (`effektivt_lage`), and `begaran_fas`: the one source for where a request (*begäran*) is in the work (samla, prova, skicka, klar, makulerad) |
+| `service.py` | The business rules: classify and review documents, cases, requests, target times, decisions, masking, disposal, disposal holds (`gallringsstopp_*`, `gallringshinder`), voiding, corrections, tags, the gallring journal, the rules that apply now (`effektivt_lage`), and `begaran_fas`: the one source for where a request (*begäran*) is in the work (samla, prova, skicka, klar, makulerad), and `utgangen` (has a point in time passed) |
 | `intake.py` | Receiving bytes: e-mail parsing with attachments, text extraction from PDF and office formats, the unclassified document |
 | `skolregister.py` | The school register: students (class, mentor) and staff fetched from Google Workspace (Directory API, read-only service account), unit classification (`verksamhet_for`, `ar_forskola`, `ar_forskola_arende`), plus the demo school |
 | `skolregister_import.py` | Non-Google school register import (CSV/Excel, standard library only) and manual add/edit/deactivate for children/students (without e-mail), staff, guardians and mentors (`kalla = 'IMPORT'` / `'MANUELL'`, never overwritten by Google sync) |
@@ -104,7 +104,7 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `overklagande_rutter.py` | Pages and API routes for appeals and case links |
 | `utlamning.py` | Releasing documents: the reply text, the download link (and the Hämtlänkar page: list and extend), the fee, the zip package |
 | `leverans.py` | Representatives and powers of attorney, the rule for when secret documents are released (`kanslig_utlamning`), and the secure delivery steps: registered letter, receipt, ID check |
-| `epost.py` | Sending the reply by SMTP |
+| `epost.py` | Sending the reply by SMTP, and `utskick_markering` (the mark that shows a message is the diary's own) |
 | `konto.py` | The account rules from the user's 2026-10-12 schema: the Swedish word list, six-word passwords, scrypt hashes, one-time links and codes with their limits |
 | `epostnotis.py` | E-mail when something waits for a person (their choice under Mitt konto): new items from `guide.att_gora` within a minute in one mail, only the kinds the person chose (on for everyone who has not chosen, E7), sent and signed by the AI assistant, and a reminder each working day from 07.30 about overdue items. Counts and steps only, no names or headings. Run by the schedule in `backup.py` |
 | `eht_statistik.py` | The statistics page for student health (`/eht/statistik`): the period (`skala`, from–to; school years start 1 July), the legal steps in time (by task kind, `eht_mallar.SORT`), new cases per type and per period, where and how, per class, time to close. Counts only |
@@ -130,7 +130,7 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `init.py` | `diarium-init` |
 | `verifiera.py` | `diarium-verifiera` |
 | `backup.py` | Backup settings, jobs, the schedule thread, the page's data |
-| `sakerhetskopia.py` | Copies, checks, encryption, upload, cleanup, test restore and restore (also `diarium-sakerhetskopia`) |
+| `sakerhetskopia.py` | Copies, checks, encryption, upload, cleanup, test restore and restore (also `diarium-sakerhetskopia`), and `aterspela_journal` (redo disposals after the copy or export was made) |
 | `loggtid.py` | Puts the time first on every line the services print, when they write to a file (the demo's `/tmp/diarium-*.log`); not when systemd's journal receives the output (2026-11-04) |
 | `gallring.py` | The page `/gallring` (ready to cull + `#stoppade-gallring` legal holds) and `POST /api/gallring`: which documents may be culled now, and the person with delegation culls them under the board's decision |
 | `sakerhetskopia_rutter.py` | The backup API routes (`/api/sakerhetskopia/…`: settings, jobs, key, packages, uploaded exports, AI proposals). Moved out of `api.py` 2026-11-03 as the first step in splitting the large modules by area |

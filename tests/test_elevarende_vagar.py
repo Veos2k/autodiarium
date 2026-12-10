@@ -250,8 +250,12 @@ def test_v10_andringarna_loggas_i_revisionsloggen_utan_namn(env):
     loggar = radlista(db, "SELECT atgard, tabell, rad_id, fore, efter, kanal, aktor_id FROM audit_logg "
                           "WHERE atgard = 'UPDATE' AND ((tabell = 'arende' AND rad_id = ?) "
                           "OR (tabell = 'arende_uppgift' AND rad_id = ?)) ORDER BY id", (str(aid), str(uid)))
-    assert len(loggar) == 2, loggar
-    tilldela, klar = loggar
+    # Ändrat medvetet (säkerhetsgranskningen pass 03): att skaparen blir ansvarig när ärendet skapas loggas nu också,
+    # så det är tre rader. Kraven på varje rad är desamma.
+    assert len(loggar) == 3, loggar
+    skapad, tilldela, klar = loggar
+    assert skapad[1] == "arende" and json.loads(skapad[3]) == {"tilldelad_id": None}
+    assert json.loads(skapad[4]) == {"tilldelad_id": id_for_roll(db, "EHT")}
     assert tilldela[1] == "arende" and str(tilldela[2]) == str(aid)
     assert klar[1] == "arende_uppgift" and str(klar[2]) == str(uid)
     for rad in loggar:

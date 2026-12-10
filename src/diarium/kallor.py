@@ -115,6 +115,8 @@ HAMTAT = "hamtat"
 # Systemets egna mappar och systemmappar kan inte vara inlämningsmappar.
 _FORBJUDNA = ("/", "/bin", "/boot", "/dev", "/etc", "/lib", "/lib64", "/proc", "/root", "/run", "/sbin", "/sys",
               "/usr", "/var", "/home", "/tmp")
+# Mappar där inget under heller får vara inlämningsmapp (där ligger systemets filer och hemligheter).
+_SYSTEM = ("/bin", "/boot", "/dev", "/etc", "/lib", "/lib64", "/proc", "/root", "/run", "/sbin", "/sys", "/usr")
 _TID = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
@@ -172,8 +174,10 @@ def kontrollera_sokvag(sokvag):
     sokvag = (sokvag or "").strip()
     if not sokvag.startswith("/") or re.search(r"[\x00-\x1f]", sokvag) or len(sokvag) > 400:
         raise ValueError("Välj mappen, eller skriv hela sökvägen, till exempel /srv/diarium/inlamning.")
-    sokvag = os.path.normpath(sokvag)
-    if sokvag in _FORBJUDNA or "/." in sokvag:
+    # realpath: "//etc" och symboliska länkar blir den mapp som faktiskt läses (säkerhetsgranskningen pass 03).
+    sokvag = os.path.realpath(sokvag)
+    if (sokvag in _FORBJUDNA or "/." in sokvag or os.path.dirname(sokvag) == "/home"
+            or any(sokvag.startswith(s + "/") for s in _SYSTEM)):
         raise ValueError("Välj en egen mapp för inlämningen, inte en systemmapp.")
     egna = [os.environ.get(k) for k in ("DIARIUM_DB", "DIARIUM_STORE")]
     for e in filter(None, egna):

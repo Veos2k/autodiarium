@@ -561,6 +561,9 @@ def satt_person_aktiv(conn, pid: int, aktiv: bool, aktor=("ANVANDARE", None), ka
     if p["aktiv"] != ny:
         with conn:
             conn.execute("UPDATE person SET aktiv = ? WHERE id = ?", (ny, pid))
+            if not ny:  # Personalingången stängs för den som har slutat (säkerhetsgranskningen pass 03)
+                conn.execute("DELETE FROM porten WHERE lower(epost) IN (SELECT lower(epost) FROM person WHERE id = ? "
+                             "AND epost IS NOT NULL)", (pid,))
             logg(conn, aktor[0], "UPDATE", "person", pid,
                  efter=json.dumps({"typ": p["typ"], "aktiv": ny}), kanal=kanal, aktor_id=aktor[1])
     return ny

@@ -62,6 +62,13 @@ def _kontor_till_pdf(data, namn):
     """LibreOffice gör om dokumentet med layouten kvar. None om det inte går."""
     if not shutil.which("soffice"):
         return None
+    if data[:2] == b"PK":
+        # Samma zipbombsgräns som textläsningen: LibreOffice packar annars upp allt (säkerhetsgranskningen pass 03).
+        from .intake import _zip_safe_read
+        z = _zip_safe_read(data, [])
+        if z is None:
+            return None
+        z.close()
     with tempfile.TemporaryDirectory() as tmp:
         kalla = os.path.join(tmp, "dokument" + _ext(namn))
         with open(kalla, "wb") as f:

@@ -147,8 +147,10 @@ def installningar_dso(conn):
 
 def gallande(conn, nyckel):
     forbered(conn)
-    return _rad(conn.execute("SELECT * FROM styrdokument WHERE nyckel = ? AND status = 'GALLER' ORDER BY id DESC LIMIT 1",
-                             (nyckel,)).fetchone())
+    # Ett makulerat eller gallrat dokument gäller inte (säkerhetsgranskningen pass 03).
+    return _rad(conn.execute("SELECT s.* FROM styrdokument s LEFT JOIN handling h ON h.id = s.handling_id "
+                             "WHERE s.nyckel = ? AND s.status = 'GALLER' AND h.makulerad_at IS NULL AND h.gallrad_at IS NULL "
+                             "ORDER BY s.id DESC LIMIT 1", (nyckel,)).fetchone())
 
 
 def utkast(conn, nyckel):
@@ -460,9 +462,10 @@ def registrera(conn, store, sid, data, filnamn, mime, user, bekraftar, fardigt=F
         fts_uppdatera(conn, hid, beskr)
         if tidigare:
             conn.execute("UPDATE styrdokument SET status = 'ERSATT' WHERE id = ?", (tidigare["id"],))
-        conn.execute("UPDATE styrdokument SET status = 'GALLER', handling_id = ?, signering = ?, registrerad_at = ?, "
-                     "registrerad_av = ? WHERE id = ?", (hid, "DIGITAL" if digital else "PAPPER", nu.isoformat(),
-                                                         str(user["id"]), sid))
+        if not conn.execute("UPDATE styrdokument SET status = 'GALLER', handling_id = ?, signering = ?, registrerad_at = ?, "
+                            "registrerad_av = ? WHERE id = ? AND status = 'UTKAST'",
+                            (hid, "DIGITAL" if digital else "PAPPER", nu.isoformat(), str(user["id"]), sid)).rowcount:
+            raise ValueError("Utkastet togs bort eller ersattes medan filen laddades upp. Ladda upp på nytt.")
         logg(conn, "ANVANDARE", "UPDATE", "styrdokument", sid, aktor_id=str(user["id"]),
              efter=json.dumps({"dokument": namn, "status": "GALLER", "handling_id": hid,
                                "underskrift": "digital" if digital else "papper",
@@ -700,8 +703,11 @@ def gallande_alla(conn):
     for d in oversikt(conn):
         if d["kod"] not in ("GALLER", "SASES_OVER") or not d.get("handling_id"):
             continue
-        h = conn.execute("SELECT lopnr, makulerad_at FROM handling WHERE id = ?", (d["handling_id"],)).fetchone()
-        if not h or h["makulerad_at"]:
+        h = conn.execute("SELECT lopnr, makulerad_at, allman_status, sekretess_lagrum FROM handling WHERE id = ?",
+                         (d["handling_id"],)).fetchone()
+        # Sidorna är öppna för alla: inget som registratorn har markerat som sekretess eller inte allmänt
+        # (säkerhetsgranskningen pass 03).
+        if not h or h["makulerad_at"] or h["allman_status"] == "EJ_ALLMAN" or json.loads(h["sekretess_lagrum"] or "[]"):
             continue
         f = conn.execute("SELECT id, sha256, mime, ursprungsnamn FROM fil WHERE handling_id = ? AND roll = 'ORIGINAL' "
                          "ORDER BY id LIMIT 1", (d["handling_id"],)).fetchone()

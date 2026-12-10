@@ -576,6 +576,10 @@ def tool_maskning_foresla(fil_id: int, rutor: list) -> dict:
     try:
         args = {"fil_id": fil_id, "rutor": rutor}
         _audit(conn, "maskning_foresla", args, _vem())
+        from .service import begransade
+        fil = conn.execute("SELECT handling_id FROM fil WHERE id = ?", (fil_id,)).fetchone()
+        if fil and fil["handling_id"] in begransade(conn):
+            raise ValueError(f"handling {fil['handling_id']} har begränsad behandling (artikel 18): AI-stödet använder den inte")
         maskning_foresla(conn, fil_id, rutor, aktor=("AI", _vem()), store=store)
         return {"fil_id": fil_id}
     finally:
@@ -942,7 +946,7 @@ def tool_sakerhetskopia_starta(typ: str, ar: int | None = None, krypterad: bool 
         if typ == "RENSA":
             # Rensning kräver godkännande.
             from .godkannande import begar
-            return begar(conn, "RENSA", {}, "Rensning enligt schemat för hur länge kopiorna sparas.")
+            return begar(conn, "RENSA", {}, "Rensning enligt schemat för hur länge kopiorna sparas.", skapad_av=_vem())
         jobargs = {}
         if typ == "EXPORT":
             jobargs = {"krypterad": krypterad}
@@ -1013,7 +1017,7 @@ def tool_sakerhetskopia_andra_installning(nyckel: str, varde: str, skal: str) ->
         args = {"nyckel": nyckel, "varde": varde, "skal": skal}
         _audit(conn, "sakerhetskopia_andra_installning", args, _vem())
         from .godkannande import begar
-        return begar(conn, "INSTALLNING", {"nyckel": nyckel, "varde": varde}, skal)
+        return begar(conn, "INSTALLNING", {"nyckel": nyckel, "varde": varde}, skal, skapad_av=_vem())
     finally:
         conn.close()
 
@@ -1027,7 +1031,7 @@ def tool_sakerhetskopia_lagg_till_nyckel(text: str, skal: str) -> dict:
         args = {"text": text, "skal": skal}
         _audit(conn, "sakerhetskopia_lagg_till_nyckel", {"skal": skal}, _vem())
         from .godkannande import begar
-        return begar(conn, "NYCKEL", {"text": text}, skal)
+        return begar(conn, "NYCKEL", {"text": text}, skal, skapad_av=_vem())
     finally:
         conn.close()
 
@@ -1041,7 +1045,7 @@ def tool_sakerhetskopia_aterstall(kopia: str, skal: str) -> dict:
         args = {"kopia": kopia, "skal": skal}
         _audit(conn, "sakerhetskopia_aterstall", args, _vem())
         from .godkannande import begar
-        return begar(conn, "ATERSTALL", {"kopia": kopia}, skal)
+        return begar(conn, "ATERSTALL", {"kopia": kopia}, skal, skapad_av=_vem())
     finally:
         conn.close()
 
@@ -1055,7 +1059,7 @@ def tool_sakerhetskopia_ta_bort_paket(namn: str, skal: str) -> dict:
         args = {"namn": namn, "skal": skal}
         _audit(conn, "sakerhetskopia_ta_bort_paket", args, _vem())
         from .godkannande import begar
-        return begar(conn, "TA_BORT", {"namn": namn}, skal)
+        return begar(conn, "TA_BORT", {"namn": namn}, skal, skapad_av=_vem())
     finally:
         conn.close()
 

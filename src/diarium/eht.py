@@ -1226,7 +1226,7 @@ def anmal_skapa(conn, store, v, nu=None, valda=()):
         valda_rader = sorted(
             [dict(r) for r in conn.execute(
                 f"SELECT id, namn, typ, klass, titel FROM person WHERE aktiv = 1 AND typ IN ('ELEV', 'PERSONAL') "
-                f"AND id IN ({','.join('?' * len(valda))})",
+                f"AND COALESCE(skydd, 0) = 0 AND id IN ({','.join('?' * len(valda))})",  # som sökningen (pass 03)
                 valda)],
             key=lambda r: ordning.get(r["id"], 999),
         )
@@ -1717,6 +1717,8 @@ def register(app):
                                                               "klagomal": None, "eget_jav": True})
                 return Response(html, media_type="text/html")
             vy = _kl.vy(conn, arende_id, user["roll"])
+            from .db import logg_las
+            logg_las(conn, "arende", arende_id, user, kanal="WEBB")  # som /arenden/{id} (säkerhetsgranskningen pass 03)
             html = render_template("klagomal_sida.html", {"active": "klagomal", "user": user, "arende": dict(a),
                                                           "klagomal": vy, "eget_jav": False})
             return Response(html, media_type="text/html",
@@ -2202,16 +2204,17 @@ def register(app):
         (eht_utkast, användaren 2026-11-01). Inget blir en handling förrän anmälaren skickar från länken."""
         import time
         from . import eht_utkast
-        form = await request.form()
         conn = get_db()
         try:
             if not anmal_pa(conn):
                 raise HTTPException(404, "Anmälan på webben är inte påslagen. Kontakta skolan.")
-            # Porten först (P1, P5, docs/plan/2026-11-19_porten.md): adressen är redan bekräftad.
+            # Porten först (P1, P5, docs/plan/2026-11-19_porten.md): adressen är redan bekräftad. Formuläret läses först
+            # därefter, så att en okänd avsändare inte kan fylla servern med en stor fil (säkerhetsgranskningen pass 03).
             from . import porten
             s = porten.hitta(conn, request)
             if not s:
                 return porten.sida(conn, val="elev", status=403)
+            form = await request.form(max_files=ANMAL_MAX_FILER + 1)
             v, fel, falt = anmal_las(form, doman=anmal_doman_krav(conn), epost=s["epost"])
             valda = [int(x) for x in dict.fromkeys(form.getlist("person_id")) if str(x).isdecimal()][:20]
             # Filer i elevvägen (E2): skärmbilder, mejl som PDF. Samma största storlek som Lämna in.

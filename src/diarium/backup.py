@@ -862,8 +862,11 @@ def _jobb_aterstall(db_path, store, jobb_id, args, startad_av):
         tmp_db = os.path.join(tmp, "d.db")
         if export_namn:
             _steg(db_path, jobb_id, "Kontrollerar och läser in exporten")
-            export.importera(exp["sokvag"], tmp_db, store, skriv_over=True)
-            aterlas_res = {"gallrat_igen": []}
+            imp = export.importera(exp["sokvag"], tmp_db, store, skriv_over=True)
+            # Som för en kopia: gallringar och makuleringar efter exporten görs om (säkerhetsgranskningen pass 03).
+            # En export utan tid räknas som äldst möjlig, så att hela journalen görs om.
+            gallrat, varning = sakerhetskopia.aterspela_journal(tmp_db, store, imp.get("skapad") or "1970-01-01T000000")
+            aterlas_res = {"gallrat_igen": gallrat, "varning": varning}
         else:
             _steg(db_path, jobb_id, "Läser in den valda kopian")
             aterlas_res = sakerhetskopia.aterlas(os.path.join(mapp, kopia_namn), tmp_db, store)
@@ -889,7 +892,7 @@ def _jobb_aterstall(db_path, store, jobb_id, args, startad_av):
                     "ORDER BY id DESC LIMIT 1", (kanal,)).fetchone()
                 if rad:
                     senaste_loggar.append((kanal, tuple(rad)))
-            behall = list(NYCKLAR) + ["schema_senast"]
+            behall = list(NYCKLAR) + ["schema_senast", "mcp_token", "mcp_token_extern"]  # nycklarna följer inte med kopian (pass 03)
             # En okrypterad export har inte mejllösenordet (export.py): behåll det som gäller nu.
             smtp = levande_conn.execute("SELECT varde FROM installning WHERE nyckel = 'smtp_pass'").fetchone() \
                 if export_namn else None
@@ -921,7 +924,7 @@ def _jobb_aterstall(db_path, store, jobb_id, args, startad_av):
                     uppg = {**uppg, "ursprunglig_ts": ts, "fore_aterstallning": True}
                     logg(conn, aktor_typ, atgard, tabell, rad_id, kanal=kanal, aktor_id=aktor_id,
                          efter=json.dumps(uppg, ensure_ascii=False))
-                behall = list(NYCKLAR) + ["schema_senast"]
+                behall = list(NYCKLAR) + ["schema_senast", "mcp_token", "mcp_token_extern"]  # nycklarna följer inte med kopian (pass 03)
                 conn.execute(f"DELETE FROM installning WHERE nyckel IN ({', '.join('?' * len(behall))})", behall)
                 for rad in backup_inst:
                     conn.execute("INSERT INTO installning (nyckel, varde) VALUES (?, ?)", (rad[0], rad[1]))

@@ -74,6 +74,9 @@ def begar(conn, typ, args, skal, skapad_av="AI"):
                 namn = f[9]
         if not fp:
             raise ValueError("Nyckeln gick inte att läsa.")
+        # Importen tar med alla nycklar i texten: godkännandet visar en, så texten får bara ha en (säkerhetsgranskningen pass 03).
+        if sum(line.startswith("pub:") for line in r.stdout.splitlines()) != 1:
+            raise ValueError("Lägg in en nyckel i taget.")
         args = {"text": text, "fingeravtryck": fp}
         beskrivning = f"Lägg till den publika nyckeln {namn or 'okänd'} ({fp[-16:]}) på servern."
     elif typ == "ATERSTALL":
@@ -115,7 +118,7 @@ def begar(conn, typ, args, skal, skapad_av="AI"):
         conn.execute(
             "INSERT INTO notis (ts, roll, handling_id, skal, lank) VALUES (?, 'SYSADMIN', NULL, ?, '/sakerhetskopia#godkannanden')",
             (stockholm_now().isoformat(), f"AI föreslår: {beskrivning}"))
-        logg(conn, "AI", "BEGAR", "godkannande", str(gid),
+        logg(conn, "AI", "BEGAR", "godkannande", str(gid), aktor_id=skapad_av,  # "AI" eller "AI-extern" (pass 03)
              efter=json.dumps({"typ": typ, "beskrivning": beskrivning}, ensure_ascii=False))
 
     return {

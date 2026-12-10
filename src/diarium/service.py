@@ -81,7 +81,7 @@ LOGG_NAMNFALT = frozenset({"avsandare", "mottagare", "beskrivning", "upprattad_a
                            "sokande_kontakt", "rubrik", "namn", "fornamn", "efternamn", "epost", "kontakt", "telefon",
                            "granskad_av", "kontroll_notering", "begaran_text", "svar", "svar_utkast", "skal",
                            "forlangd_skal", "text", "kommentar", "vad", "titel", "personnummer", "adress",
-                           "ombud_namn", "postadress", "notering", "q",
+                           "ombud_namn", "ombud_foretrader", "postadress", "notering", "q",
                            # AI-stödets arbete säger vad en handling handlar om; revisorn ser inget av det (G13).
                            "sokord", "taggar", "fel"})
 
@@ -176,6 +176,17 @@ def utan_sokord(text):
 def stockholm_now():
     """Nuvarande tid i Europe/Stockholm."""
     return datetime.now(ZoneInfo("Europe/Stockholm"))
+
+
+def utgangen(till, nu=None):
+    """Har tiden (ISO-text) gått ut? Jämför tidpunkter, inte text: texten har tidszonen sist, så vid omställningen
+    till vintertid gällde en utgången länk en timme till (säkerhetsgranskningen pass 03). Tom text: utgången."""
+    if not till:
+        return True
+    t = datetime.fromisoformat(till)
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
+    return t < (nu or stockholm_now())
 
 
 FULL_LAGE_FRAN = datetime(2029, 1, 1, 0, 0, 0, tzinfo=ZoneInfo("Europe/Stockholm"))
@@ -1112,8 +1123,13 @@ def sekretess_forslag_spara(conn, handling_id, lagrum, falt, motivering, aktor, 
             # eller automatiskt godkänd) behåller alla sina dolda fält: markeringen döljer mer, aldrig mindre. Svaret
             # på en begäran ärver till exempel en dold mottagare från begäran (G14, genomgången 2026-12-05).
             behall = set(json.loads(row["sekretess_falt"] or "[]"))
-            if row["granskad_av"] is None:
+            # Det en människa har satt tas aldrig bort av AI-stödet, som i klassa (säkerhetsgranskningen pass 03).
+            av_person = {"sekretess_lagrum", "sekretess_falt"} & person_satta_falt(conn, handling_id)
+            if row["granskad_av"] is None and not av_person:
                 behall &= {"beskrivning"}
+            if av_person:
+                lagrum = sorted(set(lagrum) | set(json.loads(row["sekretess_lagrum"] or "[]")))
+                nytt_lagrum = json.dumps(lagrum, ensure_ascii=False)
             if behall:
                 falt = sorted(set(falt or []) | behall)
                 nytt_falt = json.dumps(falt, ensure_ascii=False)
@@ -1460,14 +1476,19 @@ def _elevarende_ansvarig(conn, typ, aktor):
     return int(aktor[1]) if u and u["roll"] in ELEVARENDE_ROLLER else None
 
 
-def _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor, ansvarig=None, stod_steg=False, forskola=False):
+def _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor, ansvarig=None, stod_steg=False, forskola=False,
+                       kanal="ansvarig_auto"):
     """Den som skapar eller tar ett elevärende blir ansvarig för det och får ärendetypens fasta uppgifter
     (UPPGIFTSMALLAR). Körs inne i en transaktion. Bara en människa i elevhälsoteamet eller rektorn (E6, E7): skapar
     registratorn ett elevärende i diariet står det utan ansvarig, tills någon i EHT tar det (arende_ta)."""
     ansvarig = ansvarig or _elevarende_ansvarig(conn, typ, aktor)
     if not ansvarig:
         return
-    conn.execute("UPDATE arende SET tilldelad_id = ? WHERE id = ?", (ansvarig, arende_id))
+    fore = conn.execute("SELECT tilldelad_id FROM arende WHERE id = ?", (arende_id,)).fetchone()
+    if fore and fore["tilldelad_id"] != ansvarig:  # vem som blir ansvarig syns i loggen (säkerhetsgranskningen pass 03)
+        conn.execute("UPDATE arende SET tilldelad_id = ? WHERE id = ?", (ansvarig, arende_id))
+        logg(conn, aktor[0], "UPDATE", "arende", arende_id, aktor_id=aktor[1], kanal=kanal,
+             fore=json.dumps({"tilldelad_id": fore["tilldelad_id"]}), efter=json.dumps({"tilldelad_id": ansvarig}))
     if conn.execute("SELECT 1 FROM arende_uppgift WHERE arende_id = ?", (arende_id,)).fetchone():
         return
     from .eht import lagen_kraver, UPPHORT
@@ -1529,9 +1550,7 @@ def arende_ta(conn, arende_id, aktor):
     if a["tilldelad_id"]:
         raise ArendeStangt("Någon annan ansvarar redan för ärendet.")
     with conn:
-        _lagg_uppgiftsmall(conn, arende_id, typ, stockholm_now(), aktor)
-        logg(conn, aktor[0], "UPDATE", "arende", arende_id, fore=json.dumps({"tilldelad_id": None}),
-             efter=json.dumps({"tilldelad_id": int(aktor[1])}), kanal="arende_ta", aktor_id=aktor[1])
+        _lagg_uppgiftsmall(conn, arende_id, typ, stockholm_now(), aktor, kanal="arende_ta")
 
 # Ärendetyper med ett eget golv för bevarandetiden: ärendet får aldrig kortare tid än processen ger (beslut B1
 # 2026-11-11, docs/plan/2026-11-11_granskning_sondag_till_onsdag.md). Elevhälsa: process 3.3, 10 år i planen
@@ -2575,6 +2594,20 @@ def rattelse_godkann(conn, handling_id, falt, nytt_varde, orsak,
         if nytt - ALLOWED_SEKRETESS_FALT - {"beskrivning"}:
             raise ValueError("ogiltigt sekretess_falt")
         nytt_varde = json.dumps(sorted(nytt)) if nytt else None
+    # Förslaget kan komma från AI-stödet: bara kända värden, och en sekretessmarkering tas aldrig bort här
+    # (säkerhetsgranskningen pass 03). Att ta bort en markering görs på handlingens sida, med AI-stödets kontroll.
+    if falt == "sekretess_lagrum":
+        try:
+            nytt = [str(x) for x in json.loads(nytt_varde or "[]")]
+        except (TypeError, ValueError):
+            raise ValueError("sekretess_lagrum måste vara en JSON-lista")
+        if any(lr not in LAGRUM for lr in nytt):
+            raise ValueError("Okänt lagrum.")
+        if set(json.loads(old_val or "[]")) - set(nytt):
+            raise ValueError("En rättelse kan inte ta bort en sekretessmarkering. Ändra den på handlingens sida.")
+        nytt_varde = json.dumps(sorted(set(nytt)), ensure_ascii=False) if nytt else None
+    if falt == "allman_status" and nytt_varde not in ALLOWED_ALLMAN_STATUS:
+        raise ValueError("Okänd status för allmän handling.")
 
     # Om beskrivning, validera
     if falt == "beskrivning":

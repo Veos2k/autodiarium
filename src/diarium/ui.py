@@ -26,6 +26,12 @@ from zoneinfo import ZoneInfo
 _EFTER_RE = re.compile(r"^/(?!/)(?!inlogg|loggut)[A-Za-z0-9_\-/]{1,150}$")
 
 
+def demolage():
+    """Demon (DIARIUM_DEMO=1). Bara där visas en engångskod i sidan när ingen e-postserver finns. Annars kunde den som
+    bara har lösenordet läsa koden som ska bevisa att den har adressen (säkerhetsgranskningen pass 03)."""
+    return os.environ.get("DIARIUM_DEMO") == "1"
+
+
 def _till_inloggningen_headers(request):
     vag = request.url.path
     headers = {"Location": "/inlogg"}
@@ -1911,9 +1917,15 @@ def register_ui_routes(app):
         if not checks:
             raise HTTPException(400, "Välj OK, Avvikelse eller Ej relevant för minst en kontroll.",
                                 headers={"X-Fel-Falt": "check_1"})
+        # Bara en handling som revisorn kan dra i ett stickprov (säkerhetsgranskningen pass 03).
+        if not str(handling_id or "").isdecimal() or not str(seed).isdecimal() or len(kommentar) > 2000:
+            raise HTTPException(400, "Bedömningen gäller ingen handling i stickprovet.")
         conn = get_db()
         try:
-
+            from .soklista import inte_elev_sql
+            if not conn.execute(f"SELECT 1 FROM handling h WHERE h.id = ? AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+                                f"AND {inte_elev_sql('h')}", (int(handling_id),)).fetchone():
+                raise HTTPException(404, "Handlingen finns inte i stickprovet.")
             # Spara som audit_logg (efter JSON för strukturerad rapport + återbesök; orsak behålls för befintliga slagningar)
             logg(conn, "GRANSKNING", "BEDOMNING", "handling", handling_id, kanal="WEBB",
                  aktor_id=str(user["id"]),
@@ -2057,7 +2069,7 @@ def register_ui_routes(app):
                 raise HTTPException(404, "Ärendet finns inte.")
             handlings = conn.execute("""
                 SELECT h.id, h.inkom_at, h.upprattad_at, h.riktning, h.beskrivning, h.granskad_av, h.gallrad_at,
-                       h.makulerad_at, h.process_kod, h.sekretess_lagrum
+                       h.makulerad_at, h.process_kod, h.sekretess_lagrum, h.sekretess_falt
                 FROM handling h
                 WHERE h.arende_id = ?
                 ORDER BY COALESCE(h.inkom_at, h.upprattad_at) DESC
@@ -2069,6 +2081,9 @@ def register_ui_routes(app):
             handlings = [dict(h) for h in handlings]
             for h in handlings:
                 h["ur_hinder"] = ur_arende_hinder(conn, h["id"]) if kan_lagga_till else "stängt"
+                # Revisorn ser fält som är dolda i diariet som [sekretess], som på handlingens sida (pass 03).
+                if user["roll"] == "REVISOR" and "beskrivning" in json.loads(h["sekretess_falt"] or "[]"):
+                    h["beskrivning"] = "[sekretess]"
             lt_q = request.query_params.get("q", "").strip()
             lt_utan = request.query_params.get("utan", "1" if not lt_q else "") == "1"
             lt_traffar, lt_antal = [], 0
@@ -2100,6 +2115,9 @@ def register_ui_routes(app):
                 begaran["handlingar"] = [dict(x) for x in conn.execute("""
                     SELECT h.id, h.beskrivning, bh.status, bh.lagrum FROM begaran_handling bh
                     JOIN handling h ON h.id = bh.handling_id WHERE bh.begaran_id = ?""", (begaran["id"],))]
+                if user["roll"] == "REVISOR":
+                    # Revisorn ser inte innehållet i begärandena (roles.md), bara att det finns en och dess tider (pass 03).
+                    begaran["begaran_text"], begaran["handlingar"] = "", []
             beslut = [dict(x) for x in conn.execute(
                 "SELECT id, typ, omfattning, beslutat_at, beslutsfattare FROM beslut WHERE arende_id = ? ORDER BY id", (id,))]
             for x in beslut:
@@ -3172,7 +3190,7 @@ def register_ui_routes(app):
         return Response(html, media_type="text/html")
 
     @app.get("/logg/verifiera")
-    async def logg_verifiera_sida(request: Request):
+    def logg_verifiera_sida(request: Request):  # inte async: verifieringen läser hela loggen (pa4)
         user = require_user(request)
         if user["roll"] != "REVISOR":
             raise HTTPException(403, "Bara revisorn kan verifiera loggen.")
@@ -3264,7 +3282,7 @@ def register_ui_routes(app):
         """Till kodsidan, med webbläsarens värde i en kaka. Utan e-postserver (demo) visas koden direkt."""
         from . import epost as epost_mod
         saker = os.environ.get("DIARIUM_HTTPS", "") == "1"
-        if epost_mod.installd():
+        if epost_mod.installd() or not demolage():
             resp = Response(status_code=303, headers={"Location": "/inlogg/kod"})
         else:
             resp = _steg2_sida(request, webb, kod=kod)
@@ -3354,6 +3372,9 @@ def register_ui_routes(app):
                             (rad["anvandare_id"], timme)).fetchone()[0] >= 5:
                 return _steg2_sida(request, webb, fel="Du har fått många mejl den senaste timmen. Använd det senaste, "
                                                       "eller vänta en stund.", status=429)
+            if konto.for_manga_fel_koder(conn, rad["anvandare_id"]):
+                return _steg2_sida(request, webb, fel="För många fel koder den senaste timmen. Vänta en stund.",
+                                   status=429)
             anv = conn.execute("SELECT id, namn, epost FROM anvandare WHERE id = ?", (rad["anvandare_id"],)).fetchone()
             with konto.utkorg() as ut, conn:
                 ny_webb, kod = konto.starta_inlogg(conn, anv)
@@ -3425,6 +3446,12 @@ def register_ui_routes(app):
                              kanal="webb", aktor_id=str(rad["id"]))
                     return _inloggad_svar(conn, {"anvandare_id": rad["id"]}, request)
                 # Rätt lösenord räcker inte: steg två är en kod eller länk i mejlet (IMY, användaren 2026-10-15).
+                from . import epost as epost_mod
+                if not epost_mod.installd() and not demolage():
+                    return fel("Koden kan inte mejlas: ingen e-postserver är inställd. Kontakta systemadministratören.",
+                               503)
+                if konto_mod.for_manga_fel_koder(conn, rad["id"]):
+                    return fel("För många fel koder den senaste timmen. Vänta en stund och försök igen.", 429)
                 with konto_mod.utkorg() as ut, conn:
                     webb, kod = konto_mod.starta_inlogg(conn, rad)
                     from .db import logg
@@ -3439,9 +3466,9 @@ def register_ui_routes(app):
         if not token:
             return fel("Skriv din e-postadress och ditt lösenord.", 400)
 
-        from .auth import SPARR, fran_kod
+        from .auth import fran_kod, kod_fel, kod_sparrad
         adress = request.client.host if request.client else "okänd"
-        kvar = SPARR.spärrad(adress)
+        kvar = kod_sparrad(adress)
         if kvar:
             return fel(f"För många felaktiga försök. Vänta {max(1, kvar // 60)} minuter och försök igen. "
                        "Har du glömt koden? Kontakta systemadministratören.", 429)
@@ -3449,7 +3476,7 @@ def register_ui_routes(app):
         try:
             row = fran_kod(conn, token)
             if not row:
-                if SPARR.misslyckad(adress):
+                if kod_fel(adress):
                     from .db import logg
                     with conn:
                         logg(conn, "SYSTEM", "INLOGG_SPARRAD", kanal="webb", efter=json.dumps({"adress": adress}))
@@ -3592,7 +3619,9 @@ def register_ui_routes(app):
         vilka adresser som finns i diariet (spec 8)."""
         from . import konto
         from .auth import SPARR
-        adress = request.client.host if request.client else "okänd"
+        # Egen räknare: glömt-formuläret prövar ingen hemlighet och ska inte spärra inloggningen för alla bakom samma
+        # adress (säkerhetsgranskningen pass 03).
+        adress = "glomt:" + (request.client.host if request.client else "okänd")
         kvar = SPARR.spärrad(adress)
         if kvar:
             return _konto_sida(request, "glomt.html",
@@ -3662,6 +3691,8 @@ def register_ui_routes(app):
                         raise HTTPException(400, str(e), headers={"X-Fel-Falt": "aterhall_epost"})
                 anv = conn.execute("SELECT id, namn, epost, aterhall_epost FROM anvandare WHERE id = ?",
                                    (user["id"],)).fetchone()
+                if not anv["epost" if vilken == "INLOGGNING" else "aterhall_epost"]:
+                    raise HTTPException(400, "Kontot har ingen sådan adress att bekräfta.")
                 kod = konto.skicka_verifiering(conn, anv, vilken)
             if not await ut.skicka():
                 return _verifiera_sida(request, user, status=502, fel="Mejlet kunde inte skickas just nu. Försök igen om en stund.")
@@ -3670,7 +3701,7 @@ def register_ui_routes(app):
                                        fel="För många länkar under det senaste dygnet. Försök igen i morgon.")
             # Koden visas bara utan e-postserver (demo). Annars bevisar bara mejlet att adressen är din.
             from . import epost
-            return _verifiera_sida(request, user, kod=None if epost.installd() else kod)
+            return _verifiera_sida(request, user, kod=kod if demolage() and not epost.installd() else None)
         finally:
             conn.close()
 

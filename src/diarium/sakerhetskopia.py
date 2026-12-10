@@ -398,54 +398,16 @@ def status(conn, nu=None):
             "varningar": varningar}
 
 
-def aterlas(kalla, db_mal, store_mal, skriv_over=False, journal=None):
-    """Läs tillbaka en kopia eller en blob till en databas och ett filförråd.
-    Kontrollerar alltid kopian först. Skriver inte över något som finns, om du inte säger till.
-    Gör om gallringar som skett efter att kopian togs (gallringsjournalen)."""
-    if os.path.exists(db_mal) and not skriv_over:
-        raise OSError(f"{db_mal} finns redan. Lägg till --skriv-over om den ska ersättas.")
-    kop_tid = None
-    with tempfile.TemporaryDirectory() as tmp:
-        mapp = kalla
-        if os.path.isfile(kalla):
-            tar = os.path.join(tmp, "kopia.tar.gz")
-            if kalla.endswith(".gpg"):
-                dekryptera(kalla, tar)
-            else:
-                shutil.copy2(kalla, tar)
-            with tarfile.open(tar) as t:
-                t.extractall(os.path.join(tmp, "ut"), filter="data")  # filter=data: inga sökvägar ut ur mappen
-            inne = [d for d in sorted(os.listdir(os.path.join(tmp, "ut"))) if d.startswith("diarium-")]
-            if not inne:
-                raise OSError("Blobben innehåller ingen kopia.")
-            mapp = os.path.join(tmp, "ut", inne[0])
-        res = kontrollera(mapp)
-        if not res["ok"]:
-            raise OSError("Kopian är inte hel, den läses inte tillbaka: " + "; ".join(res["fel"][:5]))
-        # Läs koptid från KONTROLL.json, annars från mappnamnet
-        kont = os.path.join(mapp, "KONTROLL.json")
-        if os.path.exists(kont):
-            with open(kont, encoding="utf-8") as f:
-                kop_tid = json.load(f).get("tid")
-        if kop_tid is None:
-            kop_tid = os.path.basename(mapp)[len("diarium-"):]
-        os.makedirs(os.path.dirname(os.path.abspath(db_mal)) or ".", exist_ok=True)
-        os.makedirs(store_mal, exist_ok=True)
-        shutil.copy2(os.path.join(mapp, "diarium.db"), db_mal)
-        for rot, _, filer in os.walk(os.path.join(mapp, "filer")):
-            for namn in filer:
-                ut = os.path.join(store_mal, namn[:2], namn)
-                os.makedirs(os.path.dirname(ut), exist_ok=True)
-                if not os.path.exists(ut):
-                    shutil.copy2(os.path.join(rot, namn), ut)
-    # Gör om gallringar som skett efter koptiden
+def aterspela_journal(db_mal, store_mal, kop_tid, journal=None):
+    """Gör om gallringar och makuleringar i gallringsjournalen som skett efter kop_tid ("%Y-%m-%dT%H%M%S").
+    Returnerar (gallrade handlingar, varning eller None). Används för både kopior och exporter."""
+    kop_dt = datetime.strptime(kop_tid, "%Y-%m-%dT%H%M%S")
     from . import service
     from .db import connect as db_connect
     from .store import Store
     gallrings_journal = journal if journal is not None else service.gallringsjournal_sokvag()
     gallrat_igen = []
     varning = None
-    kop_dt = datetime.strptime(kop_tid, "%Y-%m-%dT%H%M%S")
     if not os.path.exists(gallrings_journal):
         gallrat_igen = []
         varning = f"Ingen gallringsjournal hittades ({gallrings_journal}). Kontrollera att inget har gallrats sedan kopian togs."
@@ -493,6 +455,51 @@ def aterlas(kalla, db_mal, store_mal, skriv_over=False, journal=None):
         gallrat_igen = sorted(gallrat_igen)
         if trasiga:
             varning = f"{trasiga} trasig(e) rad(er) i gallringsjournalen."
+    return gallrat_igen, varning
+
+
+def aterlas(kalla, db_mal, store_mal, skriv_over=False, journal=None):
+    """Läs tillbaka en kopia eller en blob till en databas och ett filförråd.
+    Kontrollerar alltid kopian först. Skriver inte över något som finns, om du inte säger till.
+    Gör om gallringar som skett efter att kopian togs (gallringsjournalen)."""
+    if os.path.exists(db_mal) and not skriv_over:
+        raise OSError(f"{db_mal} finns redan. Lägg till --skriv-over om den ska ersättas.")
+    kop_tid = None
+    with tempfile.TemporaryDirectory() as tmp:
+        mapp = kalla
+        if os.path.isfile(kalla):
+            tar = os.path.join(tmp, "kopia.tar.gz")
+            if kalla.endswith(".gpg"):
+                dekryptera(kalla, tar)
+            else:
+                shutil.copy2(kalla, tar)
+            with tarfile.open(tar) as t:
+                t.extractall(os.path.join(tmp, "ut"), filter="data")  # filter=data: inga sökvägar ut ur mappen
+            inne = [d for d in sorted(os.listdir(os.path.join(tmp, "ut"))) if d.startswith("diarium-")]
+            if not inne:
+                raise OSError("Blobben innehåller ingen kopia.")
+            mapp = os.path.join(tmp, "ut", inne[0])
+        res = kontrollera(mapp)
+        if not res["ok"]:
+            raise OSError("Kopian är inte hel, den läses inte tillbaka: " + "; ".join(res["fel"][:5]))
+        # Läs koptid från KONTROLL.json, annars från mappnamnet
+        kont = os.path.join(mapp, "KONTROLL.json")
+        if os.path.exists(kont):
+            with open(kont, encoding="utf-8") as f:
+                kop_tid = json.load(f).get("tid")
+        if kop_tid is None:
+            kop_tid = os.path.basename(mapp)[len("diarium-"):]
+        os.makedirs(os.path.dirname(os.path.abspath(db_mal)) or ".", exist_ok=True)
+        os.makedirs(store_mal, exist_ok=True)
+        shutil.copy2(os.path.join(mapp, "diarium.db"), db_mal)
+        for rot, _, filer in os.walk(os.path.join(mapp, "filer")):
+            for namn in filer:
+                ut = os.path.join(store_mal, namn[:2], namn)
+                os.makedirs(os.path.dirname(ut), exist_ok=True)
+                if not os.path.exists(ut):
+                    shutil.copy2(os.path.join(rot, namn), ut)
+    # Gör om gallringar som skett efter koptiden
+    gallrat_igen, varning = aterspela_journal(db_mal, store_mal, kop_tid, journal)
     _logga(db_mal, "aterlasning", {"kalla": os.path.basename(kalla), "antal_filer": res["antal_filer"],
                                   "gallrat_igen": gallrat_igen})
     return {"db": db_mal, "filer": store_mal, "gallrat_igen": gallrat_igen, "varning": varning, **res}

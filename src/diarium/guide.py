@@ -475,7 +475,8 @@ def sidtext(conn, user, sida):
         elif h:
             fas, text = "samla", ("Handlingen är granskad." + ("" if h["arende_id"] else " Den hör inte till något ärende än. "
                                   "Hör den till en sak? Klicka Lägg i ett ärende."))
-    m = re.fullmatch(r"/begaran/(\d+)", vag)
+    # Revisorn öppnar inte begärandena: sidan kommer från webbläsaren och ger inget om en begäran (säkerhetsgranskningen pass 03).
+    m = re.fullmatch(r"/begaran/(\d+)", vag) if (user or {}).get("roll") != "REVISOR" else None
     if m:
         b = conn.execute("SELECT b.*, (SELECT COUNT(*) FROM begaran_handling bh WHERE bh.begaran_id = b.id) AS antal "
                          "FROM begaran b WHERE b.id = ?", (int(m.group(1)),)).fetchone()

@@ -245,8 +245,14 @@ def registrera_rutter(app):
                     # Dubblett-Message-ID: flytta aldrig en handling som redan ligger i diariet (B6).
                     dubletter += 1
                     continue
-                rad_h = conn.execute("SELECT arende_id FROM handling WHERE id = ?", (hid,)).fetchone()
+                rad_h = conn.execute("SELECT arende_id, avsandare, sekretess_lagrum FROM handling WHERE id = ?", (hid,)).fetchone()
                 if rad_h and rad_h["arende_id"] is None:
+                    # Samma sekretessgolv som klagomålet från webbformuläret (säkerhetsgranskningen pass 03).
+                    if not json.loads(rad_h["sekretess_lagrum"] or "[]"):
+                        with conn:
+                            conn.execute("UPDATE handling SET sekretess_lagrum = ?, sekretess_falt = ? WHERE id = ?",
+                                         (json.dumps(["OSL 23:2 st.3"]),
+                                          json.dumps(["avsandare"]) if (rad_h["avsandare"] or "").strip() else None, hid))
                     handling_koppla(conn, hid, aid, aktor=aktor)
                     hids.append(hid)
             if user["roll"] == "HUVUDMAN":

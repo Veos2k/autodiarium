@@ -119,7 +119,8 @@ def for_anmalan(conn, k):
 # ---- FIL -----------------------------------------------------------------------------------------------------------
 
 def _fil_giltigt(conn, r):
-    if not r or r["status"] != "OPPET" or (r["giltig_till"] or "") < _tid():
+    from .service import utgangen
+    if not r or r["status"] != "OPPET" or utgangen(r["giltig_till"]):
         return None
     # Har registratorn redan bestämt om alla filerna behövs inget samtal.
     if not conn.execute("SELECT 1 FROM inlamning WHERE samtal_id = ? AND status IN ('BEDOMD', 'VANTAR_AI')", (r["id"],)).fetchone():
@@ -151,7 +152,7 @@ def oppna_fil_for_epost(conn, epost):
         return []
     rader_ = conn.execute(
         "SELECT id, skapad_at, giltig_till FROM samtal "
-        "WHERE sort = 'FIL' AND lower(epost) = ? AND status = 'OPPET' AND giltig_till >= ? ORDER BY id DESC",
+        "WHERE sort = 'FIL' AND lower(epost) = ? AND status = 'OPPET' AND julianday(giltig_till) >= julianday(?) ORDER BY id DESC",
         (epost.strip().lower(), _tid()),
     ).fetchall()
     ut = []

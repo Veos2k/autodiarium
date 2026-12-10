@@ -87,12 +87,23 @@ def avsandarnamn(avsandare=None):
 UTSKICK_RUBRIK = "X-Autodiarium-Utskick"
 
 
+def utskick_markering(message_id):
+    """Rubrikens värde: en HMAC av mejlets Message-ID. En avsändare utifrån kan inte sätta den och därmed hålla sitt mejl
+    utanför diariet (säkerhetsgranskningen pass 03). Nyckeln är SMTP-lösenordet och DIARIUM_KOD_NYCKEL, som bara
+    servern har."""
+    import hashlib
+    import hmac
+    nyckel = f"{varde('pass') or ''}\n{os.environ.get('DIARIUM_KOD_NYCKEL', '')}".encode()
+    return hmac.new(nyckel, str(message_id or "").strip().encode(), hashlib.sha256).hexdigest()[:32]
+
+
 def eget_utskick(msg):
     """Är mejlet diariets eget utskick (en bekräftelse, ett kvitto, en fråga)? Det är ett funktionsdokument och
     registreras aldrig (användaren 2026-11-02: "de ska inte sparas alls"). Känns igen på rubriken som skicka sätter,
     eller på att avsändaren är diariets egen adress."""
+    import hmac
     import re
-    if msg.get(UTSKICK_RUBRIK):
+    if hmac.compare_digest(str(msg.get(UTSKICK_RUBRIK) or ""), utskick_markering(msg.get("Message-ID"))):
         return True
     # Den råa rubriken: tolkningen ger upp vid ett visningsnamn med hakparentes utan citattecken.
     try:
@@ -117,7 +128,9 @@ def skicka(till, amne, text, avsandare=None):
     msg["From"] = formataddr((avsandarnamn(avsandare), varde("from") or varde("user") or "diarium@localhost"))
     msg["To"] = till
     msg["Subject"] = amne
-    msg[UTSKICK_RUBRIK] = "1"  # så att diariet aldrig registrerar sitt eget mejl (eget_utskick)
+    from email.utils import make_msgid
+    msg["Message-ID"] = make_msgid(domain=(varde("from") or varde("user") or "diarium@localhost").split("@")[-1])
+    msg[UTSKICK_RUBRIK] = utskick_markering(msg["Message-ID"])  # diariet registrerar aldrig sitt eget mejl
     msg.set_content(text)
     # Serverns certifikat kontrolleras alltid (utan context kontrollerar smtplib inte certifikatet).
     tls = ssl.create_default_context()

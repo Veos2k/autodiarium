@@ -76,7 +76,8 @@ def hitta(conn, token):
     if not token or len(token) > 100:
         return None
     r = conn.execute("SELECT * FROM anmal_utkast WHERE token_hash = ?", (_hash(token),)).fetchone()
-    if not r or r["giltig_till"] < _nu().isoformat(timespec="seconds"):
+    from .service import utgangen
+    if not r or utgangen(r["giltig_till"]):
         return None
     return {"id": r["id"], "epost": r["epost"], "v": json.loads(r["data"]), "giltig_till": r["giltig_till"]}
 

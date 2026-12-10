@@ -191,8 +191,9 @@ def seedmall(tmp_path_factory, worker_id):
 @pytest.fixture(autouse=True)
 def _nollstall_inloggningssparr():
     """Spärren mot gissade koder finns i minnet. Varje test börjar utan tidigare fel."""
-    from diarium.auth import SPARR
+    from diarium.auth import SPARR, SPARR_KOD
     SPARR._fel.clear()
+    SPARR_KOD._fel.clear()
     yield
 
 

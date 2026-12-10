@@ -2333,7 +2333,8 @@ document.body.addEventListener('htmx:afterRequest', e => {
                 const c = document.createElement('code'); c.textContent = m[1]; rot.append(c);
             } else if (m[2] !== undefined) {
                 const url = m[3];
-                if (url.startsWith('/') && !url.startsWith('//')) {
+                // Bara sidor i diariet: "/\\evil.example" läses av webbläsaren som en annan webbplats (pass 03).
+                if (url.startsWith('/') && !url.startsWith('//') && !url.includes('\\')) {
                     const a = document.createElement('a'); a.href = url; a.textContent = m[2]; rot.append(a);
                 } else {
                     rot.append(document.createTextNode(m[2]));
