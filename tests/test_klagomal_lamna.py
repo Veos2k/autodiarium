@@ -48,9 +48,12 @@ def test_publikt_klagomal_form_validering_triage_och_grans(env):
     client, db = env
     anonym = TestClient(client.app)
 
-    # 1. Länkar och formulärstruktur.
-    assert 'href="/klagomal/lamna"' in anonym.get("/hjalp").text
-    assert 'href="/klagomal/lamna"' in anonym.get("/hjalp/externa/klagomal_och_synpunkter").text
+    # 1. Länkar och formulärstruktur. Ändrat medvetet (beslut av användaren 2026-12-10, I1/I3): allmänheten mejlar;
+    # formuläret tar bara emot inloggade och personal bakom porten.
+    assert 'href="/klagomal/lamna"' not in anonym.get("/hjalp").text
+    assert 'href="/klagomal/lamna"' not in anonym.get("/hjalp/externa/klagomal_och_synpunkter").text
+    assert anonym.get("/klagomal/lamna").status_code == 403
+    porten(anonym)
     r = anonym.get("/klagomal/lamna")
     assert r.status_code == 200
     s = BeautifulSoup(r.text, "html.parser")

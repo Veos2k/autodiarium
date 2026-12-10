@@ -3903,8 +3903,11 @@ def register_ui_routes(app):
 
     @app.get("/oppet/begar")
     async def oppet_begar(request: Request, handling: str = "", arende: str = ""):
+        from . import porten
         conn = get_db()
         try:
+            if (stopp := porten.stoppa(conn, request)):
+                return stopp
             html = _begar_mall(request, conn, handling, arende)
         finally:
             conn.close()
@@ -3922,6 +3925,9 @@ def register_ui_routes(app):
         handling, arende = str(form.get("handling") or ""), str(form.get("arende") or "")
         conn = get_db()
         try:
+            from . import porten
+            if (stopp := porten.stoppa(conn, request)):
+                return stopp
             portal = bladdra.portal_pa(conn)
             fel = falt = None
             if form.get("webbplats"):  # fältet syns inte för människor; bara robotar fyller i det

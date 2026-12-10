@@ -1350,6 +1350,10 @@ def _nya_kolumner(conn):
     for col in ("kommentar TEXT", "avsla INTEGER NOT NULL DEFAULT 0"):
         if tja_cols and col.split()[0] not in tja_cols:
             conn.execute(f"ALTER TABLE tjanstebegaran_ai ADD COLUMN {col}")
+    # Styrelsens val i ett styrdokument med flera möjliga beslut (styrdokument.valen, 2026-12-10).
+    sd_cols = [r[1] for r in conn.execute("PRAGMA table_info(styrdokument)")]
+    if sd_cols and "val" not in sd_cols:
+        conn.execute("ALTER TABLE styrdokument ADD COLUMN val TEXT")
 
 
 def _roll_sysadmin(conn):

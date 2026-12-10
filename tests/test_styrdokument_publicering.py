@@ -62,7 +62,7 @@ def test_personuppgiftsbitradesavtalet_visas_bara_om_skolan_valjer_det(env):
     anonym = _oppen(db)
     s = BeautifulSoup(anonym.get("/styrdokument").text, "html.parser")
     rad = s.select_one("#gallande tr[data-nyckel=personuppgiftsbitradesavtal]")
-    assert rad and not rad.find("a", href="/styrdokument/personuppgiftsbitradesavtal/fil") and "begära" in rad.get_text()
+    assert rad and not rad.find("a", href="/styrdokument/personuppgiftsbitradesavtal/fil") and "Begär" in rad.get_text()  # versalt sedan 2026-12-10 (länken till hjälpen)
     assert anonym.get("/styrdokument/personuppgiftsbitradesavtal/fil").status_code == 404
     # Inloggad i diariet: vägen till handlingen.
     s = BeautifulSoup(client.get("/styrdokument").text, "html.parser")

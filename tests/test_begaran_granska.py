@@ -12,6 +12,11 @@ from bs4 import BeautifulSoup
 from test_begaran_ai import call_tool, demo, _utredning  # noqa: F401
 from test_ui_flows import env, logga_in  # noqa: F401
 
+import sys  # noqa: E402
+import os  # noqa: E402
+sys.path.insert(0, os.path.dirname(__file__))
+from anmal_hjalp import porten  # noqa: E402
+
 
 def _llm(logg):
     async def llm(prompt, system_prompt=None, schema=None):
@@ -277,7 +282,11 @@ def test_att_gora_skicka_och_oppet_begar_myndighet(env):
     client, db = env
     # 1. P1-EXT-07: /oppet/begar (myndighet + validering + svarshuvud + vanlig anonym begäran).
     anonym = TestClient(client.app)
-    assert 'href="/oppet/begar"' in anonym.get("/hjalp/externa/myndigheter").text
+    # Ändrat medvetet (beslut av användaren 2026-12-10, I1/I3): myndigheten mejlar, och formuläret tar bara emot
+    # inloggade och personal bakom porten. Här fyller personal bakom porten i det.
+    assert 'href="/oppet/begar"' not in anonym.get("/hjalp/externa/myndigheter").text
+    assert anonym.get("/oppet/begar").status_code == 403
+    porten(anonym)
     det = BeautifulSoup(anonym.get("/oppet/begar").text, "html.parser").select_one("details#begar-myndighet")
     assert det and det.select_one('input[type="checkbox"][name="myndighet"][value="1"]') and det.select_one('input[name="extern_ref"]') and det.select_one('input[name="lagstod"]')
     r_f1 = anonym.post("/oppet/begar", data={"text": "Vi begär ut utredning och närvarouppgifter för tillsynsärende.", "onskad_form": "PA_STALLET", "myndighet": "1", "extern_ref": "SOC 2027/42"})

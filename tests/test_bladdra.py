@@ -9,6 +9,10 @@ from fastapi.testclient import TestClient
 
 from test_ui_flows import env, logga_in, rader  # noqa: F401
 
+import sys  # noqa: E402
+sys.path.insert(0, os.path.dirname(__file__))
+from anmal_hjalp import porten  # noqa: E402
+
 
 def _sql(db, sql, *par):
     c = sqlite3.connect(db)
@@ -193,7 +197,10 @@ def test_portalens_pdf_saknar_personuppgifter_och_begaran_fran_portalen(env, mon
     # Portalen söker inte i dokumentens text: en träff skulle visa att namnet står i en handling.
     assert f"/oppet/handlingar/{hid}" not in anonym.get("/oppet?q=lina.b").text
 
-    # Begär handlingen utan att logga in.
+    # Begär handlingen. Ändrat medvetet (beslut av användaren 2026-12-10, I1): förut utan inloggning; nu bara för
+    # inloggade och personal bakom porten.
+    assert anonym.get(f"/oppet/begar?handling={hid}").status_code == 403
+    porten(anonym)
     form = anonym.get(f"/oppet/begar?handling={hid}").text
     assert "Begär att få ta del av handlingar" in form and 'name="handling"' in form
     fel = anonym.post("/oppet/begar", data={"text": "Jag vill ha handlingen", "onskad_form": "EPOST", "kontakt": ""})

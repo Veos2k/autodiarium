@@ -5,7 +5,7 @@ Det här kapitlet täcker begäran om allmän handling, sekretessprövning, öve
 ## Begäran om allmän handling (29 kap. 16 a–16 c §§ skollagen)
 
 1. **Anonymitet och efterforskningsförbud:** Den som begär ut en allmän handling behöver inte ange namn eller syfte (2 kap. 18 § tryckfrihetsförordningen). Fråga bara efter kontaktuppgifter om det behövs för att skicka kopior eller för sekretessprövningen.
-2. **Myndighetsbegäran:** På `/oppet/begar` kan en myndighet eller kommun kryssa i att begäran görs för en myndighet. Där kan den också ange sitt externa diarienummer och lagstöd. Uppgifterna syns direkt på begäransidan.
+2. **Myndighetsbegäran:** En myndighet eller kommun mejlar sin begäran. Formuläret `/oppet/begar` visas bara för inloggade och för personal bakom porten. Där kryssar du i att begäran görs för en myndighet och anger det externa diarienumret och lagstödet. Uppgifterna syns direkt på begäransidan.
 3. **Skyndsamhet:** Skolans tidsmål visas på begäransidan (standard 2 arbetsdagar utan sekretessprövning). Läsa på plats är alltid gratis (29 kap. 16 b § skollagen).
 4. **Samla handlingar:** Kontrollera AI-stödets förslag och gör egna sökningar på begäransidan. AI-stödet söker i flera varv och visar alla sina sökord. Det läser aldrig handlingar med begränsad behandling (GDPR artikel 18). Träffar en sådan handling sökorden, står det i rutan, med en länk. Pröva själv om den hör till begäran. Alla sökord du använder dokumenteras. När du är klar klickar du **Listan är klar – pröva nu**.
 

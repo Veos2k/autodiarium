@@ -21,7 +21,7 @@
 <td>{% if d.fil %}<a href="/styrdokument/{{ d.nyckel }}/fil">{{ ikon("dokument") }} Öppna</a>{% endif %}</td>
 {% else %}
 <td>{{ d.titel }}</td><td>{{ d.datum | dag }}</td><td>{{ d.beslutas_av }}</td>
-<td>{% if diariet %}<a href="/handlingar/{{ d.handling_id }}">Handling {{ d.lopnr or d.handling_id }} i diariet</a>{% else %}Finns i diariet. {% if portal %}<a href="/oppet/begar">Begär att få ta del av det</a>.{% else %}Du kan begära att få ta del av det hos skolan.{% endif %}{% endif %}</td>
+<td>{% if diariet %}<a href="/handlingar/{{ d.handling_id }}">Handling {{ d.lopnr or d.handling_id }} i diariet</a>{% else %}Finns i diariet. <a href="/hjalp/externa/begara_handlingar">Begär att få ta del av det</a>.{% endif %}</td>
 {% endif %}
 </tr>{% endfor %}</tbody></table></div>
 {% else %}

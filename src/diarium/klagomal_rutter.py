@@ -529,10 +529,12 @@ def registrera_rutter(app):
 
     @app.get("/klagomal/lamna")
     async def klagomal_lamna_form(request: Request):
-        """Publikt webbformulär för att lämna klagomål eller synpunkter (P1-EXT-01). Ingen inloggning."""
+        """Webbformulär för att lämna klagomål eller synpunkter (P1-EXT-01). Bara inloggade och personal bakom porten
+        (I1, docs/plan/2026-12-10_inlamning_bakom_porten.md)."""
+        from . import porten
         conn = get_db()
         try:
-            return _klagomal_lamna_sida(request, conn)
+            return porten.stoppa(conn, request) or _klagomal_lamna_sida(request, conn)
         finally:
             conn.close()
 
@@ -562,6 +564,9 @@ def registrera_rutter(app):
 
         conn = get_db()
         try:
+            from . import porten
+            if (stopp := porten.stoppa(conn, request)):
+                return stopp
             enheter = _tillatna_enheter(conn)
             fel = falt = None
             if str(form.get("webbplats") or "").strip():

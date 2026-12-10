@@ -31,7 +31,7 @@
     </form>
     <p class="bladdra-fakta"><span><strong>{{ trad.totalt }}</strong> {{ "handling" if trad.totalt == 1 else "handlingar" }}</span>
         <span><strong>{{ trad.processer | length }}</strong> {{ "process" if trad.processer | length == 1 else "processer" }}</span>
-        {% if publik %}<a class="knapp sekundar" href="/oppet/begar">Begär handlingar</a>{% endif %}</p>
+        {% if publik %}<a class="knapp sekundar" href="/hjalp/externa/begara_handlingar">Begär handlingar</a>{% endif %}</p>
 </section>
 
 {% if not start %}

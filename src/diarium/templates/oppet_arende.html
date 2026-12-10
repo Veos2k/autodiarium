@@ -4,7 +4,7 @@
 {% block heading %}Ärende {{ a.arende_nr }}{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/oppet", "Till Öppet diarium") }}{% endblock %}
 {% block content %}
-<p><a class="knapp" href="/oppet/begar?arende={{ a.id }}">Begär handlingarna i ärendet</a></p>
+<p><a class="knapp" href="/hjalp/externa/begara_handlingar">Begär handlingarna i ärendet</a> Ange ärendenumret när du mejlar.</p>
 <table class="fakta">
     <tr><th scope="row">Rubrik</th><td>{{ a.rubrik }}</td></tr>
     <tr><th scope="row">Typ</th><td>{{ a.typ_text }}</td></tr>
@@ -14,5 +14,5 @@
 <h2>Handlingar</h2>
 {% with rader = a.handlingar, publik = true %}{% include "_bladdra_rader.html" %}{% endwith %}
 {% if a.dolda %}<p>Ärendet har {{ a.dolda }} {{ "handling" if a.dolda == 1 else "handlingar" }} till som inte visas här, till exempel för att {{ "den" if a.dolda == 1 else "de" }} inte har granskats eller prövats än. Du kan begära att få ta del av {{ "den" if a.dolda == 1 else "dem" }}.</p>{% endif %}
-<p><a class="knapp" href="/oppet/begar?arende={{ a.id }}">Begär handlingarna i ärendet</a></p>
+<p><a class="knapp" href="/hjalp/externa/begara_handlingar">Begär handlingarna i ärendet</a> Ange ärendenumret när du mejlar.</p>
 {% endblock %}

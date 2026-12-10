@@ -10,7 +10,7 @@
 Från den 1 januari 2027 har alla rätt att ta del av allmänna handlingar hos {{huvudman}}, på samma sätt som hos en kommunal skola (29 kap. 16 a § skollagen och 2 kap. 3 a § offentlighets- och sekretesslagen). Det gäller handlingar som har kommit in till oss eller upprättats hos oss från och med det datumet.
 
 ## Hur du gör
-- [Skicka din begäran direkt på webben](/oppet/begar), eller skicka ett mejl, skriv ett brev, ring eller besök oss. Du behöver inte använda någon blankett.
+- Skicka ett mejl till {{kontakt_epost}}, skriv ett brev, ring eller besök oss. Du behöver inte använda någon blankett.
 - Beskriv så tydligt du kan vad du vill ha, till exempel tidsperiod, skolenhet, ärendenummer eller typ av handling.
 - Du får vara anonym. Vi får inte fråga vem du är eller varför du vill ha handlingen, om det inte behövs för att vi ska kunna pröva sekretess (29 kap. 16 c § skollagen). Även då är det frivilligt att svara, men utan uppgifterna kan vi ibland inte lämna ut sekretessbelagt innehåll.
 - Vill du få handlingarna skickade behöver vi en e-postadress eller postadress. Det är också frivilligt — du kan alltid hämta eller läsa på plats.

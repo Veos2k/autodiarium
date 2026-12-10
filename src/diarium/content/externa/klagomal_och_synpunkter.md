@@ -4,7 +4,7 @@
 >
 > - Är något fel i förskolan, skolan eller fritidshemmet vill vi veta det så att vi kan rätta till det.
 > - Börja gärna med att prata med personalen eller rektorn på enheten.
-> - Om problemet finns kvar kan du [lämna ditt klagomål här på webben](/klagomal/lamna), skicka mejl, skriva brev eller ringa.
+> - Om problemet finns kvar kan du skicka mejl, skriva brev eller ringa.
 > - Du kan klaga anonymt, och namn på barn och familjer hålls hemliga i vårt diarium.
 
 Vi vill att barn, elever och vårdnadshavare ska trivas och få en bra utbildning. Om du är missnöjd med något i förskolan, förskoleklassen, grundskolan eller fritidshemmet vill vi att du hör av dig så att vi kan utreda och åtgärda brister. Enligt skollagen har {{huvudman}} skriftliga rutiner för att ta emot och utreda klagomål mot utbildningen.
@@ -12,8 +12,8 @@ Vi vill att barn, elever och vårdnadshavare ska trivas och få en bra utbildnin
 ## Steg 1: Prata med personalen eller rektorn
 Ofta går ett problem snabbast att lösa nära verksamheten. Börja gärna med att kontakta barnets mentor, lärare, förskollärare eller rektorn på skolenheten.
 
-## Steg 2: Lämna klagomål på webben eller direkt till huvudmannen
-Om frågan inte blir löst, eller om du vill vända dig direkt till huvudmannen (styrelsen), kan du [lämna ditt klagomål i vårt webbformulär](/klagomal/lamna), skicka e-post till {{kontakt_epost}} eller skriva brev till {{postadress}}. Du kan också ringa {{kontakt_telefon}} eller besöka oss.
+## Steg 2: Lämna klagomål till huvudmannen
+Om frågan inte blir löst, eller om du vill vända dig direkt till huvudmannen (styrelsen), kan du skicka e-post till {{kontakt_epost}} eller skriva brev till {{postadress}}. Du kan också ringa {{kontakt_telefon}} eller besöka oss.
 
 - Beskriv vad som har hänt, vilken del av verksamheten det gäller och när det inträffade.
 - Du kan lämna synpunkter anonymt, men om du vill ha skriftlig återkoppling behöver vi en e-postadress eller postadress.

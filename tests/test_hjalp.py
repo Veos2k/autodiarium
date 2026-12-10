@@ -125,11 +125,13 @@ def test_hjalp_design_kontakt_styrdokument_och_lassidor(env):
     kontakt = soup.select_one(".hjalp-kontakt").get_text(" ", strip=True)
     assert "Exempelskolan AB" in kontakt and "Snabbfakta" in kontakt
     hero_hrefs = {a["href"] for a in soup.select(".hjalp-hero-knappar a")}
-    assert "/oppet/begar" in hero_hrefs and "/inlogg" not in hero_hrefs
+    # Ändrat medvetet (beslut av användaren 2026-12-10, I1/I3): allmänheten mejlar; knapparna leder till hjälpen.
+    assert "/hjalp/externa/begara_handlingar" in hero_hrefs and "/oppet/begar" not in hero_hrefs
+    assert "/inlogg" not in hero_hrefs
     assert "/installningar" not in r.text and "/hjalp/handbok/" not in r.text
 
     r_beg = client.get("/hjalp/externa/begara_handlingar")
-    assert r_beg.status_code == 200 and "vardagar vardagar" not in r_beg.text and "/oppet/begar" in r_beg.text
+    assert r_beg.status_code == 200 and "vardagar vardagar" not in r_beg.text and "/oppet/begar" not in r_beg.text  # I3, 2026-12-10
     beg_txt = BeautifulSoup(r_beg.text, "html.parser").get_text(" ", strip=True)
     assert "{{" not in beg_txt and "}}" not in beg_txt and "hämtlänk" in beg_txt and "arbetsdag" in beg_txt
 

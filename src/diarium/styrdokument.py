@@ -122,8 +122,6 @@ def forbered(conn):
         id INTEGER PRIMARY KEY, nyckel TEXT NOT NULL, status TEXT NOT NULL, text_md TEXT NOT NULL, ref_id INTEGER,
         skapad_at TEXT, skapad_av TEXT, utkast_sha TEXT, handling_id INTEGER, signering TEXT,
         registrerad_at TEXT, registrerad_av TEXT, val TEXT)""")
-    if "val" not in {r[1] for r in conn.execute("PRAGMA table_info(styrdokument)")}:
-        conn.execute("ALTER TABLE styrdokument ADD COLUMN val TEXT")
 
 
 def _rad(r):

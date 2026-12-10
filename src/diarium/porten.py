@@ -125,6 +125,15 @@ def hitta(conn, request):
     return conn.execute("SELECT id, epost FROM porten WHERE sess_hash = ? AND sess_till > ?", (_hash(kod), _tid())).fetchone()
 
 
+def stoppa(conn, request):
+    """None för en inloggad användare eller en person bakom porten; annars porten (403). Bara de får lämna in något
+    (I1, docs/plan/2026-12-10_inlamning_bakom_porten.md, beslut av användaren 2026-12-10)."""
+    from .auth import anvandare
+    if anvandare(conn, request) or hitta(conn, request):
+        return None
+    return sida(conn, status=403)
+
+
 def avsluta(conn, request):
     s = hitta(conn, request)
     if s:
