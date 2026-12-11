@@ -143,6 +143,9 @@ def ta_kopia(db_path, store, mal):
         kalla.backup(kopia)
     shas = [r[0] for r in kopia.execute("SELECT DISTINCT sha256 FROM fil")]
     kalla.close()
+    # En fil utan -wal och -shm: de ändras när kopian öppnas och skulle bryta signaturen, och återläsningen tar bara
+    # med diarium.db.
+    kopia.execute("PRAGMA journal_mode=DELETE")
     kopia.close()
     # Filerna ändras aldrig. En tidigare kopia i samma mål återanvänds med hårda länkar när det går.
     tidigare = sorted(d for d in os.listdir(mal) if d.startswith("diarium-") and d != os.path.basename(mapp))

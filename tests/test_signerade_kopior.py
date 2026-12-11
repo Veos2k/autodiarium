@@ -57,9 +57,14 @@ def _andra_db(path):
     c.close()
 
 
-def test_s1_nyckeln_ligger_bredvid_databasen_och_inte_i_kopian(env, tmp_path):
+def test_s1_nyckeln_ligger_bredvid_databasen_och_inte_i_kopian(env, tmp_path, monkeypatch):
+    from diarium import db as db_mod
     client, db = env
     mapp = _redo(client, tmp_path)
+    monkeypatch.setattr(db_mod, "FAST_TEST_DB", False)  # WAL som i drift (testerna kör annars med journal i minnet)
+    c = sqlite3.connect(db)
+    c.execute("PRAGMA journal_mode=WAL")
+    c.close()
     assert _post(client, {"typ": "KOPIA"}).status_code in (200, 204)
     nyckel = os.path.join(os.path.dirname(os.path.abspath(db)), "kopia-nyckel")
     assert os.path.exists(nyckel)
@@ -67,6 +72,7 @@ def test_s1_nyckeln_ligger_bredvid_databasen_och_inte_i_kopian(env, tmp_path):
     innehall = open(nyckel, "rb").read()
     assert len(innehall) >= 32
     kopia = mapp / _senaste(db, "KOPIA")
+    assert sorted(os.listdir(kopia)) == ["KONTROLL.json", "SIGNATUR", "diarium.db", "filer"]
     for rot, _, filer in os.walk(kopia):
         assert "kopia-nyckel" not in filer
         for namn in filer:
