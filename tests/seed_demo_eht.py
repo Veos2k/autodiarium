@@ -270,6 +270,21 @@ def fyll(katalog):
     return antal, borta
 
 
+def _skannad_rapport(c, store):
+    """En skannad pappershandling i demon: rastvaktens händelserapport om Elsa (bilden gjord med en bild-AI 2026-12-11,
+    allt påhittat). Sidan har ingen text, så servern läser den med Tesseract när den maskas (skanning.py)."""
+    from diarium import service as s
+    from diarium.intake import ingest
+    with open(os.path.join(os.path.dirname(__file__), "fixtures", "demo", "skannad_handelserapport.pdf"), "rb") as f:
+        hid = ingest(c, store, f.read(), "skanner_2026-11-19.pdf", "application/pdf", kanal="SKANNER")
+    s.klassa(c, hid, "inkommen_handling", "ALLMAN", "3.3", "UPPRATTAD", "2026-11-18", "Skolan", "",
+             "Händelserapport från rasten – åk 4B", ["OSL 23:2 st.2"], [],
+             "Rapporten beskriver en händelse mellan två elever med namn. Uppgifterna kan omfattas av sekretess "
+             "enligt 23 kap. 2 § andra stycket OSL.", aktor=("AI", None))
+    s.tagg_satt(c, hid, ["rapport", "olycka-och-tillbud", "grundskola-4-6", "trygghet-och-studiero", "via-skanner"])
+    return hid
+
+
 def _koppla_demo_begaran_3(katalog):
     """Återkoppla demo-begäran 3 till en verklig kränkningsutredning från elevärendena, eftersom
     _ta_bort_gamla_kranknings_arendet tog bort den gamla PDF:en. Då har /beslut/3 ett riktigt
@@ -294,15 +309,27 @@ def _koppla_demo_begaran_3(katalog):
         ).fetchone()
         if not utr:
             return
+        store = Store(os.path.join(katalog, "obj"))
+        skannad = _skannad_rapport(c, store)
         s.begaran_foresla(c, 3, [{
             "handling_id": utr["hid"],
             "status": "DELVIS",
             "lagrum": "OSL 23:2 st.2",
             "motivering": "Utredningen innehåller personuppgifter om en elev och inblandade personer. "
                           "Personuppgifter som inte får lämnas ut maskas enligt 23 kap. 2 § andra stycket OSL.",
+        }, {
+            "handling_id": skannad,
+            "status": "DELVIS",
+            "lagrum": "OSL 23:2 st.2",
+            "motivering": "Rapporten gäller Elsa. Den andra elevens namn maskas enligt 23 kap. 2 § andra stycket OSL. "
+                          "Sidan är skannad: texten är maskinläst och kan vara fel, så läs sidan innan du godkänner.",
         }])
-        s.maskning_foresla(c, utr["fid"], [{"text": "Wilma Wall", "lagrum": "OSL 23:2 st.2"}],
-                           store=Store(os.path.join(katalog, "obj")))
+        s.maskning_foresla(c, utr["fid"], [{"text": "Wilma Wall", "lagrum": "OSL 23:2 st.2"}], store=store)
+        from diarium import pdfkopia, skanning
+        if skanning.finns():
+            fid = c.execute("SELECT id FROM fil WHERE handling_id = ? AND roll = 'ORIGINAL'", (skannad,)).fetchone()[0]
+            s.maskning_foresla(c, pdfkopia.pdf_kopia(c, store, fid), [{"text": "Noah Berg", "lagrum": "OSL 23:2 st.2"}],
+                               store=store)
     finally:
         c.close()
 

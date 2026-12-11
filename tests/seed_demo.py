@@ -326,7 +326,7 @@ def seed(katalog, tom=False):
     # Karin Svensson begär utredningen om sin dotter. Begäran kommer som ett vanligt mejl; AI:n sammanfattar det.
     karin = ingest(conn, store, _eml(20, HANDLINGAR[0][0], "Utredningen om Elsa",
                    "Hej!\n\nJag begär att få ta del av utredningen om min dotter Elsa i 4B. Det gäller utredningen "
-                   "som skolan gjorde efter min anmälan i februari om att hon blev knuffad på rasterna.\n\n"
+                   "som skolan gjorde efter min anmälan i november om att hon blev knuffad på rasterna.\n\n"
                    "Skicka den gärna med e-post.\n\nVänliga hälsningar\nKarin Svensson"),
                    "mejl_karin.eml", "application/eml")
     s.klassa(conn, karin, "inkommen_handling", "ALLMAN", "9.9", "INKOMMEN", "", HANDLINGAR[0][0],

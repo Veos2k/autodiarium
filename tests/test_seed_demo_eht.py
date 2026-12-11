@@ -30,3 +30,13 @@ def test_demons_elevarenden(tmp_path, monkeypatch, seedmall):
     assert ("LARM",) in rad("SELECT sort FROM huvudman_anmalan")
     assert rad("SELECT COUNT(*) FROM fil WHERE handling_id NOT IN (SELECT id FROM handling)") == [(0,)]
     assert rad("SELECT name FROM sqlite_master WHERE name = 'tg_fil_no_delete'"), "filskyddet är på igen"
+
+    # En skannad sida i begäran 3, med maskningsförslag på den maskinlästa texten (S1-S4 i
+    # docs/plan/2026-12-10_skannade_sidor_och_felregistrerat_arende.md).
+    skannad = rad("SELECT h.id FROM handling h JOIN begaran_handling bh ON bh.handling_id = h.id "
+                  "WHERE bh.begaran_id = 3 AND h.kanal = 'SKANNER'")
+    assert len(skannad) == 1, "begäran 3 har den skannade händelserapporten"
+    from diarium import skanning
+    if skanning.finns():
+        assert rad(f"SELECT f.ursprungsnamn FROM maskning m JOIN fil f ON f.id = m.fil_id "
+                   f"WHERE f.handling_id = {skannad[0][0]} AND m.status = 'FORSLAG'")[0][0].endswith("(sökbar kopia).pdf")

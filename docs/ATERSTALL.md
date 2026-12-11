@@ -52,9 +52,13 @@ Or make a completely new demo, which is often simpler:
 
 ```bash
 systemctl --user stop autodiarium-demo-web autodiarium-demo-agent autodiarium-demo-mcp autodiarium-demo-watch
-rm -rf /tmp/diarium-demo && uv run python tests/seed_demo.py /tmp/diarium-demo
+rm -rf /tmp/diarium-demo ~/.diarium-demo-backup && uv run python tests/seed_demo.py /tmp/diarium-demo
 systemctl --user start autodiarium-demo-web autodiarium-demo-agent autodiarium-demo-mcp autodiarium-demo-watch
 ```
+
+The demo's backups go to `~/.diarium-demo-backup` (`DIARIUM_BACKUP_MAPP` in `~/.config/autodiarium/demo-web.env`, so
+the setting survives a new demo database). The folder is on another disk than `/tmp`. Empty it when you make a new
+demo: the new database gets a new signing key (`kopia-nyckel`), and the old copies no longer pass the check.
 
 ## 4. Start the servers again
 
