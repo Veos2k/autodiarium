@@ -18,7 +18,7 @@ from .db import connect, db_sokvag
 from .service import (
     BegaranLast,
     inkorg_lista, handling_hamta, klassa, sok, arende_sok,
-    begaran_skapa, begaran_foresla, begaran_vantande, begaran_ai_klar,
+    begaran_fran_ai, begaran_foresla, begaran_vantande, begaran_ai_klar,
     maskning_foresla,
     utkast_skapa, rattelse_foresla, notifiera,
     gallring_foresla,
@@ -402,7 +402,8 @@ def tool_arende_sok(fraga: str) -> list:
 def tool_begaran_skapa(kalla_handling_id: int | None = None,
                        text: str = "", kanal: str = "MEJL",
                        typ: str = "TF") -> dict:
-    """Starta en TF- eller GDPR-begäran."""
+    """Föreslå att en handling är en TF- eller GDPR-begäran. Med Godkänna automatiskt av (standard) väntar förslaget
+    på registratorn ({"forslag": typ}); på: begäran skapas ({"id", "arende_id"})."""
     _check_rate()
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
@@ -412,9 +413,12 @@ def tool_begaran_skapa(kalla_handling_id: int | None = None,
         if text:
             args["text"] = text
         _audit(conn, "begaran_skapa", args, _vem())
-        bid, aid = begaran_skapa(conn, kalla_handling_id, text, kanal, typ,
-                                aktor=("AI", _vem()))
-        return {"id": bid, "arende_id": aid}
+        if not kalla_handling_id:
+            return {"fel": "Ange handlingen som är begäran (kalla_handling_id)."}
+        try:
+            return begaran_fran_ai(conn, kalla_handling_id, text, typ, aktor=("AI", _vem()), kanal=kanal)
+        except ValueError as e:
+            return {"fel": str(e)}
     finally:
         conn.close()
 

@@ -439,7 +439,7 @@
     {# Typ på andra sidan om elevhälsans spärr: ett nytt ärende tar över handlingarna (F1, arende_ersatt). #}
     <div class="form-row" data-bara-for-typ="{% for k in arende_typer %}{% if (k in elevarende_typer) != elev %}{{ k }} {% endif %}{% endfor %}" hidden>
         <label class="kryss"><input type="checkbox" name="bekrafta" value="1"> Gör ett nytt ärende av den här typen och flytta handlingarna dit</label>
-        <small>{% if elev %}Ett vanligt ärende syns för registratorn. Elevhälsan ser det inte.{% else %}Ett elevärende syns bara för elevhälsan och rektorn. Du ser det inte efteråt.{% endif %} Det här ärendet sparas, markerat som felregistrerat.</small>
+        <small>{% if elev %}Ett vanligt ärende syns för registratorn. Elevhälsan ser det inte.{% else %}I ett elevärende arbetar bara elevhälsan och rektorn. Du ser ärendet och handlingarna, men kan inte ändra det.{% endif %} Det här ärendet sparas, markerat som felregistrerat.</small>
     </div>
     <div class="form-row" data-bara-for-typ="KLAGOMAL KLAGOMAL_SKOLA"{% if arende.typ_kod not in klagomal_typer %} hidden{% endif %}>
         {% include "_klagomal_val.html" %}

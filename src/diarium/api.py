@@ -1163,6 +1163,8 @@ async def granska_endpoint(request: Request):
         varfor = []
         if "larm" in kvar.values():
             varfor.append("AI-stödet har larmat och sekretessen är inte prövad än")
+        if "begaran" in kvar.values():
+            varfor.append("AI-stödet tror att det är en begäran, och någon behöver svara ja eller nej")
         if "process" in kvar.values():
             varfor.append("processen saknas")
         oppna = (" och ".join(varfor) + ". Öppna handlingen och godkänn den där.") if varfor else ""
@@ -1686,9 +1688,13 @@ async def handling_spara(request: Request, id: int):
         # skickade varje knapp bara sitt eget val, och det andra stoppade (granskningen 2026-11-11, F14).
         bekrafta = {x for x in str(form.get("bekrafta", "")).split(",") if x}
         utan_process = str(form.get("utan_process", "")) == "1" or "utan_process" in bekrafta
-        rad = conn.execute("SELECT process_kod, ai_larm, sekretess_ai_at FROM handling WHERE id = ?", (id,)).fetchone()
+        rad = conn.execute("SELECT process_kod, ai_larm, sekretess_ai_at, ai_begaran FROM handling WHERE id = ?",
+                           (id,)).fetchone()
         if not rad:
             raise HTTPException(404, "Handlingen finns inte.")
+        if vill_godkanna and rad["ai_begaran"]:
+            # B2 (docs/plan/2026-12-11_ai_begaran_vantar_pa_registratorn.md): svaret om begäran kommer först.
+            raise HTTPException(409, "Svara först om handlingen är en begäran. Knapparna finns överst på sidan.")
         efter_process = nya.get("process_kod", rad["process_kod"])
         varna_process = bool(vill_godkanna and not (efter_process or "").strip() and not utan_process)
         if varna_process:
@@ -2419,8 +2425,9 @@ async def arende_uppgifter(request: Request, id: int):
                 (typ_nu in ELEVARENDE_TYPER) != (str(ny_typ) in ELEVARENDE_TYPER):
             # Typen bestämmer vem som ser ärendet (elevhälsans spärr), så ärendet byter inte typ (pass 03). Ett nytt
             # ärende av rätt typ tar över handlingarna, och det gamla finns kvar (F1–F4 i
-            # docs/plan/2026-12-10_skannade_sidor_och_felregistrerat_arende.md). Registratorn ser inte elevärenden:
-            # hen kan flytta ett ärende in bakom spärren, men bara rektorn tar ut ett.
+            # docs/plan/2026-12-10_skannade_sidor_och_felregistrerat_arende.md). Registratorn ser elevärenden men
+            # arbetar inte i dem (E4/E8 i docs/plan/2026-10-21_eht.md): hen kan flytta ett ärende in bakom spärren,
+            # men bara rektorn tar ut ett.
             if typ_nu in ELEVARENDE_TYPER and user["roll"] != "BESLUTSFATTARE":
                 raise HTTPException(403, "Bara rektorn flyttar ett elevärende till ett vanligt ärende.")
             if not form.get("bekrafta"):
@@ -2436,11 +2443,11 @@ async def arende_uppgifter(request: Request, id: int):
                                     _rubrik_fel(e) if "rubrik ogiltig" in str(e) else str(e))
             nr = conn.execute("SELECT arende_nr FROM arende WHERE id = ?", (ny,)).fetchone()[0]
             from .service import far_arbeta_i_arende
-            ser = far_arbeta_i_arende(user["roll"], str(ny_typ))
+            arbetar = far_arbeta_i_arende(user["roll"], str(ny_typ))
             return Response(content=json.dumps({"ersatt_av": ny}), media_type="application/json",
                             headers=kvitto(f"Klart. Handlingarna ligger nu i ärende {nr}."
-                                           + ("" if ser else " Det är ett elevärende: elevhälsan och rektorn tar det därifrån."),
-                                           **{"HX-Redirect": f"/arenden/{ny if ser else id}"}))
+                                           + ("" if arbetar else " Det är ett elevärende: elevhälsan och rektorn arbetar i det."),
+                                           **{"HX-Redirect": f"/arenden/{ny}"}))
         try:
             # Ingen process: ärendets tid kommer från handlingarna (användaren 2026-11-10).
             andrat = arende_andra(conn, id, rubrik=form.get("rubrik"), typ=form.get("typ"),
@@ -2948,6 +2955,33 @@ async def begaran_endpoint(request: Request):
                            headers={"HX-Redirect": f"/begaran/{bid}", **ai_hdr},
                            media_type="application/json")
         return JSONResponse({"id": bid, "arende_id": aid}, headers=ai_hdr or None)
+    finally:
+        conn.close()
+
+
+@app.post("/api/handlingar/{id}/begaran-forslag")
+async def begaran_forslag_svar_endpoint(request: Request, id: int):
+    """Svara på AI-stödets förslag om att handlingen är en begäran (docs/plan/2026-12-11_ai_begaran_vantar_pa_registratorn.md, B3)."""
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    svar = str((await request.form()).get("svar", ""))
+    if svar not in ("ja", "nej"):
+        raise HTTPException(400, "Välj ja eller nej.", headers={"X-Fel-Falt": "svar"})
+    from .service import begaran_forslag_svara
+    conn = get_db()
+    try:
+        if not conn.execute("SELECT 1 FROM handling WHERE id = ?", (id,)).fetchone():
+            raise HTTPException(404, "Handlingen finns inte.")
+        try:
+            ny = begaran_forslag_svara(conn, id, svar == "ja", ("ANVANDARE", str(user["id"])))
+        except LookupError as e:
+            raise HTTPException(409, str(e))
+        if ny is None:
+            return JSONResponse({"ok": True}, headers=kvitto("Klart. Handlingen är inte en begäran. Godkänn den som vanligt.",
+                                                             **{"HX-Refresh": "true"}))
+        bid, aid = ny
+        from .ai_narvaro import jobb_begaran, jobb_header
+        ai_hdr = jobb_header(jobb_begaran(conn, bid, user["roll"]))
+        return JSONResponse({"id": bid, "arende_id": aid}, headers={"HX-Redirect": f"/begaran/{bid}", **ai_hdr})
     finally:
         conn.close()
 

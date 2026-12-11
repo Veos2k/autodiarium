@@ -911,11 +911,14 @@ def eht_formular_handling(conn, handling_id) -> bool:
 def godkann_hinder(h):
     """Varför handlingen inte får godkännas utan att någon öppnar den, eller None (användaren 2026-11-09).
     "larm": AI-stödet har larmat och sekretessen är inte prövad än; en människa tar ställning först.
+    "begaran": AI-stödet tror att handlingen är en begäran; en människa svarar ja eller nej först (2026-12-11, B2).
     "process": handlingen saknar process, så den får ingen bevarandetid; godkännandet kräver ett eget val.
     Samma regel på handlingssidan (api.handling_spara), för Godkänn markerade på Idag (granska) och för automatiskt
     godkännande (auto_godkann). Förut gällde den bara handlingssidan (granskningen 2026-11-11, F17)."""
     if h["ai_larm"] and not h["sekretess_ai_at"]:
         return "larm"
+    if h["ai_begaran"]:
+        return "begaran"
     if not (h["process_kod"] or "").strip():
         return "process"
     return None
@@ -927,8 +930,9 @@ def auto_godkann(conn, handling_id, aktor=("AI", "AI"), orsak="Automatiskt godk�
     En handling som AI-stödet har larmat om, och inte prövat sekretessen för, väntar på en människa (med_larm=False).
     Formulären i elevärenden godkänns ändå (med_larm=True): de har redan elevärendets sekretess som golv, och
     registratorn arbetar inte i elevärenden."""
-    h = conn.execute("SELECT ai_larm, sekretess_ai_at, process_kod FROM handling WHERE id = ?", (handling_id,)).fetchone()
-    if h is None or (not med_larm and godkann_hinder(h) == "larm"):
+    h = conn.execute("SELECT ai_larm, sekretess_ai_at, ai_begaran, process_kod FROM handling WHERE id = ?",
+                     (handling_id,)).fetchone()
+    if h is None or (not med_larm and godkann_hinder(h) in ("larm", "begaran")):
         return
     nu = stockholm_now().isoformat()
     if conn.execute("UPDATE handling SET granskad_av = ?, granskad_at = ?, auto_godkand_at = ? WHERE id = ? "
@@ -2062,7 +2066,48 @@ def begaran_skapa(conn, kalla_handling_id=None, text="", kanal="MEJL",
         logg(conn, aktor[0], "CREATE", "begaran", begaran_id,
              efter=json.dumps({"typ": typ, "kanal": kanal, "arende_id": aid}),
              aktor_id=aktor[1])
+        if kalla_handling_id:
+            # Ett förslag från AI-stödet om att handlingen är en begäran är nu besvarat (B5).
+            conn.execute("UPDATE handling SET ai_begaran = NULL WHERE id = ?", (kalla_handling_id,))
     return begaran_id, aid
+
+
+def begaran_fran_ai(conn, handling_id, text, typ, aktor=("AI", "AI"), kanal="AUTO"):
+    """AI-stödet tror att en handling är en begäran (efter den andra kontrollen, agent.bekrafta_begaran).
+    Godkänna automatiskt på: begäran skapas direkt. Av (standard): förslaget sparas på handlingen och väntar på
+    registratorn, som allt annat som AI-stödet föreslår (docs/plan/2026-12-11_ai_begaran_vantar_pa_registratorn.md, B1, B4)."""
+    if typ not in ("TF", "GDPR"):
+        raise ValueError("Ogiltig typ.")
+    finns = conn.execute("SELECT id, arende_id FROM begaran WHERE kalla_handling_id = ? ORDER BY id LIMIT 1",
+                         (handling_id,)).fetchone()
+    if finns or auto_godkann_pa(conn):
+        bid, aid = finns or begaran_skapa(conn, handling_id, text, kanal, typ, aktor=aktor)
+        return {"id": bid, "arende_id": aid}
+    with conn:
+        if conn.execute("UPDATE handling SET ai_begaran = ? WHERE id = ? AND ai_begaran IS NULL AND granskad_av IS NULL "
+                        "AND gallrad_at IS NULL AND makulerad_at IS NULL", (typ, handling_id)).rowcount:
+            logg(conn, aktor[0], "UPDATE", "handling", handling_id, efter=json.dumps({"ai_begaran": typ}),
+                 orsak="AI-stödet tror att handlingen är en begäran. Registratorn bestämmer.", aktor_id=aktor[1])
+            notifiera(conn, "ADMIN", handling_id, "begaran_forslag", aktor=aktor)
+    return {"forslag": typ}
+
+
+def begaran_forslag_svara(conn, handling_id, ja, aktor):
+    """Registratorn svarar på AI-stödets förslag om begäran (B3). Ja: begäran skapas som när AI-stödet skapade den, med
+    handlingens kanal och mottagningstid. Returnerar (begaran_id, arende_id), eller None för nej.
+    LookupError: det finns inget förslag (redan besvarat)."""
+    h = conn.execute("SELECT ai_begaran, beskrivning FROM handling WHERE id = ? AND gallrad_at IS NULL",
+                     (handling_id,)).fetchone()
+    if not h or not h["ai_begaran"]:
+        raise LookupError("Det finns inget förslag om begäran för handlingen.")
+    with conn:
+        conn.execute("UPDATE handling SET ai_begaran = NULL WHERE id = ?", (handling_id,))
+        logg(conn, aktor[0], "UPDATE", "handling", handling_id, fore=json.dumps({"ai_begaran": h["ai_begaran"]}),
+             efter=json.dumps({"ai_begaran": None, "svar": "ja" if ja else "nej"}),
+             orsak="Svar på AI-stödets förslag om begäran", aktor_id=aktor[1])
+    if not ja:
+        return None
+    return begaran_skapa(conn, handling_id, h["beskrivning"] or "", "AUTO", h["ai_begaran"], aktor=aktor)
 
 
 def gallringsjournal_sokvag(conn=None):
@@ -3154,6 +3199,7 @@ NOTIS_TEXT = {
     "klagomal_yttrande": "Rektorns yttrande i ett klagomål har kommit in. Ta fram underlaget till styrelsen.",
     "klagomal_atgardad": "Rektorn har återrapporterat åtgärden i ett klagomål. Bedöm om bristen är åtgärdad.",
     "klagomal_atgard_racker_inte": "Styrelsen bedömer att åtgärden i ett klagomål inte räcker. Gör mer och återrapportera igen.",
+    "begaran_forslag": "AI-stödet tror att en handling är en begäran. Öppna handlingen och svara ja eller nej.",
     "begaran_forslag_misslyckades": "AI-stödet kunde inte ta fram förslag till en begäran. Sök handlingar själv.",
     "klassning_misslyckades": "AI-stödet kunde inte föreslå uppgifterna för en handling. Det försöker igen om en "
                               "stund. Du kan också fylla i uppgifterna själv.",
@@ -4198,12 +4244,12 @@ def prejudikat_sok(conn, handling_id=None, text=None, limit=5):
 def granska(conn, handling_ids, granskad_av):
     """Granska en eller flera handlingar utan att öppna dem (Godkänn markerade på Idag). Bara handlingar som finns och
     inte är gallrade eller makulerade (slutgranskningen 2026-10-17), och inte de som måste öppnas först
-    (godkann_hinder: larm utan prövad sekretess, eller ingen process). Returnerar (granskade id:n, {id: hinder})."""
+    (godkann_hinder: larm utan prövad sekretess, ett förslag om begäran, eller ingen process). Returnerar (granskade id:n, {id: hinder})."""
     now = stockholm_now().isoformat()
     klara, kvar = [], {}
     with conn:
         for hid in handling_ids:
-            h = conn.execute("SELECT ai_larm, sekretess_ai_at, process_kod FROM handling WHERE id = ? "
+            h = conn.execute("SELECT ai_larm, sekretess_ai_at, ai_begaran, process_kod FROM handling WHERE id = ? "
                              "AND gallrad_at IS NULL AND makulerad_at IS NULL", (hid,)).fetchone()
             if h is None:
                 continue

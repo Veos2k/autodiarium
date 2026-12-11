@@ -70,7 +70,7 @@ The AI cannot create, change or close a case, or file a document in one.
 
 | Tool | Effect | Does |
 |---|---|---|
-| `begaran_skapa` | Registers | Registers a request for public documents or personal data from an incoming document (for example an e-mail that asks for documents), so that the time to answer starts from when it came in. A person handles the request. |
+| `begaran_skapa` | Suggests or registers | Says that an incoming document (for example an e-mail that asks for documents) is a request for public documents or personal data. With automatic approval off (default) the suggestion waits on the document for the registrar, who answers yes or no; yes starts the request with the time counted from when the document came in. With automatic approval on, the request is registered at once. A person handles the request. |
 | `begaran_vantande` | Read | Requests that wait for the AI's proposal |
 | `begaran_att_granska` | Read | Documents that a person added to an open request and that the AI has not checked yet |
 | `begaran_handling_granskad` | Registers | The AI's check of an added document: does it belong to the request (`JA`, `NEJ`, `OSAKER`), a short comment, and a `lagrum` if it found sensitive data (an `OFFENTLIG` assessment then becomes `DELVIS`) |

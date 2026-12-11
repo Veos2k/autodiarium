@@ -847,6 +847,7 @@ KLART_API = [
     ("POST", r"/api/kalendarium/\d+/klar", "Klart. Händelsen är markerad som klar."),
     ("POST", r"/api/kalendarium/\d+/ta-bort", "Klart. Händelsen är borttagen."),
     ("POST", r"/api/ihp/mall", "Klart. Utkastet är ersatt med mallen."),
+    ("POST", r"/api/handlingar/\d+/begaran-forslag", "Klart. Begäran är startad."),
     ("POST", r"/api/handlingar/\d+/sekretess-forslag", "Klart. AI-stödet föreslår sekretess så snart det kan."),
     ("POST", r"/api/arenden/\d+/sekretess-forslag", "Klart. AI-stödet föreslår sekretess så snart det kan."),
     ("POST", r"/api/handlingar/\d+/makulera", "Klart. Registreringen är makulerad. Numret står kvar i diariet med skälet."),

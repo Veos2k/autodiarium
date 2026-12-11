@@ -34,6 +34,16 @@
 {% elif handling.gallrad_at %}
 <div class="notis" role="status"><p><strong>Handlingen är gallrad</strong> {{ handling.gallrad_at | datum }}, enligt informationshanteringsplanen. Filen och personuppgifterna är borttagna.</p></div>
 {% endif %}
+{% if handling.ai_begaran and user.roll in ("ADMIN", "BESLUTSFATTARE") and not handling.gallrad_at %}
+<div class="notis varning" role="status" id="ai-begaran">
+    <p><strong>AI-stödet tror att handlingen är en {{ "begäran om allmän handling" if handling.ai_begaran == "TF" else "begäran enligt GDPR" }}.</strong>
+    Stämmer det? Tiden för att svara räknas från när handlingen kom in.</p>
+    <div class="knapprad">
+    <form hx-post="/api/handlingar/{{ handling.id }}/begaran-forslag" hx-disabled-elt="button"><input type="hidden" name="svar" value="ja"><button type="submit">Ja, starta begäran</button></form>
+    <form hx-post="/api/handlingar/{{ handling.id }}/begaran-forslag" hx-disabled-elt="button"><input type="hidden" name="svar" value="nej"><button type="submit" class="sekundar">Nej, det är ingen begäran</button></form>
+    </div>
+</div>
+{% endif %}
 <section class="kort {{ 'granskad' if handling.granskad_av else 'forslag' }}">
 {% if handling.gallrad_at %}
 {# Makulerad eller gallrad: inget att granska eller ändra. #}

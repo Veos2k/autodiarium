@@ -1311,6 +1311,10 @@ def _nya_kolumner(conn):
     # godkände, eller handlingen är inte godkänd. En automatiskt godkänd handling syns inte i det öppna diariet.
     if h_cols and "auto_godkand_at" not in h_cols:
         conn.execute("ALTER TABLE handling ADD COLUMN auto_godkand_at TEXT")
+    # AI-stödet tror att handlingen är en begäran (TF eller GDPR) och Godkänna automatiskt är av: förslaget väntar på
+    # registratorn (docs/plan/2026-12-11_ai_begaran_vantar_pa_registratorn.md). NULL: inget förslag.
+    if h_cols and "ai_begaran" not in h_cols:
+        conn.execute("ALTER TABLE handling ADD COLUMN ai_begaran TEXT")
     # Riktningen heter INKOMMEN; anmälan på webben skrev INKOMMANDE till 2026-11-02.
     if h_cols:
         conn.execute("UPDATE handling SET riktning = 'INKOMMEN' WHERE riktning = 'INKOMMANDE'")

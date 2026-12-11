@@ -53,7 +53,12 @@ def test_f1_registratorn_flyttar_ett_vanligt_arende_in_bakom_sparren(env):
     nr = rader(db, f"SELECT arende_nr FROM arende WHERE id = {ny}")
     from urllib.parse import unquote
     assert nr in unquote(r.headers["X-Klart"])
-    assert r.headers["HX-Redirect"] == f"/arenden/{aid}"  # registratorn ser inte elevärendet
+    # Ändrat medvetet (2026-12-11): förut /arenden/{aid} med "registratorn ser inte elevärendet". Det var fel:
+    # registratorn ser elevärendets nummer, rubrik och handlingar (E4/E8 i docs/plan/2026-10-21_eht.md), men arbetar
+    # inte i det. Därför går registratorn till det nya ärendet, och ser handlingen där.
+    assert r.headers["HX-Redirect"] == f"/arenden/{ny}"
+    sida = client.get(f"/arenden/{ny}")
+    assert sida.status_code == 200 and f'href="/handlingar/{hid}?arende={ny}"' in sida.text
     # Handlingen ligger i det nya ärendet med samma diarienummer. Det gamla finns kvar.
     assert rader(db, f"SELECT arende_id FROM handling WHERE id = {hid}") == ny
     assert rader(db, f"SELECT lopnr FROM handling WHERE id = {hid}") == lopnr
@@ -64,7 +69,8 @@ def test_f1_registratorn_flyttar_ett_vanligt_arende_in_bakom_sparren(env):
     # Det gamla ärendet: sidan säger vad som hände, och det går inte att öppna eller ändra igen.
     s = BeautifulSoup(client.get(f"/arenden/{aid}").text, "html.parser")
     assert "Felregistrerat ärende." in s.select_one("#arende-ersatt").text and nr in s.select_one("#arende-ersatt").text
-    assert not s.select_one("#arende-ersatt a")  # ingen länk till ett ärende registratorn inte får se
+    # Ändrat medvetet (2026-12-11): förut ingen länk för registratorn. Registratorn ser elevärendet (E4/E8).
+    assert s.select_one("#arende-ersatt a")["href"] == f"/arenden/{ny}"
     assert not s.select_one("#uppgifter")
     assert client.post(f"/api/arenden/{aid}/oppna", headers=_h(client)).status_code == 409
     # Det syns inte i listan över ärenden. Revisorn ser det, markerat (F4).
@@ -73,6 +79,9 @@ def test_f1_registratorn_flyttar_ett_vanligt_arende_in_bakom_sparren(env):
     s = BeautifulSoup(rev.get("/sok?visa=arenden").text, "html.parser")
     rad = s.find("a", href=f"/arenden/{aid}").find_parent("tr")
     assert "Felregistrerat" in rad.text and nr in rad.text
+    # T3: revisorn ser elevärenden bara utan namn (/elevarenden), så ingen länk till det nya elevärendet.
+    s = BeautifulSoup(rev.get(f"/arenden/{aid}").text, "html.parser")
+    assert nr in s.select_one("#arende-ersatt").text and not s.select_one("#arende-ersatt a")
     # Elevhälsan ser det nya ärendet.
     assert nr in _klient("EHT").get("/eht").text
 

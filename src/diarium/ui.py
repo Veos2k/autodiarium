@@ -1265,7 +1265,7 @@ def register_ui_routes(app):
                 return Response(html, media_type="text/html")
             ogranskade = conn.execute("""
                 SELECT h.id, h.inkom_at, h.upprattad_at, h.beskrivning, h.avsandare, h.sekretess_lagrum, h.process_kod,
-                       h.ai_sakerhet, h.ai_sakerhet_skal, h.riktning, h.ai_larm, h.sekretess_ai_at,
+                       h.ai_sakerhet, h.ai_sakerhet_skal, h.riktning, h.ai_larm, h.sekretess_ai_at, h.ai_begaran,
                        -- En upprättad handling har ingen avsändare: den som skrev den, annars den som lade in den
                        -- (användaren 2026-11-03, som Upprättad av 2026-10-10).
                        CASE WHEN h.riktning = 'UPPRATTAD' THEN COALESCE(NULLIF(h.upprattad_av, ''),
@@ -1307,7 +1307,8 @@ def register_ui_routes(app):
                 "semester": _semesterlage.status_for(conn, user["id"]),
                 "tjanst": tjanst_att_gora(conn, user["roll"]),
                 "pagaende": pagaende_processer(conn, user=user),
-                # hinder: handlingen måste öppnas för att godkännas (larm utan prövad sekretess, eller ingen process).
+                # hinder: handlingen måste öppnas för att godkännas (larm utan prövad sekretess, förslag om begäran,
+                # eller ingen process).
                 "ogranskade": [dict(r, hinder=_godkann_hinder(r)) for r in ogranskade],
                 "granska_rader": granska_rader,
                 # Automatiskt godkännande är på: hur många ingen människa har granskat (None: av).
@@ -2128,11 +2129,13 @@ def register_ui_routes(app):
             arende_dict["status_kod"] = arende_dict["status"]
             arende_dict["typ_kod"] = arende_dict["typ"]
             if arende_dict.get("ersatt_av"):
-                # Felregistrerat (F3): numret på ärendet som tog över, och en länk om användaren får se det.
+                # Felregistrerat (F3): numret på ärendet som tog över, och en länk om användaren får se det. Registratorn
+                # och rektorn ser alla ärenden (E4/E8), elevhälsan elevärenden, revisorn bara vanliga ärenden.
                 from .service import ELEVARENDE_TYPER, far_arbeta_i_arende
                 e = conn.execute("SELECT arende_nr, typ FROM arende WHERE id = ?", (arende_dict["ersatt_av"],)).fetchone()
                 arende_dict["ersatt_av_nr"] = e["arende_nr"]
-                arende_dict["ersatt_av_lank"] = (far_arbeta_i_arende(user["roll"], e["typ"])
+                arende_dict["ersatt_av_lank"] = (user["roll"] in ("ADMIN", "BESLUTSFATTARE")
+                                                 or far_arbeta_i_arende(user["roll"], e["typ"])
                                                  or (user["roll"] == "REVISOR" and e["typ"] not in ELEVARENDE_TYPER))
             arende_dict["avslut_anteckning"] = arende_dict.get("avslut_anteckning") or ""
             arende_dict["status"] = KODER.get(arende_dict["status"], arende_dict["status"])
