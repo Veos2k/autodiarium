@@ -378,7 +378,8 @@ def seed(katalog, tom=False):
                        "Årskursen ska anges som elev åk 8 enligt mönstret.", aktor=("AI", None))
     # Styrelsens delegationsbeslut: Bo får besluta om maskning och avslag. Rita får det inte (hon kan göra ett nytt beslut).
     from diarium import delegation
-    did = delegation.skapa_utkast(conn, [bo], "2027-01-01", rita)
+    # Gäller från dagen då det skrevs under. Förut stod 2027-01-01: beslutet hade då väntat till nyår (pass 03, punkt 11).
+    did = delegation.skapa_utkast(conn, [bo], "2026-12-01", rita)
     underskrivet = s.pdf_fran_markdown(delegation.utkast_text(conn, delegation.utkast(conn)) +
                                        "\n\n(Skannad kopia. Underskriven 2026-12-01 av Anna Ordförande, Lars Ledamot och Bo Beslutsfattare.)")
     delegation.registrera(conn, store, did, underskrivet, "delegationsbeslut_2026-12-01.pdf", "application/pdf",

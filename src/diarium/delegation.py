@@ -2,7 +2,8 @@
 
 Registratorn gör ett utkast i Inställningar och laddar ner det som PDF. Styrelsen och de namngivna
 personerna skriver under. Registratorn skannar beslutet och registrerar det i diariet. Först då får
-personerna besluta. Ett nytt registrerat beslut ersätter det gamla. AI:n kan aldrig få delegation.
+personerna besluta. Ett nytt registrerat beslut ersätter det gamla. AI:n kan aldrig få delegation. Har beslutet ett
+datum ("gäller från") efter registreringen väntar det (VANTAR) till den dagen, och det förra beslutet gäller till dess.
 
 Rätten tas bort på samma sätt, med ett beslut om återkallelse (typ ATERKALLELSE). Registratorn väljer Avregistrera vid
 personen, laddar ner beslutet, Styrelsen skriver under och beslutet registreras. Först då förlorar personen rätten.
@@ -309,6 +310,8 @@ def avbrutna_utkast(conn):
 
 def registrera(conn, store, did, data, filnamn, mime, user, bekraftar):
     """Registrera det underskrivna beslutet i diariet. Personerna i beslutet får besluta, alla andra förlorar rätten.
+    Har beslutet ett datum efter i dag väntar det (status VANTAR): det förra beslutet gäller till dess, och
+    aktivera_vantande sätter det nya i kraft den dagen (säkerhetsgranskningen pass 03, punkt 11 och 12).
     Returnerar handlingens id."""
     d = _rad(conn.execute("SELECT * FROM delegation WHERE id = ? AND typ = 'DELEGATION' AND status = 'UTKAST'", (did,)).fetchone())
     if not d:
@@ -325,38 +328,89 @@ def registrera(conn, store, did, data, filnamn, mime, user, bekraftar):
     hid, nu = _ta_emot(conn, store, d, data, filnamn, mime, user, bekraftar,
                        "Delegationsbeslut – beslut om maskning och avslag",
                        "delegationsbeslut.pdf")
-    tidigare = galler(conn)
-    ref = f"(handling {hid})"  # i besluten: "med stöd av delegationsbeslut (handling 19)"
+    vantar = bool(d["galler_fran"]) and d["galler_fran"] > nu.date().isoformat()
     with conn:
-        if tidigare:
-            conn.execute("UPDATE delegation SET status = 'UPPHORD' WHERE id = ?", (tidigare["id"],))
-        conn.execute("UPDATE delegation SET status = 'GALLER', handling_id = ?, registrerad_av = ?, registrerad_at = ? "
+        _ersatt_vantande(conn, did, ("ANVANDARE", str(user["id"])), hid)
+        conn.execute("UPDATE delegation SET status = 'VANTAR', handling_id = ?, registrerad_av = ?, registrerad_at = ? "
                      "WHERE id = ?", (hid, str(user["id"]), nu.isoformat(), did))
-        fore = {r["id"]: r["far_besluta"] for r in conn.execute("SELECT id, far_besluta FROM anvandare")}
-        conn.execute("UPDATE anvandare SET far_besluta = 0 WHERE far_besluta = 1")
-        conn.execute(f"UPDATE anvandare SET far_besluta = 1, delegation_ref = ? WHERE id IN ({','.join('?' * len(ids))}) "
-                     "AND roll IN ('SYSADMIN', 'ADMIN', 'BESLUTSFATTARE') AND aktiv = 1", [ref] + ids)
-        # Personer som har bytt roll eller stängts av sedan utkastet gjordes får ingen rätt.
-        far = {r["id"] for r in conn.execute("SELECT id FROM anvandare WHERE far_besluta = 1")}
-        utan = [p["namn"] for p in d["personer"] if p["id"] not in far]
-        namn = ", ".join(p["namn"] for p in d["personer"] if p["id"] in far) or "ingen"
-        logg(conn, "ANVANDARE", "UPDATE", "delegation", did, aktor_id=str(user["id"]),
-             efter=json.dumps({"status": "GALLER", "handling_id": hid,
-                               "personer": [p["namn"] for p in d["personer"]], "fick_inte_ratt": utan,
-                               "ersatter": tidigare["id"] if tidigare else None}, ensure_ascii=False))
         _ta_bort_inaktuella(conn, did, hid, user, nu)
-        for aid_, var in fore.items():
-            ny = 1 if aid_ in far else 0  # det som faktiskt blev av: UPDATE ovan hoppar över avstängda och bytta roller
-            if var != ny:
-                logg(conn, "ANVANDARE", "UPDATE", "anvandare", aid_, aktor_id=str(user["id"]),
-                     fore=json.dumps({"far_besluta": var}), efter=json.dumps({"far_besluta": ny, **({"delegation_ref": ref} if ny else {})}))
-        # Alla andra som arbetar med diariet får veta att beslutsrätten har ändrats.
-        for r in conn.execute("SELECT id, roll FROM anvandare WHERE aktiv = 1 AND id != ?", (user["id"],)).fetchall():
-            conn.execute("INSERT INTO notis (ts, roll, anvandare_id, handling_id, skal, lank) VALUES (?, ?, ?, ?, ?, ?)",
-                         (nu.isoformat(), r["roll"], r["id"], hid,
-                          f"{user['namn']} har registrerat ett nytt delegationsbeslut. Nu får de här besluta om maskning och avslag: {namn}.",
-                          f"/handlingar/{hid}"))
+        if vantar:
+            logg(conn, "ANVANDARE", "UPDATE", "delegation", did, aktor_id=str(user["id"]),
+                 efter=json.dumps({"status": "VANTAR", "handling_id": hid, "galler_fran": d["galler_fran"],
+                                   "personer": [p["namn"] for p in d["personer"]]}, ensure_ascii=False))
+            _notis_alla(conn, nu, hid, user["id"],
+                        f"{user['namn']} har registrerat ett nytt delegationsbeslut som gäller från {d['galler_fran']}. "
+                        "Till dess gäller det förra beslutet.")
+        else:
+            namn = _satt_i_kraft(conn, did, ("ANVANDARE", str(user["id"])), nu)
+            _notis_alla(conn, nu, hid, user["id"],
+                        f"{user['namn']} har registrerat ett nytt delegationsbeslut. Nu får de här besluta om maskning och avslag: {namn}.")
     return hid
+
+
+def aktivera_vantande(conn, idag=None):
+    """Sätt i kraft ett registrerat delegationsbeslut vars datum har kommit. Körs av diarium-watch varje varv.
+    Returnerar id för de beslut som sattes i kraft."""
+    idag = idag or stockholm_now().date().isoformat()
+    klara = []
+    for r in conn.execute("SELECT id, handling_id FROM delegation WHERE typ = 'DELEGATION' AND status = 'VANTAR' "
+                          "AND galler_fran <= ? ORDER BY id", (idag,)).fetchall():
+        nu = stockholm_now()
+        with conn:
+            namn = _satt_i_kraft(conn, r["id"], ("SYSTEM", None), nu)
+            _notis_alla(conn, nu, r["handling_id"], None,
+                        f"Det nya delegationsbeslutet gäller från i dag. Nu får de här besluta om maskning och avslag: {namn}.")
+        klara.append(r["id"])
+    return klara
+
+
+def vantande(conn):
+    """Ett registrerat delegationsbeslut som börjar gälla senare, eller None."""
+    return _rad(conn.execute("SELECT * FROM delegation WHERE typ = 'DELEGATION' AND status = 'VANTAR' ORDER BY id DESC LIMIT 1").fetchone())
+
+
+def _ersatt_vantande(conn, did, aktor, hid):
+    """Ett nyare registrerat beslut ersätter ett som väntade på sitt datum. Det väntande sätts aldrig i kraft."""
+    for r in conn.execute("SELECT id FROM delegation WHERE typ = 'DELEGATION' AND status = 'VANTAR' AND id != ?", (did,)).fetchall():
+        conn.execute("UPDATE delegation SET status = 'UPPHORD' WHERE id = ?", (r["id"],))
+        logg(conn, aktor[0], "UPDATE", "delegation", r["id"], aktor_id=aktor[1], fore=json.dumps({"status": "VANTAR"}),
+             efter=json.dumps({"status": "UPPHORD"}), orsak=f"ersatt av beslut, handling {hid}")
+
+
+def _satt_i_kraft(conn, did, aktor, nu):
+    """Beslutet did gäller från nu: det förra upphör, personerna i beslutet får rätten och alla andra förlorar den.
+    Anropas i en transaktion. Returnerar namnen på dem som fick rätten (för notisen)."""
+    d = _rad(conn.execute("SELECT * FROM delegation WHERE id = ?", (did,)).fetchone())
+    ids = [p["id"] for p in d["personer"]]
+    tidigare = galler(conn)
+    ref = f"(handling {d['handling_id']})"  # i besluten: "med stöd av delegationsbeslut (handling 19)"
+    if tidigare:
+        conn.execute("UPDATE delegation SET status = 'UPPHORD' WHERE id = ?", (tidigare["id"],))
+    conn.execute("UPDATE delegation SET status = 'GALLER' WHERE id = ?", (did,))
+    fore = {r["id"]: r["far_besluta"] for r in conn.execute("SELECT id, far_besluta FROM anvandare")}
+    conn.execute("UPDATE anvandare SET far_besluta = 0 WHERE far_besluta = 1")
+    conn.execute(f"UPDATE anvandare SET far_besluta = 1, delegation_ref = ? WHERE id IN ({','.join('?' * len(ids))}) "
+                 "AND roll IN ('SYSADMIN', 'ADMIN', 'BESLUTSFATTARE') AND aktiv = 1", [ref] + ids)
+    # Personer som har bytt roll eller stängts av sedan utkastet gjordes får ingen rätt.
+    far = {r["id"] for r in conn.execute("SELECT id FROM anvandare WHERE far_besluta = 1")}
+    utan = [p["namn"] for p in d["personer"] if p["id"] not in far]
+    logg(conn, aktor[0], "UPDATE", "delegation", did, aktor_id=aktor[1],
+         efter=json.dumps({"status": "GALLER", "handling_id": d["handling_id"],
+                           "personer": [p["namn"] for p in d["personer"]], "fick_inte_ratt": utan,
+                           "ersatter": tidigare["id"] if tidigare else None}, ensure_ascii=False))
+    for aid_, var in fore.items():
+        ny = 1 if aid_ in far else 0  # det som faktiskt blev av: UPDATE ovan hoppar över avstängda och bytta roller
+        if var != ny:
+            logg(conn, aktor[0], "UPDATE", "anvandare", aid_, aktor_id=aktor[1],
+                 fore=json.dumps({"far_besluta": var}), efter=json.dumps({"far_besluta": ny, **({"delegation_ref": ref} if ny else {})}))
+    return ", ".join(p["namn"] for p in d["personer"] if p["id"] in far) or "ingen"
+
+
+def _notis_alla(conn, nu, hid, utom, text):
+    """Alla andra som arbetar med diariet får veta att beslutsrätten har ändrats."""
+    for r in conn.execute("SELECT id, roll FROM anvandare WHERE aktiv = 1 AND id IS NOT ?", (utom,)).fetchall():
+        conn.execute("INSERT INTO notis (ts, roll, anvandare_id, handling_id, skal, lank) VALUES (?, ?, ?, ?, ?, ?)",
+                     (nu.isoformat(), r["roll"], r["id"], hid, text, f"/handlingar/{hid}"))
 
 
 def aterkallelse_utkast(conn):

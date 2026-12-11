@@ -1,0 +1,21 @@
+{# Länkarna till en begäran. Renderas också ensam av POST /api/begaran/{id}/ny-lank, med den nya länken en gång. #}
+<section id="lankar">
+<h3>Länken till {{ "handlingarna" if valda else "beslutet" }}</h3>
+<ul class="lista">
+{% for x in lankar %}<li>{% if x.status == "GILTIG" %}<strong>Gäller</strong>{% elif x.status == "SLUT" %}Använd{% elif x.status == "UTGANGEN" %}Har gått ut{% elif x.status == "SPARRAD" %}Spärrad{% else %}Stängd{% endif %}.
+Hämtad {{ x.antal }} av {{ x.max_antal }} {{ "gång" if x.max_antal == 1 else "gånger" }}{% if x.senast_hamtad_at %}, senast {{ x.senast_hamtad_at | datum }}{% endif %}. Gäller till {{ (x.giltig_till | datum).split(" ")[0] }}.
+</li>
+{% endfor %}</ul>
+{% if ny_lank_hinder %}<p>{{ ny_lank_hinder }}</p>{% else %}
+{% if ny_lank %}<p class="notis" role="note">Den nya länken. Den visas inte igen när du lämnar sidan, så kopiera den och skicka den till personen nu.<br>
+<input id="ny-lank-falt" class="lank-falt" type="text" readonly value="{{ ny_lank }}" aria-label="Den nya länken"> <button type="button" class="sekundar" data-kopiera="ny-lank-falt" data-kopierat="Länken är kopierad.">Kopiera</button></p>{% endif %}
+<form hx-post="/api/begaran/{{ b.id }}/ny-lank" hx-target="#lankar" hx-swap="outerHTML" hx-disabled-elt="button">
+<div class="form-row"><label for="ny-max">Ny länk som fungerar</label>
+<select id="ny-max" name="max_antal"><option value="1">en gång</option><option value="2">två gånger</option><option value="3" selected>tre gånger</option></select></div>
+<div class="knapprad"><button type="submit" class="sekundar">Ny länk</button>
+{% if lankar[0].status == "GILTIG" %}<button type="button" class="fara" hx-post="/api/begaran/{{ b.id }}/aterkalla" hx-disabled-elt="this"
+ hx-confirm="Stänga länken? Personen kan inte hämta handlingarna med den längre.">Stäng länk</button>{% endif %}</div>
+</form>
+<p><small>Länken visas bara när den görs. Behöver personen den igen, gör en ny länk: den stänger den gamla. Ge fler dagar eller hämtningar på <a href="/hamtlankar#lank-{{ lankar[0].id }}">Hämtlänkar</a>.</small></p>
+{% endif %}
+</section>

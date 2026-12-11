@@ -448,6 +448,17 @@ def imap_vakt():
             time.sleep(30)
 
 
+def aktivera_delegation():
+    """Ett registrerat delegationsbeslut med ett senare datum sätts i kraft den dagen (delegation.aktivera_vantande)."""
+    from . import delegation
+    conn = connect(os.environ.get("DIARIUM_DB", "data/diarium.db"))
+    try:
+        for did in delegation.aktivera_vantande(conn):
+            print(f"Delegationsbeslut {did} gäller från i dag")
+    finally:
+        conn.close()
+
+
 def main(argv=None):
     """Main watcher loop."""
     import argparse
@@ -484,6 +495,10 @@ def main(argv=None):
             poll_mappar()
         except Exception as e:
             print(f"Inlämningsmappar poll error: {e}")
+        try:
+            aktivera_delegation()
+        except Exception as e:
+            print(f"Delegation error: {e}")
 
         # ponytail: mapparna pollas, ingen inotify
         time.sleep(30)

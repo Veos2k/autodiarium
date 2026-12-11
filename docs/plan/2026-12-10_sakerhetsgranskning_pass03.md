@@ -62,5 +62,5 @@ Förslag, inte beslutat. Punkterna gäller produkt, drift eller juridik:
 - Hur en felaktig elevärendetyp rättas.
 - Mänsklig kontroll före publicering av svärtade eller anonymiserade kopior, och före automatisk registrering eller
   elevärenden från larm.
-- Avsändare med samma domän som mottagaren räknas som kända.
+- ~~Avsändare med samma domän som mottagaren räknas som kända.~~ Ändrat 2026-12-11, se `2026-12-11_del_c_rekommendationer.md`.
 - Signerade säkerhetskopior, hashade länkar i databasen och en gemensam kö till AI-modellen.

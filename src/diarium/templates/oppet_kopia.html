@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_tillbaka.html" import tillbaka_lank %}
+{% block title %}Kopian i det öppna diariet{% endblock %}
+{% block heading %}Kopian i det öppna diariet{% endblock %}
+{% block tillbaka %}{{ tillbaka_lank("/handlingar/" ~ h.id, "Till handlingen") }}{% endblock %}
+{% block content %}
+{# Svärtningen hittar bara namnen i avsändare, mottagare och upprättad av. En människa läser kopian innan
+   allmänheten ser den (säkerhetsgranskningen pass 03, punkt 10). #}
+<section class="kort" id="oppet-kopia" aria-labelledby="oppet-kopia-rubrik">
+<h2 id="oppet-kopia-rubrik">Handling {{ h.lopnr or h.id }}{% if h.beskrivning %}: {{ h.beskrivning }}{% endif %}</h2>
+{% if not filer %}
+<p>Det öppna diariet visar inga filer för handlingen.</p>
+{% if hinder %}<ul>{% for x in hinder %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
+{% else %}
+<p>Det här är kopiorna som allmänheten kan läsa. Namnen i avsändare, mottagare och upprättad av är svärtade, och e-post, telefonnummer och personnummer. Andra namn i texten är inte svärtade.</p>
+<ul class="lankar">{% for f in filer %}<li><a href="/handlingar/{{ h.id }}/oppet-kopia/{{ f.id }}" target="_blank" rel="noopener">Dokument{% if filer | length > 1 %} {{ loop.index }}{% endif %} (PDF)</a></li>{% endfor %}</ul>
+{% if godkand %}
+<p class="notis" id="oppet-godkand" role="status">Kopian är godkänd {{ h.publik_godkand_at | dag }}. Allmänheten kan läsa den.</p>
+{% else %}
+<p class="notis varning" role="note">Står det kvar ett namn eller något annat som pekar ut en person? Godkänn inte. Maska handlingen, eller markera sekretess.</p>
+<form hx-post="/api/handlingar/{{ h.id }}/oppet-kopia" hx-disabled-elt="find button[type=submit]" id="oppet-godkann">
+<input type="hidden" name="summa" value="{{ summa }}">
+<p class="knapprad"><button type="submit">Godkänn kopian</button></p>
+</form>
+{% endif %}
+{% endif %}
+</section>
+{% endblock %}

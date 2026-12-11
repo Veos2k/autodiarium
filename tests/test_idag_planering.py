@@ -238,6 +238,9 @@ def test_lage_ruta_pagar_och_avslutat_for_alla_arenden(env, monkeypatch):
     assert "pagar" in r_op["class"] and "Pågår" in r_op.get_text() and "Avslutat" not in r_op.get_text()
 
     aid_av, _ = _avslutat_elevarende(client, db)
+    # Ändrat medvetet (säkerhetsgranskningen pass 03, punkt 34): kopian syns först när rektorn har godkänt den.
+    from conftest import godkann_anonym
+    godkann_anonym(db, aid_av)
     datum = rader_p(db, "SELECT substr(avslutad_at, 1, 10) FROM arende WHERE id = ?", (aid_av,))
     for vag in (f"/eht/arenden/{aid_av}", f"/arenden/{aid_av}"):
         logga_in(client, "BESLUTSFATTARE")

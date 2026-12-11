@@ -132,7 +132,7 @@ CREATE TABLE IF NOT EXISTS utlamning_lank (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     begaran_id INTEGER NOT NULL REFERENCES begaran(id),
     beslut_id INTEGER NOT NULL REFERENCES beslut(id),
-    token TEXT NOT NULL UNIQUE,
+    token TEXT NOT NULL UNIQUE,           -- sha256 av länkens kod, aldrig koden själv (pass 03, punkt 95)
     max_antal INTEGER NOT NULL DEFAULT 3,
     antal INTEGER NOT NULL DEFAULT 0,
     skapad_at TEXT NOT NULL,
@@ -1159,7 +1159,9 @@ def _nya_kolumner(conn):
                                          "anonym TEXT", "anonymiserad_at TEXT", "omrade TEXT", "allvar_omprovad TEXT",
                                          "gallringsstopp_at TEXT", "gallringsstopp_av INTEGER",
                                          "gallringsstopp_typ TEXT", "gallringsstopp_skal TEXT",
-                                         "ersatt_av INTEGER REFERENCES arende(id)")),
+                                         "ersatt_av INTEGER REFERENCES arende(id)",
+                                         # En person har godkänt den anonyma kopian (eht_anonym.godkann, pass 03 punkt 34).
+                                         "anonym_godkand_at TEXT", "anonym_godkand_av INTEGER")),
                              ("person", ("fornamn TEXT", "efternamn TEXT", "telefon TEXT",
                                          "skydd INTEGER NOT NULL DEFAULT 0", "kon TEXT", "enhet TEXT")),
                              ("session", ("visa_som INTEGER REFERENCES anvandare(id)",)),
@@ -1315,6 +1317,11 @@ def _nya_kolumner(conn):
     # registratorn (docs/plan/2026-12-11_ai_begaran_vantar_pa_registratorn.md). NULL: inget förslag.
     if h_cols and "ai_begaran" not in h_cols:
         conn.execute("ALTER TABLE handling ADD COLUMN ai_begaran TEXT")
+    # En person har kontrollerat filerna som det öppna diariet visar (bladdra.publik_summa; säkerhetsgranskningen
+    # pass 03, punkt 10). publik_godkand: kontrollsumman för det som godkändes. Ändras något, gäller godkännandet inte.
+    for col in ("publik_godkand TEXT", "publik_godkand_av INTEGER", "publik_godkand_at TEXT"):
+        if h_cols and col.split()[0] not in h_cols:
+            conn.execute(f"ALTER TABLE handling ADD COLUMN {col}")
     # Riktningen heter INKOMMEN; anmälan på webben skrev INKOMMANDE till 2026-11-02.
     if h_cols:
         conn.execute("UPDATE handling SET riktning = 'INKOMMEN' WHERE riktning = 'INKOMMANDE'")
@@ -1377,6 +1384,11 @@ def _nya_kolumner(conn):
     sd_cols = [r[1] for r in conn.execute("PRAGMA table_info(styrdokument)")]
     if sd_cols and "val" not in sd_cols:
         conn.execute("ALTER TABLE styrdokument ADD COLUMN val TEXT")
+    # Hämtlänkens kod sparas som sha256 (säkerhetsgranskningen pass 03, punkt 95). Äldre länkar räknas om en gång och
+    # fungerar som förut.
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'utlamning_lank'").fetchone():
+        for lid, kod in conn.execute("SELECT id, token FROM utlamning_lank WHERE length(token) != 64").fetchall():
+            conn.execute("UPDATE utlamning_lank SET token = ? WHERE id = ?", (hashlib.sha256(kod.encode()).hexdigest(), lid))
 
 
 def _roll_sysadmin(conn):

@@ -1344,10 +1344,8 @@ def register_ui_routes(app):
         conn = get_db()
         try:
             lankar = utlamning.alla_lankar(conn)
-            bas = utlamning.bas_url(str(request.base_url))
             for x in lankar:
                 x["far_andra"] = user["roll"] == "ADMIN" or x["beslutsfattare"] == str(user["id"])
-                x["url"] = utlamning.lank_url(bas, x["token"]) if x["status"] == "GILTIG" and x["far_andra"] else None
                 x.pop("token", None)
             html = render_template("hamtlankar.html", {
                 "active": "idag", "user": user, "lankar": lankar, "stat": utlamning.lank_statistik(lankar),
@@ -1750,10 +1748,10 @@ def register_ui_routes(app):
         if revisor_skyddad(conn, hid):
             if fil_id not in maskade:
                 return None, False
-            pdf_bytes = bladdra.publik_pdf(conn, fil_id)
+            pdf_bytes = bladdra.svart_kopia(conn, fil_id)
             return (pdf_bytes, True) if pdf_bytes else (None, False)
         if fil_id in maskade:
-            pdf_bytes = bladdra.publik_pdf(conn, fil_id)
+            pdf_bytes = bladdra.svart_kopia(conn, fil_id)
             return (pdf_bytes, True) if pdf_bytes else (None, False)
         if f["mime"] == "application/pdf":
             try:
@@ -2449,8 +2447,10 @@ def register_ui_routes(app):
             # Personal som ber om uppgifter för sitt arbete (docs/plan/2026-11-19_tjanstebehov.md, TJ4).
             from .tjanst import att_gora as tjanst_att_gora
             from . import semesterlage as _semesterlage
+            from .eht_anonym import att_granska as _anonym_att_granska
             html = render_template("eht.html", {
                 "tjanst": tjanst_att_gora(conn, "EHT"),
+                "anonym_granska": _anonym_att_granska(conn, user),  # pass 03, punkt 34
                 "semester": _semesterlage.status_for(conn, user["id"]),
                 "active": "eht", "user": user, "vantar": vantar, "vantar_grupper": vantar_grupper, "utan": utan,
                 "arenden": arenden, "vanliga": vanliga, "plan": _plan_lage(conn), "tal": tal,
@@ -3032,18 +3032,12 @@ def register_ui_routes(app):
                     rattelse = utlamning.rattelse_forslag(conn, b, senaste) or {"text": utlamning.rattelse_ram(conn, b),
                                                                                 "ny_avgift": None}
                 if far_skicka and (b["kod"] == "EXPEDIERAD" or (b["kod"] == "BESLUTAD" and lev["steg"] and lev["svar_sparat"])):
-                    bas = utlamning.bas_url(str(request.base_url))
                     lankar_ = utlamning.lankar(conn, id)
                     ny_lank_hinder = utlamning.lank_hinder(conn, id, senaste)
                     for x in lankar_:
-                        x["url"] = utlamning.lank_url(bas, x["token"]) if x["status"] == "GILTIG" else None
                         x.pop("token", None)
                     skicka_sjalv = utlamning.svar_att_skicka_sjalv(conn, id)
                     if skicka_sjalv:
-                        if skicka_sjalv["token"]:
-                            skicka_sjalv["text"] = skicka_sjalv["text"].replace(
-                                utlamning.DOLD_LANK, utlamning.lank_url(bas, skicka_sjalv["token"]))
-                        skicka_sjalv.pop("token", None)
                         skicka_sjalv["amne"] = utlamning.amne_med_ref("Svar på din begäran", b.get("arende_nr"))
             from . import overklagande as _overk  # överklagande och korshänvisningar (overklagande.py)
             overk_b = _overk.begaran_vy(conn, user, id)
@@ -4036,6 +4030,43 @@ def register_ui_routes(app):
         html = render_template("oppet_arende.html", {"active": "bladdra", "user": get_user(request), "a": a, "oppet": True})
         return Response(html, media_type="text/html")
 
+    @app.get("/handlingar/{id}/oppet-kopia")
+    async def oppet_kopia_sida(request: Request, id: int):
+        """Registratorn läser de svärtade kopiorna som det öppna diariet skulle visa, och godkänner dem
+        (säkerhetsgranskningen pass 03, punkt 10)."""
+        from . import bladdra
+        from .api import require_role
+        user = require_role(request, "ADMIN")
+        conn = get_db()
+        try:
+            h = conn.execute("SELECT id, lopnr, beskrivning, publik_godkand_at FROM handling WHERE id = ?", (id,)).fetchone()
+            if not h:
+                raise HTTPException(404, "Handlingen finns inte.")
+            html = render_template("oppet_kopia.html", {
+                "active": "handlingar", "user": user, "h": dict(h), "filer": bladdra.publika_filer(conn, id),
+                "summa": bladdra.publik_summa(conn, id), "godkand": bladdra.publik_godkand(conn, id),
+                "hinder": bladdra.publik_hinder(conn, id)})
+            return Response(html, media_type="text/html")
+        finally:
+            conn.close()
+
+    @app.get("/handlingar/{id}/oppet-kopia/{fil_id}")
+    async def oppet_kopia_pdf(request: Request, id: int, fil_id: int):
+        """Den svärtade kopian av en fil, för registratorn att läsa innan den godkänns."""
+        from . import bladdra
+        from .api import require_role
+        require_role(request, "ADMIN")
+        conn = get_db()
+        try:
+            data = None
+            if fil_id in {f["id"] for f in bladdra.publika_filer(conn, id)}:
+                data = bladdra.svart_kopia(conn, fil_id)
+            if not data:
+                raise HTTPException(404, "Det finns ingen svärtad kopia av filen.")
+        finally:
+            conn.close()
+        return Response(data, media_type="application/pdf", headers={"Cache-Control": "no-store"})
+
     @app.get("/oppet/filer/{fil_id}")
     async def oppet_fil(request: Request, fil_id: int):
         """En fil i det öppna diariet: bara en PDF som publika_filer släpper fram (maskerad eller utan markering)."""
@@ -4467,6 +4498,7 @@ def register_ui_routes(app):
             from .ai_narvaro import jobb_handling as _jobb_handling
             sekr_jobb = (_jobb_handling(conn, id, user["roll"])
                          if handling.get("granskad_av") and handling.get("sekretess_ai_begard_at") else None)
+            from . import bladdra as _bladdra_g
             html = render_template("handling.html", {
                 "active": aktiv,
                 "user": user,
@@ -4496,6 +4528,8 @@ def register_ui_routes(app):
                 # Larmets namn i klartext till varningen före godkännandet (användaren 2026-11-09).
                 "larm_namn": _larm_namn(),
                 "makulera_hinder": makulera_hinder(conn, id),
+                # Det öppna diariet visar filen först när registratorn har godkänt den svärtade kopian (pass 03, 10).
+                "oppet_vantar": user["roll"] == "ADMIN" and bool(_bladdra_g.att_godkanna(conn, id)),
                 # När sidan visades (samma form som loggen): ändrade AI-stödet något efter det, sparas bara det man
                 # själv ändrade, och inget godkänns blint (se api.handling_spara).
                 "laddad": _time.strftime("%Y-%m-%dT%H:%M:%SZ", _time.gmtime()),
@@ -5162,7 +5196,7 @@ def register_ui_routes(app):
                 a["franvarande_aktiv"] = _semesterlage.ar_franvarande(a)
                 a["ersattare_namn"] = anv_namn.get(a["ersattare_id"]) if a["ersattare_id"] else None
                 a["kan_franvaro"] = bool(a["aktiv"]) and a["roll"] in _semesterlage.FRANVARO_ROLLER
-            deleg, utkast = delegation.galler(conn), delegation.utkast(conn)
+            deleg, utkast, deleg_vantar = delegation.galler(conn), delegation.utkast(conn), delegation.vantande(conn)
             if utkast:
                 utkast["kod"] = delegation.kontrollkod(utkast)
             med_ratt = delegation.personer_med_ratt(conn)
@@ -5304,7 +5338,7 @@ def register_ui_routes(app):
             "huvudman_storlek": settings.get("huvudman_storlek", ""),
             "huvudman_orgnr": settings.get("huvudman_orgnr", ""),
             "fyra_ogon": settings.get("fyra_ogon") == "1",
-            "anvandare": anvandare, "deleg": deleg, "utkast": utkast, "med_ratt": med_ratt, "aterk": aterk, "avbrutna": avbrutna,
+            "anvandare": anvandare, "deleg": deleg, "deleg_vantar": deleg_vantar, "utkast": utkast, "med_ratt": med_ratt, "aterk": aterk, "avbrutna": avbrutna,
             "traffsakerhet": traffsakerhet, "falt_namn": FALT_NAMN,
             "skolregister": skolregister_varde, "skolregister_nyckel_sparat": skolregister_nyckel_sparat,
             "skolregister_senast": skolregister_senast,

@@ -349,6 +349,9 @@ def registrera_rutter(app):
                     # bakgrunden och anropet får 409 (P3-IMP-05).
                     if klagomal.tvattad(conn, arende_id)[1]:
                         from fastapi.responses import JSONResponse
+                        if not klagomal.tvattad(conn, arende_id, godkand=False)[1]:
+                            return JSONResponse({"detail": "Registratorn har inte godkänt den tvättade texten än."},
+                                                status_code=409)
                         return JSONResponse({"detail": "AI-stödet har inte kontrollerat texten i klagomålet än. Försök igen om en stund."},
                                             status_code=409, background=klagomal_tvatta(arende_id))
                     klagomal.skapa_underlag(conn, get_store(), arende_id, user)
@@ -380,6 +383,37 @@ def registrera_rutter(app):
             except (ValueError, LookupError) as e:
                 raise _klagomal_fel(e)
             return _klagomal_svar(svar, arende_id)
+        finally:
+            conn.close()
+
+    @app.post("/api/klagomal/{arende_id}/tvatt")
+    async def klagomal_tvatt_godkann(request: Request, arende_id: int):
+        """Registratorn godkänner den tvättade texten, eller tar bort fler ord ur den (pass 03, punkt 39)."""
+        from . import klagomal
+        from .eht_anonym import Andrad, dolj_lista
+        user = _klagomal_roll(request, "ADMIN")
+        form = await request.form()
+        if "dolj" in form and not dolj_lista(str(form["dolj"])):
+            raise HTTPException(400, "Skriv det som ska tas bort, minst två tecken.", headers={"X-Fel-Falt": "dolj"})
+        conn = get_db()
+        try:
+            if not klagomal.finns(conn, arende_id):
+                raise HTTPException(404, "Klagomålet finns inte.")
+            try:
+                klar = klagomal.godkann_tvatt(conn, arende_id, user, str(form.get("summa", "")),
+                                              str(form.get("dolj", ""))[:2000])
+            except Andrad as e:
+                raise HTTPException(409, str(e))
+            k = klagomal.hamta(conn, arende_id)
+            if klar and k.get("yttrande_at") and not k.get("underlag_handling_id"):
+                try:  # som efter rektorns yttrande (klagomal_tvatta): underlaget görs när texten är klar
+                    klagomal.skapa_underlag(conn, get_store(), arende_id, user)
+                except klagomal.Last:
+                    pass
+            text = ("Klart. Styrelsen kan nu läsa texten." if klar else
+                    "Klart. Orden är borttagna. Läs texten igen och godkänn den.")
+            return Response(content=json.dumps({"ok": True, "godkand": klar}), media_type="application/json",
+                            headers=kvitto(text, **{"HX-Refresh": "true"}))
         finally:
             conn.close()
 

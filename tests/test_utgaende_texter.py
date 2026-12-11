@@ -7,7 +7,7 @@ import zipfile
 import pymupdf
 from bs4 import BeautifulSoup
 
-from test_ui_flows import env, logga_in, rader  # noqa: F401
+from test_ui_flows import env, htmx_post, logga_in, rader  # noqa: F401
 
 ADM = {"Authorization": "Bearer admin-token"}
 BF = {"Authorization": "Bearer beslutsfattare-token", "X-Step-Up": "beslutsfattare-token"}
@@ -97,7 +97,13 @@ def test_den_som_vill_ha_papper_far_ett_brev_med_kopiorna(env):
     assert "Här är kopior av handlingarna" in t and "digitalt" in t
     r = client.post("/api/begaran/1/skicka", headers=_h(client), data={"text": t})
     assert r.status_code == 200, r.text
-    brev = " ".join("".join(p.get_text() for p in pymupdf.open(stream=client.get("/api/begaran/1/brev.pdf").content)).split())
+    # Ändrat medvetet (pass 03, punkt 95): brevet med länken skrivs ut från rutan som visar en ny länk en gång.
+    sida = client.get("/begaran/1").text
+    knapp = BeautifulSoup(sida, "html.parser").select_one("#skicka-sjalv").find("form", attrs={"hx-post": "/api/begaran/1/ny-lank"})
+    ruta = BeautifulSoup(htmx_post(client, sida, knapp).text, "html.parser")
+    utskrift = ruta.find("form", attrs={"action": "/api/begaran/1/brev.pdf"})
+    pdf = client.post(utskrift["action"], data={i["name"]: i.get("value", "") for i in utskrift.find_all("input")}).content
+    brev = " ".join("".join(p.get_text() for p in pymupdf.open(stream=pdf)).split())
     assert brev.startswith("Johanna Ek Storgatan 5 123 45 Exempelstad"), "adressen överst, för fönsterkuvertet"
 
 

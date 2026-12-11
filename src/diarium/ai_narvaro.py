@@ -251,6 +251,9 @@ def jobb_klagomal(conn, aid: int, user):
     nr = a["arende_nr"] or f"#{aid}"
     _tv, vantar = klagomal.tvattad(conn, aid)
     bas = {"id": f"klagomal:{aid}", "tid": "lang", "url": f"/klagomal/{aid}", "lank_text": f"Klagomål {nr}"}
+    if vantar and not klagomal.tvattad(conn, aid, godkand=False)[1]:
+        return {**bas, "status": "pagar",
+                "text": f"Texten i klagomål {nr} är kontrollerad. Den visas när registratorn har läst och godkänt den."}
     if vantar:
         return {**bas, "status": "pagar",
                 "text": f"Jag kontrollerar texten i klagomål {nr} så att inga personnamn syns. Det tar oftast någon minut — du kan göra annat under tiden, så säger jag till här när allt är klart."}

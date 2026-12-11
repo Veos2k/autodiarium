@@ -224,6 +224,7 @@ main img:not(.sida) { max-width: 100%; height: auto; border: 1px solid var(--bor
 .badge-varning { color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, var(--surface)); border-color: color-mix(in srgb, var(--warn) 40%, var(--surface)); }
 .badge-ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, var(--surface)); border-color: color-mix(in srgb, var(--ok) 40%, var(--surface)); }
 .knapprad { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+.knapprad > form { display: contents; }
 td.knapprad { display: table-cell; }
 td.knapprad button { margin: .15rem .25rem .15rem 0; }
 .tvakol { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); margin-top: 2rem; }

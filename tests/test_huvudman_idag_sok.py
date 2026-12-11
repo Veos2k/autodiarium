@@ -13,6 +13,7 @@ from bs4 import BeautifulSoup
 sys.path.insert(0, os.path.dirname(__file__))
 from test_elevarende_p0 import DELTAGARE_VAG, cid, rader  # noqa: E402
 from test_ui_flows import env, logga_in  # noqa: E402,F401
+from conftest import godkann_anonym  # noqa: E402
 
 pytestmark = pytest.mark.usefixtures("klagomal_ai")
 
@@ -228,6 +229,8 @@ def test_det_anonymiserade_arendet_har_alias_for_huvudmannen_och_bokstaver_for_r
                     data={"anteckning": f"{namn1} fick stöd av specialpedagogen. {fornamn} klarar nu matematiken."})
     assert r.status_code == 200, r.text[:300]
     assert rader(db, "SELECT anonymiserad_at FROM arende WHERE id = ?", (aid,))
+    # Ändrat medvetet (säkerhetsgranskningen pass 03, punkt 34): kopian syns först när rektorn har godkänt den.
+    godkann_anonym(db, aid)
     logga_in(client, "HUVUDMAN")
     alias = _alias_i(_rad_for(_html(client, "/elevarenden"), "#anonyma-lista", _nr(db, aid)))
     assert len(alias) == 1

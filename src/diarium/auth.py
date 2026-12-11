@@ -220,7 +220,8 @@ def revisor_grind(conn, user, request):
     if m and conn.execute(f"SELECT 1 FROM arende WHERE id = ? AND id IN {_ELEV}", (int(m[2]),)).fetchone():
         if m[1]:
             raise HTTPException(404, "Ärendet finns inte.")
-        anonym = conn.execute("SELECT 1 FROM arende WHERE id = ? AND anonymiserad_at IS NOT NULL", (int(m[2]),)).fetchone()
+        from .eht_anonym import GODKAND_SQL
+        anonym = conn.execute(f"SELECT 1 FROM arende WHERE id = ? AND {GODKAND_SQL}", (int(m[2]),)).fetchone()
         raise HTTPException(303, None, headers={"Location": f"/elevarenden/{m[2]}" if anonym else "/elevarenden"})
     m = _REV_HANDLING.match(path)
     if m and elev_handling(conn, int(m[2])):

@@ -59,6 +59,61 @@ def _avslutat_elevarende(client, db):
     return aid, hid
 
 
+def _godkann_over_http(client, roll="BESLUTSFATTARE"):
+    """Rektorn läser den anonyma kopian och godkänner den, som på sidan (pass 03, punkt 34)."""
+    def godkann(aid):
+        logga_in(client, roll)
+        s = html(client, f"/eht/arenden/{aid}/anonym-kopia")
+        form = s.select_one("form#anonym-godkann")
+        r = client.post(form["hx-post"], data={"summa": form.select_one("input[name=summa]")["value"]},
+                        headers=cid(client))
+        assert r.status_code == 200 and r.json()["godkand"], r.text[:200]
+    return godkann
+
+
+def test_kopian_syns_forst_nar_en_person_har_godkant_den(env, ai):
+    """Säkerhetsgranskningen pass 03, punkt 34: AI-stödets lista kan vara tom eller fel. Huvudmannen och revisorn ser
+    kopian först när rektorn eller elevhälsan har läst den. Fler ord kan tas bort, och då ska kopian läsas igen."""
+    client, db = env
+    aid, _ = _avslutat_elevarende(client, db)
+    assert rader(db, "SELECT anonymiserad_at FROM arende WHERE id = ?", (aid,))
+    for roll in ("REVISOR", "HUVUDMAN"):
+        logga_in(client, roll)
+        s = html(client, "/elevarenden")
+        assert not s.select_one(f'#anonyma-lista a[href="/elevarenden/{aid}"]'), roll
+        assert "kopian granskas" in s.select_one("#ovriga-lista").get_text(" "), roll
+        assert client.get(f"/elevarenden/{aid}").status_code == 404, roll
+        assert client.get(f"/eht/arenden/{aid}/anonym-kopia").status_code == 403, roll
+        assert client.post(f"/api/eht/arenden/{aid}/anonym-kopia", data={"summa": "x"},
+                           headers=cid(client)).status_code == 403, roll
+    # Den i elevhälsan som ansvarade för ärendet ser uppgiften på Idag, och rektorn läget på ärendets sida.
+    logga_in(client, "EHT")  # elevhälsans startsida är /eht
+    assert html(client, "/eht").select_one(f'#anonym-granska-lista a[href="/eht/arenden/{aid}/anonym-kopia"]')
+    logga_in(client, "BESLUTSFATTARE")
+    lage = html(client, f"/eht/arenden/{aid}").select_one("#anonym-kopia-lage")
+    assert "väntar på att någon läser och godkänner den" in lage.get_text(" ")
+    s = html(client, f"/eht/arenden/{aid}/anonym-kopia")
+    assert "kuratorn" in s.select_one("main").get_text(" ")
+    summa = s.select_one("form#anonym-godkann input[name=summa]")["value"]
+    # Ta bort ett ord till: kopian ändras och är inte godkänd.
+    r = client.post(f"/api/eht/arenden/{aid}/anonym-kopia", data={"summa": summa, "dolj": "kuratorn"}, headers=cid(client))
+    assert r.status_code == 200 and r.json()["godkand"] is False, r.text[:200]
+    s = html(client, f"/eht/arenden/{aid}/anonym-kopia")
+    assert "kuratorn" not in s.select_one("main").get_text(" ") and "[borttaget]" in s.select_one("main").get_text(" ")
+    # Den gamla summan gäller inte: personen har inte sett kopian som den ser ut nu.
+    r = client.post(f"/api/eht/arenden/{aid}/anonym-kopia", data={"summa": summa}, headers=cid(client))
+    assert r.status_code == 409
+    assert client.post(f"/api/eht/arenden/{aid}/anonym-kopia", data={"summa": summa, "dolj": " "},
+                       headers=cid(client)).status_code == 400
+    _godkann_over_http(client)(aid)
+    assert "godkändes" in html(client, f"/eht/arenden/{aid}").select_one("#anonym-kopia-lage").get_text(" ")
+    logga_in(client, "EHT")
+    assert not html(client, "/eht").select_one("#anonym-granska-lista")
+    logga_in(client, "REVISOR")
+    sida = html(client, f"/elevarenden/{aid}").select_one("main").get_text(" ")
+    assert "kuratorn" not in sida and "Vera" not in sida and "fick stöd av" in sida
+
+
 def test_utan_ai_svar_bara_i_listan_med_nummer_och_rubrik(env):
     client, db = env
     aid, _ = _avslutat_elevarende(client, db)
@@ -79,6 +134,8 @@ def test_avslutat_anonymiseras_och_huvudmannen_och_revisorn_laser_det(env, ai):
     aid, _ = _avslutat_elevarende(client, db)
     assert rader(db, "SELECT anonymiserad_at FROM arende WHERE id = ?", (aid,))
     assert "Vera" not in ai[0] and "Elev A" in ai[0], "AI-stödet får bara texten som koden redan har tvättat"
+    # Ändrat medvetet (säkerhetsgranskningen pass 03, punkt 34): kopian syns först när en person har godkänt den.
+    _godkann_over_http(client)(aid)
     for roll in ("REVISOR", "HUVUDMAN"):
         logga_in(client, roll)
         s = html(client, "/elevarenden")

@@ -19,7 +19,7 @@ Det här kapitlet täcker begäran om allmän handling, sekretessprövning, öve
 
 ## Leverans, ombud och avgifter
 
-- **Digital hämtlänk:** Svaret skickas med en tidsbegränsad hämtlänk (enskilda PDF-beslut kan laddas ner direkt, flera filer som ZIP). Under `/hamtlankar` ser du alla aktiva länkar.
+- **Digital hämtlänk:** Svaret skickas med en tidsbegränsad hämtlänk (enskilda PDF-beslut kan laddas ner direkt, flera filer som ZIP). Under `/hamtlankar` ser du alla aktiva länkar. Länken visas bara en gång, när den görs, eftersom diariet inte sparar den i klartext. Skickar du svaret själv klickar du **Visa svaret med länken** när du ska skicka det. Då görs en ny länk och den förra slutar gälla. Behöver personen länken igen, gör en ny länk på begäran.
 - **Ombud, fullmakt och säker leverans:** Kommer begäran via ett ombud laddar du upp fullmakten på begäransidan. Markera den som kontrollerad innan något beslutas eller lämnas ut. Det gäller bara den här begäran. Sekretessbelagda uppgifter lämnas bara ut mot legitimation på plats eller via rekommenderat brev med mottagningsbevis, aldrig vanlig e-post eller hämtlänk. Det gäller uppgifter till den enskilde själv (12 kap. 1 § OSL), till vårdnadshavare (12 kap. 3 § OSL) eller med förbehåll.
 - **Avgifter och avgiftsöverklagande:** Räknas automatiskt från *Inställningar → Avgifter för kopior* (standard följer statens taxa) och betalning kan noteras på begäransidan. Anser sökanden att en betald avgift är oriktig kan hen inom 30 dagar begära ett särskilt skriftligt avgiftsbeslut. Det beslutet kan överklagas till **Skatteverket** (4 § förordning (2026:1760)).
 

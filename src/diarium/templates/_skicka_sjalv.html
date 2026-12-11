@@ -1,0 +1,24 @@
+{# Svaret att skicka själv. Länken sparas inte i klartext (pass 03, punkt 95), så den visas bara i svaret på
+   "Visa svaret med länken", som gör en ny länk. Renderas också ensam av POST /api/begaran/{id}/ny-lank. #}
+<section id="skicka-sjalv" class="svarsmall">
+<h3>{{ "Skicka brevet" if lev and lev.steg == "REKOMMENDERAT" else ("Meddela personen" if lev and lev.steg == "LEGITIMATION" else "Skicka svaret nu") }}</h3>
+{% if lev and lev.steg == "REKOMMENDERAT" %}<p>Brevet är sparat i ärendet. Skriv ut det och skicka det tillsammans med beslutet och handlingarna med rekommenderat brev. Begär mottagningsbevis.</p>
+{% elif lev and lev.steg == "LEGITIMATION" %}<p>Meddelandet är sparat i ärendet. Skicka det till personen, så att hen vet var och när hen kan hämta handlingarna.</p>
+{% else %}<p>Svaret är sparat i ärendet{% if lankar %} och länken fungerar{% endif %}. Skicka det till personen själv{% if skicka_sjalv.papper %}. Personen vill ha brev: skriv ut svaret och lägg det i kuvertet med kopiorna{% endif %}.{% if b.kod == "EXPEDIERAD" %} Diariet har inte skickat det med e-post. Har du redan skickat det på ett annat sätt, behöver du inte göra något mer.{% endif %}</p>{% endif %}
+{% if skicka_sjalv.behover_lank and not skicka_sjalv.lank %}
+<p>Länken visas bara en gång, när den görs. Klicka <strong>Visa svaret med länken</strong> när du ska skicka svaret. Då görs en ny länk, och den förra slutar gälla.</p>
+<form hx-post="/api/begaran/{{ b.id }}/ny-lank" hx-target="#skicka-sjalv" hx-swap="outerHTML" hx-disabled-elt="button">
+<input type="hidden" name="visa" value="svar"><input type="hidden" name="max_antal" value="{{ skicka_sjalv.max_antal }}">
+<p class="knapprad"><button type="submit">Visa svaret med länken</button></p>
+</form>
+{% else %}
+{% if skicka_sjalv.lank %}<p class="notis" role="note">Det här är en ny länk. Den visas inte igen när du lämnar sidan, så skicka svaret nu.</p>{% endif %}
+<textarea id="svar-sjalv" readonly rows="12" aria-label="Svaret till personen">{{ skicka_sjalv.text }}</textarea>
+{# Huvudsteget är fyllt: e-post om det finns en adress, annars brev om personen vill ha papper, annars Kopiera. #}
+{% set huvud = "epost" if skicka_sjalv.till and not (lev and lev.steg == "REKOMMENDERAT") else ("papper" if skicka_sjalv.papper else "kopiera") %}
+<div class="knapprad"><button type="button" class="{{ '' if huvud == 'kopiera' else 'sekundar' }}" data-kopiera="svar-sjalv" data-kopierat="Texten är kopierad. Klistra in den i ditt svar.">Kopiera</button>
+{% if skicka_sjalv.till and not (lev and lev.steg == "REKOMMENDERAT") %}<a class="knapp{{ '' if huvud == 'epost' else ' sekundar' }}" href="mailto:{{ skicka_sjalv.till }}?subject={{ skicka_sjalv.amne | urlencode }}&amp;body={{ skicka_sjalv.text | urlencode }}" title="Öppnar svaret i ditt e-postprogram">Skicka e-post</a>{% endif %}
+{% if skicka_sjalv.lank %}<form method="post" action="/api/begaran/{{ b.id }}/brev.pdf" target="_blank" class="inline-form"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="lank" value="{{ skicka_sjalv.lank }}"><button type="submit" class="{{ '' if huvud == 'papper' else 'sekundar' }}" title="Svaret som ett brev (PDF) att skriva ut">Skriv ut</button></form>
+{% else %}<a class="knapp{{ '' if huvud == 'papper' else ' sekundar' }}" href="/api/begaran/{{ b.id }}/brev.pdf" target="_blank" rel="noopener" title="Svaret som ett brev (PDF) att skriva ut">Skriv ut</a>{% endif %}</div>
+{% endif %}
+</section>

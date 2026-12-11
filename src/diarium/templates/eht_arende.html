@@ -50,7 +50,9 @@
 <h2>{{ arende.rubrik }}</h2>
 {% if namnvakt_varning %}<p class="notis varning" id="namnvakt-varning" role="alert"><strong>Varning:</strong> Ärendets rubrik verkar innehålla ett deltagarnamn. Byt ut namnet så att det inte syns i diariet.</p>{% endif %}
 {% if oppet %}{{ lage_ruta(false, text=(oppna ~ " av " ~ (uppgifter | length) ~ (" uppgift är kvar" if oppna == 1 else " uppgifter är kvar") ~ ((" hos " ~ rektor_del.resten_vem ~ ".") if (rektor_del and rektor_del.lage in ("klar", "insyn")) else ".")) if oppna else ("Alla uppgifter är gjorda. Skriv resultatet och avsluta ärendet längst ned." if uppgifter else ("Inga uppgifter än." if arende.tilldelad_id else "Ingen har tagit ärendet än."))) }}
-{% else %}{{ lage_ruta(true, (arende.avslutad_at | datum).split(" ")[0]) }}{% endif %}
+{% else %}{{ lage_ruta(true, (arende.avslutad_at | datum).split(" ")[0]) }}
+{# Huvudmannen och revisorn ser kopian först när en person har godkänt den (pass 03, punkt 34). #}
+<p class="notis{% if arende.anonymiserad_at and not arende.anonym_godkand_at %} varning{% endif %}" id="anonym-kopia-lage" role="status">{% if not arende.anonymiserad_at %}AI-stödet gör en anonym kopia för huvudmannen och revisorn.{% elif not arende.anonym_godkand_at %}<strong>Den anonyma kopian väntar på att någon läser och godkänner den.</strong> Huvudmannen och revisorn ser den först då. <a href="/eht/arenden/{{ arende.id }}/anonym-kopia">Läs kopian</a>{% else %}Den anonyma kopian godkändes {{ arende.anonym_godkand_at | dag }}. <a href="/eht/arenden/{{ arende.id }}/anonym-kopia">Läs kopian</a>{% endif %}</p>{% endif %}
 <dl class="uppgifter fakta-rad" id="a-fakta">
     <div class="fakta-ruta"><dt>Typ</dt><dd><span class="fakta-varde">{{ typ_text }}</span></dd></div>
     <div class="fakta-ruta"><dt>Inkom</dt><dd><span class="fakta-varde">{{ (arende.oppnad_at | datum).split(" ")[0] }}</span></dd></div>

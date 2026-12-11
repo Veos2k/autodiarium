@@ -495,7 +495,7 @@ def huvudman_rad(conn, r):
     """En anmälan eller ett larm som huvudmannen ser: vad, när, vem som skickade (rollen), valen i anmälan och ärendets
     läge. Inga namn och ingen fritext."""
     r = dict(r)
-    a = conn.execute("SELECT arende_nr, typ, status, avslutad_at, anonymiserad_at FROM arende WHERE id = ?",
+    a = conn.execute("SELECT arende_nr, typ, status, avslutad_at, anonymiserad_at, anonym_godkand_at FROM arende WHERE id = ?",
                      (r["arende_id"],)).fetchone()
     av = conn.execute("SELECT roll FROM anvandare WHERE id = ?", (r["skickad_av"],)).fetchone()
     from .service import ARENDE_TYPER
@@ -506,7 +506,7 @@ def huvudman_rad(conn, r):
     hemkommun_klar = next(((u["klar_at"] or "")[:10] for u in steg_rader if u["mall"] == "UNDERRATTA_HEMKOMMUN" and u["klar_at"]), None)
     return {**r, "sort_text": HUVUDMAN_SORT[r["sort"]], "arende_nr": a["arende_nr"] if a else "",
             "typ_text": ARENDE_TYPER.get(a["typ"], a["typ"]) if a else "", "oppet": bool(a) and a["status"] == "OPPEN",
-            "avslutat": (a["avslutad_at"] or "")[:10] if a else "", "anonymiserat": bool(a and a["anonymiserad_at"]),
+            "avslutat": (a["avslutad_at"] or "")[:10] if a else "", "anonymiserat": bool(a and a["anonymiserad_at"] and a["anonym_godkand_at"]),
             "av": "Rektorn" if av and av["roll"] == "BESLUTSFATTARE" else "Elevhälsan",
             "falt": [(etikett, d[k]) for k, etikett in HUVUDMAN_FALT if d.get(k)], "steg": steg,
             "hemkommun_klar": hemkommun_klar,
@@ -1808,7 +1808,8 @@ def register(app):
         user = require_role(request, "HUVUDMAN", "REVISOR")
         conn = get_db()
         try:
-            r = conn.execute("SELECT anonym FROM arende WHERE id = ? AND anonymiserad_at IS NOT NULL", (id,)).fetchone()
+            from .eht_anonym import GODKAND_SQL
+            r = conn.execute(f"SELECT anonym FROM arende WHERE id = ? AND {GODKAND_SQL}", (id,)).fetchone()
             if not r:
                 raise HTTPException(404, "Elevärendet är inte anonymiserat än.")
             with conn:
@@ -1825,6 +1826,53 @@ def register(app):
             html = render_template("elevarende_anonymt.html", {"active": "anonyma", "user": user, "a": kopia,
                                                                "v": eht_anonym.visning(kopia), "personer": personer})
             return Response(html, media_type="text/html")
+        finally:
+            conn.close()
+
+    @app.get("/eht/arenden/{id}/anonym-kopia")
+    async def anonym_kopia_granska(request: Request, id: int):
+        """Den anonyma kopian som huvudmannen och revisorn får se, för rektorn och elevhälsan att läsa och godkänna
+        först (säkerhetsgranskningen pass 03, punkt 34)."""
+        from . import eht_anonym
+        from .service import ELEVARENDE_TYPER
+        user = require_role(request, "BESLUTSFATTARE", "EHT")
+        conn = get_db()
+        try:
+            a = conn.execute("SELECT id, typ, anonym, anonymiserad_at, anonym_godkand_at FROM arende WHERE id = ?",
+                             (id,)).fetchone()
+            if not a or a["typ"] not in ELEVARENDE_TYPER or not a["anonymiserad_at"]:
+                raise HTTPException(404, "Det finns ingen anonym kopia av ärendet än.")
+            kopia = eht_anonym.utan_klassnamn(conn, json.loads(a["anonym"]))
+            kopia["rubrik"] = eht_anonym.visa_rubrik(kopia.get("rubrik"))
+            granska = {"id": id, "summa": eht_anonym.kopia_summa(a["anonym"]), "godkand_at": a["anonym_godkand_at"]}
+            html = render_template("elevarende_anonymt.html", {"active": "eht", "user": user, "a": kopia,
+                                                               "v": eht_anonym.visning(kopia), "personer": [],
+                                                               "granska": granska})
+            return Response(html, media_type="text/html")
+        finally:
+            conn.close()
+
+    @app.post("/api/eht/arenden/{id}/anonym-kopia")
+    async def anonym_kopia_godkann(request: Request, id: int):
+        """Godkänn den anonyma kopian, eller ta bort fler ord ur den (då ska den läsas och godkännas igen)."""
+        from . import eht_anonym
+        from .api import kvitto
+        user = require_role(request, "BESLUTSFATTARE", "EHT")
+        form = await request.form()
+        if "dolj" in form and not eht_anonym.dolj_lista(str(form["dolj"])):
+            raise HTTPException(400, "Skriv det som ska tas bort, minst två tecken.", headers={"X-Fel-Falt": "dolj"})
+        conn = get_db()
+        try:
+            try:
+                klar = eht_anonym.godkann(conn, id, user, str(form.get("summa", "")), str(form.get("dolj", ""))[:2000])
+            except LookupError as e:
+                raise HTTPException(404, str(e))
+            except eht_anonym.Andrad as e:
+                raise HTTPException(409, str(e))
+            text = ("Klart. Huvudmannen och revisorn kan nu läsa kopian." if klar else
+                    "Klart. Orden är borttagna. Läs kopian igen och godkänn den.")
+            return Response(json.dumps({"ok": True, "godkand": klar}), media_type="application/json",
+                            headers=kvitto(text, **{"HX-Refresh": "true"}))
         finally:
             conn.close()
 

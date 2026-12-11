@@ -6,6 +6,7 @@ högst några gånger och bara en tid. Varje hämtning loggas, så registratorn 
 Svaret registreras som en upprättad handling i ärendet. I diariets kopia står inte länken, eftersom kopian
 är en allmän handling som någon annan kan begära ut.
 """
+import hashlib
 import io
 import json
 import re
@@ -121,6 +122,12 @@ def bas_url(request_bas=""):
 
 def lank_url(bas, token):
     return f"{bas}/hamta/{token}"
+
+
+def kod_hash(token):
+    """Databasen sparar bara sha256 av länkens kod, så en kopia av databasen ger inga länkar som fungerar
+    (säkerhetsgranskningen pass 03, punkt 95). Länken visas därför bara när den görs."""
+    return hashlib.sha256(token.encode()).hexdigest()
 
 
 def mejlas(b):
@@ -268,7 +275,7 @@ def skapa_lank(conn, begaran_id, beslut_id, user_id, max_antal=3):
                  (nu.isoformat(), begaran_id))
     conn.execute("""INSERT INTO utlamning_lank (begaran_id, beslut_id, token, max_antal, skapad_at, skapad_av, giltig_till)
                     VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                 (begaran_id, beslut_id, token, max_antal, nu.isoformat(), str(user_id),
+                 (begaran_id, beslut_id, kod_hash(token), max_antal, nu.isoformat(), str(user_id),
                   (nu + timedelta(days=GILTIG_DAGAR)).isoformat()))
     lid = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
     logg(conn, "ANVANDARE", "CREATE", "utlamning_lank", lid, aktor_id=str(user_id),
@@ -310,7 +317,7 @@ def lank_info(conn, token):
         return None
     r = conn.execute("""SELECT l.*, a.arende_nr, bs.typ AS beslut_typ FROM utlamning_lank l
                         JOIN begaran b ON b.id = l.begaran_id LEFT JOIN arende a ON a.id = b.arende_id
-                        JOIN beslut bs ON bs.id = l.beslut_id WHERE l.token = ?""", (token,)).fetchone()
+                        JOIN beslut bs ON bs.id = l.beslut_id WHERE l.token = ?""", (kod_hash(token),)).fetchone()
     if not r:
         return None
     d = dict(r)
@@ -518,7 +525,8 @@ def skicka(conn, store, begaran_id, user, text, bas, max_antal=3, hall_oppet=Fal
 
 
 def svar_att_skicka_sjalv(conn, begaran_id):
-    """Svaret med den riktiga länken, när det inte gick iväg med e-post. None om det inte behövs."""
+    """Svaret att skicka själv, när det inte gick iväg med e-post. None om det inte behövs. behover_lank: texten har
+    platsen för länken. Länken går inte att visa igen, så sidan gör en ny när svaret ska skickas."""
     b = conn.execute("SELECT svar_handling_id, svar_epost_at, sokande_kontakt, onskad_form FROM begaran WHERE id = ?",
                      (begaran_id,)).fetchone()
     if not b or not b["svar_handling_id"] or b["svar_epost_at"]:
@@ -534,7 +542,8 @@ def svar_att_skicka_sjalv(conn, begaran_id):
     lank = next((x for x in lankar(conn, begaran_id) if x["status"] == "GILTIG"), None)
     if DOLD_LANK in text and not lank:
         return None
-    return {"text": text, "token": lank["token"] if lank else None, "till": _epost_adress(b["sokande_kontakt"] or ""),
+    return {"text": text, "behover_lank": DOLD_LANK in text, "max_antal": lank["max_antal"] if lank else 3,
+            "till": _epost_adress(b["sokande_kontakt"] or ""),
             "papper": b["onskad_form"] in ("PAPPER", "REKOMMENDERAT")}
 
 

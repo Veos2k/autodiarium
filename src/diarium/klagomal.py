@@ -665,8 +665,10 @@ def _karta(conn, arende_id):
     return karta, hashlib.sha256(json.dumps(egna, ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
-def tvattad(conn, arende_id):
-    """({nyckel: tvättad text, eller None när texten väntar på kontroll}, väntar något?) för klagomålets texter."""
+def tvattad(conn, arende_id, godkand=True):
+    """({nyckel: tvättad text, eller None när texten väntar på kontroll}, väntar något?) för klagomålets texter.
+    godkand: en tvättad text räknas först när registratorn har godkänt den ("g", säkerhetsgranskningen pass 03,
+    punkt 39). godkand=False: bara om AI-stödet har tvättat den (för tvätten själv)."""
     r = conn.execute("SELECT anonym FROM klagomal WHERE arende_id = ?", (arende_id,)).fetchone()
     try:
         kopia = json.loads(r["anonym"]) if r and r["anonym"] else {}
@@ -677,7 +679,7 @@ def tvattad(conn, arende_id):
     ut = {}
     for nyckel, _e, text in _kallor(conn, arende_id):
         rad = kopia.get(nyckel) or {}
-        ut[nyckel] = rad.get("t") if rad.get("h") == _summa(text, ks) else None
+        ut[nyckel] = rad.get("t") if rad.get("h") == _summa(text, ks) and (rad.get("g") or not godkand) else None
     # Ett klassnamn ur registret byts här, också i en tvätt från före K13 (granskningen 2026-11-18).
     return utan_klassnamn(conn, ut), any(v is None for v in ut.values())
 
@@ -688,7 +690,7 @@ async def anonymisera(conn, arende_id, llm=None):
     from . import eht_anonym
     if not conn.execute("SELECT 1 FROM klagomal WHERE arende_id = ?", (arende_id,)).fetchone() or not finns(conn, arende_id):
         return False
-    if not tvattad(conn, arende_id)[1]:
+    if not tvattad(conn, arende_id, godkand=False)[1]:
         return True
     kallor = _kallor(conn, arende_id)
     karta, ks = _karta(conn, arende_id)
@@ -727,9 +729,71 @@ async def vantande_anonym(conn, llm=None, max_antal=3):
                                "WHERE a.typ = ? ORDER BY k.arende_id DESC", (TYP,)).fetchall():
         if klara >= max_antal:
             break
-        if tvattad(conn, aid)[1] and await anonymisera(conn, aid, llm):
+        if tvattad(conn, aid, godkand=False)[1] and await anonymisera(conn, aid, llm):
             klara += 1
     return klara
+
+
+def att_godkanna(conn, arende_id):
+    """Texterna som AI-stödet har tvättat men som registratorn inte har godkänt än: [{nyckel, etikett, original,
+    tvattad}]. Styrelsen ser dem först när de är godkända (säkerhetsgranskningen pass 03, punkt 39)."""
+    r = conn.execute("SELECT anonym FROM klagomal WHERE arende_id = ?", (arende_id,)).fetchone()
+    kopia = json.loads(r["anonym"]) if r and r["anonym"] else {}
+    _, ks = _karta(conn, arende_id)
+    ut = []
+    for nyckel, etikett, text in _kallor(conn, arende_id):
+        rad = kopia.get(nyckel) or {}
+        if rad.get("h") == _summa(text, ks) and not rad.get("g"):
+            ut.append({"nyckel": nyckel, "etikett": etikett, "original": text, "tvattad": rad.get("t") or ""})
+    return ut
+
+
+def godkann_summa(rader):
+    import hashlib
+    return hashlib.sha256(json.dumps([(r["nyckel"], r["tvattad"]) for r in rader], ensure_ascii=False)
+                          .encode("utf-8")).hexdigest()[:32]
+
+
+def godkann_tvatt(conn, arende_id, user, summa, dolj=""):
+    """Registratorn har läst de tvättade texterna (att_godkanna) och godkänner dem. Med dolj tas orden bort ur alla
+    tvättade texter i klagomålet; en text som ändras ska läsas och godkännas igen. True när texterna är godkända."""
+    from .eht_anonym import Andrad, BORTTAGET, KLASS, _rensare, dolj_lista
+    rader = att_godkanna(conn, arende_id)
+    if summa != godkann_summa(rader):
+        raise Andrad("Texterna har ändrats sedan du öppnade sidan. Läs dem igen innan du godkänner dem.")
+    ord_ = dolj_lista(dolj)
+    with conn:
+        if not conn.in_transaction:
+            conn.execute("BEGIN IMMEDIATE")
+        kopia = json.loads((conn.execute("SELECT anonym FROM klagomal WHERE arende_id = ?", (arende_id,))
+                            .fetchone()[0]) or "{}")
+        if ord_:
+            karta, _ks = _karta(conn, arende_id)
+            rensa = _rensare(ord_, set(karta.values()) | {KLASS, BORTTAGET, "[namn]"})
+            for rad in kopia.values():
+                ny = rensa(rad.get("t") or "")
+                if ny != rad.get("t"):
+                    rad["t"] = ny
+                    rad.pop("g", None)
+        else:
+            for r in rader:
+                kopia[r["nyckel"]]["g"] = user["id"]
+        conn.execute("UPDATE klagomal SET anonym = ? WHERE arende_id = ?", (json.dumps(kopia, ensure_ascii=False), arende_id))
+        logg(conn, "ANVANDARE", "UPDATE", "klagomal", arende_id,
+             efter=json.dumps({"anonym_dolt": len(ord_)} if ord_ else {"anonym_godkand": len(rader)}),
+             kanal="anonym", aktor_id=str(user["id"]))
+    return not ord_
+
+
+def att_godkanna_alla(conn):
+    """Klagomål med tvättad text som väntar på registratorn (Väntar på dig). Också avslutade: styrelsen läser dem."""
+    ut = []
+    for r in conn.execute("SELECT a.id, a.arende_nr FROM klagomal k JOIN arende a ON a.id = k.arende_id "
+                          "WHERE a.typ = ? AND k.anonym IS NOT NULL ORDER BY a.id", (TYP,)):
+        n = len(att_godkanna(conn, r["id"]))
+        if n:
+            ut.append({"id": r["id"], "arende_nr": r["arende_nr"], "antal": n})
+    return ut
 
 
 def _for_huvudmannen(conn, arende_id, k, kron):
@@ -824,6 +888,8 @@ def vy(conn, arende_id, roll):
         "atgard_bedomningar": ATGARD_BEDOMNING,
         # Huvudmannen: tvättad text, alias för personerna, och skolans uppgifter går inte att ändra (2026-11-12).
         "huvudman": roll == "HUVUDMAN", "vantar": vantar, "personer": personer,
+        # Registratorn godkänner den tvättade texten innan styrelsen ser den (pass 03, punkt 39).
+        "tvatt": (tv := att_godkanna(conn, arende_id) if roll == "ADMIN" else []), "tvatt_summa": godkann_summa(tv),
         "kan_redigera": oppet and roll in ALLA, "far_styrelse": oppet and roll in STYRELSE,
         "far_rektor": oppet and roll in REKTOR, "far_aterrapport": oppet and roll in ATERRAPPORTERAR,
         "beredare": [dict(r) for r in conn.execute(

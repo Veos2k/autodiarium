@@ -731,14 +731,11 @@ def originalets_datum(msg, data):
 
 
 def _kand_avsandare(conn, msg):
-    """Den som vidarebefordrade är en användare, eller har samma domän som diariets adress (mejlets mottagare)."""
+    """Den som vidarebefordrade är en aktiv användare med den adressen. Samma domän som mottagaren räcker inte:
+    avsändaren skriver både From och To själv (säkerhetsgranskningen pass 03, punkt 17)."""
     fran = (email.utils.parseaddr(str(msg.get("From") or ""))[1] or "").lower()
-    till = [a.lower() for _, a in email.utils.getaddresses([str(msg.get("To") or "")]) if "@" in a]
-    if "@" not in fran:
-        return False
-    if any(a.split("@")[1] == fran.split("@")[1] for a in till):
-        return True
-    return bool(conn.execute("SELECT 1 FROM anvandare WHERE lower(epost) = ?", (fran,)).fetchone())
+    return "@" in fran and bool(conn.execute("SELECT 1 FROM anvandare WHERE lower(epost) = ? AND aktiv = 1",
+                                             (fran,)).fetchone())
 
 
 # Svarstrådning (P2-EXT-04): känner igen [Begäran YYYY-NNNN] och [Ärende YYYY-NNNN] i inkommande ämnesrad

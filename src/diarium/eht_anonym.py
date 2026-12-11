@@ -339,9 +339,85 @@ async def anonymisera(conn, aid, llm=None):
     }
     from .db import logg
     with conn:
-        conn.execute("UPDATE arende SET anonym = ?, anonymiserad_at = ? WHERE id = ?",
+        # En ny kopia är inte godkänd: en person kontrollerar den innan någon annan ser den (godkann).
+        conn.execute("UPDATE arende SET anonym = ?, anonymiserad_at = ?, anonym_godkand_at = NULL, "
+                     "anonym_godkand_av = NULL WHERE id = ?",
                      (json.dumps(kopia, ensure_ascii=False), _nu().isoformat(timespec="seconds"), aid))
         logg(conn, "AI", "UPDATE", "arende", aid, efter=json.dumps({"anonymiserad": True}), kanal="anonym", aktor_id="AI")
+    return True
+
+
+def godkand(r):
+    """Får huvudmannen och revisorn se kopian? Bara när en person har godkänt den (säkerhetsgranskningen pass 03,
+    punkt 34: AI-stödets lista kan vara tom, till exempel när texten är skriven för att lura det)."""
+    return bool(r["anonymiserad_at"] and r["anonym_godkand_at"])
+
+
+GODKAND_SQL = "anonymiserad_at IS NOT NULL AND anonym_godkand_at IS NOT NULL"
+
+
+def kopia_summa(anonym):
+    import hashlib
+    return hashlib.sha256((anonym or "").encode("utf-8")).hexdigest()[:32]
+
+
+def dolj_lista(text):
+    """Orden som en person vill ta bort ur en tvättad kopia: en per rad eller med komma emellan."""
+    return [d.strip() for d in re.split(r"[,\n]", text or "") if len(d.strip()) >= 2]
+
+
+def _dolj_i(varde, rensa):
+    if isinstance(varde, str):
+        return rensa(varde)
+    if isinstance(varde, list):
+        return [_dolj_i(v, rensa) for v in varde]
+    if isinstance(varde, dict):
+        return {k: _dolj_i(v, rensa) for k, v in varde.items()}
+    return varde
+
+
+def att_granska(conn, user):
+    """Avslutade elevärenden vars anonyma kopia väntar på att användaren läser och godkänner den: den som ansvarade
+    för ärendet, och rektorn när ingen aktiv användare ansvarade."""
+    from .service import ELEVARENDE_TYPER
+    if user["roll"] not in ("BESLUTSFATTARE", "EHT"):
+        return []
+    return [dict(r) for r in conn.execute(
+        f"SELECT a.id, a.arende_nr FROM arende a LEFT JOIN anvandare u ON u.id = a.tilldelad_id "
+        f"WHERE a.status = 'AVSLUTAD' AND a.anonymiserad_at IS NOT NULL AND a.anonym_godkand_at IS NULL "
+        f"AND a.typ IN ({','.join('?' * len(ELEVARENDE_TYPER))}) "
+        f"AND (a.tilldelad_id = ? OR (? AND COALESCE(u.aktiv, 0) = 0)) ORDER BY a.id",
+        (*ELEVARENDE_TYPER, user["id"], user["roll"] == "BESLUTSFATTARE"))]
+
+
+class Andrad(Exception):
+    """Kopian har ändrats sedan sidan visades: personen har inte sett det som skulle godkännas."""
+
+
+def godkann(conn, aid, user, summa, dolj=""):
+    """En person i elevhälsan eller rektorn har läst kopian. Med dolj tas orden bort ur kopian, och den behöver
+    godkännas igen (personen ska ha sett det som visas). Returnerar True när kopian är godkänd."""
+    from .db import logg
+    from .service import ELEVARENDE_TYPER
+    a = conn.execute("SELECT typ, anonym, anonymiserad_at FROM arende WHERE id = ?", (aid,)).fetchone()
+    if not a or a["typ"] not in ELEVARENDE_TYPER or not a["anonymiserad_at"]:
+        raise LookupError("Det finns ingen anonym kopia av ärendet.")
+    if summa != kopia_summa(a["anonym"]):
+        raise Andrad("Kopian har ändrats sedan du öppnade sidan. Läs den igen innan du godkänner den.")
+    ord_ = dolj_lista(dolj)
+    with conn:
+        if ord_:
+            skydd = set(pseudonymer(conn, aid).values()) | {KLASS, BORTTAGET, "[namn]"}
+            ny = _dolj_i(json.loads(a["anonym"]), _rensare(ord_, skydd))
+            conn.execute("UPDATE arende SET anonym = ?, anonym_godkand_at = NULL, anonym_godkand_av = NULL WHERE id = ?",
+                         (json.dumps(ny, ensure_ascii=False), aid))
+            logg(conn, "ANVANDARE", "UPDATE", "arende", aid, efter=json.dumps({"anonym_dolt": len(ord_)}),
+                 kanal="anonym", aktor_id=str(user["id"]))
+            return False
+        conn.execute("UPDATE arende SET anonym_godkand_at = ?, anonym_godkand_av = ? WHERE id = ?",
+                     (_nu().isoformat(timespec="seconds"), user["id"], aid))
+        logg(conn, "ANVANDARE", "UPDATE", "arende", aid, efter=json.dumps({"anonym_godkand": True}),
+             kanal="anonym", aktor_id=str(user["id"]))
     return True
 
 
@@ -375,7 +451,8 @@ def lista(conn, alias=False):
     typ och datum. alias: för huvudmannen, personernas alias i varje ärende (regel H2), och rubriken med alias."""
     from .service import ARENDE_TYPER, ELEVARENDE_TYPER
     karta = pseudonymer(conn, 0)  # utan ärende: bara [namn] och [klass] (K13)
-    rader = conn.execute(f"SELECT id, arende_nr, rubrik, typ, status, oppnad_at, avslutad_at, anonymiserad_at, anonym "
+    rader = conn.execute(f"SELECT id, arende_nr, rubrik, typ, status, oppnad_at, avslutad_at, anonymiserad_at, anonym, "
+                         f"anonym_godkand_at "
                          f"FROM arende WHERE typ IN ({','.join('?' * len(ELEVARENDE_TYPER))}) ORDER BY id DESC",
                          ELEVARENDE_TYPER).fetchall()
     klara, ovriga = [], []
@@ -384,12 +461,13 @@ def lista(conn, alias=False):
         rad = {"id": r["id"], "arende_nr": r["arende_nr"], "typ": ARENDE_TYPER.get(r["typ"], r["typ"]), "typ_kod": r["typ"],
                "inkom": (r["oppnad_at"] or "")[:10], "avslutad": (r["avslutad_at"] or "")[:10],
                "oppet": r["status"] == "OPPEN", "personer": personer_i.get(r["id"], [])}
-        if r["anonymiserad_at"]:
+        if godkand(r):
             kopia = utan_klassnamn(conn, json.loads(r["anonym"]) or {})
             klara.append({**rad, "rubrik": (med_alias(conn, r["id"], {"rubrik": kopia.get("rubrik", "")})["rubrik"]
                                             if alias else kopia.get("rubrik", ""))})
         else:
             # Också mot ärendets egna deltagare, som i anonymisera (säkerhetsgranskningen pass 03).
+            rad["granskas"] = bool(r["anonymiserad_at"])  # kopian finns men väntar på en person (pass 03, punkt 34)
             ovriga.append({**rad, "rubrik": tvatta(r["rubrik"], _langst_forst({**karta, **_deltagar_karta(conn, r["id"])}))})
     for rad in klara + ovriga:
         rad["rubrik"] = visa_rubrik(rad["rubrik"])
@@ -470,6 +548,7 @@ def person_arenden(conn, person_id):
     ut = []
     for r in conn.execute(
             f"SELECT ar.id, ar.arende_nr, ar.typ, ar.status, ar.oppnad_at, ar.avslutad_at, ar.anonymiserad_at, "
+            f"ar.anonym_godkand_at, "
             f"MIN(d.roll) AS roll, MIN(d.del_roll) AS del_roll FROM arende_deltagare d JOIN arende ar ON ar.id = d.arende_id "
             f"WHERE d.person_id = ? AND ar.typ IN ({','.join('?' * len(typer))}) GROUP BY ar.id ORDER BY ar.oppnad_at DESC",
             (person_id, *typer)):
@@ -478,7 +557,7 @@ def person_arenden(conn, person_id):
             "arende_nr": r["arende_nr"], "typ": ARENDE_TYPER.get(r["typ"], r["typ"]),
             "del": (_DEL.get(r["del_roll"] or "", "Den ärendet gäller") if r["roll"] == "ELEV" and not klagomal else ""),
             "inkom": (r["oppnad_at"] or "")[:10], "oppet": r["status"] == "OPPEN", "avslutad": (r["avslutad_at"] or "")[:10],
-            "lank": f"/klagomal/{r['id']}" if klagomal else (f"/elevarenden/{r['id']}" if r["anonymiserad_at"] else None),
+            "lank": f"/klagomal/{r['id']}" if klagomal else (f"/elevarenden/{r['id']}" if godkand(r) else None),
             "anmalningar": [{"id": h["id"], "larm": h["sort"] == "LARM"} for h in conn.execute(
                 "SELECT id, sort FROM huvudman_anmalan WHERE arende_id = ? ORDER BY id", (r["id"],))],
         })

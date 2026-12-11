@@ -41,18 +41,7 @@
 {% if b.svar_handling_id %}<p class="svar-i-arendet" id="svaret"><span class="rad-ikon">{{ ikon("dokument") }}</span>Svaret till personen ligger som handling i ärendet: <a href="/handlingar/{{ b.svar_handling_id }}">öppna svaret</a>.</p>{% endif %}
 {%- endmacro %}
 {% macro sjalv_panel() -%}
-<section id="skicka-sjalv" class="svarsmall">
-<h3>{{ "Skicka brevet" if lev and lev.steg == "REKOMMENDERAT" else ("Meddela personen" if lev and lev.steg == "LEGITIMATION" else "Skicka svaret nu") }}</h3>
-{% if lev and lev.steg == "REKOMMENDERAT" %}<p>Brevet är sparat i ärendet. Skriv ut det och skicka det tillsammans med beslutet och handlingarna med rekommenderat brev. Begär mottagningsbevis.</p>
-{% elif lev and lev.steg == "LEGITIMATION" %}<p>Meddelandet är sparat i ärendet. Skicka det till personen, så att hen vet var och när hen kan hämta handlingarna.</p>
-{% else %}<p>Svaret är sparat i ärendet{% if lankar %} och länken fungerar{% endif %}. Skicka det till personen själv{% if skicka_sjalv.papper %}. Personen vill ha brev: skriv ut svaret och lägg det i kuvertet med kopiorna{% endif %}.{% if b.kod == "EXPEDIERAD" %} Diariet har inte skickat det med e-post. Har du redan skickat det på ett annat sätt, behöver du inte göra något mer.{% endif %}</p>{% endif %}
-<textarea id="svar-sjalv" readonly rows="12" aria-label="Svaret till personen">{{ skicka_sjalv.text }}</textarea>
-{# Huvudsteget är fyllt: e-post om det finns en adress, annars brev om personen vill ha papper, annars Kopiera. #}
-{% set huvud = "epost" if skicka_sjalv.till and not (lev and lev.steg == "REKOMMENDERAT") else ("papper" if skicka_sjalv.papper else "kopiera") %}
-<p class="knapprad"><button type="button" class="{{ '' if huvud == 'kopiera' else 'sekundar' }}" data-kopiera="svar-sjalv" data-kopierat="Texten är kopierad. Klistra in den i ditt svar.">Kopiera</button>
-{% if skicka_sjalv.till and not (lev and lev.steg == "REKOMMENDERAT") %}<a class="knapp{{ '' if huvud == 'epost' else ' sekundar' }}" href="mailto:{{ skicka_sjalv.till }}?subject={{ skicka_sjalv.amne | urlencode }}&amp;body={{ skicka_sjalv.text | urlencode }}" title="Öppnar svaret i ditt e-postprogram">Skicka e-post</a>{% endif %}
-<a class="knapp{{ '' if huvud == 'papper' else ' sekundar' }}" href="/api/begaran/{{ b.id }}/brev.pdf" target="_blank" rel="noopener" title="Svaret som ett brev (PDF) att skriva ut">Skriv ut</a></p>
-</section>
+{% include "_skicka_sjalv.html" %}
 {%- endmacro %}
 {# Steg två när uppgifterna är sekretessbelagda eller ska skickas rekommenderat: leveransen registreras, och begäran blir klar. #}
 {% macro leverans_form() -%}
@@ -421,24 +410,7 @@ Var AI-stödet sökte står i svaret till personen. Sökorden står inte där.</
 {% endif %}
 {% if skicka_sjalv and not (lev and lev.steg) %}{{ sjalv_panel() }}{% endif %}
 {% if lankar %}
-<section id="lankar">
-<h3>Länken till {{ "handlingarna" if valda else "beslutet" }}</h3>
-<ul class="lista">
-{% for x in lankar %}<li>{% if x.status == "GILTIG" %}<strong>Gäller</strong>{% elif x.status == "SLUT" %}Använd{% elif x.status == "UTGANGEN" %}Har gått ut{% elif x.status == "SPARRAD" %}Spärrad{% else %}Stängd{% endif %}.
-Hämtad {{ x.antal }} av {{ x.max_antal }} {{ "gång" if x.max_antal == 1 else "gånger" }}{% if x.senast_hamtad_at %}, senast {{ x.senast_hamtad_at | datum }}{% endif %}. Gäller till {{ (x.giltig_till | datum).split(" ")[0] }}.
-{% if x.url %}<br><input id="lank-{{ x.id }}" class="lank-falt" type="text" readonly value="{{ x.url }}" aria-label="Länken"> <button type="button" class="sekundar" data-kopiera="lank-{{ x.id }}" data-kopierat="Länken är kopierad.">Kopiera</button>{% endif %}</li>
-{% endfor %}</ul>
-{% if ny_lank_hinder %}<p>{{ ny_lank_hinder }}</p>{% else %}
-<form hx-post="/api/begaran/{{ b.id }}/ny-lank" hx-disabled-elt="button">
-<div class="form-row"><label for="ny-max">Ny länk som fungerar</label>
-<select id="ny-max" name="max_antal"><option value="1">en gång</option><option value="2">två gånger</option><option value="3" selected>tre gånger</option></select></div>
-<div class="knapprad"><button type="submit" class="sekundar">Ny länk</button>
-{% if lankar[0].status == "GILTIG" %}<button type="button" class="fara" hx-post="/api/begaran/{{ b.id }}/aterkalla" hx-disabled-elt="this"
- hx-confirm="Stänga länken? Personen kan inte hämta handlingarna med den längre.">Stäng länk</button>{% endif %}</div>
-</form>
-<p><small>En ny länk stänger den gamla. Skicka den nya länken till personen. Ge fler dagar eller hämtningar på <a href="/hamtlankar#lank-{{ lankar[0].id }}">Hämtlänkar</a>.</small></p>
-{% endif %}
-</section>
+{% include "_lankar.html" %}
 {% endif %}
 {% elif b.nu == "skicka" and ombud and not ombud.kontrollerad %}
 <p>Beslutet är fattat. Du kan skicka svaret när fullmakten är kontrollerad.</p>

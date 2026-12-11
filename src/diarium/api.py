@@ -12,7 +12,7 @@ import sys
 
 import httpx
 from fastapi import FastAPI, Request, HTTPException, UploadFile, File
-from fastapi.responses import Response, JSONResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, Response, JSONResponse, StreamingResponse
 
 from .db import connect, logg, db_sokvag
 from .service import (
@@ -4649,9 +4649,26 @@ async def begaran_ny_lank(request: Request, id: int):
             with conn:
                 token = utlamning.skapa_lank(conn, id, beslut["id"], user["id"], max_antal)
         except ValueError as e:
-            raise HTTPException(400, str(e))
+            raise HTTPException(400, str(e), headers={"X-Fel-Falt": "max_antal"})
         url = utlamning.lank_url(utlamning.bas_url(str(request.base_url)), token)
-        return JSONResponse({"lank": url}, headers={"HX-Redirect": f"/begaran/{id}?klart=ny-lank#lankar"})
+        if not request.headers.get("HX-Request"):
+            return JSONResponse({"lank": url})
+        # Länken visas bara här, en gång: databasen har bara dess hash (pass 03, punkt 95).
+        from .ui import render_template
+        lankar = [{k: v for k, v in x.items() if k != "token"} for x in utlamning.lankar(conn, id)]
+        sj = utlamning.svar_att_skicka_sjalv(conn, id) if form.get("visa") == "svar" else None
+        if sj:
+            b = dict(conn.execute("SELECT b.*, a.arende_nr FROM begaran b LEFT JOIN arende a ON a.id = b.arende_id "
+                                  "WHERE b.id = ?", (id,)).fetchone(), kod="EXPEDIERAD")
+            sj.update(text=sj["text"].replace(utlamning.DOLD_LANK, url), lank=url,
+                      amne=utlamning.amne_med_ref("Svar på din begäran", b.get("arende_nr")))
+            html = render_template("_skicka_sjalv.html", {"b": b, "lev": None, "lankar": lankar, "skicka_sjalv": sj,
+                                                          "csrf": request.cookies.get("csrf", "")})
+        else:
+            valda = conn.execute("SELECT 1 FROM begaran_handling WHERE begaran_id = ?", (id,)).fetchone()
+            html = render_template("_lankar.html", {"b": {"id": id}, "lankar": lankar, "valda": bool(valda),
+                                                    "ny_lank_hinder": None, "ny_lank": url})
+        return HTMLResponse(html)
     finally:
         conn.close()
 
@@ -4698,10 +4715,12 @@ async def hamtlank_forlang(request: Request, lid: int):
         conn.close()
 
 
-@app.get("/api/begaran/{id}/brev.pdf")
+@app.api_route("/api/begaran/{id}/brev.pdf", methods=["GET", "POST"])
 async def begaran_brev(request: Request, id: int):
-    """Svaret som brev att skriva ut och skicka per post, med länken."""
+    """Svaret som brev att skriva ut och skicka per post. Med länk bara som POST från rutan med den nya länken
+    (fältet lank): databasen har inte länken (pass 03, punkt 95)."""
     user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    lank = str((await request.form()).get("lank") or "") if request.method == "POST" else ""
     from . import utlamning
     from .service import pdf_fran_markdown
     from starlette.concurrency import run_in_threadpool
@@ -4715,8 +4734,13 @@ async def begaran_brev(request: Request, id: int):
         if not sj:
             raise HTTPException(404, "Det finns inget svar att skriva ut.")
         text = sj["text"]
-        if sj["token"]:
-            text = text.replace(utlamning.DOLD_LANK, utlamning.lank_url(utlamning.bas_url(str(request.base_url)), sj["token"]))
+        if sj["behover_lank"]:
+            kod = lank.rsplit("/", 1)[-1]
+            info = utlamning.lank_info(conn, kod) if kod else None
+            if not info or info["begaran_id"] != id or info["status"] != "GILTIG":
+                raise HTTPException(409, "Länken visas bara när den görs. Klicka Visa svaret med länken och skriv ut "
+                                         "därifrån.")
+            text = text.replace(utlamning.DOLD_LANK, utlamning.lank_url(utlamning.bas_url(str(request.base_url)), kod))
         b = conn.execute("SELECT * FROM begaran WHERE id = ?", (id,)).fetchone()
         if b["onskad_form"] in ("REKOMMENDERAT", "PAPPER"):  # mottagarens adress överst, för fönsterkuvertet
             from . import leverans
@@ -5061,6 +5085,26 @@ def _gallringsstopp_fel(e):
         falt, msg = e.args[0]
         return HTTPException(400, msg, headers={"X-Fel-Falt": falt})
     return HTTPException(400, str(e), headers={"X-Fel-Falt": "skal"})
+
+
+@app.post("/api/handlingar/{id}/oppet-kopia")
+async def handling_oppet_kopia_godkann(request: Request, id: int):
+    """Registratorn godkänner de svärtade kopiorna för det öppna diariet (säkerhetsgranskningen pass 03, punkt 10)."""
+    from . import bladdra
+    from .eht_anonym import Andrad
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    conn = get_db()
+    try:
+        if not conn.execute("SELECT 1 FROM handling WHERE id = ?", (id,)).fetchone():
+            raise HTTPException(404, "Handlingen finns inte.")
+        try:
+            bladdra.godkann_publik(conn, id, user, str(form.get("summa", "")))
+        except Andrad as e:
+            raise HTTPException(409, str(e))
+    finally:
+        conn.close()
+    return Response(status_code=204, headers={"HX-Refresh": "true"})
 
 
 @app.post("/api/handlingar/{id}/gallringsstopp")
@@ -5690,6 +5734,15 @@ async def ogiltig_fraga(request: Request, exc: RequestValidationError):
                      f"Uppgiften har fel form ({falt}). Kontrollera adressen eller formuläret.")
 
 
+from .agent import AiUpptagen  # noqa: E402
+
+
+@app.exception_handler(AiUpptagen)
+async def ai_upptagen(request: Request, exc: AiUpptagen):
+    """Kön till AI-stödet från sidor utan inloggning är full (pass 03, punkt 30)."""
+    return _fel_svar(request, 429, "AI-stödet är upptaget", str(exc))
+
+
 @app.exception_handler(Exception)
 async def ovantat_fel(request: Request, exc: Exception):
     """Oväntat fel: visa ett begripligt svar. Detaljerna skrivs bara i serverns logg, aldrig till användaren."""
@@ -5704,16 +5757,27 @@ async def ovantat_fel(request: Request, exc: Exception):
 
 from .ui import _request_var
 
+OPPNA_SIDOR = ("/lamna-in", "/anmal", "/klagomal/lamna", "/samtal/", "/komplettera/", "/oppet")
+
+
+def _oppen_sida(path):
+    """Sidor som går att nå utan inloggning. Deras frågor till AI-stödet delar en liten kö (agent.oppen_plats)."""
+    return path.startswith(OPPNA_SIDOR)
+
+
 class RequestCtxMiddleware:
     def __init__(self, app):
         self.app = app
 
     async def __call__(self, scope, receive, send):
         if scope["type"] == "http":
+            from . import agent
             token = _request_var.set(scope)
+            oppen = agent.OPPEN.set(_oppen_sida(scope.get("path", "")))
             try:
                 await self.app(scope, receive, send)
             finally:
+                agent.OPPEN.reset(oppen)
                 _request_var.reset(token)
         else:
             await self.app(scope, receive, send)

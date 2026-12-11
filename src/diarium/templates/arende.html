@@ -418,6 +418,25 @@
         ansvariga = klagomal.beredare, tider = klagomal.tider, bilagor = klagomal.k.bilagor,
         huvudman = klagomal.huvudman, vantar = klagomal.vantar, personer = klagomal.personer,
         nu_steg = klagomal.nasta, steg_nr = klagomal.steg_nr, rektor_tur = klagomal.rektor_tur %}{% include "_klagomal.html" %}{% endwith %}
+{% if klagomal.tvatt %}{# Registratorn läser den tvättade texten innan styrelsen ser den (pass 03, punkt 39). #}
+<section class="kort notis varning" id="klagomal-tvatt" aria-labelledby="klagomal-tvatt-rubrik">
+<h2 id="klagomal-tvatt-rubrik">Läs texten innan styrelsen ser den</h2>
+<p>AI-stödet har bytt ut namnen och tagit bort det som kan peka ut någon. Det kan ha missat något. Läs den tvättade texten. Står det kvar ett namn, en plats eller en detalj som pekar ut någon? Skriv det i rutan, så tas det bort.</p>
+<table class="tabell"><thead><tr><th scope="col">Del</th><th scope="col">Det styrelsen ser</th><th scope="col">Det som står i ärendet</th></tr></thead><tbody>
+{% for t in klagomal.tvatt %}<tr><th scope="row">{{ t.etikett }}</th><td>{{ t.tvattad }}</td><td>{{ t.original }}</td></tr>{% endfor %}
+</tbody></table>
+<form hx-post="/api/klagomal/{{ klagomal.arende_id }}/tvatt" hx-disabled-elt="find button[type=submit]" id="klagomal-tvatt-godkann">
+<input type="hidden" name="summa" value="{{ klagomal.tvatt_summa }}">
+<p class="knapprad"><button type="submit">Godkänn texten</button></p>
+</form>
+<form hx-post="/api/klagomal/{{ klagomal.arende_id }}/tvatt" hx-disabled-elt="find button[type=submit]" id="klagomal-tvatt-dolj">
+<input type="hidden" name="summa" value="{{ klagomal.tvatt_summa }}">
+<label for="klagomal-dolj">Ta bort fler ord (ett per rad)</label>
+<textarea id="klagomal-dolj" name="dolj" rows="2" maxlength="2000" required></textarea>
+<p class="knapprad"><button type="submit" class="sekundar">Ta bort orden</button></p>
+</form>
+</section>
+{% endif %}
 {% endif %}
 
 {% if user.roll in ("ADMIN", "BESLUTSFATTARE") and arende.typ_kod in arende_typer and not arende.ersatt_av %}

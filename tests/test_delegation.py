@@ -82,7 +82,10 @@ def test_hela_flodet_utkast_underskrift_registrering(env):
     assert _utkast(bo, [bo_id]).status_code == 403
     assert _utkast(rita, [rut_id]).status_code == 400
     assert _utkast(rita, []).status_code == 400
-    r = _utkast(rita, [rita_id, bo_id], "2027-02-01")
+    # Ändrat medvetet (pass 03, punkt 11 och 12, beslut av användaren 2026-12-11): ett datum efter i dag sätter nu
+    # beslutet i kraft först den dagen. Det här flödet prövar ett beslut som gäller direkt, därför ett datum som har varit.
+    # Ett datum längre fram prövas i test_beslut_med_senare_datum_vantar_och_det_forra_galler_till_dess.
+    r = _utkast(rita, [rita_id, bo_id], "2026-02-01")
     assert r.status_code == 200, r.text
     did = r.json()["id"]
     assert rader(db, f"SELECT far_besluta FROM anvandare WHERE id = {rita_id}") == 0, "utkastet ger ingen rätt"
@@ -437,6 +440,65 @@ def test_registrera_nekas_nar_ingen_i_beslutet_kan_fa_rattan(env):
     assert rader(db, "SELECT id FROM delegation WHERE status = 'GALLER'") == gallande
     assert rader(db, "SELECT COUNT(*) FROM handling") == handlingar
     assert rader(db, "SELECT COUNT(*) FROM anvandare WHERE far_besluta = 1") == 1
+
+
+def test_beslut_med_senare_datum_vantar_och_det_forra_galler_till_dess(env):
+    """Pass 03, punkt 11 och 12: ett beslut som gäller från ett senare datum ger ingen rätt och tar ingen rätt förrän
+    den dagen. Diarium-watch sätter det i kraft (delegation.aktivera_vantande)."""
+    from datetime import date, timedelta
+    from diarium import delegation
+    from diarium.db import connect
+    client, db = env
+    rita, rita_id, bo_id = _klient(client, "ADMIN"), _id(db, "ADMIN"), _id(db, "BESLUTSFATTARE")
+    gammalt = rader(db, "SELECT id FROM delegation WHERE status = 'GALLER'")
+    dag = (date.today() + timedelta(days=30)).isoformat()
+    did = _utkast(rita, [rita_id], dag).json()["id"]
+    r = _ladda_upp(rita, did, _signerad(rita.get(f"/api/delegation/{did}/pdf").content))
+    assert r.status_code == 200, r.text
+    hid = r.json()["handling_id"]
+    assert rader(db, f"SELECT status FROM delegation WHERE id = {did}") == "VANTAR"
+    assert rader(db, "SELECT id FROM delegation WHERE status = 'GALLER'") == gammalt, "det förra beslutet gäller"
+    assert rader(db, f"SELECT far_besluta FROM anvandare WHERE id = {bo_id}") == 1
+    assert rader(db, f"SELECT far_besluta FROM anvandare WHERE id = {rita_id}") == 0
+    s = BeautifulSoup(rita.get("/installningar").text, "html.parser")
+    vantar = s.find(id="deleg-vantar")
+    assert vantar and dag in vantar.get_text() and "Rita Registrator" in vantar.get_text()
+    assert vantar.find("a", href=f"/handlingar/{hid}")
+    assert "Bo Beslutsfattare" in s.find(class_="med-ratt").get_text(), "Bo får besluta tills dagen kommer"
+    assert dag in rader(db, f"SELECT skal FROM notis WHERE anvandare_id = {bo_id} AND handling_id = {hid}")
+
+    conn = connect(db)
+    try:
+        assert delegation.aktivera_vantande(conn, (date.today() + timedelta(days=29)).isoformat()) == []
+        assert rader(db, f"SELECT far_besluta FROM anvandare WHERE id = {rita_id}") == 0
+        assert delegation.aktivera_vantande(conn, dag) == [did]
+        assert delegation.aktivera_vantande(conn, dag) == []
+    finally:
+        conn.close()
+    assert rader(db, f"SELECT status FROM delegation WHERE id = {did}") == "GALLER"
+    assert rader(db, f"SELECT status FROM delegation WHERE id = {gammalt}") == "UPPHORD"
+    assert rader(db, f"SELECT far_besluta FROM anvandare WHERE id = {bo_id}") == 0
+    assert rader(db, f"SELECT far_besluta FROM anvandare WHERE id = {rita_id}") == 1
+    assert rader(db, f"SELECT delegation_ref FROM anvandare WHERE id = {rita_id}") == f"(handling {hid})"
+    assert rader(db, f"SELECT aktor_typ FROM audit_logg WHERE tabell = 'anvandare' AND rad_id = '{bo_id}' "
+                     "ORDER BY id DESC LIMIT 1") == "SYSTEM"
+    s = BeautifulSoup(_klient(client, "ADMIN").get("/installningar").text, "html.parser")
+    assert s.find(id="deleg-vantar") is None and "Rita Registrator" in s.find(class_="med-ratt").get_text()
+    assert rader(db, f"SELECT COUNT(*) FROM notis WHERE anvandare_id = {bo_id} AND handling_id = {hid} "
+                     "AND skal LIKE 'Det nya delegationsbeslutet gäller från i dag%'") == 1
+
+
+def test_nytt_beslut_ersatter_ett_som_vantar(env):
+    from datetime import date, timedelta
+    client, db = env
+    rita, rita_id, bo_id = _klient(client, "ADMIN"), _id(db, "ADMIN"), _id(db, "BESLUTSFATTARE")
+    did = _utkast(rita, [rita_id], (date.today() + timedelta(days=30)).isoformat()).json()["id"]
+    assert _ladda_upp(rita, did, _signerad(rita.get(f"/api/delegation/{did}/pdf").content)).status_code == 200
+    did2 = _utkast(rita, [bo_id]).json()["id"]
+    assert _ladda_upp(rita, did2, _signerad(rita.get(f"/api/delegation/{did2}/pdf").content)).status_code == 200
+    assert rader(db, f"SELECT status FROM delegation WHERE id = {did}") == "UPPHORD", "det väntande sätts aldrig i kraft"
+    assert rader(db, f"SELECT status FROM delegation WHERE id = {did2}") == "GALLER"
+    assert rader(db, "SELECT COUNT(*) FROM delegation WHERE status IN ('GALLER', 'VANTAR')") == 1
 
 
 def test_avregistrera_knappen_har_personens_namn_som_tillganglig_namn(env):

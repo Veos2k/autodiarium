@@ -49,7 +49,7 @@
 <tbody>
 {% for a in ovriga %}
 <tr><td class="s-namn nowrap">{{ a.arende_nr }}</td><td data-etikett="Sort">{% if styr_ %}<span class="badge amne-etikett {{ amne(a.typ_kod) or 'amne-ingen' }}">{{ a.typ }}</span>{% else %}{{ a.typ }}{% endif %}</td><td data-etikett="Rubrik">{{ a.rubrik }}</td>{% if visa_alias %}<td data-etikett="Personer">{{ alias_lankar(a.personer) }}</td>{% endif %}<td data-etikett="Inkom" class="nowrap">{{ a.inkom }}</td>
-    <td data-etikett="Läge">{% if a.oppet %}Pågår{% else %}Avslutat {{ a.avslutad }}, anonymiseras{% endif %}</td></tr>
+    <td data-etikett="Läge">{% if a.oppet %}Pågår{% elif a.granskas %}Avslutat {{ a.avslutad }}, kopian granskas{% else %}Avslutat {{ a.avslutad }}, anonymiseras{% endif %}</td></tr>
 {% endfor %}
 </tbody>
 </table>

@@ -35,7 +35,6 @@
         </dl>
         <p><strong>I länken:</strong>
         {% for h in x.handlingar %}<a href="/handlingar/{{ h.id }}">{{ h.beskrivning or ("Handling " ~ h.id) }}</a>{{ ", " if not loop.last }}{% endfor %}{% if x.handlingar %} och {% endif %}beslutet. <a href="/begaran/{{ x.begaran_id }}#lankar">Till begäran</a></p>
-        {% if x.url %}<p class="hamtlank-url"><input id="lankfalt-{{ x.id }}" class="lank-falt" type="text" readonly value="{{ x.url }}" aria-label="Länken"> <button type="button" class="sekundar" data-kopiera="lankfalt-{{ x.id }}" data-kopierat="Länken är kopierad.">Kopiera</button></p>{% endif %}
         {% if x.status == "SPARRAD" %}<p><small>Begäran har blivit känslig. Länken kan inte användas. Se begäran.</small></p>
         {% elif x.far_andra %}
         <form class="hamtlank-forlang" hx-post="/api/hamtlankar/{{ x.id }}/forlang" hx-disabled-elt="button"{% if not x.aktiv and x.nyare %} hx-confirm="Begäran har en nyare länk. Den stängs när den här aktiveras igen."{% endif %}>

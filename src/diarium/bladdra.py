@@ -10,7 +10,10 @@ att visa för vem som helst:
 - Med sekretessmarkering: bara den maskerade versionen ur ett beslut om en begäran enligt offentlighetsprincipen,
   där inga sekretessbelagda uppgifter lämnades ut till just den sökande. Finns ingen sådan visas handlingen inte.
 - Avsändare och mottagare visas aldrig i portalen (ofta privatpersoner). Den som vill veta mer begär ut handlingen.
-- Personuppgifter i själva dokumentet (namn, e-post, telefon, personnummer) svärtas i portalens kopia (publik_pdf).
+- Personuppgifter i själva dokumentet svärtas i portalens kopia (publik_pdf): namnen i avsändare, mottagare och
+  upprättad av, e-post, telefon och personnummer. Andra namn i texten hittar svärtningen inte. Därför visas en fil
+  först när registratorn har läst den svärtade kopian och godkänt den (publik_godkand, säkerhetsgranskningen pass 03,
+  punkt 10). Finns kvar ett namn, maskar registratorn handlingen eller markerar sekretess.
 - Handlingar om en begäran visas aldrig: själva begäran, svaret (med länken till det som lämnades ut), fullmakter och
   mottagningsbevis. De säger vem som har begärt vad, och en länk i ett svar kan ge åtkomst till det som lämnades ut.
 
@@ -19,6 +22,7 @@ Ingen mappstruktur byggs på disk: diariet är det enda stället där handlingar
 import functools
 import json
 import re
+from datetime import datetime, timezone
 
 PDF = "application/pdf"
 
@@ -467,8 +471,8 @@ def _svarta(bas_sha, text_sha, fraser, ord_):
             ut.close()
 
 
-def publik_pdf(conn, fil_id):
-    """PDF:en som portalen visar för en fil (ur publika_filer): personuppgifterna svärtade. None: visas inte."""
+def _indata(conn, fil_id):
+    """(sha för filen, sha för texten, fraser, ord) som svärtningen bygger på, eller None."""
     f = conn.execute("SELECT handling_id, sha256, roll, harledd_fran FROM fil WHERE id = ?", (fil_id,)).fetchone()
     if not f:
         return None
@@ -482,9 +486,68 @@ def publik_pdf(conn, fil_id):
         if not k:
             return None
         text_sha = k[0]
-    fraser, ord_ = _personer(conn, f["handling_id"])
-    try:
-        return _svarta(f["sha256"], text_sha, fraser, ord_)
-    except Exception as e:  # en trasig PDF visas inte
-        print(f"publik_pdf {fil_id}: {e}")
+    return (f["sha256"], text_sha, *_personer(conn, f["handling_id"]))
+
+
+def svart_kopia(conn, fil_id):
+    """PDF:en med personuppgifterna svärtade, utan att någon har godkänt den (för personalens förhandsvisning och
+    revisorn). None: går inte att svärta."""
+    indata = _indata(conn, fil_id)
+    if not indata:
         return None
+    try:
+        return _svarta(*indata)
+    except Exception as e:  # en trasig PDF visas inte
+        print(f"svart_kopia {fil_id}: {e}")
+        return None
+
+
+def publik_summa(conn, hid):
+    """Kontrollsumma för det portalen skulle visa för handlingen: filerna och det som svärtas. Ändras något (en ny
+    fil, en ny avsändare, en maskerad version), gäller ett godkännande inte längre. None: inga filer att visa."""
+    import hashlib
+    filer = [(f["id"], _indata(conn, f["id"])) for f in publika_filer(conn, hid)]
+    if not filer:
+        return None
+    return hashlib.sha256(json.dumps(filer, ensure_ascii=False).encode("utf-8")).hexdigest()[:32]
+
+
+def publik_godkand(conn, hid):
+    """Har en person kontrollerat svärtningen av det som visas nu (säkerhetsgranskningen pass 03, punkt 10)?
+    Svärtningen tar bara namnen i avsändare, mottagare och upprättad av; andra namn i texten ser bara en människa."""
+    r = conn.execute("SELECT publik_godkand FROM handling WHERE id = ?", (hid,)).fetchone()
+    return bool(r and r[0] and r[0] == publik_summa(conn, hid))
+
+
+def publik_pdf(conn, fil_id):
+    """PDF:en som portalen visar för en fil (ur publika_filer): personuppgifterna svärtade, och en person har godkänt
+    kopian (publik_godkand). None: visas inte."""
+    f = conn.execute("SELECT handling_id FROM fil WHERE id = ?", (fil_id,)).fetchone()
+    if not f or not publik_godkand(conn, f["handling_id"]):
+        return None
+    return svart_kopia(conn, fil_id)
+
+
+def godkann_publik(conn, hid, user, summa):
+    """Registratorn har läst de svärtade kopiorna och godkänner dem för det öppna diariet."""
+    from .db import logg
+    from .eht_anonym import Andrad
+    if not summa or summa != publik_summa(conn, hid):
+        raise Andrad("Kopiorna har ändrats sedan du öppnade sidan. Läs dem igen innan du godkänner dem.")
+    with conn:
+        conn.execute("UPDATE handling SET publik_godkand = ?, publik_godkand_av = ?, publik_godkand_at = ? WHERE id = ?",
+                     (summa, user["id"], datetime.now(timezone.utc).isoformat(timespec="seconds"), hid))
+        logg(conn, "ANVANDARE", "UPDATE", "handling", hid, efter=json.dumps({"publik_godkand": True}),
+             kanal="ui", aktor_id=str(user["id"]))
+
+
+def att_godkanna(conn, hid=None):
+    """Handlingar som portalen skulle visa filer för, men där ingen har godkänt de svärtade kopiorna än. Med hid:
+    bara den handlingen."""
+    if not portal_pa(conn):
+        return []
+    sql, par = villkor(conn, True)
+    if hid is not None:
+        sql, par = f"h.id = ? AND {sql}", [hid, *par]
+    return [r[0] for r in conn.execute(f"SELECT h.id FROM handling h WHERE {sql} ORDER BY h.id", par)
+            if publika_filer(conn, r[0]) and not publik_godkand(conn, r[0])]

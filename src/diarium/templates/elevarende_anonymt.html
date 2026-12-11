@@ -5,7 +5,7 @@
 {% from "_lage.html" import lage_ruta %}
 {% block title %}Ärende {{ a.arende_nr }}{% endblock %}
 {% block heading %}Ärende {{ a.arende_nr }}{% endblock %}
-{% block tillbaka %}{{ tillbaka_lank("/elevarenden", "Till elevärendena") }}{% endblock %}
+{% block tillbaka %}{% if granska %}{{ tillbaka_lank("/eht/arenden/" ~ granska.id, "Till ärendet") }}{% else %}{{ tillbaka_lank("/elevarenden", "Till elevärendena") }}{% endif %}{% endblock %}
 {# Svaren i en del: korta i rutor, långa som text, numrerade rader i en ruta var (eht_anonym.visning, U13). #}
 {% macro delar(lista) %}
 {% for d in lista %}
@@ -31,6 +31,22 @@
     {% if personer %}<div><dt>Personer</dt><dd>{{ alias_lankar(personer, med_del=true) }}</dd></div>{% endif %}
 </dl>
 <p class="anonymt-not" role="note" id="anonymt"><span aria-hidden="true">{{ ikon("skold") }}</span>{% if personer %}Anonymiserat: namnen är alias (samma i alla ärenden), och det som kan peka ut någon är borttaget.{% else %}Anonymiserat: namnen är bytta mot Elev A, Personal A och så vidare, och det som kan peka ut någon är borttaget.{% endif %}</p>
+{% if granska %}{# Rektorn och elevhälsan läser kopian innan huvudmannen och revisorn ser den (pass 03, punkt 34). #}
+<section class="notis{% if not granska.godkand_at %} varning{% endif %}" id="anonym-granska" aria-labelledby="anonym-granska-rubrik">
+<h2 id="anonym-granska-rubrik">{% if granska.godkand_at %}Kopian är godkänd {{ granska.godkand_at | dag }}{% else %}Läs kopian innan huvudmannen och revisorn ser den{% endif %}</h2>
+<p>AI-stödet har tagit bort namn och annat som kan peka ut någon. Det kan ha missat något. Står det kvar ett namn, en plats eller en detalj som pekar ut någon? Skriv det i rutan. Då tas det bort, och du läser kopian igen.</p>
+{% if not granska.godkand_at %}<form hx-post="/api/eht/arenden/{{ granska.id }}/anonym-kopia" hx-disabled-elt="find button[type=submit]" id="anonym-godkann">
+<input type="hidden" name="summa" value="{{ granska.summa }}">
+<p class="knapprad"><button type="submit">Godkänn kopian</button></p>
+</form>{% endif %}
+<form hx-post="/api/eht/arenden/{{ granska.id }}/anonym-kopia" hx-disabled-elt="find button[type=submit]" id="anonym-dolj-form">
+<input type="hidden" name="summa" value="{{ granska.summa }}">
+<label for="anonym-dolj">Ta bort fler ord (ett per rad)</label>
+<textarea id="anonym-dolj" name="dolj" rows="2" maxlength="2000" required></textarea>
+<p class="knapprad"><button type="submit" class="sekundar">Ta bort orden</button></p>
+</form>
+</section>
+{% endif %}
 
 {% if a.avslut %}
 <details class="installning fas-ram resultat-ok" id="anonymt-avslut" open>

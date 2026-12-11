@@ -32,6 +32,66 @@ def _publik_handling(db):
     return hid
 
 
+def _godkann_oppet(client, hid):
+    """Registratorn läser de svärtade kopiorna och godkänner dem, som på sidan (pass 03, punkt 10)."""
+    from bs4 import BeautifulSoup
+    logga_in(client, "ADMIN")
+    s = BeautifulSoup(client.get(f"/handlingar/{hid}/oppet-kopia").text, "html.parser")
+    form = s.select_one("form#oppet-godkann")
+    assert form, s.select_one("main").get_text(" ")[:400]
+    r = client.post(form["hx-post"], data={"summa": form.select_one("input[name=summa]")["value"]},
+                    headers={"X-CSRF": client.cookies.get("csrf")})
+    assert r.status_code == 204, r.text
+
+
+def test_en_fil_visas_forst_nar_registratorn_har_godkant_kopian(env):
+    """Säkerhetsgranskningen pass 03, punkt 10: svärtningen hittar bara namnen i avsändare, mottagare och upprättad
+    av. Ett namn i själva texten ser bara en människa. Därför visar det öppna diariet en fil först när registratorn har
+    läst den svärtade kopian. Ändras det som svärtas, gäller godkännandet inte längre."""
+    from bs4 import BeautifulSoup
+    client, db = env
+    anonym = TestClient(client.app)
+    logga_in(client, "ADMIN")
+    h = {"X-CSRF": client.cookies.get("csrf")}
+    assert client.post("/api/installningar/uppgifter", data={"portal": "pa"}, headers=h).status_code == 204
+    hid = _publik_handling(db)
+    fil = rader(db, "SELECT COALESCE((SELECT k.id FROM fil k WHERE k.harledd_fran = f.id AND k.roll = 'PDF'), f.id) "
+                    f"FROM fil f WHERE f.handling_id = {hid} AND f.roll = 'ORIGINAL' ORDER BY f.id LIMIT 1")
+    # Före godkännandet: handlingen syns, men inte filen.
+    assert anonym.get(f"/oppet/handlingar/{hid}").status_code == 200
+    assert "/oppet/filer/" not in anonym.get(f"/oppet/handlingar/{hid}").text
+    assert anonym.get(f"/oppet/filer/{fil}").status_code == 404
+    # Registratorn ser det på Idag och på handlingens sida, och kan läsa kopian.
+    s = BeautifulSoup(client.get("/").text, "html.parser")
+    assert s.select_one('#att-gora a[href*="/oppet-kopia"]'), s.select_one("#att-gora").get_text(" ")[:400]
+    s = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser")
+    assert s.select_one("#oppet-vantar a")["href"] == f"/handlingar/{hid}/oppet-kopia"
+    r = client.get(f"/handlingar/{hid}/oppet-kopia/{fil}")
+    assert r.status_code == 200 and r.content[:4] == b"%PDF"
+    summa = BeautifulSoup(client.get(f"/handlingar/{hid}/oppet-kopia").text, "html.parser").select_one(
+        "form#oppet-godkann input[name=summa]")["value"]
+    # Bara registratorn: inte revisorn, inte beslutsfattaren, inte allmänheten.
+    for roll in ("REVISOR", "BESLUTSFATTARE"):
+        logga_in(client, roll)
+        assert client.get(f"/handlingar/{hid}/oppet-kopia").status_code == 403, roll
+        assert client.get(f"/handlingar/{hid}/oppet-kopia/{fil}").status_code == 403, roll
+        assert client.post(f"/api/handlingar/{hid}/oppet-kopia", data={"summa": summa},
+                           headers={"X-CSRF": client.cookies.get("csrf")}).status_code == 403, roll
+    assert anonym.get(f"/handlingar/{hid}/oppet-kopia/{fil}", follow_redirects=False).status_code in (302, 303, 401)
+    _godkann_oppet(client, hid)
+    assert f"/oppet/filer/{fil}" in anonym.get(f"/oppet/handlingar/{hid}").text
+    assert anonym.get(f"/oppet/filer/{fil}").status_code == 200
+    assert "Kopian är godkänd" in client.get(f"/handlingar/{hid}/oppet-kopia").text
+    # En ny avsändare ändrar det som svärtas: godkännandet gäller inte, och den gamla summan avvisas.
+    _sql(db, "UPDATE handling SET avsandare = 'Nils Nyman' WHERE id = ?", hid)
+    assert anonym.get(f"/oppet/filer/{fil}").status_code == 404
+    r = client.post(f"/api/handlingar/{hid}/oppet-kopia", data={"summa": summa},
+                    headers={"X-CSRF": client.cookies.get("csrf")})
+    assert r.status_code == 409, r.text
+    _godkann_oppet(client, hid)
+    assert anonym.get(f"/oppet/filer/{fil}").status_code == 200
+
+
 def test_oppet_diarium_visar_bara_det_som_ar_sakert(env):
     client, db = env
     anonym = TestClient(client.app)
@@ -170,6 +230,9 @@ def test_portalens_pdf_saknar_personuppgifter_och_begaran_fran_portalen(env, mon
     c.execute("UPDATE handling SET avsandare = 'Lina Berg <lina.b@example.se>' WHERE id = ?", (hid,))
     c.commit()
     bladdra._svarta.cache_clear()
+    # Ändrat medvetet (säkerhetsgranskningen pass 03, punkt 10): filen visas först när registratorn har godkänt den
+    # svärtade kopian.
+    _godkann_oppet(client, hid)
     sida = anonym.get(f"/oppet/handlingar/{hid}").text
     assert "lina" not in sida.lower()
     fil = re.search(r'/oppet/filer/(\d+)', sida).group(1)

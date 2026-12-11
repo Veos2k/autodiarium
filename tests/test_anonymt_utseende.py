@@ -11,6 +11,7 @@ from bs4 import BeautifulSoup
 sys.path.insert(0, os.path.dirname(__file__))
 from test_anonyma_elevarenden import _avslutat_elevarende, ai, html  # noqa: E402,F401
 from test_elevarende_p0 import env, logga_in  # noqa: E402,F401
+from conftest import godkann_anonym  # noqa: E402
 
 LANG = ("Elev 4 berättade för kuratorn att en lärare skämtade om hennes resultat på provet inför klassen. Hon skämdes "
         "och vill inte gå på lektionerna.")
@@ -93,6 +94,8 @@ def test_sidan_har_rutor_tidslinje_och_kort_i_stegets_farg():
 def test_huvudmannen_och_revisorn_ser_den_nya_sidan(env, ai):
     client, db = env
     aid, _ = _avslutat_elevarende(client, db)
+    # Ändrat medvetet (säkerhetsgranskningen pass 03, punkt 34): kopian syns först när rektorn har godkänt den.
+    godkann_anonym(db, aid)
     for roll in ("HUVUDMAN", "REVISOR"):
         client.cookies.clear()
         logga_in(client, roll)

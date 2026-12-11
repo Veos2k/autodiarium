@@ -96,6 +96,12 @@ def _skapa_skola(client, typ="KLAGOMAL_SKOLA", omrade="MALTIDER", rubrik="Klagom
 def test_originalets_datum_i_vidarebefordrade_mejl(env):
     """D1–D2: Outlook/Gmail citerat huvud, bifogat mejl, vanligt mejl, oläsligt/okänd avsändare och för gammalt datum."""
     client, db = env
+    # Ändrat medvetet (säkerhetsgranskningen pass 03, punkt 17): bara en användare med avsändarens adress gör
+    # originalets datum säkert. Samma domän som mottagaren räcker inte längre, så registratorn har adressen.
+    c = sqlite3.connect(db)
+    c.execute("UPDATE anvandare SET epost = 'ordforande@skolan.example' WHERE roll = 'ADMIN'")
+    c.commit()
+    c.close()
     logga_in(client, "ADMIN")
     orig_dag = ORIGINAL.astimezone().date().isoformat()
     nu_dag = NU.astimezone().date().isoformat()
@@ -132,6 +138,11 @@ def test_originalets_datum_i_vidarebefordrade_mejl(env):
     hid_ok = _ladda_upp(client, _mejl(_outlook(), fran="nagon@gmail.example", mid="<fwd-3@x>"))
     h2 = _rad(db, "SELECT inkom_at, datum_osaker FROM handling WHERE id = ?", hid_ok)
     assert h2["datum_osaker"] == 1 and _dag(h2["inkom_at"]) == orig_dag
+    # Samma domän som mottagaren, men ingen användare: avsändaren kan ha skrivit både From och To (punkt 17).
+    hid_dom = _ladda_upp(client, _mejl(_outlook(), fran="vem-som-helst@skolan.example", mid="<fwd-dom@x>"))
+    h_dom = _rad(db, "SELECT inkom_at, datum_osaker FROM handling WHERE id = ?", hid_dom)
+    assert h_dom["datum_osaker"] == 1 and _dag(h_dom["inkom_at"]) == orig_dag
+    assert "osäkert datum" in BeautifulSoup(client.get(f"/handlingar/{hid_dom}").text, "html.parser").get_text(" ")
 
     # Mer än ett år gammalt originaldatum godtas inte.
     gammal = _gmail().replace(email.utils.format_datetime(ORIGINAL),

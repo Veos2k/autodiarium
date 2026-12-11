@@ -93,7 +93,7 @@ Huvudman är personuppgiftsansvarig. När skolan registrerar en personuppgiftsin
 
 ## Elevärenden
 
-Under **Elevärenden** står de avslutade elevärendena, anonymiserade: namn, klasser och kontaktuppgifter är borttagna. Där kan du läsa hela ärendet. Filerna och handlingarnas text visas inte. Pågående ärenden står med, men du kan inte läsa dem förrän de är avslutade.
+Under **Elevärenden** står de avslutade elevärendena, anonymiserade: namn, klasser och kontaktuppgifter är borttagna. Där kan du läsa hela ärendet. Filerna och handlingarnas text visas inte. Pågående ärenden står med, men du kan inte läsa dem förrän de är avslutade. En person på skolan läser och godkänner varje anonym kopia innan du ser den. Till dess står det "kopian granskas".
 
 ## Styrdokument
 

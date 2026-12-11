@@ -18,7 +18,7 @@ KLART = {
     "till-provning": "Klart. Begäran väntar nu på beslut. Här är nästa sak att göra.",
     "beslut": "Beslutet är fattat och sparat. Nästa steg: skicka svaret till personen.",
     "expedierad": "Svaret är skickat och begäran är klar. Här är nästa sak att göra.",
-    "sparat": "Svaret är sparat i ärendet, och begäran är klar. Skicka nu svaret till personen. Texten och länken står nedan.",
+    "sparat": "Svaret är sparat i ärendet, och begäran är klar. Skicka nu svaret till personen. Klicka Visa svaret med länken nedan.",
     # Utan beslut (vägen "inga personuppgifter finns") finns ingen länk, men texten står på sidan så att man kan skicka
     # den (användaren 2026-11-14: förut stod svaret ingenstans, och man kunde glömma att skicka det).
     "sparat-avslutat": "Svaret är sparat i ärendet, och begäran är avslutad. Skicka nu svaret till personen. Texten står nedan.",
@@ -327,6 +327,20 @@ def att_gora(conn, user, now=None):
                                 + (f" senast {k['senast']}" if k["senast"] else ""),
                        k["lank"], "", 0, f"k{k['arende_id']}"))
     if roll == "ADMIN":
+        # Det öppna diariet visar en fil först när registratorn har läst den svärtade kopian (pass 03, punkt 10).
+        from .bladdra import att_godkanna as oppet_att_godkanna
+        oppna = oppet_att_godkanna(conn)
+        if oppna:
+            n = len(oppna)
+            ut.append(("prova", f"Läs {n} {'svärtad kopia' if n == 1 else 'svärtade kopior'} och godkänn "
+                                f"{'den' if n == 1 else 'dem'} för det öppna diariet",
+                       f"/handlingar/{oppna[0]}/oppet-kopia", "", 7, f"oppet{max(oppna)}"))
+        # Styrelsen läser klagomålets text först när registratorn har godkänt tvätten (pass 03, punkt 39).
+        from .klagomal import att_godkanna_alla
+        for k in att_godkanna_alla(conn):
+            ut.append(("prova", f"Klagomål {k['arende_nr']}: läs den tvättade texten och godkänn den. Styrelsen ser den "
+                                "först då", f"/arenden/{k['id']}#klagomal-tvatt", "", 6, f"ktvatt{k['id']}"))
+    if roll == "ADMIN":
         # Styrelsens beslut (HB2, användaren 2026-11-15): beslutar styrelsen på ett sammanträde, för registratorn in
         # beslutet i samma formulär som styrelsen använder. Inga handlingar läggs in för hand.
         from .huvudman_ansvar import att_gora as styrelsens
@@ -334,6 +348,13 @@ def att_gora(conn, user, now=None):
         if n:
             ut.append(("prova", f"Styrelsen har {n} steg att göra. Har styrelsen beslutat på ett sammanträde? För in "
                                 "det", "/huvudman", "", 8, "styrelsen"))
+    if roll in ("BESLUTSFATTARE", "EHT"):
+        # Den anonyma kopian av ett avslutat elevärende läses och godkänns innan huvudmannen och revisorn ser den
+        # (säkerhetsgranskningen pass 03, punkt 34).
+        from .eht_anonym import att_granska
+        for a in att_granska(conn, user):
+            ut.append(("eht", f"Ärende {a['arende_nr']}: läs den anonyma kopian och godkänn den",
+                       f"/eht/arenden/{a['id']}/anonym-kopia", "", 5, f"anonym-{a['id']}"))
     if roll == "BESLUTSFATTARE":
         # Planen mot kränkande behandling (6 kap. 8 § skollagen) fastställer rektorn, och skriver den själv (S1,
         # docs/plan/2026-11-13_sex_beslut.md). En punkt när den saknas, väntar på underskrift eller ska ses över snart.
@@ -688,6 +709,8 @@ FLODEN = [
 KLART_API = [
     ("POST", r"/api/hamtlankar/\d+/forlang", "Klart. Länken är förlängd."),
     ("POST", r"/api/granska", "Klart. Handlingen är granskad och godkänd."),
+    ("POST", r"/api/handlingar/\d+/oppet-kopia", "Klart. Allmänheten kan nu läsa kopian i det öppna diariet."),
+    ("POST", r"/api/klagomal/\d+/tvatt", "Klart. Den tvättade texten är sparad."),
     ("POST", r"/api/upload", "Klart. Filen är uppladdad och registrerad."),
     ("POST", r"/api/skapa/filer", "Klart. Filerna är registrerade som handlingar."),
     ("POST", r"/api/inlamningar/\d+/diarifor", "Klart. Filen är diarieförd."),
@@ -779,6 +802,7 @@ KLART_API = [
     ("POST", r"/api/begaran/\d+/expediera", "Klart. Begäran är markerad som skickad."),
     ("POST", r"/api/begaran/\d+/skicka", "Klart. Svaret är sparat och klart att skicka."),
     ("POST", r"/api/begaran/\d+/ny-lank", "Klart. En ny länk är skapad. Den gamla fungerar inte längre."),
+    ("POST", r"/api/begaran/\d+/brev\.pdf", "Klart. Brevet med länken är klart att skriva ut."),
     ("POST", r"/api/begaran/\d+/aterkalla", "Klart. Länken är stängd."),
     ("POST", r"/api/begaran/\d+/ombud", "Klart. Ombudet är sparat. Ladda upp fullmakten och kontrollera den."),
     ("POST", r"/api/begaran/\d+/fullmakt", "Klart. Fullmakten ligger som handling i ärendet. Kontrollera den nu."),
@@ -855,6 +879,7 @@ KLART_API = [
     ("POST", r"/api/arenden/\d+/oppna", "Klart. Ärendet är öppnat igen."),
     ("POST", r"/api/eht/arenden/\d+/ta", "Klart. Du ansvarar nu för ärendet och har fått dess uppgifter."),
     ("POST", r"/api/eht/arenden/\d+/huvudman", "Klart. Kränkningen är anmäld till huvudman."),
+    ("POST", r"/api/eht/arenden/\d+/anonym-kopia", "Klart. Den anonyma kopian är sparad."),
     ("POST", r"/api/eht/arenden/\d+/allvar", "Klart. Steget Anmäl till huvudman är tillagt."),
     ("POST", r"/api/huvudman/\d+/last", "Klart. Det står att du har läst den."),
     ("POST", r"/api/huvudman/\d+/begaran", "Klart. Begäran är skickad till rektorn och sparad som en handling."),

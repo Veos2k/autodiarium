@@ -17,6 +17,7 @@ from bs4 import BeautifulSoup
 sys.path.insert(0, os.path.dirname(__file__))
 from test_elevarende_p0 import DELTAGARE_VAG  # noqa: E402
 from test_ui_flows import env, logga_in  # noqa: E402,F401
+from conftest import godkann_anonym  # noqa: E402
 
 pytestmark = pytest.mark.usefixtures("klagomal_ai")
 KLASS = "Förskola Ekorren"
@@ -100,6 +101,8 @@ def test_k13_klassnamn_ur_registret_syns_inte_i_det_anonymiserade_elevarendet(en
     r = client.post(f"/api/arenden/{aid}/avsluta", data={"anteckning": AVSLUT}, headers=cid(client))
     assert r.status_code == 200, r.text[:200]
     assert rader(db, "SELECT anonymiserad_at FROM arende WHERE id = ?", (aid,)), "AI-stödet svarade: kopian finns"
+    # Ändrat medvetet (säkerhetsgranskningen pass 03, punkt 34): kopian syns först när rektorn har godkänt den.
+    godkann_anonym(db, aid)
     for roll in ("REVISOR", "HUVUDMAN"):
         _byt(client, roll)
         assert _main(client, "/elevarenden").select_one(f'#anonyma-lista a[href="/elevarenden/{aid}"]'), roll
@@ -211,7 +214,9 @@ def test_k13_en_tvatt_fran_fore_k13_doljs_inte_och_klassen_byts_utan_ai(env, mon
     from diarium import eht_anonym
     klagomal.oppna(c, kid, aktor=("SYSTEM", None))
     _k, ks = klagomal._karta(c, kid)
-    kopia = {n: {"h": klagomal._summa(text, ks), "t": text} for n, _e, text in klagomal._kallor(c, kid)}
+    # Ändrat medvetet (säkerhetsgranskningen pass 03, punkt 39): registratorn har godkänt texten ("g"). Utan det
+    # visas den inte alls för styrelsen.
+    kopia = {n: {"h": klagomal._summa(text, ks), "t": text, "g": 1} for n, _e, text in klagomal._kallor(c, kid)}
     with c:
         c.execute("UPDATE klagomal SET anonym = ? WHERE arende_id = ?", (_json.dumps(kopia, ensure_ascii=False), kid))
     assert KLASS in c.execute("SELECT anonym FROM klagomal WHERE arende_id = ?", (kid,)).fetchone()[0]
@@ -249,6 +254,8 @@ def test_k13_ett_anonymiserat_elevarende_fran_fore_k13_visar_inte_klassnamnet(en
     with c:
         c.execute("UPDATE arende SET anonym = ? WHERE id = ?", (_json.dumps(kopia, ensure_ascii=False), aid))
     c.close()
+    # Ändrat medvetet (säkerhetsgranskningen pass 03, punkt 34): kopian syns först när rektorn har godkänt den.
+    godkann_anonym(db, aid)
     for roll in ("REVISOR", "HUVUDMAN"):
         _byt(client, roll)
         for vag in ("/elevarenden", f"/elevarenden/{aid}"):

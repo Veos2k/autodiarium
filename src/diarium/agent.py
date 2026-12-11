@@ -6,6 +6,7 @@ import json
 import re
 import time
 import asyncio
+import contextvars
 import functools
 import argparse
 
@@ -226,6 +227,36 @@ TANKE_TAK = 4096  # token som modellen får tänka innan den måste svara
 UTAN_TANKE = False  # sätts när ett svar fick tas fram utan tanke (agenten läser och nollställer den per handling)
 
 
+# Sidor utan inloggning (Personalingången, anmälan, klagomål, samtal) delar en liten kö till den lokala modellen:
+# en fråga i taget och en som väntar. Fler får AiUpptagen direkt, så att personalens AI-stöd och klassningen inte
+# hamnar bakom besökarnas frågor (säkerhetsgranskningen pass 03, punkt 30). OPPEN sätts av api.RequestCtxMiddleware.
+OPPEN = contextvars.ContextVar("ai_oppen_sida", default=False)
+OPPEN_PLATSER = 2
+_oppen_upptagna = 0
+_oppen_las = {}  # händelseloop -> asyncio.Lock (testerna har flera loopar)
+
+
+class AiUpptagen(TimeoutError):
+    """AI-stödet är upptaget av andra besökare. Den som anropar behandlar det som att modellen inte hann svara."""
+
+
+@asynccontextmanager
+async def oppen_plats():
+    """Plats i kön för en fråga från en sida utan inloggning. Inloggad personal och bakgrundsjobb står aldrig i kön."""
+    global _oppen_upptagna
+    if not OPPEN.get():
+        yield
+        return
+    if _oppen_upptagna >= OPPEN_PLATSER:
+        raise AiUpptagen("AI-stödet är upptaget just nu. Försök igen om en stund.")
+    _oppen_upptagna += 1
+    try:
+        async with _oppen_las.setdefault(asyncio.get_running_loop(), asyncio.Lock()):
+            yield
+    finally:
+        _oppen_upptagna -= 1
+
+
 async def ask_llm(prompt, system_prompt=None, schema=None, tank=None, bilder=None):
     """Ask the local LLM via OpenAI-compatible API. bilder: PNG-bilder (base64) som följer med frågan."""
     import httpx
@@ -281,7 +312,7 @@ async def ask_llm(prompt, system_prompt=None, schema=None, tank=None, bilder=Non
         # 502 efter 8192 token (provbänken 2026-10-16).
         body["chat_template_kwargs"] = {"enable_thinking": False}
 
-    async with httpx.AsyncClient(timeout=900) as client:
+    async with oppen_plats(), httpx.AsyncClient(timeout=900) as client:
         resp = await client.post(f"{url}/v1/chat/completions", headers=headers, json=body)
         if tank and resp.status_code == 502:
             data = {"choices": [{"message": {"content": ""}, "finish_reason": "length"}]}   # tänkte utan att svara

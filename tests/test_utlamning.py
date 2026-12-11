@@ -3,7 +3,9 @@
 Beslut av användaren 2026-09-26: personen får en unik länk som fungerar 1–3 gånger. Diariet vet när hen hämtade.
 Svaret sparas i ärendet, begäran blir klar och ärendet avslutas, om man inte kryssar i att hålla det öppet.
 """
+import hashlib
 import io
+import re as _re
 import sqlite3
 import zipfile
 
@@ -60,22 +62,37 @@ def test_svaret_med_lank_i_ett_steg(env):
     assert token not in kopia and "/hamta/" not in kopia, "diariets kopia är allmän: länken får inte stå där"
     assert "fungerar två gånger" in kopia
 
+    # Ändrat medvetet (säkerhetsgranskningen pass 03, punkt 95): databasen har bara länkens hash, så sidan kan inte
+    # visa länken igen. Registratorn klickar "Visa svaret med länken": då görs en ny länk, och den visas en gång.
     s = _soup(client, f"/begaran/{bid}")
     sjalv = s.select_one("#skicka-sjalv")
-    assert sjalv and lank in sjalv.select_one("textarea").get_text(), "registratorn ser svaret med länken"
-    assert sjalv.find("a", href=lambda h: h and h.startswith("mailto:lisa@example.se"))
+    assert sjalv and token not in str(s), "länken står inte på sidan efteråt"
+    assert rader(db, f"SELECT COUNT(*) FROM utlamning_lank WHERE token = '{token}'") == 0, "koden sparas inte i klartext"
     assert "Hämtad 0 av 2" in s.select_one("#lankar").get_text(" ", strip=True)
+    knapp = sjalv.find("form", attrs={"hx-post": f"/api/begaran/{bid}/ny-lank"})
+    assert knapp and "Visa svaret med länken" in knapp.get_text()
+    r = htmx_post(client, str(s), knapp)
+    assert r.status_code == 200, r.text
+    sjalv = BeautifulSoup(r.text, "html.parser").select_one("#skicka-sjalv")
+    ny = _re.search(r"http://testserver/hamta/[\w-]+", sjalv.select_one("textarea").get_text()).group(0)
+    assert ny != lank, "registratorn ser svaret med den nya länken"
+    assert sjalv.find("a", href=lambda h: h and h.startswith("mailto:lisa@example.se") and ny.rsplit("/", 1)[1] in h)
+    assert client.get(lank.replace("http://testserver", "")).status_code == 410, "den första länken slutar gälla"
+    token = ny.rsplit("/", 1)[1]
+    assert token not in _soup(client, f"/begaran/{bid}").text, "den nya länken visas inte heller igen"
+    assert "Hämtad 0 av 2" in _soup(client, f"/begaran/{bid}").select_one("#lankar").get_text(" ", strip=True)
+    hash_ = hashlib.sha256(token.encode()).hexdigest()
 
     # Personen hämtar, utan inloggning. Att öppna sidan räknas inte.
     client.cookies.clear()
     for _ in range(2):
         assert client.get(f"/hamta/{token}").status_code == 200
-    assert rader(db, f"SELECT antal FROM utlamning_lank WHERE token = '{token}'") == 0
+    assert rader(db, f"SELECT antal FROM utlamning_lank WHERE token = '{hash_}'") == 0
     r = client.post(f"/hamta/{token}", follow_redirects=False)
     assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
     namn = zipfile.ZipFile(io.BytesIO(r.content)).namelist()
     assert "beslut.pdf" in namn
-    assert rader(db, f"SELECT antal FROM utlamning_lank WHERE token = '{token}'") == 1
+    assert rader(db, f"SELECT antal FROM utlamning_lank WHERE token = '{hash_}'") == 1
     assert rader(db, "SELECT anvandare_id FROM notis WHERE skal LIKE 'Personen har hämtat%'") == _id(db, "ADMIN"), \
         "den som skickade länken får veta"
     assert rader(db, "SELECT COUNT(*) FROM audit_logg WHERE atgard = 'HAMTNING'") == 1
@@ -133,13 +150,29 @@ def test_ny_lank_och_stang_lanken(env):
     logga_in(client, "ADMIN")
     _satt(db, "UPDATE begaran SET onskad_form = 'PAPPER' WHERE id = ?", bid)
     forsta = _post(client, f"/api/begaran/{bid}/skicka", {"text": "Hej! [länken läggs in här]"}).json()["lank"]
+    # Ändrat medvetet (pass 03, punkt 95): brevet med länken skrivs ut från rutan som visar den nya länken en gång.
+    # Utan länken går det inte att skriva ut ett brev som behöver den.
     s = _soup(client, f"/begaran/{bid}")
-    assert s.select_one('#skicka-sjalv a[href$="/brev.pdf"]'), "brev att skriva ut"
-    assert client.get(f"/api/begaran/{bid}/brev.pdf").headers["content-type"] == "application/pdf"
-    r = _post(client, f"/api/begaran/{bid}/ny-lank", {"max_antal": "1"})
+    knapp = s.select_one("#skicka-sjalv").find("form", attrs={"hx-post": f"/api/begaran/{bid}/ny-lank"})
+    assert client.get(f"/api/begaran/{bid}/brev.pdf").status_code == 409, "brevet behöver länken"
+    sjalv = BeautifulSoup(htmx_post(client, str(s), knapp).text, "html.parser")
+    utskrift = sjalv.find("form", attrs={"action": f"/api/begaran/{bid}/brev.pdf"})
+    assert utskrift and utskrift.get("method") == "post", "brev att skriva ut"
+    brev = client.post(utskrift["action"], data={i["name"]: i.get("value", "") for i in utskrift.find_all("input")})
+    assert brev.headers["content-type"] == "application/pdf"
+    forsta_kod = utskrift.find("input", attrs={"name": "lank"})["value"]
+    assert client.get(forsta.replace("http://testserver", "")).status_code == 410
+    assert client.post(utskrift["action"], data={"csrf": client.cookies.get("csrf"), "lank": forsta}).status_code == 409, \
+        "en stängd länk ger inget brev"
+    forsta = forsta_kod
+    # Ny länk under Länken till handlingarna: den nya länken visas en gång i rutan som kommer tillbaka.
+    s = _soup(client, f"/begaran/{bid}")
+    assert forsta.rsplit("/", 1)[1] not in str(s)
+    form = s.select_one("#lankar").find("form", attrs={"hx-post": f"/api/begaran/{bid}/ny-lank"})
+    r = htmx_post(client, str(s), form)
     assert r.status_code == 200
-    andra = r.json()["lank"]
-    assert andra != forsta
+    andra = BeautifulSoup(r.text, "html.parser").select_one("#lankar #ny-lank-falt")["value"]
+    assert andra != forsta and "Hämtad 0 av 3" in BeautifulSoup(r.text, "html.parser").get_text(" ", strip=True)
     client.cookies.clear()
     assert client.get(forsta.replace("http://testserver", "")).status_code == 410, "den gamla länken är stängd"
     assert client.get(andra.replace("http://testserver", "")).status_code == 200
@@ -337,3 +370,42 @@ def test_hamtlankar_sida_forlang_ateraktivera_revisor_och_antal_handlingar(env):
     assert _soup(client, "/hamtlankar").select_one(f"#lank-{lid} form")["hx-confirm"]
     assert _post(client, f"/api/hamtlankar/{lid}/forlang", {"dagar": "7"}).status_code == 200
     assert rader(db, f"SELECT id FROM utlamning_lank WHERE begaran_id = {bid} AND aterkallad_at IS NULL") == lid
+
+
+def test_lankens_kod_sparas_bara_som_hash_och_gamla_lankar_fungerar(env, tmp_path):
+    """Säkerhetsgranskningen pass 03, punkt 95: en kopia av databasen ska inte ge länkar som fungerar. Länkar som
+    gjordes före ändringen räknas om en gång och fungerar som förut. Hämtlänkar visar inte heller länken."""
+    from diarium import db as dbm
+    client, db = env
+    bid = _beslutad(client, db)
+    logga_in(client, "ADMIN")
+    _satt(db, "UPDATE begaran SET onskad_form = 'EPOST' WHERE id = ?", bid)
+    token = _post(client, f"/api/begaran/{bid}/skicka", {"text": "[länken läggs in här]"}).json()["lank"].rsplit("/", 1)[1]
+    assert rader(db, f"SELECT token FROM utlamning_lank WHERE begaran_id = {bid}") == hashlib.sha256(token.encode()).hexdigest()
+    sida = client.get("/hamtlankar").text
+    assert token not in sida and "/hamta/" not in sida, "Hämtlänkar visar inte länken"
+
+    # En länk från före ändringen: koden står i klartext. Migreringen räknar om den.
+    _satt(db, "UPDATE utlamning_lank SET token = 'gammal-kod-i-klartext' WHERE begaran_id = ?", bid)
+    c = dbm.connect(db)
+    dbm.init_db(c)
+    c.close()
+    assert rader(db, f"SELECT token FROM utlamning_lank WHERE begaran_id = {bid}") == \
+        hashlib.sha256(b"gammal-kod-i-klartext").hexdigest()
+    client.cookies.clear()
+    assert client.get("/hamta/gammal-kod-i-klartext").status_code == 200, "den gamla länken fungerar"
+    assert client.get(f"/hamta/{hashlib.sha256(b'gammal-kod-i-klartext').hexdigest()}").status_code == 410, \
+        "hashen själv är ingen länk"
+
+
+def test_bara_registratorn_och_beslutsfattaren_gor_ny_lank_eller_brev(env):
+    client, db = env
+    bid = _beslutad(client, db)
+    logga_in(client, "ADMIN")
+    _satt(db, "UPDATE begaran SET onskad_form = 'PAPPER' WHERE id = ?", bid)
+    lank = _post(client, f"/api/begaran/{bid}/skicka", {"text": "Hej! [länken läggs in här]"}).json()["lank"]
+    client.cookies.clear()
+    logga_in(client, "REVISOR")
+    assert _post(client, f"/api/begaran/{bid}/ny-lank", {"visa": "svar"}).status_code == 403
+    assert _post(client, f"/api/begaran/{bid}/brev.pdf", {"lank": lank}).status_code == 403
+    assert lank.rsplit("/", 1)[1] not in client.get(f"/begaran/{bid}").text

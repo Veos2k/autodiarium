@@ -216,6 +216,9 @@ ett underskrivet delegationsbeslut (Vem får besluta, nedan).</p>
 {% else %}
 <p class="notis" role="status">Inget delegationsbeslut är registrerat. Ingen får besluta om maskning och avslag.</p>
 {% endif %}
+{% if deleg_vantar %}
+<p id="deleg-vantar"><span class="badge badge-varning">Gäller från {{ deleg_vantar.galler_fran }}</span> Ett nytt delegationsbeslut är registrerat. <a href="/handlingar/{{ deleg_vantar.handling_id }}">Det underskrivna beslutet</a>. Då får de här besluta: <strong>{{ deleg_vantar.personer | map(attribute="namn") | join(", ") }}</strong>. Till dess gäller beslutet ovan.</p>
+{% endif %}
 {% for av in avbrutna %}
 <p class="notis" role="status">Utkastet till {{ av.typnamn }} för {{ av.personer | map(attribute="namn") | join(", ") }} (kontrollkod {{ av.kod }}) togs bort eftersom ett nytt beslut registrerades {{ av.ref_text }}. Gör ett nytt om det behövs.</p>
 {% endfor %}
@@ -257,7 +260,7 @@ ett underskrivet delegationsbeslut (Vem får besluta, nedan).</p>
         <button type="submit" class="fara" form="deleg-bort" id="deleg-bort-knapp">Ta bort utkastet</button></div>
 </form>
 <form id="deleg-bort" hx-post="/api/delegation/{{ utkast.id }}/ta-bort" hx-disabled-elt="#deleg-bort-knapp" hx-confirm="Ta bort utkastet?" hidden></form>
-<p><small>När beslutet är registrerat får personerna i det besluta. Alla andra förlorar rätten. Det underskrivna beslutet sparas i diariet, och alla användare får en notis.</small></p>
+<p><small>När beslutet är registrerat får personerna i det besluta. Alla andra förlorar rätten. Har beslutet ett datum längre fram händer det först den dagen, och det förra beslutet gäller till dess. Det underskrivna beslutet sparas i diariet, och alla användare får en notis.</small></p>
 </div>
 {% endif %}
 <details class="sokande"{% if not deleg and not utkast %} open{% endif %}>

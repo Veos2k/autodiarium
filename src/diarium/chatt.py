@@ -618,14 +618,16 @@ async def anropa_llm(messages, tools):
         tank = {"enable_thinking": False}
     body = {"model": llm_modell(), "temperature": 0, "messages": messages, "chat_template_kwargs": tank,
             **({"tools": tools} if tools else {})}
+    from .agent import oppen_plats
     skicka = STROM.get()
-    if skicka:
-        return await _anropa_llm_strom(body, skicka)
-    async with httpx.AsyncClient(timeout=httpx.Timeout(chatt_timeout(), connect=10), transport=LLM_TRANSPORT) as client:
-        r = await client.post(f"{url}/v1/chat/completions", headers=llm_huvud(), json=body)
-        r.raise_for_status()
-        data = r.json()
-        return data["choices"][0]["message"]
+    async with oppen_plats():
+        if skicka:
+            return await _anropa_llm_strom(body, skicka)
+        async with httpx.AsyncClient(timeout=httpx.Timeout(chatt_timeout(), connect=10), transport=LLM_TRANSPORT) as client:
+            r = await client.post(f"{url}/v1/chat/completions", headers=llm_huvud(), json=body)
+            r.raise_for_status()
+            data = r.json()
+            return data["choices"][0]["message"]
 
 
 # --- Svaret strömmas (användaren 2026-11-14: "add streaming output to the Fraga AI-chat, but not the thinking token,

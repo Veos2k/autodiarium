@@ -159,6 +159,13 @@ def test_kvittot_lovar_inte_text_och_lank_som_inte_visas(env):
     vart = r.headers["HX-Redirect"]
     assert vart == f"/begaran/{bid}?klart=sparat#skicka-sjalv"
     sida = BeautifulSoup(client.get(vart).text, "html.parser")
-    assert "Texten och länken står nedan." in sida.select_one(".notis.klar").get_text(" ", strip=True)
+    # Ändrat medvetet (säkerhetsgranskningen pass 03, punkt 95): länken sparas inte i klartext och visas bara en gång,
+    # när registratorn klickar Visa svaret med länken. Kvittot lovade "Texten och länken står nedan" fast de inte stod
+    # där. Nu säger kvittot vad man ska klicka, och texten med länken kommer i svaret på klicket.
+    assert "Klicka Visa svaret med länken nedan." in sida.select_one(".notis.klar").get_text(" ", strip=True)
     panel = sida.select_one("#skicka-sjalv")
+    assert panel is not None and "Visa svaret med länken" in panel.get_text(" ")
+    r = client.post(f"/api/begaran/{bid}/ny-lank", data={"visa": "svar"}, headers=_h(client))
+    assert r.status_code == 200, r.text
+    panel = BeautifulSoup(r.text, "html.parser").select_one("#skicka-sjalv")
     assert panel is not None and "Här är beslutet." in panel.select_one("textarea#svar-sjalv").get_text()

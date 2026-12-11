@@ -258,3 +258,46 @@ def klagomal_ai(monkeypatch):
     async def ask_llm(prompt, system, schema, tank=False):
         return {"strangar": []} if "strangar" in (schema or {}).get("properties", {}) else {}
     monkeypatch.setattr(agent, "ask_llm", ask_llm)
+    auto_godkann_tvatt(monkeypatch)
+
+
+def auto_godkann_tvatt(monkeypatch):
+    """Ändrat medvetet (säkerhetsgranskningen pass 03, punkt 39): styrelsen ser den tvättade texten först när
+    registratorn har godkänt den. Här godkänner registratorn direkt efter tvätten, så att testerna om klagomålets
+    steg inte behöver göra det. Väntan och godkännandet över HTTP prövas i tests/test_tvatt_godkann.py."""
+    from diarium import klagomal
+    tvatta = klagomal.anonymisera
+
+    async def anonymisera(conn, arende_id, llm=None):
+        ok = await tvatta(conn, arende_id, llm)
+        if ok:
+            godkann_tvatt(conn, arende_id)
+        return ok
+    monkeypatch.setattr(klagomal, "anonymisera", anonymisera)
+
+
+def _registrator(conn):
+    return {"id": conn.execute("SELECT id FROM anvandare WHERE roll = 'ADMIN' ORDER BY id LIMIT 1").fetchone()[0]}
+
+
+def godkann_tvatt(conn, arende_id):
+    """Registratorn godkänner klagomålets tvättade texter (klagomal.godkann_tvatt), som på ärendesidan."""
+    from diarium import klagomal
+    rader = klagomal.att_godkanna(conn, arende_id)
+    if rader:
+        klagomal.godkann_tvatt(conn, arende_id, _registrator(conn), klagomal.godkann_summa(rader))
+
+
+def godkann_anonym(db, aid):
+    """Rektorn godkänner den anonyma kopian av ett elevärende (eht_anonym.godkann), som på sidan för kopian.
+    Säkerhetsgranskningen pass 03, punkt 34; vägen över HTTP prövas i tests/test_anonym_godkann.py."""
+    from diarium import eht_anonym
+    from diarium.db import connect
+    conn = connect(db) if isinstance(db, str) or hasattr(db, "__fspath__") else db
+    try:
+        a = conn.execute("SELECT anonym FROM arende WHERE id = ?", (aid,)).fetchone()
+        bo = conn.execute("SELECT id FROM anvandare WHERE roll = 'BESLUTSFATTARE' ORDER BY id LIMIT 1").fetchone()[0]
+        assert eht_anonym.godkann(conn, aid, {"id": bo}, eht_anonym.kopia_summa(a["anonym"]))
+    finally:
+        if conn is not db:
+            conn.close()

@@ -80,6 +80,7 @@
    2026-11-20). Samma formspråk som ärendena under (användaren 2026-11-21). #}
 {{ tjanst_kort(tjanst, "eht-tjanst", "eht-tjanst-rubrik") }}
 {% endif %}
+{% if anonym_granska %}<ul class="lankar" id="anonym-granska-lista">{% for a in anonym_granska %}<li><a href="/eht/arenden/{{ a.id }}/anonym-kopia">Ärende {{ a.arende_nr }}: läs den anonyma kopian och godkänn den. Huvudmannen och revisorn ser den först då.</a></li>{% endfor %}</ul>{% endif %}
 {% if vantar_grupper %}
 {# Grupperat per elevärende, det mest brådskande först (användaren 2026-10-24). Varje rad har ett märke för sorten
    (Utreda, Följa upp …) och leder direkt till uppgiftens formulär. #}

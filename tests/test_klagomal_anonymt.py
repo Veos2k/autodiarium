@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from test_elevarende_p0 import DELTAGARE_VAG  # noqa: E402
 from test_klagomal import _h, _klagomal  # noqa: E402
 from test_ui_flows import env, logga_in  # noqa: E402,F401
+from conftest import auto_godkann_tvatt, godkann_tvatt  # noqa: E402
 
 VANTAR = "Texten kontrolleras"
 
@@ -31,6 +32,7 @@ def ai(monkeypatch):
             raise TimeoutError("inget svar")
         return {"strangar": ["Olle Olsson"]} if "strangar" in schema["properties"] else {}
     monkeypatch.setattr(agent, "ask_llm", ask_llm)
+    auto_godkann_tvatt(monkeypatch)  # registratorn godkänner tvätten (pass 03, punkt 39)
     return svarar
 
 
@@ -225,6 +227,8 @@ def test_en_aldre_tvatt_skriver_inte_over_en_nyare(env):
         asyncio.run(klagomal.anonymisera(c, aid))
     finally:
         agent.ask_llm = agent_ask
+    # Ändrat medvetet (säkerhetsgranskningen pass 03, punkt 39): registratorn godkänner texten innan styrelsen ser den.
+    godkann_tvatt(c, aid)
     tv, vantar = klagomal.tvattad(c, aid)
     c.close(), c2.close()
     assert not vantar, "båda frågorna är kontrollerade"
@@ -252,6 +256,7 @@ def ai_enhet(monkeypatch):
     async def ask_llm(prompt, system, schema, tank=False):
         return {"strangar": ["Exempelskolan F–9", "Olle Olsson"]} if "strangar" in schema["properties"] else {}
     monkeypatch.setattr(agent, "ask_llm", ask_llm)
+    auto_godkann_tvatt(monkeypatch)  # registratorn godkänner tvätten (pass 03, punkt 39)
 
 
 def _pdf_fil(text):
