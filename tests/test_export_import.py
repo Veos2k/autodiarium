@@ -47,7 +47,9 @@ def _manifest_ok(mapp):
     for rot, _, filer in os.walk(mapp):
         for n in filer:
             rel = os.path.relpath(os.path.join(rot, n), mapp)
-            if rel != "MANIFEST.sha256":
+            # Ändrat medvetet (2026-12-11): SIGNATUR signerar mappen och står därför inte i manifestet
+            # (docs/plan/2026-12-11_signerade_sakerhetskopior.md, S2).
+            if rel not in ("MANIFEST.sha256", "SIGNATUR"):
                 alla.add(rel)
     assert sett == alla
     return len(sett)
@@ -114,6 +116,10 @@ def test_tur_och_retur(env, tmp_path, monkeypatch):
     from diarium.store import Store
     mapp = exportera(db, os.environ["DIARIUM_STORE"], str(tmp_path / "ut"))
     ny_db, ny_store = str(tmp_path / "ny" / "d.db"), str(tmp_path / "ny" / "obj")
+    # Ändrat medvetet (2026-12-11): på en ny server ligger diariets kopia-nyckel bredvid databasen, annars vägras
+    # exporten (docs/plan/2026-12-11_signerade_sakerhetskopior.md, S5).
+    os.makedirs(os.path.dirname(ny_db))
+    shutil.copy2(os.path.join(os.path.dirname(db), "kopia-nyckel"), os.path.join(os.path.dirname(ny_db), "kopia-nyckel"))
     res = importera(mapp, ny_db, ny_store)
     assert res["ok"] is True
     antal_logg = json.load(open(os.path.join(mapp, "export.json"), encoding="utf-8"))["antal"]["audit_logg"]
@@ -232,6 +238,10 @@ def test_import_avvisar_ogiltigt_filnamn_i_filer(env, tmp_path):
     with open(fel_fil, "wb") as f:
         f.write(b"data")
     _skriv_manifest(mapp)
+    # Ändrat medvetet (2026-12-11): signaturen stoppar en ändrad export först. Signera om, så att testet fortfarande
+    # prövar kontrollen av filnamnen (den finns kvar som ett andra skydd).
+    from diarium import signatur
+    signatur.signera(mapp, db)
     with pytest.raises(OSError, match="ogiltigt filnamn"):
         importera(mapp, str(tmp_path / "ny.db"), str(tmp_path / "ny_obj"))
 

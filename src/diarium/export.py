@@ -31,6 +31,7 @@ from .sakerhetskopia import kryptera, dekryptera, krypterar_med, _logga
 from .soklista import csv_cell
 from .db import connect as db_connect, logg, verifiera_kedja
 from .intake import handling_text
+from . import signatur
 
 
 def _sha256_fil(path):
@@ -135,8 +136,9 @@ def exportera(db_path, store, mal, krypterad=False, mottagare=None):
     # README.md
     _skriv_readme(mapp, export_info)
 
-    # MANIFEST.sha256 (sist, så att det täcker allt)
+    # MANIFEST.sha256 (sist, så att det täcker allt), och signaturen över allt
     _skriv_manifest(mapp)
+    signatur.signera(mapp, db_path)
 
     # Logga i diariet
     _logga(db_path, "export", {"export": os.path.basename(mapp), "antal": antal, "krypterad": krypterad})
@@ -226,10 +228,10 @@ def _skriv_manifest(mapp):
     rader = []
     for rot, _, filer in os.walk(mapp):
         for namn in filer:
-            if namn == "MANIFEST.sha256":
-                continue
             path = os.path.join(rot, namn)
             rel = os.path.relpath(path, mapp).replace(os.sep, "/")
+            if rel in ("MANIFEST.sha256", signatur.NAMN):
+                continue
             rader.append(f"{_sha256_fil(path)}  {rel}")
     rader.sort()
     with open(os.path.join(mapp, "MANIFEST.sha256"), "w", encoding="utf-8") as f:
@@ -287,9 +289,9 @@ def kontrollera_export(mapp):
     # Kontrollera att det inte finns okända filer
     for rot, _, filer in os.walk(mapp):
         for namn in filer:
-            if namn == "MANIFEST.sha256":
-                continue
             rel = os.path.relpath(os.path.join(rot, namn), mapp).replace(os.sep, "/")
+            if rel in ("MANIFEST.sha256", signatur.NAMN):
+                continue
             if rel not in sett:
                 fel.append(f"okänd fil: {rel}")
 
@@ -310,8 +312,10 @@ def kontrollera_export(mapp):
     return {"ok": not fel, "fel": fel, "antal_filer": len(sett)}
 
 
-def importera(kalla, db_mal, store_mal, skriv_over=False):
-    """Läs en export in i en ny databas och filförråd. Kontrollerar alltid först."""
+def importera(kalla, db_mal, store_mal, skriv_over=False, nyckel=None, godta_osignerad=False):
+    """Läs en export in i en ny databas och filförråd. Kontrollerar alltid först, också signaturen mot nyckeln
+    (standard: kopia-nyckel bredvid db_mal)."""
+    kontroll = {"nyckel": nyckel or signatur.nyckelfil(db_mal), "godta_osignerad": godta_osignerad}
     if os.path.exists(db_mal) and not skriv_over:
         raise OSError(f"{db_mal} finns redan. Lägg till --skriv-over om den ska ersättas.")
 
@@ -333,19 +337,21 @@ def importera(kalla, db_mal, store_mal, skriv_over=False):
             if not under:
                 raise OSError("Exporten innehåller ingen export-mapp.")
             med_mapp = os.path.join(med_mapp, under[0])
-            return _importera_från_mapp(med_mapp, kalla, db_mal, store_mal)
+            return _importera_från_mapp(med_mapp, kalla, db_mal, store_mal, **kontroll)
     else:
         res = kontrollera_export(kalla)
         if not res["ok"]:
             raise OSError("Exporten stämmer inte med MANIFEST.sha256, den läses inte in: " + "; ".join(res["fel"][:5]))
-        return _importera_från_mapp(kalla, kalla, db_mal, store_mal)
+        return _importera_från_mapp(kalla, kalla, db_mal, store_mal, **kontroll)
 
 
-def _importera_från_mapp(mapp, kalla, db_mal, store_mal):
+def _importera_från_mapp(mapp, kalla, db_mal, store_mal, nyckel, godta_osignerad):
     """Importera från en export-mapp (kontrollerad)."""
     res = kontrollera_export(mapp)
     if not res["ok"]:
         raise OSError("Exporten stämmer inte med MANIFEST.sha256, den läses inte in: " + "; ".join(res["fel"][:5]))
+    if not godta_osignerad:
+        signatur.kontrollera(mapp, nyckel, "Exporten")
 
     with open(os.path.join(mapp, "export.json"), encoding="utf-8") as f:
         info = json.load(f)
@@ -468,7 +474,8 @@ def _importera_från_mapp(mapp, kalla, db_mal, store_mal):
             os.remove(db_mal + suffix)
     os.replace(tmp_db, db_mal)
 
-    return {"ok": True, "db": db_mal, "filer": store_mal, "antal": antal, "skapad": info.get("skapad")}
+    return {"ok": True, "db": db_mal, "filer": store_mal, "antal": antal, "skapad": info.get("skapad"),
+            "signatur": "inte kontrollerad" if godta_osignerad else "ok"}
 
 
 def main_export(argv=None):
@@ -517,10 +524,13 @@ def main_import(argv=None):
     p.add_argument("--db", required=True, help="sökväg till ny databas")
     p.add_argument("--filer", required=True, help="sökväg till nytt filförråd")
     p.add_argument("--skriv-over", action="store_true", dest="skriv_over", help="ersätt en databas som finns")
+    p.add_argument("--godta-osignerad", action="store_true", dest="godta_osignerad",
+                   help="läs in utan att kontrollera signaturen (en export från före signaturen, eller när nyckeln "
+                        "är förlorad)")
     a = p.parse_args(argv)
 
     try:
-        res = importera(a.kalla, a.db, a.filer, a.skriv_over)
+        res = importera(a.kalla, a.db, a.filer, a.skriv_over, godta_osignerad=a.godta_osignerad)
     except OSError as e:
         print(str(e), file=sys.stderr)
         return 1

@@ -100,6 +100,10 @@ These are fallbacks. The system administrator normally sets them on the page **S
 | `DIARIUM_EARK_VALIDATOR` | – | The commons-ip CLI jar (default: the newest `/opt/commons-ip/commons-ip2-cli-*.jar`) |
 | `DIARIUM_VERAPDF` | – | The veraPDF program (default: `verapdf` on the path, or `/opt/verapdf/verapdf`) |
 
+**The signing key.** Autodiarium signs every copy and export with the file `kopia-nyckel` next to the database (made the
+first time it is needed, mode 600). A restore refuses a copy that is not signed with it. It is not a setting and is not
+in the copies: keep a copy of it with the secret backup key. See [Back up and restore](../how-to/backup-restore.md).
+
 gpg and rclone use the home folder of the user that runs Autodiarium (`/var/lib/diarium` for the `diarium` user) for their
 keyring and configuration.
 

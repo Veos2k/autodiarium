@@ -75,6 +75,10 @@ def test_krypterad_blob_och_aterlasning(env, tmp_path):
     assert b"Exempelskolan" not in rått and b"SQLite format" not in rått, "blobben får inte gå att läsa"
 
     ny_db, nya_filer = str(tmp_path / "ny" / "diarium.db"), str(tmp_path / "ny" / "objects")
+    # Ändrat medvetet (2026-12-11): på en ny server ligger diariets kopia-nyckel bredvid databasen, annars vägras
+    # kopian (docs/plan/2026-12-11_signerade_sakerhetskopior.md, S5).
+    os.makedirs(tmp_path / "ny")
+    shutil.copy2(os.path.join(os.path.dirname(db), "kopia-nyckel"), tmp_path / "ny" / "kopia-nyckel")
     svar = aterlas(blob, ny_db, nya_filer)
     assert svar["ok"] and svar["antal_filer"] == res["antal_filer"]
     c = sqlite3.connect(ny_db)

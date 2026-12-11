@@ -13,6 +13,9 @@ and a disk can break at any time.
 - If a cloud service and a key are chosen, the copy is also packed into one file, **encrypted** with the school's
   public key, and uploaded. The cloud service cannot read it. The server cannot read it either: the secret key is
   not on the server.
+- Every copy and export is **signed** with a key that only this server has (the file `kopia-nyckel` next to the
+  database). A restore or a test restore refuses a copy that is changed or that this server did not make. Anyone who
+  can write in the backup folder can no longer plant a changed copy, for example one with an extra administrator.
 - **Every week** (Sunday 03:30 by default) the server **test-restores** the newest copy to a temporary place and
   checks the database, the log and every file.
 - Copies older than **90 days** are deleted, on the disk and in the cloud. That is needed so that documents that
@@ -63,6 +66,9 @@ gpg asks for a passphrase for the secret key. Choose a long one.
 - `diarium-backup-SECRET.asc` and its passphrase are needed to read the cloud copies. Store them in **two safe
   places**, for example on a USB stick in the school's safe and in the password manager. Never on the server, and
   never in the cloud service. Then delete the file from the computer.
+
+After the first copy (step 4), also store a copy of `/var/lib/diarium/kopia-nyckel` in the same two places. A new
+server needs it to check the copies' signatures. Without it, a restore on a new server needs `--godta-osignerad`.
 
 ## Step 3: Set up the cloud service
 
@@ -145,6 +151,8 @@ its values, and the MCP key.
    **Do not** run `diarium init`.
 2. Mount the backup disk at the same place as before (`/srv/diarium-backup`), if it survived.
    Otherwise fetch and decrypt the newest cloud copy as in step 5 above, and copy the `.tar.gz` file to the server.
+   In both cases, put the saved `kopia-nyckel` in `/var/lib/diarium/` (owner `diarium`, mode 600). If it is lost, add
+   `--godta-osignerad` in the next step, and only for a copy you fetched yourself.
 3. Restore:
 
    ```bash
@@ -180,17 +188,45 @@ A whole export (**Gör en export**) can be read back on the page too. Get it int
 open **Exporter och arkivpaket → Ladda upp en export** and choose the file (`export-….tar.gz` from **Ladda ner**,
 a zip with the folder `export-…`, or the encrypted `.tar.gz.gpg` when this server has the secret key), or put the
 export folder there yourself. An uploaded unencrypted export is checked against `MANIFEST.sha256` before it is
-saved. Then use **Läs in den här exporten** on its row. Type `ÅTERSTÄLL` to confirm. Autodiarium checks the export against
+saved, and then signed by this server: the upload is your logged-in approval. A folder you put there yourself must be
+an export this server made, otherwise the restore refuses it. An encrypted export from another server cannot be signed
+here: read it in with `diarium-import`. Then use **Läs in den här exporten** on its row. Type `ÅTERSTÄLL` to confirm. Autodiarium checks the export against
 `MANIFEST.sha256` and the log chain, takes a copy of the diarium as it is now, and then replaces the content with
 the export. Logins, jobs and the backup settings stay. An unencrypted export has no mail password: the current one is
 kept. An extract (*utdrag*) or an archive package cannot be read in: they are not the whole diarium.
+
+## Protect the server and the copies
+
+The live database is not encrypted, and the copies in the building are not encrypted either. That is on purpose.
+Autodiarium must read the database while it runs, so a key for it would have to be on the same server, where an
+attacker who gets in also finds it. The copies in the building are protected the same way as the database: by who can
+reach the server and the backup disk. Encryption is for copies that leave your control, the cloud copy.
+
+What protects the data instead:
+
+1. **Full-disk encryption** (LUKS) on the server and on the disk or server with the copies. It protects against a
+   stolen or discarded disk and a copied disk image. Choose it when you install the operating system. It does not
+   protect a running server.
+2. **Copies that the diarium server cannot change or delete.** If the server can write to the copies, one break-in
+   can destroy both the database and the copies (ransomware). Use a second machine in the building that **fetches**
+   the copies itself (pull), for example with `rsync` over SSH from a read-only account on the diarium server. The
+   diarium server must not be able to log in to that machine. Keep the copies there read-only for a time: file system
+   snapshots (ZFS, Btrfs) or storage that only allows adding files. Fetch the gallring journal too.
+3. **Signed copies.** Autodiarium checks the signature before every restore (see above). Keep `kopia-nyckel` with the
+   secret backup key.
+4. **Few people with access.** Only the IT person may log in on the diarium server and the backup machine, each with
+   their own account.
+
+A copy holds documents that were later disposed of (*gallrade*) or erased, for as long as the copy is kept (90 days
+by default). Keep the copies on the second machine no longer than that, so that disposal also reaches them.
 
 <details>
 <summary><strong>Notes for experienced administrators</strong></summary>
 
 **What a copy is.** A folder `diarium-<UTC time>` with `diarium.db` (made with SQLite's online backup API, so it is
 consistent while Autodiarium runs), `filer/<xx>/<sha256>` (every file, hard-linked to the previous copy when possible,
-so a nightly copy costs little space), and `KONTROLL.json` (the result of the check). Never copy `diarium.db`
+so a nightly copy costs little space), `KONTROLL.json` (the result of the check), and `SIGNATUR` (an HMAC-SHA256
+with `kopia-nyckel` over the checksums of all the other files). Never copy `diarium.db`
 with `cp` while Autodiarium runs: the copy can be broken.
 
 **The cloud file** is `diarium-<time>.tar.gz.gpg`: the copy folder as tar.gz, encrypted by gpg to the public key

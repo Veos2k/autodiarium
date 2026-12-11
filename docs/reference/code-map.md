@@ -136,6 +136,7 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `gallring.py` | The page `/gallring` (ready to cull + `#stoppade-gallring` legal holds) and `POST /api/gallring`: which documents may be culled now, and the person with delegation culls them under the board's decision |
 | `sakerhetskopia_rutter.py` | The backup API routes (`/api/sakerhetskopia/…`: settings, jobs, key, packages, uploaded exports, AI proposals). Moved out of `api.py` 2026-11-03 as the first step in splitting the large modules by area |
 | `export.py` | Export and import in open formats |
+| `signatur.py` | Signs copies and exports with the key file `kopia-nyckel` next to the database (HMAC-SHA256), and checks the signature before a restore or test restore |
 | `earkiv.py` | The E-ARK package (whole register, a year or a period), its checks, and the official validators |
 | `utdrag.py` | An extract for a period, with or without masking: the register as Excel, CSV and JSON plus the files, in a zip with MANIFEST.sha256 (or Excel only). Masked: as the public register (`v_diarium`), student cases always secret, files with secrecy masked by approved maskings or withheld |
 | `konto_cli.py` | `diarium-konto` |

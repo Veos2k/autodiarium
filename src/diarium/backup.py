@@ -469,6 +469,7 @@ from zoneinfo import ZoneInfo
 
 from . import sakerhetskopia
 from . import export
+from . import signatur
 from . import earkiv
 
 JOBBTYPER = {"KOPIA": "Ta en kopia", "PROVLAS": "Provläs en kopia", "EXPORT": "Gör en export",
@@ -862,14 +863,15 @@ def _jobb_aterstall(db_path, store, jobb_id, args, startad_av):
         tmp_db = os.path.join(tmp, "d.db")
         if export_namn:
             _steg(db_path, jobb_id, "Kontrollerar och läser in exporten")
-            imp = export.importera(exp["sokvag"], tmp_db, store, skriv_over=True)
+            imp = export.importera(exp["sokvag"], tmp_db, store, skriv_over=True, nyckel=signatur.nyckelfil(db_path))
             # Som för en kopia: gallringar och makuleringar efter exporten görs om (säkerhetsgranskningen pass 03).
             # En export utan tid räknas som äldst möjlig, så att hela journalen görs om.
             gallrat, varning = sakerhetskopia.aterspela_journal(tmp_db, store, imp.get("skapad") or "1970-01-01T000000")
             aterlas_res = {"gallrat_igen": gallrat, "varning": varning}
         else:
             _steg(db_path, jobb_id, "Läser in den valda kopian")
-            aterlas_res = sakerhetskopia.aterlas(os.path.join(mapp, kopia_namn), tmp_db, store)
+            aterlas_res = sakerhetskopia.aterlas(os.path.join(mapp, kopia_namn), tmp_db, store,
+                                                 nyckel=signatur.nyckelfil(db_path))
         resultat["gallrat_igen"] = aterlas_res.get("gallrat_igen", [])
 
         # Steg 3: Spara session och jobb från den levande databasen
@@ -1036,6 +1038,8 @@ def ta_emot_export(conn, filnamn, kalla, aktor_id):
             res = export.kontrollera_export(os.path.join(tmp, under[0]))
             if not res["ok"]:
                 raise ValueError("Exporten stämmer inte med sina kontrollsummor och sparas inte: " + "; ".join(res["fel"][:3]))
+            # Systemadministratören har laddat upp den inloggad, så diariet signerar den (plan 2026-12-11, S4).
+            signatur.signera(os.path.join(tmp, under[0]), conn.execute("PRAGMA database_list").fetchone()[2])
             namn = under[0]
             mal = os.path.join(mapp, namn)
             if os.path.exists(mal):

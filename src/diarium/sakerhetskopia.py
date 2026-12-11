@@ -35,6 +35,8 @@ import tempfile
 import time
 from datetime import datetime, timedelta, timezone
 
+from . import signatur
+
 _d = os.environ.get("DIARIUM_BACKUP_DAGAR", "90").strip()
 DAGAR = int(_d) if _d.isdecimal() else 90  # ett felskrivet värde fick hela modulen att krascha
 
@@ -160,6 +162,7 @@ def ta_kopia(db_path, store, mal):
     res = kontrollera(mapp)
     with open(os.path.join(mapp, "KONTROLL.json"), "w", encoding="utf-8") as f:
         json.dump({"tid": tid, **res}, f, ensure_ascii=False, indent=2)
+    signatur.signera(mapp, db_path)
     _logga(db_path, "sakerhetskopia", {"kopia": os.path.basename(mapp), "antal_filer": res["antal_filer"],
                                        "ok": res["ok"]})
     return mapp, res
@@ -294,7 +297,8 @@ def provlas(kalla, db_path):
                  "antal_handlingar": 0, "antal_filer": 0, "fel": [], "manuell": False}
     try:
         with tempfile.TemporaryDirectory() as tmp:
-            aterlas(kalla, os.path.join(tmp, "diarium.db"), os.path.join(tmp, "objects"))
+            aterlas(kalla, os.path.join(tmp, "diarium.db"), os.path.join(tmp, "objects"),
+                    nyckel=signatur.nyckelfil(db_path))
             conn = sqlite3.connect(os.path.join(tmp, "diarium.db"))
             conn.row_factory = sqlite3.Row
             kedja_ok, brott = verifiera_kedja(conn)
@@ -458,9 +462,10 @@ def aterspela_journal(db_mal, store_mal, kop_tid, journal=None):
     return gallrat_igen, varning
 
 
-def aterlas(kalla, db_mal, store_mal, skriv_over=False, journal=None):
+def aterlas(kalla, db_mal, store_mal, skriv_over=False, journal=None, nyckel=None, godta_osignerad=False):
     """Läs tillbaka en kopia eller en blob till en databas och ett filförråd.
-    Kontrollerar alltid kopian först. Skriver inte över något som finns, om du inte säger till.
+    Kontrollerar alltid kopian först, också signaturen mot nyckeln (standard: kopia-nyckel bredvid db_mal).
+    Skriver inte över något som finns, om du inte säger till.
     Gör om gallringar som skett efter att kopian togs (gallringsjournalen)."""
     if os.path.exists(db_mal) and not skriv_over:
         raise OSError(f"{db_mal} finns redan. Lägg till --skriv-over om den ska ersättas.")
@@ -482,6 +487,8 @@ def aterlas(kalla, db_mal, store_mal, skriv_over=False, journal=None):
         res = kontrollera(mapp)
         if not res["ok"]:
             raise OSError("Kopian är inte hel, den läses inte tillbaka: " + "; ".join(res["fel"][:5]))
+        if not godta_osignerad:
+            signatur.kontrollera(mapp, nyckel or signatur.nyckelfil(db_mal))
         # Läs koptid från KONTROLL.json, annars från mappnamnet
         kont = os.path.join(mapp, "KONTROLL.json")
         if os.path.exists(kont):
@@ -502,7 +509,8 @@ def aterlas(kalla, db_mal, store_mal, skriv_over=False, journal=None):
     gallrat_igen, varning = aterspela_journal(db_mal, store_mal, kop_tid, journal)
     _logga(db_mal, "aterlasning", {"kalla": os.path.basename(kalla), "antal_filer": res["antal_filer"],
                                   "gallrat_igen": gallrat_igen})
-    return {"db": db_mal, "filer": store_mal, "gallrat_igen": gallrat_igen, "varning": varning, **res}
+    return {"db": db_mal, "filer": store_mal, "gallrat_igen": gallrat_igen, "varning": varning, **res,
+            "signatur": "inte kontrollerad" if godta_osignerad else "ok"}
 
 
 def main(argv=None):
@@ -521,6 +529,9 @@ def main(argv=None):
     p.add_argument("--db", help="databas att läsa tillbaka till")
     p.add_argument("--filer", help="filförråd att läsa tillbaka till")
     p.add_argument("--skriv-over", action="store_true", dest="skriv_over", help="ersätt en databas som finns")
+    p.add_argument("--godta-osignerad", action="store_true", dest="godta_osignerad",
+                   help="läs tillbaka utan att kontrollera signaturen (en kopia från före signaturen, eller när nyckeln "
+                        "är förlorad)")
     p.add_argument("--journal", help="sökväg till gallringsjournalen (standard bredvid databasen)")
     p.add_argument("--schema", action="store_true", help="kör det som schemat säger (säkerhetskopian och lagwikins kontroll, enligt inställningarna i diariet)")
     a = p.parse_args(argv)
@@ -561,7 +572,7 @@ def main(argv=None):
             print("Säg vart: --db /sökväg/diarium.db --filer /sökväg/objects", file=sys.stderr)
             return 2
         try:
-            res = aterlas(a.aterlas, a.db, a.filer, a.skriv_over, journal=a.journal)
+            res = aterlas(a.aterlas, a.db, a.filer, a.skriv_over, journal=a.journal, godta_osignerad=a.godta_osignerad)
         except OSError as e:
             print(str(e), file=sys.stderr)
             return 1
