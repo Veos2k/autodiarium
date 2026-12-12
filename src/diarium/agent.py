@@ -514,6 +514,11 @@ _PRECISARE_AN_HALSA = {"KRANKNING_DISCIPLIN_ELEVSTOD", "SOCIALTJANST_ORO_FOR_BAR
                        "ELEVHALSA_KURATOR_PSYKOLOG_SPECIALPEDAGOG", "ELEVHALSA_SKOLSKOTERSKA_SKOLLAKARE",
                        "FORSKOLEBARN_PERSONLIGT", "FRITIDSHEM_PERSONLIGT", "ANSTALLDS_HALSA_REHAB_OMPLACERING"}
 
+# Regeln om en namngiven elev som pekas ut (under KRANKNING_DISCIPLIN_ELEVSTOD): 23 kap. 2 § andra stycket OSL gäller
+# "ärende om tillrättaförande av elev", och RÅ 1997 ref. 26 räknade en mobbningsanmälan där de utpekade eleverna fick
+# samtal dit. En tillbudsrapport (knuff, skrubbsår, personalen pratade med den som knuffade) bedömdes som Offentlig
+# 2026-12-11. En vanlig olycka utan någon som pekas ut ska fortsatt vara offentlig (användaren 2026-10-23).
+# Plan: docs/plan/2026-12-11_nyckelstatus_och_namngivna_elever.md, A1.
 GRANSKNING_SYSTEM = """Du granskar en handling som har kommit in till en svensk fristående skola (förskola,
 grundskola F–9 och fritidshem). Din enda uppgift: hitta uppgifter som kan omfattas av sekretess.
 
@@ -537,7 +542,8 @@ Undantaget är HUVUDMANNENS_AFFARER_PAGAENDE_UPPHANDLING, som skyddar skolans af
 Fråga dig sedan: skulle personen eller en närstående ta skada eller lida men om uppgiften blev känd?
 - INGET: vardagliga saker som de flesta delar utan att tänka på det: förkylning, feber, hosta, influensa,
   magsjuka, en vanlig skada som läker, en vanlig medicin mot det. Ett tillbud eller en olycka med en lätt skada
-  (ett klämt finger, ett skrubbsår, ett blåmärke) är INGET. Det som skolan ska laga eller ändra (en trasig grind,
+  (ett klämt finger, ett skrubbsår, ett blåmärke) är INGET, om ingen annan elev pekas ut som orsak (se
+  KRANKNING_DISCIPLIN_ELEVSTOD nedan). Det som skolan ska laga eller ändra (en trasig grind,
   ett halt golv) är inte en uppgift om en person.
 - VISST: allt som personen rimligen vill hålla för sig själv: diagnoser, psykisk ohälsa, funktionsnedsättning,
   allvarlig sjukdom, elevhälsans utredningar, kränkningar, familjens förhållanden.
@@ -550,6 +556,10 @@ att identifiera (ja eller kanske):
   ett tillbud (ramla på skolgården, stukning, skrubbsår) är INTE den här kategorin bara för att personalen skickade in
   den via Personalportalen — pröva den i stället under HALSA (vid allvarlig skada/diagnos), FORSKOLEBARN_PERSONLIGT,
   FRITIDSHEM_PERSONLIGT eller ELEVHALSA_SKOLSKOTERSKA_SKOLLAKARE.
+  Men: en namngiven eller identifierbar elev som enligt handlingen har slagit, knuffat, sparkat, hotat eller kränkt en
+  annan elev, eller som personalen har pratat med eller tillrättavisat för det, ÄR den här kategorin med men VISST,
+  hur liten skadan än är. Det känsliga är att eleven pekas ut och tillrättavisas, inte skadan. En elev som ramlar
+  eller skadar sig själv utan att någon annan pekas ut är det inte.
 - SOCIALTJANST_ORO_FOR_BARN: socialtjänsten utreder ett barn, oro för att ett barn far illa, orosanmälan.
 - ELEVHALSA_KURATOR_PSYKOLOG_SPECIALPEDAGOG: kuratorns, skolpsykologens eller specialpedagogens insatser för en elev.
 - ELEVHALSA_SKOLSKOTERSKA_SKOLLAKARE: skolsköterskans eller skolläkarens journal eller insatser.
@@ -744,8 +754,10 @@ def _ar_tydlig_grundskola_utan_forskola(text):
 
 
 _granska_sekretessandring_riktig = granska_sekretessandring
-async def granska_kanslighet(handling_text, llm=None):
-    """Tredje passet. Returnerar (lagrum som borde finnas med, skäl). Går det inte, ([], "")."""
+async def granska_kanslighet(handling_text, llm=None, begaran=""):
+    """Tredje passet. Returnerar (lagrum som borde finnas med, skäl). Går det inte, ([], "").
+    begaran: texten i en begäran som handlingen ska lämnas ut i (plan 2026-12-11_nyckelstatus_och_namngivna_elever,
+    A2–A3). Samma handling kan vara harmlös ensam men känslig när begäran gäller till exempel en kränkningsutredning."""
     llm = llm or ask_llm
     # Användaren 2026-10-09: en anmälan om "en elev i årskurs 4" med feber fick OSL 25:1, fast ingen person gick att
     # peka ut. Sekretess gäller en person som kan ta skada, inte ämnet. Därför svarar modellen först vem uppgiften
@@ -762,7 +774,10 @@ async def granska_kanslighet(handling_text, llm=None):
         "required": ["vem", "identifierbar", "men", "kategorier", "skal"],
     }
     try:
-        svar = await llm(f"Handling:\n{handling_text[:6000]}\n\nVem handlar uppgifterna om, går personen att "
+        sammanhang = (f"Handlingen ska lämnas ut som svar på den här begäran. Pröva uppgifterna också i begärans "
+                      f"sammanhang (gäller begäran en utredning, hör handlingen till den):\n{begaran[:2000]}\n\n"
+                      if begaran else "")
+        svar = await llm(f"{sammanhang}Handling:\n{handling_text[:6000]}\n\nVem handlar uppgifterna om, går personen att "
                          "identifiera, och vilka känsliga uppgifter finns? Skriv skälet i högst tre korta meningar.", GRANSKNING_SYSTEM, schema)
     except Exception as e:
         print(f"granska_kanslighet misslyckades: {type(e).__name__}: {e}")
@@ -1131,8 +1146,11 @@ inte går att avgöra. skal: en kort mening till personen om varför.""", BEGARA
             # Känsliga uppgifter: bedömningen, markeringen eller en ny granskning.
             lagrum = g.get("lagrum") or next((x for x in g.get("sekretess_lagrum") or [] if x), None)
             nytt_lagrum, motivering = None, None
-            if not lagrum and not h.get("sekretess_ai_at"):
-                funna, skal3 = await granska_kanslighet(doc_text, llm)
+            # Pröva alltid på nytt med begäran som sammanhang, också när nattens prövning inte hittade något (A2 i
+            # docs/plan/2026-12-11_nyckelstatus_och_namngivna_elever.md): en tillbudsrapport om två namngivna elever var
+            # "Offentlig" ensam, men lades till i en begäran om en kränkningsutredning och prövades inte igen.
+            if not lagrum:
+                funna, skal3 = await granska_kanslighet(doc_text, llm, begaran=g.get("text") or "")
                 if funna:
                     lagrum = nytt_lagrum = funna[0]
                     motivering = f"AI-granskningen hittade känsliga uppgifter ({nytt_lagrum}): {skal3}".strip()
@@ -1426,21 +1444,19 @@ Utgå från handlingens sekretessmarkering när den finns. Välj det lagrum som 
                 except Exception as e:
                     logging.getLogger(__name__).warning("handling_hamta för %s misslyckades: %s", hid, e)
             
-            # Granska känslighet. Skipa handlingar som redan har ett AI-förslag
-            # (sekretess_ai_at satt) – de har redan prövats.
+            # Granska känslighet med begäran som sammanhang (A3 i docs/plan/2026-12-11_nyckelstatus_och_namngivna_elever.md),
+            # också när nattens prövning inte hittade något: handlingen kan vara känslig just i den här begäran.
+            # Handlingar som redan har ett lagrum behöver ingen ny fråga.
             for v in val:
                 hid = v.get("handling_id")
                 h = handlingar.get(hid)
-                if h is None:
-                    continue
-                if h.get("sekretess_ai_at"):
-                    # Redan prövad av AI:n – använd den markeringen
+                if h is None or v.get("lagrum") or json.loads(h.get("sekretess_lagrum") or "[]"):
                     continue
                 doc_text = doc_texts.get(hid)
                 if not doc_text:
                     continue
                 try:
-                    lagrum_funna, skal3 = await granska_kanslighet(doc_text, llm)
+                    lagrum_funna, skal3 = await granska_kanslighet(doc_text, llm, begaran=text)
                     if lagrum_funna:
                         if v.get("status") == "OFFENTLIG":
                             v["status"] = "DELVIS"

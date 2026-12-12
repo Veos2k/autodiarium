@@ -1171,11 +1171,15 @@ def anmal_markdown(v, nu, valda=()):
         extra = p.get("klass") if p.get("typ") == "ELEV" else p.get("titel")
         detaljer = ", ".join(x for x in (roll_etikett, extra) if x)
         person_rader.append(f"- {namn}" + (f" ({detaljer})" if detaljer else ""))
-    person_del = ("\n## Berörda personer (angivna i anmälan)\n\n" + "\n".join(person_rader) + "\n") if person_rader else ""
+    # Personerna som valdes ur registret står sist, som en egen bilaga (plan 2026-12-11_nyckelstatus_och_namngivna_elever,
+    # D1). Stora organisationer lägger namn och hemliga uppgifter i en bilaga (domstolarnas partsbilaga, Eslöv: hemliga
+    # punkter sist), så att resten lättare kan lämnas ut. Personalen ska inte behöva skriva på ett särskilt sätt: det
+    # gör anmälan svårare (användaren 2026-10-24). Maskningen vid en begäran föreslås av AI-stödet.
+    person_del = ("\n## Bilaga: berörda personer\n\n" + "\n".join(person_rader) + "\n") if person_rader else ""
     return (f"# {titel}\n\nSkickades in via Personalportalen {nu.strftime('%Y-%m-%d %H.%M')}.\n\n"
             + rad("Anmäld av", (v.get("namn") or "Utan namn") + f" ({v['roll'].lower()})") + rad("E-post", v.get("epost"))
-            + person_del
-            + f"\n## Anmälarens egna ord\n\n{anmal_text(v)}\n")
+            + f"\n## Anmälarens egna ord\n\n{anmal_text(v)}\n"
+            + person_del)
 
 
 def anmalare_text(v):

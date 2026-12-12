@@ -35,6 +35,14 @@ def _nyckel(db_path, skapa=False):
         return f.read().strip()
 
 
+def nyckel_id(db_path, skapa=False):
+    """Ett kort id för nyckeln, sparat i kopians KONTROLL.json (plan 2026-12-11_nyckelstatus_och_namngivna_elever, N1).
+    Listan och Idag jämför det med serverns nyckel utan att läsa om alla filer i kopian. Id:t är en hash med en fast
+    text före, så det avslöjar inte nyckeln. None om nyckeln inte finns."""
+    nyckel = _nyckel(db_path, skapa=skapa)
+    return hashlib.sha256(b"autodiarium kopia-nyckel id\n" + nyckel).hexdigest()[:16] if nyckel else None
+
+
 def _sha(path):
     h = hashlib.sha256()
     with open(path, "rb") as f:

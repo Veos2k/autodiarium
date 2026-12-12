@@ -164,7 +164,7 @@ def ta_kopia(db_path, store, mal):
             shutil.copy2(src, ut)
     res = kontrollera(mapp)
     with open(os.path.join(mapp, "KONTROLL.json"), "w", encoding="utf-8") as f:
-        json.dump({"tid": tid, **res}, f, ensure_ascii=False, indent=2)
+        json.dump({"tid": tid, **res, "nyckel_id": signatur.nyckel_id(db_path, skapa=True)}, f, ensure_ascii=False, indent=2)
     signatur.signera(mapp, db_path)
     _logga(db_path, "sakerhetskopia", {"kopia": os.path.basename(mapp), "antal_filer": res["antal_filer"],
                                        "ok": res["ok"]})

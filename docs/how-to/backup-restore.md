@@ -16,6 +16,10 @@ and a disk can break at any time.
 - Every copy and export is **signed** with a key that only this server has (the file `kopia-nyckel` next to the
   database). A restore or a test restore refuses a copy that is changed or that this server did not make. Anyone who
   can write in the backup folder can no longer plant a changed copy, for example one with an extra administrator.
+- The list of copies on the page Säkerhetskopia shows for each copy whether it is signed with **this server's** key
+  ("Signerad här"), with **another key** ("Annan nyckel", for example after a new server or a lost `kopia-nyckel`), or
+  not signed. Both of the last two are refused at restore. If the newest copy is one of them, the system administrator
+  gets a point on Idag. The list only reads a short key id in `KONTROLL.json`; it does not check every file again.
 - **Every week** (Sunday 03:30 by default) the server **test-restores** the newest copy to a temporary place and
   checks the database, the log and every file.
 - Copies older than **90 days** are deleted, on the disk and in the cloud. That is needed so that documents that
@@ -225,7 +229,8 @@ by default). Keep the copies on the second machine no longer than that, so that 
 
 **What a copy is.** A folder `diarium-<UTC time>` with `diarium.db` (made with SQLite's online backup API, so it is
 consistent while Autodiarium runs), `filer/<xx>/<sha256>` (every file, hard-linked to the previous copy when possible,
-so a nightly copy costs little space), `KONTROLL.json` (the result of the check), and `SIGNATUR` (an HMAC-SHA256
+so a nightly copy costs little space), `KONTROLL.json` (the result of the check and `nyckel_id`, a short id of the signing key that does not reveal the
+key), and `SIGNATUR` (an HMAC-SHA256
 with `kopia-nyckel` over the checksums of all the other files). Never copy `diarium.db`
 with `cp` while Autodiarium runs: the copy can be broken.
 

@@ -64,7 +64,9 @@ def test_pt1_valda_elever_och_personal_skrivs_in_i_anmalningshandlingen(env):
     c.close()
 
     # T4 + PT1: elevens namn och klass finns i den diarieförda handlingen (PDF:en) tillsammans med anmälarens egna ord.
-    assert "Berörda personer" in pdf_text, pdf_text
+    # Ändrat medvetet (plan 2026-12-11_nyckelstatus_och_namngivna_elever, D1): personerna står nu sist som en bilaga.
+    assert "Bilaga: berörda personer" in pdf_text, pdf_text
+    assert pdf_text.index("Bilaga: berörda personer") > pdf_text.index("Anmälarens egna ord"), pdf_text
     assert elev["namn"] in pdf_text, f"Elevens namn saknas i PDF:en: {pdf_text}"
     if elev["klass"]:
         assert elev["klass"] in pdf_text

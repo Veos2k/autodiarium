@@ -1083,6 +1083,11 @@ def system_punkter(conn, now=None):
         senaste = conn.execute("SELECT status FROM jobb ORDER BY id DESC LIMIT 1").fetchone()
         if senaste and senaste[0] == "FEL":
             ut.append(("Det senaste jobbet för säkerhetskopian misslyckades.", "/sakerhetskopia", "sys-kopia"))
+    if backup.senaste_kopians_nyckel(conn) in ("ANNAN", "OSIGNERAD"):
+        # Plan 2026-12-11_nyckelstatus_och_namngivna_elever, N3: annars märks det först när någon försöker återställa.
+        ut.append(("Den senaste säkerhetskopian är gjord med en annan nyckel än serverns, eller inte signerad. "
+                   "Den går inte att läsa tillbaka här. Ta en ny kopia nu. Finns den gamla filen kopia-nyckel kvar, "
+                   "lägg tillbaka den bredvid databasen.", "/sakerhetskopia", "sys-kopia-nyckel"))
     # Inte aktiverat: länken är skickad men lösenordet inte hämtat, eller reservadressen saknas (samma som Användare).
     n = conn.execute(
         "SELECT COUNT(*) FROM anvandare a WHERE a.aktiv = 1 AND a.aktiverad_at IS NULL AND (a.losen_hash IS NOT NULL "

@@ -14,7 +14,7 @@ Beslut av användaren 2026-12-04 utifrån verkliga fynd i demon (`handling 61`, 
 
 - **PT1 Berörda personer från Personalingångens UI in i själva anmälningshandlingen (`eht.py`, `anmal.html`, `app.js`).**
   - I `eht.anmal_skapa()` hämtas `valda` från `person` med `id, namn, typ, klass, titel` (i anmälarens ordning) och skickas vidare till `anmal_markdown(v, nu, valda=valda_personer)`.
-  - När `valda` inte är tomt skriver `anmal_markdown()` avsnittet `## Berörda personer (angivna i anmälan)` med namn, roll (`elev`/`personal`) och klass/titel direkt efter anmälarens metadata och före `## Anmälarens egna ord` (som förblir ordagrant).
+  - När `valda` inte är tomt skriver `anmal_markdown()` avsnittet `## Berörda personer (angivna i anmälan)` med namn, roll (`elev`/`personal`) och klass/titel direkt efter anmälarens metadata och före `## Anmälarens egna ord` (som förblir ordagrant). Ändrat 2026-12-11 (D1 i `2026-12-11_nyckelstatus_och_namngivna_elever.md`): avsnittet heter nu `## Bilaga: berörda personer` och står sist.
   - Gäller alla tre vägarna i `anmal_skapa()` (`Kränkning`, `Oro för barn eller elev`, `Olycksfall`).
   - `handling.beskrivning` och revisionsloggen innehåller fortsatt aldrig elevnamn (R2, R10).
   - I `anmal.html` och `app.js` förklarar hjälptexten under *Vilka gäller det?* att valda personer skrivs med i själva anmälan (handlingen), och sammanfattningen under *Stämmer det?* påminner om ingen person är vald ur registret.
