@@ -129,8 +129,10 @@ step 3.
 - **The Python version** comes from uv. If a new version of Autodiarium needs a newer Python, `uv sync` downloads it
   to `UV_PYTHON_INSTALL_DIR`.
 - **Test first:** you can run the new version against a copy before you upgrade. Restore a copy to a temporary
-  folder with `diarium-sakerhetskopia --aterlas <copy> --db /tmp/test/diarium.db --filer /tmp/test/objekt` (copy
-  `kopia-nyckel` from next to the live database to `/tmp/test/` first, so the copy's signature can be checked), and
+  folder with `diarium-sakerhetskopia --aterlas <copy> --db /tmp/test/diarium.db --filer /tmp/test/objekt` (first put the
+  live server's public key in `/tmp/test/betrodda-nycklar/`, so the copy's signature can be checked:
+  `mkdir /tmp/test/betrodda-nycklar && diarium-sakerhetskopia --publik-nyckel > /tmp/test/betrodda-nycklar/live`, with
+  `DIARIUM_DB` set to the live database), and
   start a second web server on another port with `DIARIUM_DB` and `DIARIUM_STORE` pointing there and
   `DIARIUM_SCHEMA=0`, so that it does not take backups. Delete the test folder afterwards: it holds real data.
 - **Tests:** a developer runs `uv sync && uv run pytest -q` before each release. The test suite needs the

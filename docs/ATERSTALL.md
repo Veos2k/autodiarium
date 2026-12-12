@@ -58,8 +58,9 @@ systemctl --user start autodiarium-demo-web autodiarium-demo-agent autodiarium-d
 
 The demo's backups go to `~/.diarium-demo-backup` (`DIARIUM_BACKUP_MAPP` in `~/.config/autodiarium/demo-web.env`, so
 the setting survives a new demo database). The folder is on another disk than `/tmp`. Empty it when you make a new
-demo: the new database gets a new signing key (`kopia-nyckel`), and the old copies no longer pass the check. If you
-forget, the list on the page Säkerhetskopia shows them as "Annan nyckel", and Idag warns the system administrator.
+demo: the new database gets a new signing key pair (`kopia-signeringsnyckel`), and the old copies no longer pass the
+check. If you forget, the list on the page Säkerhetskopia shows them as "Annan nyckel", and Idag warns the system
+administrator.
 
 ## 4. Start the servers again
 

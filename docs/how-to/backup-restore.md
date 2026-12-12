@@ -13,13 +13,23 @@ and a disk can break at any time.
 - If a cloud service and a key are chosen, the copy is also packed into one file, **encrypted** with the school's
   public key, and uploaded. The cloud service cannot read it. The server cannot read it either: the secret key is
   not on the server.
-- Every copy and export is **signed** with a key that only this server has (the file `kopia-nyckel` next to the
-  database). A restore or a test restore refuses a copy that is changed or that this server did not make. Anyone who
-  can write in the backup folder can no longer plant a changed copy, for example one with an extra administrator.
-- The list of copies on the page Säkerhetskopia shows for each copy whether it is signed with **this server's** key
-  ("Signerad här"), with **another key** ("Annan nyckel", for example after a new server or a lost `kopia-nyckel`), or
-  not signed. Both of the last two are refused at restore. If the newest copy is one of them, the system administrator
-  gets a point on Idag. The list only reads a short key id in `KONTROLL.json`; it does not check every file again.
+- Every copy and export is **signed** with a key pair that only this server has (the private key is the file
+  `kopia-signeringsnyckel` next to the database). A restore or a test restore refuses a copy that is changed or that
+  was not signed by this server or a server the school trusts. Anyone who can write in the backup folder can no longer
+  plant a changed copy, for example one with an extra administrator.
+- The **public key** checks the signatures. It is not secret. The page Säkerhetskopia shows it under "Nyckeln som
+  signerar kopiorna", and `diarium-sakerhetskopia --publik-nyckel` prints it. Copies from another server the school has
+  had are accepted when that server's public key is in the folder `betrodda-nycklar` next to the database. Only the
+  IT person adds keys there, on the server. The web page only shows them: otherwise someone who took over an account
+  could add their own key and then plant a copy.
+- The list of copies shows for each copy whether it is signed with **this server's** key ("Signerad här"), with a
+  **trusted key** ("Betrodd nyckel"), with **another key** ("Annan nyckel", for example after a new server whose old
+  public key is not yet in `betrodda-nycklar`), or not signed. The last two are refused at restore. If the newest copy
+  is one of them, the system administrator gets a point on Idag. The list only reads the public key in `SIGNATUR`; it
+  does not check every file again.
+- Copies signed before 2026-12-12 have the older kind of signature (HMAC with the secret file `kopia-nyckel`). They
+  are still checked with `kopia-nyckel` if it is next to the database. They are shown as "Signerad (nyckeln prövas när
+  kopian läses in)" or by key. They are deleted after 90 days like other copies.
 - **Every week** (Sunday 03:30 by default) the server **test-restores** the newest copy to a temporary place and
   checks the database, the log and every file.
 - Copies older than **90 days** are deleted, on the disk and in the cloud. That is needed so that documents that
@@ -71,8 +81,11 @@ gpg asks for a passphrase for the secret key. Choose a long one.
   places**, for example on a USB stick in the school's safe and in the password manager. Never on the server, and
   never in the cloud service. Then delete the file from the computer.
 
-After the first copy (step 4), also store a copy of `/var/lib/diarium/kopia-nyckel` in the same two places. A new
-server needs it to check the copies' signatures. Without it, a restore on a new server needs `--godta-osignerad`.
+After the first copy (step 4), write down the server's **public signing key**: run
+`sudo -u diarium DIARIUM_DB=/var/lib/diarium/diarium.db diarium-sakerhetskopia --publik-nyckel`, or copy it from the
+page Säkerhetskopia. It is one line of 44 characters and it is not secret. Keep it in two places, for example printed
+in the binder and with the huvudman. A new server needs it to check the copies' signatures. Without it, a restore on a
+new server needs `--godta-osignerad`.
 
 ## Step 3: Set up the cloud service
 
@@ -155,7 +168,8 @@ its values, and the MCP key.
    **Do not** run `diarium init`.
 2. Mount the backup disk at the same place as before (`/srv/diarium-backup`), if it survived.
    Otherwise fetch and decrypt the newest cloud copy as in step 5 above, and copy the `.tar.gz` file to the server.
-   In both cases, put the saved `kopia-nyckel` in `/var/lib/diarium/` (owner `diarium`, mode 600). If it is lost, add
+   In both cases, put the old server's saved public key in a file in `/var/lib/diarium/betrodda-nycklar/` (one key
+   per line; lines that start with `#` are notes), for example `gamla-servern`. If the public key is lost, add
    `--godta-osignerad` in the next step, and only for a copy you fetched yourself.
 3. Restore:
 
@@ -216,8 +230,8 @@ What protects the data instead:
    the copies itself (pull), for example with `rsync` over SSH from a read-only account on the diarium server. The
    diarium server must not be able to log in to that machine. Keep the copies there read-only for a time: file system
    snapshots (ZFS, Btrfs) or storage that only allows adding files. Fetch the gallring journal too.
-3. **Signed copies.** Autodiarium checks the signature before every restore (see above). Keep `kopia-nyckel` with the
-   secret backup key.
+3. **Signed copies.** Autodiarium checks the signature before every restore (see above). Keep the public signing key
+   in two places. Add keys to `betrodda-nycklar` only for servers the school has had.
 4. **Few people with access.** Only the IT person may log in on the diarium server and the backup machine, each with
    their own account.
 
@@ -229,9 +243,9 @@ by default). Keep the copies on the second machine no longer than that, so that 
 
 **What a copy is.** A folder `diarium-<UTC time>` with `diarium.db` (made with SQLite's online backup API, so it is
 consistent while Autodiarium runs), `filer/<xx>/<sha256>` (every file, hard-linked to the previous copy when possible,
-so a nightly copy costs little space), `KONTROLL.json` (the result of the check and `nyckel_id`, a short id of the signing key that does not reveal the
-key), and `SIGNATUR` (an HMAC-SHA256
-with `kopia-nyckel` over the checksums of all the other files). Never copy `diarium.db`
+so a nightly copy costs little space), `KONTROLL.json` (the result of the check), and `SIGNATUR` (`ed25519 <public key> <signature>`: an Ed25519 signature
+over the sorted list of checksums of all the other files; copies from before 2026-12-12 have an HMAC-SHA256 with
+`kopia-nyckel` instead). Never copy `diarium.db`
 with `cp` while Autodiarium runs: the copy can be broken.
 
 **The cloud file** is `diarium-<time>.tar.gz.gpg`: the copy folder as tar.gz, encrypted by gpg to the public key

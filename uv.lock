@@ -214,6 +214,7 @@ name = "diarium"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "cryptography" },
     { name = "fastapi" },
     { name = "httpx" },
     { name = "jinja2" },
@@ -235,6 +236,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "cryptography", specifier = ">=46" },
     { name = "fastapi", specifier = ">=0.141.1" },
     { name = "httpx" },
     { name = "jinja2", specifier = ">=3.1.6" },

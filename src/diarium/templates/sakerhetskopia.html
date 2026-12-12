@@ -175,6 +175,7 @@
 <span>{% if k.typ == "KOPIA" %}Kopia i huset{% else %}Krypterad kopia{% endif %} · {{ "%.1f"|format(k.storlek / 1048576) }} MB</span>
 {% if k.ok is not none %}{% if k.ok %}<span class="badge badge-ok">Hel</span>{% else %}<span class="badge badge-varning">Inte hel</span>{% endif %}{% endif %}
 {% if k.nyckel == "HAR" %}<span class="badge badge-ok kopia-nyckel">Signerad här</span>
+{% elif k.nyckel == "BETRODD" %}<span class="badge badge-ok kopia-nyckel">Betrodd nyckel</span>
 {% elif k.nyckel == "SIGNERAD" %}<span class="badge kopia-nyckel">Signerad (nyckeln prövas när kopian läses in)</span>
 {% elif k.nyckel == "ANNAN" %}<span class="badge badge-varning kopia-nyckel">Annan nyckel: går inte att läsa tillbaka här</span>
 {% elif k.nyckel == "OSIGNERAD" %}<span class="badge badge-varning kopia-nyckel">Inte signerad: går inte att läsa tillbaka här</span>{% endif %}
@@ -208,6 +209,14 @@
 {% else %}
 <p>Inga kopior ännu.</p>
 {% endif %}
+<h3 id="signering">Nyckeln som signerar kopiorna</h3>
+<p>Varje kopia och export signeras med serverns nyckel. Då syns det om någon har ändrat en kopia. Den publika nyckeln nedan är inte hemlig. Spara den på två ställen, till exempel utskriven i pärmen och hos huvudmannen. Går servern förlorad behövs den för att läsa in de gamla kopiorna på en ny server.</p>
+{% if signering.publik %}<p><code id="publik-nyckel">{{ signering.publik }}</code></p>
+{% else %}<p>Nyckeln skapas när den första kopian tas.</p>{% endif %}
+<p>Kopior från en annan server som skolan har haft godtas om den serverns publika nyckel finns i mappen <code>{{ signering.mapp }}</code>.
+{% if signering.betrodda %}Där finns nu:{% else %}Mappen är tom.{% endif %}</p>
+{% if signering.betrodda %}<ul id="betrodda-nycklar">{% for nyckel, fil in signering.betrodda.items() %}<li><code>{{ nyckel }}</code> ({{ fil }})</li>{% endfor %}</ul>{% endif %}
+<p><small>En nyckel läggs till av den som sköter servern, direkt i mappen. Det går inte att göra här: då skulle den som tar över ett konto kunna lägga in sin egen nyckel och sedan smyga in en ändrad kopia.</small></p>
 <h3>Provläsning gjord för hand</h3>
 <p>Den krypterade kopian kan bara läsas på en dator som har den hemliga nyckeln. Gör det en gång per termin (<code>diarium-sakerhetskopia --provlas &lt;fil&gt;</code>) och skriv sedan här vad du läste tillbaka.</p>
 <form hx-post="/api/installningar/provlasning" hx-disabled-elt="button">

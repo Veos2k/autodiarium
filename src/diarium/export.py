@@ -312,10 +312,10 @@ def kontrollera_export(mapp):
     return {"ok": not fel, "fel": fel, "antal_filer": len(sett)}
 
 
-def importera(kalla, db_mal, store_mal, skriv_over=False, nyckel=None, godta_osignerad=False):
-    """Läs en export in i en ny databas och filförråd. Kontrollerar alltid först, också signaturen mot nyckeln
-    (standard: kopia-nyckel bredvid db_mal)."""
-    kontroll = {"nyckel": nyckel or signatur.nyckelfil(db_mal), "godta_osignerad": godta_osignerad}
+def importera(kalla, db_mal, store_mal, skriv_over=False, nyckel_db=None, godta_osignerad=False):
+    """Läs en export in i en ny databas och filförråd. Kontrollerar alltid först, också signaturen mot nycklarna
+    bredvid nyckel_db (standard db_mal): serverns egen och de i betrodda-nycklar."""
+    kontroll = {"nyckel_db": nyckel_db or db_mal, "godta_osignerad": godta_osignerad}
     if os.path.exists(db_mal) and not skriv_over:
         raise OSError(f"{db_mal} finns redan. Lägg till --skriv-over om den ska ersättas.")
 
@@ -345,13 +345,13 @@ def importera(kalla, db_mal, store_mal, skriv_over=False, nyckel=None, godta_osi
         return _importera_från_mapp(kalla, kalla, db_mal, store_mal, **kontroll)
 
 
-def _importera_från_mapp(mapp, kalla, db_mal, store_mal, nyckel, godta_osignerad):
+def _importera_från_mapp(mapp, kalla, db_mal, store_mal, nyckel_db, godta_osignerad):
     """Importera från en export-mapp (kontrollerad)."""
     res = kontrollera_export(mapp)
     if not res["ok"]:
         raise OSError("Exporten stämmer inte med MANIFEST.sha256, den läses inte in: " + "; ".join(res["fel"][:5]))
     if not godta_osignerad:
-        signatur.kontrollera(mapp, nyckel, "Exporten")
+        signatur.kontrollera(mapp, nyckel_db, "Exporten")
 
     with open(os.path.join(mapp, "export.json"), encoding="utf-8") as f:
         info = json.load(f)
@@ -525,8 +525,8 @@ def main_import(argv=None):
     p.add_argument("--filer", required=True, help="sökväg till nytt filförråd")
     p.add_argument("--skriv-over", action="store_true", dest="skriv_over", help="ersätt en databas som finns")
     p.add_argument("--godta-osignerad", action="store_true", dest="godta_osignerad",
-                   help="läs in utan att kontrollera signaturen (en export från före signaturen, eller när nyckeln "
-                        "är förlorad)")
+                   help="läs in utan att kontrollera signaturen (en export från före signaturen, eller när den "
+                        "gamla serverns publika nyckel är förlorad)")
     a = p.parse_args(argv)
 
     try:

@@ -55,4 +55,5 @@ ingen falsk kopia. En gpg-signatur skulle kräva en hemlig gpg-nyckel på server
 |---|---|
 | S1–S5 med test | Klart 2026-12-11 (`tests/test_signerade_kopior.py`). Fyra äldre test ändrade medvetet: en ny server behöver nyckeln, och SIGNATUR står inte i manifestet. |
 | Råd om drift | Klart 2026-12-11: `docs/how-to/backup-restore.md`, avsnittet Protect the server and the copies. Handboken Säkerhetskopia har ett stycke om signaturen. |
+| Nyckelpar | 2026-12-12: HMAC med `kopia-nyckel` ersatt av Ed25519 och mappen `betrodda-nycklar`. Se `2026-12-11_nyckelstatus_och_namngivna_elever.md`, E1–E4. |
 | Uppgradering | Kopior från före ändringen är osignerade. Sidan vägrar dem; kommandoraden läser dem med `--godta-osignerad`. Kopian som `deploy/diarium-uppdatera` tar före bytet görs av den gamla versionen och är osignerad. Nattens kopia efter uppgraderingen är signerad. |

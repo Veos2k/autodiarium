@@ -119,7 +119,10 @@ def test_tur_och_retur(env, tmp_path, monkeypatch):
     # Ändrat medvetet (2026-12-11): på en ny server ligger diariets kopia-nyckel bredvid databasen, annars vägras
     # exporten (docs/plan/2026-12-11_signerade_sakerhetskopior.md, S5).
     os.makedirs(os.path.dirname(ny_db))
-    shutil.copy2(os.path.join(os.path.dirname(db), "kopia-nyckel"), os.path.join(os.path.dirname(ny_db), "kopia-nyckel"))
+    # Ändrat medvetet (2026-12-12, plan 2026-12-11_nyckelstatus_och_namngivna_elever 1.2–1.3): den gamla serverns
+    # publika nyckel läggs i betrodda-nycklar i stället för att den hemliga kopia-nyckel kopieras.
+    from test_signerade_kopior import _lita_pa
+    _lita_pa(db, os.path.dirname(ny_db))
     res = importera(mapp, ny_db, ny_store)
     assert res["ok"] is True
     antal_logg = json.load(open(os.path.join(mapp, "export.json"), encoding="utf-8"))["antal"]["audit_logg"]

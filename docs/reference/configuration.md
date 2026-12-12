@@ -100,9 +100,12 @@ These are fallbacks. The system administrator normally sets them on the page **S
 | `DIARIUM_EARK_VALIDATOR` | – | The commons-ip CLI jar (default: the newest `/opt/commons-ip/commons-ip2-cli-*.jar`) |
 | `DIARIUM_VERAPDF` | – | The veraPDF program (default: `verapdf` on the path, or `/opt/verapdf/verapdf`) |
 
-**The signing key.** Autodiarium signs every copy and export with the file `kopia-nyckel` next to the database (made the
-first time it is needed, mode 600). A restore refuses a copy that is not signed with it. It is not a setting and is not
-in the copies: keep a copy of it with the secret backup key. See [Back up and restore](../how-to/backup-restore.md).
+**The signing key.** Autodiarium signs every copy and export with an Ed25519 key pair. The private key is the file
+`kopia-signeringsnyckel` next to the database (made the first time it is needed, mode 600). It is not a setting and is
+not in the copies. A restore accepts a copy signed with this server's key, or with a public key in the folder
+`betrodda-nycklar` next to the database (one key per line, `#` for notes). Keys are added there only on the server.
+Keep the public key (`diarium-sakerhetskopia --publik-nyckel`) in two places. Until 2027-03-13, copies signed with the
+older HMAC key `kopia-nyckel` are still checked with that file. See [Back up and restore](../how-to/backup-restore.md).
 
 gpg and rclone use the home folder of the user that runs Autodiarium (`/var/lib/diarium` for the `diarium` user) for their
 keyring and configuration.

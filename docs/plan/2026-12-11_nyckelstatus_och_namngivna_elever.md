@@ -29,7 +29,7 @@ Inte juridisk rådgivning. Tolkningen av OSL nedan är ett förslag som skolan s
 Varför bara id:t och inte en full kontroll i listan: en full kontroll läser varje fil i kopian (många GB på en skola).
 Idag och listan ska laddas snabbt. Den fulla kontrollen görs ändå vid varje återläsning och vid veckans provläsning.
 
-### Utvärdering av 1.2 (publik nyckel) och 1.3 (lista med betrodda nycklar). Förslag, inte beslutat.
+### Utvärdering av 1.2 (publik nyckel) och 1.3 (lista med betrodda nycklar)
 
 **1.2 Signera med ett nyckelpar (Ed25519) i stället för en hemlig nyckel (HMAC).** Servern behåller den privata
 nyckeln. För att kontrollera en kopia räcker den publika nyckeln, och den är inte hemlig.
@@ -56,6 +56,19 @@ signerad med serverns egen nyckel eller med någon nyckel i mappen.
 **Rekommendation:** gör 1.2 och 1.3 tillsammans, som en egen ändring, innan någon skola tar systemet i drift med
 riktiga kopior. Till dess räcker N1–N3: felet syns på Idag och i listan i stället för först vid en återläsning.
 För demon räcker det att tömma mappen för kopior vid en ny demo (`docs/ATERSTALL.md`), som i dag.
+
+### 1.2 och 1.3 gjorda (beslut av användaren 2026-12-12: "do everything you suggest")
+
+| # | Regel | Test |
+|---|---|---|
+| E1 | Kopior och exporter signeras med Ed25519. Den privata nyckeln är filen `kopia-signeringsnyckel` bredvid databasen (skapas när den behövs, läsbar bara för ägaren, aldrig i en kopia). `SIGNATUR` är `ed25519 <publik nyckel> <signatur>`. En kopia godtas om nyckeln är serverns egen eller finns i mappen `betrodda-nycklar` bredvid databasen, och signaturen stämmer. Den publika nyckeln i filen gör inte kopian betrodd. | `test_e1_*` i `tests/test_betrodda_nycklar.py`, `test_s1`–`test_s5` |
+| E2 | Övergång: en kopia med den gamla HMAC-signaturen kontrolleras med `kopia-nyckel` om den filen finns. Saknas den vägras kopian med ett fel som säger vad som går att göra. HMAC-vägen tas bort när inga sådana kopior finns kvar (efter 2027-03-13). | `test_e2_gammal_hmac_kopia_godtas_under_overgangen` |
+| E3 | Sidan Säkerhetskopia visar serverns publika nyckel och nycklarna i `betrodda-nycklar`, bara som visning. Ingen knapp eller form lägger till en nyckel. Listan visar "Betrodd nyckel" för en kopia signerad med en betrodd nyckel. | `test_e3_sidan_visar_nycklarna_men_kan_inte_lagga_till` |
+| E4 | `diarium-sakerhetskopia --publik-nyckel` skriver ut den publika nyckeln, så att skolan kan spara den när servern sätts upp. | `test_e4_kommandoraden_skriver_ut_publika_nyckeln` |
+
+N1 ändrades: `nyckel_id` i `KONTROLL.json` behövs inte längre, eftersom `SIGNATUR` har den publika nyckeln. Listan och
+Idag (N2, N3) läser den i stället. `--godta-osignerad` finns kvar som en sista utväg, men behövs inte längre när servern
+går förlorad: den gamla publika nyckeln läggs i `betrodda-nycklar`.
 
 ## Del 2. AI-bedömningen när en namngiven elev pekas ut
 
@@ -109,7 +122,7 @@ Vad Autodiarium gör, och varför:
 | Del | Status |
 |---|---|
 | N1–N3 | Klart 2026-12-11. |
-| 1.2, 1.3 | Utvärderade ovan. Förslag, inte beslutat. |
+| 1.2, 1.3 | Klart 2026-12-12 (E1–E4). |
 | A1–A3 | Klart 2026-12-11. |
 | D1 | Klart 2026-12-11. Gäller nya anmälningar; gamla PDF:er ändras inte. |
 

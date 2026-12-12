@@ -2,8 +2,6 @@
 
 En ny demodatabas eller en ny server får en ny nyckel (kopia-nyckel). Då vägras äldre kopior vid återläsning. Listan och
 Idag ska säga det i förväg, inte först när någon försöker återställa."""
-import hashlib
-import json
 import os
 
 from bs4 import BeautifulSoup
@@ -18,9 +16,11 @@ def _ny_kopia(client, db, mapp):
 
 
 def _byt_nyckel(db):
-    """Det som händer vid en ny demodatabas eller en ny server: en ny kopia-nyckel bredvid databasen."""
-    with open(os.path.join(os.path.dirname(os.path.abspath(db)), "kopia-nyckel"), "w") as f:
-        f.write("ab" * 32 + "\n")
+    """Det som händer vid en ny demodatabas eller en ny server: ett nytt nyckelpar bredvid databasen.
+    Ändrat medvetet (2026-12-12, plan 2026-12-11_nyckelstatus_och_namngivna_elever 1.2–1.3): nyckelparet ersatte kopia-nyckel."""
+    from diarium import signatur
+    os.remove(signatur.nyckelfil(db))
+    signatur.publik_nyckel(db, skapa=True)
 
 
 def _status(client, namn):
@@ -29,13 +29,17 @@ def _status(client, namn):
     return li.select_one(".kopia-nyckel").get_text(" ", strip=True)
 
 
-def test_n1_kopian_far_nyckel_id_som_inte_avslojar_nyckeln(env, tmp_path):
+def test_n1_kopian_sager_vilken_nyckel_som_gjorde_den_utan_att_avsloja_den(env, tmp_path):
+    # Ändrat medvetet (2026-12-12, plan 2026-12-11_nyckelstatus_och_namngivna_elever 1.2–1.3): nyckel_id i KONTROLL.json
+    # ersattes av den publika nyckeln i SIGNATUR. Samma krav: kopian säger vilken nyckel, men den hemliga syns inte.
+    from diarium import signatur
     client, db = env
     kopia = _ny_kopia(client, db, _redo(client, tmp_path))
-    nyckel = open(os.path.join(os.path.dirname(os.path.abspath(db)), "kopia-nyckel"), "rb").read().strip()
-    kontroll = json.load(open(kopia / "KONTROLL.json", encoding="utf-8"))
-    assert len(kontroll["nyckel_id"]) == 16
-    assert kontroll["nyckel_id"] not in nyckel.decode() and kontroll["nyckel_id"] not in hashlib.sha256(nyckel).hexdigest()
+    hemlig = open(signatur.nyckelfil(db), "rb").read()
+    assert open(kopia / "SIGNATUR", encoding="utf-8").read().split()[1] == signatur.publik_nyckel(db)
+    for rot, _, filer in os.walk(kopia):
+        for namn in filer:
+            assert hemlig not in open(os.path.join(rot, namn), "rb").read()
     assert sorted(os.listdir(kopia)) == ["KONTROLL.json", "SIGNATUR", "diarium.db", "filer"]
 
 
@@ -44,10 +48,9 @@ def test_n2_listan_visar_nyckelstatus(env, tmp_path):
     mapp = _redo(client, tmp_path)
     forsta = _ny_kopia(client, db, mapp)
     assert _status(client, forsta.name) == "Signerad här"
-    # En kopia från före N1: signerad, men utan nyckel_id.
-    k = json.load(open(forsta / "KONTROLL.json", encoding="utf-8"))
-    k.pop("nyckel_id")
-    json.dump(k, open(forsta / "KONTROLL.json", "w", encoding="utf-8"))
+    # En kopia från före N1: HMAC-signerad, utan nyckel_id. Ändrat medvetet (2026-12-12, plan 2026-12-11_nyckelstatus_och_namngivna_elever 1.2–1.3): 
+    # en sådan kopia görs nu genom att skriva en gammal signatur.
+    (forsta / "SIGNATUR").write_text("ab" * 32 + "\n")
     assert _status(client, forsta.name).startswith("Signerad")
     assert "Signerad här" not in _status(client, forsta.name)
     andra = _ny_kopia(client, db, mapp)

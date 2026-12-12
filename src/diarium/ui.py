@@ -5362,7 +5362,7 @@ def register_ui_routes(app):
             raise HTTPException(403, "Bara systemadministratören sköter säkerhetskopiorna.")
         conn = get_db()
         try:
-            from . import backup
+            from . import backup, signatur
             from .godkannande import vantande, lista
             o = backup.oversikt(conn)
             kopior = backup.kopior(conn)
@@ -5387,6 +5387,11 @@ def register_ui_routes(app):
                 "o": o,
                 "kopior": kopior,
                 "exporter": exporter,
+                # Plan 2026-12-11_nyckelstatus_och_namngivna_elever, 1.2–1.3: bara visning. Betrodda nycklar läggs till
+                # på servern, aldrig härifrån (se signatur.py).
+                "signering": {"publik": signatur.publik_nyckel(backup._db_path(conn)),
+                              "betrodda": signatur.betrodda(backup._db_path(conn)),
+                              "mapp": signatur.betrodda_mapp(backup._db_path(conn))},
                 "utdrag_format": UTDRAG_FORMAT,
                 "period_fran": f"{stockholm_now().year}-01-01", "period_till": stockholm_now().date().isoformat(),
                 "nycklar": nycklar,

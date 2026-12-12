@@ -1347,7 +1347,6 @@ async def begaran_forslag_once(call_tool, llm, sekretess_text="", kontroll_llm=N
     for b in vantande:
         bid = b["id"]
         text = b["text"] or b["begaran_text"] or ""
-        fran = b.get("fran", "")
         bakgrund = b.get("bakgrund", [])
         kandidater = list(b.get("kandidater", []))
         
@@ -1696,7 +1695,6 @@ async def sekretess_natt_once(call_tool, llm, sekretess_text=""):
             if osakra:
                 # En gång för alla lagrum: med två osäkra lagrum stod "AI:n är osäker" två gånger (demovideon 2026-12-07).
                 skal = f"AI:n är osäker: {skal.rstrip('. ')}. Kontrollen sa: {' '.join(osakra)}"
-            lagrum = kontrollerade[0] if kontrollerade else ""
 
             # Fält att dölja: bara avsändaren, och bara om den tillsammans med beskrivningen visar något känsligt.
             # Modellen avgör (myndighet, företag och skolans egen adress döljs inte).
@@ -1932,21 +1930,6 @@ async def process_inkorg_once(token, llm_func=None):
                     if o in OSAKERHETER:
                         oro.append(OSAKERHETER[o])
 
-                # Sök mallar för beskrivning
-                doc_typ = klassa_result.get("beskrivning", "")[:20]
-                try:
-                    mall_result = await session.call_tool("mall_sok", {"fraga": doc_typ})
-                    mall_text = mall_result.content[0].text
-                except Exception:
-                    mall_text = "[]"
-                
-                # Sök prejudikat (tidigare liknande klassningar)
-                try:
-                    prejudikat_result = await session.call_tool("prejudikat_sok", {"handling_id": handling_id})
-                    prejudikat_text = prejudikat_result.content[0].text
-                except Exception:
-                    prejudikat_text = "[]"
-                
                 # Call handling_klassa
                 args = {
                     "id": handling_id,

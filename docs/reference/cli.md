@@ -77,13 +77,15 @@ diarium-sakerhetskopia --kontrollera KOPIA
 diarium-sakerhetskopia --provlas KALLA | --provlas-senaste MAL
 diarium-sakerhetskopia --aterlas KALLA --db DB --filer FILER [--skriv-over] [--journal FIL] [--godta-osignerad]
 diarium-sakerhetskopia --schema
+diarium-sakerhetskopia --publik-nyckel
 ```
 
 Backup copies. The browser page **Säkerhetskopia** does the same things; the command is for scripts and for
 restoring on a new server. See [Back up and restore](../how-to/backup-restore.md).
 
 **Take a copy** (the default action): makes a new folder `diarium-<UTC time>` in `MAL` with the database and all
-files, checks it and signs it (the file `SIGNATUR`, made with the key file `kopia-nyckel` next to the database).
+files, checks it and signs it (the file `SIGNATUR`, an Ed25519 signature made with the private key file
+`kopia-signeringsnyckel` next to the database).
 Without `MAL`, the folder chosen on the page is used.
 
 | Option | Effect |
@@ -103,16 +105,17 @@ The key, the cloud target and the number of days come from the page's settings. 
 | `--kontrollera KOPIA` | Checks a copy folder: every file is there with the right checksum |
 | `--provlas KALLA` | Test-restores a copy folder, a `.tar.gz` or a `.gpg` file to a temporary place, and checks the signature, the database, the log chain and every file. Logged in the live diarium. |
 | `--provlas-senaste MAL` | The same for the newest copy in `MAL` |
+| `--publik-nyckel` | Prints this server's public signing key for the database in `DIARIUM_DB` (one line; makes the key pair if it is missing). It is not secret. Keep it in two places: a new server needs it in `betrodda-nycklar` to accept the old copies. |
 
 **Restore:**
 
 | Option | Effect |
 |---|---|
-| `--aterlas KALLA` | Restores a copy folder, a `.tar.gz` or a `.gpg` file. Checks it first and refuses a copy that is not whole or not signed with the `kopia-nyckel` next to `DB`. Then replays the gallring journal. |
+| `--aterlas KALLA` | Restores a copy folder, a `.tar.gz` or a `.gpg` file. Checks it first and refuses a copy that is not whole, or not signed with the key pair next to `DB` or a key in `betrodda-nycklar` next to `DB`. Then replays the gallring journal. |
 | `--db DB`, `--filer FILER` | Where to restore to. Required. |
 | `--skriv-over` | Replace a database that exists. Without it, the command refuses. |
 | `--journal FIL` | The gallring journal. Default: the one set in the restored copy's settings, next to the backup folder. |
-| `--godta-osignerad` | Restore without checking the signature: for a copy taken before copies were signed (2026-12-11), or when the old server and its `kopia-nyckel` are lost. Use it only for a copy you know the origin of. The output then says `"signatur": "inte kontrollerad"`. |
+| `--godta-osignerad` | Restore without checking the signature: for a copy taken before copies were signed (2026-12-11), or when the old server's public key is lost. Use it only for a copy you know the origin of. The output then says `"signatur": "inte kontrollerad"`. |
 
 A `.gpg` file can only be restored where the secret key is. Decrypt it on that computer instead, and restore the `.tar.gz`.
 
@@ -182,7 +185,7 @@ diarium-import KALLA --db DB --filer FILER [--skriv-over] [--godta-osignerad]
 ```
 
 Reads an export (a folder, a `.tar.gz` or a `.gpg` file) into a new database and file store. Checks the manifest and
-the log's hash chain first, and the signature against the `kopia-nyckel` next to `DB`, and rebuilds the search index.
+the log's hash chain first, and the signature against the key pair and `betrodda-nycklar` next to `DB`, and rebuilds the search index.
 Users log in with the same codes as before. Refuses to replace an existing database without `--skriv-over`.
 `--godta-osignerad` skips the signature check, as for `diarium-sakerhetskopia --aterlas`.
 

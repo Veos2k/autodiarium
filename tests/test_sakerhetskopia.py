@@ -78,7 +78,10 @@ def test_krypterad_blob_och_aterlasning(env, tmp_path):
     # Ändrat medvetet (2026-12-11): på en ny server ligger diariets kopia-nyckel bredvid databasen, annars vägras
     # kopian (docs/plan/2026-12-11_signerade_sakerhetskopior.md, S5).
     os.makedirs(tmp_path / "ny")
-    shutil.copy2(os.path.join(os.path.dirname(db), "kopia-nyckel"), tmp_path / "ny" / "kopia-nyckel")
+    # Ändrat medvetet (2026-12-12, plan 2026-12-11_nyckelstatus_och_namngivna_elever 1.2–1.3): den gamla serverns
+    # publika nyckel läggs i betrodda-nycklar i stället för att den hemliga kopia-nyckel kopieras.
+    from test_signerade_kopior import _lita_pa
+    _lita_pa(db, tmp_path / "ny")
     svar = aterlas(blob, ny_db, nya_filer)
     assert svar["ok"] and svar["antal_filer"] == res["antal_filer"]
     c = sqlite3.connect(ny_db)

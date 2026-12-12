@@ -355,30 +355,23 @@ def _db_path(conn):
     return conn.execute("PRAGMA database_list").fetchone()[2]
 
 
-def _kontroll(mapp, nu_id):
-    """(ok, nyckel) för en kopia i huset, ur KONTROLL.json utan att läsa om filerna. nyckel (plan
-    2026-12-11_nyckelstatus_och_namngivna_elever, N2): HAR = signerad med serverns nyckel, ANNAN = en annan nyckel
-    (till exempel efter en ny demodatabas eller en ny server; vägras vid återläsning), OSIGNERAD (vägras), SIGNERAD =
-    tagen före nyckel_id fanns (nyckeln prövas när kopian läses in)."""
+def _kontroll(mapp, db_path):
+    """(ok, nyckel) för en kopia i huset utan att läsa om filerna: ok ur KONTROLL.json (kontrollen när kopian togs),
+    nyckel ur signatur.status (plan 2026-12-11_nyckelstatus_och_namngivna_elever, N2 och 1.2–1.3). Annars syns en kopia
+    som inte går att läsa tillbaka här först när någon försöker återställa."""
     try:
         with open(os.path.join(mapp, "KONTROLL.json"), encoding="utf-8") as f:
-            k = json.load(f)
+            ok = json.load(f).get("ok")
     except (OSError, ValueError):
-        k = {}
-    if not os.path.exists(os.path.join(mapp, signatur.NAMN)):
-        nyckel = "OSIGNERAD"
-    elif not k.get("nyckel_id"):
-        nyckel = "SIGNERAD"
-    else:
-        nyckel = "HAR" if k["nyckel_id"] == nu_id else "ANNAN"
-    return k.get("ok"), nyckel
+        ok = None
+    return ok, signatur.status(mapp, db_path)
 
 
 def senaste_kopians_nyckel(conn):
-    """Nyckelstatus för den senaste kopian i huset (N3), eller None. Läser bara en KONTROLL.json: Idag ska vara snabb."""
+    """Nyckelstatus för den senaste kopian i huset (N3), eller None. Läser bara en kopia: Idag ska vara snabb."""
     mapp = varde(conn, "backup_mapp")
     senaste = sakerhetskopia.senaste_kopia(mapp) if mapp else None
-    return _kontroll(senaste, signatur.nyckel_id(_db_path(conn)))[1] if senaste and os.path.isdir(senaste) else None
+    return _kontroll(senaste, _db_path(conn))[1] if senaste and os.path.isdir(senaste) else None
 
 
 def kopior(conn):
@@ -387,7 +380,7 @@ def kopior(conn):
     if not mapp or not os.path.exists(mapp):
         return []
     sparade = _ladda_sparade_storlekar(conn)
-    nu_id = signatur.nyckel_id(_db_path(conn))
+    db_path = _db_path(conn)
     resultat = []
     try:
         entiteter = os.listdir(mapp)
@@ -407,7 +400,7 @@ def kopior(conn):
         if os.path.isdir(p):
             # Mapp: kopia
             storlek = _mapp_storlek(p, sparade)
-            ok, nyckel = _kontroll(p, nu_id)
+            ok, nyckel = _kontroll(p, db_path)
             resultat.append({"namn": namn, "sokvag": p, "typ": "KOPIA", "tid": iso,
                             "storlek": storlek, "ok": ok, "nyckel": nyckel})
         elif namn.endswith(".gpg") and os.path.isfile(p):
@@ -886,7 +879,7 @@ def _jobb_aterstall(db_path, store, jobb_id, args, startad_av):
         tmp_db = os.path.join(tmp, "d.db")
         if export_namn:
             _steg(db_path, jobb_id, "Kontrollerar och läser in exporten")
-            imp = export.importera(exp["sokvag"], tmp_db, store, skriv_over=True, nyckel=signatur.nyckelfil(db_path))
+            imp = export.importera(exp["sokvag"], tmp_db, store, skriv_over=True, nyckel_db=db_path)
             # Som för en kopia: gallringar och makuleringar efter exporten görs om (säkerhetsgranskningen pass 03).
             # En export utan tid räknas som äldst möjlig, så att hela journalen görs om.
             gallrat, varning = sakerhetskopia.aterspela_journal(tmp_db, store, imp.get("skapad") or "1970-01-01T000000")
@@ -894,7 +887,7 @@ def _jobb_aterstall(db_path, store, jobb_id, args, startad_av):
         else:
             _steg(db_path, jobb_id, "Läser in den valda kopian")
             aterlas_res = sakerhetskopia.aterlas(os.path.join(mapp, kopia_namn), tmp_db, store,
-                                                 nyckel=signatur.nyckelfil(db_path))
+                                                 nyckel_db=db_path)
         resultat["gallrat_igen"] = aterlas_res.get("gallrat_igen", [])
 
         # Steg 3: Spara session och jobb från den levande databasen

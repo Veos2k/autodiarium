@@ -4,7 +4,6 @@ Vägarna ligger under /eht och /api/eht, så att EHT-grinden (auth.EHT_VAGAR) sl
 Rektorn (BESLUTSFATTARE) och elevhälsoteamet (EHT) arbetar här; ingen annan roll (E1).
 """
 import json
-import os
 import sys
 import re
 from datetime import date, datetime, timedelta

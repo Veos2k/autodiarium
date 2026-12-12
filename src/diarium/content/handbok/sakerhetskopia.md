@@ -44,6 +44,8 @@ Gör så här om diariet har gått sönder eller om något stort blev fel:
 
 Diariet signerar varje kopia och export med en nyckel som bara servern har. En kopia som någon har ändrat, eller som inte gjordes av det här diariet, läses inte in. Då står det under **Gör nu** varför. Välj en annan kopia. En export från en annan server laddar du upp på sidan först. Då kontrolleras och signeras den.
 
+Under **Kopior** står serverns publika nyckel, en rad med 44 tecken. Den är inte hemlig. Spara den på två ställen, till exempel utskriven i pärmen och hos huvudmannen. Går servern förlorad lägger IT den i mappen `betrodda-nycklar` på den nya servern. Då går de gamla kopiorna att läsa in. Nycklar läggs till bara på servern, inte på sidan.
+
 Återställningen görs bara på sidan, aldrig av AI:n. Har servern själv gått sönder, så att webbsidan inte fungerar, behöver IT läsa tillbaka kopian på en ny server. Hur det går till står i driftsguiden `docs/how-to/backup-restore.md`.
 
 ## Gallringsjournalen

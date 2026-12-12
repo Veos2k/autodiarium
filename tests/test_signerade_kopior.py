@@ -1,6 +1,7 @@
 """Gate (senior): säkerhetskopior och exporter är signerade av diariet, och en återställning vägrar en kopia som
 diariet inte själv gjorde (säkerhetsgranskningen pass 03, punkt 32). Plan: docs/plan/2026-12-11_signerade_sakerhetskopior.md.
 Användaren 2026-12-11: gör kontrollen."""
+import base64
 import json
 import os
 import shutil
@@ -35,6 +36,14 @@ def _senaste(db, typ):
                                          "ORDER BY id DESC LIMIT 1")
 
 
+def _lita_pa(gammal_db, ny_mapp):
+    """Det den som sköter servern gör på en ny server: lägger den gamla serverns publika nyckel i betrodda-nycklar."""
+    from diarium import signatur
+    os.makedirs(os.path.join(ny_mapp, "betrodda-nycklar"), exist_ok=True)
+    with open(os.path.join(ny_mapp, "betrodda-nycklar", "gamla-servern"), "w", encoding="utf-8") as f:
+        f.write(signatur.publik_nyckel(gammal_db) + "\n")
+
+
 def _sista_fel(db):
     return rader(db, "SELECT status || ' ' || COALESCE(fel, '') FROM jobb WHERE typ = 'ATERSTALL' ORDER BY id DESC LIMIT 1")
 
@@ -66,7 +75,9 @@ def test_s1_nyckeln_ligger_bredvid_databasen_och_inte_i_kopian(env, tmp_path, mo
     c.execute("PRAGMA journal_mode=WAL")
     c.close()
     assert _post(client, {"typ": "KOPIA"}).status_code in (200, 204)
-    nyckel = os.path.join(os.path.dirname(os.path.abspath(db)), "kopia-nyckel")
+    # Ändrat medvetet (2026-12-12, plan 2026-12-11_nyckelstatus_och_namngivna_elever 1.2–1.3): nyckeln är nu ett
+    # Ed25519-nyckelpar i kopia-signeringsnyckel. Samma krav: bredvid databasen, bara ägaren, aldrig i kopian.
+    nyckel = os.path.join(os.path.dirname(os.path.abspath(db)), "kopia-signeringsnyckel")
     assert os.path.exists(nyckel)
     assert oct(os.stat(nyckel).st_mode)[-3:] == "600"
     innehall = open(nyckel, "rb").read()
@@ -74,7 +85,7 @@ def test_s1_nyckeln_ligger_bredvid_databasen_och_inte_i_kopian(env, tmp_path, mo
     kopia = mapp / _senaste(db, "KOPIA")
     assert sorted(os.listdir(kopia)) == ["KONTROLL.json", "SIGNATUR", "diarium.db", "filer"]
     for rot, _, filer in os.walk(kopia):
-        assert "kopia-nyckel" not in filer
+        assert "kopia-signeringsnyckel" not in filer and "kopia-nyckel" not in filer
         for namn in filer:
             assert innehall not in open(os.path.join(rot, namn), "rb").read()
 
@@ -88,8 +99,10 @@ def test_s2_kopia_och_export_far_signatur(env, tmp_path):
     kopia = mapp / _senaste(db, "KOPIA")
     exp = _exportmapp(db)
     for m in (kopia, exp):
-        sig = open(os.path.join(m, "SIGNATUR"), encoding="utf-8").read().strip()
-        assert len(sig) == 64 and int(sig, 16) >= 0
+        # Ändrat medvetet (2026-12-12, plan 2026-12-11_nyckelstatus_och_namngivna_elever 1.2–1.3): "ed25519 <publik> <signatur>",
+        # en Ed25519-signatur är 64 byte.
+        typ, publik, sig = open(os.path.join(m, "SIGNATUR"), encoding="utf-8").read().split()
+        assert typ == "ed25519" and len(base64.b64decode(sig)) == 64 and len(base64.b64decode(publik)) == 32
     assert "SIGNATUR" not in open(os.path.join(exp, "MANIFEST.sha256"), encoding="utf-8").read()
     assert export.kontrollera_export(exp)["ok"]
 
@@ -190,13 +203,15 @@ def test_s5_kommandoraden_kraver_signatur_utom_med_flaggan(env, tmp_path, capsys
 
     # En ny server utan nyckeln: vägras.
     assert sk.main(["--aterlas", kopia, "--db", str(ny / "d.db"), "--filer", str(ny / "obj")]) == 1
-    assert "kopia-nyckel" in capsys.readouterr().err
+    # Ändrat medvetet (2026-12-12, plan 2026-12-11_nyckelstatus_och_namngivna_elever 1.2–1.3): felet pekar på mappen betrodda-nycklar.
+    assert "betrodda-nycklar" in capsys.readouterr().err
     assert export.main_import([exp, "--db", str(ny / "e.db"), "--filer", str(ny / "obj")]) == 1
     assert not (ny / "d.db").exists() and not (ny / "e.db").exists()
 
-    # Med nyckeln bredvid den nya databasen: går.
+    # Med den gamla serverns publika nyckel i betrodda-nycklar: går. Ändrat medvetet (2026-12-12, plan 2026-12-11_nyckelstatus_och_namngivna_elever 1.2–1.3): 
+    # förut kopierades den hemliga kopia-nyckel.
     ny.mkdir(exist_ok=True)
-    shutil.copy2(os.path.join(os.path.dirname(os.path.abspath(db)), "kopia-nyckel"), ny / "kopia-nyckel")
+    _lita_pa(db, ny)
     assert sk.main(["--aterlas", kopia, "--db", str(ny / "d.db"), "--filer", str(ny / "obj")]) == 0
     assert json.loads(capsys.readouterr().out)["signatur"] == "ok"
     assert export.main_import([exp, "--db", str(ny / "e.db"), "--filer", str(ny / "obj")]) == 0

@@ -164,7 +164,7 @@ def ta_kopia(db_path, store, mal):
             shutil.copy2(src, ut)
     res = kontrollera(mapp)
     with open(os.path.join(mapp, "KONTROLL.json"), "w", encoding="utf-8") as f:
-        json.dump({"tid": tid, **res, "nyckel_id": signatur.nyckel_id(db_path, skapa=True)}, f, ensure_ascii=False, indent=2)
+        json.dump({"tid": tid, **res}, f, ensure_ascii=False, indent=2)
     signatur.signera(mapp, db_path)
     _logga(db_path, "sakerhetskopia", {"kopia": os.path.basename(mapp), "antal_filer": res["antal_filer"],
                                        "ok": res["ok"]})
@@ -301,7 +301,7 @@ def provlas(kalla, db_path):
     try:
         with tempfile.TemporaryDirectory() as tmp:
             aterlas(kalla, os.path.join(tmp, "diarium.db"), os.path.join(tmp, "objects"),
-                    nyckel=signatur.nyckelfil(db_path))
+                    nyckel_db=db_path)
             conn = sqlite3.connect(os.path.join(tmp, "diarium.db"))
             conn.row_factory = sqlite3.Row
             kedja_ok, brott = verifiera_kedja(conn)
@@ -465,9 +465,10 @@ def aterspela_journal(db_mal, store_mal, kop_tid, journal=None):
     return gallrat_igen, varning
 
 
-def aterlas(kalla, db_mal, store_mal, skriv_over=False, journal=None, nyckel=None, godta_osignerad=False):
+def aterlas(kalla, db_mal, store_mal, skriv_over=False, journal=None, nyckel_db=None, godta_osignerad=False):
     """Läs tillbaka en kopia eller en blob till en databas och ett filförråd.
-    Kontrollerar alltid kopian först, också signaturen mot nyckeln (standard: kopia-nyckel bredvid db_mal).
+    Kontrollerar alltid kopian först, också signaturen mot nycklarna bredvid nyckel_db (standard db_mal): serverns egen
+    och de i betrodda-nycklar.
     Skriver inte över något som finns, om du inte säger till.
     Gör om gallringar som skett efter att kopian togs (gallringsjournalen)."""
     if os.path.exists(db_mal) and not skriv_over:
@@ -491,7 +492,7 @@ def aterlas(kalla, db_mal, store_mal, skriv_over=False, journal=None, nyckel=Non
         if not res["ok"]:
             raise OSError("Kopian är inte hel, den läses inte tillbaka: " + "; ".join(res["fel"][:5]))
         if not godta_osignerad:
-            signatur.kontrollera(mapp, nyckel or signatur.nyckelfil(db_mal))
+            signatur.kontrollera(mapp, nyckel_db or db_mal)
         # Läs koptid från KONTROLL.json, annars från mappnamnet
         kont = os.path.join(mapp, "KONTROLL.json")
         if os.path.exists(kont):
@@ -533,9 +534,11 @@ def main(argv=None):
     p.add_argument("--filer", help="filförråd att läsa tillbaka till")
     p.add_argument("--skriv-over", action="store_true", dest="skriv_over", help="ersätt en databas som finns")
     p.add_argument("--godta-osignerad", action="store_true", dest="godta_osignerad",
-                   help="läs tillbaka utan att kontrollera signaturen (en kopia från före signaturen, eller när nyckeln "
-                        "är förlorad)")
+                   help="läs tillbaka utan att kontrollera signaturen (en kopia från före signaturen, eller när den "
+                        "gamla serverns publika nyckel är förlorad)")
     p.add_argument("--journal", help="sökväg till gallringsjournalen (standard bredvid databasen)")
+    p.add_argument("--publik-nyckel", action="store_true", dest="publik_nyckel",
+                   help="skriv ut serverns publika nyckel för signaturen (spara den, den behövs på en ny server)")
     p.add_argument("--schema", action="store_true", help="kör det som schemat säger (säkerhetskopian och lagwikins kontroll, enligt inställningarna i diariet)")
     a = p.parse_args(argv)
 
@@ -547,6 +550,11 @@ def main(argv=None):
         # Lagwikins kontroll mot lagtexten hör till samma schema (webbservern kör båda när DIARIUM_SCHEMA inte är 0)
         lagkallor.schema_tick(db, vanta=True)
         print(json.dumps({"startade": startade}, ensure_ascii=False))
+        return 0
+
+    if a.publik_nyckel:
+        # Skapas här om den saknas, så att skolan kan spara nyckeln redan när servern sätts upp.
+        print(signatur.publik_nyckel(os.environ.get("DIARIUM_DB", "data/diarium.db"), skapa=True))
         return 0
 
     if a.provlas:
