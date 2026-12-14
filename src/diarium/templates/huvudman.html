@@ -109,6 +109,7 @@ det ner varför det inte behövs (dataskyddsförordningen artikel 33). Registrat
 {% if styrdok.SASES_OVER %}<li><span class="badge badge-varning">Dags att se över</span> {{ styrdok.SASES_OVER }}</li>{% endif %}
 <li><span class="badge badge-ok">Gäller</span> {{ styrdok.GALLER }}</li>
 </ul>
-<p class="knapprad"><a class="knapp sekundar" href="/installningar/styrdokument">{{ ikon("dokument") }} Alla styrdokument</a></p>
+<p class="knapprad"><a class="knapp sekundar" href="/installningar/styrdokument">{{ ikon("dokument") }} Alla styrdokument</a>
+<a class="knapp sekundar" href="/huvudman/protokoll">{{ ikon("lista") }} Protokoll</a></p>
 </section>
 {% endblock %}

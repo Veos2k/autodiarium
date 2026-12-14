@@ -1120,6 +1120,21 @@ CREATE TABLE IF NOT EXISTS styrdok_sett (
     sett_at TEXT NOT NULL,
     PRIMARY KEY (anvandare_id, nyckel)
 );
+-- Styrelsens protokoll (S9, styrelse_protokoll.py): det underskrivna protokollet som handling, och paragraferna som
+-- kopplas till styrdokumentens beslut.
+CREATE TABLE IF NOT EXISTS styrelse_protokoll (
+    id INTEGER PRIMARY KEY,
+    sammantrade TEXT NOT NULL,
+    handling_id INTEGER NOT NULL REFERENCES handling(id),
+    skapad_at TEXT NOT NULL,
+    skapad_av INTEGER NOT NULL REFERENCES anvandare(id)
+);
+CREATE TABLE IF NOT EXISTS styrelse_protokoll_beslut (
+    protokoll_id INTEGER NOT NULL REFERENCES styrelse_protokoll(id),
+    styrdokument_id INTEGER NOT NULL REFERENCES styrdokument(id),
+    paragraf TEXT NOT NULL,
+    PRIMARY KEY (protokoll_id, styrdokument_id)
+);
 -- Underskrift i appen (S6): en rad per ledamot och utkast (styrdokument.id med status UTKAST). namn och uppdrag som de
 -- var när hen skrev under; text_sha256: SHA-256 av beslutsversionens text.
 CREATE TABLE IF NOT EXISTS styrdok_underskrift (

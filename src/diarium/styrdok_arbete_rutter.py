@@ -191,5 +191,82 @@ def registrera_rutter(app):
         return Response(html, media_type="text/html")
 
 
+def registrera_protokoll(app):
+    """Styrelsens protokoll (S9, styrelse_protokoll.py)."""
+    from . import huvudman_ansvar, styrelse_protokoll as sp
+    from .api import MAX_FIL, get_db, require_role
+    from .db import logg_las
+    from .store import get_store
+    from .ui import render_template
+
+    def _gor(gor):
+        conn = get_db()
+        try:
+            return gor(conn)
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        except sp.Fel as e:
+            raise HTTPException(400, e.args[1], headers={"X-Fel-Falt": e.args[0]})
+        finally:
+            conn.close()
+
+    @app.get("/huvudman/protokoll")
+    async def protokoll_sida(request: Request):
+        """Styrelsens protokoll, med besluten om styrdokumenten som står i dem."""
+        user = require_role(request, *huvudman_ansvar.STYRELSEN)
+        conn = get_db()
+        try:
+            html = render_template("huvudman_protokoll.html", {
+                "active": "huvudman", "user": user, "protokoll": sp.lista(conn), "beslut": sp.beslut_att_koppla(conn),
+                "idag": sp.stockholm_now().date().isoformat()})
+        finally:
+            conn.close()
+        return Response(html, media_type="text/html")
+
+    @app.post("/api/styrelsen/protokoll")
+    async def protokoll_ladda_upp(request: Request, file: UploadFile = File(None)):
+        """Det underskrivna protokollet blir en handling i ärendet Styrelseprotokoll <år>."""
+        user = require_role(request, *huvudman_ansvar.STYRELSEN)
+        form = await request.form()
+        data = await file.read(MAX_FIL + 1) if file else b""
+        if len(data) > MAX_FIL:
+            raise HTTPException(413, f"Filen är för stor. Största tillåtna storlek är {MAX_FIL // 1_000_000} MB.")
+        pid = _gor(lambda conn: sp.ladda_upp(conn, get_store(), user, form.get("sammantrade"), data,
+                                             file.filename if file else None, (file.content_type if file else "") or "",
+                                             form.get("bekraftar")))
+        return JSONResponse({"id": pid}, headers={"HX-Refresh": "true"})
+
+    @app.post("/api/styrelsen/protokoll/{pid}/beslut")
+    async def protokoll_koppla(request: Request, pid: int):
+        """Koppla ett styrdokuments beslut till en paragraf i protokollet."""
+        user = require_role(request, *huvudman_ansvar.STYRELSEN)
+        form = await request.form()
+        _gor(lambda conn: sp.koppla(conn, pid, user, form.get("styrdokument_id"), form.get("paragraf")))
+        return JSONResponse({"ok": True}, headers={"HX-Refresh": "true"})
+
+    @app.get("/huvudman/protokoll/{pid}/fil")
+    async def protokoll_fil(request: Request, pid: int):
+        """Protokollets fil. Läsningen loggas, som andra filer."""
+        from urllib.parse import quote
+        user = require_role(request, *huvudman_ansvar.STYRELSEN)
+        conn = get_db()
+        try:
+            try:
+                sha, mime, namn = sp.fil(conn, pid)
+            except LookupError as e:
+                raise HTTPException(404, str(e))
+            logg_las(conn, "styrelse_protokoll", pid, user)
+        finally:
+            conn.close()
+        try:
+            data = get_store().read(sha)
+        except FileNotFoundError:
+            raise HTTPException(404, "Filen finns inte.")
+        visas = mime in ("application/pdf", "image/jpeg", "image/png")
+        return Response(data, media_type=mime if visas else "application/octet-stream", headers={
+            "Content-Disposition": f"{'inline' if visas else 'attachment'}; filename*=UTF-8''{quote(namn or 'protokoll')}",
+            "Cache-Control": "no-store", **({} if mime == "application/pdf" else {"Content-Security-Policy": "sandbox; default-src 'none'; img-src 'self'"})})
+
+
 def _aktiv(user):
     return {"ADMIN": "installningar", "HUVUDMAN": "huvudman"}.get(user["roll"], "eht")

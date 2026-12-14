@@ -3937,6 +3937,9 @@ body.inlogg-sida {
 .kommentar.klar .kommentar-text { color: var(--muted); }
 .kommentar-ny { margin-top: .8rem; }
 
+.protokoll { border-top: 1px solid var(--border); padding: .6rem 0; }
+.protokoll h3 { margin: .2rem 0; }
+
 /* Utseende på hela webbplatsen (användaren 2026-11-14, docs/plan/2026-11-14_utseende.md, regler F1–F6).
    --ton är delens färg: färgen för delens steg (--fas-farg), annars textens färg (en del utan steg är grå, F2).
    Allt inne i en del får delens färg (F3). Statusfärgerna används inte här (F4). */

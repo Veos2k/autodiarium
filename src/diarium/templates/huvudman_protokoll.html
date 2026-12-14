@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "_ikoner.html" import ikon %}
+{% from "_tillbaka.html" import tillbaka_lank %}
+{% block title %}Protokoll{% endblock %}
+{% block heading %}Styrelsens protokoll{% endblock %}
+{% block tillbaka %}{{ tillbaka_lank("/huvudman", "Till Idag") }}{% endblock %}
+{% block content %}
+{# Styrelsens protokoll (styrelsens rum S9, docs/plan/2026-12-14_styrelsens_rum.md). #}
+<section class="kort" id="ladda-upp-protokoll" aria-labelledby="ladda-upp-rubrik">
+<h2 id="ladda-upp-rubrik"><span class="del-ikon">{{ ikon("ladda_upp") }}</span>Ladda upp ett protokoll</h2>
+<p>Ladda upp protokollet när det är justerat och underskrivet. Det blir en handling i ärendet Styrelseprotokoll för året, och registratorn granskar det. Besluten om styrdokument som styrelsen skrev under i diariet med samma sammanträde kopplas till protokollet av sig själva.</p>
+<form hx-post="/api/styrelsen/protokoll" hx-encoding="multipart/form-data" hx-disabled-elt="find button">
+    <div class="form-row"><label for="protokoll-datum">Sammanträdets datum</label>
+        <input type="date" id="protokoll-datum" name="sammantrade" max="{{ idag }}" required></div>
+    <div class="form-row"><label for="protokoll-fil">Protokollet (PDF, Word, JPG eller PNG)</label>
+        <input type="file" id="protokoll-fil" name="file" accept=".pdf,.docx,.odt,.jpg,.jpeg,.png" required></div>
+    <label><input type="checkbox" name="bekraftar" value="1" required> Protokollet är justerat och underskrivet.</label>
+    <div class="knapprad"><button type="submit">Ladda upp protokollet</button></div>
+</form>
+</section>
+
+<section class="kort" id="protokollen" aria-labelledby="protokollen-rubrik">
+<h2 id="protokollen-rubrik"><span class="del-ikon">{{ ikon("dokument") }}</span>Protokollen</h2>
+{% if protokoll %}
+{% for p in protokoll %}
+<article class="protokoll" id="protokoll-{{ p.id }}">
+<h3>Sammanträdet {{ p.sammantrade }}</h3>
+<p><a href="/huvudman/protokoll/{{ p.id }}/fil">{{ ikon("dokument") }} Öppna protokollet</a></p>
+{% if p.beslut %}<ul class="lista">{% for b in p.beslut %}<li>{{ b.paragraf }}: <a href="/installningar/styrdokument/{{ b.nyckel }}">{{ b.titel }}</a></li>{% endfor %}</ul>
+{% else %}<p class="tom-text">Inga beslut om styrdokument är kopplade till protokollet.</p>{% endif %}
+{% if beslut %}
+<details><summary>Koppla ett beslut om ett styrdokument</summary>
+<form hx-post="/api/styrelsen/protokoll/{{ p.id }}/beslut" hx-disabled-elt="find button">
+    <div class="form-row"><label for="beslut-{{ p.id }}">Beslutet</label>
+        <select id="beslut-{{ p.id }}" name="styrdokument_id" required>{% for id, text in beslut %}<option value="{{ id }}">{{ text }}</option>{% endfor %}</select></div>
+    <div class="form-row"><label for="paragraf-{{ p.id }}">Paragraf, till exempel § 4</label>
+        <input type="text" id="paragraf-{{ p.id }}" name="paragraf" maxlength="20" required></div>
+    <div class="knapprad"><button type="submit" class="sekundar">Koppla beslutet</button></div>
+</form>
+</details>
+{% endif %}
+</article>
+{% endfor %}
+{% else %}<p class="tom-text">Inga protokoll än.</p>{% endif %}
+</section>
+{% endblock %}

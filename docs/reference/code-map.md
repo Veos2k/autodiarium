@@ -101,6 +101,7 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `styrdokument.py` | Governing documents the board adopts: templates, PDF with control code, paper or digital signature, registration, overview of what applies and what is missing; publishing and the file-server copies |
 | `styrdok_arbete.py` | Styrelsens rum ([plan](../plan/2026-12-14_styrelsens_rum.md)): versions of a governing document, check-out and check-in with a time-limited lock, the differences between versions |
 | `styrdok_arbete_rutter.py` | The routes of styrelsens rum: check out, check in, release, the pulse, the edit page and the version list |
+| `styrelse_protokoll.py` | The board's minutes (styrelsens rum S9): the signed protocol as a handling in "Styrelseprotokoll <year>", and its paragraphs linked to governing-document decisions |
 | `styrdokument_rutter.py` | The public page `/styrdokument`, uploading a finished signed document, publishing the personuppgiftsbiträdesavtal and the file-server folder (2026-11-03); the DPIA screening page and `/api/behandlingar/…` (2026-12-09) |
 | `dpia.py` | The school's processing activities, the DPIA screening against IMY's nine criteria, the suggestions, the dynamic documents `dpia_<id>` and the local model's DPIA draft (2026-12-09) |
 | `overklagande.py` | Appeals of decisions: register, deadline check (with the two exceptions in 45 § 2 FL), reconsideration ("Ompröva beslutet"), statement, package for the court, dismissal, ruling; links between cases |

@@ -253,7 +253,7 @@ EHT_VAGAR = re.compile(
 # Klagomålen till huvudmannen (användaren 2026-11-10): sidan, ärendet och stegen i processen.
 # Avgränsad Skapa för att registrera ett nytt klagomål till huvudman (beslut av användaren 2026-11-22).
 HUVUDMAN_VAGAR = re.compile(
-    r"^/(huvudman(/\d+|/personer(/[a-z]+-\d+)?|/statistik(/export)?|/delegationsbeslut|/sok|/tillsyn)?|klagomal(/\d+(/fil/\d+)?)?|skapa|api/klagomal(/analysera)?|api/ai/aktivitet"
+    r"^/(huvudman(/\d+|/personer(/[a-z]+-\d+)?|/statistik(/export)?|/delegationsbeslut|/sok|/tillsyn|/protokoll(/\d+/fil)?)?|klagomal(/\d+(/fil/\d+)?)?|skapa|api/klagomal(/analysera)?|api/ai/aktivitet"
     r"|api/huvudman/\d+/(last|begaran|bedomning|visa-personal|sjalv-jav)"
     r"|api/klagomal/\d+/(falt|steg|fraga|jav|handelse|sjalv-jav)"
     r"|api/klagomal/\d+/(fraga|jav|handelse)/\d+/(svar|ta-bort)"
@@ -266,7 +266,7 @@ HUVUDMAN_VAGAR = re.compile(
     # Styrelsens rum (docs/plan/2026-12-14_styrelsens_rum.md, B1): styrelsen arbetar med styrdokumenten.
     r"|installningar/styrdokument(/[a-z_0-9]+(/redigera|/versioner(/\d+/fil)?)?)?"
     r"|api/styrdokument/[a-z_0-9]+/(utkast|fardigt|checka-ut|checka-in|slapp|puls|be-om|ladda-upp|kommentar)"
-    r"|api/styrdokument/kommentar/\d+/klar"
+    r"|api/styrdokument/kommentar/\d+/klar|api/styrelsen/protokoll(/\d+/beslut)?"
     r"|api/styrdokument/\d+/(pdf|underskriven|ta-bort|skriv-under)"
     r"|hjalp|hjalp/handbok/huvudman"
     r"|loggut|epost-verifiera(/skicka|/kod)?|tema\.css|varumarke/logga)$")

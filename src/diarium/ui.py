@@ -5161,6 +5161,9 @@ def register_ui_routes(app):
                            else None)
             if kommentarer is not None and not user.get("visa_som_av"):  # den som "visar som" läser bara
                 styrdok_arbete.sett(conn, nyckel, user)
+            # Protokollet där beslutet står (S9).
+            from . import styrelse_protokoll
+            protokoll = styrelse_protokoll.for_styrdokument(conn, g["id"]) if g else None
             # Klar för beslut och underskrift i appen (S6): bara för styrelsen, registratorn och systemadministratören.
             beslut = None
             if sd and styrdok_arbete.i_appen(nyckel) and user["roll"] in styrdok_arbete.KOMMENTERAR:
@@ -5182,7 +5185,7 @@ def register_ui_routes(app):
             "active": {"ADMIN": "installningar", "HUVUDMAN": "huvudman"}.get(user["roll"], "eht"), "user": user, "d": d, "g": g, "sd": sd, "text": text, "luckor": styrdokument.luckor(text),
             "publik": publik, "valbar": nyckel in styrdokument.VALBAR_PUBLICERING and user["roll"] == "ADMIN",
             "valen": valen, "val": val, "galler_val": valen.get((g or {}).get("val") or ""),
-            "accept": styrdokument.ACCEPT, "las": las, "versioner": versioner, "version": version, "kommentarer": kommentarer, "beslut": beslut,
+            "accept": styrdokument.ACCEPT, "las": las, "versioner": versioner, "version": version, "kommentarer": kommentarer, "beslut": beslut, "protokoll": protokoll,
             "i_appen": styrdok_arbete.i_appen(nyckel),
             "eht_plan_stat": eht_plan_stat, "behandling": behandling,
             "ai_pagar": bool(behandling) and dpia_mod.pagar(behandling),
