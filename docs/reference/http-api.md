@@ -104,8 +104,8 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/installningar` | ADMIN | Settings |
 | `GET` | `/installningar/ihp` | ADMIN | The information management plan |
 | `GET` | `/installningar/ihp/ai/{jid}` | ADMIN | The AI's state while it reviews or changes the plan |
-| `GET` | `/installningar/styrdokument` | ADMIN | Governing documents: what applies, what awaits signing, what is missing |
-| `GET` | `/installningar/styrdokument/{nyckel}` | ADMIN, BESLUTSFATTARE (only `plan_krankande`) | One governing document: state, text and signing. `?val=<KOD>` shows the template text for one of the board's choices (`beslut_dataskyddsombud`: `INGET_DSO`, `DSO`) |
+| `GET` | `/installningar/styrdokument` | ADMIN, HUVUDMAN | Governing documents: what applies, what awaits signing, what is missing. The board reaches it from its Idag (styrelsens rum S1); for the board the IHP and delegation rows have no link (the registrar's own pages) |
+| `GET` | `/installningar/styrdokument/{nyckel}` | ADMIN, HUVUDMAN, BESLUTSFATTARE (only `plan_krankande`) | One governing document: state, text and signing. `?val=<KOD>` shows the template text for one of the board's choices (`beslut_dataskyddsombud`: `INGET_DSO`, `DSO`) |
 | `GET` | `/kalendarium` | ADMIN, BESLUTSFATTARE | Calendar: reviews of governing documents, the plan and contracts, law wiki checks, gallring, own events |
 | `GET` | `/installningar/lagwiki` | ADMIN | Law wiki updates |
 | `GET` | `/installningar/lagwiki/lage` | ADMIN | The state of a running law text check |
@@ -374,6 +374,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/anvandare/{id}/aterhallning` | SYSADMIN | Start an account recovery for an ordinary user. The link is sent, never shown here. Administrators are reset with `diarium-konto` on the server |
 | `POST` | `/api/anvandare/{id}/ta-bort` | SYSADMIN | Remove an account so the address can be registered again. Sessions and links are deleted. If the person is in the audit log as an actor, the row stays as "(borttagen)" without e-mail or login; otherwise it is deleted. Logged as `DELETE` |
 | `POST` | `/api/anvandare/{id}/roll` | SYSADMIN | Change a user's role (logged with before and after) |
+| `POST` | `/api/anvandare/{id}/uppdrag` | SYSADMIN | `uppdrag` (at most 80 characters, empty removes it): the board member's assignment, for example "Ordförande", shown with the in-app signatures (styrelsens rum S1). 409 for a user who is not HUVUDMAN. Logged with before and after |
 | `POST` | `/api/delegation` | ADMIN | Draft a delegation decision |
 | `POST` | `/api/delegation/fardigt` | ADMIN, SYSADMIN | Register an externally signed delegation decision directly (PDF, DOCX, ODT, JPG, PNG) without creating a draft/control code first |
 | `GET` | `/api/delegation/{id}/pdf` | ADMIN | The draft delegation decision as PDF |
@@ -450,11 +451,11 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/ihp/underskrift` | ADMIN | Turn the reviewed plan draft into a governing document for the board to sign (the plan applies once the signed copy is registered) |
 | `POST` | `/api/ihp/utkast` | ADMIN | Save the plan draft (starts an AI review) |
 | `GET` | `/styrdokument/styrelsepaket.zip` | ADMIN, BESLUTSFATTARE, HUVUDMAN | Download a bundled ZIP (`styrelsepaket-YYYY-MM-DD.zip`) of current 2027 governing documents, active drafts and pre-filled templates for board meetings |
-| `POST` | `/api/styrdokument/{nyckel}/utkast` | ADMIN, BESLUTSFATTARE (only `plan_krankande`) | Make a draft of a governing document for signing. Field `val` (the board's choice) is required when the template has choices; 400 with `X-Fel-Falt: val` otherwise |
-| `GET` | `/api/styrdokument/{id}/pdf` | ADMIN, BESLUTSFATTARE (only `plan_krankande`) | The draft as a PDF with a control code |
-| `POST` | `/api/styrdokument/{id}/underskriven` | ADMIN, BESLUTSFATTARE (only `plan_krankande`) | Register the signed document (scanned, or a digitally signed PDF); it then applies |
-| `POST` | `/api/styrdokument/{id}/ta-bort` | ADMIN, BESLUTSFATTARE (only `plan_krankande`) | Delete a draft that awaits signing |
-| `POST` | `/api/styrdokument/{nyckel}/fardigt` | ADMIN, BESLUTSFATTARE (only `plan_krankande`) | Register a document that was written and signed outside the diary (PDF, DOCX, ODT, JPG, PNG; `bekraftar=1` unless a digitally signed PDF). It applies at once and replaces a waiting draft. Field `val` as for `/utkast`. Not for `ihp` or `delegation` (404) |
+| `POST` | `/api/styrdokument/{nyckel}/utkast` | ADMIN, HUVUDMAN, BESLUTSFATTARE (only `plan_krankande`) | Make a draft of a governing document for signing. Field `val` (the board's choice) is required when the template has choices; 400 with `X-Fel-Falt: val` otherwise |
+| `GET` | `/api/styrdokument/{id}/pdf` | ADMIN, HUVUDMAN, BESLUTSFATTARE (only `plan_krankande`) | The draft as a PDF with a control code |
+| `POST` | `/api/styrdokument/{id}/underskriven` | ADMIN, HUVUDMAN, BESLUTSFATTARE (only `plan_krankande`) | Register the signed document (scanned, or a digitally signed PDF); it then applies |
+| `POST` | `/api/styrdokument/{id}/ta-bort` | ADMIN, HUVUDMAN, BESLUTSFATTARE (only `plan_krankande`) | Delete a draft that awaits signing |
+| `POST` | `/api/styrdokument/{nyckel}/fardigt` | ADMIN, HUVUDMAN, BESLUTSFATTARE (only `plan_krankande`) | Register a document that was written and signed outside the diary (PDF, DOCX, ODT, JPG, PNG; `bekraftar=1` unless a digitally signed PDF). It applies at once and replaces a waiting draft. Field `val` as for `/utkast`. Not for `ihp` or `delegation` (404) |
 | `GET` | `/installningar/konsekvensbedomningar` | ADMIN | The school's processing activities (`behandling`), whether each needs a DPIA (IMY's nine criteria), the suggestions and the add form. Each one that needs a DPIA is the governing document `dpia_<id>` |
 | `POST` | `/api/behandlingar` | ADMIN | Add a processing activity: `namn`, `system`, `beskrivning`, `kriterier` (1–9, repeated), `dpia=ja|nej`, `motivering`. 400 with `X-Fel-Falt` |
 | `POST` | `/api/behandlingar/forslag/{nyckel}` | ADMIN | Add one of the suggestions (`dpia.FORSLAG`). 404 unknown or already added |

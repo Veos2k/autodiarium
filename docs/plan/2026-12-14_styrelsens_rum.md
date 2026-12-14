@@ -101,3 +101,5 @@ Plan 2026-12-14. Skriven av agenten på skolservern (mgmt) och byggd på grenen 
 ## Status
 | Steg | Kod och tester | Visuellt | Commit |
 |---|---|---|---|
+| S0 | Hela sviten från v2026.12.14.2: 1772 gröna, 16 överhoppade, 1 röd: `test_sakerhet_pass03::test_sakerhetskopians_nyckel_godkanns_bara_en_i_taget` (gpg finns inte på maskinen, felet finns redan från början). Node-testerna kräver `node` på PATH (Playwrights node används). | Skärmbildsverktyget (utanför repot) loggar in som alla sex rollerna i en lokal demo; startsidorna kontrollerade | S0 |
+| S1 | `test_styrelsens_rum_s1.py` 4 gröna; styrdokument-, huvudman-, docs- och guide-testerna 107 gröna | Styrelsens Idag (1280, 390), översikten och ett dokument som ordföranden (1280, 390), ett dokument som väntar som ledamoten, uppdraget under Användare som systemadministratören | S1 |

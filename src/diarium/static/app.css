@@ -2108,7 +2108,7 @@ button[data-skickar].htmx-request::after, form.htmx-request button[data-skickar]
 /* Användartabellen: åtgärderna staplas och får plats (2026-10-15). */
 #anvandare td.knapprad { min-width: 10.5rem; white-space: normal; }
 #anvandare td.knapprad > button { display: flex; width: 100%; justify-content: center; padding: .4rem .7rem; font-size: .9rem; margin: 0 0 .35rem; }
-.anv-epost { display: block; color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; margin-top: .15rem; }
+.anv-epost, .anv-uppdrag { display: block; color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; margin-top: .15rem; }
 
 /* Inloggningen: e-post och lösenord först, koden för program ihopfälld (2026-10-15). */
 .glomt-lank { text-align: right; margin: -.3rem 0 .9rem; font-size: .9rem; }

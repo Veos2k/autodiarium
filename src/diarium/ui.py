@@ -393,7 +393,8 @@ BEGARAN_STEG = {"NY": 2, "BESLUTAD": 4, "EXPEDIERAD": 5, "MAKULERAD": 5}
 
 
 
-DEMO_KODER = ("admin-token", "beslutsfattare-token", "revisor-token", "sysadmin-token", "eht-token", "huvudman-token")
+DEMO_KODER = ("admin-token", "beslutsfattare-token", "revisor-token", "sysadmin-token", "eht-token", "huvudman-token",
+              "ledamot-token")
 
 
 def demo_kod(conn, user):
@@ -5006,11 +5007,16 @@ def register_ui_routes(app):
         """Alla styrdokument: vad som gäller, vad som väntar på underskrift och vad som saknas (användaren 2026-10-18)."""
         from . import styrdokument
         user = require_user(request)
-        if user["roll"] != "ADMIN":
-            raise HTTPException(403, "Bara registratorn arbetar med styrdokumenten.")
+        if user["roll"] not in styrdokument.ARBETAR:
+            raise HTTPException(403, "Bara styrelsen, registratorn och systemadministratören arbetar med styrdokumenten.")
         conn = get_db()
         try:
             alla = styrdokument.oversikt(conn)
+            if user["roll"] == "HUVUDMAN":
+                # Informationshanteringsplanen och delegationen har registratorns egna sidor (S1).
+                for d in alla:
+                    if d["nyckel"] in ("ihp", "delegation"):
+                        d["lank"] = None
             mapp = styrdokument._installning(conn, "styrdokument_mapp")
             mapp_fel = styrdokument._installning(conn, "styrdokument_mapp_fel")
             stangda = [styrdokument.NAMN[n] for n in styrdokument.VALBAR_PUBLICERING if not styrdokument.publiceras(conn, n)]
@@ -5031,7 +5037,7 @@ def register_ui_routes(app):
                    ("Gäller", [d for d in alla if d["kod"] == "GALLER"])]
         sd_framtida_saknas = len(framtida_2029)
         html = render_template("styrdokument.html", {
-            "active": "installningar", "user": user, "grupper": grupper, "sd_framtida_saknas": sd_framtida_saknas,
+            "active": "huvudman" if user["roll"] == "HUVUDMAN" else "installningar", "user": user, "grupper": grupper, "sd_framtida_saknas": sd_framtida_saknas,
             "vid_behov_lista": vid_behov_lista, "framtida_2029": framtida_2029,
             "alla": alla, "mapp": mapp, "mapp_fel": mapp_fel, "stangda": stangda
         })
@@ -5099,7 +5105,9 @@ def register_ui_routes(app):
         from . import dpia as dpia_mod
         user = require_user(request)
         if not styrdokument.far_arbeta(user, nyckel):
-            raise HTTPException(403, "Bara registratorn arbetar med styrdokumenten.")
+            raise HTTPException(403, "Bara styrelsen, registratorn och systemadministratören arbetar med styrdokumenten.")
+        if nyckel in ("ihp", "delegation") and user["roll"] == "HUVUDMAN":
+            raise HTTPException(404, "Registratorn sköter dokumentet på en egen sida.")
         if nyckel == "ihp":
             return Response(status_code=303, headers={"Location": "/installningar/ihp"})
         if nyckel == "delegation":
@@ -5130,7 +5138,7 @@ def register_ui_routes(app):
         finally:
             conn.close()
         html = render_template("styrdokument_sida.html", {
-            "active": "installningar" if user["roll"] == "ADMIN" else "eht", "user": user, "d": d, "g": g, "sd": sd, "text": text, "luckor": styrdokument.luckor(text),
+            "active": {"ADMIN": "installningar", "HUVUDMAN": "huvudman"}.get(user["roll"], "eht"), "user": user, "d": d, "g": g, "sd": sd, "text": text, "luckor": styrdokument.luckor(text),
             "publik": publik, "valbar": nyckel in styrdokument.VALBAR_PUBLICERING and user["roll"] == "ADMIN",
             "valen": valen, "val": val, "galler_val": valen.get((g or {}).get("val") or ""),
             "accept": styrdokument.ACCEPT,
@@ -5139,7 +5147,7 @@ def register_ui_routes(app):
             # Texten ger dataskyddsombudet en uppgift, men skolan har inget.
             "dso_saknas": bool(inget_dso) and bool(re.search(r"ataskyddsombudet\b", text)),
             # Rektorn har ingen översikt över styrdokumenten: tillbaka till planen.
-            "tillbaka_till": ("/installningar/styrdokument", "Till Styrdokument") if user["roll"] == "ADMIN"
+            "tillbaka_till": ("/installningar/styrdokument", "Till Styrdokument") if user["roll"] in styrdokument.ARBETAR
             else ("/plan-mot-krankande-behandling", "Till planen")})
         return Response(html, media_type="text/html")
 
@@ -5219,7 +5227,7 @@ def register_ui_routes(app):
             huvudman_epost = settings.get("huvudman_epost", "")
             anvandare = [dict(r) for r in conn.execute(
                 "SELECT a.id, a.namn, a.roll, a.delegation_ref, a.aktiv, a.far_besluta, a.aktiverad_at, "
-                "a.franvarande_till, a.ersattare_id, "
+                "a.franvarande_till, a.ersattare_id, a.uppdrag, "
                 "(SELECT MAX(ts) FROM audit_logg l WHERE l.tabell = 'anvandare' AND l.rad_id = CAST(a.id AS TEXT) AND l.atgard = 'INLOGG') AS senast, "
                 "(SELECT COUNT(*) FROM aktivering k WHERE k.anvandare_id = a.id AND k.forbrukad_at IS NULL"
                 " AND k.gjord_for = 'LOSEN') AS pagaende, (a.losen_hash IS NOT NULL) AS har_losen, a.epost "

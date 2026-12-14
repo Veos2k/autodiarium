@@ -19,6 +19,10 @@ ANVANDARE = [  # (namn, roll, kod, delegation_ref)
     ("Eva Elevhälsa", "EHT", "eht-token", None),  # elevhälsoteamet: bara EHT-portalen (2026-10-21)
     ("Hugo Huvudman", "HUVUDMAN", "huvudman-token", None),  # huvudmannen: bara anmälningarna (2026-10-24 kväll)
 ]
+# Styrelsens andra konto, ledamoten (B1, beslut av användaren 2026-12-14, docs/plan/2026-12-14_styrelsens_rum.md). Inte i
+# ANVANDARE: testerna slår upp ett konto per roll där.
+LEDAMOT = ("Lena Ledamot", "HUVUDMAN", "ledamot-token", None)
+UPPDRAG = {"Hugo Huvudman": "Ordförande", "Lena Ledamot": "Ledamot, ansvarig för regelefterlevnad"}
 
 # Syntetiska handlingar (påhittade personer och händelser). Senior skriver texterna.
 # (avsändare, ämne, brödtext, process, beskrivning, sekretess_lagrum, sekretess_falt, taggar)
@@ -272,9 +276,9 @@ def seed(katalog, tom=False):
                      (json.dumps(inlamningsmappar, ensure_ascii=False),))
         conn.commit()
     store = Store(os.environ["DIARIUM_STORE"])
-    for namn, roll, kod, ref in ANVANDARE:
-        conn.execute("INSERT INTO anvandare (namn, roll, token_hash, delegation_ref, aktiv) VALUES (?, ?, ?, ?, 1)",
-                     (namn, roll, hashlib.sha256(kod.encode()).hexdigest(), ref))
+    for namn, roll, kod, ref in ANVANDARE + [LEDAMOT]:
+        conn.execute("INSERT INTO anvandare (namn, roll, token_hash, delegation_ref, aktiv, uppdrag) VALUES (?, ?, ?, ?, 1, ?)",
+                     (namn, roll, hashlib.sha256(kod.encode()).hexdigest(), ref, UPPDRAG.get(namn)))
     conn.commit()
     if tom:
         conn.close()

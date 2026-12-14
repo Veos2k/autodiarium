@@ -1536,6 +1536,7 @@ def register(app):
                                                      "vantar_rektorn": huvudman_ansvar.vantar_pa_rektorn(
                                                          conn, anvandare_id=user["id"] if user["roll"] == "HUVUDMAN" else None),
                                                      "incidenter": huvudman_ansvar.incidenter(conn),
+                                                     "styrdok": huvudman_ansvar.styrdokument_lage(conn),
                                                      "klagomal_rader": kl, "beslut_typer": _kl.BESLUT})
             return Response(html, media_type="text/html",
                             background=_klagomal_tvatta_bakgrund([r["arende_id"] for r in kl if r.get("vantar") and not r.get("eget_jav")]))

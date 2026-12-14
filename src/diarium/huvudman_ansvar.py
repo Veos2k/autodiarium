@@ -537,9 +537,23 @@ def styrdokument_att_skriva_under(conn, roll):
     if roll not in ("ADMIN", "HUVUDMAN"):  # systemadministratören når varken sidan eller paketet
         return []
     return [{"sort": "Skriva under", "text": f"{d['titel']}: väntar på styrelsens underskrift", "arende_nr": None,
-             "lank": d["lank"] if roll == "ADMIN" else "/styrdokument/styrelsepaket.zip", "sedan": d.get("datum"),
+             # Styrelsen når dokumentets sida (styrelsens rum S1), utom registratorns egna sidor för planen och delegationen.
+             "lank": d["lank"] if roll == "ADMIN" or d["nyckel"] not in ("ihp", "delegation")
+             else "/styrdokument/styrelsepaket.zip", "sedan": d.get("datum"),
              "amne": "amne-uppfoljning"}
             for d in styrdokument.oversikt(conn) if d["kod"] == "UNDERSKRIFT" and d["beslutas_av"] == "Styrelsen"]
+
+
+def styrdokument_lage(conn):
+    """Hur många av de styrdokument som krävs nu som saknas, väntar på underskrift, ska ses över och gäller, för
+    styrelsens Idag (docs/plan/2026-12-14_styrelsens_rum.md S1). Ett dokument som bara krävs vid behov räknas inte som
+    saknat."""
+    from . import styrdokument
+    antal = {"SAKNAS": 0, "UNDERSKRIFT": 0, "SASES_OVER": 0, "GALLER": 0}
+    for d in styrdokument.aktuella(conn)[0]:
+        if not (d["kod"] == "SAKNAS" and d["vid_behov"]):
+            antal[d["kod"]] += 1
+    return antal
 
 
 # --- Personuppgiftsincidenter (HA7): huvudmannen är personuppgiftsansvarig (GDPR art. 5.2, 24, 33) ----------------

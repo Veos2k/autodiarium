@@ -211,7 +211,9 @@ CREATE TABLE IF NOT EXISTS anvandare (
     forsta_inlogg_hash TEXT,
     -- P2-EXT-01: semesterläge och ställföreträdare
     franvarande_till TEXT,
-    ersattare_id INTEGER REFERENCES anvandare(id)
+    ersattare_id INTEGER REFERENCES anvandare(id),
+    -- Uppdraget i styrelsen, till exempel Ordförande (docs/plan/2026-12-14_styrelsens_rum.md S1). Visas vid underskrifter.
+    uppdrag TEXT
 );
 
 -- Inloggade sessioner (bara hash av sessions-id; se auth.py)
@@ -1277,6 +1279,8 @@ def _nya_kolumner(conn):
         conn.execute("ALTER TABLE anvandare ADD COLUMN rorelse TEXT")  # PA, AV eller NULL (som temat säger)
     if anv_cols and "datumformat" not in anv_cols:
         conn.execute("ALTER TABLE anvandare ADD COLUMN datumformat TEXT")  # AUTO, ISO, EU_PUNKT, EU_SNED, US
+    if anv_cols and "uppdrag" not in anv_cols:
+        conn.execute("ALTER TABLE anvandare ADD COLUMN uppdrag TEXT")  # uppdraget i styrelsen (styrelsens rum S1)
     # AI-stödets säkerhet för ett förslag: GRON, GUL eller ROD, med skälen (önskemål från användaren 2026-09-30)
     hs_cols = [r[1] for r in conn.execute("PRAGMA table_info(handling)")]
     if hs_cols and "ai_sakerhet" not in hs_cols:

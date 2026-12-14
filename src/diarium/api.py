@@ -3987,6 +3987,25 @@ async def anvandare_roll(request: Request, id: int):
     return _anvandare_andra(request, id, andring)
 
 
+@app.post("/api/anvandare/{id}/uppdrag")
+async def anvandare_uppdrag(request: Request, id: int):
+    """Uppdraget i styrelsen, till exempel Ordförande (bara systemadminen). Visas vid styrelsens underskrifter
+    (docs/plan/2026-12-14_styrelsens_rum.md S1). Tomt tar bort uppdraget."""
+    require_sysadmin(request)
+    form = await las_data(request)
+    uppdrag = " ".join(str(form.get("uppdrag") or "").split())
+    if len(uppdrag) > 80:
+        raise HTTPException(400, "Skriv uppdraget kortare, högst 80 tecken.", headers={"X-Fel-Falt": "uppdrag"})
+
+    def andring(conn, rad, user):
+        if rad["roll"] != "HUVUDMAN":
+            raise HTTPException(409, "Bara styrelsens konton (huvudman) har ett uppdrag.")
+        fore = conn.execute("SELECT uppdrag FROM anvandare WHERE id = ?", (rad["id"],)).fetchone()[0]
+        conn.execute("UPDATE anvandare SET uppdrag = ? WHERE id = ?", (uppdrag or None, rad["id"]))
+        return {"uppdrag": fore}, {"uppdrag": uppdrag or None}
+    return _anvandare_andra(request, id, andring)
+
+
 @app.post("/api/anvandare/{id}/kod")
 async def anvandare_ny_kod(request: Request, id: int):
     """Ge användaren en ny inloggningskod (glömd kod eller misstanke om att någon annan känner till den)."""

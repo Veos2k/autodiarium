@@ -80,10 +80,15 @@ VID_BEHOV = {"beslut_gallring", "personuppgiftsbitradesavtal", "beslut_dataskydd
 ARKIV_2029_START = "2028-07-01"
 
 
+# Styrelsen (HUVUDMAN), registratorn och systemadministratören (rollen ADMIN) arbetar med alla styrdokument (B1 och B4,
+# beslut av användaren 2026-12-14, docs/plan/2026-12-14_styrelsens_rum.md).
+ARBETAR = ("ADMIN", "HUVUDMAN")
+
+
 def far_arbeta(user, nyckel):
     """Får personen skriva, ladda ner och registrera dokumentet?"""
     roll = (user or {}).get("roll")
-    return roll == "ADMIN" or (roll == "BESLUTSFATTARE" and nyckel in REKTORNS)
+    return roll in ARBETAR or (roll == "BESLUTSFATTARE" and nyckel in REKTORNS)
 
 
 def nyckel_for(conn, sid):

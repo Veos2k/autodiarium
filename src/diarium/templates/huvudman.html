@@ -98,4 +98,16 @@ det ner varför det inte behövs (dataskyddsförordningen artikel 33). Registrat
 </table>
 {% else %}<p class="tom-text">Inga personuppgiftsincidenter.</p>{% endif %}
 </section>
+{# Styrdokumenten som styrelsen arbetar med (docs/plan/2026-12-14_styrelsens_rum.md S1). #}
+<section class="kort styr-del amne-uppfoljning" id="styrdokument-styrelsen" aria-labelledby="styrdokument-styrelsen-rubrik">
+<h2 id="styrdokument-styrelsen-rubrik"><span class="del-ikon">{{ ikon("dokument") }}</span>Styrdokument</h2>
+<p class="ledtext">Planer, rutiner och beslut som styrelsen fastställer. Öppna ett dokument för att läsa, ändra eller registrera det.</p>
+<ul class="lista">
+{% if styrdok.SAKNAS %}<li><span class="badge badge-fel">Saknas</span> {{ styrdok.SAKNAS }}</li>{% endif %}
+{% if styrdok.UNDERSKRIFT %}<li><span class="badge badge-varning">Väntar på underskrift</span> {{ styrdok.UNDERSKRIFT }}</li>{% endif %}
+{% if styrdok.SASES_OVER %}<li><span class="badge badge-varning">Dags att se över</span> {{ styrdok.SASES_OVER }}</li>{% endif %}
+<li><span class="badge badge-ok">Gäller</span> {{ styrdok.GALLER }}</li>
+</ul>
+<p class="knapprad"><a class="knapp sekundar" href="/installningar/styrdokument">{{ ikon("dokument") }} Alla styrdokument</a></p>
+</section>
 {% endblock %}
