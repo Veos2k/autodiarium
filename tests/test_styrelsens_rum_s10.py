@@ -26,7 +26,7 @@ def test_arsrapporten_har_antal_och_inga_namn(env):
     assert r.status_code == 200 and r.headers["content-type"] == "application/pdf"
     assert f"arsrapport-{ar}.pdf" in r.headers["content-disposition"]
     text = _text(r)
-    for del_ in (f"Årsrapport {ar}", "Personuppgiftsincidenter", "Incidenter under året: 1", "Styrdokument", "Gäller:",
+    for del_ in (f"Årsrapport {ar}", "Personuppgiftsincidenter", "Incidenter som registrerades under året: 1", "Styrdokument", "Gäller:",
                  "Tillsyn", "Beslut fattade av AI-stödet: 0", "Rutin: begäran om allmän handling: Saknas"):
         assert del_ in text, del_
     # Inga namn: varken användarnas, personernas i registret eller rubriker.
@@ -46,3 +46,41 @@ def test_bara_styrelsen_och_registratorn_far_arsrapporten(env):
     for roll in ("REVISOR", "BESLUTSFATTARE", "EHT"):
         logga_in(client, roll)
         assert client.get("/huvudman/arsrapport.pdf", follow_redirects=False).status_code in (403, 303), roll
+
+
+def test_tillsynen_och_arsrapporten_raknar_lika(env):
+    """Granskningen 2026-12-14: talen i tillsynen, incidenttabellen och årsrapporten ska stämma med varandra. Förut räknade
+    tillsynen dokument som bara krävs vid behov (7 / 17) men inte årsrapporten (7 av 15), och incidentrutan räknade bara
+    incidenter utan IMY-steg medan tabellen visade alla."""
+    import re
+    import sqlite3
+    client, db = env
+    logga_in(client, "ADMIN")
+    aid = _incident(client)
+    _incident(client, "Borttappad usb-sticka")
+    uid = rader(db, f"SELECT id FROM arende_uppgift WHERE arende_id = {aid} AND mall = 'IMY_72H'")
+    assert client.post(f"/api/arenden/{aid}/uppgift/{uid}/klar", data={"imy": "ANMALD"},
+                       headers={"X-CSRF": client.cookies.get("csrf", "")}).status_code == 200
+
+    logga_in(client, "HUVUDMAN")
+    t = _soup(client, "/huvudman/tillsyn")
+    tal = " ".join(t.select_one("#tillsyn .tillsyn-grid").get_text(" ").split())
+    oppna_i_tabellen = sum(1 for tr in t.select("#incidenter tbody tr") if "Pågår" in tr.get_text())
+    assert oppna_i_tabellen == 2
+    assert f"Öppna personuppgiftsincidenter: {oppna_i_tabellen}, varav utan IMY-steget: 1" in tal
+    # Styrdokumenten: samma räkning (styrdokument.rakna) i rutan och i årsrapporten, och rutan säger vad som inte räknas.
+    m = re.search(r"(\d+) / (\d+) Gällande styrdokument Av dem som krävs nu", tal)
+    assert m, tal
+    from diarium import db as ddb, styrdokument
+    conn = ddb.connect(db)
+    r = styrdokument.rakna(conn)
+    conn.close()
+    assert (int(m[1]), int(m[2])) == (r["GALLER"], r["totalt"])
+    assert f"Räknas inte: {r['vid_behov']} vid behov" in tal
+    text = _text(client.get(f"/huvudman/arsrapport.pdf?ar={date.today().year}"))
+    assert f"Gäller: {r['GALLER']} av {r['totalt']} som krävs nu" in text
+    assert "Incidenter som registrerades under året: 2, varav öppna nu: 2" in text
+    assert "Anmälda till IMY: 1" in text and "Utan IMY-steget nu: 1" in text
+    # Styrelsens Idag räknar likadant.
+    sek = _soup(client, "/huvudman").select_one("#styrdokument-styrelsen").get_text(" ")
+    assert f"Gäller {r['GALLER']}" in " ".join(sek.split())

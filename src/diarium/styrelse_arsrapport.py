@@ -11,19 +11,11 @@ def uppgifter(conn, ar, idag):
     s = HS.berakna(conn, "ar", fran, idag)
     m = s["matt"][0]
     p = f"{ar}-"
-    inc = conn.execute("SELECT a.id, (SELECT data FROM arende_uppgift u WHERE u.arende_id = a.id AND u.mall = 'IMY_72H' "
-                       "ORDER BY u.id LIMIT 1) AS data, (SELECT klar_at FROM arende_uppgift u WHERE u.arende_id = a.id "
-                       "AND u.mall = 'IMY_72H' ORDER BY u.id LIMIT 1) AS klar_at, a.tidsmal_at FROM arende a "
-                       "WHERE a.typ = 'PU_INCIDENT' AND a.oppnad_at LIKE ?", (p + "%",)).fetchall()
-
-    def imy(r):
-        try:
-            return (json.loads(r["data"] or "{}") or {}).get("imy")
-        except (TypeError, ValueError, AttributeError):
-            return None
-    sd = [d for d in styrdokument.aktuella(conn, max(ar, 2027))[0]]
-    sd_rakn = {k: sum(1 for d in sd if d["kod"] == k and not (k == "SAKNAS" and d["vid_behov"]))
-               for k in ("GALLER", "SASES_OVER", "UNDERSKRIFT", "SAKNAS")}
+    from . import huvudman_ansvar
+    # Samma rader som incidenttabellen och samma räkning av styrdokumenten som tillsynen.
+    inc = huvudman_ansvar.incident_rakning(huvudman_ansvar.incidenter(conn, antal=None, ar=ar))
+    sd_rakn = styrdokument.rakna(conn)
+    sd = [d for d in styrdokument.aktuella(conn)[0] if not (d["kod"] == "SAKNAS" and d["vid_behov"])]
     beslutade = conn.execute("SELECT COUNT(*), SUM(signering = 'APPEN') FROM styrdokument WHERE status IN ('GALLER', 'ERSATT') "
                              "AND registrerad_at LIKE ?", (p + "%",)).fetchone()
     return {
@@ -38,13 +30,9 @@ def uppgifter(conn, ar, idag):
         "ai_beslut": conn.execute("SELECT COUNT(*) FROM audit_logg WHERE aktor_typ = 'AI' AND atgard = 'DECIDE'").fetchone()[0],
         "stickprov": conn.execute("SELECT COUNT(*) FROM audit_logg WHERE atgard = 'BEDOMNING' AND ts LIKE ?",
                                   (p + "%",)).fetchone()[0],
-        "inc": {"antal": len(inc), "anmalda": sum(1 for r in inc if imy(r) == "ANMALD"),
-                "inte_anmalda": sum(1 for r in inc if imy(r) == "INTE_ANMALD"),
-                "i_tid": sum(1 for r in inc if r["klar_at"] and r["tidsmal_at"] and r["klar_at"] <= r["tidsmal_at"])},
-        "sd": sd_rakn, "sd_totalt": len([d for d in sd if not (d["kod"] == "SAKNAS" and d["vid_behov"])]),
+        "inc": inc, "sd": sd_rakn, "sd_totalt": sd_rakn["totalt"],
         "sd_beslutade": beslutade[0] or 0, "sd_i_appen": beslutade[1] or 0,
-        "sd_lista": [(d["titel"], d["text"], (d.get("datum") or "")[:10]) for d in sd
-                     if not (d["kod"] == "SAKNAS" and d["vid_behov"])],
+        "sd_lista": [(d["titel"], d["text"], (d.get("datum") or "")[:10]) for d in sd],
     }
 
 
@@ -62,11 +50,14 @@ def markdown(u, huvudman):
         f"Anmälda kränkningar till huvudmannen: {m['kr_anm']}. Frånvaroutredningar: {m['fr']}. Larm: {m['larm']}.", "",
         f"Klagomål till huvudmannen: {m['kl_h']}. Klagomål till skolan: {m['kl_s']}.", "",
         "## Personuppgiftsincidenter", "",
-        f"Incidenter under året: {u['inc']['antal']}. Anmälda till IMY: {u['inc']['anmalda']}. Inte anmälda, med "
-        f"skälet i ärendet: {u['inc']['inte_anmalda']}. IMY-steget gjort inom 72 timmar: {u['inc']['i_tid']}.", "",
+        f"Incidenter som registrerades under året: {u['inc']['antal']}, varav öppna nu: {u['inc']['oppna']}. "
+        f"Anmälda till IMY: {u['inc']['anmalda']}. Inte anmälda, med skälet i ärendet: {u['inc']['inte_anmalda']}. "
+        f"IMY-steget gjort inom 72 timmar: {u['inc']['i_tid']}. Utan IMY-steget nu: {u['inc']['utan_imy']}.", "",
         "## Styrdokument", "",
-        f"Gäller: {u['sd']['GALLER']} av {u['sd_totalt']} som krävs (de som bara krävs vid behov räknas inte). Dags att se över: {u['sd']['SASES_OVER']}. "
-        f"Väntar på underskrift: {u['sd']['UNDERSKRIFT']}. Saknas: {u['sd']['SAKNAS']}.", "",
+        f"Läget när rapporten gjordes. Gäller: {u['sd']['GALLER']} av {u['sd_totalt']} som krävs nu. Dags att se över "
+        f"(gäller tills vidare): {u['sd']['SASES_OVER']}. Väntar på underskrift: {u['sd']['UNDERSKRIFT']}. "
+        f"Saknas: {u['sd']['SAKNAS']}. Räknas inte: {u['sd']['vid_behov']} som bara krävs vid behov och inte är "
+        f"påbörjade, och {u['sd']['fran_2029']} som krävs från 2029.", "",
         f"Beslutade och registrerade under året: {u['sd_beslutade']}, varav {u['sd_i_appen']} underskrivna i diariet.", "",
     ]
     rader += [f"{t}: {lage}{' ' + datum if datum else ''}." for t, lage, datum in u["sd_lista"]]

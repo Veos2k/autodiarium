@@ -551,11 +551,7 @@ def styrdokument_lage(conn):
     styrelsens Idag (docs/plan/2026-12-14_styrelsens_rum.md S1). Ett dokument som bara krävs vid behov räknas inte som
     saknat."""
     from . import styrdokument
-    antal = {"SAKNAS": 0, "UNDERSKRIFT": 0, "SASES_OVER": 0, "GALLER": 0}
-    for d in styrdokument.aktuella(conn)[0]:
-        if not (d["kod"] == "SAKNAS" and d["vid_behov"]):
-            antal[d["kod"]] += 1
-    return antal
+    return styrdokument.rakna(conn)
 
 
 # --- Personuppgiftsincidenter (HA7): huvudmannen är personuppgiftsansvarig (GDPR art. 5.2, 24, 33) ----------------
@@ -570,24 +566,47 @@ def incident_till_styrelsen(conn, aid):
         _mejla(a, amne, f"{amne}.\n\nLogga in och läs: {_lank('/huvudman#incidenter')}", "Till huvudman")
 
 
-def incidenter(conn, antal=50):
+def incidenter(conn, antal=50, ar=None):
     """Incidenterna för styrelsen: nummer, när, 72-timmarsgränsen och om IMY-steget är gjort. Inte rubriken (den kan
-    ha namn) och ingen fritext."""
+    ha namn) och ingen fritext. antal=None: alla. ar: bara de som registrerades det året (årsrapporten)."""
     from .service import incident_tid_kvar
     ut = []
     for a in conn.execute("SELECT id, arende_nr, oppnad_at, tidsmal_at, status, avslutad_at FROM arende "
-                          "WHERE typ = 'PU_INCIDENT' ORDER BY id DESC LIMIT ?", (antal,)).fetchall():
+                          "WHERE typ = 'PU_INCIDENT' AND (? IS NULL OR substr(oppnad_at, 1, 4) = ?) ORDER BY id DESC LIMIT ?",
+                          (ar and str(ar), ar and str(ar), -1 if antal is None else antal)).fetchall():
         u = conn.execute("SELECT klar_at, data FROM arende_uppgift WHERE arende_id = ? AND mall = 'IMY_72H' ORDER BY id LIMIT 1",
                          (a["id"],)).fetchone()
-        klar = (u["klar_at"] or "")[:10] if u else ""
+        klar_at = (u["klar_at"] or "") if u else ""
+        klar = klar_at[:10]
         try:  # ANMALD eller INTE_ANMALD (styrelsens rum S8); saknas för steg som gjordes före valet
             imy = (json.loads(u["data"] or "{}") or {}).get("imy") if u else None
         except (TypeError, ValueError, AttributeError):
             imy = None
-        tid = incident_tid_kvar(a["tidsmal_at"])[0] if a["tidsmal_at"] and not klar and a["status"] == "OPPEN" else ""
+        oppet = a["status"] == "OPPEN"
+        tid = incident_tid_kvar(a["tidsmal_at"])[0] if a["tidsmal_at"] and not klar and oppet else ""
         ut.append({"arende_nr": a["arende_nr"], "inkom": a["oppnad_at"], "grans": a["tidsmal_at"], "imy_klar": klar,
-                   "imy": imy, "tid": tid, "oppet": a["status"] == "OPPEN", "avslutat": (a["avslutad_at"] or "")[:10]})
+                   "imy": imy, "tid": tid, "oppet": oppet, "avslutat": (a["avslutad_at"] or "")[:10],
+                   "sen": tid.endswith("för sent"), "i_tid": _fore(klar_at, a["tidsmal_at"])})
     return ut
+
+
+def _fore(klar_at, grans):
+    """Gjordes IMY-steget före 72-timmarsgränsen?"""
+    from datetime import datetime
+    try:
+        return bool(klar_at and grans) and datetime.fromisoformat(klar_at) <= datetime.fromisoformat(grans)
+    except (TypeError, ValueError):
+        return False
+
+
+def incident_rakning(rader):
+    """Talen ur incidenter(): samma rader som tabellen, så att tal och tabell alltid stämmer."""
+    return {"antal": len(rader), "oppna": sum(1 for i in rader if i["oppet"]),
+            "utan_imy": sum(1 for i in rader if i["oppet"] and not i["imy_klar"]),
+            "sena": sum(1 for i in rader if i["sen"]),
+            "anmalda": sum(1 for i in rader if i["imy"] == "ANMALD"),
+            "inte_anmalda": sum(1 for i in rader if i["imy"] == "INTE_ANMALD"),
+            "i_tid": sum(1 for i in rader if i["i_tid"])}
 
 
 # SU2, regel F7 (docs/plan/2026-11-14_utseende.md): ämnet för en sort, för färgen på styrelsens sidor (amne-*).

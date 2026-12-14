@@ -571,6 +571,23 @@ def aktuella(conn, ar=None):
     return [d for d in alla if not ar_framtida_2029(d, nu)], [d for d in alla if ar_framtida_2029(d, nu)]
 
 
+def rakna(conn):
+    """Styrdokumenten som krävs nu, räknade på ett sätt för alla sidor (revisorns och styrelsens tillsyn, styrelsens Idag
+    och årsrapporten; docs/plan/2026-12-14_styrelsens_rum.md). Ett dokument som bara krävs vid behov räknas bara när det
+    är påbörjat eller gäller; arkivlagens dokument från 2029 räknas inte före 2028-07-01 (aktuella). Returnerar antalet
+    per läge (GALLER, SASES_OVER, UNDERSKRIFT, SAKNAS), totalt, vid_behov (de som inte räknas) och fran_2029."""
+    akt, framtida = aktuella(conn)
+    antal = {"GALLER": 0, "SASES_OVER": 0, "UNDERSKRIFT": 0, "SAKNAS": 0, "vid_behov": 0}
+    for d in akt:
+        if d["kod"] == "SAKNAS" and d["vid_behov"]:
+            antal["vid_behov"] += 1
+        else:
+            antal[d["kod"]] += 1
+    antal["totalt"] = antal["GALLER"] + antal["SASES_OVER"] + antal["UNDERSKRIFT"] + antal["SAKNAS"]
+    antal["fran_2029"] = len(framtida)
+    return antal
+
+
 def styrelsepaket_zip(conn, store):
     """Bygg ett samlat styrelsepaket (ZIP) med aktuella utkast, mallar och gällande styrdokument (P4-EXT-03).
     Returnerar (bytes, filnamn)."""

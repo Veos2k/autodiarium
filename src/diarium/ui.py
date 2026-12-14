@@ -1219,13 +1219,9 @@ def register_ui_routes(app):
             "WHERE b.status IN ('NY', 'BESLUTAD') AND a.typ = 'BEGARAN_GDPR' AND b.tidsmal_at < ?",
             (nu_iso,),
         ).fetchone()[0]
-        inc_rader = conn.execute(
-            "SELECT a.id, a.tidsmal_at FROM arende a WHERE a.typ = 'PU_INCIDENT' AND a.status = 'OPPEN' "
-            "AND NOT EXISTS (SELECT 1 FROM arende_uppgift u WHERE u.arende_id = a.id AND u.mall = 'IMY_72H' "
-            "AND u.klar_at IS NOT NULL)"
-        ).fetchall()
-        inc_oppna = len(inc_rader)
-        inc_sena = sum(1 for r in inc_rader if r["tidsmal_at"] and r["tidsmal_at"] < nu_iso)
+        # Samma rader som incidenttabellen på styrelsens sidor (huvudman_ansvar.incidenter), så att talen stämmer med den.
+        from .huvudman_ansvar import incident_rakning, incidenter as _incidenter
+        inc = incident_rakning(_incidenter(conn, antal=None))
 
         ogranskade_sena = conn.execute(
             "SELECT COUNT(*) FROM handling WHERE granskad_av IS NULL AND allman_status != 'EJ_ALLMAN' "
@@ -1242,8 +1238,7 @@ def register_ui_routes(app):
             "SELECT COUNT(*) FROM handling WHERE gallrad_at IS NOT NULL AND makulerad_at IS NULL"
         ).fetchone()[0]
 
-        sd_akt, _sd_framtid = _sd.aktuella(conn)
-        sd_rakn = Counter(d["kod"] for d in sd_akt if not (d["kod"] == "SAKNAS" and d.get("vid_behov")))
+        sd_rakn = _sd.rakna(conn)  # en definition för alla sidor och årsrapporten
 
         inaktiva_konton = conn.execute(
             "SELECT COUNT(*) FROM anvandare a WHERE a.aktiv = 1 AND ("
@@ -1266,16 +1261,19 @@ def register_ui_routes(app):
             "forsenade_tf": forsenade_tf,
             "forsenade_gdpr": forsenade_gdpr,
             "forsenade_totalt": forsenade_tf + forsenade_gdpr,
-            "incidenter_oppna": inc_oppna,
-            "incidenter_sena": inc_sena,
+            "incidenter_oppna": inc["oppna"],
+            "incidenter_utan_imy": inc["utan_imy"],
+            "incidenter_sena": inc["sena"],
             "ogranskade_sena": ogranskade_sena,
             "gallring_redo": gallring_redo,
             "gallring_klara": gallring_klara,
-            "styrdok_galler": sd_rakn.get("GALLER", 0),
-            "styrdok_saknas": sd_rakn.get("SAKNAS", 0),
-            "styrdok_underskrift": sd_rakn.get("UNDERSKRIFT", 0),
-            "styrdok_oversyn": sd_rakn.get("SASES_OVER", 0),
-            "styrdok_totalt": len(sd_akt),
+            "styrdok_galler": sd_rakn["GALLER"],
+            "styrdok_saknas": sd_rakn["SAKNAS"],
+            "styrdok_underskrift": sd_rakn["UNDERSKRIFT"],
+            "styrdok_oversyn": sd_rakn["SASES_OVER"],
+            "styrdok_totalt": sd_rakn["totalt"],
+            "styrdok_vid_behov": sd_rakn["vid_behov"],
+            "styrdok_fran_2029": sd_rakn["fran_2029"],
             "inaktiva_konton": inaktiva_konton,
             "granskade_ar": granskade_ar,
         }
@@ -3242,7 +3240,7 @@ def register_ui_routes(app):
         conn = get_db()
         try:
             tillsyn = _revisor_tillsyn(conn)
-            incidenter = huvudman_ansvar.incidenter(conn)
+            incidenter = huvudman_ansvar.incidenter(conn, antal=None)  # alla: samma rader som talen i rutan
         finally:
             conn.close()
         from .service import stockholm_now as _nu
