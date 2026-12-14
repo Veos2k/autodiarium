@@ -295,6 +295,15 @@ def fyll(katalog):
         "AND (sekretess_falt IS NULL OR sekretess_falt IN ('[]', '')) "
         "AND sekretess_ai_at IS NULL"
     )
+    conn.commit()
+    # Godkänn de svärtade kopiorna för flertalet publika handlingar (pass 03, del C) så /oppet direkt visar
+    # läsbara PDF:er, medan 3 lämnas kvar för registratorns godkännandekö på Idag.
+    from diarium import bladdra
+    kand_pub = bladdra.att_godkanna(conn)
+    for hid in kand_pub[:-3]:
+        summa = bladdra.publik_summa(conn, hid)
+        if summa:
+            bladdra.godkann_publik(conn, hid, rita, summa)
 
     conn.commit()
     conn.close()

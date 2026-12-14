@@ -281,6 +281,10 @@ def _skannad_rapport(c, store):
              "Händelserapport från rasten – åk 4B", ["OSL 23:2 st.2"], [],
              "Rapporten beskriver en händelse mellan två elever med namn. Uppgifterna kan omfattas av sekretess "
              "enligt 23 kap. 2 § andra stycket OSL.", aktor=("AI", None))
+    htyp = "Kränkande behandling och trakasserier – anmälan, utredning och åtgärder (6 kap. skollagen)"
+    bev = s.berakna_bevaras_till(c, "3.3", "2026-11-18", htyp)
+    with c:
+        c.execute("UPDATE handling SET handlingstyp = ?, bevaras_till = ? WHERE id = ?", (htyp, bev, hid))
     s.tagg_satt(c, hid, ["rapport", "olycka-och-tillbud", "grundskola-4-6", "trygghet-och-studiero", "via-skanner"])
     return hid
 
