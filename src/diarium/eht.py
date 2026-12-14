@@ -1510,7 +1510,7 @@ def register(app):
         user = require_role(request, *huvudman_ansvar.STYRELSEN)
         conn = get_db()
         try:
-            from . import klagomal as _kl
+            from . import klagomal as _kl, styrdok_arbete as _styrdok_arbete
             jav = (huvudman_ansvar.sjalv_jav_set(conn, user["id"]) if user["roll"] == "HUVUDMAN"
                    else {"KLAGOMAL": set(), "ANMALAN": set()})
             rader = []
@@ -1537,6 +1537,7 @@ def register(app):
                                                          conn, anvandare_id=user["id"] if user["roll"] == "HUVUDMAN" else None),
                                                      "incidenter": huvudman_ansvar.incidenter(conn),
                                                      "styrdok": huvudman_ansvar.styrdokument_lage(conn),
+                                                     "att_besluta": _styrdok_arbete.att_besluta(conn, user),
                                                      "klagomal_rader": kl, "beslut_typer": _kl.BESLUT})
             return Response(html, media_type="text/html",
                             background=_klagomal_tvatta_bakgrund([r["arende_id"] for r in kl if r.get("vantar") and not r.get("eget_jav")]))

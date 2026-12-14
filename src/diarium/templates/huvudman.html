@@ -17,7 +17,8 @@
     {"n": vantar_rektorn | length, "text": "Väntar på rektorns svar", "href": "#vantar-rektorn" if vantar_rektorn else "", "amne": "amne-uppfoljning"},
     {"n": olasta_n, "text": "Olästa anmälningar och larm", "href": "#anmalningar", "amne": "amne-blandat"},
     {"n": kl_oppna, "text": "Klagomål som pågår", "href": "#klagomal-idag", "amne": "amne-klagomal"},
-    {"n": inc_oppna, "text": "Personuppgiftsincidenter som pågår", "href": "#incidenter", "amne": "amne-incident"}]) }}
+    {"n": inc_oppna, "text": "Personuppgiftsincidenter som pågår", "href": "#incidenter", "amne": "amne-incident"},
+    {"n": att_besluta | length, "text": "Att besluta i styrdokumenten", "href": "#att-besluta", "amne": "amne-uppfoljning"}]) }}
 {# Styrelsens Idag (M9, docs/plan/2026-11-16_styrelsens_sidor.md): Att göra, Anmälningar och larm, Klagomål och
    personuppgiftsincidenterna. Det som väntar på styrelsen (huvudman_ansvar.att_gora, 2026-11-15): läsa, bedöma, påminna,
    klagomålens steg. #}
@@ -97,6 +98,17 @@ det ner varför det inte behövs (dataskyddsförordningen artikel 33). Registrat
 </tbody>
 </table>
 {% else %}<p class="tom-text">Inga personuppgiftsincidenter.</p>{% endif %}
+</section>
+{# Att besluta (styrelsens rum S7, docs/plan/2026-12-14_styrelsens_rum.md): styrdokument att skriva under, se över
+   eller som saknas, delegationen och nya kommentarer. Klagomålen står under Att göra och Klagomål. #}
+<section class="kort styr-del amne-uppfoljning" id="att-besluta" aria-labelledby="att-besluta-rubrik">
+<h2 id="att-besluta-rubrik"><span class="del-ikon">{{ ikon("klubba") }}</span>Att besluta</h2>
+{% if att_besluta %}
+<ul class="att-gora" id="att-besluta-lista">
+{% for p in att_besluta %}<li class="amne-uppfoljning"><span class="badge amne-etikett">{{ p.sort }}</span> <a href="{{ p.lank }}">{{ p.text }}</a></li>{% endfor %}
+</ul>
+{% else %}<p class="tom-text">Inga styrdokument väntar på {{ "dig" if styrelsen else "styrelsen" }}.</p>{% endif %}
+{% if kl_oppna %}<p><small>Klagomålen som väntar på styrelsen står under <a href="#att-gora">Att göra</a> och <a href="#klagomal-idag">Klagomål</a>.</small></p>{% endif %}
 </section>
 {# Styrdokumenten som styrelsen arbetar med (docs/plan/2026-12-14_styrelsens_rum.md S1). #}
 <section class="kort styr-del amne-uppfoljning" id="styrdokument-styrelsen" aria-labelledby="styrdokument-styrelsen-rubrik">

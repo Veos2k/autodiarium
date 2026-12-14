@@ -5141,6 +5141,8 @@ def register_ui_routes(app):
             version = styrdok_arbete.senaste(conn, nyckel)
             kommentarer = (styrdok_arbete.kommentarer(conn, nyckel) if user["roll"] in styrdok_arbete.KOMMENTERAR
                            else None)
+            if kommentarer is not None and not user.get("visa_som_av"):  # den som "visar som" läser bara
+                styrdok_arbete.sett(conn, nyckel, user)
             # Klar för beslut och underskrift i appen (S6): bara för styrelsen, registratorn och systemadministratören.
             beslut = None
             if sd and styrdok_arbete.i_appen(nyckel) and user["roll"] in styrdok_arbete.KOMMENTERAR:

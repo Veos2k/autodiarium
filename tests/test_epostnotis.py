@@ -110,7 +110,8 @@ def test_personen_valjer_sorter(env):
     logga_in(client, "ADMIN")
     s = BeautifulSoup(client.get("/mitt-konto").text, "html.parser")
     rutor = s.select("#notis-sorter input[name=epost_sorter]")
-    assert [r["value"] for r in rutor] == [k for k in epostnotis.SORTER if k != "system"]
+    # Styrdokumentens sorter gäller bara styrelsens konton (styrelsens rum S7, docs/plan/2026-12-14_styrelsens_rum.md).
+    assert [r["value"] for r in rutor] == [k for k in epostnotis.SORTER if k != "system" and k not in epostnotis.STYRELSE_SORTER]
     assert all(r.has_attr("checked") for r in rutor), "utan eget val: alla sorter"
     h = cid(client)
     assert client.post("/api/konto/notiser", data={"epost_sorter_val": "1", "epost_sorter": "system"}, headers=h).status_code == 400

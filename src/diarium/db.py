@@ -1113,6 +1113,13 @@ CREATE TABLE IF NOT EXISTS styrdok_kommentar (
     klar_av INTEGER REFERENCES anvandare(id)
 );
 CREATE INDEX IF NOT EXISTS idx_styrdok_kommentar ON styrdok_kommentar(nyckel, id);
+-- När personen senast öppnade dokumentets sida (S7): kommentarer från andra efter det är nya.
+CREATE TABLE IF NOT EXISTS styrdok_sett (
+    anvandare_id INTEGER NOT NULL REFERENCES anvandare(id),
+    nyckel TEXT NOT NULL,
+    sett_at TEXT NOT NULL,
+    PRIMARY KEY (anvandare_id, nyckel)
+);
 -- Underskrift i appen (S6): en rad per ledamot och utkast (styrdokument.id med status UTKAST). namn och uppdrag som de
 -- var när hen skrev under; text_sha256: SHA-256 av beslutsversionens text.
 CREATE TABLE IF NOT EXISTS styrdok_underskrift (

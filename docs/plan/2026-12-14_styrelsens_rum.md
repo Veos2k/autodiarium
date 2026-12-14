@@ -123,6 +123,15 @@ Plan 2026-12-14. Skriven av agenten på skolservern (mgmt) och byggd på grenen 
   `styrdokument.server_signatur` och visas förkortad på dokumentets sida. Inställningen `styrdok_underskrifter` ändras
   bara av systemadministratören.
 
+- **F13: "delegation som löper ut".** Delegationsbeslutet har inget slutdatum; det gäller tills styrelsen beslutar
+  nytt. Under Att besluta står det när det fastställdes för mer än ett år sedan (som styrdokumentens översyn).
+- **F14: klagomål i Att besluta.** Klagomålen som väntar på styrelsen står redan under Att göra och Klagomål. Att besluta
+  hänvisar dit med en rad i stället för att visa dem en gång till. Styrdokument som styrelsen skriver under i diariet står
+  bara under Att besluta (inte också under Att göra). Topprutan har en sjätte ruta, "Att besluta i styrdokumenten".
+- **F15: mejlen till styrelsen.** Styrelsens konton får de nya sorterna (underskrift, se över eller saknas, nya
+  kommentarer) med samma regler som de andra: på från början, det som redan väntar mejlas inte, bara antal och länk.
+  Att vänta på andras underskrifter mejlas inte. Registratorn och rektorn får inte de sorterna.
+
 ## Status
 | Steg | Kod och tester | Visuellt | Commit |
 |---|---|---|---|
@@ -133,3 +142,4 @@ Plan 2026-12-14. Skriven av agenten på skolservern (mgmt) och byggd på grenen 
 | S4 | `test_styrelsens_rum_s4.py` 2 gröna | Uppladdning av en Word-fil på redigeringssidan och texten efteråt (1280), versionslistan med länk till filen, nedladdningen | 150dda7 |
 | S5 | `test_styrelsens_rum_s5.py` 2 gröna; fokuserade 58 gröna | Kommentarer som registratorn (1280) och ledamoten (390), "Markera som klar" och "Klara (1)"; rektorn ser inga kommentarer | 150dda7 (S3–S5) |
 | S6 | `test_styrelsens_rum_s6.py` 4 gröna. Hela sviten: 1793 gröna, 16 överhoppade, 1 röd (gpg, samma som i S0) | "Klar för beslut" (1280), 0 av 2 och 1 av 2 underskrifter som ordföranden (1280), ledamotens formulär med ifyllt sammanträde och kvittot "Alla har skrivit under" (390), handlingen i diariet, underskriftssidan i PDF:en, inställningen för systemadministratören | de97a2e |
+| S7 | `test_styrelsens_rum_s7.py` 3 gröna; fokuserade 116 gröna. Uppdaterade äldre tester med kommentar: topprutorna (`test_styrelsen_utseende.py`), styrdokumentet under Att besluta (`test_genomgang_ux_admin.py`), registratorns mejlsorter (`test_epostnotis.py`) | Ordförandens Idag med topprutan och Att besluta (1280, 390), registratorns Idag för styrelsen, Mitt konto med de nya mejlsorterna; länken "1 ny kommentar" försvinner när dokumentet har öppnats | S7 |

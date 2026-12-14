@@ -535,3 +535,71 @@ def _registrera(conn, store, d, user, db_path):
         conn.execute("UPDATE styrdokument SET server_signatur = ? WHERE id = ?", (signatur.signera_data(data, db_path), d["id"]))
     styrdokument.kopiera_tyst(conn, store)
     return hid
+
+
+# --- Att besluta och mejl (S7) ---------------------------------------------------------------------------------------
+def sett(conn, nyckel, user):
+    """Personen har öppnat dokumentets sida: kommentarerna som finns nu är inte nya för hen."""
+    with conn:
+        conn.execute("INSERT OR REPLACE INTO styrdok_sett (anvandare_id, nyckel, sett_at) VALUES (?, ?, ?)",
+                     (user["id"], nyckel, _nu().isoformat()))
+
+
+def nya_kommentarer(conn, user):
+    """[(nyckel, [kommentarens id])]: kommentarer från andra, inte klara, efter att personen senast öppnade dokumentet."""
+    ut = {}
+    for r in conn.execute("SELECT k.id, k.nyckel FROM styrdok_kommentar k LEFT JOIN styrdok_sett s "
+                          "ON s.nyckel = k.nyckel AND s.anvandare_id = ? WHERE k.skapad_av != ? AND k.klar_at IS NULL "
+                          "AND (s.sett_at IS NULL OR k.skapad_at > s.sett_at) ORDER BY k.id", (user["id"], user["id"])):
+        ut.setdefault(r["nyckel"], []).append(r["id"])
+    return list(ut.items())
+
+
+def att_besluta(conn, user):
+    """Det som väntar på styrelsen i styrdokumenten (S7), för styrelsens Idag och mejlen. Varje punkt: id (för mejlen,
+    epostnotis.sort_for), sort, text och länk."""
+    sida = "/installningar/styrdokument/"
+    ut = []
+    for d in conn.execute("SELECT * FROM styrdokument WHERE status = 'UTKAST' ORDER BY id").fetchall():
+        d = dict(d)
+        if not i_appen(d["nyckel"]):
+            continue
+        titel = styrdokument.titel(conn, d["nyckel"])
+        u = underskrifter(conn, d["id"])
+        antal = antal_underskrifter(conn)
+        if user["roll"] == "HUVUDMAN" and not any(x["anvandare_id"] == user["id"] for x in u):
+            ut.append({"id": f"sd-skriv-{d['id']}", "sort": "Skriv under", "text": f"{titel}: klar för beslut",
+                       "lank": sida + d["nyckel"] + "#beslut"})
+        elif user["roll"] == "HUVUDMAN":
+            ut.append({"id": f"sd-vantar-{d['id']}", "sort": "Väntar", "text": f"Väntar på fler underskrifter: {titel} "
+                       f"({len(u)} av {antal})", "lank": sida + d["nyckel"] + "#beslut"})
+        else:
+            ut.append({"id": f"sd-vantar-{d['id']}", "sort": "Väntar", "text": f"{titel}: väntar på styrelsens "
+                       f"underskrift ({len(u)} av {antal})", "lank": sida + d["nyckel"] + "#beslut"})
+    for d in styrdokument.aktuella(conn, 2027)[0]:
+        if not i_appen(d["nyckel"]):  # rektorns plan, avtal med leverantören, registratorns egna sidor
+            continue
+        if d["kod"] == "SASES_OVER":
+            ut.append({"id": f"sd-oversyn-{d['nyckel']}", "sort": "Se över", "text": d["titel"],
+                       "lank": sida + d["nyckel"]})
+        elif d["kod"] == "SAKNAS" and not d["vid_behov"]:
+            ut.append({"id": f"sd-saknas-{d['nyckel']}", "sort": "Saknas för 2027", "text": d["titel"],
+                       "lank": sida + d["nyckel"]})
+    # Delegationsbeslutet har inget slutdatum: det ses över varje år, som styrdokumenten (F13, förslag).
+    from . import delegation
+    g = delegation.galler(conn)
+    if g and g.get("registrerad_at"):
+        try:
+            gammal = _nu() - datetime.fromisoformat(g["registrerad_at"]) > timedelta(days=styrdokument.OVERSYN_DAGAR)
+        except ValueError:
+            gammal = False
+        if gammal:
+            ut.append({"id": "sd-oversyn-delegation", "sort": "Se över",
+                       "text": "Delegationsbeslutet är mer än ett år gammalt: se över det, och be registratorn göra ett nytt "
+                               "om något har ändrats", "lank": "/styrdokument/delegation"})
+    for nyckel, ids in nya_kommentarer(conn, user):
+        n = len(ids)
+        ut.append({"id": f"sd-komm-{ids[-1]}", "sort": "Kommentar",
+                   "text": f"{n} {'ny kommentar' if n == 1 else 'nya kommentarer'}: {styrdokument.titel(conn, nyckel)}",
+                   "lank": sida + nyckel + "#kommentarer"})
+    return ut

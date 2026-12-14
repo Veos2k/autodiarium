@@ -533,7 +533,7 @@ def vantar_pa_rektorn(conn, anvandare_id=None):
 def styrdokument_att_skriva_under(conn, roll):
     """Styrdokument som väntar på styrelsens underskrift (G39, rita-U13). Registratorn får länken till dokumentets sida,
     där hon för in det underskrivna dokumentet. Styrelsen får styrelsepaketet: där finns utkasten att skriva under."""
-    from . import styrdokument
+    from . import styrdok_arbete, styrdokument
     if roll not in ("ADMIN", "HUVUDMAN"):  # systemadministratören når varken sidan eller paketet
         return []
     return [{"sort": "Skriva under", "text": f"{d['titel']}: väntar på styrelsens underskrift", "arende_nr": None,
@@ -541,7 +541,9 @@ def styrdokument_att_skriva_under(conn, roll):
              "lank": d["lank"] if roll == "ADMIN" or d["nyckel"] not in ("ihp", "delegation")
              else "/styrdokument/styrelsepaket.zip", "sedan": d.get("datum"),
              "amne": "amne-uppfoljning"}
-            for d in styrdokument.oversikt(conn) if d["kod"] == "UNDERSKRIFT" and d["beslutas_av"] == "Styrelsen"]
+            for d in styrdokument.oversikt(conn) if d["kod"] == "UNDERSKRIFT" and d["beslutas_av"] == "Styrelsen"
+            # Det som styrelsen skriver under i diariet står under Att besluta (styrelsens rum S7), inte två gånger.
+            and not styrdok_arbete.i_appen(d["nyckel"])]
 
 
 def styrdokument_lage(conn):
