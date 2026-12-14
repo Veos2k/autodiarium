@@ -1,0 +1,15 @@
+{# Låset på dokumentets sida (styrelsens rum S2): ledigt, utcheckat av dig eller av någon annan. #}
+{% from "_ikoner.html" import ikon %}
+<div id="las" class="las-ruta">
+{% if not las %}
+<p><span class="badge badge-ok">Ledigt</span> Ingen redigerar dokumentet just nu.</p>
+<form hx-post="/api/styrdokument/{{ d.nyckel }}/checka-ut" hx-disabled-elt="find button">
+    <div class="knapprad"><button type="submit">{{ ikon("penna") }} Checka ut och redigera</button></div>
+</form>
+{% elif las.anvandare_id == user.id %}
+<p><span class="badge badge-varning">Utcheckat av dig</span> till {{ las.till_text }}.</p>
+<p class="knapprad"><a class="knapp" href="/installningar/styrdokument/{{ d.nyckel }}/redigera">{{ ikon("penna") }} Fortsätt redigera</a></p>
+{% else %}
+<p><span class="badge badge-varning">Utcheckat</span> Utcheckat av {{ las.namn }} till {{ las.till_text }}. Du kan läsa texten, men inte ändra den förrän dokumentet är incheckat.</p>
+{% endif %}
+</div>

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_tillbaka.html" import tillbaka_lank %}
+{% block title %}Redigera: {{ titel }}{% endblock %}
+{% block heading %}Redigera: {{ titel }}{% endblock %}
+{% block tillbaka %}{{ tillbaka_lank("/installningar/styrdokument/" ~ nyckel, "Till dokumentet") }}{% endblock %}
+{% block content %}
+{# Redigeringssidan (styrelsens rum S2, docs/plan/2026-12-14_styrelsens_rum.md). Bara den som har checkat ut dokumentet
+   kommer hit. Pulsen förlänger låset (F3, förslag, inte beslutat). #}
+<section class="kort" id="redigera">
+<div id="las-puls" role="status" aria-live="polite" hx-post="/api/styrdokument/{{ nyckel }}/puls" hx-trigger="every 60s" hx-swap="innerHTML">
+{% include "_styrdok_puls.html" %}
+</div>
+<p>{% if version %}Du utgår från version {{ version.nr }}.{% else %}Det finns ingen version än. Du utgår från {{ kalla }}.{% endif %} Checka in när du är klar: då blir ändringarna en ny version, och andra kan redigera.</p>
+<form hx-post="/api/styrdokument/{{ nyckel }}/checka-in" hx-disabled-elt="find button">
+    <div class="form-row"><label for="sd-redigera" class="dold">Texten</label>
+        <textarea id="sd-redigera" name="text" rows="24" maxlength="100000" required data-mkd>{{ text }}</textarea></div>
+    <div class="form-row"><label for="sd-andring">Vad ändrade du? En rad</label>
+        <input type="text" id="sd-andring" name="andring" maxlength="200" autocomplete="off">
+        <small>Den står i versionslistan. Ändrade du inget behövs ingen rad.</small></div>
+    <div class="knapprad"><button type="submit">Checka in</button>
+        <button type="submit" class="sekundar" form="sd-slapp" id="sd-slapp-knapp">Släpp utan att spara</button></div>
+</form>
+<form id="sd-slapp" hx-post="/api/styrdokument/{{ nyckel }}/slapp" hx-disabled-elt="#sd-slapp-knapp" hx-confirm="Släppa dokumentet utan att spara? Det du har ändrat sparas inte." hidden></form>
+</section>
+{% endblock %}

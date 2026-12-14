@@ -459,6 +459,16 @@ The governing documents the board adopts (`styrdokument.py`, 2026-10-17). One ro
 All columns: `id`, `nyckel`, `status`, `text_md`, `ref_id`, `skapad_at`, `skapad_av`, `utkast_sha`, `handling_id`, `signering`, `registrerad_at`, `registrerad_av`
 
 
+### `styrdok_version`
+
+Styrelsens rum S2 (`styrdok_arbete.py`, [plan](../plan/2026-12-14_styrelsens_rum.md)): the working versions of a governing document, one row per check-in with changes. `nyckel` is the document, `nr` counts from 1 per document (unique with `nyckel`), `text_md` the text, `andring` the one line about what changed, `skapad_at` and `skapad_av` (`anvandare.id`) who checked in and when. `fore_md` is set only on version 1: the text it started from (the template, the draft or the document in force), so that its difference can be shown.
+
+All columns: `id`, `nyckel`, `nr`, `text_md`, `fore_md`, `andring`, `skapad_at`, `skapad_av`.
+
+### `styrdok_las`
+
+The check-out lock of a governing document (B2, user decision 2026-12-14): `nyckel` (primary key), `anvandare_id` who holds it, `sedan` when it was checked out and `till` when it runs out. A row whose `till` has passed is a free document; the next check-out replaces it. The edit page's pulse moves `till` to 30 minutes ahead, at most 8 hours after `sedan` (F3, proposal).
+
 ### `behandling`
 
 The school's processing activities of personal data and whether each needs a DPIA (`dpia.py`, 2026-12-09, plan `docs/plan/2026-12-09_konsekvensbedomningar.md`). `kriterier` is a JSON list of IMY's criteria 1–9 (art. 35.4 list; two or more normally means a DPIA). `dpia` is 1 (needed) or 0 (not needed); `motivering` is required. A row with `dpia = 1` is the governing document `dpia_<id>` in `styrdokument`. `forslag` is the key of the suggestion it was added from. `ai_text`, `ai_status` (`KOR`, `KLAR`, `FEL`), `ai_fel` and `ai_at` hold the local model's DPIA draft. `borttagen_at` removes the row from the list; rows are never deleted.

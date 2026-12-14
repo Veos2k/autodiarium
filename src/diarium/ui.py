@@ -5012,6 +5012,10 @@ def register_ui_routes(app):
         conn = get_db()
         try:
             alla = styrdokument.oversikt(conn)
+            from . import styrdok_arbete
+            las = styrdok_arbete.alla_las(conn)
+            for d in alla:
+                d["las"] = las.get(d["nyckel"])
             if user["roll"] == "HUVUDMAN":
                 # Informationshanteringsplanen och delegationen har registratorns egna sidor (S1).
                 for d in alla:
@@ -5101,7 +5105,7 @@ def register_ui_routes(app):
     async def styrdokument_sida(request: Request, nyckel: str):
         """Ett styrdokument: läget, texten att skriva under och det som väntar på underskrift. Rektorn arbetar här med
         planen mot kränkande behandling (S1, docs/plan/2026-11-13_sex_beslut.md)."""
-        from . import styrdokument
+        from . import styrdokument, styrdok_arbete
         from . import dpia as dpia_mod
         user = require_user(request)
         if not styrdokument.far_arbeta(user, nyckel):
@@ -5128,7 +5132,13 @@ def register_ui_routes(app):
                 text = styrdokument.mall_text(conn, nyckel, val)
             else:
                 val = nu_val
-                text = (sd or g or {}).get("text_md") or styrdokument.mall_text(conn, nyckel, val)
+                text = styrdok_arbete.arbetstext(conn, nyckel, val)
+            # Styrelsens rum S2: låset och den senaste versionen.
+            las = styrdok_arbete.las(conn, nyckel)
+            versioner = conn.execute("SELECT COUNT(*) FROM styrdok_version WHERE nyckel = ?", (nyckel,)).fetchone()[0]
+            version = styrdok_arbete.senaste(conn, nyckel)
+            if version:
+                version["namn"] = styrdok_arbete._namn(conn, version["skapad_av"])
             publik = styrdokument.publiceras(conn, nyckel)
             inget_dso = styrdokument.inget_dataskyddsombud(conn)
             eht_plan_stat = None
@@ -5141,7 +5151,7 @@ def register_ui_routes(app):
             "active": {"ADMIN": "installningar", "HUVUDMAN": "huvudman"}.get(user["roll"], "eht"), "user": user, "d": d, "g": g, "sd": sd, "text": text, "luckor": styrdokument.luckor(text),
             "publik": publik, "valbar": nyckel in styrdokument.VALBAR_PUBLICERING and user["roll"] == "ADMIN",
             "valen": valen, "val": val, "galler_val": valen.get((g or {}).get("val") or ""),
-            "accept": styrdokument.ACCEPT,
+            "accept": styrdokument.ACCEPT, "las": las, "versioner": versioner, "version": version,
             "eht_plan_stat": eht_plan_stat, "behandling": behandling,
             "ai_pagar": bool(behandling) and dpia_mod.pagar(behandling),
             # Texten ger dataskyddsombudet en uppgift, men skolan har inget.

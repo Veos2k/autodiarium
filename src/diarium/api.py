@@ -5871,6 +5871,8 @@ from . import eht as _eht  # noqa: E402  EHT version 2: formulär, Elevkort, sko
 _eht.register(app)  # före ui-vägarna, som har en väg som fångar allt annat
 from .styrdokument_rutter import registrera_rutter as _styrdokument_rutter  # noqa: E402  den öppna sidan och kopiorna
 _styrdokument_rutter(app)
+from .styrdok_arbete_rutter import registrera_rutter as _styrdok_arbete_rutter  # noqa: E402  styrelsens rum
+_styrdok_arbete_rutter(app)
 from .inlamning_rutter import registrera_rutter as _inlamning_rutter  # noqa: E402  Lämna in (docs/plan/2026-11-19_lamna_in.md)
 _inlamning_rutter(app)
 from .tjanst_rutter import registrera_rutter as _tjanst_rutter  # noqa: E402  uppgifter för arbetet (TJ1–TJ12)

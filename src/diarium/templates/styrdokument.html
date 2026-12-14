@@ -40,7 +40,7 @@
 <td>{% if d.kod == "GALLER" %}<span class="badge badge-ok">Gäller</span> sedan {{ d.datum | dag }}{% if d.signering == "DIGITAL" %}, <small>underskrivet digitalt</small>{% endif %}
 {% elif d.kod == "UNDERSKRIFT" %}<span class="badge badge-varning">Väntar på underskrift</span> sedan {{ d.datum | dag }}
 {% elif d.kod == "SASES_OVER" %}<span class="badge badge-varning">Dags att se över</span> fastställt {{ d.datum | dag }}
-{% else %}<span class="badge badge-fel">Saknas</span>{% endif %}</td>
+{% else %}<span class="badge badge-fel">Saknas</span>{% endif %}{% if d.las %}<br><small class="las-info">Utcheckat av {{ d.las.namn }} till {{ d.las.till_text }}</small>{% endif %}</td>
 <td>{{ d.kravs }}</td><td>{{ d.beslutas_av }}</td><td><small>{{ d.lagstod }}</small></td>
 </tr>{% endfor %}</tbody></table></div>
 </section>

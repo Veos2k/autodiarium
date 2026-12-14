@@ -124,6 +124,10 @@ def registrera_rutter(app):
         form = await request.form()
         conn = get_db()
         try:
+            from . import styrdok_arbete
+            las = styrdok_arbete.las(conn, nyckel)
+            if las and las["anvandare_id"] != user["id"]:  # B2: ingen annan ändrar medan dokumentet är utcheckat
+                raise HTTPException(409, f"Dokumentet är utcheckat av {las['namn']} till {las['till_text']}.")
             try:
                 sid = styrdokument.skapa_utkast(conn, nyckel, str(form.get("text", ""))[:100_000], user,
                                                 val=form.get("val") or None)

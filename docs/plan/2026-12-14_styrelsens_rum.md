@@ -98,8 +98,16 @@ Plan 2026-12-14. Skriven av agenten på skolservern (mgmt) och byggd på grenen 
   - Sidkartan i "Fråga AI" och rundturen.
   - Hela sviten grön, och en sista visuell genomgång för varje roll.
 
+## Förslag från bygget (förslag, inte beslutat)
+- **F5: texten på dokumentets sida.** Dokumentets sida visar texten som läsbar text. Redigeraren finns bara på
+  redigeringssidan, för den som har checkat ut dokumentet. "Gör dokumentet för underskrift" görs av den aktuella texten
+  och går inte medan någon annan har dokumentet utcheckat (409).
+- **F6: vad som räknas som en ändring.** Tomma rader och indrag räknas inte: redigeraren skriver om dem utan att texten
+  ändras. Version 1 jämförs med texten den utgick från (mallen, utkastet eller det gällande dokumentet).
+
 ## Status
 | Steg | Kod och tester | Visuellt | Commit |
 |---|---|---|---|
-| S0 | Hela sviten från v2026.12.14.2: 1772 gröna, 16 överhoppade, 1 röd: `test_sakerhet_pass03::test_sakerhetskopians_nyckel_godkanns_bara_en_i_taget` (gpg finns inte på maskinen, felet finns redan från början). Node-testerna kräver `node` på PATH (Playwrights node används). | Skärmbildsverktyget (utanför repot) loggar in som alla sex rollerna i en lokal demo; startsidorna kontrollerade | S0 |
-| S1 | `test_styrelsens_rum_s1.py` 4 gröna; styrdokument-, huvudman-, docs- och guide-testerna 107 gröna | Styrelsens Idag (1280, 390), översikten och ett dokument som ordföranden (1280, 390), ett dokument som väntar som ledamoten, uppdraget under Användare som systemadministratören | S1 |
+| S0 | Hela sviten från v2026.12.14.2: 1772 gröna, 16 överhoppade, 1 röd: `test_sakerhet_pass03::test_sakerhetskopians_nyckel_godkanns_bara_en_i_taget` (gpg finns inte på maskinen, felet finns redan från början). Node-testerna kräver `node` på PATH (Playwrights node används). | Skärmbildsverktyget (utanför repot) loggar in som alla sex rollerna i en lokal demo; startsidorna kontrollerade | – (inget i repot) |
+| S1 | `test_styrelsens_rum_s1.py` 4 gröna; styrdokument-, huvudman-, docs- och guide-testerna 107 gröna | Styrelsens Idag (1280, 390), översikten och ett dokument som ordföranden (1280, 390), ett dokument som väntar som ledamoten, uppdraget under Användare som systemadministratören | 04b03ff |
+| S2 | `test_styrelsens_rum_s2.py` 5 gröna; styrdokument-, huvudman-, docs- och guide-testerna 108 gröna. `test_styrdokument.py` följer redigeraren till redigeringssidan (kommentar i testet) | Dokumentets sida ledig och efter incheckning, redigeringssidan (1280, 390), versionerna (1280, 390), ledamoten ser ordförandens lås, registratorns översikt med låset, "Släpp utan att spara" | S2 |

@@ -92,22 +92,27 @@
 {% endif %}
 
 <section class="kort" id="text">
-<h2>{% if sd %}Texten som väntar på underskrift{% elif g %}Gör en ny version{% else %}Skriv dokumentet{% endif %}</h2>
+<h2>{% if sd %}Texten som väntar på underskrift{% else %}Texten{% endif %}</h2>
+{# Styrelsens rum S2 (B2, beslut av användaren 2026-12-14): texten ändras bara av den som har checkat ut dokumentet. #}
+{% include "_styrdok_las.html" %}
+{% if version %}<p id="senaste-version">Version {{ version.nr }}: {{ version.andring }} <small>{{ version.namn }}, {{ version.skapad_at | datum }}</small></p>{% endif %}
+{% if versioner %}<p><a href="/installningar/styrdokument/{{ d.nyckel }}/versioner">Alla versioner ({{ versioner }}) och vad som ändrades</a></p>{% endif %}
 {% if luckor %}<p class="notis varning" role="status">Fyll i det här innan dokumentet kan skrivas ut: {% for l in luckor %}<code>{{ "{{" }}{{ l }}{{ "}}" }}</code>{% if not loop.last %}, {% endif %}{% endfor %}. Det står markerat i texten. Uppgifter om huvudman fylls i av sig själva när de finns under Inställningar.</p>{% endif %}
-<p>{% if g or sd %}Ändra det som behöver ändras.{% else %}Mallen är ett förslag. Ändra det som inte stämmer för er.{% endif %} Diariet lägger till underskrifter och kontrollkod på PDF:en.{% if sd %} Gör du dokumentet för underskrift igen, tas utkastet som väntar bort.{% endif %}</p>
+<p>{% if g or sd or version %}Checka ut dokumentet för att ändra det.{% else %}Mallen är ett förslag. Checka ut dokumentet och ändra det som inte stämmer för er.{% endif %} Diariet lägger till underskrifter och kontrollkod på PDF:en.{% if sd %} Gör du dokumentet för underskrift igen, tas utkastet som väntar bort.{% endif %}</p>
 {% if valen %}
 <nav id="sd-val" aria-label="Vad styrelsen beslutar">
 <p>Vad beslutar styrelsen? Texten nedan följer valet.</p>
 <p class="knapprad">{% for kod, etikett in valen.items() %}<a class="knapp{{ '' if kod == val else ' sekundar' }}" href="/installningar/styrdokument/{{ d.nyckel }}?val={{ kod }}"{% if kod == val %} aria-current="true"{% endif %}>{{ etikett }}</a>{% endfor %}</p>
 </nav>
 {% endif %}
-<form hx-post="/api/styrdokument/{{ d.nyckel }}/utkast" hx-disabled-elt="find button" data-kraver-inmatning>
+<div class="plan-text sd-lastext">{{ text | markdown | safe }}</div>
+{% if not las or las.anvandare_id == user.id %}
+<form hx-post="/api/styrdokument/{{ d.nyckel }}/utkast" hx-disabled-elt="find button">
     {% if valen %}<input type="hidden" name="val" value="{{ val }}">{% endif %}
-    {# Redigeraren (app.js MKD, användaren 2026-11-03) ersätter textrutan; Markdown visar texten som den sparas. #}
-    <div class="form-row"><label for="sd-text" class="dold">Texten</label>
-        <textarea id="sd-text" name="text" rows="24" maxlength="100000" required data-mkd>{{ text }}</textarea></div>
+    <textarea id="sd-text" name="text" hidden readonly>{{ text }}</textarea>
     <div class="knapprad"><button type="submit">Gör dokumentet för underskrift</button></div>
 </form>
+{% endif %}
 </section>
 
 <details class="kort" id="fardigt">

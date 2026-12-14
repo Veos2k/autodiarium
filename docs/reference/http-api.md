@@ -462,6 +462,12 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/behandlingar/{id}` | ADMIN | Change a processing activity (same fields). 404 unknown |
 | `POST` | `/api/behandlingar/{id}/ta-bort` | ADMIN | Remove it from the list (soft delete, logged). 409 when its DPIA applies |
 | `POST` | `/api/behandlingar/{id}/ai` | ADMIN | The local model writes a DPIA draft in the background (job `dpia:<id>`); unknown facts stay `{{komplettera}}`. 409 while another draft runs |
+| `POST` | `/api/styrdokument/{nyckel}/checka-ut` | ADMIN, HUVUDMAN, BESLUTSFATTARE (only `plan_krankande`) | Check out a governing document (styrelsens rum S2, B2): take the lock and go to the edit page (`HX-Redirect`). The lock lasts 30 minutes, is extended by the edit page's pulse and lasts at most 8 hours (F3). 409 when someone else holds it; 404 for `ihp`, `delegation` or an unknown document |
+| `POST` | `/api/styrdokument/{nyckel}/checka-in` | same | `text`, `andring` (one line, required when the text changed, at most 200 characters): save a new version when the text changed, and release the lock. `{"version": nr}` (null when nothing changed). 409 when the person no longer holds the lock (F4: nothing is saved) |
+| `POST` | `/api/styrdokument/{nyckel}/slapp` | same | Release the lock without saving. 409 when the person does not hold it |
+| `POST` | `/api/styrdokument/{nyckel}/puls` | same | The edit page is open (every 60 s): extend the lock. Returns the lock status as HTML; 286 (htmx stops polling) with a notice when the person lost the lock. No receipt |
+| `GET` | `/installningar/styrdokument/{nyckel}/redigera` | same | The edit page, only for the person who checked the document out (others: 303 to the document's page) |
+| `GET` | `/installningar/styrdokument/{nyckel}/versioner` | same | All versions, newest first: number, who, when, the line about the change, and the difference from the previous version |
 | `POST` | `/api/styrdokument/{nyckel}/publicera` | ADMIN | `publicera=pa|av`: show the personuppgiftsbiträdesavtal on the public page (off by default). 404 for other documents, which are always public |
 | `POST` | `/api/installningar/styrdokument-mapp` | SYSADMIN | `sokvag`: the file-server folder for copies of the public documents in force (no default; empty = no copies). Not an intake folder. Copies now; older versions move to `Tidigare/` |
 | `GET` | `/kalendarium.ics` | ADMIN, BESLUTSFATTARE | The calendar as an iCalendar file with reminders |

@@ -1064,6 +1064,27 @@ CREATE TABLE IF NOT EXISTS styrdokument (
     val TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_styrdokument_nyckel ON styrdokument(nyckel, status, id);
+
+-- Styrelsens rum (styrdok_arbete.py, docs/plan/2026-12-14_styrelsens_rum.md). Versionerna av ett styrdokument: en per
+-- incheckning med ändringar. fore_md: bara version 1, texten den utgick från (mallen eller det gällande dokumentet).
+CREATE TABLE IF NOT EXISTS styrdok_version (
+    id INTEGER PRIMARY KEY,
+    nyckel TEXT NOT NULL,
+    nr INTEGER NOT NULL,
+    text_md TEXT NOT NULL,
+    fore_md TEXT,
+    andring TEXT NOT NULL,
+    skapad_at TEXT NOT NULL,
+    skapad_av INTEGER NOT NULL REFERENCES anvandare(id),
+    UNIQUE (nyckel, nr)
+);
+-- Låset: vem som har checkat ut dokumentet och till när. En rad som har löpt ut är ett ledigt dokument.
+CREATE TABLE IF NOT EXISTS styrdok_las (
+    nyckel TEXT PRIMARY KEY,
+    anvandare_id INTEGER NOT NULL REFERENCES anvandare(id),
+    sedan TEXT NOT NULL,
+    till TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_beslut_arende ON beslut(arende_id);
 
 
