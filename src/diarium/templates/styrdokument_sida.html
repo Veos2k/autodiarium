@@ -8,9 +8,10 @@
 {# Genomgången 2026-11-03: Läget, Nästa steg: underskrift, texten och ett färdigt dokument, med samma namn som översikten. #}
 <section class="kort" id="lage">
 <h2><span class="del-ikon">{{ ikon("puls") }}</span>Läget</h2>
-{% if g %}<p><span class="badge badge-ok">Gäller</span> sedan {{ g.registrerad_at | dag }}{% if g.signering == "DIGITAL" %}, underskrivet digitalt{% endif %}.{% if d.kod == "SASES_OVER" %} <span class="badge badge-varning">Dags att se över</span> Det är mer än ett år sedan dokumentet fastställdes. Läs det och gör en ny version om något har ändrats.{% endif %}</p>
+{% if g %}<p><span class="badge badge-ok">Gäller</span> sedan {{ g.registrerad_at | dag }}{% if g.signering == "DIGITAL" %}, underskrivet digitalt{% elif g.signering == "APPEN" %}, underskrivet i diariet{% endif %}.{% if d.kod == "SASES_OVER" %} <span class="badge badge-varning">Dags att se över</span> Det är mer än ett år sedan dokumentet fastställdes. Läs det och gör en ny version om något har ändrats.{% endif %}</p>
 <p class="knapprad">{% if user.roll != "HUVUDMAN" %}<a class="knapp sekundar" href="/handlingar/{{ g.handling_id }}">{{ ikon("dokument") }} Det underskrivna dokumentet</a>{% elif publik %}<a class="knapp sekundar" href="/styrdokument/{{ d.nyckel }}/fil">{{ ikon("dokument") }} Det underskrivna dokumentet</a>{% endif %}{% if publik %}
     <a class="knapp sekundar" href="{{ '/styrdokument/' ~ d.nyckel if g.text_md else '/styrdokument' }}">{{ ikon("oga") }} Visa på den öppna sidan</a>{% endif %}</p>
+{% if g.server_signatur %}<p id="server-signatur"><small>Styrelsen skrev under i diariet. Diariet har signerat PDF:en med serverns nyckel (Ed25519, samma som säkerhetskopiorna): <code>{{ g.server_signatur.split()[1][:16] }}…</code></small></p>{% endif %}
 {% if g and galler_val %}<p id="lage-val">Styrelsens beslut: <strong>{{ galler_val }}</strong>.</p>{% endif %}
 {% elif sd %}<p><span class="badge badge-varning">Väntar på underskrift</span> Det finns inget underskrivet dokument än. Utkastet nedan väntar på underskrift.</p>
 {% else %}<p><span class="badge badge-fel">Saknas</span> Det finns inget underskrivet dokument än. Det krävs från {{ d.kravs }}.</p>{% endif %}
@@ -61,7 +62,34 @@
 </section>
 {% endif %}
 
-{% if sd %}
+{% if sd and beslut %}
+{# Klar för beslut och underskrift i appen (styrelsens rum S6, B5). Antalet underskrifter: F2 (förslag, inte beslutat). #}
+{% set forsta = beslut.underskrifter[0] if beslut.underskrifter else none %}
+<section class="kort" id="beslut" aria-labelledby="beslut-rubrik">
+<h2 id="beslut-rubrik"><span class="del-ikon">{{ ikon("klubba") }}</span>Klar för beslut</h2>
+<p>{% if sd.version_nr %}Version {{ sd.version_nr }}{% else %}Texten{% endif %} väntar på styrelsens beslut. Kontrollkod <strong>{{ sd.kod }}</strong>. <a href="/api/styrdokument/{{ sd.id }}/pdf">Ladda ner beslutsversionen (PDF)</a></p>
+<p id="beslut-antal"><span class="badge badge-varning">{{ beslut.underskrifter | length }} av {{ beslut.antal }} underskrift{{ "er" if beslut.antal > 1 }}</span> När alla har skrivit under registreras dokumentet, och då gäller det.</p>
+{% if beslut.underskrifter %}<ul class="lista" id="underskrifter">{% for x in beslut.underskrifter %}<li><strong>{{ x.namn }}</strong>{% if x.uppdrag %}, {{ x.uppdrag }}{% endif %} <small>skrev under {{ x.skapad_at | datum }}. Sammanträdet {{ x.sammantrade | dag }}, {{ x.paragraf }}.</small></li>{% endfor %}</ul>{% endif %}
+{% if user.roll == "HUVUDMAN" and not beslut.jag %}
+<form hx-post="/api/styrdokument/{{ sd.id }}/skriv-under" hx-disabled-elt="find button" class="skriv-under">
+<fieldset><legend>Skriv under</legend>
+    <div class="form-row"><label for="sammantrade">Sammanträdets datum</label>
+        <input type="date" id="sammantrade" name="sammantrade" max="{{ beslut.idag }}" value="{{ forsta.sammantrade if forsta else '' }}" required></div>
+    <div class="form-row"><label for="paragraf">Paragraf i protokollet, till exempel § 7</label>
+        <input type="text" id="paragraf" name="paragraf" maxlength="20" value="{{ forsta.paragraf if forsta else '' }}" required></div>
+    <label><input type="checkbox" name="bekraftar" value="1" required> Jag har läst beslutsversionen. Styrelsen har beslutat den på sammanträdet, och jag skriver under den.</label>
+    <div class="knapprad"><button type="submit">{{ ikon("penna") }} Skriv under</button></div>
+</fieldset>
+</form>
+{% elif beslut.jag %}<p><small>Du har skrivit under.</small></p>{% endif %}
+<form hx-post="/api/styrdokument/{{ sd.id }}/ta-bort" hx-disabled-elt="find button" hx-confirm="Öppna dokumentet igen? Underskrifterna faller, och texten kan ändras.">
+    <div class="knapprad"><button type="submit" class="sekundar">Öppna igen</button></div>
+</form>
+<details id="pa-papper"><summary>Skriva under på papper eller med BankID i stället</summary>
+{% include "_underskrift.html" %}
+</details>
+</section>
+{% elif sd %}
 <section class="kort" id="vantar">
 <h2><span class="del-ikon">{{ ikon("penna") }}</span>Nästa steg: underskrift</h2>
 {% include "_underskrift.html" %}
@@ -98,7 +126,7 @@
 {% if version %}<p id="senaste-version">Version {{ version.nr }}: {{ version.andring }} <small>{{ version.namn }}, {{ version.skapad_at | datum }}</small></p>{% endif %}
 {% if versioner %}<p><a href="/installningar/styrdokument/{{ d.nyckel }}/versioner">Alla versioner ({{ versioner }}) och vad som ändrades</a></p>{% endif %}
 {% if luckor %}<p class="notis varning" role="status">Fyll i det här innan dokumentet kan skrivas ut: {% for l in luckor %}<code>{{ "{{" }}{{ l }}{{ "}}" }}</code>{% if not loop.last %}, {% endif %}{% endfor %}. Det står markerat i texten. Uppgifter om huvudman fylls i av sig själva när de finns under Inställningar.</p>{% endif %}
-<p>{% if g or sd or version %}Checka ut dokumentet för att ändra det.{% else %}Mallen är ett förslag. Checka ut dokumentet och ändra det som inte stämmer för er.{% endif %} Diariet lägger till underskrifter och kontrollkod på PDF:en.{% if sd %} Gör du dokumentet för underskrift igen, tas utkastet som väntar bort.{% endif %}</p>
+<p>{% if g or sd or version %}Checka ut dokumentet för att ändra det.{% else %}Mallen är ett förslag. Checka ut dokumentet och ändra det som inte stämmer för er.{% endif %} {% if i_appen and user.roll in ("ADMIN", "HUVUDMAN") %} När texten är klar: klicka <strong>Klar för beslut</strong>. Då fryses versionen, och styrelsen skriver under i diariet.{% else %} Diariet lägger till underskrifter och kontrollkod på PDF:en.{% endif %}{% if sd %} Gör du det igen, tas utkastet som väntar bort.{% endif %}</p>
 {% if valen %}
 <nav id="sd-val" aria-label="Vad styrelsen beslutar">
 <p>Vad beslutar styrelsen? Texten nedan följer valet.</p>
@@ -110,7 +138,7 @@
 <form hx-post="/api/styrdokument/{{ d.nyckel }}/utkast" hx-disabled-elt="find button">
     {% if valen %}<input type="hidden" name="val" value="{{ val }}">{% endif %}
     <textarea id="sd-text" name="text" hidden readonly aria-label="Texten som blir dokumentet för underskrift">{{ text }}</textarea>
-    <div class="knapprad"><button type="submit">Gör dokumentet för underskrift</button></div>
+    <div class="knapprad"><button type="submit">{{ "Klar för beslut" if i_appen and user.roll in ("ADMIN", "HUVUDMAN") else "Gör dokumentet för underskrift" }}</button></div>
 </form>
 {% endif %}
 </section>

@@ -872,6 +872,8 @@ KLART_API = [
     ("POST", r"/api/styrdokument/\w+/checka-in", "Klart. Ändringarna är en ny version, och dokumentet är incheckat."),
     ("POST", r"/api/styrdokument/\w+/slapp", "Klart. Dokumentet är incheckat utan ändringar."),
     ("POST", r"/api/styrdokument/\w+/ladda-upp", "Klart. Filens text är en ny version. Du har kvar dokumentet."),
+    ("POST", r"/api/styrdokument/\d+/skriv-under", "Klart. Din underskrift är sparad."),
+    ("POST", r"/api/installningar/styrdok-underskrifter", "Klart. Antalet underskrifter är sparat."),
     ("POST", r"/api/styrdokument/kommentar/\d+/klar", "Klart. Kommentaren är markerad som klar."),
     ("POST", r"/api/styrdokument/\w+/kommentar", "Klart. Kommentaren är sparad."),
     ("POST", r"/api/styrdokument/\w+/be-om", "Klart. Den som har dokumentet har fått din begäran."),

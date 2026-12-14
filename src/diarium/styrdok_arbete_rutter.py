@@ -119,6 +119,28 @@ def registrera_rutter(app):
         _gor(lambda conn: sa.kommentar_klar(conn, kid, user))
         return JSONResponse({"ok": True}, headers={"HX-Refresh": "true"})
 
+    @app.post("/api/styrdokument/{sid}/skriv-under")
+    async def styrdok_skriv_under(request: Request, sid: int):
+        """En ledamot skriver under dokumentet som är klart för beslut (S6, B5). När alla underskrifter finns
+        registreras det och gäller."""
+        from .db import db_sokvag
+        from .store import get_store
+        user = require_role(request, *sa.SKRIVER_UNDER)
+        form = await request.form()
+        hid = _gor(lambda conn: sa.skriv_under(conn, get_store(), sid, user, form.get("sammantrade"), form.get("paragraf"),
+                                               form.get("bekraftar"), db_sokvag()))
+        return JSONResponse({"handling_id": hid}, headers={"HX-Refresh": "true", **kvitto(
+            "Klart. Alla har skrivit under. Dokumentet är registrerat och gäller nu." if hid else
+            "Klart. Din underskrift är sparad. Dokumentet gäller när alla har skrivit under.")})
+
+    @app.post("/api/installningar/styrdok-underskrifter")
+    async def styrdok_antal_underskrifter(request: Request):
+        """Hur många av styrelsens konton som skriver under i diariet innan dokumentet registreras (F2): 1 eller 2."""
+        user = require_sysadmin(request)
+        form = await request.form()
+        _gor(lambda conn: sa.satt_antal_underskrifter(conn, form.get("antal"), user))
+        return Response("Sparat.", media_type="text/html")
+
     @app.post("/api/styrdokument/{nyckel}/puls")
     async def styrdok_puls(request: Request, nyckel: str):
         """Redigeringssidan är öppen (var 60:e sekund): förläng låset. Har personen förlorat det: ett besked, och 286

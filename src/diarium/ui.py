@@ -5013,6 +5013,7 @@ def register_ui_routes(app):
         try:
             alla = styrdokument.oversikt(conn)
             from . import styrdok_arbete
+            antal_underskrifter = styrdok_arbete.antal_underskrifter(conn)
             las = styrdok_arbete.alla_las(conn)
             for d in alla:
                 d["las"] = las.get(d["nyckel"])
@@ -5043,7 +5044,8 @@ def register_ui_routes(app):
         html = render_template("styrdokument.html", {
             "active": "huvudman" if user["roll"] == "HUVUDMAN" else "installningar", "user": user, "grupper": grupper, "sd_framtida_saknas": sd_framtida_saknas,
             "vid_behov_lista": vid_behov_lista, "framtida_2029": framtida_2029,
-            "alla": alla, "mapp": mapp, "mapp_fel": mapp_fel, "stangda": stangda
+            "alla": alla, "mapp": mapp, "mapp_fel": mapp_fel, "stangda": stangda,
+            "antal_underskrifter": antal_underskrifter
         })
         return Response(html, media_type="text/html")
 
@@ -5139,6 +5141,13 @@ def register_ui_routes(app):
             version = styrdok_arbete.senaste(conn, nyckel)
             kommentarer = (styrdok_arbete.kommentarer(conn, nyckel) if user["roll"] in styrdok_arbete.KOMMENTERAR
                            else None)
+            # Klar för beslut och underskrift i appen (S6): bara för styrelsen, registratorn och systemadministratören.
+            beslut = None
+            if sd and styrdok_arbete.i_appen(nyckel) and user["roll"] in styrdok_arbete.KOMMENTERAR:
+                u_lista = styrdok_arbete.underskrifter(conn, sd["id"])
+                beslut = {"underskrifter": u_lista, "antal": styrdok_arbete.antal_underskrifter(conn),
+                          "jag": any(x["anvandare_id"] == user["id"] for x in u_lista),
+                          "idag": styrdok_arbete._nu().date().isoformat()}
             if version:
                 version["namn"] = styrdok_arbete._namn(conn, version["skapad_av"])
             publik = styrdokument.publiceras(conn, nyckel)
@@ -5153,7 +5162,8 @@ def register_ui_routes(app):
             "active": {"ADMIN": "installningar", "HUVUDMAN": "huvudman"}.get(user["roll"], "eht"), "user": user, "d": d, "g": g, "sd": sd, "text": text, "luckor": styrdokument.luckor(text),
             "publik": publik, "valbar": nyckel in styrdokument.VALBAR_PUBLICERING and user["roll"] == "ADMIN",
             "valen": valen, "val": val, "galler_val": valen.get((g or {}).get("val") or ""),
-            "accept": styrdokument.ACCEPT, "las": las, "versioner": versioner, "version": version, "kommentarer": kommentarer,
+            "accept": styrdokument.ACCEPT, "las": las, "versioner": versioner, "version": version, "kommentarer": kommentarer, "beslut": beslut,
+            "i_appen": styrdok_arbete.i_appen(nyckel),
             "eht_plan_stat": eht_plan_stat, "behandling": behandling,
             "ai_pagar": bool(behandling) and dpia_mod.pagar(behandling),
             # Texten ger dataskyddsombudet en uppgift, men skolan har inget.

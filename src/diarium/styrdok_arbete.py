@@ -9,6 +9,7 @@ Låsets tider är F3 (förslag, inte beslutat): 30 minuter, förlängs av pulsen
 Ett lås som har löpt ut är fritt. Den som förlorar låset kan inte spara; servern sparar ingen osparad text (F4).
 """
 import difflib
+import hashlib
 import json
 from datetime import datetime, timedelta
 
@@ -179,6 +180,7 @@ def checka_in(conn, nyckel, user, text, andring):
             conn.execute("BEGIN IMMEDIATE")
         _mitt(conn, nyckel, user)
         if andrad:
+            _fall(conn, nyckel, user)
             v = senaste(conn, nyckel)
             nr = (v["nr"] if v else 0) + 1
             vid = conn.execute("INSERT INTO styrdok_version (nyckel, nr, text_md, fore_md, andring, skapad_at, skapad_av) "
@@ -337,6 +339,7 @@ def ladda_upp(conn, store, nyckel, user, data, namn, mime, andring):
         if not conn.in_transaction:
             conn.execute("BEGIN IMMEDIATE")
         r = _mitt(conn, nyckel, user)
+        _fall(conn, nyckel, user)
         v = senaste(conn, nyckel)
         nr = (v["nr"] if v else 0) + 1
         vid = conn.execute("INSERT INTO styrdok_version (nyckel, nr, text_md, fore_md, andring, skapad_at, skapad_av, "
@@ -401,3 +404,134 @@ def kommentarer(conn, nyckel):
         k["namn"] = _namn(conn, k["skapad_av"])
         k["klar_namn"] = _namn(conn, k["klar_av"]) if k["klar_av"] else None
     return ut
+
+
+# --- Klar för beslut och underskrift i appen (S6) --------------------------------------------------------------------
+# B5 (beslut av användaren 2026-12-14): styrelsen skriver under i diariet, kopplat till sammanträdet. Antalet underskrifter
+# är F2 (förslag, inte beslutat): inställningen styrdok_underskrifter, 1 eller 2, standard 2. Underskriften är en enkel
+# elektronisk underskrift (F1): varje ledamot har eget konto med inloggning i två steg.
+SKRIVER_UNDER = ("HUVUDMAN",)
+
+
+def antal_underskrifter(conn):
+    r = conn.execute("SELECT varde FROM installning WHERE nyckel = 'styrdok_underskrifter'").fetchone()
+    return 1 if r and r[0] == "1" else 2
+
+
+def satt_antal_underskrifter(conn, antal, user):
+    if str(antal) not in ("1", "2"):
+        raise Fel("antal", "Välj 1 eller 2 underskrifter.")
+    fore = str(antal_underskrifter(conn))
+    if fore == str(antal):
+        return
+    with conn:
+        conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('styrdok_underskrifter', ?)", (str(antal),))
+        logg(conn, "ANVANDARE", "UPDATE", "installning", "styrdok_underskrifter", aktor_id=str(user["id"]),
+             fore=fore, efter=str(antal))
+
+
+def i_appen(nyckel):
+    """Skrivs dokumentet under av styrelsen i diariet? Inte det som rektorn beslutar, och inte ett avtal som också
+    leverantören skriver under: de skrivs under på papper eller med BankID, som förut."""
+    return nyckel not in EGNA_SIDOR and styrdokument.BESLUTAS_AV.get(nyckel, "Styrelsen") == "Styrelsen"
+
+
+def versionsnummer(conn, nyckel, text):
+    """Numret på den senaste versionen om texten är den versionens, annars None. "Klar för beslut" fryser den."""
+    v = senaste(conn, nyckel)
+    return v["nr"] if v and _rader(v["text_md"]) == _rader(text) else None
+
+
+def _fall(conn, nyckel, user):
+    """Texten ändras: utkastet som väntar på beslut tas bort, och underskrifterna faller. Inne i en transaktion."""
+    for (sid,) in conn.execute("SELECT id FROM styrdokument WHERE nyckel = ? AND status = 'UTKAST'", (nyckel,)).fetchall():
+        conn.execute("UPDATE styrdokument SET status = 'BORTTAGET' WHERE id = ?", (sid,))
+        logg(conn, "ANVANDARE", "UPDATE", "styrdokument", sid, aktor_id=str(user["id"]),
+             fore=json.dumps({"status": "UTKAST"}), efter=json.dumps({"status": "BORTTAGET", "orsak": "NY_VERSION"}))
+
+
+def underskrifter(conn, sid):
+    return [dict(r) for r in conn.execute("SELECT * FROM styrdok_underskrift WHERE styrdokument_id = ? ORDER BY id", (sid,))]
+
+
+def skriv_under(conn, store, sid, user, sammantrade, paragraf, bekraftar, db_path):
+    """En ledamot skriver under utkastet som är klart för beslut, med sammanträdets datum och paragraf. När
+    antal_underskrifter är nått registreras dokumentet (_registrera). Returnerar handlingens id, eller None."""
+    from datetime import date
+    d = conn.execute("SELECT * FROM styrdokument WHERE id = ? AND status = 'UTKAST'", (sid,)).fetchone()
+    if not d:
+        raise LookupError("Dokumentet väntar inte på beslut.")
+    d = dict(d)
+    if not i_appen(d["nyckel"]):
+        raise Upptaget(f"Dokumentet beslutas av {styrdokument.BESLUTAS_AV.get(d['nyckel'], '').lower()}. Det skrivs under "
+                       "på papper eller med BankID.")
+    if str(bekraftar or "") != "1":
+        raise Fel("bekraftar", "Kryssa i att du har läst beslutsversionen och skriver under den.")
+    try:
+        dag = date.fromisoformat(str(sammantrade or ""))
+    except ValueError:
+        raise Fel("sammantrade", "Skriv sammanträdets datum.")
+    if dag > _nu().date():
+        raise Fel("sammantrade", "Sammanträdet kan inte vara senare än i dag.")
+    paragraf = " ".join(str(paragraf or "").split())
+    if not paragraf:
+        raise Fel("paragraf", "Skriv paragrafen i protokollet, till exempel § 7.")
+    if len(paragraf) > 20:
+        raise Fel("paragraf", "Skriv paragrafen kort, till exempel § 7.")
+    tidigare = underskrifter(conn, sid)
+    if any(u["anvandare_id"] == user["id"] for u in tidigare):
+        raise Upptaget("Du har redan skrivit under.")
+    if tidigare and tidigare[0]["sammantrade"] != dag.isoformat():
+        raise Fel("sammantrade", f"Den första underskriften gäller sammanträdet {tidigare[0]['sammantrade']}. Skriv samma datum.")
+    if tidigare and tidigare[0]["paragraf"] != paragraf:
+        raise Fel("paragraf", f"Den första underskriften gäller {tidigare[0]['paragraf']}. Skriv samma paragraf.")
+    uppdrag = conn.execute("SELECT uppdrag FROM anvandare WHERE id = ?", (user["id"],)).fetchone()[0]
+    with conn:
+        uid = conn.execute("INSERT INTO styrdok_underskrift (styrdokument_id, anvandare_id, namn, uppdrag, sammantrade, "
+                           "paragraf, skapad_at, text_sha256) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                           (sid, user["id"], user["namn"], uppdrag, dag.isoformat(), paragraf, _nu().isoformat(),
+                            hashlib.sha256(d["text_md"].encode()).hexdigest())).lastrowid
+        logg(conn, "ANVANDARE", "CREATE", "styrdok_underskrift", uid, aktor_id=str(user["id"]),
+             efter=json.dumps({"dokument": d["nyckel"], "styrdokument": sid, "sammantrade": dag.isoformat(),
+                               "paragraf": paragraf}, ensure_ascii=False))
+    if len(tidigare) + 1 < antal_underskrifter(conn):
+        return None
+    return _registrera(conn, store, d, user, db_path)
+
+
+def underskriftssida(conn, d):
+    """Markdown för underskriftssidan: namn, uppdrag, tid, sammanträde, paragraf och SHA-256 av beslutsversionen."""
+    from .datumformat import formatera
+    u = underskrifter(conn, d["id"])
+    sha = hashlib.sha256(d["text_md"].encode()).hexdigest()
+    rader = [f"# Underskrifter: {styrdokument.titel(conn, d['nyckel'])}", "",
+             f"Styrelsen beslutade dokumentet på sammanträdet {u[0]['sammantrade']}, {u[0]['paragraf']}. Ledamöterna "
+             "skrev under i Autodiarium, var och en med sitt eget konto och inloggning i två steg.", ""]
+    for x in u:
+        rader += [f"{x['namn']}, {x['uppdrag'] or 'ledamot'}. Underskrivet {formatera(x['skapad_at'], 'ISO')}.", ""]
+    rader += [f"Beslutsversionen: {'version ' + str(d['version_nr']) if d.get('version_nr') else 'texten ovan'}. "
+              f"Kontrollkod {styrdokument.kontrollkod(d)}.", "",
+              f"SHA-256 av beslutsversionens text: {sha}", "",
+              "Diariet har signerat den här PDF:en med serverns nyckel (Ed25519). Signaturen står i diariet vid dokumentet."]
+    return "\n".join(rader)
+
+
+def _registrera(conn, store, d, user, db_path):
+    """Alla underskrifter finns: PDF:en med underskriftssidan registreras och gäller, och signeras med serverns nyckel."""
+    import pymupdf
+    from . import signatur
+    from .service import pdf_fran_markdown
+    titel = styrdokument.titel(conn, d["nyckel"])
+    kod = styrdokument.kontrollkod(d)
+    dokumentet = pdf_fran_markdown(d["text_md"].rstrip() + f"\n\nKontrollkod: {kod}\n",
+                                   sidfot=f"{titel} · Kontrollkod {kod}")
+    sidan = pdf_fran_markdown(underskriftssida(conn, d), sidfot=f"{titel} · Underskrifter · Kontrollkod {kod}")
+    with pymupdf.open(stream=dokumentet, filetype="pdf") as a, pymupdf.open(stream=sidan, filetype="pdf") as b:
+        a.insert_pdf(b)
+        data = a.tobytes(garbage=3, deflate=True)
+    hid = styrdokument.registrera(conn, store, d["id"], data, f"{d['nyckel']}-underskrivet.pdf", "application/pdf", user,
+                                  True, signering="APPEN")
+    with conn:
+        conn.execute("UPDATE styrdokument SET server_signatur = ? WHERE id = ?", (signatur.signera_data(data, db_path), d["id"]))
+    styrdokument.kopiera_tyst(conn, store)
+    return hid

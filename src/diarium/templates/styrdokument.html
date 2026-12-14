@@ -37,7 +37,7 @@
 <tbody>{% for d in lista %}
 <tr data-lage="{{ d.kod }}">
 <td>{% if d.lank %}<a href="{{ d.lank }}">{{ d.titel }}</a>{% else %}{{ d.titel }} <small>(registratorn sköter det)</small>{% endif %}{% if d.vid_behov %} <span class="badge">Vid behov</span>{% endif %}</td>
-<td>{% if d.kod == "GALLER" %}<span class="badge badge-ok">Gäller</span> sedan {{ d.datum | dag }}{% if d.signering == "DIGITAL" %}, <small>underskrivet digitalt</small>{% endif %}
+<td>{% if d.kod == "GALLER" %}<span class="badge badge-ok">Gäller</span> sedan {{ d.datum | dag }}{% if d.signering == "DIGITAL" %}, <small>underskrivet digitalt</small>{% elif d.signering == "APPEN" %}, <small>underskrivet i diariet</small>{% endif %}
 {% elif d.kod == "UNDERSKRIFT" %}<span class="badge badge-varning">Väntar på underskrift</span> sedan {{ d.datum | dag }}
 {% elif d.kod == "SASES_OVER" %}<span class="badge badge-varning">Dags att se över</span> fastställt {{ d.datum | dag }}
 {% else %}<span class="badge badge-fel">Saknas</span>{% endif %}{% if d.las %}<br><small class="las-info">Utcheckat av {{ d.las.namn }} till {{ d.las.till_text }}</small>{% endif %}</td>
@@ -76,6 +76,20 @@
 </details>
 {% endif %}
 
+{% if user.sysadmin %}
+{# F2 (förslag, inte beslutat): hur många av styrelsens konton som skriver under i diariet. #}
+<section class="kort" id="underskrifter-installning">
+<h2><span class="del-ikon">{{ ikon("penna") }}</span>Underskrift i diariet</h2>
+<form data-autospara hx-post="/api/installningar/styrdok-underskrifter" hx-trigger="change" hx-target="#sparat-underskrifter">
+    <div class="form-row"><label for="antal-underskrifter">Så många av styrelsens konton skriver under innan dokumentet registreras</label>
+        <select id="antal-underskrifter" name="antal">
+            <option value="2"{% if antal_underskrifter == 2 %} selected{% endif %}>2 (ordföranden och ledamoten)</option>
+            <option value="1"{% if antal_underskrifter == 1 %} selected{% endif %}>1</option>
+        </select>
+        <span id="sparat-underskrifter" class="sparat" role="status" aria-live="polite"></span></div>
+</form>
+</section>
+{% endif %}
 <section class="kort" id="publicering">
 <h2><span class="del-ikon">{{ ikon("glob") }}</span>Den öppna sidan och filservern</h2>
 <p>Alla dokument som gäller visas för alla, utan inloggning, på <a href="/styrdokument">den öppna sidan Styrdokument</a>.{% if stangda %} Undantaget är {{ stangda | join(", ") | lower }}: det visas inte, men finns i diariet och lämnas ut efter en begäran. Du ändrar det på dokumentets sida.{% endif %}</p>

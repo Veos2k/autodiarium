@@ -3,6 +3,7 @@
 <div id="las" class="las-ruta">
 {% if not las %}
 <p><span class="badge badge-ok">Ledigt</span> Ingen redigerar dokumentet just nu.</p>
+{% if beslut %}<p><small>Dokumentet är klart för beslut. Ändrar du texten, är det inte längre klart, och underskrifterna faller.</small></p>{% endif %}
 <form hx-post="/api/styrdokument/{{ d.nyckel }}/checka-ut" hx-disabled-elt="find button">
     <div class="knapprad"><button type="submit">{{ ikon("penna") }} Checka ut och redigera</button></div>
 </form>

@@ -1061,7 +1061,11 @@ CREATE TABLE IF NOT EXISTS styrdokument (
     signering TEXT,
     registrerad_at TEXT,
     registrerad_av TEXT,
-    val TEXT
+    val TEXT,
+    -- Styrelsens rum S6: versionen som är klar för beslut, och serverns Ed25519-signatur av PDF:en som styrelsen
+    -- skrev under i diariet ("ed25519 <publik nyckel> <signatur>", signatur.signera_data).
+    version_nr INTEGER,
+    server_signatur TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_styrdokument_nyckel ON styrdokument(nyckel, status, id);
 
@@ -1109,6 +1113,20 @@ CREATE TABLE IF NOT EXISTS styrdok_kommentar (
     klar_av INTEGER REFERENCES anvandare(id)
 );
 CREATE INDEX IF NOT EXISTS idx_styrdok_kommentar ON styrdok_kommentar(nyckel, id);
+-- Underskrift i appen (S6): en rad per ledamot och utkast (styrdokument.id med status UTKAST). namn och uppdrag som de
+-- var när hen skrev under; text_sha256: SHA-256 av beslutsversionens text.
+CREATE TABLE IF NOT EXISTS styrdok_underskrift (
+    id INTEGER PRIMARY KEY,
+    styrdokument_id INTEGER NOT NULL REFERENCES styrdokument(id),
+    anvandare_id INTEGER NOT NULL REFERENCES anvandare(id),
+    namn TEXT NOT NULL,
+    uppdrag TEXT,
+    sammantrade TEXT NOT NULL,
+    paragraf TEXT NOT NULL,
+    skapad_at TEXT NOT NULL,
+    text_sha256 TEXT NOT NULL,
+    UNIQUE (styrdokument_id, anvandare_id)
+);
 CREATE INDEX IF NOT EXISTS idx_beslut_arende ON beslut(arende_id);
 
 
@@ -1452,6 +1470,9 @@ def _nya_kolumner(conn):
     sd_cols = [r[1] for r in conn.execute("PRAGMA table_info(styrdokument)")]
     if sd_cols and "val" not in sd_cols:
         conn.execute("ALTER TABLE styrdokument ADD COLUMN val TEXT")
+    for col in ("version_nr INTEGER", "server_signatur TEXT"):  # styrelsens rum S6
+        if sd_cols and col.split()[0] not in sd_cols:
+            conn.execute(f"ALTER TABLE styrdokument ADD COLUMN {col}")
     if sd_cols:
         conn.execute("CREATE INDEX IF NOT EXISTS idx_styrdokument_nyckel ON styrdokument(nyckel, status, id)")
     if conn.execute("PRAGMA table_info(beslut)").fetchone():

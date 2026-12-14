@@ -1,4 +1,4 @@
 {# Låset på redigeringssidan (styrelsens rum S2). Pulsen byter innehållet var 60:e sekund. #}
 {% if las %}<p><span class="badge badge-ok">Du har dokumentet</span> till {{ las.till_text }}. Låset förlängs medan sidan är öppen, som längst 8 timmar från att du checkade ut.</p>
 {% if las.begard %}<p class="notis varning" id="begard">{{ las.begard.namn }} ber om att få dokumentet ({{ las.begard.at_text }}). Checka in eller släpp det när du kan.</p>{% endif %}
-{% else %}<p class="notis fel" id="las-forlorat">Du har inte längre dokumentet. Ändringarna kan inte sparas. Kopiera din text innan du lämnar sidan, och checka ut dokumentet igen.</p>{% endif %}
+{% else %}<p class="notis varning" role="alert" id="las-forlorat">Du har inte längre dokumentet. Ändringarna kan inte sparas. Kopiera din text innan du lämnar sidan, och checka ut dokumentet igen.</p>{% endif %}

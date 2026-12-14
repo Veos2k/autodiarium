@@ -267,7 +267,7 @@ HUVUDMAN_VAGAR = re.compile(
     r"|installningar/styrdokument(/[a-z_0-9]+(/redigera|/versioner(/\d+/fil)?)?)?"
     r"|api/styrdokument/[a-z_0-9]+/(utkast|fardigt|checka-ut|checka-in|slapp|puls|be-om|ladda-upp|kommentar)"
     r"|api/styrdokument/kommentar/\d+/klar"
-    r"|api/styrdokument/\d+/(pdf|underskriven|ta-bort)"
+    r"|api/styrdokument/\d+/(pdf|underskriven|ta-bort|skriv-under)"
     r"|hjalp|hjalp/handbok/huvudman"
     r"|loggut|epost-verifiera(/skicka|/kod)?|tema\.css|varumarke/logga)$")
 

@@ -114,6 +114,15 @@ Plan 2026-12-14. Skriven av agenten på skolservern (mgmt) och byggd på grenen 
   heller i planen mot kränkande behandling). En kommentar kopplas till den senaste versionen när den skrivs. "Klar" kan
   inte ångras.
 
+- **F11: "Klar för beslut".** Knappen ersätter "Gör dokumentet för underskrift" för styrelsen, registratorn och
+  systemadministratören när styrelsen beslutar dokumentet. Rektorns plan och personuppgiftsbiträdesavtalet (som
+  leverantören också skriver under) skrivs under på papper eller med BankID, som förut. "Öppna igen" tar bort utkastet.
+  En incheckning eller uppladdning som ändrar texten tar också bort det, och underskrifterna faller.
+- **F12: underskrift i appen.** Den andra ledamoten måste ange samma sammanträde och paragraf som den första. Datumet
+  får inte vara senare än i dag. PDF:en får underskriftssidan som en egen sida sist. Serverns signatur sparas i
+  `styrdokument.server_signatur` och visas förkortad på dokumentets sida. Inställningen `styrdok_underskrifter` ändras
+  bara av systemadministratören.
+
 ## Status
 | Steg | Kod och tester | Visuellt | Commit |
 |---|---|---|---|
@@ -123,3 +132,4 @@ Plan 2026-12-14. Skriven av agenten på skolservern (mgmt) och byggd på grenen 
 | S3 | `test_styrelsens_rum_s3.py` 4 gröna. Hela sviten (efter S3–S5): 1789 gröna, 16 överhoppade, 1 röd (gpg, samma som i S0). Fyra äldre tester följer besluten, med kommentar: sju demokonton (B1) i `test_roller_demo.py` och `test_varumarke_och_inloggning.py`, styrelsens länk till dokumentets sida i `test_genomgang_ux_admin.py` | Ledamoten ber om dokumentet (390) och får 409 vid andra försöket, ordföranden ser begäran via pulsen (1280), systemadministratören tvingar fram frisläppning med skäl (1280), ordföranden förlorar låset: texten finns kvar och "Checka in" nekas (1280). Fel hittat och rättat: pulsen laddade om redigeringssidan (`X-Ingen-Omladdning`) | 150dda7 |
 | S4 | `test_styrelsens_rum_s4.py` 2 gröna | Uppladdning av en Word-fil på redigeringssidan och texten efteråt (1280), versionslistan med länk till filen, nedladdningen | 150dda7 |
 | S5 | `test_styrelsens_rum_s5.py` 2 gröna; fokuserade 58 gröna | Kommentarer som registratorn (1280) och ledamoten (390), "Markera som klar" och "Klara (1)"; rektorn ser inga kommentarer | 150dda7 (S3–S5) |
+| S6 | `test_styrelsens_rum_s6.py` 4 gröna. Hela sviten: 1793 gröna, 16 överhoppade, 1 röd (gpg, samma som i S0) | "Klar för beslut" (1280), 0 av 2 och 1 av 2 underskrifter som ordföranden (1280), ledamotens formulär med ifyllt sammanträde och kvittot "Alla har skrivit under" (390), handlingen i diariet, underskriftssidan i PDF:en, inställningen för systemadministratören | S6 |
