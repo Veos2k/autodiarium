@@ -4003,7 +4003,8 @@ async def anvandare_uppdrag(request: Request, id: int):
         fore = conn.execute("SELECT uppdrag FROM anvandare WHERE id = ?", (rad["id"],)).fetchone()[0]
         conn.execute("UPDATE anvandare SET uppdrag = ? WHERE id = ?", (uppdrag or None, rad["id"]))
         return {"uppdrag": fore}, {"uppdrag": uppdrag or None}
-    return _anvandare_andra(request, id, andring)
+    _anvandare_andra(request, id, andring)
+    return Response("Sparat.", media_type="text/html")  # sparas medan man skriver (data-autospara)
 
 
 @app.post("/api/anvandare/{id}/kod")

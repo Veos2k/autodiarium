@@ -461,9 +461,9 @@ All columns: `id`, `nyckel`, `status`, `text_md`, `ref_id`, `skapad_at`, `skapad
 
 ### `styrdok_version`
 
-Styrelsens rum S2 (`styrdok_arbete.py`, [plan](../plan/2026-12-14_styrelsens_rum.md)): the working versions of a governing document, one row per check-in with changes. `nyckel` is the document, `nr` counts from 1 per document (unique with `nyckel`), `text_md` the text, `andring` the one line about what changed, `skapad_at` and `skapad_av` (`anvandare.id`) who checked in and when. `fore_md` is set only on version 1: the text it started from (the template, the draft or the document in force), so that its difference can be shown.
+Styrelsens rum S2 (`styrdok_arbete.py`, [plan](../plan/2026-12-14_styrelsens_rum.md)): the working versions of a governing document, one row per check-in with changes. `nyckel` is the document, `nr` counts from 1 per document (unique with `nyckel`), `text_md` the text, `andring` the one line about what changed, `skapad_at` and `skapad_av` (`anvandare.id`) who checked in and when. `fore_md` is set only on version 1: the text it started from (the template, the draft or the document in force), so that its difference can be shown. `fil_sha256`, `fil_namn` and `fil_mime` are set when the version was uploaded as a file (S4): the original in the file store.
 
-All columns: `id`, `nyckel`, `nr`, `text_md`, `fore_md`, `andring`, `skapad_at`, `skapad_av`.
+All columns: `id`, `nyckel`, `nr`, `text_md`, `fore_md`, `andring`, `skapad_at`, `skapad_av`, `fil_sha256`, `fil_namn`, `fil_mime`.
 
 ### `styrdok_las`
 

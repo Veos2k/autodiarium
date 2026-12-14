@@ -59,7 +59,7 @@ def las(conn, nyckel):
     r = conn.execute("SELECT * FROM styrdok_las WHERE nyckel = ?", (nyckel,)).fetchone()
     if not r or datetime.fromisoformat(r["till"]) <= _nu():
         return None
-    return {**dict(r), "namn": _namn(conn, r["anvandare_id"]), "till_text": klockslag(r["till"])}
+    return {**dict(r), "namn": _namn(conn, r["anvandare_id"]), "till_text": klockslag(r["till"]), "begard": begard(conn, nyckel, r)}
 
 
 def alla_las(conn):
@@ -218,3 +218,186 @@ def versioner(conn, nyckel):
         v["skillnad"] = skillnad(v["fore_md"] if fore is None else fore, v["text_md"])
         fore = v["text_md"]
     return rader[::-1]
+
+
+# --- Be om att få dokumentet, och tvingad frisläppning (S3) ---------------------------------------------------------
+BE_OM_MINUTER = 15  # en gång per kvart och person (F3, förslag, inte beslutat)
+
+
+def begard(conn, nyckel, las_rad):
+    """Den senaste som har bett om dokumentet medan låset gäller: {"namn", "at_text"}, eller None."""
+    r = conn.execute("SELECT av, at FROM styrdok_be_om WHERE nyckel = ? AND at >= ? ORDER BY at DESC LIMIT 1",
+                     (nyckel, las_rad["sedan"])).fetchone()
+    return {"namn": _namn(conn, r["av"]), "at_text": klockslag(r["at"])} if r else None
+
+
+def _lank(nyckel, del_=""):
+    from . import epost
+    bas = (epost.publik_url() or "").rstrip("/")
+    return f"{bas}/installningar/styrdokument/{nyckel}{del_}" if bas else ""
+
+
+def _mejla(conn, anvandare_id, amne, text):
+    """Mejla personen om hen har en adress och e-posten är inställd. Returnerar om mejlet skickades."""
+    from . import epost
+    r = conn.execute("SELECT epost FROM anvandare WHERE id = ? AND aktiv = 1", (anvandare_id,)).fetchone()
+    if not r or not r[0] or not epost.installd():
+        return False
+    try:
+        epost.skicka(r[0], amne, text, avsandare="Styrdokument")
+    except OSError:
+        return False
+    return True
+
+
+def be_om(conn, nyckel, user):
+    """Be den som har låset att släppa det (B3): ett mejl till hen, och en rad på redigeringssidan. Returnerar
+    (namnet på den som har låset, om mejlet skickades)."""
+    kontrollera(conn, nyckel)
+    l = las(conn, nyckel)
+    if not l:
+        raise Upptaget("Dokumentet är ledigt. Checka ut det i stället.")
+    if l["anvandare_id"] == user["id"]:
+        raise Upptaget("Du har redan dokumentet.")
+    nu = _nu()
+    sist = conn.execute("SELECT MAX(at) FROM styrdok_be_om WHERE nyckel = ? AND av = ?", (nyckel, user["id"])).fetchone()[0]
+    if sist and datetime.fromisoformat(sist) + timedelta(minutes=BE_OM_MINUTER) > nu:
+        nasta = datetime.fromisoformat(sist) + timedelta(minutes=BE_OM_MINUTER)
+        raise Upptaget(f"Du bad om dokumentet {klockslag(sist, nu)}. Du kan be igen {klockslag(nasta.isoformat(), nu)}.")
+    titel = styrdokument.titel(conn, nyckel)
+    lank = _lank(nyckel, "/redigera")
+    skickat = _mejla(conn, l["anvandare_id"], f"Någon ber om att få dokumentet {titel}",
+                     f"Hej!\n\n{user['namn']} ber om att få redigera dokumentet {titel}. Du har det utcheckat till "
+                     f"{l['till_text']}.\n\nCheckar du in eller släpper du dokumentet, kan {user['namn']} checka ut det."
+                     + (f"\n\n{lank}" if lank else "") + "\n")
+    with conn:
+        conn.execute("INSERT INTO styrdok_be_om (nyckel, av, at) VALUES (?, ?, ?)", (nyckel, user["id"], nu.isoformat()))
+        logg(conn, "ANVANDARE", "UPDATE", "styrdok_las", nyckel, aktor_id=str(user["id"]),
+             efter=json.dumps({"dokument": nyckel, "las": "BE_OM", "mejl": skickat}))
+    return l["namn"], skickat
+
+
+def tvinga_slapp(conn, nyckel, user, skal):
+    """Systemadministratören släpper någon annans lås (B4), med ett skäl. Det loggas, och den som hade låset får ett
+    mejl. Hen kan inte spara sin text (F4). Returnerar namnet på den som hade låset."""
+    kontrollera(conn, nyckel)
+    skal = " ".join(str(skal or "").split())
+    if not skal:
+        raise Fel("skal", "Skriv varför du släpper låset.")
+    if len(skal) > 300:
+        raise Fel("skal", "Skriv skälet kortare, högst 300 tecken.")
+    l = las(conn, nyckel)
+    if not l:
+        raise Upptaget("Dokumentet är inte utcheckat.")
+    titel = styrdokument.titel(conn, nyckel)
+    with conn:
+        conn.execute("DELETE FROM styrdok_las WHERE nyckel = ?", (nyckel,))
+        logg(conn, "ANVANDARE", "DELETE", "styrdok_las", nyckel, aktor_id=str(user["id"]), orsak=skal,
+             efter=json.dumps({"dokument": nyckel, "las": "TVINGAT_FRISLAPPT", "skal": skal}, ensure_ascii=False))
+    lank = _lank(nyckel)
+    _mejla(conn, l["anvandare_id"], f"Ditt lås på {titel} är släppt",
+           f"Hej!\n\nSystemadministratören har släppt ditt lås på dokumentet {titel}.\n\nSkäl: {skal}\n\n"
+           "Det du inte hade checkat in är inte sparat. Har du redigeringssidan öppen: kopiera texten innan du lämnar "
+           "sidan, checka ut dokumentet igen och klistra in den." + (f"\n\n{lank}" if lank else "") + "\n")
+    return l["namn"]
+
+
+# --- Ladda upp en ny version (S4) ------------------------------------------------------------------------------------
+FILTYPER_VERSION = {".docx", ".odt", ".pdf", ".md", ".txt"}
+ACCEPT_VERSION = ",".join(sorted(FILTYPER_VERSION))
+
+
+def ladda_upp(conn, store, nyckel, user, data, namn, mime, andring):
+    """En ny version ur en fil (S4). Texten hämtas ur filen och originalfilen sparas med versionen. Kräver låset;
+    personen har kvar dokumentet efteråt. Returnerar versionens nummer."""
+    import os
+    from .intake import filtext
+    kontrollera(conn, nyckel)
+    _mitt(conn, nyckel, user)
+    namn = os.path.basename(str(namn or "").replace("\\", "/"))[:200]
+    ext = os.path.splitext(namn)[1].lower()
+    if not data:
+        raise Fel("file", "Välj en fil.")
+    if ext not in FILTYPER_VERSION:
+        raise Fel("file", "Filen ska vara ett Word-dokument (DOCX eller ODT), en PDF, eller en text (MD eller TXT).")
+    text = filtext(data, mime or "", namn)
+    if ext not in (".md", ".txt"):
+        # Word, LibreOffice och PDF ger en rad per stycke: i Markdown blir varje stycke ett eget.
+        text = "\n\n".join(x.strip() for x in text.splitlines() if x.strip())
+    if not text.strip():
+        raise Fel("file", "Diariet hittar ingen text i filen. Är den skannad? Skriv av texten, eller ladda upp en fil med text.")
+    andring = " ".join(str(andring or "").split())
+    if not andring:
+        raise Fel("andring", "Skriv en rad om vad den nya versionen ändrar.")
+    if len(andring) > 200:
+        raise Fel("andring", "Skriv kortare om vad du ändrade, högst 200 tecken.")
+    fore = arbetstext(conn, nyckel)
+    sha = store.write(data)
+    with conn:
+        if not conn.in_transaction:
+            conn.execute("BEGIN IMMEDIATE")
+        r = _mitt(conn, nyckel, user)
+        v = senaste(conn, nyckel)
+        nr = (v["nr"] if v else 0) + 1
+        vid = conn.execute("INSERT INTO styrdok_version (nyckel, nr, text_md, fore_md, andring, skapad_at, skapad_av, "
+                           "fil_sha256, fil_namn, fil_mime) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                           (nyckel, nr, _ren(text)[:100_000], None if v else fore, andring, _nu().isoformat(), user["id"],
+                            sha, namn, mime or "application/octet-stream")).lastrowid
+        conn.execute("UPDATE styrdok_las SET till = ? WHERE nyckel = ?",
+                     (_till(datetime.fromisoformat(r["sedan"]), _nu()).isoformat(), nyckel))
+        logg(conn, "ANVANDARE", "CREATE", "styrdok_version", vid, aktor_id=str(user["id"]),
+             efter=json.dumps({"dokument": nyckel, "version": nr, "fil": sha}))
+    return nr
+
+
+def versionens_fil(conn, nyckel, nr):
+    """(sha256, filnamn) för en uppladdad version, annars LookupError."""
+    r = conn.execute("SELECT fil_sha256, fil_namn FROM styrdok_version WHERE nyckel = ? AND nr = ? AND fil_sha256 IS NOT NULL",
+                     (nyckel, nr)).fetchone()
+    if not r:
+        raise LookupError("Versionen har ingen fil.")
+    return r[0], r[1]
+
+
+# --- Kommentarer (S5) ------------------------------------------------------------------------------------------------
+KOMMENTERAR = ("ADMIN", "HUVUDMAN")  # styrelsen, registratorn och systemadministratören (rättighetstabellen i planen)
+
+
+def kommentera(conn, nyckel, user, text):
+    """En kommentar i dokumentets tråd, kopplad till den senaste versionen. Inget lås behövs. Returnerar id."""
+    kontrollera(conn, nyckel)
+    text = str(text or "").strip()
+    if not text:
+        raise Fel("text", "Skriv en kommentar.")
+    if len(text) > 2000:
+        raise Fel("text", "Skriv kortare, högst 2 000 tecken.")
+    v = senaste(conn, nyckel)
+    with conn:
+        kid = conn.execute("INSERT INTO styrdok_kommentar (nyckel, version_nr, text, skapad_at, skapad_av) VALUES (?, ?, ?, ?, ?)",
+                           (nyckel, v["nr"] if v else None, text, _nu().isoformat(), user["id"])).lastrowid
+        logg(conn, "ANVANDARE", "CREATE", "styrdok_kommentar", kid, aktor_id=str(user["id"]),
+             efter=json.dumps({"dokument": nyckel, "version": v["nr"] if v else None}))
+    return kid
+
+
+def kommentar_klar(conn, kid, user):
+    """Markera en kommentar som klar. Returnerar dokumentets nyckel."""
+    r = conn.execute("SELECT nyckel, klar_at FROM styrdok_kommentar WHERE id = ?", (kid,)).fetchone()
+    if not r:
+        raise LookupError("Kommentaren finns inte.")
+    if r["klar_at"]:
+        raise Upptaget("Kommentaren är redan klar.")
+    with conn:
+        conn.execute("UPDATE styrdok_kommentar SET klar_at = ?, klar_av = ? WHERE id = ?", (_nu().isoformat(), user["id"], kid))
+        logg(conn, "ANVANDARE", "UPDATE", "styrdok_kommentar", kid, aktor_id=str(user["id"]),
+             efter=json.dumps({"dokument": r["nyckel"], "klar": True}))
+    return r["nyckel"]
+
+
+def kommentarer(conn, nyckel):
+    """Tråden, äldst först, med namnen."""
+    ut = [dict(r) for r in conn.execute("SELECT * FROM styrdok_kommentar WHERE nyckel = ? ORDER BY id", (nyckel,))]
+    for k in ut:
+        k["namn"] = _namn(conn, k["skapad_av"])
+        k["klar_namn"] = _namn(conn, k["klar_av"]) if k["klar_av"] else None
+    return ut

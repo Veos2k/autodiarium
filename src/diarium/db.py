@@ -1076,6 +1076,10 @@ CREATE TABLE IF NOT EXISTS styrdok_version (
     andring TEXT NOT NULL,
     skapad_at TEXT NOT NULL,
     skapad_av INTEGER NOT NULL REFERENCES anvandare(id),
+    -- S4: originalfilen när versionen laddades upp (docx, odt, pdf, md eller txt), i filförrådet.
+    fil_sha256 TEXT,
+    fil_namn TEXT,
+    fil_mime TEXT,
     UNIQUE (nyckel, nr)
 );
 -- Låset: vem som har checkat ut dokumentet och till när. En rad som har löpt ut är ett ledigt dokument.
@@ -1085,6 +1089,26 @@ CREATE TABLE IF NOT EXISTS styrdok_las (
     sedan TEXT NOT NULL,
     till TEXT NOT NULL
 );
+-- "Be om att få dokumentet" (S3): vem som bad och när. Ger raden på redigeringssidan och spärren en gång per kvart.
+CREATE TABLE IF NOT EXISTS styrdok_be_om (
+    id INTEGER PRIMARY KEY,
+    nyckel TEXT NOT NULL,
+    av INTEGER NOT NULL REFERENCES anvandare(id),
+    at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_styrdok_be_om ON styrdok_be_om(nyckel, at);
+-- Kommentarer (S5): en tråd per dokument. version_nr: den senaste versionen när kommentaren skrevs (NULL: ingen än).
+CREATE TABLE IF NOT EXISTS styrdok_kommentar (
+    id INTEGER PRIMARY KEY,
+    nyckel TEXT NOT NULL,
+    version_nr INTEGER,
+    text TEXT NOT NULL,
+    skapad_at TEXT NOT NULL,
+    skapad_av INTEGER NOT NULL REFERENCES anvandare(id),
+    klar_at TEXT,
+    klar_av INTEGER REFERENCES anvandare(id)
+);
+CREATE INDEX IF NOT EXISTS idx_styrdok_kommentar ON styrdok_kommentar(nyckel, id);
 CREATE INDEX IF NOT EXISTS idx_beslut_arende ON beslut(arende_id);
 
 

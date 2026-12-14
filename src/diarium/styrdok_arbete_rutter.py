@@ -1,6 +1,6 @@
 """Styrelsens rum, vägarna (docs/plan/2026-12-14_styrelsens_rum.md): utcheckning, incheckning, versioner. Logiken
 finns i styrdok_arbete.py."""
-from fastapi import HTTPException, Request
+from fastapi import File, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 
 ROLLER = ("ADMIN", "BESLUTSFATTARE", "HUVUDMAN")  # BESLUTSFATTARE: bara rektorns dokument (styrdokument.far_arbeta)
@@ -8,7 +8,7 @@ ROLLER = ("ADMIN", "BESLUTSFATTARE", "HUVUDMAN")  # BESLUTSFATTARE: bara rektorn
 
 def registrera_rutter(app):
     from . import styrdok_arbete as sa, styrdokument as sd
-    from .api import get_db, kvitto, require_role
+    from .api import get_db, kvitto, require_role, require_sysadmin
     from .ui import render_template
 
     def _sida(nyckel):
@@ -57,6 +57,68 @@ def registrera_rutter(app):
         _gor(lambda conn: sa.slapp(conn, nyckel, user))
         return JSONResponse({"ok": True}, headers={"HX-Redirect": _sida(nyckel)})
 
+    @app.post("/api/styrdokument/{nyckel}/be-om")
+    async def styrdok_be_om(request: Request, nyckel: str):
+        """Be den som har låset att släppa det (S3, B3): ett mejl till hen."""
+        user = require_role(request, "ADMIN", "HUVUDMAN")
+        namn, skickat = _gor(lambda conn: sa.be_om(conn, nyckel, user))
+        text = (f"Klart. {namn} har fått ett mejl och ser din begäran på redigeringssidan." if skickat else
+                f"Klart. {namn} ser din begäran på redigeringssidan. Inget mejl skickades: {namn} har ingen e-postadress "
+                "i diariet, eller så är e-posten inte inställd.")
+        return JSONResponse({"mejl": skickat}, headers={"HX-Refresh": "true", **kvitto(text)})
+
+    @app.post("/api/styrdokument/{nyckel}/tvinga-slapp")
+    async def styrdok_tvinga_slapp(request: Request, nyckel: str):
+        """Systemadministratören släpper någon annans lås med ett skäl (S3, B4)."""
+        user = require_sysadmin(request)
+        form = await request.form()
+        _gor(lambda conn: sa.tvinga_slapp(conn, nyckel, user, form.get("skal")))
+        return JSONResponse({"ok": True}, headers={"HX-Refresh": "true"})
+
+    @app.post("/api/styrdokument/{nyckel}/ladda-upp")
+    async def styrdok_ladda_upp(request: Request, nyckel: str, file: UploadFile = File(None)):
+        """En ny version ur en fil (S4). Kräver låset; personen har kvar dokumentet."""
+        from .api import MAX_FIL
+        from .store import get_store
+        user = _anvandare(request, nyckel)
+        form = await request.form()
+        data = await file.read(MAX_FIL + 1) if file else b""
+        if len(data) > MAX_FIL:
+            raise HTTPException(413, f"Filen är för stor. Största tillåtna storlek är {MAX_FIL // 1_000_000} MB.")
+        nr = _gor(lambda conn: sa.ladda_upp(conn, get_store(), nyckel, user, data, file.filename if file else "",
+                                            (file.content_type if file else "") or "", form.get("andring")))
+        return JSONResponse({"version": nr}, headers={"HX-Refresh": "true"})
+
+    @app.get("/installningar/styrdokument/{nyckel}/versioner/{nr}/fil")
+    async def styrdok_version_fil(request: Request, nyckel: str, nr: int):
+        """Originalfilen som en version laddades upp med (S4), som nedladdning."""
+        from urllib.parse import quote
+        from .store import get_store
+        _anvandare(request, nyckel)
+        sha, namn = _gor(lambda conn: sa.versionens_fil(conn, nyckel, nr))
+        try:
+            data = get_store().read(sha)
+        except FileNotFoundError:
+            raise HTTPException(404, "Filen finns inte.")
+        return Response(data, media_type="application/octet-stream", headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(namn or 'version')}",
+            "Content-Security-Policy": "sandbox; default-src 'none'", "Cache-Control": "no-store"})
+
+    @app.post("/api/styrdokument/{nyckel}/kommentar")
+    async def styrdok_kommentera(request: Request, nyckel: str):
+        """En kommentar i dokumentets tråd (S5). Inget lås behövs."""
+        user = require_role(request, *sa.KOMMENTERAR)
+        form = await request.form()
+        kid = _gor(lambda conn: sa.kommentera(conn, nyckel, user, form.get("text")))
+        return JSONResponse({"id": kid}, headers={"HX-Refresh": "true"})
+
+    @app.post("/api/styrdokument/kommentar/{kid}/klar")
+    async def styrdok_kommentar_klar(request: Request, kid: int):
+        """Markera en kommentar som klar (S5)."""
+        user = require_role(request, *sa.KOMMENTERAR)
+        _gor(lambda conn: sa.kommentar_klar(conn, kid, user))
+        return JSONResponse({"ok": True}, headers={"HX-Refresh": "true"})
+
     @app.post("/api/styrdokument/{nyckel}/puls")
     async def styrdok_puls(request: Request, nyckel: str):
         """Redigeringssidan är öppen (var 60:e sekund): förläng låset. Har personen förlorat det: ett besked, och 286
@@ -64,7 +126,9 @@ def registrera_rutter(app):
         user = _anvandare(request, nyckel)
         las = _gor(lambda conn: sa.puls(conn, nyckel, user))
         html = render_template("_styrdok_puls.html", {"las": las})
-        return Response(html, media_type="text/html", status_code=200 if las else 286)
+        # X-Ingen-Omladdning: app.js laddar annars om sidan efter en POST, och då försvinner texten man skriver.
+        return Response(html, media_type="text/html", status_code=200 if las else 286,
+                        headers={"X-Ingen-Omladdning": "1", **kvitto(None)})
 
     @app.get("/installningar/styrdokument/{nyckel}/redigera")
     async def styrdok_redigera(request: Request, nyckel: str):
@@ -81,7 +145,8 @@ def registrera_rutter(app):
                 return RedirectResponse(_sida(nyckel), status_code=303)
             html = render_template("styrdokument_redigera.html", {
                 "active": _aktiv(user), "user": user, "nyckel": nyckel, "titel": sd.titel(conn, nyckel), "las": las,
-                "text": sa.arbetstext(conn, nyckel), "version": sa.senaste(conn, nyckel), "kalla": sa.kalla(conn, nyckel)})
+                "text": sa.arbetstext(conn, nyckel), "version": sa.senaste(conn, nyckel), "kalla": sa.kalla(conn, nyckel),
+                "accept": sa.ACCEPT_VERSION})
         finally:
             conn.close()
         return Response(html, media_type="text/html")

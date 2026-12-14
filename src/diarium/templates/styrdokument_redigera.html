@@ -20,6 +20,17 @@
     <div class="knapprad"><button type="submit">Checka in</button>
         <button type="submit" class="sekundar" form="sd-slapp" id="sd-slapp-knapp">Släpp utan att spara</button></div>
 </form>
+<details class="kort-inne" id="ladda-upp-version">
+<summary>Ladda upp en ny version från en fil</summary>
+<p>Har ni skrivit dokumentet i Word, LibreOffice eller som PDF? Ladda upp filen. Texten blir en ny version, och filen sparas med den. Du har kvar dokumentet efteråt. Det du har skrivit här men inte checkat in ersätts av filens text.</p>
+<form hx-post="/api/styrdokument/{{ nyckel }}/ladda-upp" hx-encoding="multipart/form-data" hx-disabled-elt="find button">
+    <div class="form-row"><label for="sd-fil">Filen (DOCX, ODT, PDF, MD eller TXT)</label>
+        <input type="file" id="sd-fil" name="file" accept="{{ accept }}" required></div>
+    <div class="form-row"><label for="sd-fil-andring">Vad ändrar den nya versionen? En rad</label>
+        <input type="text" id="sd-fil-andring" name="andring" maxlength="200" required autocomplete="off"></div>
+    <div class="knapprad"><button type="submit" class="sekundar">Ladda upp som ny version</button></div>
+</form>
+</details>
 <form id="sd-slapp" hx-post="/api/styrdokument/{{ nyckel }}/slapp" hx-disabled-elt="#sd-slapp-knapp" hx-confirm="Släppa dokumentet utan att spara? Det du har ändrat sparas inte." hidden></form>
 </section>
 {% endblock %}

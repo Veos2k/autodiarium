@@ -865,10 +865,17 @@ KLART_API = [
     ("POST", r"/api/styrdokument/\d+/underskriven", "Klart. Det underskrivna dokumentet är registrerat och gäller nu."),
     ("POST", r"/api/styrdokument/\d+/ta-bort", "Klart. Utkastet är borttaget."),
     ("POST", r"/api/styrdokument/\w+/fardigt", "Klart. Det underskrivna dokumentet är registrerat och gäller nu."),
-    # Styrelsens rum S2 (docs/plan/2026-12-14_styrelsens_rum.md). Pulsen har inget kvitto: den går var 60:e sekund.
+    # Styrelsens rum S2 (docs/plan/2026-12-14_styrelsens_rum.md). Pulsen visar inget kvitto (kvitto(None) i svaret): den
+    # går var 60:e sekund.
+    ("POST", r"/api/styrdokument/\w+/puls", "Klart. Låset är förlängt."),
     ("POST", r"/api/styrdokument/\w+/checka-ut", "Klart. Dokumentet är utcheckat till dig. Ingen annan kan ändra det medan du skriver."),
     ("POST", r"/api/styrdokument/\w+/checka-in", "Klart. Ändringarna är en ny version, och dokumentet är incheckat."),
     ("POST", r"/api/styrdokument/\w+/slapp", "Klart. Dokumentet är incheckat utan ändringar."),
+    ("POST", r"/api/styrdokument/\w+/ladda-upp", "Klart. Filens text är en ny version. Du har kvar dokumentet."),
+    ("POST", r"/api/styrdokument/kommentar/\d+/klar", "Klart. Kommentaren är markerad som klar."),
+    ("POST", r"/api/styrdokument/\w+/kommentar", "Klart. Kommentaren är sparad."),
+    ("POST", r"/api/styrdokument/\w+/be-om", "Klart. Den som har dokumentet har fått din begäran."),
+    ("POST", r"/api/styrdokument/\w+/tvinga-slapp", "Klart. Låset är släppt, och den som hade dokumentet har fått ett mejl om det finns en adress."),
     ("POST", r"/api/styrdokument/\w+/publicera", "Klart. Det är sparat om dokumentet visas på den öppna sidan."),
     ("POST", r"/api/installningar/styrdokument-mapp", "Klart. Mappen för kopiorna på filservern är sparad."),
     ("POST", r"/api/behandlingar/forslag/\w+", "Klart. Behandlingen är med i listan. Fyll i systemet och ändra det som inte stämmer."),

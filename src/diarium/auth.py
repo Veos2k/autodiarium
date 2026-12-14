@@ -264,8 +264,9 @@ HUVUDMAN_VAGAR = re.compile(
     r"|mitt-konto|api/konto/(tema|rorelse|loggut-overallt|notiser|oppna-delar|nytt-losenord)|api/tur(/klar)?"
     r"|plan-mot-krankande-behandling|styrdokument(/styrelsepaket\.zip|/[a-z_0-9]+(/fil)?)?"
     # Styrelsens rum (docs/plan/2026-12-14_styrelsens_rum.md, B1): styrelsen arbetar med styrdokumenten.
-    r"|installningar/styrdokument(/[a-z_0-9]+(/redigera|/versioner)?)?"
-    r"|api/styrdokument/[a-z_0-9]+/(utkast|fardigt|checka-ut|checka-in|slapp|puls)"
+    r"|installningar/styrdokument(/[a-z_0-9]+(/redigera|/versioner(/\d+/fil)?)?)?"
+    r"|api/styrdokument/[a-z_0-9]+/(utkast|fardigt|checka-ut|checka-in|slapp|puls|be-om|ladda-upp|kommentar)"
+    r"|api/styrdokument/kommentar/\d+/klar"
     r"|api/styrdokument/\d+/(pdf|underskriven|ta-bort)"
     r"|hjalp|hjalp/handbok/huvudman"
     r"|loggut|epost-verifiera(/skicka|/kod)?|tema\.css|varumarke/logga)$")

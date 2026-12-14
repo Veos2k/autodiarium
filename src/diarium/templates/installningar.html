@@ -132,10 +132,10 @@ finns kvar i loggen. <strong>Återställ konto</strong> om någon har tappat bor
             {# Uppdraget i styrelsen visas vid underskrifterna (docs/plan/2026-12-14_styrelsens_rum.md S1). #}
             <details class="ny-kod">
                 <summary>Uppdrag i styrelsen</summary>
-                <form hx-post="/api/anvandare/{{ a.id }}/uppdrag" hx-disabled-elt="button">
+                <form data-autospara hx-post="/api/anvandare/{{ a.id }}/uppdrag" hx-trigger="input delay:800ms, change" hx-target="#sparat-uppdrag-{{ a.id }}">
                     <label for="uppdrag-{{ a.id }}">Uppdrag för {{ a.namn }}, till exempel Ordförande</label>
                     <input type="text" id="uppdrag-{{ a.id }}" name="uppdrag" maxlength="80" value="{{ a.uppdrag or '' }}">
-                    <button type="submit">Spara uppdraget</button>
+                    <span id="sparat-uppdrag-{{ a.id }}" class="sparat" role="status" aria-live="polite"></span>
                 </form>
             </details>
             {% endif %}

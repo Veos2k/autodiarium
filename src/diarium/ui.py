@@ -5137,6 +5137,8 @@ def register_ui_routes(app):
             las = styrdok_arbete.las(conn, nyckel)
             versioner = conn.execute("SELECT COUNT(*) FROM styrdok_version WHERE nyckel = ?", (nyckel,)).fetchone()[0]
             version = styrdok_arbete.senaste(conn, nyckel)
+            kommentarer = (styrdok_arbete.kommentarer(conn, nyckel) if user["roll"] in styrdok_arbete.KOMMENTERAR
+                           else None)
             if version:
                 version["namn"] = styrdok_arbete._namn(conn, version["skapad_av"])
             publik = styrdokument.publiceras(conn, nyckel)
@@ -5151,7 +5153,7 @@ def register_ui_routes(app):
             "active": {"ADMIN": "installningar", "HUVUDMAN": "huvudman"}.get(user["roll"], "eht"), "user": user, "d": d, "g": g, "sd": sd, "text": text, "luckor": styrdokument.luckor(text),
             "publik": publik, "valbar": nyckel in styrdokument.VALBAR_PUBLICERING and user["roll"] == "ADMIN",
             "valen": valen, "val": val, "galler_val": valen.get((g or {}).get("val") or ""),
-            "accept": styrdokument.ACCEPT, "las": las, "versioner": versioner, "version": version,
+            "accept": styrdokument.ACCEPT, "las": las, "versioner": versioner, "version": version, "kommentarer": kommentarer,
             "eht_plan_stat": eht_plan_stat, "behandling": behandling,
             "ai_pagar": bool(behandling) and dpia_mod.pagar(behandling),
             # Texten ger dataskyddsombudet en uppgift, men skolan har inget.

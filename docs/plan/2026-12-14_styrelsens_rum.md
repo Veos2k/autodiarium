@@ -104,10 +104,22 @@ Plan 2026-12-14. Skriven av agenten på skolservern (mgmt) och byggd på grenen 
   och går inte medan någon annan har dokumentet utcheckat (409).
 - **F6: vad som räknas som en ändring.** Tomma rader och indrag räknas inte: redigeraren skriver om dem utan att texten
   ändras. Version 1 jämförs med texten den utgick från (mallen, utkastet eller det gällande dokumentet).
+- **F7: "Be om att få dokumentet" utan e-post.** Har den som har låset ingen e-postadress, eller är e-posten inte
+  inställd, sparas begäran ändå. Den syns på redigeringssidan (pulsen) och på dokumentets sida, och kvittot säger att
+  inget mejl skickades. Svaret är 409 inom 15 minuter från samma persons förra begäran.
+- **F8: tvingad frisläppning.** Skälet (högst 300 tecken) står i loggen och i mejlet till den som hade låset.
+- **F9: uppladdad version.** Den som laddar upp har kvar låset efteråt. Word, LibreOffice och PDF ger ett stycke per
+  rad; rubriker och listor i Word följer inte med som Markdown. En skannad fil utan text nekas (400).
+- **F10: kommentarer.** Bara styrelsen, registratorn och systemadministratören ser och skriver dem (rektorn inte, inte
+  heller i planen mot kränkande behandling). En kommentar kopplas till den senaste versionen när den skrivs. "Klar" kan
+  inte ångras.
 
 ## Status
 | Steg | Kod och tester | Visuellt | Commit |
 |---|---|---|---|
 | S0 | Hela sviten från v2026.12.14.2: 1772 gröna, 16 överhoppade, 1 röd: `test_sakerhet_pass03::test_sakerhetskopians_nyckel_godkanns_bara_en_i_taget` (gpg finns inte på maskinen, felet finns redan från början). Node-testerna kräver `node` på PATH (Playwrights node används). | Skärmbildsverktyget (utanför repot) loggar in som alla sex rollerna i en lokal demo; startsidorna kontrollerade | – (inget i repot) |
 | S1 | `test_styrelsens_rum_s1.py` 4 gröna; styrdokument-, huvudman-, docs- och guide-testerna 107 gröna | Styrelsens Idag (1280, 390), översikten och ett dokument som ordföranden (1280, 390), ett dokument som väntar som ledamoten, uppdraget under Användare som systemadministratören | 04b03ff |
-| S2 | `test_styrelsens_rum_s2.py` 5 gröna; styrdokument-, huvudman-, docs- och guide-testerna 108 gröna. `test_styrdokument.py` följer redigeraren till redigeringssidan (kommentar i testet) | Dokumentets sida ledig och efter incheckning, redigeringssidan (1280, 390), versionerna (1280, 390), ledamoten ser ordförandens lås, registratorns översikt med låset, "Släpp utan att spara" | S2 |
+| S2 | `test_styrelsens_rum_s2.py` 5 gröna; styrdokument-, huvudman-, docs- och guide-testerna 108 gröna. `test_styrdokument.py` följer redigeraren till redigeringssidan (kommentar i testet) | Dokumentets sida ledig och efter incheckning, redigeringssidan (1280, 390), versionerna (1280, 390), ledamoten ser ordförandens lås, registratorns översikt med låset, "Släpp utan att spara" | bdfe515 |
+| S3 | `test_styrelsens_rum_s3.py` 4 gröna. Hela sviten (efter S3–S5): 1789 gröna, 16 överhoppade, 1 röd (gpg, samma som i S0). Fyra äldre tester följer besluten, med kommentar: sju demokonton (B1) i `test_roller_demo.py` och `test_varumarke_och_inloggning.py`, styrelsens länk till dokumentets sida i `test_genomgang_ux_admin.py` | Ledamoten ber om dokumentet (390) och får 409 vid andra försöket, ordföranden ser begäran via pulsen (1280), systemadministratören tvingar fram frisläppning med skäl (1280), ordföranden förlorar låset: texten finns kvar och "Checka in" nekas (1280). Fel hittat och rättat: pulsen laddade om redigeringssidan (`X-Ingen-Omladdning`) | se S5 |
+| S4 | `test_styrelsens_rum_s4.py` 2 gröna | Uppladdning av en Word-fil på redigeringssidan och texten efteråt (1280), versionslistan med länk till filen, nedladdningen | se S5 |
+| S5 | `test_styrelsens_rum_s5.py` 2 gröna; fokuserade 58 gröna | Kommentarer som registratorn (1280) och ledamoten (390), "Markera som klar" och "Klara (1)"; rektorn ser inga kommentarer | S3–S5 |

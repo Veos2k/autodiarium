@@ -185,7 +185,9 @@ def test_g38_g39_elevarende_process_och_styrelsens_styrdokument(env):
     logga_in(client, "HUVUDMAN")
     rad = next(li for li in _soup(client, "/huvudman").select("#huvudman-att-gora li")
                if "Rutin: begäran om allmän handling" in li.get_text())
-    assert rad.a["href"] == "/styrdokument/styrelsepaket.zip" and client.get(rad.a["href"]).status_code == 200
+    # Styrelsen når dokumentets sida sedan styrelsens rum S1 (B1, beslut av användaren 2026-12-14); förut fick den bara
+    # styrelsepaketet. Paketet finns kvar på översikten.
+    assert rad.a["href"] == "/installningar/styrdokument/rutin_begaran" and client.get(rad.a["href"]).status_code == 200
     assert "Plan mot kränkande behandling" not in _soup(client, "/huvudman").select_one("#att-gora").get_text()
 
 

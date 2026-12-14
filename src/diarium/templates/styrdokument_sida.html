@@ -109,11 +109,35 @@
 {% if not las or las.anvandare_id == user.id %}
 <form hx-post="/api/styrdokument/{{ d.nyckel }}/utkast" hx-disabled-elt="find button">
     {% if valen %}<input type="hidden" name="val" value="{{ val }}">{% endif %}
-    <textarea id="sd-text" name="text" hidden readonly>{{ text }}</textarea>
+    <textarea id="sd-text" name="text" hidden readonly aria-label="Texten som blir dokumentet för underskrift">{{ text }}</textarea>
     <div class="knapprad"><button type="submit">Gör dokumentet för underskrift</button></div>
 </form>
 {% endif %}
 </section>
+
+{% if kommentarer is not none %}
+{# Kommentarer (styrelsens rum S5): en tråd per dokument, kopplad till en version. Inget lås behövs. #}
+{% set oppna = kommentarer | rejectattr("klar_at") | list %}
+{% set klara = kommentarer | selectattr("klar_at") | list %}
+<section class="kort" id="kommentarer" aria-labelledby="kommentarer-rubrik">
+<h2 id="kommentarer-rubrik"><span class="del-ikon">{{ ikon("chatt") }}</span>Kommentarer{% if oppna %} <span class="badge">{{ oppna | length }}</span>{% endif %}</h2>
+{% macro kommentar(k) %}
+<article class="kommentar{% if k.klar_at %} klar{% endif %}" data-id="{{ k.id }}">
+<p class="kommentar-om"><strong>{{ k.namn }}</strong> <small>{{ k.skapad_at | datum }}{% if k.version_nr %}, version {{ k.version_nr }}{% endif %}</small></p>
+<p class="kommentar-text">{{ k.text }}</p>
+{% if k.klar_at %}<p><small><span class="badge badge-ok">Klar</span> {{ k.klar_namn }}, {{ k.klar_at | datum }}</small></p>
+{% else %}<form hx-post="/api/styrdokument/kommentar/{{ k.id }}/klar" hx-disabled-elt="find button"><div class="knapprad"><button type="submit" class="sekundar liten">{{ ikon("bock") }} Markera som klar</button></div></form>{% endif %}
+</article>
+{% endmacro %}
+{% if oppna %}{% for k in oppna %}{{ kommentar(k) }}{% endfor %}{% else %}<p class="tom-text">Inga kommentarer som väntar.</p>{% endif %}
+{% if klara %}<details id="kommentarer-klara"><summary>Klara ({{ klara | length }})</summary>{% for k in klara %}{{ kommentar(k) }}{% endfor %}</details>{% endif %}
+<form hx-post="/api/styrdokument/{{ d.nyckel }}/kommentar" hx-disabled-elt="find button" class="kommentar-ny">
+    <div class="form-row"><label for="kommentar-text">Ny kommentar{% if version %} till version {{ version.nr }}{% endif %}</label>
+        <textarea id="kommentar-text" name="text" rows="3" maxlength="2000" required></textarea></div>
+    <div class="knapprad"><button type="submit">Kommentera</button></div>
+</form>
+</section>
+{% endif %}
 
 <details class="kort" id="fardigt">
 <summary>Har ni redan ett underskrivet dokument?</summary>

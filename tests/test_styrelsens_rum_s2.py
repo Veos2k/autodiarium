@@ -136,6 +136,7 @@ def test_laset_loper_ut_och_pulsen_forlanger_det_som_langst_atta_timmar(env, klo
     klocka[0] = start + timedelta(minutes=25)
     r = client.post("/api/styrdokument/rutin_begaran/puls", headers=_h(client))
     assert r.status_code == 200 and "Du har dokumentet" in r.text
+    assert r.headers["X-Ingen-Omladdning"] == "1"  # sidan laddas inte om: texten man skriver finns kvar
     klocka[0] = start + timedelta(minutes=50)
     logga_in_ledamot(client)
     assert checka_ut(client).status_code == 409

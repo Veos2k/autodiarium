@@ -12,6 +12,7 @@
 <article class="version" data-nr="{{ v.nr }}">
 <h2>Version {{ v.nr }}</h2>
 <p class="version-om">{{ v.andring }} <small>{{ v.namn }}, {{ v.skapad_at | datum }}</small></p>
+{% if v.fil_sha256 %}<p><a href="/installningar/styrdokument/{{ nyckel }}/versioner/{{ v.nr }}/fil">Ladda ner filen: {{ v.fil_namn }}</a></p>{% endif %}
 <details{% if loop.first %} open{% endif %}><summary>{{ "Skillnaden mot version " ~ (v.nr - 1) if v.nr > 1 else "Skillnaden mot texten den utgick från" }}</summary>
 {% if v.skillnad %}<div class="skillnad" role="list">
 {% for r in v.skillnad %}{% if r.typ == "lagd" %}<ins role="listitem">{{ r.text or " " }}</ins>{% elif r.typ == "borttagen" %}<del role="listitem">{{ r.text or " " }}</del>{% elif r.typ == "hopp" %}<span class="skillnad-hopp" role="listitem">…</span>{% else %}<span role="listitem">{{ r.text or " " }}</span>{% endif %}
