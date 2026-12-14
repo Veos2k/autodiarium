@@ -54,7 +54,7 @@
     <div class="granskning-jamforelse">
         <div>
             <h4>I diariet</h4>
-            <table class="fakta">
+            <table class="fakta" aria-label="Uppgifter i diariet">
                 <tr><th scope="row">Beskrivning</th><td>{{ h.beskrivning or "–" }}</td></tr>
                 <tr><th scope="row">Datum</th><td>{{ (h.inkom_at or h.upprattad_at) | datum }}</td></tr>
                 <tr><th scope="row">Registrerad</th><td>{% if h.registrerad_at %}{{ h.registrerad_at | datum }}
@@ -68,7 +68,7 @@
         <div class="granskning-oppet">
             <h4>I Öppet diarium</h4>
             {% if portal and h.publik %}
-            <table class="fakta">
+            <table class="fakta" aria-label="Uppgifter i Öppet diarium">
                 <tr><th scope="row">Beskrivning</th><td>{{ h.publik.beskrivning or "–" }}</td></tr>
                 <tr><th scope="row">Visas</th><td>{% if h.publik.maskerad %}<span class="badge badge-varning">Maskerad</span>{% else %}<span class="badge badge-ok">Utan maskning</span>{% endif %}</td></tr>
                 <tr><th scope="row">Filer</th><td>{{ h.publik.filer | length }} {{ "fil" if h.publik.filer | length == 1 else "filer" }}</td></tr>

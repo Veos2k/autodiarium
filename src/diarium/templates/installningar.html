@@ -87,7 +87,7 @@ diariet tar fram ett och visar det en gång. <strong>Stäng av</strong> den som 
 finns kvar i loggen. <strong>Återställ konto</strong> om någon har tappat bort sitt lösenord och inte kommer åt sin e-post.
 <strong>Ta bort konto</strong> om adressen ska kunna registreras på nytt. Varje ändring står i loggen.</p>
 <div class="tabellram">
-<table id="anvandare" class="staplad">
+<table id="anvandare" class="staplad" aria-label="Användare">
     <thead><tr><th scope="col">Namn</th><th scope="col">Roll</th><th scope="col">Får besluta</th><th scope="col">Status</th><th scope="col">Senast inloggad</th><th scope="col">Åtgärd</th></tr></thead>
     <tbody>
     {% for a in anvandare %}
@@ -296,7 +296,7 @@ ett underskrivet delegationsbeslut (Vem får besluta, nedan).</p>
 <details class="installning" id="kallor">
 <summary><span class="del-ikon">{{ ikon("inkorg") }}</span><h3>Vägar in i diariet</h3><span class="kort-om">Hur handlingar kommer in av sig själva</span><span class="del-status">{% if kallor | selectattr("status", "equalto", "EJ_INSTALLD") | list %}<span class="badge badge-varning">Något är inte inställt</span>{% else %}<span class="badge badge-ok">Alla aktiva</span>{% endif %}</span></summary>
 <p>Förutom på sidan Skapa kommer handlingar in på de här vägarna.</p>
-<table>
+<table aria-label="Vägar in i diariet">
     <thead><tr><th scope="col">Väg in</th><th scope="col">Vad</th><th scope="col">Läge</th></tr></thead>
     <tbody>
     {% for k in kallor %}
@@ -524,7 +524,7 @@ adressen som användarnamn. Fråga den som sköter Microsoft 365 om kontot får 
 <p>Här ser du om skolans inlämningsmappar fungerar och hur många filer som har lästs in i dag. Systemadministratören lägger till eller ändrar mapparna.</p>
 {% if inlamningsmappar %}
 <div class="tabellram">
-<table>
+<table aria-label="Inlämningsmappar">
     <thead><tr><th scope="col">Mapp</th><th scope="col">Beskrivning</th><th scope="col">Läge</th><th scope="col">I dag</th></tr></thead>
     <tbody>
     {% for m in inlamningsmappar %}{% set l = mapp_lage.get(m.sokvag) %}{% set fel = l and l.fel %}{% set d = mapp_idag[m.sokvag] %}
@@ -846,7 +846,7 @@ Siv Sandberg;Fritidspedagog;siv@exempelskolan.se;Fritidshem;Fritidshemmet</code>
 {% if skolregister_icke_google %}
 <details class="sokande" id="skolregister-icke-google">
 <summary>Importerade och manuella personer ({{ skolregister_icke_google | length }})</summary>
-<div class="tabellram"><table class="traffar">
+<div class="tabellram"><table class="traffar" aria-label="Importerade och manuella personer">
     <thead><tr><th scope="col">Namn</th><th scope="col">Roll</th><th scope="col">Avdelning / titel</th><th scope="col">Enhet</th><th scope="col">Status</th><th scope="col">Åtgärd</th></tr></thead>
     <tbody>
     {% for p in skolregister_icke_google %}
@@ -1048,7 +1048,7 @@ Siv Sandberg;Fritidspedagog;siv@exempelskolan.se;Fritidshem;Fritidshemmet</code>
 <p>Varje förslag från AI-stödet får en färg: grön, gul eller röd. Här ser du hur ofta förslagen godkändes utan att någon
 ändrade något, för varje färg. Godkänns nästan alla gröna förslag utan ändring under en längre tid, kan ni granska de
 gröna snabbare. Gula och röda ska alltid granskas noga.</p>
-<table>
+<table aria-label="AI-stödets träffsäkerhet">
 <thead><tr><th scope="col">Färg</th><th scope="col">Granskade</th><th scope="col">Godkända utan ändring</th><th scope="col">Oftast ändrat</th></tr></thead>
 <tbody>
 {% for niva in ("GRON", "GUL", "ROD") %}{% set s = traffsakerhet[niva] %}

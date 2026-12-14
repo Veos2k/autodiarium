@@ -8,6 +8,16 @@ import contextvars
 from collections import Counter
 
 _request_var = contextvars.ContextVar('request', default=None)
+_render_db_var = contextvars.ContextVar('render_db', default=None)
+
+
+@functools.lru_cache(maxsize=512)
+def _pdf_sidor(sha256):
+    """Antal sidor i en PDF i filförrådet (innehållsadresserad av sha256, ändras aldrig; P4-11)."""
+    import pymupdf
+    from .store import get_store
+    with pymupdf.open(stream=get_store().read(sha256)) as doc:
+        return doc.page_count
 from datetime import datetime, timedelta, timezone
 
 from fastapi import Request, HTTPException, Response
@@ -166,11 +176,12 @@ def avgift_text(s):
     return f"Första sidan kostar {_kr(grund)} kr, och varje sida därutöver {_kr(kr)} kr"
 
 
-def _styrdok_att_gora(conn):
+def _styrdok_att_gora(conn, sd_akt=None):
     """Styrdokument som krävs i år (tidigast 2027) och som saknas, väntar på underskrift eller ska ses över: antal per läge."""
-    from .styrdokument import aktuella
-    akt, _framtida = aktuella(conn)
-    n = Counter(d["kod"] for d in akt if d["kod"] != "GALLER" and not (d["kod"] == "SAKNAS" and d.get("vid_behov")))
+    if sd_akt is None:
+        from .styrdokument import aktuella
+        sd_akt, _framtida = aktuella(conn)
+    n = Counter(d["kod"] for d in sd_akt if d["kod"] != "GALLER" and not (d["kod"] == "SAKNAS" and d.get("vid_behov")))
     return dict(n) if n else None
 
 
@@ -771,7 +782,15 @@ def render_template(name, context):
         except Exception:
             ctx["portal_pa"] = False
     template = jinja_env.get_template(name)
-    return template.render(**ctx)
+    # Dela en lat DB-anslutning + cache för {{ h | diarienr }} under mallrenderingen (P4-4 / F7).
+    holder = [None, {}]
+    tok = _render_db_var.set(holder)
+    try:
+        return template.render(**ctx)
+    finally:
+        _render_db_var.reset(tok)
+        if holder[0] is not None:
+            holder[0].close()
 
 
 def _valt_tema(user, forhand=""):
@@ -1010,12 +1029,25 @@ def _diarienr_filter(h):
         if h is None:
             return ""
     from .api import get_db
+    try:
+        hid = int(h)
+    except (ValueError, TypeError):
+        return ""
+    holder = _render_db_var.get()
+    if holder is not None:
+        if hid in holder[1]:
+            return holder[1][hid]
+        if holder[0] is None:
+            holder[0] = get_db()
+        r = holder[0].execute("SELECT h.lopnr, a.arende_nr FROM handling h LEFT JOIN arende a ON a.id = h.arende_id "
+                              "WHERE h.id = ?", (hid,)).fetchone()
+        svar = diarienummer(r[0], r[1]) if r else ""
+        holder[1][hid] = svar
+        return svar
     conn = get_db()
     try:
         r = conn.execute("SELECT h.lopnr, a.arende_nr FROM handling h LEFT JOIN arende a ON a.id = h.arende_id "
-                         "WHERE h.id = ?", (int(h),)).fetchone()
-    except (ValueError, TypeError):
-        return ""
+                         "WHERE h.id = ?", (hid,)).fetchone()
     finally:
         conn.close()
     return diarienummer(r[0], r[1]) if r else ""
@@ -1298,8 +1330,9 @@ def register_ui_routes(app):
             from .tjanst import att_gora as tjanst_att_gora
             from .service import notiser_sedan_sist, auto_godkann_pa as _auto_godkann_pa, godkann_hinder as _godkann_hinder, tagg_forslag
             from .idag import pagaende_processer
-            from . import semesterlage as _semesterlage
-            dag1 = _dag1_checklista(conn, user) if user["roll"] == "ADMIN" else None
+            from . import semesterlage as _semesterlage, styrdokument as _sd
+            sd_akt = _sd.aktuella(conn)[0] if user["roll"] == "ADMIN" else None
+            dag1 = _dag1_checklista(conn, user, sd_akt=sd_akt) if user["roll"] == "ADMIN" else None
             html = render_template("idag.html", {
                 "active": "idag",
                 "user": user,
@@ -1325,7 +1358,7 @@ def register_ui_routes(app):
                 "sedan_sist": notiser_sedan_sist(conn, user),
                 "att_gora": att_gora(conn, user),
                 "huvudman_lista": att_anmala_huvudman(conn) if user["roll"] == "BESLUTSFATTARE" else None,
-                "styrdok": _styrdok_att_gora(conn) if user["roll"] == "ADMIN" else None,
+                "styrdok": _styrdok_att_gora(conn, sd_akt=sd_akt) if user["roll"] == "ADMIN" else None,
                 "kalender": _kalender_snart(conn, user.get("rollkod") or user["roll"]) if user["roll"] in ("ADMIN", "BESLUTSFATTARE") else None,
                 "falt_namn": FALT_NAMN,
             })
@@ -1394,7 +1427,7 @@ def register_ui_routes(app):
         sida = heltal(request.query_params.get("sida"), 1, 1, 100_000)
         # En lång lista laddas en sida i taget: sidan visar de första, och nästa sida hämtas när man rullar ned
         # (bara_rader=1 ger bara raderna). visade=N: så många rader visades, så att Tillbaka visar lika många igen.
-        from .soklista import PER_SIDA, AUTO_VISA, MAX_VISA, arende_lista, arende_antal
+        from .soklista import PER_SIDA, AUTO_VISA, MAX_VISA, arende_lista, arende_antal, arende_antal_per_typ
         qp = request.query_params
         bara_rader = qp.get("bara_rader") == "1"
         try:
@@ -1419,12 +1452,15 @@ def register_ui_routes(app):
             a_sort = qp.get("sort", "nr") if visa == "arenden" else "nr"
             a_ordning = qp.get("ordning", "fallande") if visa == "arenden" else "fallande"
             a_process = p["process"] if visa == "arenden" else ""
-            arenden_antal = arende_antal(conn, p["q"], a_status if visa == "arenden" else "", a_process, a_typ if visa == "arenden" else "", a_beslut)
             # Begäran är också ärenden. Knapparna Alla, Ärenden och Begäran visar hur många av varje det finns med de andra valen.
             if a_typ == "arende":
                 a_typ = "ARENDE"  # gamla länkar: Ärenden heter nu Allmän
-            typ_antal = ({t: arende_antal(conn, p["q"], a_status, a_process, t, a_beslut) for t in ("", *ARENDE_TYPER, "begaran")}
-                         if visa == "arenden" and not bara_rader else {})
+            if visa == "arenden" and not bara_rader:
+                typ_antal = arende_antal_per_typ(conn, p["q"], a_status, a_process, a_beslut)
+                arenden_antal = typ_antal.get(a_typ, typ_antal[""])
+            else:
+                typ_antal = {}
+                arenden_antal = arende_antal(conn, p["q"], a_status if visa == "arenden" else "", a_process, a_typ if visa == "arenden" else "", a_beslut)
             # Visa typ: Alla, Allmän och Begäran alltid, andra typer när det finns sådana ärenden (eller typen är vald).
             typ_val = [(t, namn) for t, namn in [("", "Alla"), *ARENDE_TYPER.items(), ("begaran", "Begäran")]
                        if t in ("", "ARENDE", "begaran") or typ_antal.get(t) or a_typ == t]
@@ -1661,6 +1697,7 @@ def register_ui_routes(app):
             # Hämta detaljer för varje handling i stickprovet
             from . import bladdra
             portal = bladdra.portal_pa(conn)
+            maskade = bladdra.publika_maskade(conn) if portal else {}
             stickprov = []
             for hid in stickprov_ids:
                 h = conn.execute("SELECT h.*, a.arende_nr FROM handling h LEFT JOIN arende a ON a.id = h.arende_id "
@@ -1677,8 +1714,8 @@ def register_ui_routes(app):
                         if falt in h and h[falt]:
                             h[falt] = "[sekretess]"
                     # Jämförelsen: vad allmänheten ser i Öppet diarium + exakt orsak när den inte visas.
-                    h["publik"] = bladdra.publik_handling(conn, hid) if portal else None
-                    h["publik_hinder"] = [] if h["publik"] else bladdra.publik_hinder(conn, hid, portal=portal)
+                    h["publik"] = bladdra.publik_handling(conn, hid, maskade=maskade) if portal else None
+                    h["publik_hinder"] = [] if h["publik"] else bladdra.publik_hinder(conn, hid, portal=portal, maskade=maskade)
                     # När registrerades den? Den första CREATE-raden i loggen. Jämförs med när den kom in eller upprättades.
                     reg = conn.execute("SELECT MIN(ts) FROM audit_logg WHERE tabell = 'handling' AND rad_id = ? AND atgard = 'CREATE'",
                                        (str(hid),)).fetchone()[0]
@@ -3750,7 +3787,7 @@ def register_ui_routes(app):
         ovriga_oppen = any(x in ovriga_ids for x in aktiva if x)
         return utvalda, ovriga, ovriga_oppen
 
-    def _dag1_checklista(conn, user):
+    def _dag1_checklista(conn, user, sd_akt=None):
         """5-stegs 'Dag 1 — Kom igång'-checklista för ADMIN/SYSADMIN härledd ur verkligt tillstånd (P4-EXT-01)."""
         row = conn.execute("SELECT dag1_dold FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
         dold = bool(row and row["dag1_dold"])
@@ -3762,7 +3799,8 @@ def register_ui_routes(app):
         steg3_klar = aktiva_anv >= 2 and (_del.galler(conn) is not None)
         _ihp.forbered(conn)
         steg4_klar = _ihp.gallande(conn) is not None
-        sd_akt, _ = _sd.aktuella(conn)
+        if sd_akt is None:
+            sd_akt, _ = _sd.aktuella(conn)
         oblig_saknas = sum(1 for d in sd_akt if d["kod"] == "SAKNAS" and not d.get("vid_behov"))
         steg5_klar = oblig_saknas == 0
         steg = [
@@ -4353,10 +4391,7 @@ def register_ui_routes(app):
                 text = next((f["extraherad_text"] for f in fl if (f["extraherad_text"] or "").strip()), None)
                 if pdf:
                     try:
-                        import pymupdf
-                        from .store import get_store
-                        with pymupdf.open(stream=get_store().read(pdf["sha256"])) as doc:
-                            sidor = doc.page_count
+                        sidor = _pdf_sidor(pdf["sha256"])
                         forhand = {"typ": "pdf", "id": pdf["id"], "sidor": min(sidor, 10), "totalt": sidor}
                     except Exception:  # noqa: BLE001  en trasig PDF visas som text eller inte alls
                         forhand = None

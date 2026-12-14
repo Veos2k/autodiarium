@@ -75,14 +75,14 @@ _INTE_BEGARAN = (
     "WHERE x IS NOT NULL)")
 
 
-def villkor(conn, publik):
+def villkor(conn, publik, maskade=None):
     """SQL-villkor (med parametrar) för de handlingar som syns. publik: portalens regler."""
     if not publik:
         from .soklista import UTAN_ELEVARENDEN, inte_elev_sql
         if UTAN_ELEVARENDEN.get():  # revisorn: elevärendena bara anonymiserade, i en egen lista (2026-10-25)
             return "h.gallrad_at IS NULL AND h.makulerad_at IS NULL AND " + inte_elev_sql(), []
         return "h.gallrad_at IS NULL AND h.makulerad_at IS NULL", []
-    maskade = list(publika_maskade(conn))
+    maskade_ids = list(publika_maskade(conn) if maskade is None else maskade)
     # En handling i ett ärende där någon har skyddade personuppgifter syns bara som en version som rektorn har prövat
     # (ett beslut), aldrig av sig själv: redan att handlingen finns kan visa var personen går i skolan (2026-10-23).
     from .service import skydd_sql
@@ -90,8 +90,8 @@ def villkor(conn, publik):
            "AND h.allman_status = 'ALLMAN' AND " + _INTE_BEGARAN + " AND ((NOT " + skydd_sql() + " AND "
            + _UTAN_MARKERING + " AND " + _PROVAD
            + " AND (" + _INTE_ELEVARENDE + " OR " + _PROVAD_AV_MANNISKA + "))"
-           + (f" OR h.id IN ({','.join('?' * len(maskade))})" if maskade else "") + ")")
-    return sql, maskade
+           + (f" OR h.id IN ({','.join('?' * len(maskade_ids))})" if maskade_ids else "") + ")")
+    return sql, maskade_ids
 
 
 def _datum_sql():
@@ -200,9 +200,11 @@ def trad(conn, publik=False, process=None, ar=None, taggar=(), q=""):
     return ut
 
 
-def publik_handling(conn, hid):
+def publik_handling(conn, hid, maskade=None):
     """En handling i portalen, med de filer som får visas, eller None."""
-    sql, par = villkor(conn, True)
+    if maskade is None:
+        maskade = publika_maskade(conn)
+    sql, par = villkor(conn, True, maskade=maskade)
     h = conn.execute("SELECT h.id, h.lopnr, h.beskrivning, h.riktning, h.process_kod, h.sekretess_lagrum, "
                      + _datum_sql() + " AS datum, a.id AS a_id, a.arende_nr, a.rubrik AS a_rubrik, a.typ AS a_typ, "
                      "a.sekretess_lagrum AS a_sekretess, p.namn AS process_namn "
@@ -214,12 +216,15 @@ def publik_handling(conn, hid):
     h["a_rubrik"] = publik_rubrik(h["a_typ"], h["a_rubrik"])
     if json.loads(h["a_sekretess"] or "[]"):
         h["a_id"] = h["arende_nr"] = h["a_rubrik"] = None
-    h["filer"] = [f for f in publika_filer(conn, hid) if publik_pdf(conn, f["id"])]
+    if publik_godkand(conn, hid, maskade=maskade):
+        h["filer"] = [f for f in publika_filer(conn, hid, maskade=maskade) if fil_kan_visas_publikt(conn, f["id"])]
+    else:
+        h["filer"] = []
     h["maskerad"] = bool(json.loads(h["sekretess_lagrum"] or "[]"))
     return h
 
 
-def publik_hinder(conn, hid, portal=None):
+def publik_hinder(conn, hid, portal=None, maskade=None):
     """Exakta, specifika skäl till att handlingen inte visas i Öppet diarium (tom lista = visas).
     Speglar villkor(conn, publik=True) direkt så förklaringen på /granskning alltid stämmer (användaren 2026-12-07)."""
     from .service import ELEVARENDE_TYPER, skydd_sql
@@ -257,7 +262,7 @@ def publik_hinder(conn, hid, portal=None):
     ).fetchone() is not None
     if ar_begaran:
         hinder.append("Handlingar som hör till en begäran om allmän handling eller GDPR visas aldrig i Öppet diarium.")
-    maskade = publika_maskade(conn)
+    maskade = publika_maskade(conn) if maskade is None else maskade
     if hid not in maskade:
         har_skydd = conn.execute(
             f"SELECT 1 FROM handling h WHERE h.id = ? AND ({skydd_sql()})",
@@ -296,9 +301,9 @@ def publik_hinder(conn, hid, portal=None):
     return hinder
 
 
-def publika_filer(conn, hid):
+def publika_filer(conn, hid, maskade=None):
     """Filerna som får visas i portalen: de maskerade versionerna, eller PDF-versionerna när inget är markerat."""
-    maskade = publika_maskade(conn).get(hid)
+    maskade = (publika_maskade(conn) if maskade is None else maskade).get(hid)
     h = conn.execute("SELECT sekretess_lagrum, sekretess_falt FROM handling WHERE id = ?", (hid,)).fetchone()
     if not h:
         return []
@@ -489,6 +494,49 @@ def _indata(conn, fil_id):
     return (f["sha256"], text_sha, *_personer(conn, f["handling_id"]))
 
 
+@functools.lru_cache(maxsize=256)
+def _kan_svarta(bas_sha, text_sha, fraser, ord_):
+    """Snabb kontroll utan 150-dpi-rastrering om filen klarar samma svärtningsregler som _svarta (P4-9 / F3)."""
+    import pymupdf
+    from .store import get_store
+    store = get_store()
+    bas = pymupdf.open(stream=store.read(bas_sha))
+    kalla = pymupdf.open(stream=store.read(text_sha)) if text_sha != bas_sha else bas
+    try:
+        if len(kalla) != len(bas):
+            return False
+        rutor, text = _rutor(kalla, fraser, ord_)
+        from .skanning import maskinlast
+        if not text or any(maskinlast(s) for s in kalla):
+            return False
+        if text_sha == bas_sha:
+            for s, r in rutor:
+                h = min(2.5, r.height * 0.22)
+                rect = pymupdf.Rect(r.x0 + 1, r.y0 + h, r.x1, r.y1 - h)
+                bas[s].add_redact_annot(rect, fill=(0, 0, 0))
+            for page in bas:
+                page.apply_redactions()
+            if _kvar(bas, fraser):
+                return False
+        return True
+    finally:
+        if kalla is not bas:
+            kalla.close()
+        bas.close()
+
+
+def fil_kan_visas_publikt(conn, fil_id):
+    """Kan filen svärtas och visas i portalen utan att rastrera varje sida till PNG (P4-9 / F3)?"""
+    indata = _indata(conn, fil_id)
+    if not indata:
+        return False
+    try:
+        return _kan_svarta(*indata)
+    except Exception as e:  # en trasig PDF visas inte
+        print(f"fil_kan_visas_publikt {fil_id}: {e}")
+        return False
+
+
 def svart_kopia(conn, fil_id):
     """PDF:en med personuppgifterna svärtade, utan att någon har godkänt den (för personalens förhandsvisning och
     revisorn). None: går inte att svärta."""
@@ -502,21 +550,21 @@ def svart_kopia(conn, fil_id):
         return None
 
 
-def publik_summa(conn, hid):
+def publik_summa(conn, hid, maskade=None):
     """Kontrollsumma för det portalen skulle visa för handlingen: filerna och det som svärtas. Ändras något (en ny
     fil, en ny avsändare, en maskerad version), gäller ett godkännande inte längre. None: inga filer att visa."""
     import hashlib
-    filer = [(f["id"], _indata(conn, f["id"])) for f in publika_filer(conn, hid)]
+    filer = [(f["id"], _indata(conn, f["id"])) for f in publika_filer(conn, hid, maskade=maskade)]
     if not filer:
         return None
     return hashlib.sha256(json.dumps(filer, ensure_ascii=False).encode("utf-8")).hexdigest()[:32]
 
 
-def publik_godkand(conn, hid):
+def publik_godkand(conn, hid, maskade=None):
     """Har en person kontrollerat svärtningen av det som visas nu (säkerhetsgranskningen pass 03, punkt 10)?
     Svärtningen tar bara namnen i avsändare, mottagare och upprättad av; andra namn i texten ser bara en människa."""
     r = conn.execute("SELECT publik_godkand FROM handling WHERE id = ?", (hid,)).fetchone()
-    return bool(r and r[0] and r[0] == publik_summa(conn, hid))
+    return bool(r and r[0] and r[0] == publik_summa(conn, hid, maskade=maskade))
 
 
 def publik_pdf(conn, fil_id):

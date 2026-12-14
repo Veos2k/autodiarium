@@ -669,6 +669,20 @@ def arende_antal(conn, q="", status="", process="", typ="", beslut=""):
     return conn.execute("SELECT COUNT(*) FROM arende a" + sql, par).fetchone()[0]
 
 
+def arende_antal_per_typ(conn, q="", status="", process="", beslut=""):
+    """Antal ärenden per typ i en enda GROUP BY-fråga (P4-5 / F2). Inkluderar '' (alla) och 'begaran'."""
+    from .service import ARENDE_TYPER
+    forbered(conn)
+    sql, par = _arende_villkor(q, status, process, "", beslut)
+    per = {r[0]: r[1] for r in conn.execute("SELECT a.typ, COUNT(*) FROM arende a" + sql + " GROUP BY a.typ", par)}
+    ut = {"": sum(per.values()), "begaran": sum(n for t, n in per.items() if (t or "").startswith("BEGARAN"))}
+    for t in ARENDE_TYPER:
+        ut[t] = per.get(t, 0)
+    for t, n in per.items():
+        ut.setdefault(t, n)
+    return ut
+
+
 def arende_lista(conn, q="", status="", process="", typ="", sort="nr", ordning="fallande", per_sida=None, sida=1, beslut=""):
     """Ärendena i diariet, som egna poster (beslut av användaren 2026-09-28). q: ord i ärendenumret eller rubriken,
     eller i en handling i ärendet. Alla ord måste finnas. per_sida: en sida i taget (listan laddar mer när man

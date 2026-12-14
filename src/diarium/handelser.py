@@ -308,7 +308,7 @@ def andras_handelser(conn, user, fran):
     """Andra användares händelser efter fran (UTC-text), nyast först, i samma form som notiserna: {ts, skal, lank}.
     Samma person, objekt och verb visas en gång (den senaste)."""
     namn = {str(r[0]): r[1] for r in conn.execute("SELECT id, namn FROM anvandare")}
-    ut, sedda = [], set()
+    ut, sedda, obj_cache, elev_cache = [], set(), {}, {}
     utan_elev = user["roll"] in ("REVISOR", "HUVUDMAN")  # som auth.eht_grind: elevärendena syns inte för dem
     for r in conn.execute("SELECT ts, aktor_id, tabell, rad_id, atgard, fore, efter, orsak FROM audit_logg "
                           "WHERE aktor_typ = 'ANVANDARE' AND aktor_id != ? ORDER BY id DESC LIMIT 1000",
@@ -328,9 +328,15 @@ def andras_handelser(conn, user, fran):
         if nyckel in sedda:
             continue
         sedda.add(nyckel)
-        vad = typ[1](conn, r["rad_id"])
-        if vad and utan_elev and _elev(conn, vad[1]):
-            continue
+        nyckel_obj = (r["tabell"], r["atgard"], r["rad_id"])
+        if nyckel_obj not in obj_cache:
+            obj_cache[nyckel_obj] = typ[1](conn, r["rad_id"])
+        vad = obj_cache[nyckel_obj]
+        if vad and utan_elev:
+            if vad[1] not in elev_cache:
+                elev_cache[vad[1]] = _elev(conn, vad[1])
+            if elev_cache[vad[1]]:
+                continue
         if vad:
             lank = None if vad[1] == INSTALLNINGAR and user["roll"] != "ADMIN" else vad[1]
             # Verbet kan ange var objektet står ("lade {} i ett ärende"), annars står det sist.

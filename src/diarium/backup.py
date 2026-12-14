@@ -30,21 +30,25 @@ def _tabell(conn, nyckel):
     return r["varde"] if r else None
 
 
+def _effektivt(nyckel, tabell_varde):
+    """Härled (varde, kalla) för en inställning ur tabellvärde, miljövariabel eller standard."""
+    miljo, standard, _ = NYCKLAR[nyckel]
+    if tabell_varde is not None and tabell_varde.strip():
+        return {"varde": tabell_varde.strip(), "kalla": "installning"}
+    if miljo:
+        m = os.environ.get(miljo)
+        if m and m.strip():
+            return {"varde": m.strip(), "kalla": "miljo"}
+    return {"varde": standard, "kalla": "standard"}
+
+
 def installningar(conn):
-    """Alla inställningar med var de kommer ifrån."""
-    ut = {}
-    for nyckel, (miljo, standard, _) in NYCKLAR.items():
-        t = _tabell(conn, nyckel)
-        if t is not None and t.strip():
-            ut[nyckel] = {"varde": t.strip(), "kalla": "installning"}
-        elif miljo:
-            m = os.environ.get(miljo)
-            if m and m.strip():
-                ut[nyckel] = {"varde": m.strip(), "kalla": "miljo"}
-            else:
-                ut[nyckel] = {"varde": standard, "kalla": "standard"}
-        else:
-            ut[nyckel] = {"varde": standard, "kalla": "standard"}
+    """Alla inställningar med var de kommer ifrån (en enda SQL-fråga)."""
+    ph = ",".join("?" * len(NYCKLAR))
+    sparade = {r["nyckel"]: r["varde"] for r in conn.execute(
+        f"SELECT nyckel, varde FROM installning WHERE nyckel IN ({ph})", tuple(NYCKLAR)
+    )}
+    ut = {nyckel: _effektivt(nyckel, sparade.get(nyckel)) for nyckel in NYCKLAR}
     # Utan eget val skickas kopian ut när molntjänst och nyckel finns. Rutan är inte ikryssad när inget är inställt
     # (G40, rut-sam-U13).
     if ut["backup_skicka"]["kalla"] == "standard" and ut["backup_fjarr"]["varde"] and ut["backup_mottagare"]["varde"]:
@@ -53,8 +57,18 @@ def installningar(conn):
 
 
 def varde(conn, nyckel):
-    """Det effektiva värdet för en inställning."""
-    return installningar(conn)[nyckel]["varde"]
+    """Det effektiva värdet för en enskild inställning (en SQL-fråga)."""
+    if nyckel == "backup_skicka":
+        rader = {r["nyckel"]: r["varde"] for r in conn.execute(
+            "SELECT nyckel, varde FROM installning WHERE nyckel IN ('backup_skicka', 'backup_fjarr', 'backup_mottagare')"
+        )}
+        rad = _effektivt("backup_skicka", rader.get("backup_skicka"))
+        if (rad["kalla"] == "standard"
+                and _effektivt("backup_fjarr", rader.get("backup_fjarr"))["varde"]
+                and _effektivt("backup_mottagare", rader.get("backup_mottagare"))["varde"]):
+            return "1"
+        return rad["varde"]
+    return _effektivt(nyckel, _tabell(conn, nyckel))["varde"]
 
 
 def validera(nyckel, varde):

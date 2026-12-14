@@ -11,14 +11,14 @@
         <label for="klagomal-webbplats">Lämna tomt</label>
         <input type="text" id="klagomal-webbplats" name="webbplats" tabindex="-1" autocomplete="off">
     </div>
-    <fieldset class="form-row" id="klagomal-steg1">
+    <fieldset class="form-row" id="klagomal-steg1"{% if fel_falt == "steg1" %} aria-invalid="true" aria-describedby="klagomal-fel"{% endif %}>
         <legend>Steg 1: Har du pratat med personalen eller rektorn? *</legend>
         <label class="val"><input type="radio" name="steg1" value="PRATAT"{% if v.steg1 == "PRATAT" %} checked{% endif %} required> Jag har redan pratat med personalen eller rektorn, men frågan är inte löst</label>
         <label class="val"><input type="radio" name="steg1" value="BRADSKANDE"{% if v.steg1 == "BRADSKANDE" %} checked{% endif %}> Det är brådskande eller så vill jag vända mig direkt till huvudmannen</label>
         <label class="val"><input type="radio" name="steg1" value="NEJ"{% if v.steg1 == "NEJ" %} checked{% endif %}> Nej, jag har inte pratat med personalen eller rektorn än</label>
         <small>Ofta går en fråga snabbast att lösa nära barnet eller eleven (4 kap. 8 § skollagen).</small>
     </fieldset>
-    <fieldset class="form-row" id="klagomal-mottagare">
+    <fieldset class="form-row" id="klagomal-mottagare"{% if fel_falt == "mottagare" %} aria-invalid="true" aria-describedby="klagomal-fel"{% endif %}>
         <legend>Vem riktar du klagomålet till? *</legend>
         <label class="val"><input type="radio" name="mottagare" value="SKOLA"{% if (v.mottagare or "SKOLA") == "SKOLA" %} checked{% endif %}> Skolan / förskolan och rektorn</label>
         <label class="val"><input type="radio" name="mottagare" value="HUVUDMAN"{% if v.mottagare == "HUVUDMAN" %} checked{% endif %}> Huvudmannen (styrelsen)</label>
@@ -26,31 +26,31 @@
     </fieldset>
     <div class="form-row">
         <label for="klagomal-enhet">Verksamhet eller enhet (frivilligt)</label>
-        <select id="klagomal-enhet" name="enhet"{% if fel_falt == "enhet" %} aria-invalid="true"{% endif %}>
+        <select id="klagomal-enhet" name="enhet"{% if fel_falt == "enhet" %} aria-invalid="true" aria-describedby="klagomal-fel"{% endif %}>
             <option value="">Välj verksamhet eller lämna tomt</option>
             {% for e in enheter %}<option value="{{ e }}"{% if v.enhet == e %} selected{% endif %}>{{ e }}</option>{% endfor %}
         </select>
     </div>
     <div class="form-row">
         <label for="klagomal-omrade">Vad gäller klagomålet? *</label>
-        <select id="klagomal-omrade" name="omrade" required{% if fel_falt == "omrade" %} aria-invalid="true"{% endif %}>
+        <select id="klagomal-omrade" name="omrade" required{% if fel_falt == "omrade" %} aria-invalid="true" aria-describedby="klagomal-fel"{% endif %}>
             <option value="">Välj område</option>
             {% for kod, namn in omraden.items() %}<option value="{{ kod }}"{% if v.omrade == kod %} selected{% endif %}>{{ namn }}</option>{% endfor %}
         </select>
     </div>
     <div class="form-row">
         <label for="klagomal-text">Beskriv vad som har hänt *</label>
-        <textarea id="klagomal-text" name="text" rows="6" required minlength="10" maxlength="4000"{% if fel_falt == "text" %} aria-invalid="true"{% endif %}>{{ v.text or "" }}</textarea>
+        <textarea id="klagomal-text" name="text" rows="6" required minlength="10" maxlength="4000"{% if fel_falt == "text" %} aria-invalid="true" aria-describedby="klagomal-fel"{% endif %}>{{ v.text or "" }}</textarea>
         <small>Berätta vad som har hänt, när det inträffade och vad du önskar ska ändras. Skriv minst 10 tecken.</small>
     </div>
     <div class="form-row">
         <label for="klagomal-namn">Ditt namn (frivilligt)</label>
-        <input type="text" id="klagomal-namn" name="namn" maxlength="200" autocomplete="name" value="{{ v.namn or '' }}"{% if fel_falt == "namn" %} aria-invalid="true"{% endif %}>
+        <input type="text" id="klagomal-namn" name="namn" maxlength="200" autocomplete="name" value="{{ v.namn or '' }}"{% if fel_falt == "namn" %} aria-invalid="true" aria-describedby="klagomal-fel"{% endif %}>
         <small>Du kan vara helt anonym. Lämnar du kontaktuppgifter kan vi bekräfta och återkoppla.</small>
     </div>
     <div class="form-row">
         <label for="klagomal-kontakt">E-postadress, telefon eller postadress (frivilligt)</label>
-        <input type="text" id="klagomal-kontakt" name="kontakt" maxlength="300" autocomplete="email" value="{{ v.kontakt or '' }}"{% if fel_falt == "kontakt" %} aria-invalid="true"{% endif %}>
+        <input type="text" id="klagomal-kontakt" name="kontakt" maxlength="300" autocomplete="email" value="{{ v.kontakt or '' }}"{% if fel_falt == "kontakt" %} aria-invalid="true" aria-describedby="klagomal-fel"{% endif %}>
     </div>
     <div class="knapprad"><button type="submit">Skicka klagomål</button></div>
 </form>

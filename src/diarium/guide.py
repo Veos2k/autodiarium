@@ -223,10 +223,11 @@ def att_gora(conn, user, now=None):
     # Elevärendemodulen (R6 i plan: docs/plan/2026-10-21_elevarende.md): det tilldelade ärendet och uppgifterna hör hit.
     # Ett ärende utan tilldelning syns för alla som får besluta, ett tilldelat bara för den tilldelade (eller ersättaren).
     # Begärandens ärenden har egna punkter ovan och tas inte med här (de blev dubbletter, granskning 2026-10-21).
-    from .service import ELEVARENDE_TYPER, BEGARAN_TYPER, arbetsdagar_fram
+    from .service import ELEVARENDE_TYPER, BEGARAN_TYPER, arbetsdagar_fram, arende_faser
     # En enstaka kränkning som anmälaren hanterar själv (eht_vanlig, användaren 2026-11-01) väntar inte på någon.
     ph_mina = ",".join("?" * len(mina_ids))
     har_eht = conn.execute("SELECT 1 FROM anvandare WHERE aktiv = 1 AND roll = 'EHT' LIMIT 1").fetchone() is not None
+    oppna_kand = []
     for a in conn.execute("SELECT id, arende_nr, rubrik, typ, tilldelad_id, tidsmal_at, oppnad_at FROM arende "
                           "WHERE status = 'OPPEN' AND typ NOT IN (%s) AND NOT (tilldelad_id IS NULL AND "
                           "COALESCE(json_extract(anmalan_data, '$.spar'), '') = 'ANMALAREN') ORDER BY tidsmal_at"
@@ -249,6 +250,10 @@ def att_gora(conn, user, now=None):
                 f"SELECT 1 FROM arende_uppgift WHERE arende_id = ? AND ansvarig IN ({ph_mina}) AND klar_at IS NULL",
                 (a["id"], *mina_ids)).fetchone():
             continue  # uppgiften nedan är raden för klagomålet: en rad, inte tre (granskningen 2026-11-18, F3)
+        oppna_kand.append(a)
+    faser = arende_faser(conn, [a["id"] for a in oppna_kand
+                                if a["typ"] not in ELEVARENDE_TYPER and a["typ"] != "GDPR_RADERING"])
+    for a in oppna_kand:
         tid_mal = a
         # P1.4 (docs/plan/2026-10-21_elevarende.md): ett KRANKNING-ärende utan ansvarig efter 1 arbetsdag syns som försenat.
         if a["typ"] == "KRANKNING" and a["tilldelad_id"] is None and a["oppnad_at"]:
@@ -259,7 +264,6 @@ def att_gora(conn, user, now=None):
             except (TypeError, ValueError):
                 pass
         tid, prio, niva = _tid(tid_mal, now)
-        fas_nr = arende_fas(conn, a["id"])
         via = _via(a["tilldelad_id"])
         vad = f"Ärende {a['arende_nr']}: {a['rubrik']}"
         # Ett elevärende har sin sida under /eht (användaren 2026-10-24 kväll: länken till /arenden/{id} ledde till en
@@ -272,6 +276,7 @@ def att_gora(conn, user, now=None):
             ut.append(("skicka", f"Begäran om radering {a['arende_nr']}: skicka standardsvar och avsluta{via}",
                        f"/arenden/{a['id']}#gdpr-radering", tid, prio, f"a{a['id']}"))
             continue
+        fas_nr = faser[a["id"]]
         if fas_nr == 3:
             ut.append(("prova", f"{vad}. Allt är gjort: skriv resultatet och avsluta ärendet{via}", f"/arenden/{a['id']}#avsluta",
                        tid, prio, f"a{a['id']}"))
@@ -1086,8 +1091,8 @@ def system_punkter(conn, now=None):
     if backup.senaste_kopians_nyckel(conn) in ("ANNAN", "OSIGNERAD"):
         # Plan 2026-12-11_nyckelstatus_och_namngivna_elever, N3: annars märks det först när någon försöker återställa.
         ut.append(("Den senaste säkerhetskopian är gjord med en annan nyckel än serverns, eller inte signerad. "
-                   "Den går inte att läsa tillbaka här. Ta en ny kopia nu. Finns den gamla filen kopia-nyckel kvar, "
-                   "lägg tillbaka den bredvid databasen.", "/sakerhetskopia", "sys-kopia-nyckel"))
+                   "Den går inte att läsa tillbaka här. Ta en ny kopia nu, eller lägg till nyckeln i "
+                   "betrodda-nycklar om kopian kommer från en gammal server.", "/sakerhetskopia", "sys-kopia-nyckel"))
     # Inte aktiverat: länken är skickad men lösenordet inte hämtat, eller reservadressen saknas (samma som Användare).
     n = conn.execute(
         "SELECT COUNT(*) FROM anvandare a WHERE a.aktiv = 1 AND a.aktiverad_at IS NULL AND (a.losen_hash IS NOT NULL "

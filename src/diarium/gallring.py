@@ -40,19 +40,26 @@ def _mogna_rader(conn, now=None):
             if not _yngre_an_sju_ar(conn, r["id"]) and not (full and not r["gallringsbeslut_ref"])]
 
 
+def kandidater_och_stoppade(conn, now=None):
+    """Gallringsmogna handlingar uppdelade i (kandidater, stoppade) i en enda genomgång (P4-8 / F11)."""
+    kand, stopp = [], []
+    for h in _mogna_rader(conn, now):
+        hinder = gallringshinder(conn, h["id"])
+        if hinder:
+            stopp.append({**h, "hinder": hinder})
+        else:
+            kand.append(h)
+    return kand, stopp
+
+
 def kandidater(conn, now=None):
     """Handlingar som får gallras nu, ordnade efter process och typ."""
-    return [h for h in _mogna_rader(conn, now) if not gallringshinder(conn, h["id"])]
+    return kandidater_och_stoppade(conn, now)[0]
 
 
 def stoppade(conn, now=None):
     """Gallringsmogna handlingar som hålls kvar av gallringsstopp, begäran, överklagande, tillsyn eller art. 18 (GS6)."""
-    ut = []
-    for h in _mogna_rader(conn, now):
-        hinder = gallringshinder(conn, h["id"])
-        if hinder:
-            ut.append({**h, "hinder": hinder})
-    return ut
+    return kandidater_och_stoppade(conn, now)[1]
 
 
 def grupper(lista):
@@ -131,8 +138,7 @@ def registrera_rutter(app):
         user = require_role(request, "ADMIN", "BESLUTSFATTARE")
         conn = get_db()
         try:
-            lista = kandidater(conn)
-            stopp = stoppade(conn)
+            lista, stopp = kandidater_och_stoppade(conn)
             html = render_template("gallring.html", {
                 "active": None, "user": user, "grupper": grupper(lista), "antal": len(lista),
                 "stoppade": stopp,

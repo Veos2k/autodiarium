@@ -118,10 +118,13 @@ def _nu():
 
 
 def forbered(conn):
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'styrdokument'").fetchone():
+        return
     conn.execute("""CREATE TABLE IF NOT EXISTS styrdokument (
         id INTEGER PRIMARY KEY, nyckel TEXT NOT NULL, status TEXT NOT NULL, text_md TEXT NOT NULL, ref_id INTEGER,
         skapad_at TEXT, skapad_av TEXT, utkast_sha TEXT, handling_id INTEGER, signering TEXT,
         registrerad_at TEXT, registrerad_av TEXT, val TEXT)""")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_styrdokument_nyckel ON styrdokument(nyckel, status, id)")
 
 
 def _rad(r):
@@ -486,7 +489,7 @@ def ta_bort(conn, sid, user):
              fore=json.dumps({"status": "UTKAST"}), efter=json.dumps({"status": "BORTTAGET"}))
 
 
-def lage(conn, nyckel):
+def lage(conn, nyckel, _utkast=None, _gallande=None):
     """Läget för ett dokument: kod GALLER, UNDERSKRIFT (väntar på underskrift), SASES_OVER (gäller, men ska ses över)
     eller SAKNAS."""
     from . import delegation
@@ -500,7 +503,8 @@ def lage(conn, nyckel):
                     "lank": "/installningar#beslutsratt"}
         return {"kod": "SAKNAS", "text": "Saknas", "lank": "/installningar#beslutsratt"}
     lank = "/installningar/ihp" if nyckel == "ihp" else f"/installningar/styrdokument/{nyckel}"
-    u, g = utkast(conn, nyckel), gallande(conn, nyckel)
+    u = _utkast.get(nyckel) if _utkast is not None else utkast(conn, nyckel)
+    g = _gallande.get(nyckel) if _gallande is not None else gallande(conn, nyckel)
     if u:
         return {"kod": "UNDERSKRIFT", "text": "Väntar på underskrift", "datum": u["skapad_at"], "id": u["id"], "lank": lank}
     if g:
@@ -515,10 +519,24 @@ def lage(conn, nyckel):
 
 def oversikt(conn):
     """Alla styrdokument med läget. Att göra först: det som saknas eller väntar på underskrift."""
+    forbered(conn)
+    gallande_map = {}
+    for r in conn.execute(
+        "SELECT s.* FROM styrdokument s LEFT JOIN handling h ON h.id = s.handling_id "
+        "WHERE s.status = 'GALLER' AND h.makulerad_at IS NULL AND h.gallrad_at IS NULL "
+        "ORDER BY s.id DESC"
+    ):
+        if r["nyckel"] not in gallande_map:
+            gallande_map[r["nyckel"]] = dict(r)
+    utkast_map = {}
+    for r in conn.execute("SELECT * FROM styrdokument WHERE status = 'UTKAST' ORDER BY id DESC"):
+        if r["nyckel"] not in utkast_map:
+            utkast_map[r["nyckel"]] = dict(r)
     ut = []
     for nyckel, namn, _, kravs, av, lag in dokument(conn):
         ut.append({"nyckel": nyckel, "titel": namn, "kravs": kravs, "beslutas_av": av, "lagstod": lag,
-                   "vid_behov": nyckel in VID_BEHOV, **lage(conn, nyckel)})
+                   "vid_behov": nyckel in VID_BEHOV,
+                   **lage(conn, nyckel, _utkast=utkast_map, _gallande=gallande_map)})
     return ut
 
 

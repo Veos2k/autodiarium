@@ -6465,7 +6465,8 @@ document.addEventListener('change', e => {
         return namn.replace(/\s+/g, ' ').trim();
     };
     const kolla = r => {
-        const rullar = r.clientWidth > 0 && r.scrollWidth > r.clientWidth + 1;
+        if (!r) return;
+        const rullar = r.clientWidth > 0 && r.scrollWidth > r.clientWidth;
         if (rullar && !r.dataset.rullbar) {
             r.dataset.rullbar = '1';
             r.tabIndex = 0;
@@ -6481,13 +6482,17 @@ document.addEventListener('change', e => {
     const vakt = 'ResizeObserver' in window ? new ResizeObserver(poster => poster.forEach(p =>
         kolla(p.target.closest('.tabellram, .tabellrull')))) : null;
     const leta = () => document.querySelectorAll('.tabellram, .tabellrull').forEach(r => {
-        if (!vakt) return kolla(r);
-        if (r.dataset.vaktad) return;
+        kolla(r);
+        if (!vakt || r.dataset.vaktad) return;
         r.dataset.vaktad = '1';
         vakt.observe(r);
         if (r.firstElementChild) vakt.observe(r.firstElementChild);
     });
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', leta); else leta();
+    window.addEventListener('load', leta);
+    document.addEventListener('toggle', e => {
+        if (e.target && e.target.tagName === 'DETAILS' && e.target.open) leta();
+    }, true);
     document.addEventListener('htmx:afterSettle', leta);
 })();
 

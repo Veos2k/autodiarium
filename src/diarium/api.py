@@ -323,6 +323,10 @@ class KlartMiddleware:
 
 app.add_middleware(KlartMiddleware)
 
+# GZip-komprimering av stora svar (JS, CSS, HTML). Starlette exkluderar text/event-stream (SSE) som standard (P4-11).
+from starlette.middleware.gzip import GZipMiddleware  # noqa: E402
+app.add_middleware(GZipMiddleware, minimum_size=1000)
+
 
 def kvitto(text, **headers):
     """Svarsrubriker med ett eget kvitto (se KlartMiddleware). kvitto(None) betyder: inget kvitto."""
@@ -1203,20 +1207,25 @@ async def upload(request: Request):
         raise HTTPException(400, "Filen är tom.")
     filnamn = file.filename if file.filename else "fil-utan-namn"
 
-    conn = get_db()
-    try:
-        store = get_store()
-        hid = ingest(conn, store, data, filnamn, file.content_type or "application/octet-stream",
-                     aktor=("ANVANDARE", str(user["id"])))
-        # Från webbsidan: gå direkt till den nya handlingen, så att registratorn kan fylla i uppgifterna.
-        from fastapi.responses import JSONResponse
-        from .ai_narvaro import jobb_handling, jobb_header
-        hdrs = jobb_header(jobb_handling(conn, hid, user["roll"]))
-        if request.headers.get("hx-request"):
-            hdrs["HX-Redirect"] = f"/handlingar/{hid}"
-        return JSONResponse({"handling_id": hid}, headers=hdrs or None)
-    finally:
-        conn.close()
+    def _gor_ingest():
+        conn = get_db()
+        try:
+            store = get_store()
+            hid = ingest(conn, store, data, filnamn, file.content_type or "application/octet-stream",
+                         aktor=("ANVANDARE", str(user["id"])))
+            from .ai_narvaro import jobb_handling, jobb_header
+            hdrs = jobb_header(jobb_handling(conn, hid, user["roll"]))
+            return hid, hdrs
+        finally:
+            conn.close()
+
+    import asyncio
+    hid, hdrs = await asyncio.to_thread(_gor_ingest)
+    # Från webbsidan: gå direkt till den nya handlingen, så att registratorn kan fylla i uppgifterna.
+    from fastapi.responses import JSONResponse
+    if request.headers.get("hx-request"):
+        hdrs["HX-Redirect"] = f"/handlingar/{hid}"
+    return JSONResponse({"handling_id": hid}, headers=hdrs or None)
 
 
 # ---------- Skapa: nya handlingar och ärenden ----------

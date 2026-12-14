@@ -1045,6 +1045,25 @@ CREATE TABLE IF NOT EXISTS behandling (
     borttagen_at TEXT
 );
 
+-- Styrdokument som styrelsen eller rektorn fastställer (styrdokument.py, plan 2026-12-14 P4-1).
+CREATE TABLE IF NOT EXISTS styrdokument (
+    id INTEGER PRIMARY KEY,
+    nyckel TEXT NOT NULL,
+    status TEXT NOT NULL,
+    text_md TEXT NOT NULL,
+    ref_id INTEGER,
+    skapad_at TEXT,
+    skapad_av TEXT,
+    utkast_sha TEXT,
+    handling_id INTEGER,
+    signering TEXT,
+    registrerad_at TEXT,
+    registrerad_av TEXT,
+    val TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_styrdokument_nyckel ON styrdokument(nyckel, status, id);
+CREATE INDEX IF NOT EXISTS idx_beslut_arende ON beslut(arende_id);
+
 
 """
 
@@ -1384,6 +1403,10 @@ def _nya_kolumner(conn):
     sd_cols = [r[1] for r in conn.execute("PRAGMA table_info(styrdokument)")]
     if sd_cols and "val" not in sd_cols:
         conn.execute("ALTER TABLE styrdokument ADD COLUMN val TEXT")
+    if sd_cols:
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_styrdokument_nyckel ON styrdokument(nyckel, status, id)")
+    if conn.execute("PRAGMA table_info(beslut)").fetchone():
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_beslut_arende ON beslut(arende_id)")
     # Hämtlänkens kod sparas som sha256 (säkerhetsgranskningen pass 03, punkt 95). Äldre länkar räknas om en gång och
     # fungerar som förut.
     if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'utlamning_lank'").fetchone():

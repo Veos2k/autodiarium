@@ -252,7 +252,7 @@ Du kan fylla i uppgifterna själv genom att öppna handlingen.</p>
 <p class="fas fas-in">Ta emot</p>
 <h2 id="taggar"><span class="del-ikon">{{ ikon("tagg") }}</span>Nya taggar att godkänna</h2>
 <p>Godkänn bara allmänna ord som inte pekar ut en person. Liknar förslaget en tagg som redan finns: avslå det. När du godkänner en tagg får handlingarna under <strong>Får taggen</strong> den.</p>
-<table id="taggforslag" class="staplad">
+<table id="taggforslag" class="staplad" aria-labelledby="taggar">
     <thead><tr><th scope="col">Tagg</th><th scope="col">AI:ns motivering</th><th scope="col">Får taggen</th><th scope="col">Åtgärd</th></tr></thead>
     <tbody>
     {% for t in taggforslag %}

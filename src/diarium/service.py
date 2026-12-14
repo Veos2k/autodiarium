@@ -5922,6 +5922,33 @@ def arende_fas(conn, arende_id, status=None):
     return 1
 
 
+def arende_faser(conn, arende_ids):
+    """Batchad motsvarighet till arende_fas(conn, aid) för öppna ärenden: {arende_id: 1|2|3} (P4-7 / F10)."""
+    ids = list(dict.fromkeys(arende_ids))
+    if not ids:
+        return {}
+    ph = ",".join("?" * len(ids))
+    har_beslut = {r[0] for r in conn.execute(f"SELECT DISTINCT arende_id FROM beslut WHERE arende_id IN ({ph})", ids)}
+    uppg = {r[0]: (r[1], r[2]) for r in conn.execute(
+        f"SELECT arende_id, COUNT(*) - COUNT(klar_at), COUNT(*) FROM arende_uppgift WHERE arende_id IN ({ph}) GROUP BY arende_id",
+        ids)}
+    har_hand = {r[0] for r in conn.execute(
+        f"SELECT DISTINCT arende_id FROM handling WHERE arende_id IN ({ph}) AND gallrad_at IS NULL", ids)}
+    har_delt = {r[0] for r in conn.execute(
+        f"SELECT DISTINCT arende_id FROM arende_deltagare WHERE arende_id IN ({ph})", ids)}
+    ut = {}
+    for aid in ids:
+        if aid in har_beslut:
+            ut[aid] = 3
+        elif aid in uppg and uppg[aid][1] and not uppg[aid][0]:
+            ut[aid] = 3
+        elif aid in har_hand or aid in har_delt or aid in uppg:
+            ut[aid] = 2
+        else:
+            ut[aid] = 1
+    return ut
+
+
 # ============================================================
 # Makulera en felregistrering (beslut av användaren 2026-09-28)
 # ============================================================
