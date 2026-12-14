@@ -3231,6 +3231,24 @@ def register_ui_routes(app):
                                                "med_ratt": med_ratt, "fyra_ogon": fyra_ogon, "demo_kod": demo_kod_})
         return Response(html, media_type="text/html")
 
+    @app.get("/huvudman/tillsyn")
+    async def huvudman_tillsyn(request: Request):
+        """Regelefterlevnad och tillsyn för styrelsen (styrelsens rum S8): revisorns översikt i siffror, skrivskyddad, och
+        personuppgiftsincidenterna utan rubriker och namn."""
+        from . import huvudman_ansvar
+        user = require_user(request)
+        if user["roll"] not in huvudman_ansvar.STYRELSEN:
+            raise HTTPException(403, "Tillsynen är för styrelsen och registratorn. Revisorn ser den på sin startsida.")
+        conn = get_db()
+        try:
+            tillsyn = _revisor_tillsyn(conn)
+            incidenter = huvudman_ansvar.incidenter(conn)
+        finally:
+            conn.close()
+        html = render_template("huvudman_tillsyn.html", {"active": "huvudman", "user": user, "tillsyn": tillsyn,
+                                                         "incidenter": incidenter})
+        return Response(html, media_type="text/html")
+
     @app.get("/logg/verifiera")
     def logg_verifiera_sida(request: Request):  # inte async: verifieringen läser hela loggen (pa4)
         user = require_user(request)

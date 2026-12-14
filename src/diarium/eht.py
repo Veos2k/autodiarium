@@ -1781,7 +1781,7 @@ def register(app):
         finally:
             conn.close()
 
-    @app.get("/huvudman/{rid}")
+    @app.get("/huvudman/{rid:int}")  # bara tal: /huvudman/tillsyn är en egen sida (styrelsens rum S8)
     async def huvudman_visa(request: Request, rid: int):
         user = require_role(request, *huvudman_ansvar.STYRELSEN)
         conn = get_db()

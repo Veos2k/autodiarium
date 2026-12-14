@@ -2725,12 +2725,21 @@ async def markera_uppgift_klar(request: Request, id: int, uppgift_id: int):
             raise HTTPException(409, "Svara huvudman i uppgiftens formulär. Då blir svaret en handling.")
         if urad and eht_mallar.bara_rektorn(urad["mall"], user):
             raise HTTPException(403, "Bara rektorn kan göra det här steget.")
+        # IMY-steget i en personuppgiftsincident: anmäldes den till IMY? Styrelsen ser svaret (styrelsens rum S8).
+        imy = (await request.form()).get("imy") if urad and urad["mall"] == "IMY_72H" else None
+        if imy is not None and imy not in ("ANMALD", "INTE_ANMALD"):
+            raise HTTPException(400, "Välj om incidenten anmäldes till IMY.", headers={"X-Fel-Falt": "imy"})
         try:
             uppgift_klar(conn, id, uppgift_id, aktor=("ANVANDARE", str(user["id"])))
         except LookupError:
             raise HTTPException(404, "Uppgiften finns inte i ärendet.")
         except ValueError as e:
             raise HTTPException(409, str(e))
+        if imy:
+            with conn:
+                conn.execute("UPDATE arende_uppgift SET data = ? WHERE id = ?", (json.dumps({"imy": imy}), uppgift_id))
+                logg(conn, "ANVANDARE", "UPDATE", "arende_uppgift", uppgift_id, aktor_id=str(user["id"]),
+                     efter=json.dumps({"imy": imy}), kanal="arende_uppgift")
         return Response(content=json.dumps({"ok": True}), media_type="application/json",
                         headers={"HX-Refresh": "true"})
     finally:

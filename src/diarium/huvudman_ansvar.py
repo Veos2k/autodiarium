@@ -577,12 +577,16 @@ def incidenter(conn, antal=50):
     ut = []
     for a in conn.execute("SELECT id, arende_nr, oppnad_at, tidsmal_at, status, avslutad_at FROM arende "
                           "WHERE typ = 'PU_INCIDENT' ORDER BY id DESC LIMIT ?", (antal,)).fetchall():
-        u = conn.execute("SELECT klar_at FROM arende_uppgift WHERE arende_id = ? AND mall = 'IMY_72H' ORDER BY id LIMIT 1",
+        u = conn.execute("SELECT klar_at, data FROM arende_uppgift WHERE arende_id = ? AND mall = 'IMY_72H' ORDER BY id LIMIT 1",
                          (a["id"],)).fetchone()
         klar = (u["klar_at"] or "")[:10] if u else ""
+        try:  # ANMALD eller INTE_ANMALD (styrelsens rum S8); saknas för steg som gjordes före valet
+            imy = (json.loads(u["data"] or "{}") or {}).get("imy") if u else None
+        except (TypeError, ValueError, AttributeError):
+            imy = None
         tid = incident_tid_kvar(a["tidsmal_at"])[0] if a["tidsmal_at"] and not klar and a["status"] == "OPPEN" else ""
         ut.append({"arende_nr": a["arende_nr"], "inkom": a["oppnad_at"], "grans": a["tidsmal_at"], "imy_klar": klar,
-                   "tid": tid, "oppet": a["status"] == "OPPEN", "avslutat": (a["avslutad_at"] or "")[:10]})
+                   "imy": imy, "tid": tid, "oppet": a["status"] == "OPPEN", "avslutat": (a["avslutad_at"] or "")[:10]})
     return ut
 
 
