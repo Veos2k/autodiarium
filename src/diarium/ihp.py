@@ -140,6 +140,23 @@ def kort_tid(ar, stod):
                 "motsvarande verksamhet (29 kap. 16 f § skollagen). Skriv vilket beslut det är.")
     return None
 
+
+def har_kommun_stod(conn, kod, typ=None):
+    """True bara när en fastställd (gällande) IHP anger en bevarandetid < 7 år för (kod, typ) MED dokumenterat
+    kommunalt gallringsbeslut i fältet stod (29 kap. 16 f § skollagen, K7 2026-12-14)."""
+    if not kod or not typ:
+        return False
+    g = gallande(conn)
+    if not g:
+        return False
+    for p in json.loads(g["plan_json"]).get("processer", []):
+        if p.get("kod") == kod:
+            for t in p.get("typer") or []:
+                if t.get("namn") == typ:
+                    bev = t.get("bevarande")
+                    return isinstance(bev, int) and bev < MIN_AR and "kommun" in (t.get("stod") or "").lower()
+    return False
+
 GRANSKA_SYSTEM = """Du granskar en skolas informationshanteringsplan mot lagarna. Skolan är en enskild huvudman som
 omfattas av offentlighetsprincipen från 2027. Svara med JSON enligt schemat. Granska mot:
 - 29 kap. 16 f § skollagen: allmänna handlingar bevaras i minst sju år. De får gallras tidigare bara i samma

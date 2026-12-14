@@ -1582,6 +1582,28 @@ def register(app):
         return Response(innehall, media_type=mime, headers={
             "Content-Disposition": f'attachment; filename="styrelsen-statistik-{c["period"]}.{format_}"'})
 
+    @app.get("/huvudman/delegationsbeslut")
+    async def huvudman_delegationsbeslut(request: Request):
+        """Anonymiserad förteckning över anmälningspliktiga delegationsbeslut (K2, 2026-12-14).
+        Avslag, delvis avslag, utlämnande med förbehåll, särskilda avgiftsbeslut samt överklaganden.
+        Inga namn eller kontaktuppgifter på sökande visas."""
+        from . import delegation as deleg_mod
+        user = require_role(request, "HUVUDMAN", "ADMIN", "BESLUTSFATTARE", "REVISOR", "SYSADMIN")
+        fran = request.query_params.get("fran") or ""
+        till = request.query_params.get("till") or ""
+        conn = get_db()
+        try:
+            try:
+                data = deleg_mod.anmalningspliktiga_beslut(conn, fran=fran, till=till)
+            except ValueError as e:
+                raise HTTPException(400, str(e))
+        finally:
+            conn.close()
+        html = render_template("huvudman_delegationsbeslut.html", {
+            **data, "active": "huvudman-statistik", "user": user,
+        })
+        return Response(html, media_type="text/html")
+
     @app.get("/huvudman/sok")
     async def huvudman_sok(request: Request):
         """Sök för styrelsen (M10, docs/plan/2026-11-16_styrelsens_sidor.md): det styrelsen redan ser, med samma

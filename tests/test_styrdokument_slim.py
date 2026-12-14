@@ -44,10 +44,9 @@ def test_styrdokument_2029_uppskjutna_vid_behov_och_dpia_obligatorisk(env):
     c = connect(env[1])
     try:
         ov = styrdokument.oversikt(c)
-        # 19: bedömningen av vilka behandlingar som kräver en konsekvensbedömning och styrelsens beslut om
-        # dataskyddsombud är nya dokument (docs/plan/2026-12-09_konsekvensbedomningar.md). Utan egna behandlingar
-        # tillkommer inga dpia_<id>.
-        assert len(ov) == len(styrdokument.DOKUMENT) == 19
+        # 21: policy_offentlighet och riktlinje_personal lades till i K6 (docs/plan/2026-12-14_laganpassning_styrelsebeslut.md),
+        # utöver de 19 dokumenten från 2026-12-09. Utan egna behandlingar tillkommer inga dpia_<id>.
+        assert len(ov) == len(styrdokument.DOKUMENT) == 21
         assert all({"nyckel", "titel", "kravs", "beslutas_av", "lagstod", "kod"} <= set(d) for d in ov)
     finally:
         c.close()

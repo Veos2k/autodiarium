@@ -32,8 +32,8 @@ NASTA_STEG = {"BIFOLLS": "Kammarrätten har ändrat beslutet: lämna ut enligt d
               "ATERFORVISADES": "Kammarrätten har skickat tillbaka ärendet till skolan: pröva begäran på nytt enligt domen."}
 FILTYPER = {".pdf", ".jpg", ".jpeg", ".png", ".eml"}
 VECKODAGAR = ["måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag", "söndag"]
-BESLUT_TYPNAMN = {"AVSLAG": "Avslag", "DELVIS_AVSLAG": "Delvis avslag", "UTLAMNANDE": "Utlämnande med maskning"}
-KODER_BESLUT = {"AVSLAG": "Avslag", "DELVIS_AVSLAG": "Delvis avslag", "UTLAMNANDE": "Utlämnande"}
+BESLUT_TYPNAMN = {"AVSLAG": "Avslag", "DELVIS_AVSLAG": "Delvis avslag", "UTLAMNANDE": "Utlämnande med maskning", "AVGIFT": "Särskilt beslut om avgift"}
+KODER_BESLUT = {"AVSLAG": "Avslag", "DELVIS_AVSLAG": "Delvis avslag", "UTLAMNANDE": "Utlämnande", "AVGIFT": "Avgiftsbeslut"}
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -282,7 +282,7 @@ def beslut_att_overklaga(conn, begaran_id):
         if r["id"] < nytt:  # ändrat efter omprövning: det nya beslutet gäller
             continue
         om = json.loads(r["omfattning"] or "{}")
-        if r["typ"] in ("AVSLAG", "DELVIS_AVSLAG") or om.get("maskning_ids") or om.get("forbehall"):
+        if r["typ"] in ("AVSLAG", "DELVIS_AVSLAG", "AVGIFT") or om.get("maskning_ids") or om.get("forbehall"):
             return r
     return None
 
@@ -365,10 +365,11 @@ def registrera(conn, store, begaran_id, user, data, filnamn, mime, kom_in, fick_
                            "VALUES (?, ?, 'OVERKLAGANDE_AV', ?, ?)", (aid, beg["arende_id"], nu.isoformat(), uid)).lastrowid
         logg(conn, "ANVANDARE", "CREATE", "arende_lank", lid, aktor_id=uid,
              efter=json.dumps({"typ": "OVERKLAGANDE_AV", "from_id": aid, "till_id": beg["arende_id"]}))
+        instans = "Skatteverket" if beslut["typ"] == "AVGIFT" else None
         oid = conn.execute(
-            "INSERT INTO overklagande (begaran_id, beslut_id, arende_id, handling_id, inkom_at, fick_del_at, status, skapad_at, skapad_av) "
-            "VALUES (?, ?, ?, ?, ?, ?, 'OVERKLAGAD', ?, ?)",
-            (begaran_id, beslut["id"], aid, hid, inkom.isoformat(), fick.isoformat(), nu.isoformat(), uid)).lastrowid
+            "INSERT INTO overklagande (begaran_id, beslut_id, arende_id, handling_id, inkom_at, fick_del_at, kammarratt, status, skapad_at, skapad_av) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, 'OVERKLAGAD', ?, ?)",
+            (begaran_id, beslut["id"], aid, hid, inkom.isoformat(), fick.isoformat(), instans, nu.isoformat(), uid)).lastrowid
         ov = hamta(conn, oid)
         rp = rattidsprovning(ov)
         logg(conn, "ANVANDARE", "CREATE", "overklagande", oid, aktor_id=uid,

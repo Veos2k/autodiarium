@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "_ikoner.html" import ikon %}
+{% from "_styr_topp.html" import styr_topp %}
+{% block title %}Delegationsbeslut till styrelsen{% endblock %}
+{% block heading %}Delegationsbeslut till styrelsen{% endblock %}
+{% set visar_rubrik = false %}
+{% block content %}
+{% call styr_topp(
+    "Delegationsbeslut till styrelsen",
+    "Anonymiserad förteckning över anmälningspliktiga beslut om allmänna handlingar (avslag, delvis avslag, utlämnande med förbehåll, avgiftsbeslut och överklaganden). Sökandens namn och sekretessbelagt innehåll visas aldrig här.",
+    "lista_bock"
+) %}
+<form method="get" action="/huvudman/delegationsbeslut" class="styr-urval" aria-label="Filtrera på tidsperiod">
+    <div class="stat-urval">
+        <div class="form-row">
+            <label for="fran">Från</label>
+            <input type="date" id="fran" name="fran" value="{{ fran }}">
+        </div>
+        <div class="form-row">
+            <label for="till">Till</label>
+            <input type="date" id="till" name="till" value="{{ till }}">
+        </div>
+        <div class="form-row styr-visa">
+            <button type="submit">Visa</button>
+            {% if fran or till %}<a href="/huvudman/delegationsbeslut" class="sekundar">Rensa</a>{% endif %}
+        </div>
+    </div>
+</form>
+<dl class="styr-fakta" aria-label="Sammanfattning av perioden">
+    <div><dt>Begäranden om allmän handling</dt><dd>{{ summering.begaran_totalt }}</dd></div>
+    <div><dt>Anmälningspliktiga beslut</dt><dd>{{ summering.anmalningspliktiga }}</dd></div>
+    <div><dt>Avslag, delvis avslag och förbehåll</dt><dd>{{ summering.avslag_delvis }}</dd></div>
+    <div><dt>Särskilda avgiftsbeslut</dt><dd>{{ summering.avgiftsbeslut }}</dd></div>
+    <div><dt>Överklaganden</dt><dd>{{ summering.overklaganden }}</dd></div>
+</dl>
+{% endcall %}
+
+<section class="kort" aria-labelledby="deleg-tabell-rubrik">
+<h2 id="deleg-tabell-rubrik">Förteckning över anmälningspliktiga delegationsbeslut</h2>
+{% if rader %}
+<div class="tabellram">
+<table class="tabell" aria-label="Anmälningspliktiga delegationsbeslut">
+    <caption class="visually-hidden">Anonymiserad förteckning över avslag, delvis avslag, förbehåll och avgiftsbeslut</caption>
+    <thead>
+        <tr>
+            <th scope="col">Datum</th>
+            <th scope="col">Ärende</th>
+            <th scope="col">Beslutstyp</th>
+            <th scope="col">Lagstöd</th>
+            <th scope="col">Beslutsfattare</th>
+            <th scope="col">Överklagat</th>
+        </tr>
+    </thead>
+    <tbody>
+    {% for r in rader %}
+        <tr>
+            <td>{{ r.datum }}</td>
+            <td>{{ r.arende_nr }}</td>
+            <td><span class="badge">{{ r.typ_namn }}</span></td>
+            <td>{{ r.lagrum }}</td>
+            <td>{{ r.beslutsfattare }}</td>
+            <td>{% if r.overklagat %}Ja ({{ r.ov_instans or "Överklagat" }}{% if r.ov_utfall %}, {{ r.ov_utfall }}{% endif %}){% else %}Nej{% endif %}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% else %}
+<p class="tom-text">Inga anmälningspliktiga delegationsbeslut har fattats under den valda perioden.</p>
+{% endif %}
+<p class="ledtext"><small>Beslut om helt utlämnande utan förbehåll behöver inte anmälas individuellt utan ingår i totalsiffran ovan. Skriv ut sidan med webbläsarens utskriftsfunktion (Ctrl+P) som bilaga till styrelseprotokollet.</small></p>
+</section>
+{% endblock %}

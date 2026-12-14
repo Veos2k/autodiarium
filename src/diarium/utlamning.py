@@ -18,7 +18,7 @@ from datetime import datetime, timedelta
 from . import leverans
 from .db import logg
 from .service import (utgangen, arende_avsluta, avgift_rad, begaran_kalla_sekretess, fts_uppdatera, get_avgift,
-                      pdf_fran_markdown, plus_ar, rakna_sidor, stockholm_now, _epost_adress)
+                      pdf_fran_markdown, plus_ar, rakna_avgifts_sidor, rakna_sidor, stockholm_now, _epost_adress)
 
 GILTIG_DAGAR = 30
 MAX_ANTAL = (1, 2, 3)
@@ -167,7 +167,7 @@ def avgift_nu(conn, b, beslut):
     fil_ids = json.loads(beslut["omfattning"] or "{}").get("fil_ids", [])
     if beslut["typ"] == "AVSLAG":
         fil_ids = []
-    nu = get_avgift(conn, rakna_sidor(conn, get_store(), fil_ids))
+    nu = get_avgift(conn, rakna_avgifts_sidor(conn, get_store(), fil_ids, b.get("onskad_form")))
     if avg is None:
         return nu
     return min(avg, nu or 0.0)

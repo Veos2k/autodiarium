@@ -921,6 +921,7 @@ KLART_API = [
     ("POST", r"/api/begaran/\d+/kommentar", "Klart. Kommentaren är sparad."),
     ("POST", r"/api/begaran/\d+/diarieutdrag", "Klart. Diarieutdraget ligger i begäran."),
     ("POST", r"/api/notiser/lasta", "Klart. Notiserna är markerade som lästa."),
+    ("POST", r"/api/delegation/fardigt$", "Klart. Det underskrivna delegationsbeslutet är registrerat och gäller."),
     ("POST", r"/api/delegation", "Klart. Utkastet till delegationsbeslut är skapat."),
     ("POST", r"/api/delegation/\d+/underskriven", "Klart. Det underskrivna delegationsbeslutet är registrerat och gäller."),
     ("POST", r"/api/delegation/\d+/ta-bort", "Klart. Utkastet är borttaget."),
@@ -951,6 +952,7 @@ KLART_API = [
     ("POST", r"/api/handlingar/massa$", "Klart. Massåtgärden är genomförd."),
     ("POST", r"/api/overklaganden/\d+/malnummer$", "Klart. Domstolens målnummer är sparat."),
     ("POST", r"/api/begaran/\d+/avgift-betald$", "Klart. Avgiftsnoteringen är sparad."),
+    ("POST", r"/api/begaran/\d+/avgiftsbeslut$", "Klart. Formellt avgiftsbeslut är diariefört med överklagandehänvisning till Skatteverket."),
     ("POST", r"/api/klagomal/\d+/sjalv-jav$", "Klart. Eget jäv är anmält och ärendet är dolt för dig."),
     ("POST", r"/api/huvudman/\d+/sjalv-jav$", "Klart. Eget jäv är anmält och anmälan är dold för dig."),
 ]

@@ -508,3 +508,186 @@ def ref_text(conn, ref):
         if nr and nr[0]:
             return nr[0]
     return ref
+
+
+def registrera_fardigt(conn, store, person_ids, galler_fran, data, filnamn, mime, user, bekraftar):
+    """Registrera ett redan underskrivet delegationsbeslut direkt utan utkast/kontrollkod (K5, 2026-12-14).
+    Accepterar PDF, JPG, PNG, DOCX och ODT (samma filtyper som styrdokument). Returnerar handling_id."""
+    from .intake import ingest
+    from .styrdokument import FILTYPER as STYR_FILTYPER, FILTYPER_TEXT
+
+    if not bekraftar:
+        raise ValueError("Bekräfta att delegationsbeslutet är fattat och underskrivet av styrelsen.")
+    if not data:
+        raise ValueError("Välj filen med det underskrivna delegationsbeslutet.")
+    if mime not in STYR_FILTYPER:
+        raise ValueError(f"Filen ska vara {FILTYPER_TEXT}.")
+
+    ids = sorted({int(x) for x in person_ids if re.fullmatch(r"[0-9]{1,9}", str(x))})
+    if not ids:
+        raise ValueError("Välj minst en person som ska få besluta.")
+    rader = conn.execute(
+        f"SELECT id, namn, roll FROM anvandare WHERE aktiv = 1 AND id IN ({','.join('?' * len(ids))})", ids).fetchall()
+    if len(rader) != len(ids):
+        raise ValueError("En av personerna finns inte eller är avstängd.")
+    if any(r["roll"] not in ROLLER_MED_BESLUTSRATT for r in rader):
+        raise ValueError("En revisor kan inte få rätt att besluta.")
+
+    galler_fran = (galler_fran or "").strip() or None
+    if galler_fran:
+        try:
+            if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", galler_fran):
+                raise ValueError
+            galler_fran = date.fromisoformat(galler_fran).isoformat()
+        except ValueError:
+            raise ValueError("Skriv datumet som ÅÅÅÅ-MM-DD, till exempel 2027-01-15. Datumet måste finnas i kalendern.")
+
+    personer = [{"id": r["id"], "namn": r["namn"], "roll": r["roll"]} for r in rader]
+    nu = stockholm_now()
+    aktor = ("ANVANDARE", str(user["id"]))
+    beskrivning = "Delegationsbeslut – beslut om maskning och avslag"
+    hid = ingest(conn, store, data, filnamn or "delegationsbeslut.pdf", mime, aktor=aktor)
+    vantar = bool(galler_fran) and galler_fran > nu.date().isoformat()
+
+    with conn:
+        conn.execute(
+            """UPDATE handling SET riktning = 'UPPRATTAD', allman_status = 'ALLMAN', kanal = 'EGEN',
+               inkom_at = NULL, upprattad_at = ?, avsandare = 'Styrelsen', beskrivning = ?, process_kod = ?,
+               handlingstyp = ?, bevaras_till = ?, granskad_av = ?, granskad_at = ? WHERE id = ?""",
+            (nu.isoformat(), beskrivning, DELEGATION_PROC, STYRTYP,
+             berakna_bevaras_till(conn, DELEGATION_PROC, nu.isoformat(), STYRTYP),
+             user["namn"], nu.isoformat(), hid))
+        fts_uppdatera(conn, hid, beskrivning)
+        cur = conn.execute(
+            """INSERT INTO delegation (typ, status, personer, galler_fran, skapad_av, skapad_at,
+               handling_id, registrerad_av, registrerad_at)
+               VALUES ('DELEGATION', 'VANTAR', ?, ?, ?, ?, ?, ?, ?)""",
+            (json.dumps(personer, ensure_ascii=False), galler_fran, str(user["id"]), nu.isoformat(),
+             hid, str(user["id"]), nu.isoformat()))
+        did = cur.lastrowid
+        _ersatt_vantande(conn, did, aktor, hid)
+        _ta_bort_inaktuella(conn, did, hid, user, nu)
+        if vantar:
+            logg(conn, "ANVANDARE", "CREATE", "delegation", did, aktor_id=str(user["id"]),
+                 efter=json.dumps({"status": "VANTAR", "handling_id": hid, "galler_fran": galler_fran,
+                                   "antal_personer": len(ids), "fardigt": True}, ensure_ascii=False))
+            _notis_alla(conn, nu, hid, user["id"],
+                        f"Ett nytt delegationsbeslut har registrerats och gäller från {galler_fran}. "
+                        "Till dess gäller det förra beslutet.")
+        else:
+            namn = _satt_i_kraft(conn, did, aktor, nu)
+            _notis_alla(conn, nu, hid, user["id"],
+                        f"Ett nytt delegationsbeslut har registrerats. Nu får de här besluta om maskning och avslag: {namn}.")
+    return hid
+
+
+BESLUT_TYPETIKETT = {
+    "AVSLAG": "Avslag",
+    "DELVIS_AVSLAG": "Delvis avslag",
+    "AVGIFT": "Avgiftsbeslut",
+    "UTLAMNANDE": "Utlämnande med förbehåll",
+}
+
+
+def anmalningspliktiga_beslut(conn, fran=None, till=None):
+    """Anonymiserad förteckning över anmälningspliktiga delegationsbeslut för styrelsemötet (K2, 2026-12-14).
+    Listar enbart avslag, delvis avslag, utlämnande med förbehåll och särskilda avgiftsbeslut samt eventuella
+    överklaganden. Innehåller aldrig sökandens namn, kontaktuppgifter eller maskerat innehåll."""
+    fran = (fran or "").strip() or None
+    till = (till or "").strip() or None
+    for v in (fran, till):
+        if v:
+            try:
+                if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", v):
+                    raise ValueError
+                date.fromisoformat(v)
+            except ValueError:
+                raise ValueError("Skriv datum som ÅÅÅÅ-MM-DD.")
+
+    where_b = []
+    params_b = []
+    if fran:
+        where_b.append("substr(b.beslutat_at, 1, 10) >= ?")
+        params_b.append(fran)
+    if till:
+        where_b.append("substr(b.beslutat_at, 1, 10) <= ?")
+        params_b.append(till)
+    sql_where = (" AND " + " AND ".join(where_b)) if where_b else ""
+
+    rows = conn.execute(
+        f"""SELECT b.id, b.typ, b.omfattning, b.lagrum, b.beslutsfattare, b.beslutat_at,
+                   a.arende_nr,
+                   ov.id AS overklagande_id, ov.kammarratt AS ov_instans, ov.dom_utfall AS ov_utfall,
+                   ov.inkom_at AS ov_datum
+            FROM beslut b
+            LEFT JOIN arende a ON a.id = b.arende_id
+            LEFT JOIN overklagande ov ON ov.beslut_id = b.id
+            WHERE (b.typ IN ('AVSLAG', 'DELVIS_AVSLAG', 'AVGIFT')
+                   OR (b.typ = 'UTLAMNANDE' AND b.omfattning LIKE '%forbehall%'))
+            {sql_where}
+            ORDER BY b.beslutat_at DESC, b.id DESC""",
+        params_b,
+    ).fetchall()
+
+    rader = []
+    for r in rows:
+        omf = {}
+        try:
+            omf = json.loads(r["omfattning"] or "{}") if r["omfattning"] else {}
+        except Exception:
+            omf = {}
+        if r["typ"] == "UTLAMNANDE" and not (omf.get("forbehall") or "").strip():
+            continue
+        try:
+            lagrum_lista = json.loads(r["lagrum"] or "[]") if r["lagrum"] else []
+            if isinstance(lagrum_lista, str):
+                lagrum_lista = [lagrum_lista] if lagrum_lista else []
+        except Exception:
+            lagrum_lista = [r["lagrum"]] if r["lagrum"] else []
+        lagrum_text = ", ".join(str(x) for x in lagrum_lista if x)
+        if not lagrum_text and r["typ"] == "AVGIFT":
+            lagrum_text = "4 § förordning (2026:1760)"
+        elif not lagrum_text and omf.get("forbehall"):
+            lagrum_text = "10 kap. 14 § OSL"
+        rader.append({
+            "id": r["id"],
+            "datum": (r["beslutat_at"] or "")[:10],
+            "arende_nr": r["arende_nr"] or f"Beslut #{r['id']}",
+            "typ": r["typ"],
+            "typ_namn": BESLUT_TYPETIKETT.get(r["typ"], r["typ"]),
+            "lagrum": lagrum_text or "–",
+            "beslutsfattare": r["beslutsfattare"] or "–",
+            "overklagat": bool(r["overklagande_id"]),
+            "ov_instans": r["ov_instans"] or "",
+            "ov_utfall": r["ov_utfall"] or "",
+        })
+
+    # Summering för samma period
+    where_beg, params_beg = [], []
+    if fran:
+        where_beg.append("substr(inkom_at, 1, 10) >= ?")
+        params_beg.append(fran)
+    if till:
+        where_beg.append("substr(inkom_at, 1, 10) <= ?")
+        params_beg.append(till)
+    beg_sql = (" WHERE " + " AND ".join(where_beg)) if where_beg else ""
+    beg_totalt = conn.execute(f"SELECT COUNT(*) FROM begaran{beg_sql}", params_beg).fetchone()[0]
+
+    ov_where, ov_params = [], []
+    if fran:
+        ov_where.append("substr(inkom_at, 1, 10) >= ?")
+        ov_params.append(fran)
+    if till:
+        ov_where.append("substr(inkom_at, 1, 10) <= ?")
+        ov_params.append(till)
+    ov_sql = (" WHERE " + " AND ".join(ov_where)) if ov_where else ""
+    ov_totalt = conn.execute(f"SELECT COUNT(*) FROM overklagande{ov_sql}", ov_params).fetchone()[0]
+
+    summering = {
+        "begaran_totalt": beg_totalt,
+        "anmalningspliktiga": len(rader),
+        "avslag_delvis": sum(1 for x in rader if x["typ"] in ("AVSLAG", "DELVIS_AVSLAG", "UTLAMNANDE")),
+        "avgiftsbeslut": sum(1 for x in rader if x["typ"] == "AVGIFT"),
+        "overklaganden": ov_totalt,
+    }
+    return {"rader": rader, "summering": summering, "fran": fran or "", "till": till or ""}

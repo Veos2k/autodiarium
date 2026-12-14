@@ -64,6 +64,31 @@ def registrera_rutter(app):
         finally:
             conn.close()
 
+    @app.post("/api/delegation/fardigt")
+    async def delegation_fardigt_endpoint(request: Request, file: UploadFile = File(None)):
+        """Registrera ett redan underskrivet delegationsbeslut direkt utan utkast/kontrollkod (K5, 2026-12-14)."""
+        user = require_role(request, "ADMIN", "SYSADMIN")
+        form = await request.form()
+        data = await file.read(MAX_FIL + 1) if file else b""
+        if len(data) > MAX_FIL:
+            raise HTTPException(413, f"Filen är för stor. Största tillåtna storlek är {MAX_FIL // 1_000_000} MB.")
+        from . import delegation
+        conn = get_db()
+        try:
+            try:
+                hid = delegation.registrera_fardigt(
+                    conn, get_store(), form.getlist("person_ids"), form.get("galler_fran"),
+                    data, file.filename if file else None, (file.content_type if file else "") or "",
+                    user, form.get("bekraftar") == "1",
+                )
+            except ValueError as e:
+                raise HTTPException(400, str(e))
+            from . import styrdokument
+            styrdokument.kopiera_tyst(conn, get_store())
+            return JSONResponse({"handling_id": hid}, headers={"HX-Refresh": "true"})
+        finally:
+            conn.close()
+
     @app.post("/api/delegation/{id}/ta-bort")
     async def delegation_ta_bort_endpoint(request: Request, id: int):
         user = require_role(request, "ADMIN")

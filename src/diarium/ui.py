@@ -5361,6 +5361,7 @@ def register_ui_routes(app):
             "avgift_exempel": _avgift_exempel(settings),
             "avgift_beslut": avgift_beslut,
             "swish_nummer": settings.get("swish_nummer", ""),
+            "betalsatt_avgift": settings.get("betalsatt_avgift", ""),
             "mal_utan": mal["utan"], "mal_med": mal["med"],
             "ai_arbetstid_fran": settings.get("ai_arbetstid_fran", "22:00"),
             "ai_arbetstid_till": settings.get("ai_arbetstid_till", "06:00"),

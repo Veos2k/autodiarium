@@ -278,6 +278,23 @@ ett underskrivet delegationsbeslut (Vem får besluta, nedan).</p>
 </form>
 <p><small>Utkastet blir ett PDF-dokument att skriva under. Ingen får ny rätt förrän det underskrivna beslutet är registrerat.</small></p>
 </details>
+<details class="sokande" id="deleg-fardigt">
+<summary>Ladda upp ett redan underskrivet delegationsbeslut</summary>
+<p><small>Om styrelsen redan har fattat och skrivit under ett eget delegationsbeslut eller styrelseprotokoll kan du registrera det direkt här utan att skapa ett nytt utkast.</small></p>
+<form hx-post="/api/delegation/fardigt" hx-encoding="multipart/form-data" hx-disabled-elt="button" data-kraver-inmatning>
+    <fieldset>
+        <legend>Vem har fått rätt att besluta enligt beslutet?</legend>
+        {% for a in anvandare if a.aktiv and a.roll in ("SYSADMIN", "ADMIN", "BESLUTSFATTARE") %}
+        <label><input type="checkbox" name="person_ids" value="{{ a.id }}"{% if a.kan_besluta %} checked{% endif %}> {{ a.namn }}, {{ ROLLNAMN.get(a.roll, a.roll) | lower }}</label>
+        {% endfor %}
+    </fieldset>
+    <div class="form-row"><label for="deleg-fardigt-datum">Gäller från (frivilligt)</label><input type="date" id="deleg-fardigt-datum" name="galler_fran"></div>
+    <div class="form-row"><label for="deleg-fardigt-fil">Det underskrivna beslutet (PDF, Word DOCX/ODT eller bild JPG/PNG)</label>
+        <input type="file" id="deleg-fardigt-fil" name="file" accept=".pdf,.docx,.odt,.jpg,.jpeg,.png" required></div>
+    <label><input type="checkbox" name="bekraftar" value="1" required> Beslutet är fattat och underskrivet av styrelsen.</label>
+    <button type="submit">Registrera underskrivet beslut</button>
+</form>
+</details>
 <form data-autospara hx-post="/api/installningar/fyra-ogon" hx-disabled-elt="button" hx-trigger="change" hx-target="#sparat-fyra">
     <span id="sparat-fyra" class="sparat" role="status" aria-live="polite"></span>
     <label><input type="checkbox" name="pa" value="1"{% if fyra_ogon %} checked{% endif %}> Fyra ögon: den som har lagt till en maskning får inte själv besluta om den</label>
@@ -618,6 +635,11 @@ adressen som användarnamn. Fråga den som sköter Microsoft 365 om kontot får 
         <label for="swish_nummer">Swishnummer för avgifter</label>
         <input type="text" inputmode="numeric" id="swish_nummer" name="swish_nummer" value="{{ swish_nummer }}" placeholder="123 456 78 90">
         <small>Står i beslutet och i svaret när en avgift ska betalas.</small>
+    </div>
+    <div class="form-row">
+        <label for="betalsatt_avgift">Annat betalsätt (valfritt)</label>
+        <input type="text" id="betalsatt_avgift" name="betalsatt_avgift" value="{{ betalsatt_avgift }}" maxlength="300" placeholder="Till exempel: Betalas mot faktura (30 dagar) eller kontant på plats">
+        <small>Om du fyller i det här fältet används texten i stället för Swish i beslut och svar. Lämna tomt för att använda Swishnumret ovan.</small>
     </div>
     <p><small>Ändrar du avgiften gäller den nya för beslut som fattas därefter. Har ett beslut redan fattats med en högre avgift tar svaret den lägre: personen betalar aldrig mer än det som gäller när svaret skickas.</small></p>
 </form>

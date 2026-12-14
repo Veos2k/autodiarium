@@ -86,9 +86,9 @@
    "forvaring": "Diariet",
    "sekretess": "",
    "personuppgifter": "JA",
-   "bevarande": 7,
-   "stod": "29 kap. 16 f § skollagen och SKR gallringsråd",
-   "anmarkning": "SKR:s råd är två år. Kortare än sju år kräver kommunens gallringsbeslut."
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd (praxis för styrelsesammanträden)",
+   "anmarkning": "Styrelsens kallelser och föredragningslistor bevaras tillsammans med protokollen."
   },
   {
    "namn": "Interna mötesanteckningar och verksamhetsplanering",
@@ -158,9 +158,9 @@
    "forvaring": "Diariet",
    "sekretess": "",
    "personuppgifter": "JA",
-   "bevarande": 7,
-   "stod": "GDPR art. 33.5 och 29 kap. 16 f § skollagen",
-   "anmarkning": "Intern dokumentation av mindre incidenter som inte anmälts till IMY."
+   "bevarande": "Bevaras",
+   "stod": "GDPR art. 33.5 och SKR gallringsråd",
+   "anmarkning": "Intern dokumentation av personuppgiftsincidenter (även sådana som inte anmälts till IMY) bevaras för tillsynsmyndighetens kontroll."
   },
   {
    "namn": "Registerförteckning över personuppgiftsbehandling (art. 30 GDPR)",

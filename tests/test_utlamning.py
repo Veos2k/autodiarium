@@ -204,12 +204,14 @@ def test_inloggad_kan_ocksa_hamta(env):
 
 
 def test_avgiften_och_swish_star_i_svaret(env):
-    """Beslut av användaren 2026-09-26: avgiften fylls i av sig själv, och den betalas med Swish."""
+    """Beslut av användaren 2026-09-26: avgiften fylls i av sig själv, och den betalas med Swish.
+    Uppdaterad 2026-12-14 (K1, 2 § förordning 2026:1760): elektroniskt utlämnande kostar bara för skannade pappershandlingar."""
     client, db = env
     _satt(db, "INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('avgift_kopia_kr_per_sida', '5')")
     _satt(db, "INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('avgift_fri_sidor', '0')")
     _satt(db, "INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('swish_nummer', '123 456 78 90')")
     bid = _beslutad(client, db)
+    _satt(db, "UPDATE handling SET kanal = 'SKANNER' WHERE id IN (SELECT handling_id FROM begaran_handling WHERE begaran_id = ?)", bid)
     _satt(db, "UPDATE begaran SET onskad_form = 'EPOST', avgift_kr = NULL WHERE id = ?", bid)
     logga_in(client, "ADMIN")
     text = _soup(client, f"/begaran/{bid}").select_one("#svar-text").get_text()

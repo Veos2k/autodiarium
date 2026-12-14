@@ -82,6 +82,7 @@
     <p class="stat-ladda">{{ ikon("ladda_ner") }} Ladda ner allt som visas här, till exempel till styrelsemötet:
         {% for f, namn in ladda_ner %}<a href="/huvudman/statistik/export?format={{ f }}&amp;{{ qs }}">{{ namn }}</a>{% if not loop.last %} · {% endif %}{% endfor %}
     </p>
+    <p class="ledtext"><a href="/huvudman/delegationsbeslut">Anmälningspliktiga delegationsbeslut</a> (avslag, förbehåll, avgift och överklaganden).</p>
 </form>
 {% set kpi_amne = ["amne-krankning", "amne-klagomal", "amne-klagomal-skola", "amne-tid"] %}
 {% set kpi_lank = ["#st-krankning", "#st-klagomal", "#st-klagomal", "#jamforelse"] %}

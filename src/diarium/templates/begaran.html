@@ -607,6 +607,23 @@ begäran blir klar och ärendet avslutas.{% if not svar_skicka.epost %} Sedan sk
         <button type="submit" class="sekundar liten">Spara betalningsnotering</button>
     </form>
 </div>
+{% if kan_besluta_jag %}
+<details class="registrering" id="avgiftsbeslut">
+<summary>Särskilt beslut om avgift (4 § förordning 2026:1760)</summary>
+<p><small>Om sökanden inom 30 dagar efter betalningen begär ett skriftligt beslut om avgiften (kan överklagas till Skatteverket), skapa beslutet här.</small></p>
+<form hx-post="/api/begaran/{{ b.id }}/avgiftsbeslut" hx-disabled-elt="button">
+    <div class="form-row">
+        <label for="avgift-motivering">Beräkning och skäl (valfritt)</label>
+        <textarea id="avgift-motivering" name="motivering" rows="2" placeholder="Till exempel: 12 papperssidor, 50 kr för 10 sidor + 2 kr per sida."></textarea>
+    </div>
+    <div class="form-row">
+        <label for="avgift-step-up">Bekräfta med ditt lösenord</label>
+        <input type="password" id="avgift-step-up" name="step_up" autocomplete="current-password" required>
+    </div>
+    <button type="submit" class="sekundar">Skapa särskilt beslut om avgift</button>
+</form>
+</details>
+{% endif %}
 {% endif %}
 {% if rattelse is not none %}
 {# Rättelse till ett skickat svar (användaren 2026-10-09). Svaret i diariet ändras aldrig. #}

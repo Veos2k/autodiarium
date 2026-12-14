@@ -44,9 +44,11 @@ def test_statens_avgifter_i_installningar_och_sankt_avgift_med_rattelse(env):
     """Följ statens avgifter på /installningar, sänkt avgift efter beslutet gäller i svaret och rättelse som ny handling."""
     client, db = env
     # 1. Sänkt avgift efter beslutet + rättelse som ny handling (före knappen "Följ statens avgifter").
+    # K1 (2026-12-14, 2 § förordning 2026:1760): e-postutlämnande kostar bara för skannade pappershandlingar.
     _satt(db, "DELETE FROM installning WHERE nyckel = 'avgift_grund_kr'")
     _satt(db, "INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('avgift_kopia_kr_per_sida', '5')")
     _satt(db, "INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('avgift_fri_sidor', '0')")
+    _satt(db, "UPDATE handling SET kanal = 'SKANNER'")
     bid = _beslutad(client, db)
     _satt(db, "UPDATE begaran SET onskad_form = 'EPOST' WHERE id = ?", bid)
     assert (rader(db, f"SELECT avgift_kr FROM begaran WHERE id = {bid}") or 0) > 0

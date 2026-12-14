@@ -2191,12 +2191,18 @@ def _verkstall_gallring(conn, handling_ids, orsak, aktor, store=None):
 
 def _yngre_an_sju_ar(conn, hid):
     """Har det gått mindre än sju år sedan handlingen kom in eller upprättades? Då gallras den aldrig, oavsett planen
-    (29 kap. 16 f § skollagen; beslut_gallring). Genomgången 2026-11-04: förut räknades bara inkom_at, så en upprättad
-    handling utan inkom_at saknade spärren, och förslaget till gallring kontrollerade den inte alls."""
-    r = conn.execute("SELECT COALESCE(inkom_at, upprattad_at) FROM handling WHERE id = ?", (hid,)).fetchone()
-    if not r or not r[0]:
+    (29 kap. 16 f § skollagen; beslut_gallring) — UTOM när en fastställd IHP anger kortare tid med dokumenterat stöd
+    i kommunens gallringsbeslut för motsvarande verksamhet (K7, 2026-12-14)."""
+    from . import ihp
+    r = conn.execute(
+        "SELECT COALESCE(inkom_at, upprattad_at) AS dt, process_kod, handlingstyp FROM handling WHERE id = ?",
+        (hid,),
+    ).fetchone()
+    if not r or not r["dt"]:
         return False
-    dt = datetime.fromisoformat(r[0])
+    if ihp.har_kommun_stod(conn, r["process_kod"], r["handlingstyp"]):
+        return False
+    dt = datetime.fromisoformat(r["dt"])
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=ZoneInfo("Europe/Stockholm"))
     return stockholm_now() - dt < timedelta(days=365 * 7)
@@ -2334,7 +2340,8 @@ def berakna_bevaras_till(conn, process_kod, datum, typ=None):
         # Tom bevarandetid eller "Bevaras": handlingarna bevaras för alltid (IHP-sidan, data-model.md).
         return None
     if effektivt_lage(conn) == "MINDRE":
-        ar = max(7, ar)
+        if not ihp.har_kommun_stod(conn, process_kod, typ):
+            ar = max(7, ar)
     elif not p["gallringsbeslut_ref"]:
         return None
     try:
@@ -4283,17 +4290,44 @@ def rakna_sidor(conn, store, fil_ids):
     return sidor
 
 
+def rakna_avgifts_sidor(conn, store, fil_ids, onskad_form):
+    """Antal avgiftspliktiga sidor enligt 2 § förordning (2026:1760) (K1, 2026-12-14):
+    - PA_STALLET: alltid 0 sidor (gratis att läsa på plats).
+    - EPOST: bara sidor från pappershandlingar som skannats till elektronisk form (kanal SKANNER/BREV);
+      redan elektroniska handlingar som lämnas ut elektroniskt (även digitalt maskerade) är gratis.
+    - PAPPER / REKOMMENDERAT / HAMTAS: alla utlämnade sidor."""
+    if onskad_form == "PA_STALLET" or not fil_ids:
+        return 0
+    if onskad_form == "EPOST":
+        ph = ",".join("?" * len(fil_ids))
+        skannade = {r[0] for r in conn.execute(
+            f"SELECT f.id FROM fil f JOIN handling h ON h.id = f.handling_id "
+            f"WHERE f.id IN ({ph}) AND h.kanal IN ('SKANNER', 'BREV')",
+            list(fil_ids),
+        )}
+        fil_ids = [fid for fid in fil_ids if fid in skannade]
+        if not fil_ids:
+            return 0
+    return rakna_sidor(conn, store, fil_ids)
+
+
 def avgift_rad(conn, avgift, arende_nr=None):
-    """Raden om avgift i beslut och svar. Med belopp: hur man betalar med Swish (nummer under Inställningar).
+    """Raden om avgift i beslut och svar. Med belopp: valfritt betalsätt (betalsatt_avgift) eller Swish.
     Utan fastställd avgift tas ingen avgift ut."""
     if avgift is None:  # ingen fastställd avgift: personen behöver inte veta varför
         return "Avgift: ingen."
     if avgift <= 0:
         return "Avgift: ingen."
     belopp = f"{avgift:.2f} kr".replace(".", ",")
+    meddelande = f" Skriv {arende_nr} i meddelandet." if arende_nr else " Skriv ärendenumret i meddelandet."
+    rb = conn.execute("SELECT varde FROM installning WHERE nyckel = 'betalsatt_avgift'").fetchone()
+    if rb and (rb["varde"] or "").strip():
+        bs = rb["varde"].strip()
+        if not bs.endswith((".", "!", "?")):
+            bs += "."
+        return f"Avgift: {belopp}. {bs}{meddelande}"
     r = conn.execute("SELECT varde FROM installning WHERE nyckel = 'swish_nummer'").fetchone()
     swish = r["varde"] if r and r["varde"] else "[Swishnummer saknas – fyll i under Inställningar]"
-    meddelande = f" Skriv {arende_nr} i meddelandet." if arende_nr else " Skriv ärendenumret i meddelandet."
     return f"Avgift: {belopp}. Betala med Swish till {swish}.{meddelande}"
 
 
@@ -4819,8 +4853,8 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
         else:
             omfattning_fil_ids.append(fid)
 
-    # Avgift: räknas på sidor i det som lämnas ut; saknas inställning anges inget belopp.
-    avgift = 0.0 if onskad_form == "PA_STALLET" else get_avgift(conn, rakna_sidor(conn, store, omfattning_fil_ids))
+    # Avgift: räknas enligt 2 § förordning (2026:1760) — 0 kr för PA_STALLET och redan digitala filer via EPOST (K1).
+    avgift = 0.0 if onskad_form == "PA_STALLET" else get_avgift(conn, rakna_avgifts_sidor(conn, store, omfattning_fil_ids, onskad_form))
 
     # Skapa beslutsdokument från mall
     from .katalog import ladda_mallar
@@ -5072,6 +5106,86 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
          aktor_id=user_id_str)
 
     return bid, avgift
+
+
+def avgiftsbeslut_skapa(conn, store, begaran_id, aktor, motivering="", belopp=None):
+    """Skapa ett särskilt skriftligt beslut om avgift (4 § förordning 2026:1760, K3).
+    Överklagas till Skatteverket inom 3 veckor. Sparas som upprättad handling i ärendet och som beslut (typ='AVGIFT')."""
+    from .intake import ingest
+    from .katalog import ladda_mallar
+    from . import delegation as deleg_mod
+
+    beg = conn.execute("SELECT * FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
+    if not beg:
+        raise LookupError("Begäran finns inte.")
+    beg = dict(beg)
+    avg = float(belopp) if belopp is not None else beg.get("avgift_kr")
+    if avg is None or avg <= 0:
+        raise ValueError("Begäran har ingen fastställd avgift att fatta beslut om.")
+    arende = conn.execute("SELECT id, arende_nr, rubrik FROM arende WHERE id = ?", (beg["arende_id"],)).fetchone()
+    arende_nr = arende["arende_nr"] if arende else f"Begäran {begaran_id}"
+
+    anv_id = aktor[1] if aktor and len(aktor) > 1 else None
+    anv = conn.execute("SELECT id, namn, delegation_ref FROM anvandare WHERE id = ?", (anv_id,)).fetchone() if str(anv_id or "").isdecimal() else None
+    beslutsfattare_namn = anv["namn"] if anv else str(anv_id or "Beslutsfattare")
+    deleg_raw = (anv["delegation_ref"] if anv else None) or None
+    deleg_ref = deleg_mod.ref_text(conn, deleg_raw) if deleg_raw else "styrelsens delegationsordning"
+
+    inst = {r[0]: r[1] for r in conn.execute("SELECT nyckel, varde FROM installning WHERE nyckel IN ('huvudman_namn', 'huvudman_adress', 'huvudman_epost')")}
+    hand_rader = conn.execute(
+        "SELECT h.lopnr, h.beskrivning FROM begaran_handling bh JOIN handling h ON h.id = bh.handling_id "
+        "WHERE bh.begaran_id = ? AND bh.status != 'SEKRETESS' ORDER BY h.id", (begaran_id,)
+    ).fetchall()
+    begarda_str = ", ".join(r["beskrivning"] or r["lopnr"] or "" for r in hand_rader if r["beskrivning"] or r["lopnr"]) or "Begärda handlingar"
+
+    now = stockholm_now()
+    belopp_str = f"{avg:.2f} kr".replace(".", ",")
+    berakning = (motivering or "").strip() or "Beräknad enligt förordning (2026:1760) och 15–17 §§ avgiftsförordningen (1992:191)."
+    mall_text = ladda_mallar()["beslut_avgift"]["text"]
+    ersatt = {
+        "{{diarienummer}}": arende_nr,
+        "{{sokande_eller_anonym}}": (beg.get("sokande") or "").strip() or "Anonym sökande",
+        "{{begaran_datum}}": (beg.get("inkom_at") or now.isoformat())[:10],
+        "{{begarda_handlingar}}": begarda_str,
+        "{{avgift_belopp}}": belopp_str,
+        "{{berakning}}": berakning,
+        "{{beslutsfattare}}": beslutsfattare_namn,
+        "{{delegationsbeslut_ref}}": deleg_ref,
+        "{{beslutsdatum}}": now.date().isoformat(),
+        "{{huvudman}}": inst.get("huvudman_namn") or "Skolan",
+        "{{postadress}}": inst.get("huvudman_adress") or "",
+        "{{epost}}": inst.get("huvudman_epost") or "",
+    }
+    doc_text = mall_text
+    for k, v in ersatt.items():
+        doc_text = doc_text.replace(k, v)
+
+    pdf_bytes = pdf_fran_markdown(doc_text)
+    beskr = f"Särskilt beslut om avgift – ärende {arende_nr}"
+    proc, htyp = "1.2", "Avslag, maskningsbeslut och överklaganden (begäran om allmän handling)"
+    hid = ingest(conn, store, pdf_bytes, f"avgiftsbeslut_{arende_nr}.pdf", "application/pdf", aktor=aktor)
+    handling_koppla(conn, hid, beg["arende_id"], aktor=aktor)
+    fil_id = conn.execute("SELECT id FROM fil WHERE handling_id = ? ORDER BY id LIMIT 1", (hid,)).fetchone()[0]
+    with conn:
+        conn.execute(
+            "UPDATE handling SET riktning = 'UPPRATTAD', allman_status = 'ALLMAN', kanal = 'EGEN', inkom_at = NULL, "
+            "upprattad_at = ?, avsandare = ?, beskrivning = ?, process_kod = ?, handlingstyp = ?, bevaras_till = ?, "
+            "granskad_av = ?, granskad_at = ?, datum_osaker = 0 WHERE id = ?",
+            (now.isoformat(), inst.get("huvudman_namn") or "Skolan", beskr, proc, htyp,
+             berakna_bevaras_till(conn, proc, now.isoformat(), htyp), beslutsfattare_namn, now.isoformat(), hid),
+        )
+        fts_uppdatera(conn, hid, beskr)
+        bid = conn.execute(
+            "INSERT INTO beslut (arende_id, typ, omfattning, lagrum, motivering, beslutsfattare, beslutat_at, dokument_fil_id) "
+            "VALUES (?, 'AVGIFT', ?, ?, ?, ?, ?, ?)",
+            (beg["arende_id"], json.dumps({"avgift_kr": avg, "handling_id": hid}, ensure_ascii=False),
+             json.dumps(["4 § förordning (2026:1760)"], ensure_ascii=False), berakning,
+             str(anv_id or beslutsfattare_namn), now.isoformat(), fil_id),
+        ).lastrowid
+        logg(conn, aktor[0], "CREATE", "beslut", bid,
+             efter=json.dumps({"typ": "AVGIFT", "arende_id": beg["arende_id"], "avgift_kr": avg, "handling_id": hid}, ensure_ascii=False),
+             kanal="begaran", aktor_id=anv_id)
+    return {"beslut_id": bid, "handling_id": hid, "avgift_kr": avg}
 
 
 def begaran_inga_handlingar(conn, store, begaran_id, user, sokta="", beslut=False, svar=""):

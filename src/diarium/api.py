@@ -520,6 +520,7 @@ async def installningar_uppgifter_post(request: Request):
             from .ui import UPPGIFTER
             mal_andrat = False
             for key in [n for n, _, _ in UPPGIFTER] + ["avgift_kopia_kr_per_sida", "avgift_fri_sidor", "avgift_grund_kr", "swish_nummer",
+                                                       "betalsatt_avgift",
                                                        "mal_utan_sekretess_dagar", "mal_med_sekretess_dagar", "kammarratt",
                                                        "ai_arbetstid_fran", "ai_arbetstid_till", "sekretess_tid", "portal",
                                                        "auto_godkann"]:
@@ -617,6 +618,18 @@ async def installningar_uppgifter_post(request: Request):
                 if key == "swish_nummer" and not re.fullmatch(r"[0-9 \-]{0,20}", str(body[key]).strip()):
                     raise HTTPException(400, "Swishnumret får bara ha siffror, till exempel 123 456 78 90.",
                                         headers={"X-Fel-Falt": "swish_nummer"})
+                if key == "betalsatt_avgift":
+                    val = " ".join(str(body[key]).split())[:200]
+                    fore = conn.execute("SELECT varde FROM installning WHERE nyckel = 'betalsatt_avgift'").fetchone()
+                    if (fore["varde"] if fore else "") == val:
+                        continue
+                    if val:
+                        conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('betalsatt_avgift', ?)", (val,))
+                    else:
+                        conn.execute("DELETE FROM installning WHERE nyckel = 'betalsatt_avgift'")
+                    logg(conn, "ANVANDARE", "UPDATE" if val else "DELETE", "installning", "betalsatt_avgift",
+                         aktor_id=str(user["id"]), fore=fore["varde"] if fore else None, efter=val or None)
+                    continue
                 if key in ("huvudman_dso_epost", "huvudman_epost"):
                     val = str(body[key]).strip()
                     if val and (" " in val or val.count("@") != 1 or "." not in val.split("@")[1]):
@@ -5042,6 +5055,42 @@ async def begaran_avgift_betald(request: Request, id: int):
         return JSONResponse(
             {"ok": True, "avgift_betald_at": ny_at},
             headers=kvitto(text, **{"HX-Refresh": "true"}),
+        )
+    finally:
+        conn.close()
+
+
+@app.post("/api/begaran/{id}/avgiftsbeslut")
+async def begaran_avgiftsbeslut_endpoint(request: Request, id: int):
+    """Formellt avgiftsbeslut med besvärshänvisning till Skatteverket (23 § avgiftsförordningen / 4 § 2026:1760)."""
+    from .delegation import kan_besluta
+    from .service import avgiftsbeslut_skapa
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    if not kan_besluta(user["roll"], user.get("far_besluta")):
+        raise HTTPException(403, "Bara den som har delegation får fatta formellt avgiftsbeslut.")
+    form = await request.form()
+    steg_bekrafta(request, user, form.get("step_up"))
+    belopp_str = str(form.get("belopp") or form.get("kronor") or "").strip().replace(",", ".")
+    motivering = str(form.get("motivering") or "").strip()
+    belopp = None
+    if belopp_str:
+        try:
+            belopp = float(belopp_str)
+        except ValueError:
+            raise HTTPException(400, "Skriv ett belopp i kronor, till exempel 50.", headers={"X-Fel-Falt": "belopp"})
+    conn = get_db()
+    try:
+        try:
+            res = avgiftsbeslut_skapa(conn, get_store(), id, ("ANVANDARE", str(user["id"])),
+                                      motivering=motivering, belopp=belopp)
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        except ValueError as e:
+            raise HTTPException(400, str(e), headers={"X-Fel-Falt": "belopp"})
+        return JSONResponse(
+            res,
+            headers=kvitto("Klart. Formellt avgiftsbeslut är diariefört med överklagandehänvisning till Skatteverket.",
+                           **{"HX-Refresh": "true"}),
         )
     finally:
         conn.close()
