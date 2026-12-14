@@ -1,0 +1,103 @@
+# Styrelsens rum: styrdokument som styrelsen arbetar med och skriver under i Autodiarium
+
+Plan 2026-12-14. Skriven av agenten på skolservern (mgmt) och byggd på grenen `styrelsens-rum` från v2026.12.14.2.
+
+## Beslut av användaren 2026-12-14 (Villjam)
+- **B1:** Styrelsen har två konton med rollen HUVUDMAN: ordföranden och en ledamot. Ledamoten ger redundans och
+  ansvarar för regelefterlevnaden. Båda kan ladda upp, redigera och kommentera styrdokumenten.
+- **B2:** Ett dokument redigeras genom **utcheckning och incheckning**, med ett lås som har en tidsgräns. Två personer
+  kan aldrig skriva i samma dokument samtidigt.
+- **B3:** Knappen **"Be om att få dokumentet"** skickar ett mejl till den som har låst dokumentet och ber om att låset släpps.
+- **B4:** Registratorn (ADMIN) gör samma saker som ordföranden med styrdokumenten. Systemadministratören (SYSADMIN)
+  gör samma saker och kan dessutom **tvinga fram ett frisläppt lås**.
+- **B5:** Användaren godkände förslagen i S5–S10 (2026-12-14):
+  - underskrift i appen, kopplad till sammanträdet
+  - listan "Att besluta" på styrelsens Idag
+  - en tillsynsöversikt för styrelsen
+  - personuppgiftsincidenter för styrelsen
+  - protokoll
+  - årsrapport
+  - mejlpåminnelser
+- **B6:** Varje funktion byggs och testas för sig. Nästa funktion påbörjas först när den förra är godkänd både i testerna
+  och visuellt (skärmbilder).
+
+## Förslag, inte beslutat (juristen i styrelsen bör titta på dem)
+- **F1: underskrift i appen.** Det är en enkel elektronisk underskrift. Varje ledamot har eget konto med inloggning i två steg.
+  - Underskriften kopplas till sammanträdets datum och paragraf.
+  - Beslut per capsulam ingår inte.
+- **F2: antal underskrifter.** Inställningen `styrdok_underskrifter` är 1 eller 2, standard 2. Den bestämmer hur många
+  av styrelsens konton som måste skriva under innan dokumentet registreras.
+- **F3: låsets tid.** Ett lås gäller i 30 minuter och förlängs medan redigeringssidan är öppen (puls var 60:e sekund).
+  - Det gäller som längst 8 timmar.
+  - Ett lås som har löpt ut är fritt.
+  - "Be om att få dokumentet" kan skickas en gång per kvart och person.
+- **F4: osparad text vid tvingad frisläppning.** Den som förlorar låset kan inte spara. Texten finns kvar i webbläsaren
+  så att den kan kopieras, och servern sparar ingen osparad text.
+
+## Rättigheter
+| Vad | HUVUDMAN | ADMIN | SYSADMIN | BESLUTSFATTARE | REVISOR |
+|---|---|---|---|---|---|
+| Se styrdokumenten, utkasten, versionerna och kommentarerna | ✓ | ✓ | ✓ | som i dag | gällande, som i dag |
+| Checka ut, redigera, ladda upp en ny version, checka in | ✓ | ✓ | ✓ | bara `REKTORNS`, som i dag | – |
+| Kommentera | ✓ | ✓ | ✓ | – | – |
+| Be om att få dokumentet | ✓ | ✓ | ✓ | – | – |
+| Tvinga fram frisläppt lås | – | – | ✓ | – | – |
+| Markera "Klar för beslut" och öppna igen | ✓ | ✓ | ✓ | – | – |
+| Skriva under i appen | ✓ | – | – | – | – |
+| Registrera ett dokument som är underskrivet på papper eller med BankID (som i dag) | ✓ | ✓ | ✓ | som i dag | – |
+
+## Funktioner, i byggordning (var och en: väg + formulär + test + skärmbild)
+- **S0: miljö.**
+  - Grenen är grön från början (hela sviten).
+  - Ett skärmbildsverktyg loggar in som varje roll i en lokal demo.
+- **S1: styrelsens konton.**
+  - En andra HUVUDMAN i demon.
+  - Fältet `uppdrag` på användaren ("Ordförande", "Ledamot, ansvarig för regelefterlevnad"), satt av SYSADMIN under Användare och visat vid underskrifter.
+  - Styrelsen når styrdokumentsidorna (HUVUDMAN_VAGAR).
+- **S2: versioner, utcheckning och incheckning.**
+  - Varje incheckning med ändringar ger en ny version: nummer, vem, när och en rad om vad som ändrades.
+  - Låset har tidsgräns och puls, och knappen "Släpp utan att spara".
+  - Versionslistan visar varje version och skillnaden mot den förra.
+  - Låset syns för alla ("Utcheckat av X till kl. 14.30").
+- **S3: "Be om att få dokumentet" och tvingad frisläppning.**
+  - Mejl till låsinnehavaren.
+  - SYSADMIN kan tvinga fram frisläppning med ett skäl. Det loggas, och den förra innehavaren får ett mejl.
+- **S4: ladda upp en ny version** (docx, odt, pdf, md eller txt).
+  - Texten hämtas ur filen (`intake.filtext`) och blir en ny version. Originalfilen sparas med versionen.
+  - Uppladdningen kräver lås.
+- **S5: kommentarer.**
+  - En tråd per dokument, med koppling till en version.
+  - Kommentarer kan markeras som klara.
+  - Kommentarer kräver inget lås.
+- **S6: "Klar för beslut" och underskrift i appen.**
+  - "Klar för beslut" fryser versionen, och PDF:en får sin kontrollkod (`styrdokument.pdf`).
+  - Varje HUVUDMAN skriver under med sammanträdets datum och paragraf, och bekräftar i en ruta.
+  - När F2 är uppnått:
+    - PDF:en får en underskriftssida (namn, uppdrag, tid, sammanträde, § och SHA-256 av beslutsversionen) och signeras med serverns Ed25519-nyckel (samma som säkerhetskopiorna).
+    - Den registreras med det befintliga flödet och blir gällande.
+  - Om versionen ändras eller öppnas igen faller underskrifterna.
+- **S7: "Att besluta" på styrelsens Idag, och mejlpåminnelser.**
+  - Listan visar:
+    - dokument som väntar på min underskrift
+    - dokument som är klara för beslut
+    - dokument som ska ses över (`OVERSYN_DAGAR`) eller saknas för 2027
+    - delegation som löper ut
+    - klagomål som väntar på styrelsen
+    - nya kommentarer
+  - Nya sorter i `epostnotis.SORTER`.
+- **S8: tillsynsöversikt och personuppgiftsincidenter för styrelsen.**
+  - En skrivskyddad styrelseversion av revisorns "Regelefterlevnad och tillsyn".
+  - Incidentlistan utan namn: 72-timmarsklockan och om IMY har fått en anmälan.
+- **S9: protokoll.**
+  - Det underskrivna protokollet laddas upp som en handling i ärendet "Styrelseprotokoll <år>" (IHP 1.1).
+  - Protokollets paragrafer kopplas till styrdokumentens beslut.
+- **S10: årsrapport.** En PDF för ett år med statistik, tillsyn, styrdokumentens läge och antalet incidenter. Bara antal, inga namn.
+- **S11: dokumentation och hjälp.**
+  - Referensdokumenten: `roles.md`, `http-api.md`, `data-model.md`, `configuration.md` och `code-map.md`.
+  - Handböckerna (huvudman, registrator, systemadmin).
+  - Sidkartan i "Fråga AI" och rundturen.
+  - Hela sviten grön, och en sista visuell genomgång för varje roll.
+
+## Status
+| Steg | Kod och tester | Visuellt | Commit |
+|---|---|---|---|
