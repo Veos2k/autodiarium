@@ -5884,6 +5884,8 @@ _styrdokument_rutter(app)
 from .styrdok_arbete_rutter import registrera_rutter as _styrdok_arbete_rutter, registrera_protokoll  # noqa: E402
 _styrdok_arbete_rutter(app)  # styrelsens rum
 registrera_protokoll(app)
+from .styrdok_arbete_rutter import registrera_arsrapport  # noqa: E402
+registrera_arsrapport(app)
 from .inlamning_rutter import registrera_rutter as _inlamning_rutter  # noqa: E402  Lämna in (docs/plan/2026-11-19_lamna_in.md)
 _inlamning_rutter(app)
 from .tjanst_rutter import registrera_rutter as _tjanst_rutter  # noqa: E402  uppgifter för arbetet (TJ1–TJ12)

@@ -268,5 +268,28 @@ def registrera_protokoll(app):
             "Cache-Control": "no-store", **({} if mime == "application/pdf" else {"Content-Security-Policy": "sandbox; default-src 'none'; img-src 'self'"})})
 
 
+def registrera_arsrapport(app):
+    """Årsrapporten för styrelsen (S10, styrelse_arsrapport.py)."""
+    from . import huvudman_ansvar, styrelse_arsrapport
+    from .api import get_db, require_role
+    from .service import stockholm_now
+
+    @app.get("/huvudman/arsrapport.pdf")
+    async def arsrapport(request: Request):
+        """Årsrapporten som PDF: ?ar=ÅÅÅÅ, standard i år. Bara antal."""
+        require_role(request, *huvudman_ansvar.STYRELSEN)
+        idag = stockholm_now().date()
+        ar = request.query_params.get("ar") or str(idag.year)
+        if not ar.isdecimal() or not 2000 <= int(ar) <= idag.year:
+            raise HTTPException(400, "Välj ett år.", headers={"X-Fel-Falt": "ar"})
+        conn = get_db()
+        try:
+            data = styrelse_arsrapport.pdf(conn, int(ar), idag)
+        finally:
+            conn.close()
+        return Response(data, media_type="application/pdf", headers={
+            "Content-Disposition": f'attachment; filename="arsrapport-{ar}.pdf"', "Cache-Control": "no-store"})
+
+
 def _aktiv(user):
     return {"ADMIN": "installningar", "HUVUDMAN": "huvudman"}.get(user["roll"], "eht")

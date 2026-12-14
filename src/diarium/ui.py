@@ -3245,8 +3245,10 @@ def register_ui_routes(app):
             incidenter = huvudman_ansvar.incidenter(conn)
         finally:
             conn.close()
+        from .service import stockholm_now as _nu
+        ar = _nu().year
         html = render_template("huvudman_tillsyn.html", {"active": "huvudman", "user": user, "tillsyn": tillsyn,
-                                                         "incidenter": incidenter})
+                                                         "incidenter": incidenter, "ar_lista": [ar, ar - 1, ar - 2]})
         return Response(html, media_type="text/html")
 
     @app.get("/logg/verifiera")

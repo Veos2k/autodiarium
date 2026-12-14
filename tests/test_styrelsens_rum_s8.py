@@ -50,8 +50,8 @@ def test_styrelsens_tillsyn_och_incidenterna_med_imy(env):
     nr = rader(db, f"SELECT arende_nr FROM arende WHERE id = {aid}")
     assert nr in inc and "Anmäld till IMY" in inc and "Inte anmäld" in inc
     assert "Kalle" not in t.get_text() and "usb" not in t.get_text().lower()  # inga rubriker eller namn
-    # Bara läsa: inga formulär.
-    assert not t.select("main form")
+    # Bara läsa: inga formulär som ändrar något (årsrapporten i S10 är ett GET-formulär).
+    assert not t.select("main form[hx-post], main form[method=post]")
     # Styrelsens Idag visar samma IMY-läge.
     assert "Anmäld till IMY" in _soup(client, "/huvudman").select_one("#incidenter").get_text()
 

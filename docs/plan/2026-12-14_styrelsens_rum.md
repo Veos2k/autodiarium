@@ -143,6 +143,10 @@ Plan 2026-12-14. Skriven av agenten på skolservern (mgmt) och byggd på grenen 
   och väntar på registratorns granskning (sekretess och personuppgifter). Ärendet "Styrelseprotokoll <år>" följer
   sammanträdets år. Ett beslut som skrevs under på papper kopplas för hand till en paragraf.
 
+- **F19: årsrapporten.** Laddas ner från tillsynssidan (`/huvudman/tillsyn`) för i år och de två åren före. Talen
+  för anmälningar, klagomål och begäran kommer från styrelsens statistik (`huvudman_statistik`). Styrdokumenten räknas
+  som i översikten: ett dokument som bara krävs vid behov räknas inte som saknat.
+
 ## Status
 | Steg | Kod och tester | Visuellt | Commit |
 |---|---|---|---|
@@ -155,4 +159,5 @@ Plan 2026-12-14. Skriven av agenten på skolservern (mgmt) och byggd på grenen 
 | S6 | `test_styrelsens_rum_s6.py` 4 gröna. Hela sviten: 1793 gröna, 16 överhoppade, 1 röd (gpg, samma som i S0) | "Klar för beslut" (1280), 0 av 2 och 1 av 2 underskrifter som ordföranden (1280), ledamotens formulär med ifyllt sammanträde och kvittot "Alla har skrivit under" (390), handlingen i diariet, underskriftssidan i PDF:en, inställningen för systemadministratören | de97a2e |
 | S7 | `test_styrelsens_rum_s7.py` 3 gröna; fokuserade 116 gröna. Uppdaterade äldre tester med kommentar: topprutorna (`test_styrelsen_utseende.py`), styrdokumentet under Att besluta (`test_genomgang_ux_admin.py`), registratorns mejlsorter (`test_epostnotis.py`) | Ordförandens Idag med topprutan och Att besluta (1280, 390), registratorns Idag för styrelsen, Mitt konto med de nya mejlsorterna; länken "1 ny kommentar" försvinner när dokumentet har öppnats | ccd803b |
 | S8 | `test_styrelsens_rum_s8.py` 2 gröna; fokuserade 76 gröna | IMY-knapparna i ärendet (registratorn, 1280), ordförandens Idag med incidenterna (1280, 390), tillsynen (1280, 390). Rättat: 72-timmarscellen gjorde mobilsidan för bred (431 px) | 735311b |
-| S9 | `test_styrelsens_rum_s9.py` 2 gröna; fokuserade 33 gröna | Uppladdning och protokollet med § 7 kopplat (1280), protokollsidan som ledamoten (390), dokumentets sida med "Beslutat på sammanträdet … § 7. Protokollet", protokollet i registratorns Att granska och sökning | S9 |
+| S9 | `test_styrelsens_rum_s9.py` 2 gröna; fokuserade 33 gröna | Uppladdning och protokollet med § 7 kopplat (1280), protokollsidan som ledamoten (390), dokumentets sida med "Beslutat på sammanträdet … § 7. Protokollet", protokollet i registratorns Att granska och sökning | 5bee61b |
+| S10 | `test_styrelsens_rum_s10.py` 2 gröna (också: inga användar- eller personnamn i PDF:en) | Tillsynssidan med årsrapporten (1280, 390), nedladdningen och PDF:en som bild | S10 |
