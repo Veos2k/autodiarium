@@ -43,3 +43,9 @@ Under **Säkerhetskopia** (`/sakerhetskopia`) sköter systemadministratören:
 - **Fullständig åtkomstloggning (READ):** Varje visning av handlingar, ärenden, begäranden, elevärenden, elevkort och dokumentförhandsvisningar sparas i åtkomstloggen. Det gäller även visningar via Fråga AI. Åtkomstloggen är kryptografiskt kedjad och har inga personnamn.
 - **Fråga AI och AI-stödets gränser:** En notis på *Idag* visar om AI-stödet inte svarar; du kan alltid fylla i och godkänna själv. Panelen **Fråga AI** nere till höger har låsknapp, i-knapp och ?-knapp. Den visar pågående AI-arbete och öppnas under arbetet. Den stängs efter svaret om den inte är låst. AI-stödet föreslår bara texter, metadata och maskningar. Det fattar aldrig beslut och ändrar aldrig något i diariet utan att en människa godkänner det.
 - **Återställning på ny server:** För fullständig serveråterställning på en ny, tom server, se driftsguiden `docs/how-to/backup-restore.md` och [Handbok för säkerhetskopia](/hjalp/handbok/sakerhetskopia).
+
+## Styrelsens rum (för systemadmin)
+
+- **Styrelsens konton:** Styrelsen har två konton med rollen Huvudman, ordföranden och en ledamot. Under **Användare** öppnar du *Uppdrag i styrelsen* på kontot och skriver till exempel *Ordförande*. Uppdraget står vid underskrifterna.
+- **Antal underskrifter:** Under **Inställningar → Styrdokument → Underskrift i diariet** väljer du om 1 eller 2 av styrelsens konton ska skriva under innan ett dokument registreras. Standard är 2.
+- **Ett lås som har fastnat:** Har någon ett styrdokument utcheckat och kan inte checka in det, öppnar du dokumentet och väljer **Tvinga fram frisläppning**. Skriv varför. Skälet står i loggen och i mejlet till den som hade dokumentet. Det hen inte hade checkat in sparas inte.

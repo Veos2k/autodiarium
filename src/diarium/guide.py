@@ -469,6 +469,18 @@ _SIDOR = [
                             "eller avvisa."),
     (r"/tjanst(?:/\d+)?", "prova", "Här prövar registratorn, rektorn eller elevhälsan personalens begäranden om uppgifter "
                                    "för sitt arbete i skolan (visas i 7 dagar på Min sida utan nedladdning)."),
+    # Styrelsens rum (docs/plan/2026-12-14_styrelsens_rum.md).
+    (r"/installningar/styrdokument", "klar", "Här står alla styrdokument med läget: saknas, väntar på underskrift, dags att "
+                                             "se över eller gäller. Öppna ett dokument för att läsa, kommentera eller ändra det."),
+    (r"/installningar/styrdokument/[a-z_0-9]+", "klar", "Checka ut dokumentet för att ändra det: då kan ingen annan ändra det "
+                                                        "samtidigt. När texten är klar: Klar för beslut. Ordföranden och "
+                                                        "ledamoten skriver under med sammanträdets datum och paragraf."),
+    (r"/installningar/styrdokument/[a-z_0-9]+/redigera", "klar", "Du har dokumentet. Skriv en rad om vad du ändrade och "
+                                                                 "klicka Checka in. Då blir det en ny version."),
+    (r"/installningar/styrdokument/[a-z_0-9]+/versioner", "klar", "Varje version och vad som ändrades mot den förra."),
+    (r"/huvudman/tillsyn", "klar", "Läget i siffror, samma som revisorn ser, årsrapporten och personuppgiftsincidenterna."),
+    (r"/huvudman/protokoll", "klar", "Ladda upp protokollet när det är justerat. Besluten om styrdokument kopplas till "
+                                     "paragraferna."),
     (r"/huvudman", "prova", "Här ser styrelsen anmälningar, larm, klagomål till huvudman och personuppgiftsincidenter utan "
                             "personnamn. En ledamot med koppling till ett ärende kan anmäla eget jäv direkt på ärendet."),
     (r"/klagomal/\d+", "prova", "Här hanteras klagomål steg för steg (beredare, jäv, frågor till rektor, yttrande, "

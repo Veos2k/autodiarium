@@ -132,6 +132,17 @@ pages for the IHP and the delegation decision stay closed to the board. The regi
 the same with the documents. Publishing the PUB agreement and the file-server folder stay with the registrar and the
 system administrator.
 
+What the board, the registrar (`ADMIN`) and the system administrator do with a governing document (the rights table
+in the plan): check it out, edit and check it in (a new version), upload a new version from a file, comment, ask the
+holder for the document ("Be om att få dokumentet"), and mark it "Klar för beslut" or open it again. Only the system
+administrator forces a lock free (with a reason, logged). Only `HUVUDMAN` signs in the app (`/api/styrdokument/{id}/skriv-under`,
+with the meeting date and paragraph); the PDF then gets a signature page and the server's Ed25519 signature. The
+principal (`BESLUTSFATTARE`) keeps working only with `plan_krankande`, signed on paper or with BankID, and sees no comments.
+The auditor sees the documents in force, as before. The board also has Att besluta on its Idag, e-mails of the kinds
+`styrdok_underskrift`, `styrdok_oversyn` and `styrdok_kommentar`, the minutes (`/huvudman/protokoll`), the supervision
+page (`/huvudman/tillsyn`, the auditor's numbers read-only, the incidents with whether IMY was notified) and the annual
+report (`/huvudman/arsrapport.pdf`). The registrar and the system administrator reach these pages too.
+
 Since 2026-10-25 ([plan](../plan/2026-10-25_larm_anonyma_elevarenden_statistik.md)):
 
 - The principal gets the kränkning notice, and reports to the governing body, only when the law requires it: a serious

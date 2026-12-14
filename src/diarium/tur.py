@@ -154,6 +154,11 @@ TURER["HUVUDMAN"] = [
        "Här kommer rektorns anmälningar, larm och klagomål till huvudman.\n"
        "Du ser vad det gäller, när och hur långt skolan har kommit. Namn står inte här. Klicka på en rad för att "
        "läsa, följa upp eller anmäla eget jäv om du har en personlig koppling."),
+    # Styrelsens rum (docs/plan/2026-12-14_styrelsens_rum.md, S7 och S11).
+    _s("/huvudman", "#att-besluta", "Att besluta",
+       "Styrdokumenten som väntar på styrelsen: att skriva under, se över eller som saknas, och nya kommentarer.\n"
+       "Öppna ett dokument för att läsa, kommentera eller checka ut och ändra det. När texten är klar markerar ni den "
+       "Klar för beslut, och ordföranden och ledamoten skriver under i diariet med sammanträdets datum och paragraf."),
     _s("/elevarenden", "#anonyma-rubrik", "Elevärenden",
        "När ett elevärende är avslutat byts namnen ut mot fasta alias som Elev 17 och Personal 4. Då kan du läsa hela "
        "ärendet och känna igen om samma person återkommer, utan att se vem det gällde."),

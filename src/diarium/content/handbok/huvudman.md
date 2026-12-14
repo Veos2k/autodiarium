@@ -73,6 +73,36 @@ Ibland mejlar eller ringer någon ett klagomål direkt till dig, till exempel ti
 1. **Vidarebefordra mejlet samma dag** till diariets adress utan att ändra texten, eller lämna papperet till registratorn och säg vilken dag det kom.
 2. **Registratorn registrerar det** som ett klagomål till huvudman. När det syns under **Klagomål** kan du radera ditt eget exemplar.
 
+## Styrdokumenten: att besluta, skriva och skriva under
+
+Styrelsen fastställer skolans planer, rutiner och beslut. I diariet arbetar ordföranden och ledamoten med dem själva, tillsammans med registratorn.
+
+- **Att besluta** på Idag visar det som väntar: dokument att skriva under, dokument att se över eller som saknas, delegationsbeslutet när det är mer än ett år gammalt, och nya kommentarer. **Alla styrdokument** under rubriken Styrdokument öppnar översikten.
+- **Läsa och kommentera:** Öppna ett dokument. Texten står på sidan. Under **Kommentarer** skriver du en fråga eller ett förslag. Kommentaren hör till den senaste versionen. Den som har svarat klickar **Markera som klar**.
+- **Ändra texten:** Klicka **Checka ut och redigera**. Då har du dokumentet, och ingen annan kan ändra det samtidigt. Skriv, fyll i raden *Vad ändrade du?* och klicka **Checka in**. Då blir ändringarna en ny version. **Släpp utan att spara** lämnar dokumentet utan ändringar. Låset gäller 30 minuter och förlängs medan sidan är öppen, som längst 8 timmar.
+- **Ladda upp en ny version:** Har ni skrivit i Word? På redigeringssidan laddar du upp filen (DOCX, ODT, PDF, MD eller TXT). Texten blir en ny version, och filen sparas med den.
+- **Någon annan har dokumentet:** Sidan visar vem och till när. Klicka **Be om att få dokumentet**. Hen får ett mejl och ser din begäran på redigeringssidan. Du kan be en gång i kvarten.
+- **Versioner:** *Alla versioner* visar varje version, vem som checkade in, när och vad som ändrades.
+
+### Klar för beslut och underskrift i diariet
+
+1. När texten är klar klickar någon **Klar för beslut**. Då fryses versionen, och PDF:en får en kontrollkod.
+2. Styrelsen beslutar på sitt sammanträde.
+3. Ordföranden och ledamoten skriver under var för sig: under **Klar för beslut**, fyll i sammanträdets datum och paragrafen i protokollet, kryssa i rutan och klicka **Skriv under**. Den andra skriver samma datum och paragraf.
+4. När båda har skrivit under registreras dokumentet och gäller. PDF:en får en sida med era namn, uppdrag, tid, sammanträde och paragraf, och diariet signerar den med serverns nyckel.
+
+Ändras texten innan alla har skrivit under, eller klickar någon **Öppna igen**, faller underskrifterna. Vill ni hellre skriva under på papper eller med BankID finns det vägen kvar under *Skriva under på papper eller med BankID i stället*.
+
+### Protokoll, tillsyn och årsrapport
+
+- **Protokoll:** Under Styrdokument på Idag finns **Protokoll**. Ladda upp protokollet när det är justerat. Det blir en handling i ärendet *Styrelseprotokoll* för året, och registratorn granskar det. Besluten som ni skrev under i diariet med samma sammanträde kopplas till protokollet.
+- **Regelefterlevnad och tillsyn:** Länken står vid personuppgiftsincidenterna på Idag. Där ser du samma siffror som revisorn, och om varje incident anmäldes till IMY.
+- **Årsrapport:** På tillsynssidan väljer du år och laddar ner årsrapporten som PDF. Den har bara antal.
+
+### Mejl
+
+Under **Mitt konto → E-post när något väntar** väljer du mejl om styrdokument som väntar på din underskrift, dokument att se över eller som saknas, och nya kommentarer. Mejlen säger bara hur många saker det gäller.
+
 ## Statistik för styrelsen
 
 Under **Statistik** ser du siffrorna som styrelsen följer upp, till exempel på styrelsemötet. Standard är den här månaden. Det viktigaste står först: kränkande behandling och klagomålen.

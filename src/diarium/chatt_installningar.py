@@ -1001,8 +1001,39 @@ _SIDKARTA = {
         "delar": ["Innehåll, beslutsdatum, giltighet och nedladdning av det valda styrdokumentet"],
     },
     "/installningar/styrdokument": {
-        "rubrik": "Hantera styrdokument",
-        "delar": ["Redigera, förnya och registrera styrelsens eller rektorns antagna styrdokument samt kopieringsmapp"],
+        "rubrik": "Styrdokument",
+        "delar": ["Läget (Saknas, Väntar på underskrift, Dags att se över, Gäller) med en rad per dokument; ett utcheckat dokument visar vem som har det och till när",
+                  "Ladda ner styrelsepaket (ZIP)",
+                  "Underskrift i diariet (#underskrifter-installning, bara systemadmin): hur många av styrelsens konton som skriver under",
+                  "Den öppna sidan och filservern (#publicering). Styrelsen (huvudman) når sidan från sin Idag"],
+    },
+    # Styrelsens rum (docs/plan/2026-12-14_styrelsens_rum.md): ett dokuments sida, redigeringssidan och versionerna.
+    "/installningar/styrdokument/{nyckel}": {
+        "rubrik": "Ett styrdokument",
+        "delar": ["Läget (#lage): gäller, underskrivet i diariet, sammanträde och paragraf i protokollet",
+                  "Klar för beslut (#beslut): underskrifterna (till exempel 1 av 2), Skriv under med sammanträdets datum och paragraf (bara styrelsen), Öppna igen, och Skriva under på papper eller med BankID i stället",
+                  "Texten (#text): låset (#las) med Checka ut och redigera, Be om att få dokumentet (mejl till den som har det) och Tvinga fram frisläppning (bara systemadmin); den senaste versionen, Alla versioner, och knappen Klar för beslut",
+                  "Kommentarer (#kommentarer): tråden, Markera som klar och Ny kommentar (styrelsen och registratorn)",
+                  "Har ni redan ett underskrivet dokument? (#fardigt)"],
+    },
+    "/installningar/styrdokument/{nyckel}/redigera": {
+        "rubrik": "Redigera ett styrdokument",
+        "delar": ["Låset (#las-puls): förlängs medan sidan är öppen, som längst 8 timmar; säger till om någon ber om dokumentet eller om låset är släppt",
+                  "Redigeraren, raden Vad ändrade du?, Checka in och Släpp utan att spara",
+                  "Ladda upp en ny version från en fil (#ladda-upp-version: DOCX, ODT, PDF, MD eller TXT)"],
+    },
+    "/installningar/styrdokument/{nyckel}/versioner": {
+        "rubrik": "Versioner",
+        "delar": ["Varje version, nyast först: nummer, vem, när, raden om ändringen, filen om den laddades upp, och skillnaden mot den förra"],
+    },
+    "/huvudman/tillsyn": {
+        "rubrik": "Regelefterlevnad och tillsyn",
+        "delar": ["Läget i siffror (#tillsyn, samma som revisorns översikt)", "Årsrapport (#arsrapport: välj år och ladda ner PDF)",
+                  "Personuppgiftsincidenter (#incidenter: 72 timmar och om IMY fick en anmälan, utan rubriker)"],
+    },
+    "/huvudman/protokoll": {
+        "rubrik": "Styrelsens protokoll",
+        "delar": ["Ladda upp ett protokoll (#ladda-upp-protokoll)", "Protokollen (#protokollen) med besluten om styrdokument och Koppla ett beslut"],
     },
     "/installningar/lagwiki": {
         "rubrik": "Lagwiki-inställningar",
@@ -1093,7 +1124,9 @@ _SIDA_MONSTER = (
     (re.compile(r"^/beslut/\d+$"), "/beslut/{id}"),
     (re.compile(r"^/tjanst/\d+$"), "/tjanst/{id}"),
     (re.compile(r"^/styrdokument/[a-z0-9_]+$"), "/styrdokument/{slug}"),
-    (re.compile(r"^/installningar/styrdokument/[a-z0-9_]+$"), "/installningar/styrdokument"),
+    (re.compile(r"^/installningar/styrdokument/[a-z0-9_]+$"), "/installningar/styrdokument/{nyckel}"),
+    (re.compile(r"^/installningar/styrdokument/[a-z0-9_]+/redigera$"), "/installningar/styrdokument/{nyckel}/redigera"),
+    (re.compile(r"^/installningar/styrdokument/[a-z0-9_]+/versioner$"), "/installningar/styrdokument/{nyckel}/versioner"),
     (re.compile(r"^/elevarenden/\d+$"), "/elevarenden"),
     (re.compile(r"^/eht/arenden/\d+(?:/uppgifter/\d+)?$"), "/eht/arenden/{id}"),
     (re.compile(r"^/eht/personer/\d+$"), "/eht/personer/{id}"),
@@ -1119,7 +1152,8 @@ def sida_layout(sida, user=None):
     if not info:
         return None
     roll = (user or {}).get("roll")
-    if (orig_path == "/installningar" or orig_path.startswith("/installningar/")) and roll != "ADMIN":
+    if (orig_path == "/installningar" or orig_path.startswith("/installningar/")) and roll != "ADMIN" and not (
+            roll == "HUVUDMAN" and orig_path.startswith("/installningar/styrdokument")):  # styrelsens rum
         return None
     if orig_path == "/sakerhetskopia" and not (user or {}).get("sysadmin"):
         return None
