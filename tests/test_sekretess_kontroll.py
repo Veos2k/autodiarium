@@ -593,3 +593,68 @@ def test_ingen_sekretess_och_sekretess_kontroll_utesluter_varandra_och_visar_anl
     assert "Granskad och godkänd" in client.get(f"/handlingar/{hid}").text
 
 
+def test_rattelse_omklassning_av_sekretess_och_manuell_andring_nar_ai_ar_nere(env, monkeypatch):
+    """Beslut av användaren 2026-12-15:
+    1. Rättelseförslag som omklassar sekretess mellan giltiga lagrum (t.ex. OSL 23:2 st.2 -> OSL 25:1)
+       ska gå att godkänna direkt, medan borttagning av all sekretess ([]) fortsatt stoppas.
+    2. #rattelser länkar till #andra (Ändra uppgifter manuellt).
+    3. Manuell ändring av sekretess fungerar även när AI-tjänsten är nere (ConnectionError)."""
+    from diarium import agent
+    client, db = env
+    logga_in(client, "ADMIN")
+    csrf = client.cookies.get("csrf", "")
+
+    c = _conn(db)
+    hid = c.execute(
+        "SELECT id FROM handling WHERE granskad_av IS NOT NULL AND sekretess_lagrum LIKE '[\"OSL 23:%' "
+        "AND gallrad_at IS NULL AND makulerad_at IS NULL LIMIT 1"
+    ).fetchone()[0]
+    service.rattelse_foresla(c, hid, "sekretess_lagrum", '["OSL 25:1"]',
+                             "Medicinsk elevhälsa omfattas av OSL 25:1.", aktor=("AI", "AI"))
+    rid_ok = c.execute("SELECT MAX(id) FROM rattelse WHERE handling_id = ?", (hid,)).fetchone()[0]
+    service.rattelse_foresla(c, hid, "sekretess_lagrum", "[]",
+                             "Föreslår ingen sekretess.", aktor=("AI", "AI"))
+    rid_tom = c.execute("SELECT MAX(id) FROM rattelse WHERE handling_id = ?", (hid,)).fetchone()[0]
+    c.close()
+
+    # Sidan har direktlänk till #andra under Rättelseförslag så registratorn hittar manuell ändring.
+    sida = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser")
+    assert sida.select_one('#rattelser a[href="#andra"]'), "Länk till #andra saknas under Rättelseförslag"
+
+    # Borttagning av all sekretess ([]) via rättelse ska fortfarande nekas (Pass 03).
+    r_tom = client.post(f"/api/rattelser/{rid_tom}/godkann", headers={"X-CSRF": csrf})
+    assert r_tom.status_code == 400 and "Ändra uppgifter" in r_tom.text
+
+    # Omklassning till ett annat giltigt sekretesslagrum (OSL 25:1) ska gå att godkänna direkt!
+    r_ok = client.post(f"/api/rattelser/{rid_ok}/godkann", headers={"X-CSRF": csrf})
+    assert r_ok.status_code == 200, r_ok.text
+    assert rader(db, f"SELECT sekretess_lagrum FROM handling WHERE id = {hid}") == '["OSL 25:1"]'
+    assert rader(db, f"SELECT status FROM rattelse WHERE id = {rid_ok}") == "GODKAND"
+
+    # Manuell ändring av sekretess fungerar även när AI-modellen är helt nere!
+    async def trasig_llm(*args, **kwargs):
+        raise ConnectionError("LLM är nere")
+    monkeypatch.setattr(agent, "ask_llm", trasig_llm)
+    monkeypatch.setattr(agent, "granska_sekretessandring", agent._granska_sekretessandring_riktig)
+
+    rk = client.post(
+        f"/api/handlingar/{hid}/sekretess-kontroll",
+        data={"skal": "Byter tillbaka manuellt medan AI är nere.", "sekretess_lagrum": "OSL 23:2 st.2"},
+        headers={"HX-Request": "true", "X-CSRF": csrf},
+    )
+    assert rk.status_code == 200 and "AI-stödet kunde inte kontrollera" in rk.text and "Spara ändringen" in rk.text
+    kid = re.search(r'name="sekretess_kontroll_id"\s+value="(\d+)"', rk.text).group(1)
+    rs = client.post(
+        f"/api/handlingar/{hid}",
+        data={
+            "beskrivning": rader(db, f"SELECT beskrivning FROM handling WHERE id = {hid}"),
+            "sekretess_lagrum": "OSL 23:2 st.2",
+            "sekretess_kontroll_id": kid,
+        },
+        headers={"HX-Request": "true", "X-CSRF": csrf},
+    )
+    assert rs.status_code == 200, rs.text
+    assert rader(db, f"SELECT sekretess_lagrum FROM handling WHERE id = {hid}") == '["OSL 23:2 st.2"]'
+
+
+

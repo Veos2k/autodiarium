@@ -130,7 +130,7 @@
 </table>
 <div id="sekretess-kontroll-rad" hidden class="notis info">
     <h3>Varför ändrar du sekretessen?</h3>
-    <p>Först: låt AI-stödet kontrollera anledningen. Därefter kan du spara. Du bestämmer.</p>
+    <p>Först: låt AI-stödet kontrollera anledningen. Därefter kan du spara. Du bestämmer – och om AI-stödet inte svarar får du ändå knappen för att spara manuellt.</p>
     <div class="form-row">
         <label for="f-sekretess-skal">Anledning</label>
         {# Fältet låses lugnt medan AI:n kontrollerar; Fråga AI berättar vad som pågår (beslut 2026-12-02). #}
@@ -394,6 +394,7 @@ Vill personen ha handlingar och inte en lista över sina uppgifter, välj Allmä
     <div class="knapprad">
         <button type="button" hx-post="/api/rattelser/{{ r.id }}/godkann" hx-disabled-elt="this">Godkänn förslaget</button>
         <button type="button" class="sekundar" hx-post="/api/rattelser/{{ r.id }}/avsla" hx-disabled-elt="this">Avslå</button>
+        {% if handling.granskad_av and not handling.gallrad_at %}<a href="#andra" class="knapp sekundar">Ändra uppgifter manuellt</a>{% endif %}
     </div>
     {% endif %}
 </div>

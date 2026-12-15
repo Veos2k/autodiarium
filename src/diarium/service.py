@@ -2646,8 +2646,9 @@ def rattelse_godkann(conn, handling_id, falt, nytt_varde, orsak,
         if nytt - ALLOWED_SEKRETESS_FALT - {"beskrivning"}:
             raise ValueError("ogiltigt sekretess_falt")
         nytt_varde = json.dumps(sorted(nytt)) if nytt else None
-    # Förslaget kan komma från AI-stödet: bara kända värden, och en sekretessmarkering tas aldrig bort här
-    # (säkerhetsgranskningen pass 03). Att ta bort en markering görs på handlingens sida, med AI-stödets kontroll.
+    # Förslaget kan komma från AI-stödet: bara kända värden, och all sekretess får aldrig tas bort helt via en rättelse
+    # (säkerhetsgranskningen pass 03). Omklassning mellan giltiga sekretesslagrum (t.ex. OSL 23:2 st.2 -> OSL 25:1)
+    # får godkännas direkt (användaren 2026-12-15).
     if falt == "sekretess_lagrum":
         try:
             nytt = [str(x) for x in json.loads(nytt_varde or "[]")]
@@ -2655,8 +2656,8 @@ def rattelse_godkann(conn, handling_id, falt, nytt_varde, orsak,
             raise ValueError("sekretess_lagrum måste vara en JSON-lista")
         if any(lr not in LAGRUM for lr in nytt):
             raise ValueError("Okänt lagrum.")
-        if set(json.loads(old_val or "[]")) - set(nytt):
-            raise ValueError("En rättelse kan inte ta bort en sekretessmarkering. Ändra den på handlingens sida.")
+        if set(json.loads(old_val or "[]")) and not nytt:
+            raise ValueError("En rättelse kan inte ta bort all sekretess. Ändra under Ändra uppgifter på handlingens sida.")
         nytt_varde = json.dumps(sorted(set(nytt)), ensure_ascii=False) if nytt else None
     if falt == "allman_status" and nytt_varde not in ALLOWED_ALLMAN_STATUS:
         raise ValueError("Okänd status för allmän handling.")
