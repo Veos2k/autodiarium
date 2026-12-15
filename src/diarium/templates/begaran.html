@@ -21,13 +21,16 @@
 </form>
 {% elif t.id in valda_id %}<small>Med i begäran</small>{% endif %}
 {%- endmacro %}
-{# AI-stödets granskning av en handling som någon lade till (användaren 2026-10-09). #}
+{% set dold_ai = user.roll == "BESLUTSFATTARE" and b.via_registrator %}
+{# AI-stödets granskning av en handling som någon lade till (användaren 2026-10-09). Döljs för beslutsfattare efter registratorgranskning (2026-12-15). #}
 {% macro ai_granskning(t) -%}
+{% if not dold_ai %}
 {% if t.ai_passar == "NEJ" %}<p class="ai-invandning" role="note"><strong>AI-stödet: hör troligen inte till begäran.</strong> {{ t.ai_kommentar or "" }}{% if kan_samla %} Ta bort den om den inte ska med.{% endif %}</p>
 {% elif t.ai_passar == "OSAKER" %}<p class="ai-invandning" role="note"><strong>AI-stödet är osäkert på om den hör till begäran.</strong> {{ t.ai_kommentar or "" }}</p>
 {% elif t.ai_passar == "JA" %}<br><small>AI-stödet: hör till begäran. {{ t.ai_kommentar or "" }}</small>
 {% elif b.kod == "NY" and ai_aktiv %}<br><small class="ai-vantar">Väntar på AI-granskning.</small>
 {% elif b.kod == "NY" %}<br><small>AI-stödet har inte prövat handlingen. Det är inte igång just nu.</small>{% endif %}
+{% endif %}
 {%- endmacro %}
 {% macro markering(t) -%}
 {% for l in t.sekretess_lagrum | fran_json %}<span class="badge badge-varning">{{ l }}</span> {% else %}–{% endfor %}
@@ -236,6 +239,7 @@ Läs texten igen innan du skickar den. Ta bort namnet om det inte måste stå d�
 {% set valda_forst = b.nu == "samla" and kan_samla %}
 {% set valda_html %}<section class="kort" id="valda">
 <h2><span class="del-ikon">{{ ikon("dokument") }}</span>Handlingar i begäran ({{ valda | length }})</h2>
+{% if not dold_ai %}
 {% if b.kod == "NY" and b.ai_fel %}
 <p class="notis" role="status"><strong>AI-stödet avbröt den här gången. Den har inte sökt efter några handlingar.</strong> {{ " " ~ b.ai_fel }} Sök själv nedan, eller använd knappen högst upp på sidan.</p>
 {% elif b.kod == "NY" and not b.ai_forslag_at and not ai_aktiv %}
@@ -260,6 +264,7 @@ i {{ b.ai_sokplatser or "diariets uppgifter och i dokumentens text" }}.{% else %
 {# En sann text (G37, rita-U9): platserna står i svaret, sökorden inte (användaren 2026-11-14, utan_sokord). #}
 Var AI-stödet sökte står i svaret till personen. Sökorden står inte där.</p>
 </div>
+{% endif %}
 {% endif %}
 {% if b.kod == "NY" and ai_aktiv and b.ogranskade %}
 <div class="ai-jobb-krok" hidden data-ai-jobb='{{ ai_jobb_json({"id": "begaran-gransk:" ~ b.id, "status": "pagar", "tid": "lang", "text": "Jag granskar " ~ ("handlingen" if b.ogranskade | length == 1 else "handlingarna") ~ " som du lade till i begäran " ~ (b.arende_nr or ("#" ~ b.id)) ~ ". Det tar någon minut — du kan arbeta vidare under tiden, så säger jag till här när det är klart.", "url": "/begaran/" ~ b.id, "lank_text": "Begäran " ~ (b.arende_nr or ("#" ~ b.id))}) }}'></div>

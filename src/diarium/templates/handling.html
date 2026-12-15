@@ -18,11 +18,12 @@
 {% if dubbletter %}
 <p class="notis" role="status">Samma fil finns också i {% for d in dubbletter %}<a href="/handlingar/{{ d }}">handling {{ d | diarienr }}</a>{{ ", " if not loop.last }}{% endfor %}. Kontrollera om handlingen har registrerats två gånger. Om det är samma försändelse: skriv det i beskrivningen, eller makulera den ena som felregistrering.</p>
 {% endif %}
+{% set rektor_efter_reg = user.roll == "BESLUTSFATTARE" and handling.granskad_av %}
 {% if inlamning %}
 {# Filen kom in på /lamna-in (docs/plan/2026-11-19_lamna_in.md, L5). Raden tas bort efter 90 dagar. #}
 <p class="notis" role="note" id="inlamnad">Lämnades in på <a href="/lamna-in">Personalingång</a> av {{ inlamning.namn or inlamning.epost }}
 ({{ inlamning.epost }}) {{ inlamning.inlamnad_at | datum }}. Personen skrev: ”{{ inlamning.vad }}”.
-{% if inlamning.beslut_av == "AI" %}AI-stödet bedömde att den ska sparas: {{ inlamning.ai_skal }}{% else %}Registratorn bestämde att den ska sparas.{% endif %}</p>
+{% if inlamning.beslut_av == "AI" and not rektor_efter_reg %}AI-stödet bedömde att den ska sparas: {{ inlamning.ai_skal }}{% elif inlamning.beslut_av != "AI" %}Registratorn bestämde att den ska sparas.{% endif %}</p>
 {% endif %}
 {% if handling.makulerad_at %}
 <div class="notis varning" role="status" id="makulerad">
@@ -55,7 +56,7 @@
 {% endif %}
 {% set sekr_forslag = (rattelser or []) | selectattr("status", "equalto", "FORSLAG") | selectattr("falt", "in", ["sekretess_lagrum", "sekretess_falt"]) | list %}
 {% set ns = namespace(foreslagna=[]) %}{% for r in sekr_forslag if r.falt == "sekretess_lagrum" %}{% set ns.foreslagna = ns.foreslagna + (r.nytt_varde | fran_json) %}{% endfor %}
-{% set visa_sekretess = user.roll in ("ADMIN", "SYSADMIN", "BESLUTSFATTARE") and not handling.gallrad_at and not handling.makulerad_at %}
+{% set visa_sekretess = user.roll in ("ADMIN", "SYSADMIN", "BESLUTSFATTARE") and not handling.gallrad_at and not handling.makulerad_at and not rektor_efter_reg %}
 {# Färgmarkeringen gäller bedömningen vid intaget. När handlingen är godkänd visas den inte (användaren 2026-10-08).
    AI-stödets bedömning och dess skäl är för dem som arbetar i diariet, inte för revisorn (användaren 2026-11-16). #}
 {% set visa_farg = handling.ai_sakerhet and not handling.granskad_av and user.roll in ("ADMIN", "SYSADMIN", "BESLUTSFATTARE") %}
@@ -123,7 +124,7 @@
             </fieldset>
             {% if sekr_forslag %}<p class="foreslas-text">AI-stödet föreslår en ändring av sekretessen som väntar på ditt beslut. <a href="#rattelser">Godkänn eller avslå förslaget</a>. Tills dess gäller markeringen som är ikryssad.</p>{% endif %}
             {% if not handling.lagrum_lista and not handling.sekretess_ai_at and not handling.granskad_av %}<div class="sekretess-under"><small>Inte prövad än.</small></div>{% endif %}
-            {% if handling.ai_skal %}<details class="ai-skal"><summary>Visa AI:ns anledning</summary><p>{{ handling.ai_skal }}</p></details>{% endif %}</td></tr>
+            {% if handling.ai_skal and not rektor_efter_reg %}<details class="ai-skal"><summary>Visa AI:ns anledning</summary><p>{{ handling.ai_skal }}</p></details>{% endif %}</td></tr>
     <tr class="fakta-bred"><th scope="row">Taggar</th>
         <td>{{ taggval(tagg_grupper, valda_taggar, "taggar", "f-taggar") }}</td></tr>
 </table>

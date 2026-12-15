@@ -221,6 +221,10 @@ def test_begaran_samla_nivaer_ux_kollegans_meddelande_och_beslut_utan_handlingar
     assert client.post(f"/api/begaran/{tf_ai}/kommentar", data={"text": "Jag har letat i rektors e-post. Kan du pröva?", "tilldela": str(bo_id)}, headers=h()).status_code == 200
     assert not sida(tf_ai).select_one("#senaste-kommentar")
 
+    # Registratorn (ADMIN) ser fortfarande .ai-ruta (U2) efter överlämning.
+    ai_r_admin = sida(tf_ai).select(".ai-ruta")
+    assert len(ai_r_admin) == 1 and ai_r_admin[0].find_parent(id="valda") and ai_r_admin[0].select_one(".ai-etikett").get_text(strip=True) == "AI-stödet"
+
     logga_in(client, "BESLUTSFATTARE")
     s_bo = sida(tf_ai)
     m_k = s_bo.select_one("#senaste-kommentar")
@@ -230,10 +234,11 @@ def test_begaran_samla_nivaer_ux_kollegans_meddelande_och_beslut_utan_handlingar
     assert ordning(s_bo, "nu", "registrering") == sorted(ordning(s_bo, "nu", "registrering"))
     assert "Tillbaka till Samla handlingar" not in s_bo.select_one("main").get_text()
     assert s_bo.select_one("#valda #sok input[name=q]") and not s_bo.select_one('#nu a[href="#sok"]')
-    ai_r = s_bo.select(".ai-ruta")
-    assert len(ai_r) == 1 and ai_r[0].find_parent(id="valda") and ai_r[0].select_one(".ai-etikett").get_text(strip=True) == "AI-stödet"
-    rtxt = ai_r[0].get_text(" ", strip=True)
-    assert all(w in rtxt for w in ("Hittade inga handlingar.", "AI-stödet sökte på", "Sökorden står inte där")) and ai_r[0].select("a[href*='?q=']")
+    # Ändrat efter beslut av användaren 2026-12-15: när registratorn redan granskat och lämnat över begäran ser
+    # beslutsfattaren inte .ai-ruta (AI-söknotisen), bara registratorn gör det.
+    assert s_bo.select(".ai-ruta") == []
+    rtxt = ai_r_admin[0].get_text(" ", strip=True)
+    assert all(w in rtxt for w in ("Hittade inga handlingar.", "AI-stödet sökte på", "Sökorden står inte där")) and ai_r_admin[0].select("a[href*='?q=']")
     assert "AI-stödet har letat" not in s_bo.select_one("main").get_text(" ", strip=True) and "AI:ns sammanfattning" not in s_bo.select_one("#begaran-text").get_text()
     ruta = s_bo.select_one("#nu details#inga-handlingar")
     assert ruta and not ruta.has_attr("open") and "diariet" in ruta.select_one("textarea#inga-sokta").get_text() and len(s_bo.select("textarea[name=sokta]")) == 1

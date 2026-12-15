@@ -70,6 +70,25 @@ def _omprovning(conn, begaran_id):
 
 
 
+def begaran_via_registrator(conn, begaran_id, sokning_intygad_av=None):
+    """Har begäran granskats eller lämnats över av registrator (ADMIN)?
+    Beslut av användaren 2026-12-15: när registratorn har intygat sökningen eller tilldelat/lämnat över
+    begäran övertar registratorn ansvaret för AI-förslagen, så beslutsfattaren (BESLUTSFATTARE) ser
+    inga AI-förslagstaggar eller AI-notiser (bara när beslutsfattaren är första människa efter AI:n)."""
+    if sokning_intygad_av is None:
+        row = conn.execute("SELECT sokning_intygad_av FROM begaran WHERE id = ?", (begaran_id,)).fetchone()
+        sokning_intygad_av = row["sokning_intygad_av"] if row else None
+    if sokning_intygad_av:
+        r = conn.execute("SELECT roll FROM anvandare WHERE id = ?", (sokning_intygad_av,)).fetchone()
+        if r and r["roll"] == "ADMIN":
+            return True
+    return conn.execute(
+        "SELECT 1 FROM begaran_kommentar k JOIN anvandare a ON a.id = k.anvandare_id "
+        "WHERE k.begaran_id = ? AND a.roll = 'ADMIN' AND k.tilldelad_id IS NOT NULL LIMIT 1",
+        (begaran_id,),
+    ).fetchone() is not None
+
+
 def beslut_data(conn, store, user=None, begaran_id=None):
     """Begäranden som väntar på beslut. begaran_id: bara den (sidan Beslut visar ett ärende i taget)."""
     ut = []
@@ -100,6 +119,7 @@ def beslut_data(conn, store, user=None, begaran_id=None):
             b["sokning_intygad_av_namn"] = u["namn"] if u else ""
         else:
             b["sokning_intygad_av_namn"] = ""
+        b["via_registrator"] = begaran_via_registrator(conn, b["id"], b.get("sokning_intygad_av"))
         if b.get("sokning_platser"):
             b["sokning_platser_text"] = ", ".join(json.loads(b["sokning_platser"]))
         else:
