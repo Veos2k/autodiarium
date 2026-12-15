@@ -70,8 +70,12 @@ td:first-child:has(input[type=checkbox]) { width: 2.5rem; }
 
 /* Formulär */
 .form-row { margin-bottom: 1rem; }
-/* Avstånd när en knapp står direkt efter ett fält i ett formulär utan .form-row eller .knapprad. */
-:where(form:not(.inline):not(.knapprad)) > :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea) + button { margin-top: .65rem; }
+/* Avstånd när en knapp eller ett inline-formulär står direkt efter ett fält, ett märke, en tabell/lista eller en annan knapp utan .knapprad. */
+:where(form:not(.inline):not(.knapprad)) > :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea, .tvakol, table, .tabellram, dl, ul, ol) + button { margin-top: .65rem; }
+:where(:not(.knapprad)) > :is(.badge, a, small, span, strong, button, details) + form.inline { margin-left: .45rem; margin-top: .35rem; }
+:where(:not(.knapprad)) > form + form.inline { margin-top: .5rem; }
+:where(:not(.knapprad)) > form.inline + form.inline { margin-left: .45rem; margin-top: .35rem; }
+:where(td, li) > .badge + :is(button, a.knapp, a.lankknapp) { margin-left: .45rem; margin-top: .35rem; }
 label, .form-row label { display: block; font-size: .9rem; font-weight: 600; margin-bottom: .3rem; }
 input[type=text], input:not([type]), input[type=password], input[type=email], input[type=search], input[type=date],
 input[type=datetime-local], input[type=number], textarea, select { width: 100%; max-width: 32rem; font: inherit; color: var(--text); background: var(--surface);
@@ -304,6 +308,9 @@ table.traffar td:nth-child(3) { min-width: 10.5rem; }
 table.traffar .badge { white-space: nowrap; }
 table.traffar td.statuscell { min-width: 7rem; }
 table.traffar td.statuscell small { display: block; margin-top: .2rem; line-height: 1.3; }
+table.traffar td.statuscell > .badge + form.inline,
+table.traffar td.statuscell > .badge + button,
+table.traffar td.statuscell > .badge + a.knapp { display: flex; flex-wrap: wrap; gap: .35rem .5rem; margin-left: 0; margin-top: .45rem; }
 .rad-taggar { display: flex; flex-wrap: wrap; gap: .25rem; margin: .35rem 0 0; }
 .rad-taggar .tagg { font-size: .78rem; padding: .05rem .45rem; text-decoration: none; }
 .rad-taggar .tagg:hover { color: var(--primary); border-color: var(--primary); }
@@ -475,7 +482,8 @@ table.kontroll-val .val-text { display: none; }
 table.traffar th, table.traffar td { padding-left: .6rem; padding-right: .6rem; }
 
 /* Begäran: steg, formulär i tabellrader, utfällbara delar */
-form.inline { display: inline; margin: 0; }
+:where(form.inline) { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; margin: 0; vertical-align: middle; }
+:where(form.inline) > :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select) { width: auto; }
 form.inline button { padding: .3rem .7rem; font-size: .875rem; }
 details.sokande, details.starta-begaran { margin-top: 1rem; }
 details.sokande > summary, details.starta-begaran > summary, details.ny-begaran > summary { cursor: pointer; font-weight: 600; color: var(--primary); }
@@ -1021,6 +1029,7 @@ label.slapp:has([aria-invalid="true"]) { border-color: var(--danger); background
   table.traffar td.processcell { grid-column: 1; }
   table.traffar td.sekrcell { grid-column: 2; text-align: right; }
   table.traffar td.statuscell { grid-column: 1 / -1; min-width: 0; display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; }
+  table.traffar td.statuscell > .badge + :is(form.inline, button, a.knapp) { display: inline-flex; margin: 0; }
   table.traffar td.statuscell br { display: none; }
   table.traffar td.statuscell small { display: inline; margin: 0; }
   .tabellram:has(table.traffar) { overflow: visible; }

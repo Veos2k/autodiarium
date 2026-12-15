@@ -398,3 +398,14 @@ def test_levande_tema_och_rorelse_installning(env):
     assert valj("AV").status_code == 200 and bild("enhorning") == "/tema-bild/enhorning.svg"
     assert valj("").status_code == 200 and bild("enhorning") == "/static/teman/enhorning.svg"
     assert valj("fel").status_code == 400
+
+
+def test_knappavstand_i_statuscell_och_inline_formular():
+    """Knappar i td.statuscell (t.ex. Öppen + Markera som gjord) och inline-formulär får alltid tydligt luftavstånd."""
+    from pathlib import Path
+    import diarium
+    css = (Path(diarium.__file__).parent / "static" / "app.css").read_text(encoding="utf-8")
+    assert "table.traffar td.statuscell > .badge + form.inline" in css
+    assert "margin-top: .45rem" in css
+    assert ":where(form.inline) { display: inline-flex; flex-wrap: wrap;" in css
+    assert ":where(:not(.knapprad)) > form + form.inline { margin-top: .5rem; }" in css
