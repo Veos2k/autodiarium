@@ -64,8 +64,13 @@ def test_oversikt_utkast_ta_bort_underskrift_redigerare_och_roller(env):
     assert client.post(bort["hx-post"], headers=_h(client)).status_code in (200, 204)
     assert rader(db, f"SELECT status FROM styrdokument WHERE id = {sid_avg}") == "BORTTAGET"
 
-    ta_plan = BeautifulSoup(client.get("/installningar/styrdokument/plan_krankande").text, "html.parser").select_one("#text textarea#sd-text")
+    # Redigeraren står på redigeringssidan sedan styrelsens rum S2 (B2, beslut av användaren 2026-12-14: texten ändras
+    # bara av den som har checkat ut dokumentet). Förut stod den på dokumentets sida; testet följer med dit.
+    assert client.post("/api/styrdokument/plan_krankande/checka-ut", headers=_h(client)).status_code == 200
+    ta_plan = BeautifulSoup(client.get("/installningar/styrdokument/plan_krankande/redigera").text,
+                            "html.parser").select_one("form[hx-post='/api/styrdokument/plan_krankande/checka-in'] textarea")
     assert ta_plan.has_attr("data-mkd") and ta_plan["name"] == "text"
+    assert client.post("/api/styrdokument/plan_krankande/slapp", headers=_h(client)).status_code == 200
     js = open(APP_JS, encoding="utf-8").read()
     assert 'querySelectorAll("textarea[data-mkd]")' in js and "contentEditable" in js
     for knapp in ("Rubrik", "Mellanrubrik", "Underrubrik", "Fet", "Kursiv", "Genomstruken", "Kod i texten", "Länk", "Punktlista",

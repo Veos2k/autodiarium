@@ -533,13 +533,25 @@ def vantar_pa_rektorn(conn, anvandare_id=None):
 def styrdokument_att_skriva_under(conn, roll):
     """Styrdokument som väntar på styrelsens underskrift (G39, rita-U13). Registratorn får länken till dokumentets sida,
     där hon för in det underskrivna dokumentet. Styrelsen får styrelsepaketet: där finns utkasten att skriva under."""
-    from . import styrdokument
+    from . import styrdok_arbete, styrdokument
     if roll not in ("ADMIN", "HUVUDMAN"):  # systemadministratören når varken sidan eller paketet
         return []
     return [{"sort": "Skriva under", "text": f"{d['titel']}: väntar på styrelsens underskrift", "arende_nr": None,
-             "lank": d["lank"] if roll == "ADMIN" else "/styrdokument/styrelsepaket.zip", "sedan": d.get("datum"),
+             # Styrelsen når dokumentets sida (styrelsens rum S1), utom registratorns egna sidor för planen och delegationen.
+             "lank": d["lank"] if roll == "ADMIN" or d["nyckel"] not in ("ihp", "delegation")
+             else "/styrdokument/styrelsepaket.zip", "sedan": d.get("datum"),
              "amne": "amne-uppfoljning"}
-            for d in styrdokument.oversikt(conn) if d["kod"] == "UNDERSKRIFT" and d["beslutas_av"] == "Styrelsen"]
+            for d in styrdokument.oversikt(conn) if d["kod"] == "UNDERSKRIFT" and d["beslutas_av"] == "Styrelsen"
+            # Det som styrelsen skriver under i diariet står under Att besluta (styrelsens rum S7), inte två gånger.
+            and not styrdok_arbete.i_appen(d["nyckel"])]
+
+
+def styrdokument_lage(conn):
+    """Hur många av de styrdokument som krävs nu som saknas, väntar på underskrift, ska ses över och gäller, för
+    styrelsens Idag (docs/plan/2026-12-14_styrelsens_rum.md S1). Ett dokument som bara krävs vid behov räknas inte som
+    saknat."""
+    from . import styrdokument
+    return styrdokument.rakna(conn)
 
 
 # --- Personuppgiftsincidenter (HA7): huvudmannen är personuppgiftsansvarig (GDPR art. 5.2, 24, 33) ----------------
@@ -554,20 +566,47 @@ def incident_till_styrelsen(conn, aid):
         _mejla(a, amne, f"{amne}.\n\nLogga in och läs: {_lank('/huvudman#incidenter')}", "Till huvudman")
 
 
-def incidenter(conn, antal=50):
+def incidenter(conn, antal=50, ar=None):
     """Incidenterna för styrelsen: nummer, när, 72-timmarsgränsen och om IMY-steget är gjort. Inte rubriken (den kan
-    ha namn) och ingen fritext."""
+    ha namn) och ingen fritext. antal=None: alla. ar: bara de som registrerades det året (årsrapporten)."""
     from .service import incident_tid_kvar
     ut = []
     for a in conn.execute("SELECT id, arende_nr, oppnad_at, tidsmal_at, status, avslutad_at FROM arende "
-                          "WHERE typ = 'PU_INCIDENT' ORDER BY id DESC LIMIT ?", (antal,)).fetchall():
-        u = conn.execute("SELECT klar_at FROM arende_uppgift WHERE arende_id = ? AND mall = 'IMY_72H' ORDER BY id LIMIT 1",
+                          "WHERE typ = 'PU_INCIDENT' AND (? IS NULL OR substr(oppnad_at, 1, 4) = ?) ORDER BY id DESC LIMIT ?",
+                          (ar and str(ar), ar and str(ar), -1 if antal is None else antal)).fetchall():
+        u = conn.execute("SELECT klar_at, data FROM arende_uppgift WHERE arende_id = ? AND mall = 'IMY_72H' ORDER BY id LIMIT 1",
                          (a["id"],)).fetchone()
-        klar = (u["klar_at"] or "")[:10] if u else ""
-        tid = incident_tid_kvar(a["tidsmal_at"])[0] if a["tidsmal_at"] and not klar and a["status"] == "OPPEN" else ""
+        klar_at = (u["klar_at"] or "") if u else ""
+        klar = klar_at[:10]
+        try:  # ANMALD eller INTE_ANMALD (styrelsens rum S8); saknas för steg som gjordes före valet
+            imy = (json.loads(u["data"] or "{}") or {}).get("imy") if u else None
+        except (TypeError, ValueError, AttributeError):
+            imy = None
+        oppet = a["status"] == "OPPEN"
+        tid = incident_tid_kvar(a["tidsmal_at"])[0] if a["tidsmal_at"] and not klar and oppet else ""
         ut.append({"arende_nr": a["arende_nr"], "inkom": a["oppnad_at"], "grans": a["tidsmal_at"], "imy_klar": klar,
-                   "tid": tid, "oppet": a["status"] == "OPPEN", "avslutat": (a["avslutad_at"] or "")[:10]})
+                   "imy": imy, "tid": tid, "oppet": oppet, "avslutat": (a["avslutad_at"] or "")[:10],
+                   "sen": tid.endswith("för sent"), "i_tid": _fore(klar_at, a["tidsmal_at"])})
     return ut
+
+
+def _fore(klar_at, grans):
+    """Gjordes IMY-steget före 72-timmarsgränsen?"""
+    from datetime import datetime
+    try:
+        return bool(klar_at and grans) and datetime.fromisoformat(klar_at) <= datetime.fromisoformat(grans)
+    except (TypeError, ValueError):
+        return False
+
+
+def incident_rakning(rader):
+    """Talen ur incidenter(): samma rader som tabellen, så att tal och tabell alltid stämmer."""
+    return {"antal": len(rader), "oppna": sum(1 for i in rader if i["oppet"]),
+            "utan_imy": sum(1 for i in rader if i["oppet"] and not i["imy_klar"]),
+            "sena": sum(1 for i in rader if i["sen"]),
+            "anmalda": sum(1 for i in rader if i["imy"] == "ANMALD"),
+            "inte_anmalda": sum(1 for i in rader if i["imy"] == "INTE_ANMALD"),
+            "i_tid": sum(1 for i in rader if i["i_tid"])}
 
 
 # SU2, regel F7 (docs/plan/2026-11-14_utseende.md): ämnet för en sort, för färgen på styrelsens sidor (amne-*).

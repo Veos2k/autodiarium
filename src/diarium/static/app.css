@@ -2108,7 +2108,7 @@ button[data-skickar].htmx-request::after, form.htmx-request button[data-skickar]
 /* Användartabellen: åtgärderna staplas och får plats (2026-10-15). */
 #anvandare td.knapprad { min-width: 10.5rem; white-space: normal; }
 #anvandare td.knapprad > button { display: flex; width: 100%; justify-content: center; padding: .4rem .7rem; font-size: .9rem; margin: 0 0 .35rem; }
-.anv-epost { display: block; color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; margin-top: .15rem; }
+.anv-epost, .anv-uppdrag { display: block; color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; margin-top: .15rem; }
 
 /* Inloggningen: e-post och lösenord först, koden för program ihopfälld (2026-10-15). */
 .glomt-lank { text-align: right; margin: -.3rem 0 .9rem; font-size: .9rem; }
@@ -3915,6 +3915,31 @@ body.inlogg-sida {
   .hjalp-genvag, .hjalp-kort, .hjalp-pil { transition: none; transform: none; }
 }
 
+/* Styrelsens rum (docs/plan/2026-12-14_styrelsens_rum.md): låset, texten och versionerna. */
+.las-ruta { border: 1px solid var(--border); border-radius: 10px; padding: .6rem .9rem; margin: .4rem 0 1rem; }
+.las-ruta p { margin: .3rem 0; }
+.las-info { color: var(--muted); }
+.sd-lastext { border-top: 1px solid var(--border); padding-top: .6rem; margin-bottom: 1rem; }
+.version { border-top: 1px solid var(--border); padding: .6rem 0; }
+.version h2 { font-size: 1.1rem; margin: .2rem 0; }
+.version-om small { color: var(--muted); display: block; }
+.skillnad { font-family: ui-monospace, monospace; font-size: .85rem; overflow-wrap: anywhere; margin-top: .4rem; }
+.skillnad > * { display: block; padding: 0 .4rem; text-decoration: none; white-space: pre-wrap; }
+.skillnad ins { background: color-mix(in srgb, var(--ok) 14%, var(--surface)); color: var(--text); }
+.skillnad ins::before { content: "+ "; }
+.skillnad del { background: color-mix(in srgb, var(--danger) 12%, var(--surface)); color: var(--text); text-decoration: line-through; }
+.skillnad del::before { content: "− "; }
+.skillnad-hopp { color: var(--muted); }
+.kommentar { border-top: 1px solid var(--border); padding: .5rem 0; }
+.kommentar p { margin: .2rem 0; }
+.kommentar-om small { color: var(--muted); }
+.kommentar-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.kommentar.klar .kommentar-text { color: var(--muted); }
+.kommentar-ny { margin-top: .8rem; }
+
+.protokoll { border-top: 1px solid var(--border); padding: .6rem 0; }
+.protokoll h3 { margin: .2rem 0; }
+
 /* Utseende på hela webbplatsen (användaren 2026-11-14, docs/plan/2026-11-14_utseende.md, regler F1–F6).
    --ton är delens färg: färgen för delens steg (--fas-farg), annars textens färg (en del utan steg är grå, F2).
    Allt inne i en del får delens färg (F3). Statusfärgerna används inte här (F4). */
@@ -4328,3 +4353,4 @@ details.inline-andra > form :is(input, select) { width: 100%; box-sizing: border
   fieldset, .hjalp-sektion, .hjalp-kort, .hjalp-genvag, .dag1-steg { min-width: 0; }
   .din-del-klar .din-del-knappar, .renskriv-rad button.renskriv { flex: 0 1 auto; min-width: 0; }
 }
+

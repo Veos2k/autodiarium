@@ -80,10 +80,15 @@ VID_BEHOV = {"beslut_gallring", "personuppgiftsbitradesavtal", "beslut_dataskydd
 ARKIV_2029_START = "2028-07-01"
 
 
+# Styrelsen (HUVUDMAN), registratorn och systemadministratören (rollen ADMIN) arbetar med alla styrdokument (B1 och B4,
+# beslut av användaren 2026-12-14, docs/plan/2026-12-14_styrelsens_rum.md).
+ARBETAR = ("ADMIN", "HUVUDMAN")
+
+
 def far_arbeta(user, nyckel):
     """Får personen skriva, ladda ner och registrera dokumentet?"""
     roll = (user or {}).get("roll")
-    return roll == "ADMIN" or (roll == "BESLUTSFATTARE" and nyckel in REKTORNS)
+    return roll in ARBETAR or (roll == "BESLUTSFATTARE" and nyckel in REKTORNS)
 
 
 def nyckel_for(conn, sid):
@@ -291,7 +296,7 @@ def _kontrollera_val(nyckel, val):
         raise ValSaknas("Välj vad styrelsen beslutar.")
 
 
-def skapa_utkast(conn, nyckel, text, user, ref_id=None, val=None):
+def skapa_utkast(conn, nyckel, text, user, ref_id=None, val=None, version_nr=None):
     """Ett nytt utkast för underskrift. Ersätter ett tidigare utkast av samma dokument. Returnerar id. val: det beslut
     som styrelsen väljer, när dokumentet har flera (valen); det följer med när utkastet registreras."""
     namn = titel(conn, nyckel)
@@ -307,12 +312,13 @@ def skapa_utkast(conn, nyckel, text, user, ref_id=None, val=None):
     nu = _nu().isoformat()
     with conn:
         conn.execute("UPDATE styrdokument SET status = 'BORTTAGET' WHERE nyckel = ? AND status = 'UTKAST'", (nyckel,))
-        sid = conn.execute("INSERT INTO styrdokument (nyckel, status, text_md, ref_id, skapad_at, skapad_av, val) "
-                           "VALUES (?, 'UTKAST', ?, ?, ?, ?, ?)", (nyckel, text, ref_id, nu, str(user["id"]),
-                                                                    val if valen(nyckel) else None)).lastrowid
+        sid = conn.execute("INSERT INTO styrdokument (nyckel, status, text_md, ref_id, skapad_at, skapad_av, val, "
+                           "version_nr) VALUES (?, 'UTKAST', ?, ?, ?, ?, ?, ?)",
+                           (nyckel, text, ref_id, nu, str(user["id"]), val if valen(nyckel) else None,
+                            version_nr)).lastrowid
         logg(conn, "ANVANDARE", "CREATE", "styrdokument", sid, aktor_id=str(user["id"]),
-             efter=json.dumps({"dokument": namn, "status": "UTKAST", **({"val": val} if valen(nyckel) else {})},
-                              ensure_ascii=False))
+             efter=json.dumps({"dokument": namn, "status": "UTKAST", **({"val": val} if valen(nyckel) else {}),
+                               **({"version": version_nr} if version_nr else {})}, ensure_ascii=False))
     return sid
 
 
@@ -428,9 +434,10 @@ def _pdf_text(data):
         return ""
 
 
-def registrera(conn, store, sid, data, filnamn, mime, user, bekraftar, fardigt=False):
+def registrera(conn, store, sid, data, filnamn, mime, user, bekraftar, fardigt=False, signering=None):
     """Registrera det underskrivna dokumentet i diariet. Då gäller det. Returnerar handlingens id. fardigt: ett dokument
-    som skrevs utanför diariet (registrera_fardigt), utan kontrollkod."""
+    som skrevs utanför diariet (registrera_fardigt), utan kontrollkod. signering: APPEN när styrelsen skrev under i
+    diariet (styrdok_arbete.skriv_under); annars DIGITAL eller PAPPER efter filen."""
     from .intake import ingest
     d = _rad(conn.execute("SELECT * FROM styrdokument WHERE id = ? AND status = 'UTKAST'", (sid,)).fetchone())
     if not d:
@@ -471,11 +478,12 @@ def registrera(conn, store, sid, data, filnamn, mime, user, bekraftar, fardigt=F
             conn.execute("UPDATE styrdokument SET status = 'ERSATT' WHERE id = ?", (tidigare["id"],))
         if not conn.execute("UPDATE styrdokument SET status = 'GALLER', handling_id = ?, signering = ?, registrerad_at = ?, "
                             "registrerad_av = ? WHERE id = ? AND status = 'UTKAST'",
-                            (hid, "DIGITAL" if digital else "PAPPER", nu.isoformat(), str(user["id"]), sid)).rowcount:
+                            (hid, signering or ("DIGITAL" if digital else "PAPPER"), nu.isoformat(), str(user["id"]),
+                             sid)).rowcount:
             raise ValueError("Utkastet togs bort eller ersattes medan filen laddades upp. Ladda upp på nytt.")
         logg(conn, "ANVANDARE", "UPDATE", "styrdokument", sid, aktor_id=str(user["id"]),
              efter=json.dumps({"dokument": namn, "status": "GALLER", "handling_id": hid,
-                               "underskrift": "digital" if digital else "papper",
+                               "underskrift": (signering or ("digital" if digital else "papper")).lower(),
                                "ersatter": tidigare["id"] if tidigare else None}, ensure_ascii=False))
     if nyckel == "ihp":
         from . import ihp
@@ -561,6 +569,23 @@ def aktuella(conn, ar=None):
         return [d for d in alla if d["kravs"] <= grans], [d for d in alla if d["kravs"] > grans]
     nu = _nu()
     return [d for d in alla if not ar_framtida_2029(d, nu)], [d for d in alla if ar_framtida_2029(d, nu)]
+
+
+def rakna(conn):
+    """Styrdokumenten som krävs nu, räknade på ett sätt för alla sidor (revisorns och styrelsens tillsyn, styrelsens Idag
+    och årsrapporten; docs/plan/2026-12-14_styrelsens_rum.md). Ett dokument som bara krävs vid behov räknas bara när det
+    är påbörjat eller gäller; arkivlagens dokument från 2029 räknas inte före 2028-07-01 (aktuella). Returnerar antalet
+    per läge (GALLER, SASES_OVER, UNDERSKRIFT, SAKNAS), totalt, vid_behov (de som inte räknas) och fran_2029."""
+    akt, framtida = aktuella(conn)
+    antal = {"GALLER": 0, "SASES_OVER": 0, "UNDERSKRIFT": 0, "SAKNAS": 0, "vid_behov": 0}
+    for d in akt:
+        if d["kod"] == "SAKNAS" and d["vid_behov"]:
+            antal["vid_behov"] += 1
+        else:
+            antal[d["kod"]] += 1
+    antal["totalt"] = antal["GALLER"] + antal["SASES_OVER"] + antal["UNDERSKRIFT"] + antal["SAKNAS"]
+    antal["fran_2029"] = len(framtida)
+    return antal
 
 
 def styrelsepaket_zip(conn, store):

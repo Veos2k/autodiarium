@@ -1,0 +1,36 @@
+{# Låset på dokumentets sida (styrelsens rum S2): ledigt, utcheckat av dig eller av någon annan. #}
+{% from "_ikoner.html" import ikon %}
+<div id="las" class="las-ruta">
+{% if not las %}
+<p><span class="badge badge-ok">Ledigt</span> Ingen redigerar dokumentet just nu.</p>
+{% if beslut %}<p><small>Dokumentet är klart för beslut. Ändrar du texten, är det inte längre klart, och underskrifterna faller.</small></p>{% endif %}
+<form hx-post="/api/styrdokument/{{ d.nyckel }}/checka-ut" hx-disabled-elt="find button">
+    <div class="knapprad"><button type="submit">{{ ikon("penna") }} Checka ut och redigera</button></div>
+</form>
+{% elif las.anvandare_id == user.id %}
+<p><span class="badge badge-varning">Utcheckat av dig</span> till {{ las.till_text }}.</p>
+{% if las.begard %}<p class="notis varning">{{ las.begard.namn }} ber om att få dokumentet ({{ las.begard.at_text }}).</p>{% endif %}
+<p class="knapprad"><a class="knapp" href="/installningar/styrdokument/{{ d.nyckel }}/redigera">{{ ikon("penna") }} Fortsätt redigera</a></p>
+{% else %}
+<p><span class="badge badge-varning">Utcheckat</span> Utcheckat av {{ las.namn }} till {{ las.till_text }}. Du kan läsa texten, men inte ändra den förrän dokumentet är incheckat.</p>
+{% if las.begard %}<p><small>{{ las.begard.namn }} har bett om att få dokumentet ({{ las.begard.at_text }}).</small></p>{% endif %}
+{% if user.roll in ("ADMIN", "HUVUDMAN") %}
+{# "Be om att få dokumentet" (S3, B3): ett mejl till den som har låset. #}
+<form hx-post="/api/styrdokument/{{ d.nyckel }}/be-om" hx-disabled-elt="find button">
+    <div class="knapprad"><button type="submit" class="sekundar">{{ ikon("brev") }} Be om att få dokumentet</button></div>
+</form>
+{% endif %}
+{% if user.sysadmin %}
+{# Systemadministratören tvingar fram frisläppning (B4). Det som inte är incheckat sparas inte (F4). #}
+<details class="tvinga-slapp" id="tvinga-slapp">
+<summary>Tvinga fram frisläppning</summary>
+<form hx-post="/api/styrdokument/{{ d.nyckel }}/tvinga-slapp" hx-disabled-elt="find button"
+      hx-confirm="Släppa låset för {{ las.namn }}? Det hen inte har checkat in sparas inte.">
+    <div class="form-row"><label for="tvinga-skal">Varför? Skälet står i loggen och i mejlet till {{ las.namn }}</label>
+        <input type="text" id="tvinga-skal" name="skal" maxlength="300" required></div>
+    <div class="knapprad"><button type="submit" class="fara">Släpp låset</button></div>
+</form>
+</details>
+{% endif %}
+{% endif %}
+</div>

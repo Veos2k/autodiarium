@@ -393,7 +393,8 @@ BEGARAN_STEG = {"NY": 2, "BESLUTAD": 4, "EXPEDIERAD": 5, "MAKULERAD": 5}
 
 
 
-DEMO_KODER = ("admin-token", "beslutsfattare-token", "revisor-token", "sysadmin-token", "eht-token", "huvudman-token")
+DEMO_KODER = ("admin-token", "beslutsfattare-token", "revisor-token", "sysadmin-token", "eht-token", "huvudman-token",
+              "ledamot-token")
 
 
 def demo_kod(conn, user):
@@ -1218,13 +1219,9 @@ def register_ui_routes(app):
             "WHERE b.status IN ('NY', 'BESLUTAD') AND a.typ = 'BEGARAN_GDPR' AND b.tidsmal_at < ?",
             (nu_iso,),
         ).fetchone()[0]
-        inc_rader = conn.execute(
-            "SELECT a.id, a.tidsmal_at FROM arende a WHERE a.typ = 'PU_INCIDENT' AND a.status = 'OPPEN' "
-            "AND NOT EXISTS (SELECT 1 FROM arende_uppgift u WHERE u.arende_id = a.id AND u.mall = 'IMY_72H' "
-            "AND u.klar_at IS NOT NULL)"
-        ).fetchall()
-        inc_oppna = len(inc_rader)
-        inc_sena = sum(1 for r in inc_rader if r["tidsmal_at"] and r["tidsmal_at"] < nu_iso)
+        # Samma rader som incidenttabellen på styrelsens sidor (huvudman_ansvar.incidenter), så att talen stämmer med den.
+        from .huvudman_ansvar import incident_rakning, incidenter as _incidenter
+        inc = incident_rakning(_incidenter(conn, antal=None))
 
         ogranskade_sena = conn.execute(
             "SELECT COUNT(*) FROM handling WHERE granskad_av IS NULL AND allman_status != 'EJ_ALLMAN' "
@@ -1241,8 +1238,7 @@ def register_ui_routes(app):
             "SELECT COUNT(*) FROM handling WHERE gallrad_at IS NOT NULL AND makulerad_at IS NULL"
         ).fetchone()[0]
 
-        sd_akt, _sd_framtid = _sd.aktuella(conn)
-        sd_rakn = Counter(d["kod"] for d in sd_akt if not (d["kod"] == "SAKNAS" and d.get("vid_behov")))
+        sd_rakn = _sd.rakna(conn)  # en definition för alla sidor och årsrapporten
 
         inaktiva_konton = conn.execute(
             "SELECT COUNT(*) FROM anvandare a WHERE a.aktiv = 1 AND ("
@@ -1265,16 +1261,19 @@ def register_ui_routes(app):
             "forsenade_tf": forsenade_tf,
             "forsenade_gdpr": forsenade_gdpr,
             "forsenade_totalt": forsenade_tf + forsenade_gdpr,
-            "incidenter_oppna": inc_oppna,
-            "incidenter_sena": inc_sena,
+            "incidenter_oppna": inc["oppna"],
+            "incidenter_utan_imy": inc["utan_imy"],
+            "incidenter_sena": inc["sena"],
             "ogranskade_sena": ogranskade_sena,
             "gallring_redo": gallring_redo,
             "gallring_klara": gallring_klara,
-            "styrdok_galler": sd_rakn.get("GALLER", 0),
-            "styrdok_saknas": sd_rakn.get("SAKNAS", 0),
-            "styrdok_underskrift": sd_rakn.get("UNDERSKRIFT", 0),
-            "styrdok_oversyn": sd_rakn.get("SASES_OVER", 0),
-            "styrdok_totalt": len(sd_akt),
+            "styrdok_galler": sd_rakn["GALLER"],
+            "styrdok_saknas": sd_rakn["SAKNAS"],
+            "styrdok_underskrift": sd_rakn["UNDERSKRIFT"],
+            "styrdok_oversyn": sd_rakn["SASES_OVER"],
+            "styrdok_totalt": sd_rakn["totalt"],
+            "styrdok_vid_behov": sd_rakn["vid_behov"],
+            "styrdok_fran_2029": sd_rakn["fran_2029"],
             "inaktiva_konton": inaktiva_konton,
             "granskade_ar": granskade_ar,
         }
@@ -3230,6 +3229,26 @@ def register_ui_routes(app):
                                                "med_ratt": med_ratt, "fyra_ogon": fyra_ogon, "demo_kod": demo_kod_})
         return Response(html, media_type="text/html")
 
+    @app.get("/huvudman/tillsyn")
+    async def huvudman_tillsyn(request: Request):
+        """Regelefterlevnad och tillsyn för styrelsen (styrelsens rum S8): revisorns översikt i siffror, skrivskyddad, och
+        personuppgiftsincidenterna utan rubriker och namn."""
+        from . import huvudman_ansvar
+        user = require_user(request)
+        if user["roll"] not in huvudman_ansvar.STYRELSEN:
+            raise HTTPException(403, "Tillsynen är för styrelsen och registratorn. Revisorn ser den på sin startsida.")
+        conn = get_db()
+        try:
+            tillsyn = _revisor_tillsyn(conn)
+            incidenter = huvudman_ansvar.incidenter(conn, antal=None)  # alla: samma rader som talen i rutan
+        finally:
+            conn.close()
+        from .service import stockholm_now as _nu
+        ar = _nu().year
+        html = render_template("huvudman_tillsyn.html", {"active": "huvudman", "user": user, "tillsyn": tillsyn,
+                                                         "incidenter": incidenter, "ar_lista": [ar, ar - 1, ar - 2]})
+        return Response(html, media_type="text/html")
+
     @app.get("/logg/verifiera")
     def logg_verifiera_sida(request: Request):  # inte async: verifieringen läser hela loggen (pa4)
         user = require_user(request)
@@ -5006,11 +5025,21 @@ def register_ui_routes(app):
         """Alla styrdokument: vad som gäller, vad som väntar på underskrift och vad som saknas (användaren 2026-10-18)."""
         from . import styrdokument
         user = require_user(request)
-        if user["roll"] != "ADMIN":
-            raise HTTPException(403, "Bara registratorn arbetar med styrdokumenten.")
+        if user["roll"] not in styrdokument.ARBETAR:
+            raise HTTPException(403, "Bara styrelsen, registratorn och systemadministratören arbetar med styrdokumenten.")
         conn = get_db()
         try:
             alla = styrdokument.oversikt(conn)
+            from . import styrdok_arbete
+            antal_underskrifter = styrdok_arbete.antal_underskrifter(conn)
+            las = styrdok_arbete.alla_las(conn)
+            for d in alla:
+                d["las"] = las.get(d["nyckel"])
+            if user["roll"] == "HUVUDMAN":
+                # Informationshanteringsplanen och delegationen har registratorns egna sidor (S1).
+                for d in alla:
+                    if d["nyckel"] in ("ihp", "delegation"):
+                        d["lank"] = None
             mapp = styrdokument._installning(conn, "styrdokument_mapp")
             mapp_fel = styrdokument._installning(conn, "styrdokument_mapp_fel")
             stangda = [styrdokument.NAMN[n] for n in styrdokument.VALBAR_PUBLICERING if not styrdokument.publiceras(conn, n)]
@@ -5031,9 +5060,10 @@ def register_ui_routes(app):
                    ("Gäller", [d for d in alla if d["kod"] == "GALLER"])]
         sd_framtida_saknas = len(framtida_2029)
         html = render_template("styrdokument.html", {
-            "active": "installningar", "user": user, "grupper": grupper, "sd_framtida_saknas": sd_framtida_saknas,
+            "active": "huvudman" if user["roll"] == "HUVUDMAN" else "installningar", "user": user, "grupper": grupper, "sd_framtida_saknas": sd_framtida_saknas,
             "vid_behov_lista": vid_behov_lista, "framtida_2029": framtida_2029,
-            "alla": alla, "mapp": mapp, "mapp_fel": mapp_fel, "stangda": stangda
+            "alla": alla, "mapp": mapp, "mapp_fel": mapp_fel, "stangda": stangda,
+            "antal_underskrifter": antal_underskrifter
         })
         return Response(html, media_type="text/html")
 
@@ -5095,11 +5125,13 @@ def register_ui_routes(app):
     async def styrdokument_sida(request: Request, nyckel: str):
         """Ett styrdokument: läget, texten att skriva under och det som väntar på underskrift. Rektorn arbetar här med
         planen mot kränkande behandling (S1, docs/plan/2026-11-13_sex_beslut.md)."""
-        from . import styrdokument
+        from . import styrdokument, styrdok_arbete
         from . import dpia as dpia_mod
         user = require_user(request)
         if not styrdokument.far_arbeta(user, nyckel):
-            raise HTTPException(403, "Bara registratorn arbetar med styrdokumenten.")
+            raise HTTPException(403, "Bara styrelsen, registratorn och systemadministratören arbetar med styrdokumenten.")
+        if nyckel in ("ihp", "delegation") and user["roll"] == "HUVUDMAN":
+            raise HTTPException(404, "Registratorn sköter dokumentet på en egen sida.")
         if nyckel == "ihp":
             return Response(status_code=303, headers={"Location": "/installningar/ihp"})
         if nyckel == "delegation":
@@ -5120,7 +5152,27 @@ def register_ui_routes(app):
                 text = styrdokument.mall_text(conn, nyckel, val)
             else:
                 val = nu_val
-                text = (sd or g or {}).get("text_md") or styrdokument.mall_text(conn, nyckel, val)
+                text = styrdok_arbete.arbetstext(conn, nyckel, val)
+            # Styrelsens rum S2: låset och den senaste versionen.
+            las = styrdok_arbete.las(conn, nyckel)
+            versioner = conn.execute("SELECT COUNT(*) FROM styrdok_version WHERE nyckel = ?", (nyckel,)).fetchone()[0]
+            version = styrdok_arbete.senaste(conn, nyckel)
+            kommentarer = (styrdok_arbete.kommentarer(conn, nyckel) if user["roll"] in styrdok_arbete.KOMMENTERAR
+                           else None)
+            if kommentarer is not None and not user.get("visa_som_av"):  # den som "visar som" läser bara
+                styrdok_arbete.sett(conn, nyckel, user)
+            # Protokollet där beslutet står (S9).
+            from . import styrelse_protokoll
+            protokoll = styrelse_protokoll.for_styrdokument(conn, g["id"]) if g else None
+            # Klar för beslut och underskrift i appen (S6): bara för styrelsen, registratorn och systemadministratören.
+            beslut = None
+            if sd and styrdok_arbete.i_appen(nyckel) and user["roll"] in styrdok_arbete.KOMMENTERAR:
+                u_lista = styrdok_arbete.underskrifter(conn, sd["id"])
+                beslut = {"underskrifter": u_lista, "antal": styrdok_arbete.antal_underskrifter(conn),
+                          "jag": any(x["anvandare_id"] == user["id"] for x in u_lista),
+                          "idag": styrdok_arbete._nu().date().isoformat()}
+            if version:
+                version["namn"] = styrdok_arbete._namn(conn, version["skapad_av"])
             publik = styrdokument.publiceras(conn, nyckel)
             inget_dso = styrdokument.inget_dataskyddsombud(conn)
             eht_plan_stat = None
@@ -5130,16 +5182,17 @@ def register_ui_routes(app):
         finally:
             conn.close()
         html = render_template("styrdokument_sida.html", {
-            "active": "installningar" if user["roll"] == "ADMIN" else "eht", "user": user, "d": d, "g": g, "sd": sd, "text": text, "luckor": styrdokument.luckor(text),
+            "active": {"ADMIN": "installningar", "HUVUDMAN": "huvudman"}.get(user["roll"], "eht"), "user": user, "d": d, "g": g, "sd": sd, "text": text, "luckor": styrdokument.luckor(text),
             "publik": publik, "valbar": nyckel in styrdokument.VALBAR_PUBLICERING and user["roll"] == "ADMIN",
             "valen": valen, "val": val, "galler_val": valen.get((g or {}).get("val") or ""),
-            "accept": styrdokument.ACCEPT,
+            "accept": styrdokument.ACCEPT, "las": las, "versioner": versioner, "version": version, "kommentarer": kommentarer, "beslut": beslut, "protokoll": protokoll,
+            "i_appen": styrdok_arbete.i_appen(nyckel),
             "eht_plan_stat": eht_plan_stat, "behandling": behandling,
             "ai_pagar": bool(behandling) and dpia_mod.pagar(behandling),
             # Texten ger dataskyddsombudet en uppgift, men skolan har inget.
             "dso_saknas": bool(inget_dso) and bool(re.search(r"ataskyddsombudet\b", text)),
             # Rektorn har ingen översikt över styrdokumenten: tillbaka till planen.
-            "tillbaka_till": ("/installningar/styrdokument", "Till Styrdokument") if user["roll"] == "ADMIN"
+            "tillbaka_till": ("/installningar/styrdokument", "Till Styrdokument") if user["roll"] in styrdokument.ARBETAR
             else ("/plan-mot-krankande-behandling", "Till planen")})
         return Response(html, media_type="text/html")
 
@@ -5219,7 +5272,7 @@ def register_ui_routes(app):
             huvudman_epost = settings.get("huvudman_epost", "")
             anvandare = [dict(r) for r in conn.execute(
                 "SELECT a.id, a.namn, a.roll, a.delegation_ref, a.aktiv, a.far_besluta, a.aktiverad_at, "
-                "a.franvarande_till, a.ersattare_id, "
+                "a.franvarande_till, a.ersattare_id, a.uppdrag, "
                 "(SELECT MAX(ts) FROM audit_logg l WHERE l.tabell = 'anvandare' AND l.rad_id = CAST(a.id AS TEXT) AND l.atgard = 'INLOGG') AS senast, "
                 "(SELECT COUNT(*) FROM aktivering k WHERE k.anvandare_id = a.id AND k.forbrukad_at IS NULL"
                 " AND k.gjord_for = 'LOSEN') AS pagaende, (a.losen_hash IS NOT NULL) AS har_losen, a.epost "

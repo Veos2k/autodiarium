@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_ikoner.html" import ikon %}
+{% from "_tillbaka.html" import tillbaka_lank %}
+{% block title %}Regelefterlevnad och tillsyn{% endblock %}
+{% block heading %}Regelefterlevnad och tillsyn{% endblock %}
+{% block tillbaka %}{{ tillbaka_lank("/huvudman", "Till Idag") }}{% endblock %}
+{% block content %}
+{# Styrelsens tillsyn (styrelsens rum S8 och S10, docs/plan/2026-12-14_styrelsens_rum.md): samma tal som revisorns startsida,
+   bara att läsa. Huvudmannen är personuppgiftsansvarig och ansvarar för att diariet sköts. #}
+<section class="kort" id="tillsyn" aria-labelledby="tillsyn-rubrik">
+<h2 id="tillsyn-rubrik"><span class="del-ikon">{{ ikon("puls") }}</span>Läget i siffror</h2>
+<p class="ledtext">Samma översikt som revisorn ser. Bara antal och status, aldrig namn eller innehåll i handlingar.</p>
+{% include "_tillsyn_tal.html" %}
+<p class="ledtext"><small>Aktiva konton utan inloggning på 90 dagar: <strong>{{ tillsyn.inaktiva_konton }}</strong> · Revisorns stickprov i år: <strong>{{ tillsyn.granskade_ar }}</strong>.</small></p>
+<p><small>Styrdokumenten: <a href="/installningar/styrdokument">Alla styrdokument</a>.</small></p>
+</section>
+<section class="kort" id="arsrapport" aria-labelledby="arsrapport-rubrik">
+<h2 id="arsrapport-rubrik"><span class="del-ikon">{{ ikon("ladda_ner") }}</span>Årsrapport</h2>
+<p>En PDF för ett år: statistiken, tillsynen, styrdokumentens läge och incidenterna. Bara antal, inga namn. Till exempel till styrelsens sista sammanträde för året eller till årsstämman.</p>
+<form method="get" action="/huvudman/arsrapport.pdf" class="knapprad">
+    <label for="arsrapport-ar">År</label>
+    <select id="arsrapport-ar" name="ar">{% for a in ar_lista %}<option value="{{ a }}">{{ a }}</option>{% endfor %}</select>
+    <button type="submit" class="sekundar">{{ ikon("ladda_ner") }} Ladda ner årsrapporten (PDF)</button>
+</form>
+</section>
+<section class="kort amne-incident" id="incidenter" aria-labelledby="incidenter-rubrik">
+<h2 id="incidenter-rubrik"><span class="del-ikon">{{ ikon("las") }}</span>Personuppgiftsincidenter</h2>
+<p class="ledtext">En incident ska anmälas till IMY inom 72 timmar, eller så skrivs det ner varför det inte behövs (dataskyddsförordningen artikel 33). Registratorn gör det. Rubrikerna står inte här: de kan ha namn.</p>
+{% include "_incidenter.html" %}
+</section>
+{% endblock %}

@@ -185,3 +185,26 @@ def kontrollera(mapp, db_path, vad="Kopian"):
         nyckel = f.read().strip()
     if not hmac.compare_digest(delar[0], hmac.new(nyckel, _innehall(mapp), hashlib.sha256).hexdigest()):
         raise OSError(f"{vad} är ändrad eller inte gjord av det här diariet. Den läses inte in.")
+
+
+# --- Styrdokument som styrelsen skrev under i diariet (docs/plan/2026-12-14_styrelsens_rum.md S6) ---------------------
+def signera_data(data, db_path):
+    """Signera filens innehåll med serverns nyckel, samma nyckel som säkerhetskopiorna. Returnerar raden
+    "ed25519 <publik nyckel> <signatur>"."""
+    privat = _privat(db_path, skapa=True)
+    return f"ed25519 {_text(privat.public_key())} {base64.b64encode(privat.sign(data)).decode()}"
+
+
+def kontrollera_data(data, rad, db_path):
+    """Stämmer signaturen (signera_data) med innehållet, och är nyckeln serverns egen eller betrodd?"""
+    delar = str(rad or "").split()
+    if len(delar) != 3 or delar[0] != "ed25519":
+        return False
+    if delar[1] != publik_nyckel(db_path) and delar[1] not in betrodda(db_path):
+        return False
+    try:
+        Ed25519PublicKey.from_public_bytes(base64.b64decode(delar[1], validate=True)).verify(
+            base64.b64decode(delar[2], validate=True), data)
+    except (InvalidSignature, ValueError, binascii.Error):
+        return False
+    return True

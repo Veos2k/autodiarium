@@ -1,0 +1,23 @@
+{# Tillsynens tal: revisorns startsida och styrelsens tillsyn (styrelsens rum S8). Bara antal och status. #}
+<div class="kpi-rad tillsyn-grid">
+    <div class="kort kpi-kort">
+        <span class="kpi-tal">{{ tillsyn.logg_antal }}</span>
+        <span class="kpi-etikett">Rader i hashkedjan</span>
+        <small class="kpi-text">{% if tillsyn.senast_verifierad_ts %}{{ "Hel" if tillsyn.senast_verifierad_ok else "Bruten" }} {{ tillsyn.senast_verifierad_ts | dag }}{% else %}Inte verifierad via webben än{% endif %} · AI-anrop: {{ tillsyn.ai_anrop }} · AI-beslut: {{ tillsyn.ai_beslut }}</small>
+    </div>
+    <div class="kort kpi-kort">
+        <span class="kpi-tal">{{ tillsyn.forsenade_totalt }}</span>
+        <span class="kpi-etikett">Försenade begäranden</span>
+        <small class="kpi-text">TF: {{ tillsyn.forsenade_tf }} · GDPR: {{ tillsyn.forsenade_gdpr }} · Öppna personuppgiftsincidenter: {{ tillsyn.incidenter_oppna }}, varav utan IMY-steget: {{ tillsyn.incidenter_utan_imy }}{% if tillsyn.incidenter_sena %} ({{ tillsyn.incidenter_sena }} efter 72 timmar){% endif %}</small>
+    </div>
+    <div class="kort kpi-kort">
+        <span class="kpi-tal">{{ tillsyn.gallring_redo }}</span>
+        <span class="kpi-etikett">Redo för gallring</span>
+        <small class="kpi-text">Gallrade hittills: {{ tillsyn.gallring_klara }} · Ogranskade &gt; 2 arbetsdagar: {{ tillsyn.ogranskade_sena }}</small>
+    </div>
+    <div class="kort kpi-kort">
+        <span class="kpi-tal">{{ tillsyn.styrdok_galler }} / {{ tillsyn.styrdok_totalt }}</span>
+        <span class="kpi-etikett">Gällande styrdokument</span>
+        <small class="kpi-text">Av dem som krävs nu. Saknas: {{ tillsyn.styrdok_saknas }} · Väntar på underskrift: {{ tillsyn.styrdok_underskrift }} · Dags att se över (gäller tills vidare): {{ tillsyn.styrdok_oversyn }}{% if tillsyn.styrdok_vid_behov or tillsyn.styrdok_fran_2029 %} · Räknas inte: {% if tillsyn.styrdok_vid_behov %}{{ tillsyn.styrdok_vid_behov }} vid behov{% endif %}{% if tillsyn.styrdok_vid_behov and tillsyn.styrdok_fran_2029 %}, {% endif %}{% if tillsyn.styrdok_fran_2029 %}{{ tillsyn.styrdok_fran_2029 }} från 2029{% endif %}{% endif %}</small>
+    </div>
+</div>

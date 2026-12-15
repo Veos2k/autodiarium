@@ -176,16 +176,20 @@ def test_g38_g39_elevarende_process_och_styrelsens_styrdokument(env):
     r = client.post("/api/styrdokument/rutin_begaran/utkast", data={"text": "# Rutin\n\nText."},
                     headers={"X-CSRF": client.cookies.get("csrf", "")})
     assert r.status_code == 200, r.text
-    rad = next(li for li in _soup(client, "/huvudman").select("#huvudman-att-gora li")
+    # Styrdokument som styrelsen skriver under står under Att besluta sedan styrelsens rum S7 (B5, beslut av användaren
+    # 2026-12-14), inte under Att göra; listan på samma sida har dem en gång.
+    rad = next(li for li in _soup(client, "/huvudman").select("#att-besluta-lista li")
                if "Rutin: begäran om allmän handling" in li.get_text())
     assert "väntar på styrelsens underskrift" in rad.get_text() and "ärende" not in rad.get_text()
     assert client.get(rad.a["href"]).status_code == 200
 
     client.cookies.clear()
     logga_in(client, "HUVUDMAN")
-    rad = next(li for li in _soup(client, "/huvudman").select("#huvudman-att-gora li")
+    rad = next(li for li in _soup(client, "/huvudman").select("#att-besluta-lista li")
                if "Rutin: begäran om allmän handling" in li.get_text())
-    assert rad.a["href"] == "/styrdokument/styrelsepaket.zip" and client.get(rad.a["href"]).status_code == 200
+    # Styrelsen når dokumentets sida sedan styrelsens rum S1 (B1, beslut av användaren 2026-12-14); förut fick den bara
+    # styrelsepaketet. Paketet finns kvar på översikten.
+    assert rad.a["href"] == "/installningar/styrdokument/rutin_begaran#beslut" and client.get(rad.a["href"]).status_code == 200
     assert "Plan mot kränkande behandling" not in _soup(client, "/huvudman").select_one("#att-gora").get_text()
 
 

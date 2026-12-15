@@ -32,13 +32,24 @@ SORTER = {
     "overklagande": "Överklaganden",
     "system": "Systemet: säkerhetskopior, e-post och annat som behöver ses över",
     "ovrigt": "Annat, till exempel styrelsens beslut och styrdokument",
+    # Styrelsens rum S7 (docs/plan/2026-12-14_styrelsens_rum.md): styrelsens konton (HUVUDMAN).
+    "styrdok_underskrift": "Styrdokument som väntar på din underskrift",
+    "styrdok_oversyn": "Styrdokument att se över, eller som saknas",
+    "styrdok_kommentar": "Nya kommentarer på styrdokument",
 }
+STYRELSE_SORTER = ["styrdok_underskrift", "styrdok_oversyn", "styrdok_kommentar"]
 _INKOMMET = {"granska", "inlamningar", "rattelser", "taggar"}
 
 
 def sort_for(punkt):
     """Sorten för en punkt i Väntar på dig (guide.att_gora)."""
     i = str(punkt.get("id") or "")
+    if i.startswith("sd-skriv-"):
+        return "styrdok_underskrift"
+    if i.startswith(("sd-oversyn-", "sd-saknas-")):
+        return "styrdok_oversyn"
+    if i.startswith("sd-komm-"):
+        return "styrdok_kommentar"
     if punkt.get("fas") == "system":
         return "system"
     if punkt.get("fas") == "eht":
@@ -61,7 +72,9 @@ def sorter_for_roll(roll, sysadmin=False):
     if roll == "EHT":
         return ["elevarende"]
     if roll in ("ADMIN", "BESLUTSFATTARE"):
-        return [k for k in SORTER if k != "system"]
+        return [k for k in SORTER if k != "system" and k not in STYRELSE_SORTER]
+    if roll == "HUVUDMAN":
+        return STYRELSE_SORTER
     return []
 
 
@@ -82,6 +95,11 @@ def forbered(conn):
 
 
 def _punkter(conn, user, nu):
+    """Det som väntar på personen. Styrelsen: Att besluta i styrdokumenten (S7); väntan på andras underskrifter mejlas inte."""
+    if user["roll"] == "HUVUDMAN":
+        from .styrdok_arbete import att_besluta
+        return [{"id": p["id"], "fas": "styrdok", "text": p["text"], "url": p["lank"], "tid": ""}
+                for p in att_besluta(conn, user) if not p["id"].startswith("sd-vantar-")]
     from .guide import att_gora
     return att_gora(conn, user, nu)
 
@@ -96,7 +114,7 @@ def personer(conn, kolumn, nu=None):
     rader = [dict(r) | {"sysadmin": r["roll"] == "SYSADMIN"} for r in conn.execute(
         f"SELECT id, namn, epost, roll, far_besluta, epost_valt, epost_sorter, franvarande_till, ersattare_id "
         f"FROM anvandare WHERE aktiv = 1 AND {villkor} "
-        "AND epost IS NOT NULL AND epost != '' AND roll NOT IN ('REVISOR', 'HUVUDMAN')")]
+        "AND epost IS NOT NULL AND epost != '' AND roll != 'REVISOR'")]
     ut, sedda = [], set()
     for r in rader:
         ers = semesterlage.aktiv_ersattare(conn, r["id"], dag)
@@ -106,7 +124,7 @@ def personer(conn, kolumn, nu=None):
                 ers_rad = conn.execute(
                     "SELECT id, namn, epost, roll, far_besluta, epost_valt, epost_sorter, franvarande_till, ersattare_id "
                     "FROM anvandare WHERE id = ? AND aktiv = 1 AND epost IS NOT NULL AND epost != '' "
-                    "AND roll NOT IN ('REVISOR', 'HUVUDMAN')",
+                    "AND roll != 'REVISOR'",
                     (ers["id"],),
                 ).fetchone()
                 if ers_rad:
@@ -122,11 +140,12 @@ def personer(conn, kolumn, nu=None):
 def _lank(user):
     from . import epost
     bas = (epost.publik_url() or "").rstrip("/")
-    return f"{bas}{'/eht' if user['roll'] == 'EHT' else '/'}" if bas else ""
+    return f"{bas}{ {'EHT': '/eht', 'HUVUDMAN': '/huvudman'}.get(user['roll'], '/') }" if bas else ""
 
 
 def _steg_text(punkter):
-    from .guide import FAS_NAMN as FASER
+    from .guide import FAS_NAMN
+    FASER = {**FAS_NAMN, "styrdok": "Styrdokument"}
     antal = {}
     for p in punkter:
         antal[p["fas"]] = antal.get(p["fas"], 0) + 1

@@ -14,10 +14,17 @@ Använd knappen **Ladda ner styrelsepaket (ZIP)** på styrdokumentsidan för att
 
 ## Så fastställs ett styrdokument
 
-1. Öppna dokumentet och kontrollera den förifyllda mallen. Fyll i eventuella återstående uppgifter.
-2. Klicka **Gör dokumentet för underskrift** och ladda ner PDF:en med kontrollkod.
-3. Styrelsen skriver under på papper eller digitalt (till exempel med BankID).
-4. Ladda upp den underskrivna filen och klicka **Registrera det underskrivna dokumentet**. Först då gäller dokumentet och visas publikt på `/styrdokument`.
+Styrelsen (ordföranden och ledamoten) arbetar med styrdokumenten i diariet, och du gör samma saker som de. Ett dokument ändras bara av den som har checkat ut det.
+
+1. Öppna dokumentet. Klicka **Checka ut och redigera**, fyll i det som saknas i mallen, skriv en rad om vad du ändrade och klicka **Checka in**. Då blir ändringarna en ny version. Har styrelsen skrivit i Word laddar du upp filen som en ny version på redigeringssidan.
+2. Styrelsen och du kommenterar under **Kommentarer**. *Alla versioner* visar vad som har ändrats.
+3. När texten är klar: klicka **Klar för beslut**. Versionen fryses, och PDF:en får en kontrollkod.
+4. Styrelsen beslutar på sitt sammanträde, och ordföranden och ledamoten skriver under i diariet med sammanträdets datum och paragraf. När båda har skrivit under registreras dokumentet och gäller, och visas på `/styrdokument`.
+5. Ladda upp protokollet under **Idag för styrelsen → Protokoll** när det är justerat. Det blir en handling i ärendet *Styrelseprotokoll* för året. Granska det som andra handlingar.
+
+Skriver styrelsen hellre under på papper eller med BankID: ladda ner PDF:en under *Skriva under på papper eller med BankID i stället*, och ladda upp den underskrivna filen där. Rektorns plan mot kränkande behandling och personuppgiftsbiträdesavtalet skrivs alltid under så, med **Gör dokumentet för underskrift**.
+
+Har någon annan dokumentet utcheckat? Klicka **Be om att få dokumentet**. Hen får ett mejl. Systemadministratören kan släppa låset om det behövs.
 
 Har skolan redan ett färdigt underskrivet dokument (t.ex. från Word) kan det laddas upp direkt under *Har ni redan ett underskrivet dokument?*.
 

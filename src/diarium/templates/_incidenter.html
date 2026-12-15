@@ -1,0 +1,14 @@
+{# Personuppgiftsincidenterna för styrelsen (HA7; styrelsens rum S8: om IMY fick en anmälan). Inga rubriker, inga namn. #}
+{% if incidenter %}
+<table class="kortlista staplad" aria-labelledby="incidenter-rubrik">
+<thead><tr><th scope="col">Ärende</th><th scope="col">Registrerad</th><th scope="col">72 timmar</th><th scope="col">IMY-steget</th><th scope="col">Läge</th></tr></thead>
+<tbody>
+{% for i in incidenter %}
+<tr><td class="s-namn nowrap">{{ i.arende_nr }}</td><td data-etikett="Registrerad" class="nowrap">{{ i.inkom | datum }}</td>
+<td data-etikett="72 timmar">{{ i.grans | datum }}{% if i.tid %} <span class="badge badge-varning">{{ i.tid }}</span>{% endif %}</td>
+<td data-etikett="IMY-steget">{% if i.imy == "ANMALD" %}<span class="badge badge-ok">Anmäld till IMY</span> {{ i.imy_klar }}{% elif i.imy == "INTE_ANMALD" %}<span class="badge">Inte anmäld</span> {{ i.imy_klar }}<br><small>Skälet står i ärendet.</small>{% elif i.imy_klar %}<span class="badge badge-ok">Gjort {{ i.imy_klar }}</span>{% else %}<span class="badge">Inte gjort</span>{% endif %}</td>
+<td data-etikett="Läge">{% if i.oppet %}Pågår{% else %}Avslutat {{ i.avslutat }}{% endif %}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}<p class="tom-text">Inga personuppgiftsincidenter.</p>{% endif %}

@@ -37,7 +37,8 @@ def test_varumarke_standard_och_inloggningssidan(env, monkeypatch):
     assert soup.select_one(".inlogg-lank-kort.inlogg-hero-kort a[href='/lamna-in']") is not None
     assert soup.select_one(".inlogg-lank-kort a[href='/styrdokument']") is not None
     assert soup.select_one(".inlogg-lank-kort a[href='/hjalp']") is not None
-    assert len(soup.select(".demo-inlogg-grid form.demo-inlogg")) == 6
+    # Sju demokonton sedan styrelsens andra konto, ledamoten (B1 i docs/plan/2026-12-14_styrelsens_rum.md).
+    assert len(soup.select(".demo-inlogg-grid form.demo-inlogg")) == 7
     assert soup.select_one("#epost").get("autofocus") is None
 
 

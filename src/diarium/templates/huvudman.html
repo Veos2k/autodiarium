@@ -17,7 +17,8 @@
     {"n": vantar_rektorn | length, "text": "Väntar på rektorns svar", "href": "#vantar-rektorn" if vantar_rektorn else "", "amne": "amne-uppfoljning"},
     {"n": olasta_n, "text": "Olästa anmälningar och larm", "href": "#anmalningar", "amne": "amne-blandat"},
     {"n": kl_oppna, "text": "Klagomål som pågår", "href": "#klagomal-idag", "amne": "amne-klagomal"},
-    {"n": inc_oppna, "text": "Personuppgiftsincidenter som pågår", "href": "#incidenter", "amne": "amne-incident"}]) }}
+    {"n": inc_oppna, "text": "Personuppgiftsincidenter som pågår", "href": "#incidenter", "amne": "amne-incident"},
+    {"n": att_besluta | length, "text": "Att besluta i styrdokumenten", "href": "#att-besluta", "amne": "amne-uppfoljning"}]) }}
 {# Styrelsens Idag (M9, docs/plan/2026-11-16_styrelsens_sidor.md): Att göra, Anmälningar och larm, Klagomål och
    personuppgiftsincidenterna. Det som väntar på styrelsen (huvudman_ansvar.att_gora, 2026-11-15): läsa, bedöma, påminna,
    klagomålens steg. #}
@@ -83,19 +84,32 @@ allvarlig brist (skollagen 4 kap. 7–8 §§). Klagomål som rektorn tar hand om
 <section class="kort styr-del amne-incident" aria-labelledby="incidenter-rubrik" id="incidenter">
 <h2 id="incidenter-rubrik"><span class="del-ikon">{{ ikon("las") }}</span>Personuppgiftsincidenter</h2>
 <p class="ledtext">Huvudman är personuppgiftsansvarig. En incident ska anmälas till IMY inom 72 timmar, eller så skrivs
-det ner varför det inte behövs (dataskyddsförordningen artikel 33). Registratorn gör det; här ser {{ "du" if styrelsen else "styrelsen" }} att det blir gjort.</p>
-{% if incidenter %}
-<table class="kortlista staplad" aria-labelledby="incidenter-rubrik">
-<thead><tr><th scope="col">Ärende</th><th scope="col">Registrerad</th><th scope="col">72 timmar</th><th scope="col">IMY-steget</th><th scope="col">Läge</th></tr></thead>
-<tbody>
-{% for i in incidenter %}
-<tr><td class="s-namn nowrap">{{ i.arende_nr }}</td><td data-etikett="Registrerad" class="nowrap">{{ i.inkom | datum }}</td>
-<td data-etikett="72 timmar" class="nowrap">{{ i.grans | datum }}{% if i.tid %} <span class="badge badge-varning">{{ i.tid }}</span>{% endif %}</td>
-<td data-etikett="IMY-steget">{% if i.imy_klar %}<span class="badge badge-ok">Gjort {{ i.imy_klar }}</span>{% else %}<span class="badge">Inte gjort</span>{% endif %}</td>
-<td data-etikett="Läge">{% if i.oppet %}Pågår{% else %}Avslutat {{ i.avslutat }}{% endif %}</td></tr>
-{% endfor %}
-</tbody>
-</table>
-{% else %}<p class="tom-text">Inga personuppgiftsincidenter.</p>{% endif %}
+det ner varför det inte behövs (dataskyddsförordningen artikel 33). Registratorn gör det; här ser {{ "du" if styrelsen else "styrelsen" }} att det blir gjort.
+<a href="/huvudman/tillsyn">Regelefterlevnad och tillsyn</a>: läget i siffror.</p>
+{% include "_incidenter.html" %}
+</section>
+{# Att besluta (styrelsens rum S7, docs/plan/2026-12-14_styrelsens_rum.md): styrdokument att skriva under, se över
+   eller som saknas, delegationen och nya kommentarer. Klagomålen står under Att göra och Klagomål. #}
+<section class="kort styr-del amne-uppfoljning" id="att-besluta" aria-labelledby="att-besluta-rubrik">
+<h2 id="att-besluta-rubrik"><span class="del-ikon">{{ ikon("klubba") }}</span>Att besluta</h2>
+{% if att_besluta %}
+<ul class="att-gora" id="att-besluta-lista">
+{% for p in att_besluta %}<li class="amne-uppfoljning"><span class="badge amne-etikett">{{ p.sort }}</span> <a href="{{ p.lank }}">{{ p.text }}</a></li>{% endfor %}
+</ul>
+{% else %}<p class="tom-text">Inga styrdokument väntar på {{ "dig" if styrelsen else "styrelsen" }}.</p>{% endif %}
+{% if kl_oppna %}<p><small>Klagomålen som väntar på styrelsen står under <a href="#att-gora">Att göra</a> och <a href="#klagomal-idag">Klagomål</a>.</small></p>{% endif %}
+</section>
+{# Styrdokumenten som styrelsen arbetar med (docs/plan/2026-12-14_styrelsens_rum.md S1). #}
+<section class="kort styr-del amne-uppfoljning" id="styrdokument-styrelsen" aria-labelledby="styrdokument-styrelsen-rubrik">
+<h2 id="styrdokument-styrelsen-rubrik"><span class="del-ikon">{{ ikon("dokument") }}</span>Styrdokument</h2>
+<p class="ledtext">Planer, rutiner och beslut som styrelsen fastställer. Öppna ett dokument för att läsa, ändra eller registrera det.</p>
+<ul class="lista">
+{% if styrdok.SAKNAS %}<li><span class="badge badge-fel">Saknas</span> {{ styrdok.SAKNAS }}</li>{% endif %}
+{% if styrdok.UNDERSKRIFT %}<li><span class="badge badge-varning">Väntar på underskrift</span> {{ styrdok.UNDERSKRIFT }}</li>{% endif %}
+{% if styrdok.SASES_OVER %}<li><span class="badge badge-varning">Dags att se över</span> {{ styrdok.SASES_OVER }}</li>{% endif %}
+<li><span class="badge badge-ok">Gäller</span> {{ styrdok.GALLER }}</li>
+</ul>
+<p class="knapprad"><a class="knapp sekundar" href="/installningar/styrdokument">{{ ikon("dokument") }} Alla styrdokument</a>
+<a class="knapp sekundar" href="/huvudman/protokoll">{{ ikon("lista") }} Protokoll</a></p>
 </section>
 {% endblock %}

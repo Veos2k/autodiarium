@@ -137,6 +137,7 @@ Changed in the browser by a registrar, unless the table says otherwise. Every ch
 | `ovningslage` | Inställningar → Övningsläge före 2027 (system administrator) | `av` (default) or `pa`. Allows staff to practice with 2026 dates without `FORE_2027` blocking; enables full practice-data reset before 2027 launch. |
 | `ai_aktivitet` | Managed automatically | JSON describing what single AI job currently holds the model (`steg`, `sedan`), cleared when idle. Cannot be set through the API. |
 | `publicera_personuppgiftsbitradesavtal` | Styrdokument → Personuppgiftsbiträdesavtal → Den öppna sidan | `av` (default) or `pa`. All other governing documents in force are always on the public page `/styrdokument` (user decision 2026-11-03). |
+| `styrdok_underskrifter` | Styrdokument → Underskrift i diariet (system administrator) | `2` (default) or `1`: how many of the board's accounts sign a governing document in the app before it is registered and applies (styrelsens rum S6, F2: proposal, not decided). |
 | `fyra_ogon` | Inställningar → Vem får besluta? | `1`: the person who added a masking may not decide on it. |
 | `tema` | Inställningar → Utseende | The default theme for users who have not chosen one. |
 | `lagwiki_intervall` | Inställningar → Lagwikin | `AR` (January, default), `HALVAR` (January and July) or `AV`. |

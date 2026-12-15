@@ -360,7 +360,10 @@
         <td class="statuscell">{% if u.klar_at %}<span class="badge badge-ok">Klar</span>{% else %}<span class="badge badge-varning">Öppen</span>{% if kan_lagga_till and not bara_rektorn(u.mall, user) %}
             {# Knappen gör uppgiften klar, så att den inte längre står som väntande (plan: docs/plan/2026-10-21_elevarende.md, P0.6). #}
             <form hx-post="/api/arenden/{{ arende.id }}/uppgift/{{ u.id }}/klar" hx-disabled-elt="find button" class="inline">
-                <button type="submit" class="sekundar">Markera som gjord</button></form>{% endif %}{% endif %}</td></tr>
+                {% if u.mall == "IMY_72H" %}{# Styrelsen ser om IMY fick en anmälan (styrelsens rum S8). #}
+                <button type="submit" class="sekundar" name="imy" value="ANMALD">Anmäld till IMY</button>
+                <button type="submit" class="sekundar" name="imy" value="INTE_ANMALD">Anmäls inte, skälet står i ärendet</button>
+                {% else %}<button type="submit" class="sekundar">Markera som gjord</button>{% endif %}</form>{% endif %}{% endif %}</td></tr>
     {% endfor %}
     </tbody>
 </table></div>

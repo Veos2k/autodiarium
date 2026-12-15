@@ -211,7 +211,9 @@ CREATE TABLE IF NOT EXISTS anvandare (
     forsta_inlogg_hash TEXT,
     -- P2-EXT-01: semesterläge och ställföreträdare
     franvarande_till TEXT,
-    ersattare_id INTEGER REFERENCES anvandare(id)
+    ersattare_id INTEGER REFERENCES anvandare(id),
+    -- Uppdraget i styrelsen, till exempel Ordförande (docs/plan/2026-12-14_styrelsens_rum.md S1). Visas vid underskrifter.
+    uppdrag TEXT
 );
 
 -- Inloggade sessioner (bara hash av sessions-id; se auth.py)
@@ -1059,9 +1061,94 @@ CREATE TABLE IF NOT EXISTS styrdokument (
     signering TEXT,
     registrerad_at TEXT,
     registrerad_av TEXT,
-    val TEXT
+    val TEXT,
+    -- Styrelsens rum S6: versionen som är klar för beslut, och serverns Ed25519-signatur av PDF:en som styrelsen
+    -- skrev under i diariet ("ed25519 <publik nyckel> <signatur>", signatur.signera_data).
+    version_nr INTEGER,
+    server_signatur TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_styrdokument_nyckel ON styrdokument(nyckel, status, id);
+
+-- Styrelsens rum (styrdok_arbete.py, docs/plan/2026-12-14_styrelsens_rum.md). Versionerna av ett styrdokument: en per
+-- incheckning med ändringar. fore_md: bara version 1, texten den utgick från (mallen eller det gällande dokumentet).
+CREATE TABLE IF NOT EXISTS styrdok_version (
+    id INTEGER PRIMARY KEY,
+    nyckel TEXT NOT NULL,
+    nr INTEGER NOT NULL,
+    text_md TEXT NOT NULL,
+    fore_md TEXT,
+    andring TEXT NOT NULL,
+    skapad_at TEXT NOT NULL,
+    skapad_av INTEGER NOT NULL REFERENCES anvandare(id),
+    -- S4: originalfilen när versionen laddades upp (docx, odt, pdf, md eller txt), i filförrådet.
+    fil_sha256 TEXT,
+    fil_namn TEXT,
+    fil_mime TEXT,
+    UNIQUE (nyckel, nr)
+);
+-- Låset: vem som har checkat ut dokumentet och till när. En rad som har löpt ut är ett ledigt dokument.
+CREATE TABLE IF NOT EXISTS styrdok_las (
+    nyckel TEXT PRIMARY KEY,
+    anvandare_id INTEGER NOT NULL REFERENCES anvandare(id),
+    sedan TEXT NOT NULL,
+    till TEXT NOT NULL
+);
+-- "Be om att få dokumentet" (S3): vem som bad och när. Ger raden på redigeringssidan och spärren en gång per kvart.
+CREATE TABLE IF NOT EXISTS styrdok_be_om (
+    id INTEGER PRIMARY KEY,
+    nyckel TEXT NOT NULL,
+    av INTEGER NOT NULL REFERENCES anvandare(id),
+    at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_styrdok_be_om ON styrdok_be_om(nyckel, at);
+-- Kommentarer (S5): en tråd per dokument. version_nr: den senaste versionen när kommentaren skrevs (NULL: ingen än).
+CREATE TABLE IF NOT EXISTS styrdok_kommentar (
+    id INTEGER PRIMARY KEY,
+    nyckel TEXT NOT NULL,
+    version_nr INTEGER,
+    text TEXT NOT NULL,
+    skapad_at TEXT NOT NULL,
+    skapad_av INTEGER NOT NULL REFERENCES anvandare(id),
+    klar_at TEXT,
+    klar_av INTEGER REFERENCES anvandare(id)
+);
+CREATE INDEX IF NOT EXISTS idx_styrdok_kommentar ON styrdok_kommentar(nyckel, id);
+-- När personen senast öppnade dokumentets sida (S7): kommentarer från andra efter det är nya.
+CREATE TABLE IF NOT EXISTS styrdok_sett (
+    anvandare_id INTEGER NOT NULL REFERENCES anvandare(id),
+    nyckel TEXT NOT NULL,
+    sett_at TEXT NOT NULL,
+    PRIMARY KEY (anvandare_id, nyckel)
+);
+-- Styrelsens protokoll (S9, styrelse_protokoll.py): det underskrivna protokollet som handling, och paragraferna som
+-- kopplas till styrdokumentens beslut.
+CREATE TABLE IF NOT EXISTS styrelse_protokoll (
+    id INTEGER PRIMARY KEY,
+    sammantrade TEXT NOT NULL,
+    handling_id INTEGER NOT NULL REFERENCES handling(id),
+    skapad_at TEXT NOT NULL,
+    skapad_av INTEGER NOT NULL REFERENCES anvandare(id)
+);
+CREATE TABLE IF NOT EXISTS styrelse_protokoll_beslut (
+    protokoll_id INTEGER NOT NULL REFERENCES styrelse_protokoll(id),
+    styrdokument_id INTEGER NOT NULL REFERENCES styrdokument(id),
+    paragraf TEXT NOT NULL,
+    PRIMARY KEY (protokoll_id, styrdokument_id)
+);
+-- Underskrift i appen (S6): en rad per ledamot och utkast (styrdokument.id med status UTKAST). namn och uppdrag som de
+-- var när hen skrev under; text_sha256: SHA-256 av beslutsversionens text.
+CREATE TABLE IF NOT EXISTS styrdok_underskrift (
+    id INTEGER PRIMARY KEY,
+    styrdokument_id INTEGER NOT NULL REFERENCES styrdokument(id),
+    anvandare_id INTEGER NOT NULL REFERENCES anvandare(id),
+    namn TEXT NOT NULL,
+    uppdrag TEXT,
+    sammantrade TEXT NOT NULL,
+    paragraf TEXT NOT NULL,
+    skapad_at TEXT NOT NULL,
+    text_sha256 TEXT NOT NULL,
+    UNIQUE (styrdokument_id, anvandare_id)
+);
 CREATE INDEX IF NOT EXISTS idx_beslut_arende ON beslut(arende_id);
 
 
@@ -1277,6 +1364,8 @@ def _nya_kolumner(conn):
         conn.execute("ALTER TABLE anvandare ADD COLUMN rorelse TEXT")  # PA, AV eller NULL (som temat säger)
     if anv_cols and "datumformat" not in anv_cols:
         conn.execute("ALTER TABLE anvandare ADD COLUMN datumformat TEXT")  # AUTO, ISO, EU_PUNKT, EU_SNED, US
+    if anv_cols and "uppdrag" not in anv_cols:
+        conn.execute("ALTER TABLE anvandare ADD COLUMN uppdrag TEXT")  # uppdraget i styrelsen (styrelsens rum S1)
     # AI-stödets säkerhet för ett förslag: GRON, GUL eller ROD, med skälen (önskemål från användaren 2026-09-30)
     hs_cols = [r[1] for r in conn.execute("PRAGMA table_info(handling)")]
     if hs_cols and "ai_sakerhet" not in hs_cols:
@@ -1403,6 +1492,9 @@ def _nya_kolumner(conn):
     sd_cols = [r[1] for r in conn.execute("PRAGMA table_info(styrdokument)")]
     if sd_cols and "val" not in sd_cols:
         conn.execute("ALTER TABLE styrdokument ADD COLUMN val TEXT")
+    for col in ("version_nr INTEGER", "server_signatur TEXT"):  # styrelsens rum S6
+        if sd_cols and col.split()[0] not in sd_cols:
+            conn.execute(f"ALTER TABLE styrdokument ADD COLUMN {col}")
     if sd_cols:
         conn.execute("CREATE INDEX IF NOT EXISTS idx_styrdokument_nyckel ON styrdokument(nyckel, status, id)")
     if conn.execute("PRAGMA table_info(beslut)").fetchone():

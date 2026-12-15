@@ -2725,12 +2725,21 @@ async def markera_uppgift_klar(request: Request, id: int, uppgift_id: int):
             raise HTTPException(409, "Svara huvudman i uppgiftens formulär. Då blir svaret en handling.")
         if urad and eht_mallar.bara_rektorn(urad["mall"], user):
             raise HTTPException(403, "Bara rektorn kan göra det här steget.")
+        # IMY-steget i en personuppgiftsincident: anmäldes den till IMY? Styrelsen ser svaret (styrelsens rum S8).
+        imy = (await request.form()).get("imy") if urad and urad["mall"] == "IMY_72H" else None
+        if imy is not None and imy not in ("ANMALD", "INTE_ANMALD"):
+            raise HTTPException(400, "Välj om incidenten anmäldes till IMY.", headers={"X-Fel-Falt": "imy"})
         try:
             uppgift_klar(conn, id, uppgift_id, aktor=("ANVANDARE", str(user["id"])))
         except LookupError:
             raise HTTPException(404, "Uppgiften finns inte i ärendet.")
         except ValueError as e:
             raise HTTPException(409, str(e))
+        if imy:
+            with conn:
+                conn.execute("UPDATE arende_uppgift SET data = ? WHERE id = ?", (json.dumps({"imy": imy}), uppgift_id))
+                logg(conn, "ANVANDARE", "UPDATE", "arende_uppgift", uppgift_id, aktor_id=str(user["id"]),
+                     efter=json.dumps({"imy": imy}), kanal="arende_uppgift")
         return Response(content=json.dumps({"ok": True}), media_type="application/json",
                         headers={"HX-Refresh": "true"})
     finally:
@@ -3985,6 +3994,26 @@ async def anvandare_roll(request: Request, id: int):
         conn.execute("UPDATE anvandare SET roll = ?, far_besluta = ? WHERE id = ?", (ny, far_ny, rad["id"]))
         return {"roll": rad["roll"], "far_besluta": far}, {"roll": ny, "far_besluta": far_ny}
     return _anvandare_andra(request, id, andring)
+
+
+@app.post("/api/anvandare/{id}/uppdrag")
+async def anvandare_uppdrag(request: Request, id: int):
+    """Uppdraget i styrelsen, till exempel Ordförande (bara systemadminen). Visas vid styrelsens underskrifter
+    (docs/plan/2026-12-14_styrelsens_rum.md S1). Tomt tar bort uppdraget."""
+    require_sysadmin(request)
+    form = await las_data(request)
+    uppdrag = " ".join(str(form.get("uppdrag") or "").split())
+    if len(uppdrag) > 80:
+        raise HTTPException(400, "Skriv uppdraget kortare, högst 80 tecken.", headers={"X-Fel-Falt": "uppdrag"})
+
+    def andring(conn, rad, user):
+        if rad["roll"] != "HUVUDMAN":
+            raise HTTPException(409, "Bara styrelsens konton (huvudman) har ett uppdrag.")
+        fore = conn.execute("SELECT uppdrag FROM anvandare WHERE id = ?", (rad["id"],)).fetchone()[0]
+        conn.execute("UPDATE anvandare SET uppdrag = ? WHERE id = ?", (uppdrag or None, rad["id"]))
+        return {"uppdrag": fore}, {"uppdrag": uppdrag or None}
+    _anvandare_andra(request, id, andring)
+    return Response("Sparat.", media_type="text/html")  # sparas medan man skriver (data-autospara)
 
 
 @app.post("/api/anvandare/{id}/kod")
@@ -5852,6 +5881,11 @@ from . import eht as _eht  # noqa: E402  EHT version 2: formulär, Elevkort, sko
 _eht.register(app)  # före ui-vägarna, som har en väg som fångar allt annat
 from .styrdokument_rutter import registrera_rutter as _styrdokument_rutter  # noqa: E402  den öppna sidan och kopiorna
 _styrdokument_rutter(app)
+from .styrdok_arbete_rutter import registrera_rutter as _styrdok_arbete_rutter, registrera_protokoll  # noqa: E402
+_styrdok_arbete_rutter(app)  # styrelsens rum
+registrera_protokoll(app)
+from .styrdok_arbete_rutter import registrera_arsrapport  # noqa: E402
+registrera_arsrapport(app)
 from .inlamning_rutter import registrera_rutter as _inlamning_rutter  # noqa: E402  Lämna in (docs/plan/2026-11-19_lamna_in.md)
 _inlamning_rutter(app)
 from .tjanst_rutter import registrera_rutter as _tjanst_rutter  # noqa: E402  uppgifter för arbetet (TJ1–TJ12)

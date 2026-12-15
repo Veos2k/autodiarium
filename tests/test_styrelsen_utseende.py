@@ -244,7 +244,8 @@ def test_egna_datum_granser_topp_och_roller(env):
             assert li.select_one(".styr-tal-text").get_text(strip=True), url
         if url == "/huvudman":
             lankar = [a["href"] for a in sp.select(".styr-topp .styr-tal a")]
-            assert lankar == ["#att-gora", "#anmalningar", "#klagomal-idag", "#incidenter"], lankar
+            # "Att besluta" i styrdokumenten sedan styrelsens rum S7 (B5, beslut av användaren 2026-12-14).
+            assert lankar == ["#att-gora", "#anmalningar", "#klagomal-idag", "#incidenter", "#att-besluta"], lankar
             assert sp.select(".styr-topp .styr-tal-n")[0].get_text(strip=True) == str(len(sp.select("#huvudman-att-gora li")))
         elif url == "/huvudman/personer":
             assert len(rutor) == 3

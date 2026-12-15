@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse, Response
 
 
 def registrera_rutter(app):
-    from .api import MAX_FIL, get_db, get_store, require_role
+    from .api import MAX_FIL, get_db, get_store, kvitto, require_role
 
     @app.post("/api/delegation")
     async def delegation_utkast_endpoint(request: Request):
@@ -110,37 +110,45 @@ def registrera_rutter(app):
         from . import styrdokument
         nyckel = styrdokument.nyckel_for(conn, sid)
         if nyckel and not styrdokument.far_arbeta(user, nyckel):
-            raise HTTPException(403, "Bara registratorn arbetar med det här styrdokumentet.")
+            raise HTTPException(403, "Bara styrelsen och registratorn arbetar med det här styrdokumentet.")
 
     @app.post("/api/styrdokument/{nyckel}/utkast")
     async def styrdokument_utkast_endpoint(request: Request, nyckel: str):
         """Registratorn gör ett utkast av texten, för underskrift."""
         from . import styrdokument
-        user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+        user = require_role(request, "ADMIN", "BESLUTSFATTARE", "HUVUDMAN")
         if nyckel in ("ihp", "delegation"):
             raise HTTPException(404, "Dokumentet finns inte.")
         if not styrdokument.far_arbeta(user, nyckel):  # rektorn: bara planen mot kränkande behandling (S1)
-            raise HTTPException(403, "Bara registratorn arbetar med det här styrdokumentet.")
+            raise HTTPException(403, "Bara styrelsen och registratorn arbetar med det här styrdokumentet.")
         form = await request.form()
         conn = get_db()
         try:
+            from . import styrdok_arbete
+            las = styrdok_arbete.las(conn, nyckel)
+            if las and las["anvandare_id"] != user["id"]:  # B2: ingen annan ändrar medan dokumentet är utcheckat
+                raise HTTPException(409, f"Dokumentet är utcheckat av {las['namn']} till {las['till_text']}.")
+            text = str(form.get("text", ""))[:100_000]
             try:
-                sid = styrdokument.skapa_utkast(conn, nyckel, str(form.get("text", ""))[:100_000], user,
-                                                val=form.get("val") or None)
+                # "Klar för beslut" (styrelsens rum S6) fryser den senaste versionen när texten är dess.
+                sid = styrdokument.skapa_utkast(conn, nyckel, text, user, val=form.get("val") or None,
+                                                version_nr=styrdok_arbete.versionsnummer(conn, nyckel, text))
             except LookupError as e:
                 raise HTTPException(404, str(e))
             except styrdokument.ValSaknas as e:
                 raise HTTPException(400, str(e), headers={"X-Fel-Falt": "val"})
             except ValueError as e:
                 raise HTTPException(400, str(e), headers={"X-Fel-Falt": "text"})
-            return JSONResponse({"id": sid}, headers={"HX-Refresh": "true"})
+            kv = (kvitto("Klart. Dokumentet är klart för beslut. Styrelsen skriver under på dokumentets sida.")
+                  if styrdok_arbete.i_appen(nyckel) and user["roll"] in styrdok_arbete.KOMMENTERAR else {})
+            return JSONResponse({"id": sid}, headers={"HX-Refresh": "true", **kv})
         finally:
             conn.close()
 
     @app.get("/api/styrdokument/{id}/pdf")
     async def styrdokument_pdf_endpoint(request: Request, id: int):
         from . import styrdokument
-        user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+        user = require_role(request, "ADMIN", "BESLUTSFATTARE", "HUVUDMAN")
         conn = get_db()
         try:
             _sd_far(conn, user, id)
@@ -157,7 +165,7 @@ def registrera_rutter(app):
     async def styrdokument_registrera_endpoint(request: Request, id: int, file: UploadFile = File(None)):
         """Registrera det underskrivna dokumentet (skannat eller digitalt signerat). Först då gäller det."""
         from . import styrdokument
-        user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+        user = require_role(request, "ADMIN", "BESLUTSFATTARE", "HUVUDMAN")
         form = await request.form()
         data = await file.read(MAX_FIL + 1) if file else b""
         if len(data) > MAX_FIL:
@@ -180,7 +188,7 @@ def registrera_rutter(app):
     @app.post("/api/styrdokument/{id}/ta-bort")
     async def styrdokument_ta_bort_endpoint(request: Request, id: int):
         from . import styrdokument
-        user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+        user = require_role(request, "ADMIN", "BESLUTSFATTARE", "HUVUDMAN")
         conn = get_db()
         try:
             _sd_far(conn, user, id)

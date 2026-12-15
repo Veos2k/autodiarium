@@ -469,6 +469,18 @@ _SIDOR = [
                             "eller avvisa."),
     (r"/tjanst(?:/\d+)?", "prova", "Här prövar registratorn, rektorn eller elevhälsan personalens begäranden om uppgifter "
                                    "för sitt arbete i skolan (visas i 7 dagar på Min sida utan nedladdning)."),
+    # Styrelsens rum (docs/plan/2026-12-14_styrelsens_rum.md).
+    (r"/installningar/styrdokument", "klar", "Här står alla styrdokument med läget: saknas, väntar på underskrift, dags att "
+                                             "se över eller gäller. Öppna ett dokument för att läsa, kommentera eller ändra det."),
+    (r"/installningar/styrdokument/[a-z_0-9]+", "klar", "Checka ut dokumentet för att ändra det: då kan ingen annan ändra det "
+                                                        "samtidigt. När texten är klar: Klar för beslut. Ordföranden och "
+                                                        "ledamoten skriver under med sammanträdets datum och paragraf."),
+    (r"/installningar/styrdokument/[a-z_0-9]+/redigera", "klar", "Du har dokumentet. Skriv en rad om vad du ändrade och "
+                                                                 "klicka Checka in. Då blir det en ny version."),
+    (r"/installningar/styrdokument/[a-z_0-9]+/versioner", "klar", "Varje version och vad som ändrades mot den förra."),
+    (r"/huvudman/tillsyn", "klar", "Läget i siffror, samma som revisorn ser, årsrapporten och personuppgiftsincidenterna."),
+    (r"/huvudman/protokoll", "klar", "Ladda upp protokollet när det är justerat. Besluten om styrdokument kopplas till "
+                                     "paragraferna."),
     (r"/huvudman", "prova", "Här ser styrelsen anmälningar, larm, klagomål till huvudman och personuppgiftsincidenter utan "
                             "personnamn. En ledamot med koppling till ett ärende kan anmäla eget jäv direkt på ärendet."),
     (r"/klagomal/\d+", "prova", "Här hanteras klagomål steg för steg (beredare, jäv, frågor till rektor, yttrande, "
@@ -790,6 +802,7 @@ KLART_API = [
     ("POST", r"/api/anvandare/\d+/inaktivera", "Klart. Användaren är avstängd och utloggad."),
     ("POST", r"/api/anvandare/\d+/aktivera", "Klart. Användaren kan logga in igen."),
     ("POST", r"/api/anvandare/\d+/kod", "Klart. Den nya inloggningskoden gäller från nu."),
+    ("POST", r"/api/anvandare/\d+/uppdrag", "Klart. Uppdraget är sparat. Det står vid underskrifterna."),
     ("POST", r"/api/anvandare/\d+/roll", "Klart. Rollen är bytt och gäller direkt. Bytet står i loggen."),
     ("POST", r"/api/anvandare/\d+/aterhallning", "Klart. Ett mejl med en engångslänk är skickat. Hen hämtar ett nytt lösenord och lägger till en reservadress igen."),
     ("POST", r"/api/anvandare/\d+/ta-bort", "Klart. Kontot är borttaget. E-postadressen kan registreras igen."),
@@ -864,6 +877,21 @@ KLART_API = [
     ("POST", r"/api/styrdokument/\d+/underskriven", "Klart. Det underskrivna dokumentet är registrerat och gäller nu."),
     ("POST", r"/api/styrdokument/\d+/ta-bort", "Klart. Utkastet är borttaget."),
     ("POST", r"/api/styrdokument/\w+/fardigt", "Klart. Det underskrivna dokumentet är registrerat och gäller nu."),
+    # Styrelsens rum S2 (docs/plan/2026-12-14_styrelsens_rum.md). Pulsen visar inget kvitto (kvitto(None) i svaret): den
+    # går var 60:e sekund.
+    ("POST", r"/api/styrdokument/\w+/puls", "Klart. Låset är förlängt."),
+    ("POST", r"/api/styrdokument/\w+/checka-ut", "Klart. Dokumentet är utcheckat till dig. Ingen annan kan ändra det medan du skriver."),
+    ("POST", r"/api/styrdokument/\w+/checka-in", "Klart. Ändringarna är en ny version, och dokumentet är incheckat."),
+    ("POST", r"/api/styrdokument/\w+/slapp", "Klart. Dokumentet är incheckat utan ändringar."),
+    ("POST", r"/api/styrdokument/\w+/ladda-upp", "Klart. Filens text är en ny version. Du har kvar dokumentet."),
+    ("POST", r"/api/styrelsen/protokoll", "Klart. Protokollet är en handling i ärendet Styrelseprotokoll. Registratorn granskar det."),
+    ("POST", r"/api/styrelsen/protokoll/\d+/beslut", "Klart. Beslutet är kopplat till protokollet."),
+    ("POST", r"/api/styrdokument/\d+/skriv-under", "Klart. Din underskrift är sparad."),
+    ("POST", r"/api/installningar/styrdok-underskrifter", "Klart. Antalet underskrifter är sparat."),
+    ("POST", r"/api/styrdokument/kommentar/\d+/klar", "Klart. Kommentaren är markerad som klar."),
+    ("POST", r"/api/styrdokument/\w+/kommentar", "Klart. Kommentaren är sparad."),
+    ("POST", r"/api/styrdokument/\w+/be-om", "Klart. Den som har dokumentet har fått din begäran."),
+    ("POST", r"/api/styrdokument/\w+/tvinga-slapp", "Klart. Låset är släppt, och den som hade dokumentet har fått ett mejl om det finns en adress."),
     ("POST", r"/api/styrdokument/\w+/publicera", "Klart. Det är sparat om dokumentet visas på den öppna sidan."),
     ("POST", r"/api/installningar/styrdokument-mapp", "Klart. Mappen för kopiorna på filservern är sparad."),
     ("POST", r"/api/behandlingar/forslag/\w+", "Klart. Behandlingen är med i listan. Fyll i systemet och ändra det som inte stämmer."),
