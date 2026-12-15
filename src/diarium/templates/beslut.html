@@ -265,7 +265,7 @@
         <fieldset>
             <legend>Beslut</legend>
             {% for v, text in TYPER if not bara_utlamnande or v == "UTLAMNANDE" %}
-            <label><input type="radio" name="typ" value="{{ v }}"{% if v == b.forslag %} checked{% endif %}> {{ text }}{% if v == b.forslag %} <span class="tagg">AI-förslag</span>{% endif %}</label>
+            <label><input type="radio" name="typ" value="{{ v }}"{% if v == b.forslag %} checked{% endif %}> {{ text }}</label>
             {% endfor %}
         </fieldset>
         {% if b.rutor and not bara_utlamnande %}<p class="notis">Lämnas något ut med maskning är beslutet ett delvis avslag. Beslutet får då lagrum och besvärshänvisning.</p>{% endif %}

@@ -100,6 +100,9 @@ def test_beslut_html_app_js_och_standardavgifter(tmp_path):
 
     html = (Path(diarium.__file__).parent / "templates" / "beslut.html").read_text(encoding="utf-8")
     assert "token=" not in html and "Authorization" not in html and "hx-confirm" in html
+    # Beslut av användaren 2026-12-15: ingen "AI-förslag"-tagg under Fatta beslut (registratorn har redan granskat).
+    assert '<span class="tagg">AI-förslag</span>' not in html
+    assert "AI-förslag" not in html.split("Fatta beslut", 1)[1]
     js = (Path(diarium.__file__).parent / "static" / "app.js").read_text(encoding="utf-8")
     assert "htmx:configRequest" in js and "X-CSRF" in js and "closest('details.handling" in js
 
