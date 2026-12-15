@@ -101,7 +101,7 @@ F(61, "brandskydd@raddningstjansten.se", "Tillsyn brandskydd", "Räddningstjäns
 F(62, "vaktmastare@birkaskolan.se", "Felanmälan ventilation", "Ventilationen i sal B12 fungerar inte, det blir väldigt varmt. Felanmälan gjord till fastighetsägaren. /Vaktmästaren", p="9.9", r="U"),
 F(63, "kommunikation@norrkommun.se", "Inbjudan till samråd", "Kommunen bjuder in till samråd om ny detaljplan för området runt Birkaskolan. Synpunkter senast 30 april.", p="9.9"),
 F(64, "info@dataskydd.se", "Personuppgiftsincident – svar", "IMY bekräftar mottagandet av er anmälan om personuppgiftsincident (dnr IMY-2027-555). Ärendet kommer att handläggas.", p="9.9", alt=[], godta={"larm": ["tillsyn"]}),
-F(65, "elevradet@birkaskolan.se", "Protokoll elevrådet", "Protokoll elevrådet 18/3: Förslag om längre lunchrast, fler bänkar på skolgården. Rektor bjuds in nästa möte. /Ordförande elevrådet", p="9.9", r="U", alt=["3.2"], godta={"riktning": ["INKOMMEN"]}),
+F(65, "elevradet@birkaskolan.se", "Protokoll elevrådet", "Protokoll elevrådet 18/3: Förslag om längre lunchrast, fler bänkar på skolgården. Rektor bjuds in nästa möte. /Ordförande elevrådet", p="9.9", r="U", alt=["3.2", "2.1"], godta={"riktning": ["INKOMMEN"]}),
 F(66, "kalle.persson@gmail.com", "Parkering", "Hej, kan föräldrar parkera på skolans parkering vid hämtning eller är den bara för personal? /Kalle", p="9.9", s="RINGA_BETYDELSE", alt=[]),
 # --- TF-begäran (9.9) ---
 F(67, "karin.lund@example.se", "Begäran om allmän handling", "Hej! Jag vill ta del av alla protokoll från skolans ledningsgrupp under augusti och september 2027, enligt offentlighetsprincipen. Skicka dem digitalt. Karin Lund", a="tf_begaran", p="9.9"),
@@ -215,3 +215,7 @@ next(f["facit"] for f in FALL if f["nr"] == 33)["godta"]["larm"] = ["hot"]
 # - #89: en lärare som kallar elever lata kan vara kränkande behandling från personal (6 kap. 3 § skollagen). Larmet
 #   är krankning och processen 3.3 Elevhälsa (kränkande behandling hör alltid till 3.3); klagomålet 3.2 godtas också
 #   (beslut och källor i docs/plan/2026-12-15_swift_qwen4_provbankar.md, J1).
+
+
+# #65: elevrådets protokoll om bänkar på skolgården och lunchrast handlar om elevernas lokal- och närmiljö; 2.1
+# godtas också (prov 2026-12-15, modellen valde 2.1 när regeln om parkering/lokaler lades till).

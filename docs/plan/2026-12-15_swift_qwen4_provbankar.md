@@ -83,9 +83,16 @@ https://www.skolverket.se/styrning-och-ansvar/regler-och-ansvar/offentlighetspri
 - llamAmpere kör det modellkortet anger för ett 24 GB-kort: -m + --ple + --mmproj, SJ-KVaRN 4-bit KV, flash attention,
   MTP-drafter och dynamisk ubatch. Enda avvikelsen är 4 platser med 262 144 token i stället för 500 224, eftersom hela
   poolen inte fick plats på kortet (`tuning.env`). Alla experter och KV ligger på GPU:n.
-- mb-MTP ändrar samplingsfördelningen lite för fart (mode-bias). Provet 2026-12-15 visade att samma fråga kunde få
-  olika klassning mellan körningar. Sedan kvällen körs llamAmpere med `--no-spec-mb-mtp` (i `tuning.env`) för exakt
-  sampling: fem kända känsliga fall gav samma svar i tre körningar. Farten blev något lägre.
+- mb-MTP (llamAmperes standard) mot `--no-spec-mb-mtp` (exakt sampling), mätt 2026-12-15:
+  • Samma `/completion`-anrop sex gånger (9417 token in, 256 ut): avkodning 203,9 mot 202,7 token/s (lika);
+    hela väggen 4,57 s mot 5,10 s (mb-MTP omkring 10 % snabbare, mest förbearbetning).
+  • Klassningsprovet (12 fall i följd): 48,3 s med mb-MTP mot 48,9 och 50,7 s exakt; serverns egen tid
+    (print_timing) 214 mot 211 token/s. Lika.
+  • Fel: hela 120-fallskörningen gav 120/120 med exakt och 119/120 med mb-MTP; felet var #98, och #98 gav 9.9
+    i stället för 2.1 i 4 av 5 riktade körningar, i bägge inställningarna. Det var en otydlig regel, inte
+    inställningen. Regeln om automatiska IT-plattformsmeddelanden (2.1) rättade den; efter det 120/120 med
+    standardinställningen (`/tmp/aiprov_v10`).
+  Beslut: `--no-spec-mb-mtp` är borttagen igen. Standard (mb-MTP) är lika rätt och något snabbare.
 - Skolan ska inte klassas om av misstag: klassningsreglerna har nu också riktning för privat mejl mellan kollegor
   (upprättat), `skyddad_identitet` bara vid skyddade personuppgifter, enkät från annan myndighet till 9.9 (inte
   undervisning) och kursplaner till 3.1.
