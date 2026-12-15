@@ -616,10 +616,12 @@ def anmalningspliktiga_beslut(conn, fran=None, till=None):
 
     rows = conn.execute(
         f"""SELECT b.id, b.typ, b.omfattning, b.lagrum, b.beslutsfattare, b.beslutat_at,
+                   COALESCE(u.namn, b.beslutsfattare) AS beslutsfattare_namn,
                    a.arende_nr,
                    ov.id AS overklagande_id, ov.kammarratt AS ov_instans, ov.dom_utfall AS ov_utfall,
                    ov.inkom_at AS ov_datum
             FROM beslut b
+            LEFT JOIN anvandare u ON CAST(u.id AS TEXT) = b.beslutsfattare
             LEFT JOIN arende a ON a.id = b.arende_id
             LEFT JOIN overklagande ov ON ov.beslut_id = b.id
             WHERE (b.typ IN ('AVSLAG', 'DELVIS_AVSLAG', 'AVGIFT')
@@ -656,7 +658,7 @@ def anmalningspliktiga_beslut(conn, fran=None, till=None):
             "typ": r["typ"],
             "typ_namn": BESLUT_TYPETIKETT.get(r["typ"], r["typ"]),
             "lagrum": lagrum_text or "–",
-            "beslutsfattare": r["beslutsfattare"] or "–",
+            "beslutsfattare": r["beslutsfattare_namn"] or "–",
             "overklagat": bool(r["overklagande_id"]),
             "ov_instans": r["ov_instans"] or "",
             "ov_utfall": r["ov_utfall"] or "",

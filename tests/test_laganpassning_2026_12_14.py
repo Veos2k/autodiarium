@@ -110,6 +110,7 @@ def test_k2_anonymiserad_delegationsforteckning_for_styrelsen(env):
         assert r.status_code == 200, (roll, r.status_code)
         text = r.text
         assert "OSL 23:2 st.2" in text and "Avslag" in text
+        assert "Bo Beslutsfattare" in text, "Beslutsfattarens namn (inte användar-ID) ska visas"
         assert "Hemlig Sökande Persson" not in text
         assert "sokande@example.se" not in text
         assert "Vanlig Utlamningsson" not in text
