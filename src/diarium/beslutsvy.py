@@ -121,7 +121,7 @@ def beslut_data(conn, store, user=None, begaran_id=None):
             b["sokning_intygad_av_namn"] = ""
         b["via_registrator"] = begaran_via_registrator(conn, b["id"], b.get("sokning_intygad_av"))
         if b.get("sokning_platser"):
-            b["sokning_platser_text"] = ", ".join(json.loads(b["sokning_platser"]))
+            b["sokning_platser_text"] = ", ".join(json.loads(b["sokning_platser"])) or "bara i diariet"
         else:
             b["sokning_platser_text"] = ""
         # Räkna handlingar lagda till efter sökningen

@@ -98,14 +98,23 @@ def test_listan_klar_till_provning(env):
     client.cookies.clear()
     logga_in(client, "ADMIN")
     assert _post(client, f"/api/begaran/{tom}/till-provning", {"beslutsfattare": bo}).status_code == 400
-    # Sökintyget (2026-10-01): var har Rita sökt? Felet visas vid fältet.
+    # Sökintyget (beslut av användaren 2026-12-15): kryssrutor för andra system är frivilliga (bara diariet räcker),
+    # medan intygsrutan (sokning_intyg) krävs och visar felet vid fältet.
     r = _post(client, f"/api/begaran/{full}/till-provning", {})
-    assert r.status_code == 400 and r.headers["X-Fel-Falt"] == "sokt_i"
+    assert r.status_code == 400 and r.headers["X-Fel-Falt"] == "sokning_intyg"
     r = _post(client, f"/api/begaran/{full}/till-provning", {"sokt_i": "E-post"})
     assert r.status_code == 400 and r.headers["X-Fel-Falt"] == "sokning_intyg"
+    # Utan några ikryssade extra system (bara intygsrutan) ska gå igenom utan fel!
+    r_bara_diariet = _post(client, f"/api/begaran/{full}/till-provning", {"sokning_intyg": "1"})
+    assert r_bara_diariet.status_code == 200 and r_bara_diariet.headers["HX-Redirect"] == f"/beslut/{full}"
+    import json as _json
+    assert _json.loads(rader(db, f"SELECT sokning_platser FROM begaran WHERE id = {full}")) == []
+    assert "bara i diariet" in client.get(f"/beslut/{full}").text
+    # Nollställ intyget för att också testa listan med extra system + filtrering av ogiltiga värden.
+    import sqlite3 as _sq
+    _c = _sq.connect(db); _c.execute("UPDATE begaran SET sokning_intygad_at = NULL, sokning_intygad_av = NULL, sokning_platser = NULL WHERE id = ?", (full,)); _c.commit(); _c.close()
     r = _post(client, f"/api/begaran/{full}/till-provning", {"sokt_i": ["E-post", "Papper", "Hittepå"], "sokt_annat": "Unikum", "sokning_intyg": "1"})
     assert r.status_code == 200 and r.headers["HX-Redirect"] == f"/beslut/{full}", "Rita prövar själv (det offentliga)"
-    import json as _json
     assert _json.loads(rader(db, f"SELECT sokning_platser FROM begaran WHERE id = {full}")) == ["E-post", "Papper", "Unikum"]
     assert rader(db, f"SELECT sokning_intygad_av FROM begaran WHERE id = {full}") == _id(db, "ADMIN")
     assert rader(db, f"SELECT tilldelad_id FROM begaran WHERE id = {full}") is None

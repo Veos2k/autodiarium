@@ -2874,7 +2874,7 @@ def register_ui_routes(app):
             b["via_registrator"] = begaran_via_registrator(conn, b["id"], b.get("sokning_intygad_av"))
             if b.get("sokning_platser"):
                 platser = json.loads(b["sokning_platser"])
-                b["sokning_platser_text"] = ", ".join(platser)
+                b["sokning_platser_text"] = ", ".join(platser) or "bara i diariet"
             else:
                 b["sokning_platser_text"] = ""
             # Kommentarer (alla, äldsta först)

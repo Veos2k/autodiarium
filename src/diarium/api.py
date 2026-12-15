@@ -5326,19 +5326,16 @@ async def begaran_till_provning(request: Request, id: int):
         if antal == 0:
             raise HTTPException(400, "Lägg till minst en handling först.")
         
-        # Sökintyg (användarens beslut 2026-10-01): den som samlade handlingarna intygar var hen har sökt.
-        # Beslutsfattaren ser intyget och behöver inte kryssa i det själv.
+        # Sökintyg (användarens beslut 2026-10-01, justerat av användaren 2026-12-15): kryssrutorna för andra
+        # system är valfria — ibland räcker diariet. Intygsrutan ("Jag har sökt i diariet och på de ställen...") krävs.
         nytt_intyg = not b["sokning_intygad_at"]
         if nytt_intyg:
             platser = [p for p in form.getlist("sokt_i") if p in ("E-post", "Lärplattform", "Papper")]
             annat = str(form.get("sokt_annat", "")).strip()[:200]
             if annat:
                 platser.append(annat)
-            if not platser:
-                raise HTTPException(400, "Kryssa i var du har sökt, eller skriv vilket annat system.",
-                                    headers={"X-Fel-Falt": "sokt_i"})
             if str(form.get("sokning_intyg", "")).strip() != "1":
-                raise HTTPException(400, "Kryssa i att du har sökt i diariet och på de ställen du har kryssat i.",
+                raise HTTPException(400, "Kryssa i att du har sökt i diariet och på de ställen du har angett.",
                                     headers={"X-Fel-Falt": "sokning_intyg"})
             nu_at = stockholm_now().isoformat()
             with conn:
