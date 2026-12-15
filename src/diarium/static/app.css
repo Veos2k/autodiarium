@@ -1383,6 +1383,15 @@ details.hjalp:not(.chatt):not(.installning) > summary::before { display: none; }
 details.hjalp > summary .ikon-svg { width: 1.2rem; height: 1.2rem; }
 details.hjalp[open] > summary, details.hjalp > summary:hover { color: var(--primary); }
 details.hjalp:not(.chatt):not(.installning) > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
+:is(h2, h3) > details.hjalp > summary { width: 1.4rem; height: 1.4rem; }
+:is(h2, h3) > details.hjalp > summary .ikon-svg { width: 1.05rem; height: 1.05rem; }
+.kort-hjalp-rad { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; margin: 0 0 .65rem; font-size: .92rem; color: var(--muted); }
+details.sjalv-jav-rad { padding: .6rem 1.15rem; }
+details.sjalv-jav-rad > summary { cursor: pointer; font-size: .92rem; color: var(--muted); list-style: none; display: flex; align-items: center; gap: .45rem; }
+details.sjalv-jav-rad > summary::-webkit-details-marker { display: none; }
+details.sjalv-jav-rad > summary::before { content: "›"; font-weight: 700; transition: transform .15s; }
+details.sjalv-jav-rad[open] > summary::before { transform: rotate(90deg); }
+details.sjalv-jav-rad[open] > summary { margin-bottom: .6rem; color: var(--text); font-weight: 600; }
 .hjalp-text { position: absolute; left: 0; top: calc(100% + .3rem); z-index: 30; width: max-content;
   max-width: min(24rem, calc(100vw - 1rem)); max-height: calc(100dvh - 1rem); overflow-y: auto; overscroll-behavior: contain;
   background: var(--surface); color: var(--text); font-size: .88rem; text-transform: none; letter-spacing: normal;
@@ -1775,7 +1784,7 @@ ol.fasflode li.har .fasflode-antal { color: var(--fas-farg); }
 /* Pågående: hopfälld överblick, fasfärgen som en prick */
 details.fallbar > summary { cursor: pointer; list-style: none; }
 details.fallbar > summary::-webkit-details-marker { display: none; }
-details.fallbar > summary h2 { display: inline; margin: 0; }
+details.fallbar > summary :is(h2, h3) { display: inline; margin: 0; }
 details.fallbar > summary::before { content: "›"; display: inline-block; width: 1rem; font-weight: 700; color: var(--muted); transition: transform .15s; }
 details.fallbar[open] > summary::before { transform: rotate(90deg); }
 details.fallbar[open] > summary { margin-bottom: .75rem; }

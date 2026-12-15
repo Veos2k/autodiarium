@@ -1,26 +1,14 @@
 {% extends "base.html" %}
 {% from "_ikoner.html" import ikon %}
+{% from "_hjalp.html" import hjalp %}
 {% block title %}Mitt konto{% endblock %}
 {% block heading %}Mitt konto{% endblock %}
 {% block content %}
 
-<section class="kort tur-start" id="rundtur" aria-labelledby="rundtur-rubrik">
-<h2 id="rundtur-rubrik"><span class="del-ikon">{{ ikon("spela") }}</span>Rundturen</h2>
-<p>En kort rundtur visar det viktigaste för dig {{ tur_roll_fras }}, en sak i taget. Den visades när du loggade in första
-    gången. Du kan gå igenom den igen när du vill.</p>
-<button type="button" data-tur-start>Visa rundturen igen</button>
-{% if user.roll == "ADMIN" and dag1_dold %}
-<form hx-post="/api/konto/dag1" hx-disabled-elt="button" class="inline">
-    <input type="hidden" name="dold" value="0">
-    <button type="submit" class="sekundar">Visa checklistan Dag 1 på Idag igen</button>
-</form>
-{% endif %}
-</section>
-
 {% if semester_visas %}
 <details class="installning" id="franvaro"{% if semester and (semester.franvarande or semester.ersatter) %} open{% endif %}>
 <summary><span class="del-ikon">{{ ikon("kalender") }}</span><h2>Semesterläge och ställföreträdare</h2><span class="kort-om">{% if semester and semester.franvarande %}Frånvarande t.o.m. {{ semester.till | dag }}{% else %}Av{% endif %}</span></summary>
-<p>När du är frånvarande styrs dina uppgifter i <em>Väntar på dig</em> och dina e-postnotiser till din ställföreträdare. Ersättaren får aldrig mer behörighet än sin egen roll och sitt eget delegationsbeslut.</p>
+<p class="kort-hjalp-rad"><span>Styr dina uppgifter och e-postnotiser till en kollega.</span> {% call hjalp("franvaro-hjalp", "Om semesterläge") %}När du är frånvarande styrs dina uppgifter i <em>Väntar på dig</em> och dina e-postnotiser till din ställföreträdare. Ersättaren får aldrig mer behörighet än sin egen roll och sitt eget delegationsbeslut.{% endcall %}</p>
 {% if semester and semester.franvarande %}
 <p class="notis info" role="status"><strong>Semesterläge aktivt</strong> till och med {{ semester.till | dag }}{% if semester.ersattare %}. Ställföreträdare: <strong>{{ semester.ersattare.namn }}</strong>{% endif %}.</p>
 {% endif %}
@@ -59,8 +47,7 @@
 {% if notiser.visas %}
 <details class="installning" id="notiser">
 <summary><span class="del-ikon">{{ ikon("ringklocka") }}</span><h2>E-post när något väntar</h2><span class="kort-om">{{ "På" if notiser.ny or notiser.paminn or notiser.vecka else "Av" }}</span></summary>
-<p>{{ ai_visning }} mejlar dig när något nytt väntar på dig, oftast inom en minut, och kan påminna dig varje morgon om
-    det som är försenat. Mejlet säger bara hur många saker det gäller och i vilket steg. Inga namn eller rubriker står i mejlet.</p>
+<p class="kort-hjalp-rad"><span>Få mejl när något nytt eller försenat väntar (inga namn i mejlen).</span> {% call hjalp("notiser-hjalp", "Om e-postnotiser") %}{{ ai_visning }} mejlar dig när något nytt väntar på dig, oftast inom en minut, och kan påminna dig varje morgon om det som är försenat. Mejlet säger bara hur många saker det gäller och i vilket steg. Inga namn eller rubriker står i mejlet.{% endcall %}</p>
 {% if notiser.adress %}<p class="ledtext">Mejlen går till <strong>{{ notiser.adress }}</strong>.</p>
 {% else %}<p class="notis" role="status">Ditt konto har ingen e-postadress. Be systemadministratören lägga till den.</p>{% endif %}
 {% if not notiser.server %}<p class="notis" role="status">E-postservern är inte inställd än. Mejlen skickas när den är det.</p>{% endif %}
@@ -136,6 +123,18 @@
 </form>
 <div id="losenord-svar" aria-live="polite"></div>
 <p><small>Har du glömt lösenordet? Logga ut och klicka <strong>Glömt lösenordet?</strong> på inloggningssidan.</small></p>
+{% endif %}
+</details>
+
+<details class="installning tur-start" id="rundtur">
+<summary><span class="del-ikon">{{ ikon("spela") }}</span><h2 id="rundtur-rubrik">Rundturen</h2><span class="kort-om">Kort genomgång för din roll</span></summary>
+<p class="kort-hjalp-rad"><span>Starta rundturen igen när du vill.</span> {% call hjalp("rundtur-hjalp", "Om rundturen") %}En kort rundtur visar det viktigaste för dig {{ tur_roll_fras }}, en sak i taget. Den visades när du loggade in första gången.{% endcall %}</p>
+<button type="button" data-tur-start>Visa rundturen igen</button>
+{% if user.roll == "ADMIN" and dag1_dold %}
+<form hx-post="/api/konto/dag1" hx-disabled-elt="button" class="inline">
+    <input type="hidden" name="dold" value="0">
+    <button type="submit" class="sekundar">Visa checklistan Dag 1 på Idag igen</button>
+</form>
 {% endif %}
 </details>
 

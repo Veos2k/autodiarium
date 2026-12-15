@@ -230,8 +230,9 @@ klicka <strong>Godkänn utan process</strong>. Det sparas i loggen.</p>
 
 {% set kan_begaran = user.roll in ("ADMIN", "BESLUTSFATTARE") and not handling.gallrad_at and handling.riktning_kod != "UPPRATTAD" and not (begaranden | selectattr("ar_kalla") | list) %}
 {% set kan_begransa = user.roll in ("ADMIN", "BESLUTSFATTARE") and not handling.gallrad_at and not handling.makulerad_at %}
-<section class="kort handling-mer" aria-labelledby="koppling-rubrik">
-<h2 id="koppling-rubrik"><span class="del-ikon">{{ ikon("mapp") }}</span>Ärende och åtgärder</h2>
+{% set mer_oppen = (not handling.granskad_av) or (arende_forslag and not arende) or handling.begransad_at or handling.gallringsstopp_at or oppet_vantar or gallringsstopp_hinder or not (arende or begaranden) %}
+<details class="kort fallbar handling-mer" id="arende-atgarder"{% if mer_oppen %} open{% endif %}>
+<summary><span class="del-ikon">{{ ikon("mapp") }}</span><h2 id="koppling-rubrik">Ärende och åtgärder</h2><span class="kort-om">{% if arende %}{{ arende.arende_nr }} – {{ arende.rubrik }}{% elif begaranden %}{{ begaranden | length }} begäran{% else %}Inget ärende{% endif %}{% if handling.gallringsstopp_at %} · Gallringsstopp{% endif %}{% if handling.begransad_at %} · Begränsad{% endif %}</span></summary>
 <p id="arende"><strong>Ärende:</strong> {% if arende %}<a href="/arenden/{{ arende.id }}">{{ arende.arende_nr }} – {{ arende.rubrik }}</a>{% elif begaranden %}Se nedan (begäran){% else %}Handlingen hör inte till något ärende.{% endif %}</p>
 {% if arende_forslag and not arende %}
 <div class="notis info" id="arende-forslag" role="status">
@@ -380,11 +381,12 @@ Vill personen ha handlingar och inte en lista över sina uppgifter, välj Allmä
 {% endif %}
 </div>{% endif %}
 {% endif %}
-</section>
+</details>
 
 {% if rattelser %}
-<section class="kort" id="rattelser" aria-labelledby="rattelser-rubrik">
-<h2 id="rattelser-rubrik"><span class="del-ikon">{{ ikon("penna") }}</span>Rättelseförslag</h2>
+{% set rattelser_oppna = rattelser | selectattr("status", "equalto", "FORSLAG") | list %}
+<details class="kort fallbar" id="rattelser"{% if rattelser_oppna %} open{% endif %}>
+<summary><span class="del-ikon">{{ ikon("penna") }}</span><h2 id="rattelser-rubrik">Rättelseförslag</h2><span class="kort-om">{% if rattelser_oppna %}{{ rattelser_oppna | length }} väntar på godkännande{% else %}{{ rattelser | length }} hanterade{% endif %}</span></summary>
 {% for r in rattelser %}
 <div class="kort">
     <p><strong>{{ falt_namn.get(r.falt, r.falt) }}</strong> → {% if (r.nytt_varde or "").startswith("[") %}{{ (r.nytt_varde | fran_json | join(", ")) or "ingen" }}{% else %}{{ r.nytt_varde }}{% endif %}
@@ -399,29 +401,27 @@ Vill personen ha handlingar och inte en lista över sina uppgifter, välj Allmä
     {% endif %}
 </div>
 {% endfor %}
-</section>
+</details>
 {% endif %}
 
 {% if andringar %}
-<section class="kort" aria-labelledby="andringar">
-<h2 id="andringar"><span class="del-ikon">{{ ikon("klocka") }}</span>Ändringar efter granskning</h2>
+<details class="kort fallbar" id="andringar-kort">
+<summary><span class="del-ikon">{{ ikon("klocka") }}</span><h2 id="andringar">Ändringar efter granskning</h2><span class="kort-om">{{ andringar | length }} {{ "ändring" if andringar | length == 1 else "ändringar" }}</span></summary>
 <div class="tabellram"><table>
     <thead><tr><th scope="col">När</th><th scope="col">Vem</th><th scope="col">Fält</th><th scope="col">Före</th><th scope="col">Efter</th></tr></thead>
     <tbody>{% for a in andringar %}<tr><td class="nowrap">{{ a.ts | datum }}</td><td>{{ a.vem }}</td><td>{{ a.falt }}</td><td>{{ a.fore }}</td><td>{{ a.efter }}</td></tr>{% endfor %}</tbody>
 </table></div>
-</section>
+</details>
 {% endif %}
 
 {% if handlingslogg %}
-<section class="kort" aria-labelledby="handlingslogg-rubrik" id="handlingslogg">
-<h2 id="handlingslogg-rubrik"><span class="del-ikon">{{ ikon("klocka") }}</span>Loggen för handlingen</h2>
-<p><small>Vem som gjorde vad, och när. Värdena står inte här. De finns i loggen som du laddar ner, utan namn.</small></p>
-<details><summary>Visa loggen ({{ handlingslogg | length }} händelser)</summary>
+<details class="kort fallbar" id="handlingslogg">
+<summary><span class="del-ikon">{{ ikon("klocka") }}</span><h2 id="handlingslogg-rubrik">Loggen för handlingen</h2><span class="kort-om">{{ handlingslogg | length }} händelser</span></summary>
+<p class="kort-hjalp-rad"><span>Vem som gjorde vad, och när.</span> {% call hjalp("handlingslogg-hjalp", "Om handlingsloggen") %}Värdena står inte här. De finns i loggen som du laddar ner, utan namn.{% endcall %}</p>
 <div class="tabellram"><table>
     <thead><tr><th scope="col">När</th><th scope="col">Vem</th><th scope="col">Vad</th></tr></thead>
     <tbody>{% for l in handlingslogg %}<tr><td class="nowrap">{{ l.ts | datum }}</td><td>{{ l.vem }}</td><td>{{ l.vad }}</td></tr>{% endfor %}</tbody>
 </table></div>
 </details>
-</section>
 {% endif %}
 {% endblock %}

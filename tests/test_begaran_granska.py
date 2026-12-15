@@ -117,8 +117,8 @@ def test_invandningen_syns_och_fragas(env):
     # granskar medan AI-stödet prövar/föreslår.
     s = BeautifulSoup(client.get(f"/begaran/{bid}").text, "html.parser")
     assert "inte prövat" in s.select_one("#valda").get_text()
-    # Listan ska kontrolleras först: den står före Nästa steg (användaren 2026-10-09).
-    ids = [x["id"] for x in s.select("section#valda, section#nu")]
+    # Listan ska kontrolleras först: den står före Nästa steg (användaren 2026-10-09; fällbart kort 2026-12-15).
+    ids = [x["id"] for x in s.select("#valda, #nu")]
     assert ids == ["valda", "nu"]
     assert "har inte prövat" in s.select_one("form#sok-intyg")["hx-confirm"]
     assert client.get(f"/begaran/{bid}/ai-lage?granskning=1").status_code == 204

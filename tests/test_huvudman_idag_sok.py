@@ -93,10 +93,10 @@ def test_styrelsens_meny_idag_sok_handbok_och_roller(env):
         assert lankar == ["Idag", "Skapa", "Sök", "Elevärenden", "Statistik"], lankar
         assert meny.select_one('a[aria-current="page"]').get_text(strip=True) == aktiv, sida
 
-    # M9: Idag har Att göra, Anmälningar, Klagomål, Incidenter.
+    # M9: Idag har Att göra, Anmälningar, Klagomål, Incidenter (fällbara details-kort, beslut av användaren 2026-12-15).
     s_idag = _html(client, "/huvudman")
     assert s_idag.h1.get_text(strip=True) == "Idag"
-    assert [x["id"] for x in s_idag.select("main section[id]")][:4] == ["att-gora", "anmalningar", "klagomal-idag", "incidenter"]
+    assert [x["id"] for x in s_idag.select("main > section.kort[id], main > details.kort[id]")][:4] == ["att-gora", "anmalningar", "klagomal-idag", "incidenter"]
     kl = s_idag.find(id="klagomal-idag")
     assert kl.find("a", href=f"/klagomal/{kid}", string=knr) and "Klagomål till huvudman" in kl.get_text(" ")
     assert "Väntar på styrelsen" not in s_idag.get_text(" ")

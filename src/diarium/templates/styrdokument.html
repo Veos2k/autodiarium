@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_ikoner.html" import ikon %}
+{% from "_hjalp.html" import hjalp %}
 {% from "_tillbaka.html" import tillbaka_lank %}
 {% block title %}Styrdokument{% endblock %}
 {% block heading %}Styrdokument{% endblock %}
@@ -9,15 +10,7 @@
 {# Genomgången 2026-11-03: samma namn på stegen, knapparna och lägena på alla sidor om styrdokumenten.
    Decision #3 / P4-SLIM-03 & P4-EXT-03: 2029 arkiv* skjuts upp före 2028-07-01, villkorliga märks "vid behov",
    DPIA och registerförteckning förblir obligatoriska, samlat styrelsepaket (ZIP) med ett klick. #}
-<p>Planer, rutiner och beslut som huvudman fastställer. Ett dokument gäller när det underskrivna dokumentet är registrerat i diariet. Då visas det också för alla på den öppna sidan <a href="/styrdokument">Styrdokument</a>. Så gör du:</p>
-<ol>
-    <li>Öppna dokumentet. Mallen är ett förslag: ändra det som inte stämmer för er, och fyll i det som saknas.</li>
-    <li>Klicka <strong>Gör dokumentet för underskrift</strong> och ladda ner PDF:en.</li>
-    <li>Styrelsen skriver under, på papper eller digitalt (till exempel med BankID).</li>
-    <li>Ladda upp det underskrivna dokumentet och klicka <strong>Registrera det underskrivna dokumentet</strong>. Då gäller det.</li>
-</ol>
-{% if not styrelsen %}<p><small>Vilka av skolans behandlingar av personuppgifter kräver en konsekvensbedömning (DPIA)? Bedöm dem under <a href="/installningar/konsekvensbedomningar">Konsekvensbedömningar</a>.</small></p>{% endif %}
-<p><small>Har ni redan ett dokument som är underskrivet, till exempel ett som ni har gjort i Word? Ladda upp det på dokumentets sida, under <strong>Har ni redan ett underskrivet dokument?</strong></small></p>
+<p class="kort-hjalp-rad"><span>Gällande styrdokument visas på <a href="/styrdokument">den öppna sidan</a>.{% if not styrelsen %} · <a href="/installningar/konsekvensbedomningar">Konsekvensbedömningar (DPIA)</a>{% endif %}</span> {% call hjalp("styrdok-hjalp", "Så fungerar styrdokument") %}Planer, rutiner och beslut som huvudman fastställer. Ett dokument gäller när det underskrivna dokumentet är registrerat i diariet.<ol><li>Öppna dokumentet och anpassa mallen.</li><li>Klicka <strong>Gör dokumentet för underskrift</strong> och ladda ner PDF:en.</li><li>Styrelsen skriver under på papper eller digitalt (t.ex. BankID).</li><li>Ladda upp det underskrivna dokumentet och klicka <strong>Registrera det underskrivna dokumentet</strong>.</li></ol>Har ni redan ett underskrivet dokument (t.ex. från Word)? Ladda upp det på dokumentets sida under <strong>Har ni redan ett underskrivet dokument?</strong>{% endcall %}</p>
 
 <section class="kort" id="sammanfattning">
 <h2><span class="del-ikon">{{ ikon("puls") }}</span>Läget</h2>
@@ -78,8 +71,8 @@
 
 {% if user.sysadmin %}
 {# F2 (förslag, inte beslutat): hur många av styrelsens konton som skriver under i diariet. #}
-<section class="kort" id="underskrifter-installning">
-<h2><span class="del-ikon">{{ ikon("penna") }}</span>Underskrift i diariet</h2>
+<details class="kort fallbar" id="underskrifter-installning">
+<summary><span class="del-ikon">{{ ikon("penna") }}</span><h2>Underskrift i diariet</h2><span class="kort-om">{{ antal_underskrifter }} {{ "konto" if antal_underskrifter == 1 else "konton" }} krävs</span></summary>
 <form data-autospara hx-post="/api/installningar/styrdok-underskrifter" hx-trigger="change" hx-target="#sparat-underskrifter">
     <div class="form-row"><label for="antal-underskrifter">Så många av styrelsens konton skriver under innan dokumentet registreras</label>
         <select id="antal-underskrifter" name="antal">
@@ -88,14 +81,14 @@
         </select>
         <span id="sparat-underskrifter" class="sparat" role="status" aria-live="polite"></span></div>
 </form>
-</section>
+</details>
 {% endif %}
-<section class="kort" id="publicering">
-<h2><span class="del-ikon">{{ ikon("glob") }}</span>Den öppna sidan och filservern</h2>
+<details class="kort fallbar" id="publicering"{% if mapp_fel and not styrelsen %} open{% endif %}>
+<summary><span class="del-ikon">{{ ikon("glob") }}</span><h2>Den öppna sidan och filservern</h2><span class="kort-om">{% if mapp_fel and not styrelsen %}Fel i mapp{% elif mapp %}Kopior till {{ mapp }}{% else %}Ingen filservermapp{% endif %}</span></summary>
 <p>Alla dokument som gäller visas för alla, utan inloggning, på <a href="/styrdokument">den öppna sidan Styrdokument</a>.{% if stangda %} Undantaget är {{ stangda | join(", ") | lower }}: det visas inte, men finns i diariet och lämnas ut efter en begäran. Du ändrar det på dokumentets sida.{% endif %}</p>
 {% if mapp %}<p>En kopia av varje dokument som visas sparas också i mappen <code>{{ mapp }}</code> på filservern. En äldre version flyttas till undermappen <code>Tidigare</code>.</p>
 {% else %}<p>Inga kopior sparas på filservern. Systemadministratören väljer mappen under {% if styrelsen %}Inställningar, Styrdokument{% else %}<a href="/installningar#styrdokument">Inställningar, Styrdokument</a>{% endif %}.</p>{% endif %}
 {% if mapp_fel and not styrelsen %}<p class="notis varning" role="status" id="mapp-fel">{{ mapp_fel }} Kontrollera mappen under Inställningar.</p>{% endif %}
-</section>
+</details>
 <p><small>Datumen för översyn står i {% if styrelsen %}kalendariet{% else %}<a href="/kalendarium">kalendariet</a>{% endif %}, med påminnelser. Styrdokumenten ses över minst en gång om året. Ett dokument som fastställdes för mer än ett år sedan står under Dags att se över. Det gäller ändå tills ett nytt är registrerat.</small></p>
 {% endblock %}

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_ikoner.html" import ikon %}
+{% from "_hjalp.html" import hjalp %}
 {% from "_tillbaka.html" import tillbaka_lank %}
 {% block title %}Konsekvensbedömningar{% endblock %}
 {% block heading %}Konsekvensbedömningar (DPIA){% endblock %}
@@ -18,8 +19,8 @@
 <div class="form-row"><label for="{{ pre }}-motivering">Varför?</label><textarea id="{{ pre }}-motivering" name="motivering" rows="3" required maxlength="2000">{{ b.motivering if b else '' }}</textarea></div>
 {% endmacro %}
 {% block content %}
-<p>En konsekvensbedömning krävs när en behandling av personuppgifter sannolikt leder till en hög risk för människor (GDPR artikel 35). Enligt IMY krävs den som huvudregel när behandlingen uppfyller minst två av nio kriterier. Bedöm varje behandling i skolan, och gör en konsekvensbedömning för dem som kräver det.</p>
-<p><small>Bedömningen av alla behandlingar är ett eget styrdokument som styrelsen skriver under: <a href="/installningar/styrdokument/behov_konsekvensbedomning">Bedömning av vilka behandlingar som kräver en konsekvensbedömning</a> {{ lage_badge("behov_konsekvensbedomning") }}</small></p>
+<p class="kort-hjalp-rad"><span>Bedöm skolans personuppgiftsbehandlingar och gör en konsekvensbedömning där hög risk finns (GDPR artikel 35).</span> {% call hjalp("dpia-om-hjalp", "Om konsekvensbedömning") %}Enligt IMY krävs en konsekvensbedömning som huvudregel när en behandling uppfyller minst två av nio kriterier. Bedömningen av alla behandlingar är ett eget styrdokument som styrelsen skriver under.{% endcall %}</p>
+<p><small>Styrdokument: <a href="/installningar/styrdokument/behov_konsekvensbedomning">Bedömning av vilka behandlingar som kräver en konsekvensbedömning</a> {{ lage_badge("behov_konsekvensbedomning") }}</small></p>
 
 <section class="kort" id="behandlingar">
 <h2><span class="del-ikon">{{ ikon("dokument") }}</span>Skolans behandlingar</h2>
@@ -44,14 +45,14 @@
 </section>
 
 {% if forslag %}
-<section class="kort" id="forslag">
-<h2><span class="del-ikon">{{ ikon("puls") }}</span>Vanliga behandlingar i en skola</h2>
-<p>Lägg till dem som finns hos er. Fyll sedan i systemet och ändra det som inte stämmer.</p>
+<details class="kort fallbar" id="forslag"{% if not behandlingar %} open{% endif %}>
+<summary><span class="del-ikon">{{ ikon("puls") }}</span><h2>Vanliga behandlingar i en skola</h2><span class="kort-om">{{ forslag | length }} förslag att lägga till</span></summary>
+<p class="kort-hjalp-rad"><span>Lägg till dem som finns hos er och fyll sedan i systemet.</span></p>
 <ul class="lista">{% for k, f in forslag.items() %}
 <li><strong>{{ f.namn }}</strong> <small>Kriterier {{ f.kriterier | join(", ") }}. {{ "Krävs" if f.dpia else "Krävs oftast inte" }}.</small>
 <button type="button" class="sekundar" hx-post="/api/behandlingar/forslag/{{ k }}" hx-disabled-elt="this">Lägg till</button></li>
 {% endfor %}</ul>
-</section>
+</details>
 {% endif %}
 
 <details class="kort" id="ny-behandling">

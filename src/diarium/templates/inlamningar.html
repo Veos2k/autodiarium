@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% from "_ikoner.html" import ikon %}
+{% from "_hjalp.html" import hjalp %}
 {% from "_tillbaka.html" import tillbaka_lank %}
 {% block title %}Inlämnade filer{% endblock %}
 {% block heading %}Inlämnade filer{% endblock %}
@@ -7,9 +9,7 @@
    AI-stödets förslag först, sedan två knappar. Personens namn syns bara här och på handlingens sida (L8). #}
 {% block content %}
 <section class="kort" id="li-besluta" aria-labelledby="li-besluta-rubrik">
-<h2 id="li-besluta-rubrik">Att bestämma ({{ att_besluta|length }})</h2>
-<p class="hjalp">Filerna kom in på <a href="/lamna-in">Personalingång</a>. AI-stödet registrerar själv det som ska sparas.
-Här står det som AI-stödet föreslår att inte spara, är osäkert på, eller som kan gälla en elev.</p>
+<h2 id="li-besluta-rubrik">Att bestämma ({{ att_besluta|length }}) {% call hjalp("li-besluta-hjalp", "Om inlämnade filer") %}Filerna kom in på <a href="/lamna-in">Personalingång</a>. AI-stödet registrerar själv det som ska sparas. Här står det som AI-stödet föreslår att inte spara, är osäkert på, eller som kan gälla en elev.{% endcall %}</h2>
 {% for i in att_besluta %}
 <article class="li-rad" id="inlamning-{{ i.id }}" aria-labelledby="li-titel-{{ i.id }}">
 <h3 id="li-titel-{{ i.id }}"><a href="/inlamningar/{{ i.id }}/fil">{{ i.filnamn }}</a> <small>({% if i.storlek < 1000 %}under 1 kB{% else %}{{ (i.storlek / 1000) | round(0) | int }} kB{% endif %})</small></h3>
@@ -56,8 +56,8 @@ Här står det som AI-stödet föreslår att inte spara, är osäkert på, eller
 </details>
 {% endif %}
 </section>
-<section class="kort" id="li-beslutade" aria-labelledby="li-beslutade-rubrik">
-<h2 id="li-beslutade-rubrik">Senaste besluten</h2>
+<details class="kort fallbar" id="li-beslutade">
+<summary><span class="del-ikon">{{ ikon("klocka") }}</span><h2 id="li-beslutade-rubrik">Senaste besluten</h2><span class="kort-om">{% if beslutade %}{{ beslutade | length }} beslut{% else %}Inga beslut än{% endif %}</span></summary>
 {% if beslutade %}
 <div class="tabellram"><table class="traffar">
 <thead><tr><th scope="col">Fil</th><th scope="col">Från</th><th scope="col">AI-stödet</th><th scope="col">Beslut</th><th scope="col">När</th></tr></thead>
@@ -70,5 +70,5 @@ Här står det som AI-stödet föreslår att inte spara, är osäkert på, eller
 </tr>{% endfor %}</tbody></table></div>
 <p class="hjalp">Raderna tas bort efter {{ dagar }} dagar. Filerna som inte sparades är redan borttagna.</p>
 {% else %}<p>Inga beslut än.</p>{% endif %}
-</section>
+</details>
 {% endblock %}

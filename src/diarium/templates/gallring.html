@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% from "_ikoner.html" import ikon %}
+{% from "_hjalp.html" import hjalp %}
 {% from "_tillbaka.html" import tillbaka_lank %}
 {% block title %}Gallring{% endblock %}
 {% block heading %}Gallring{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/kalendarium", "Till Kalendarium") }}{% endblock %}
 {% block content %}
-<p>Här står handlingarna vars bevarandetid enligt informationshanteringsplanen har gått ut. Den som har delegation att besluta gallrar dem. Gallringen loggas, skrivs i gallringsjournalen och går inte att ångra. Numret står kvar i diariet, märkt gallrad.</p>
-<p><small>Diariet visar bara handlingar som får gallras: det har gått minst sju år sedan de kom in eller upprättades (29 kap. 16 f § skollagen), de har inget gallringsstopp, ingår inte i en öppen begäran, ett pågående överklagande eller ett öppet tillsynsärende, och deras behandling är inte begränsad (artikel 18). Från 2029 krävs också arkivmyndighetens gallringsbeslut för processen.</small></p>
+<p class="kort-hjalp-rad"><span>Visar bara handlingar som får gallras nu.</span> {% call hjalp("gallring-hjalp", "Om gallring") %}Här står handlingarna vars bevarandetid enligt informationshanteringsplanen har gått ut. Den som har delegation att besluta gallrar dem. Gallringen loggas, skrivs i gallringsjournalen och går inte att ångra. Numret står kvar i diariet, märkt gallrad.<br><br>Diariet visar bara handlingar som får gallras: det har gått minst sju år sedan de kom in eller upprättades (29 kap. 16 f § skollagen), de har inget gallringsstopp, ingår inte i en öppen begäran, ett pågående överklagande eller ett öppet tillsynsärende, och deras behandling är inte begränsad (artikel 18). Från 2029 krävs också arkivmyndighetens gallringsbeslut för processen.{% endcall %}</p>
 
 {% if not styrelsen %}
 <p class="notis varning" id="inget-beslut" role="status"><strong>Styrelsens beslut om gallring är inte underskrivet än.</strong> Inget gallras förrän det gäller. <a href="{{ '/installningar/styrdokument' if user.roll in ('ADMIN', 'SYSADMIN') or user.sysadmin else '/styrdokument' }}">Öppna styrdokumenten</a></p>
@@ -45,10 +45,10 @@
 </section>
 {% endif %}
 
-<section class="kort" id="gjorda">
-<h2><span class="del-ikon">{{ ikon("klocka") }}</span>Gjorda gallringar</h2>
+<details class="kort fallbar" id="gjorda">
+<summary><span class="del-ikon">{{ ikon("klocka") }}</span><h2>Gjorda gallringar</h2><span class="kort-om">{% if gjorda %}{{ gjorda | length }} {{ "beslut" }}{% else %}Inga gjorda än{% endif %}</span></summary>
 {% if gjorda %}
 <ul class="lista">{% for g in gjorda %}<li><strong>{{ g.beslutat_at | dag }}</strong> {{ g.handlingar | length }} {{ "handling" if g.handlingar | length == 1 else "handlingar" }}{% if g.namn %}, beslut av {{ g.namn }}{% endif %}<br><small>{{ g.handlingar | map(attribute="lopnr") | map("string") | join(", ") }}</small></li>{% endfor %}</ul>
 {% else %}<p>Inga gallringar är gjorda än.</p>{% endif %}
-</section>
+</details>
 {% endblock %}

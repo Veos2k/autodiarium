@@ -69,7 +69,9 @@ def test_starta_nytt_arende_pa_handlingssidan_och_processfilter_i_js(env):
                     "AND id NOT IN (SELECT COALESCE(kalla_handling_id, 0) FROM begaran) LIMIT 1")
     assert hid is not None
     s = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser")
-    mer = s.select_one("section.handling-mer")
+    # .handling-mer är en fällbar <details>-sektion (beslut av användaren 2026-12-15); öppen när handlingen saknar ärende.
+    mer = s.select_one("details.handling-mer")
+    assert mer is not None and mer.has_attr("open")
     assert mer.select_one("button[aria-controls='starta-arende']") is not None
     panel = mer.select_one("#starta-arende")
     assert panel is not None

@@ -1,13 +1,16 @@
 {% extends "base.html" %}
 {% from "_ikoner.html" import ikon %}
+{% from "_hjalp.html" import hjalp %}
 {% from "_tillbaka.html" import tillbaka_lank %}
 {% block title %}Kalendarium{% endblock %}
 {% block heading %}Kalendarium{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/", "Till Idag") }}{% endblock %}
 {% block content %}
-<p>Här står när styrdokument, informationshanteringsplanen och avtal ska ses över eller förnyas, när lagwikin kontrolleras och när handlingar kan gallras. Handlingarna som kan gallras nu står på sidan <a href="/gallring">Gallring</a>. Registratorerna får en påminnelse med e-post i god tid, och det som är nära syns på Idag.</p>
-<form method="get" action="/kalendarium.ics" class="knapprad"><button type="submit" class="sekundar">Ladda ner till din kalender (.ics)</button></form>
-<p><small>Filen fungerar i Outlook, Google Kalender och Apple Kalender, med en påminnelse före varje datum. Ladda ner den på nytt när något har ändrats.</small></p>
+<div class="knapprad">
+<form method="get" action="/kalendarium.ics" class="inline"><button type="submit" class="sekundar">Ladda ner till din kalender (.ics)</button></form>
+<a class="knapp sekundar" href="/gallring">Gallring</a>
+{% call hjalp("kalendarium-hjalp", "Om kalendariet") %}Här står när styrdokument, informationshanteringsplanen och avtal ska ses över eller förnyas, när lagwikin kontrolleras och när handlingar kan gallras. Registratorerna får påminnelse med e-post i god tid och det som är nära syns på Idag. Filen (.ics) fungerar i Outlook, Google Kalender och Apple Kalender — ladda ner på nytt när något har ändrats.{% endcall %}
+</div>
 
 {% if snart %}
 <section class="kort" id="snart">
@@ -37,8 +40,9 @@
 {% endif %}
 
 {% if user.roll == "ADMIN" and (fore_2029 or arkiv_status or dpia or pub_tjanster) %}
-<section class="kort" id="arkivmyndighet">
-<h2><span class="del-ikon">{{ ikon("arkiv") }}</span>Samråd med kommunens arkivmyndighet och dataskydd</h2>
+{% set ark_behovs = (fore_2029 and not arkiv_status) or dpia or dpia_ovriga or pub_tjanster %}
+<details class="kort fallbar" id="arkivmyndighet"{% if ark_behovs %} open{% endif %}>
+<summary><span class="del-ikon">{{ ikon("arkiv") }}</span><h2>Samråd med kommunens arkivmyndighet och dataskydd</h2><span class="kort-om">{% if ark_behovs %}Att kontrollera{% else %}Samråd klart {{ arkiv_status.at | dag }}{% endif %}</span></summary>
 {% if arkiv_status %}
 <p><span class="badge badge-ok">Klart</span> Samråd med kommunens arkivmyndighet{% if huvudman_kommun %} ({{ huvudman_kommun }}){% endif %} markerat som klart {{ arkiv_status.at | dag }}.{% if arkiv_status.notering %}<br><small>Notering: {{ arkiv_status.notering }}</small>{% endif %}</p>
 <form hx-post="/api/kalendarium/arkivmyndighet" hx-disabled-elt="find button">
@@ -65,13 +69,13 @@
 {% if pub_tjanster %}<li><strong>Personuppgiftsbiträdesavtal (PUB, GDPR art. 28):</strong> ni har ställt in {{ pub_tjanster | join(", ") }} men saknar registrerat PUB-avtal. <a href="/installningar/styrdokument/personuppgiftsbitradesavtal">Registrera eller skapa PUB-avtal</a></li>{% endif %}
 </ul>
 {% endif %}
-</section>
+</details>
 {% endif %}
 
 {% if user.roll == "ADMIN" %}
-<section class="kort" id="ny-handelse">
-<h2><span class="del-ikon">{{ ikon("plus") }}</span>Lägg till en egen händelse</h2>
-<p>Till exempel ett avtal som ska förnyas eller sägas upp, eller en återkommande genomgång. <strong>Klar</strong> flyttar en upprepad händelse till nästa gång.</p>
+<details class="kort fallbar" id="ny-handelse">
+<summary><span class="del-ikon">{{ ikon("plus") }}</span><h2>Lägg till en egen händelse</h2><span class="kort-om">Avtal, återkommande genomgång</span></summary>
+<p class="kort-hjalp-rad"><span>Egen påminnelse i kalendariet.</span> {% call hjalp("ny-handelse-hjalp", "Om egen händelse") %}Till exempel ett avtal som ska förnyas eller sägas upp, eller en återkommande genomgång. <strong>Klar</strong> flyttar en upprepad händelse till nästa gång.{% endcall %}</p>
 <form hx-post="/api/kalendarium" hx-disabled-elt="find button" data-kraver-inmatning>
     <div class="form-row"><label for="k-titel">Rubrik</label><input id="k-titel" name="titel" type="text" maxlength="120" required placeholder="till exempel Hyresavtalet ska sägas upp eller förlängas"></div>
     <div class="form-row"><label for="k-datum">Datum</label><input id="k-datum" name="datum" type="date" required></div>
@@ -81,6 +85,6 @@
         <small id="k-beskr-tips">Skriv inga namn. Händelsen kommer med i styrelsens kalender.</small></div>
     <div class="knapprad"><button type="submit">Lägg till</button></div>
 </form>
-</section>
+</details>
 {% endif %}
 {% endblock %}

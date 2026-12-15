@@ -174,7 +174,7 @@
 </details>
 {% endif %}
 {# I ett klagomål är klagomålets steg arbetet: Nya filer är stängt där, så att stegen syns utan att man rullar (U11). #}
-<details class="lagg-till-del"{% if not lt_sokt and not klagomal and not gdpr_radering %} open{% endif %}>
+<details class="lagg-till-del"{% if not handlings and not lt_sokt and not klagomal and not gdpr_radering %} open{% endif %}>
 <summary><span class="rad-ikon">{{ ikon("ladda_upp") }}</span>Nya filer</summary>
 <form hx-post="/api/skapa/filer" hx-encoding="multipart/form-data" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" data-kraver-inmatning>
     <input type="hidden" name="arende_id" value="{{ arende.id }}">
@@ -271,8 +271,8 @@
 {# Deltagarna (R2, R3 i plan: docs/plan/2026-10-21_elevarende.md): namnen får bara stå här, inte i rubrik eller beskrivning,
    för de senare syns för allmänheten. Det är en människa som lägger till en deltagare, aldrig AI-stödet. #}
 <details class="lagg-till-del" id="deltagare">
-<summary><span class="rad-ikon">{{ ikon("personer") }}</span>Deltagare i ärendet</summary>
-<p>Här står de som hör ärendet till. Namnen syns bara för dem som arbetar i diariet, inte i rubriken eller i beskrivningarna.</p>
+<summary><span class="rad-ikon">{{ ikon("personer") }}</span>Deltagare i ärendet{% if deltagare %} <span class="badge">{{ deltagare | length }}</span>{% endif %}</summary>
+<p class="kort-hjalp-rad"><span>Syns bara internt i diariet.</span> {% call hjalp("deltagare-hjalp", "Om deltagare i ärendet") %}Här står de som hör ärendet till. Namnen syns bara för dem som arbetar i diariet, aldrig i rubriken eller i beskrivningarna.{% endcall %}</p>
 {% if kan_lagga_till %}
 <form hx-post="/api/arenden/{{ arende.id }}/deltagare" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" data-kraver-inmatning>
     <div class="tvakol">
@@ -319,8 +319,9 @@
 {% endif %}
 </details>
 {# Uppgifterna (R4 i plan: docs/plan/2026-10-21_elevarende.md): uppgiften bär ärendet. Utan den är ärendet en pärm med ett nummer. #}
-<details class="lagg-till-del" id="uppgifter-lista">
-<summary><span class="rad-ikon">{{ ikon("lista_bock") }}</span>Uppgifter i ärendet (vem gör vad, och till vilken dag)</summary>
+{% set oppna_uppgifter = uppgifter | rejectattr("klar_at") | list %}
+<details class="lagg-till-del" id="uppgifter-lista"{% if oppna_uppgifter %} open{% endif %}>
+<summary><span class="rad-ikon">{{ ikon("lista_bock") }}</span>Uppgifter i ärendet{% if oppna_uppgifter %} <span class="badge badge-varning">{{ oppna_uppgifter | length }} öppna</span>{% elif uppgifter %} <span class="badge badge-ok">{{ uppgifter | length }} klara</span>{% endif %}</summary>
 {% if kan_lagga_till %}
 <form hx-post="/api/arenden/{{ arende.id }}/uppgift" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" data-kraver-inmatning>
     <div class="form-row"><label for="upp-text">Vad ska göras?</label>
@@ -543,9 +544,10 @@ Uppgifter som inte är gjorda tas bort.</p>
 {% if klagomal.avslut_hinder %}<p class="avslut-hinder"><span class="rad-ikon">{{ ikon("klocka") }}</span><span>Nu: {{ klagomal.avslut_hinder }}</span></p>{% endif %}
 </section>
 {% elif not begaran or begaran.nu == "klar" %}
-<section class="kort" id="avsluta">
-<h2><span class="del-ikon">{{ ikon("bock") }}</span>Godkänn och avsluta ärendet</h2>
-<p>{% if begaran %}Begäran är klar. Har du skickat ett svar eller ett beslut? Lägg in det i ärendet först, under <a href="/skapa">Skapa</a>. Godkänn sedan ärendet som klart.{% else %}Är allt klart i ärendet? Godkänn det som klart. Ärendet arkiveras som avslutat och det går inte att lägga till fler handlingar. Ingenting tas bort.{% endif %}</p>
+{% set oppna_avslut = uppgifter | rejectattr("klar_at") | list %}
+<details class="kort fallbar" id="avsluta"{% if not oppna_avslut %} open{% endif %}>
+<summary><span class="del-ikon">{{ ikon("bock") }}</span><h2>Godkänn och avsluta ärendet</h2><span class="kort-om">{% if oppna_avslut %}Kan avslutas när {{ oppna_avslut | length }} {{ "uppgift är klar" if oppna_avslut | length == 1 else "uppgifter är klara" }}{% else %}Redo att avslutas{% endif %}</span></summary>
+<p class="kort-hjalp-rad"><span>{% if begaran %}Begäran är klar.{% else %}Ärendet arkiveras och inga fler handlingar kan läggas till.{% endif %}</span> {% call hjalp("avsluta-arende-hjalp", "Om att avsluta ärendet") %}{% if begaran %}Har du skickat ett svar eller ett beslut? Lägg in det i ärendet först, under <a href="/skapa">Skapa</a>. Godkänn sedan ärendet som klart.{% else %}Är allt klart i ärendet? Godkänn det som klart. Ärendet arkiveras som avslutat och det går inte att lägga till fler handlingar. Ingenting tas bort.{% endif %}{% endcall %}</p>
 <form hx-post="/api/arenden/{{ arende.id }}/avsluta" hx-disabled-elt="button" hx-confirm="Ärende {{ arende.arende_nr }} är klart och avslutas. Fortsätt?">
     {% if arende.typ_kod in elevarende_typer %}
     {# Ett elevärende avslutas med ett skrivet resultat och utan öppna uppgifter (2026-10-21). #}
@@ -563,7 +565,7 @@ Uppgifter som inte är gjorda tas bort.</p>
     {% endif %}
     <button type="submit"{% if not handlings %} class="sekundar"{% endif %}>Godkänn och avsluta ärendet</button>
 </form>
-</section>
+</details>
 {% endif %}
 {% endif %}
 

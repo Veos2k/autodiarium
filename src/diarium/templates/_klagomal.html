@@ -3,12 +3,10 @@
 {% from "_hjalp.html" import hjalp %}
 {% from "_alias.html" import alias_lankar %}
 <section class="kort klagomal" id="klagomal">
-<h2><span class="del-ikon">{{ ikon("chatt") }}</span>Klagomålet hos huvudman</h2>
+<h2><span class="del-ikon">{{ ikon("chatt") }}</span>Klagomålet hos huvudman {% call hjalp("klagomal-hjalp", "Om klagomål till huvudman") %}Klagomål ska tas emot, bekräftas, utredas skyndsamt och besvaras (skollagen 4 kap. 8 §). Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.{% endcall %}</h2>
 {% set k_klara = laget | selectattr(3) | list | length %}
 <p class="lage-rad klagomal-lage" id="klagomal-lage"><span class="badge">{{ k_klara }} av {{ laget | length }} steg klara</span>
 {% if k.yttrande_senast and not k.yttrande_at %} <span class="badge badge-varning">Yttrandet senast {{ k.yttrande_senast | dag }}</span>{% endif %}</p>
-<p class="ledtext">Klagomål ska tas emot, bekräftas, utredas skyndsamt och besvaras (skollagen 4 kap. 8 §).
-Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
 
 {# Stegen som en tidslinje (U11, användaren 2026-11-14): klara steg med bock och datum, steget som är nu markerat och
    med en länk till där man gör det, senare steg ljusa. Ersätter rutan "Nästa steg" och raden med datum under. #}
@@ -226,9 +224,12 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
 {% endif %}
 {% endif %}
 
-{# Rektors yttrande (K1). Fritext: revisorn ser den inte (beslut B5 2026-11-11). Huvudmannen ser den tvättad. #}
+{# Rektors yttrande (K1). Fritext: revisorn ser den inte (beslut B5 2026-11-11). Huvudmannen ser den tvättad. Stegstyrd (2026-12-15). #}
 {% if k.yttrande_text and user.roll != "REVISOR" %}
-<section id="klagomal-yttrande"><h3>Rektorns yttrande</h3>{% if k.yttrande_muntligt_etikett %}<p><span class="badge">{{ k.yttrande_muntligt_etikett }}</span></p>{% endif %}<p class="fritext">{{ k.yttrande_text }}</p></section>
+<details class="installning" id="klagomal-yttrande"{% if not k.beslut_typ or nu_steg in ("underlag", "beslut") %} open{% endif %}>
+<summary><span class="del-ikon">{{ ikon("dokument") }}</span><h3>Rektorns yttrande</h3><span class="kort-om">{% if k.yttrande_muntligt_etikett %}{{ k.yttrande_muntligt_etikett }}{% elif k.yttrande_at %}Inkom {{ k.yttrande_at | dag }}{% endif %}</span></summary>
+{% if k.yttrande_muntligt_etikett %}<p><span class="badge">{{ k.yttrande_muntligt_etikett }}</span></p>{% endif %}<p class="fritext">{{ k.yttrande_text }}</p>
+</details>
 {% endif %}
 
 {% if (kan_redigera and far_styrelse and k.yttrande_at) or k.underlag_handling_id or k.beslut_typ or (kan_redigera and far_styrelse and not k.aterkoppling_at) %}
@@ -316,7 +317,10 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
 {% endif %}
 {% endif %}
 {% if k.atgard_text and k.atgardad_at and user.roll != "REVISOR" %}
-<section id="klagomal-aterrapport"><h3>Rektorns återrapport</h3><p class="fritext">{{ k.atgard_text }}</p></section>
+<details class="installning" id="klagomal-aterrapport"{% if not k.atgard_bedomd_at %} open{% endif %}>
+<summary><span class="del-ikon">{{ ikon("dokument") }}</span><h3>Rektorns återrapport</h3><span class="kort-om">Lämnad {{ k.atgardad_at | dag }}</span></summary>
+<p class="fritext">{{ k.atgard_text }}</p>
+</details>
 {% endif %}
 {% if kan_redigera and k.beslut_typ == "BRIST" and k.atgardad_at and not k.atgard_bedomd_at and far_styrelse %}
 <form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" id="klagomal-atgard-bedomd">

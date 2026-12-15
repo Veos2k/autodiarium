@@ -353,8 +353,9 @@ def test_handlingssidan_och_eht_arendet_foljer_formspraket(env):
         "SELECT id FROM handling WHERE granskad_av IS NOT NULL AND gallrad_at IS NULL ORDER BY id LIMIT 1"
     ).fetchone()[0]
     s = _sida(client, f"/handlingar/{hid_granskad}")
-    mer = s.select_one("section.kort.handling-mer")
-    assert mer is not None and mer.select_one(":scope > h2 > .del-ikon svg")
+    # .handling-mer är numera fällbar details.kort.fallbar (beslut av användaren 2026-12-15).
+    mer = s.select_one("details.kort.fallbar.handling-mer")
+    assert mer is not None and mer.select_one(":scope > summary > .del-ikon svg")
     assert s.select_one("details#andra > summary > .rad-ikon svg")
     from test_elevarende_p0 import skapa_elevarende
     logga_in(client, "EHT")
@@ -362,7 +363,8 @@ def test_handlingssidan_och_eht_arendet_foljer_formspraket(env):
     es = _sida(client, f"/eht/arenden/{eht_aid}")
     assert [dt.get_text(strip=True) for dt in es.select("dl#a-fakta.fakta-rad > div.fakta-ruta > dt")][:3] == [
         "Typ", "Inkom", "Ansvarig"]
-    assert es.select_one("#avsluta > h2 > .del-ikon svg")
+    # #avsluta i EHT är numera stegstyrd details.kort.fallbar (beslut av användaren 2026-12-15).
+    assert es.select_one("#avsluta > summary > .del-ikon svg")
     assert es.select_one("#handlingar details.lagg-till-del > summary > .rad-ikon svg")
     logga_in(client, "REVISOR")
     assert not _sida(client, f"/handlingar/{hid_granskad}").select_one("details#andra")

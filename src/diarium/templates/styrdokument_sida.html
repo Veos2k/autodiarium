@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_tillbaka.html" import tillbaka_lank %}
 {% from "_ikoner.html" import ikon %}
+{% from "_hjalp.html" import hjalp %}
 {% block title %}{{ d.titel }}{% endblock %}
 {% block heading %}{{ d.titel }}{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank(tillbaka_till[0], tillbaka_till[1]) }}{% endblock %}
@@ -32,8 +33,7 @@
 
 {% if eht_plan_stat %}
 <section class="kort" id="eht-plan-underlag" aria-labelledby="eht-plan-rubrik">
-<h2 id="eht-plan-rubrik"><span class="del-ikon">{{ ikon("puls") }}</span>Underlag från elevhälsans statistik</h2>
-<p class="ledtext">Anonymiserad årssammanfattning för perioden {{ eht_plan_stat.fran }} – {{ eht_plan_stat.till }} (läsår {{ eht_plan_stat.lasar }}). Enbart antal visas; uppdelningar med färre än {{ eht_plan_stat.min_antal }} ärenden visas inte för att skydda enskilda elever.</p>
+<h2 id="eht-plan-rubrik"><span class="del-ikon">{{ ikon("puls") }}</span>Underlag från elevhälsans statistik {% call hjalp("eht-plan-hjalp", "Om underlaget") %}Anonymiserad årssammanfattning för perioden {{ eht_plan_stat.fran }} – {{ eht_plan_stat.till }} (läsår {{ eht_plan_stat.lasar }}). Enbart antal visas; uppdelningar med färre än {{ eht_plan_stat.min_antal }} ärenden visas inte för att skydda enskilda elever.{% endcall %}</h2>
 <div class="kpi-rad">
     <div class="kort kpi-kort"><span class="kpi-tal">{{ eht_plan_stat.antal_krankning }}</span><span class="kpi-etikett">Kränkningsärenden</span><small class="kpi-text">föregående period: {{ eht_plan_stat.antal_krankning_fjol }}</small></div>
     <div class="kort kpi-kort"><span class="kpi-tal">{{ eht_plan_stat.antal_totalt }}</span><span class="kpi-etikett">Totalt antal elevärenden</span><small class="kpi-text">föregående period: {{ eht_plan_stat.antal_totalt_fjol }}</small></div>
@@ -120,14 +120,15 @@
 </section>
 {% endif %}
 
-<section class="kort" id="text">
-<h2>{% if sd %}Texten som väntar på underskrift{% else %}Texten{% endif %}</h2>
+{% set text_oppen = (not g and not sd) or las or luckor or d.kod == "SASES_OVER" %}
+<details class="kort fallbar" id="text"{% if text_oppen %} open{% endif %}>
+<summary><span class="del-ikon">{{ ikon("dokument") }}</span><h2>{% if sd %}Texten som väntar på underskrift{% else %}Texten{% endif %}</h2><span class="kort-om">{% if version %}Version {{ version.nr }}{% elif sd %}Beslutsversion{% else %}Utkast / mall{% endif %}</span></summary>
 {# Styrelsens rum S2 (B2, beslut av användaren 2026-12-14): texten ändras bara av den som har checkat ut dokumentet. #}
 {% include "_styrdok_las.html" %}
 {% if version %}<p id="senaste-version">Version {{ version.nr }}: {{ version.andring }} <small>{{ version.namn }}, {{ version.skapad_at | datum }}</small></p>{% endif %}
 {% if versioner %}<p><a href="/installningar/styrdokument/{{ d.nyckel }}/versioner">Alla versioner ({{ versioner }}) och vad som ändrades</a></p>{% endif %}
 {% if luckor %}<p class="notis varning" role="status">Fyll i det här innan dokumentet kan skrivas ut: {% for l in luckor %}<code>{{ "{{" }}{{ l }}{{ "}}" }}</code>{% if not loop.last %}, {% endif %}{% endfor %}. Det står markerat i texten. Uppgifter om huvudman fylls i av sig själva när de finns under Inställningar.</p>{% endif %}
-<p>{% if g or sd or version %}Checka ut dokumentet för att ändra det.{% else %}Mallen är ett förslag. Checka ut dokumentet och ändra det som inte stämmer för er.{% endif %} {% if i_appen and user.roll in ("ADMIN", "HUVUDMAN") %} När texten är klar: klicka <strong>Klar för beslut</strong>. Då fryses versionen, och styrelsen skriver under i diariet.{% else %} Diariet lägger till underskrifter och kontrollkod på PDF:en.{% endif %}{% if sd %} Gör du det igen, tas utkastet som väntar bort.{% endif %}</p>
+<p class="kort-hjalp-rad"><span>Checka ut för att ändra texten.</span> {% call hjalp("sd-text-hjalp", "Om att redigera styrdokument") %}{% if g or sd or version %}Checka ut dokumentet för att ändra det.{% else %}Mallen är ett förslag. Checka ut dokumentet och ändra det som inte stämmer för er.{% endif %} {% if i_appen and user.roll in ("ADMIN", "HUVUDMAN") %}När texten är klar: klicka <strong>Klar för beslut</strong>. Då fryses versionen, och styrelsen skriver under i diariet.{% else %}Diariet lägger till underskrifter och kontrollkod på PDF:en.{% endif %}{% if sd %} Gör du det igen, tas utkastet som väntar bort.{% endif %}{% endcall %}</p>
 {% if valen %}
 <nav id="sd-val" aria-label="Vad styrelsen beslutar">
 <p>Vad beslutar styrelsen? Texten nedan följer valet.</p>
@@ -142,14 +143,14 @@
     <div class="knapprad"><button type="submit">{{ "Klar för beslut" if i_appen and user.roll in ("ADMIN", "HUVUDMAN") else "Gör dokumentet för underskrift" }}</button></div>
 </form>
 {% endif %}
-</section>
+</details>
 
 {% if kommentarer is not none %}
 {# Kommentarer (styrelsens rum S5): en tråd per dokument, kopplad till en version. Inget lås behövs. #}
 {% set oppna = kommentarer | rejectattr("klar_at") | list %}
 {% set klara = kommentarer | selectattr("klar_at") | list %}
-<section class="kort" id="kommentarer" aria-labelledby="kommentarer-rubrik">
-<h2 id="kommentarer-rubrik"><span class="del-ikon">{{ ikon("chatt") }}</span>Kommentarer{% if oppna %} <span class="badge">{{ oppna | length }}</span>{% endif %}</h2>
+<details class="kort fallbar" id="kommentarer"{% if oppna %} open{% endif %}>
+<summary><span class="del-ikon">{{ ikon("chatt") }}</span><h2 id="kommentarer-rubrik">Kommentarer{% if oppna %} <span class="badge">{{ oppna | length }}</span>{% endif %}</h2><span class="kort-om">{% if oppna %}{{ oppna | length }} öppna{% elif klara %}{{ klara | length }} klara{% else %}Inga kommentarer{% endif %}</span></summary>
 {% macro kommentar(k) %}
 <article class="kommentar{% if k.klar_at %} klar{% endif %}" data-id="{{ k.id }}">
 <p class="kommentar-om"><strong>{{ k.namn }}</strong> <small>{{ k.skapad_at | datum }}{% if k.version_nr %}, version {{ k.version_nr }}{% endif %}</small></p>
@@ -165,7 +166,7 @@
         <textarea id="kommentar-text" name="text" rows="3" maxlength="2000" required></textarea></div>
     <div class="knapprad"><button type="submit">Kommentera</button></div>
 </form>
-</section>
+</details>
 {% endif %}
 
 <details class="kort" id="fardigt">

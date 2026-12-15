@@ -34,9 +34,9 @@
         </ol>
         <p>{% if b.forslag %}{% if dold_ai %}Förslag från registratorn: <strong>{{ dict(TYPER)[b.forslag] | lower }}</strong>{% else %}AI-stödet föreslår <strong>{{ dict(TYPER)[b.forslag] | lower }}</strong>{% endif %}{% if b.rutor %} med {{ b.rutor | length }} {{ "maskning" if b.rutor | length == 1 else "maskningar" }}{% endif %}. {% endif %}{% if dold_ai %}Granska varje handling och fatta sedan beslutet.{% else %}Kontrollera förslaget vid varje handling och fatta sedan beslutet.{% endif %}</p>
     </div>
-    {# Tre steg, tydligt markerade: vad som begärs, handlingarna, beslutet (användaren 2026-10-09). #}
-    <details class="kort begaran-hel steg-yta steg-1" id="steg1-{{ b.id }}" open>
-        <summary><h3><span class="steg-nr" aria-hidden="true">1</span> Vad personen begär</h3></summary>
+    {# Tre steg, tydligt markerade: vad som begärs, handlingarna, beslutet (användaren 2026-10-09). Öppet vid enstaka handling, fällbart med utdrag vid flera (2026-12-15). #}
+    <details class="kort fallbar begaran-hel steg-yta steg-1" id="steg1-{{ b.id }}"{% if b.handlingar | length <= 1 %} open{% endif %}>
+        <summary><h3><span class="steg-nr" aria-hidden="true">1</span> Vad personen begär</h3>{% if b.begaran_text %} <span class="kort-om">{{ b.begaran_text | truncate(120, true, " …") }}</span>{% endif %}</summary>
         {% set k = b.kalla %}
         {% if k and k.epost %}
         <p><small>Från {{ k.epost.fran or "–" }}, {{ k.epost.datum }}. Ämne: {{ k.epost.amne or "–" }}</small></p>
@@ -99,8 +99,10 @@
 
     <section class="steg-yta steg-2" id="steg2-{{ b.id }}" aria-label="Steg 2: pröva handlingarna">
     <div class="rubrik-hjalp"><h3 class="beslut-steg"><span class="steg-nr" aria-hidden="true">2</span> Pröva handlingarna</h3>{% if b.status == "NY" %}{% call hjalp("andra-info-" ~ b.id, "Stämmer något inte i förslaget?") %}Stämmer något inte i förslaget? Vid varje handling kan du ändra maskningen eller ta bort handlingen från begäran. Du kan också lägga till fler handlingar, eller skicka tillbaka begäran till Samla handlingar (längst ned).{% endcall %}{% endif %}</div>
+    {% set forsta_omaskad = (b.handlingar | selectattr("status", "equalto", "DELVIS") | rejectattr("rutor") | rejectattr("utdrag") | list) %}
     {% for h in b.handlingar %}
-    <details class="handling" id="h{{ b.id }}-{{ h.id }}"{% if loop.first and loop.last %} open{% endif %}>
+    {% set oppna_h = (loop.first and loop.last) or (forsta_omaskad and h.id == forsta_omaskad[0].id) or (not forsta_omaskad and loop.first) %}
+    <details class="handling" id="h{{ b.id }}-{{ h.id }}"{% if oppna_h %} open{% endif %}>
         <summary>
             <h3>Handling {{ h | diarienr }} – {{ h.beskrivning }}</h3>
             <span class="handling-meta">{% if h.allman_status == "FORE_2027" %}<span class="badge badge-varning">Från före 2027 (inte allmän)</span> · {% endif %}{{ h.provning }}{% if h.rutor %} · {{ h.rutor | length }} masknings{{ "ruta" if h.rutor | length == 1 else "rutor" }}{% elif h.status == "DELVIS" and not h.utdrag %} · <span class="badge badge-varning">Inget maskat än</span>{% endif %}</span>

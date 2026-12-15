@@ -61,7 +61,11 @@ def test_eht_sidor_hjalp_ikoner_ledtext_formular_och_roller(env):
     for url in ("/eht", f"/eht/arenden/{aid}", lankar[0]["href"], "/eht/personer", f"/eht/personer/{pid}"):
         s = sidor[url]
         assert hjalp_ikoner(s), f"Sidan {url} saknar ?-ikon i innehållet"
-        assert all(d.find_parent(["h2", "h3", "legend", "summary"]) or d.find_parent("div", class_="sektion-om")
+        # Ikoner i fällbara <details>-kort sitter i .kort-hjalp-rad eftersom HTML5 förbjuder <details> i <summary>
+        # (beslut av användaren 2026-12-15).
+        assert all(d.find_parent(["h2", "h3", "legend", "summary"])
+                   or d.find_parent("div", class_="sektion-om")
+                   or d.find_parent(class_="kort-hjalp-rad")
                    for d in hjalp_ikoner(s)), f"Alla ?-ikoner på {url} ska sitta vid en rubrik"
         assert not synliga_ledtext(s), f"På {url} står en lång förklaring synlig: {synliga_ledtext(s)}"
 

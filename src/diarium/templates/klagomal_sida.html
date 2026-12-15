@@ -11,13 +11,14 @@
 </section>
 {% else %}
 {% if user.roll == "HUVUDMAN" %}
-<section class="kort jav-sjalv-kort" id="sjalv-jav-ruta">
-    <p><strong>Har du koppling till saken (jäv)?</strong> Om du är jävig kan du anmäla eget jäv direkt och dölja ärendet för dig själv.</p>
+<details class="kort sjalv-jav-rad" id="sjalv-jav-ruta">
+    <summary>Har du koppling till saken (jäv)? Anmäl eget jäv</summary>
+    <p>Om du är jävig kan du anmäla eget jäv direkt och dölja ärendet för dig själv.</p>
     <form hx-post="/api/klagomal/{{ arende.id }}/sjalv-jav" hx-disabled-elt="find button"
           hx-confirm="Anmäla eget jäv och dölja klagomål {{ arende.arende_nr }} för dig? Du kommer inte längre se ärendets innehåll.">
         <button type="submit" class="sekundar">Anmäl eget jäv (dölj ärendet för mig)</button>
     </form>
-</section>
+</details>
 {% endif %}
 {% with k = klagomal.k, arende_id = klagomal.arende_id, arende_nr = klagomal.arende_nr, laget = klagomal.laget,
         kronologi = klagomal.kronologi, beslut_typer = klagomal.beslut_typer, idag = klagomal.idag,

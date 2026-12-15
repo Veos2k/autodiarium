@@ -1,11 +1,12 @@
 {% extends "base.html" %}
 {% from "_ikoner.html" import ikon %}
+{% from "_hjalp.html" import hjalp %}
 {% from "_tillbaka.html" import tillbaka_lank %}
 {% block title %}Informationshanteringsplan{% endblock %}
 {% block heading %}Informationshanteringsplan{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/installningar", "Till Inställningar") }}{% endblock %}
 {% block content %}
-<p>Informationshanteringsplanen beskriver vilka handlingar skolan har, hur de hanteras och hur länge de bevaras. Styrelsen fastställer den. Den gällande planen styr bevarandetiderna i diariet. Läs om reglerna i <a href="/wiki/skollagen-29#p16f">29 kap. 16 f § skollagen</a> och <a href="/wiki/arkivlagen">arkivlagen</a>.</p>
+<p class="kort-hjalp-rad"><span>Styr bevarandetiderna i diariet och fastställs av styrelsen.</span> {% call hjalp("ihp-hjalp", "Om informationshanteringsplanen") %}Informationshanteringsplanen beskriver vilka handlingar skolan har, hur de hanteras och hur länge de bevaras. Läs om reglerna i <a href="/wiki/skollagen-29#p16f">29 kap. 16 f § skollagen</a> och <a href="/wiki/arkivlagen">arkivlagen</a>.{% endcall %}</p>
 
 <section class="kort" id="lage">
 <h2><span class="del-ikon">{{ ikon("puls") }}</span>Läget</h2>
@@ -63,17 +64,17 @@
 {% endif %}
 
 <form id="ihp-form" hx-post="/api/ihp/utkast" hx-disabled-elt="find button" data-spara-vid-andring>
-<section class="kort">
-<h2><span class="del-ikon">{{ ikon("tabell") }}</span>Vilken plan?</h2>
+<details class="kort fallbar" id="ihp-val"{% if not g %} open{% endif %}>
+<summary><span class="del-ikon">{{ ikon("tabell") }}</span><h2>Vilken plan?</h2><span class="kort-om">{{ "Egen plan" if plan.egen_plan else "Diariets mall" }}</span></summary>
 <label><input type="radio" name="egen_plan" value="0"{% if not plan.egen_plan %} checked{% endif %}> Vi använder planen här (mallen, med våra ändringar)</label>
 <label><input type="radio" name="egen_plan" value="1"{% if plan.egen_plan %} checked{% endif %}> Vi har en egen plan och behåller den. Här anger vi bara bevarandetiderna som diariet använder.</label>
 <div class="form-row"><label for="u-egen_plan_ref">Var finns er egen plan? (handlingsnummer, eller dokumentets namn och datum)</label>
     <input type="text" id="u-egen_plan_ref" name="egen_plan_ref" value="{{ plan.egen_plan_ref }}" maxlength="200"></div>
-</section>
+</details>
 
-<section class="kort" id="ihp-huvudman">
-<h2><span class="del-ikon">{{ ikon("skola") }}</span>Uppgifter om huvudman</h2>
-<p><small>Uppgifterna hämtas automatiskt från <a href="/installningar#grupp-skolan">Inställningar → Skola och kontakt</a>. Öppna rutan nedan om du behöver komplettera uppgifter för själva planen (till exempel arkivansvarig eller register).</small></p>
+<details class="kort fallbar" id="ihp-huvudman"{% if not g or fragor %} open{% endif %}>
+<summary><span class="del-ikon">{{ ikon("skola") }}</span><h2>Uppgifter om huvudman</h2><span class="kort-om">{{ plan.uppgifter.get("huvudman") or "Komplettera uppgifter" }}</span></summary>
+<p class="kort-hjalp-rad"><span>Hämtas från <a href="/installningar#grupp-skolan">Inställningar → Skola och kontakt</a>.</span> {% call hjalp("ihp-hm-hjalp", "Om huvudmansuppgifter") %}Öppna rutan nedan om du behöver komplettera uppgifter för själva planen (till exempel arkivansvarig eller register).{% endcall %}</p>
 <dl class="nyckeltal ihp-huvudman-kort">
     <dt>Huvudman</dt><dd>{{ plan.uppgifter.get("huvudman") or "Saknas" }}</dd>
     <dt>Organisationsnummer</dt><dd>{{ plan.uppgifter.get("organisationsnummer") or "Saknas" }}</dd>
@@ -97,18 +98,17 @@
 {% endfor %}
 </details>
 </details>
-</section>
+</details>
 
 <section class="kort" id="ihp-processer">
-<h2><span class="del-ikon">{{ ikon("timglas") }}</span>Processer och bevarandetider</h2>
-<p><small>Tom bevarandetid betyder att handlingarna bevaras för alltid. Minst sju år gäller (29 kap. 16 f § skollagen), om inte en kortare tid gäller för motsvarande kommunal verksamhet. Öppna en process för att se sammanfattningen och redigera typer vid behov.</small></p>
+<h2><span class="del-ikon">{{ ikon("timglas") }}</span>Processer och bevarandetider {% call hjalp("ihp-proc-hjalp", "Om bevarandetider") %}Tom bevarandetid betyder att handlingarna bevaras för alltid. Minst sju år gäller (29 kap. 16 f § skollagen), om inte en kortare tid gäller för motsvarande kommunal verksamhet. Öppna en process för att se sammanfattningen och redigera typer vid behov.{% endcall %}</h2>
 <details class="hjalp-ruta"><summary>Så fyller du i raderna</summary>
 <dl>{% for f, rub in [("namn", "Handling"), ("hantering", "Hantering"), ("forvaring", "Var"), ("sekretess", "Sekretess"), ("personuppgifter", "Personuppgifter"), ("bevarande", "Bevarande"), ("stod", "Stöd")] %}<dt>{{ rub }}</dt><dd>{{ hjalp[f] }}</dd>{% endfor %}</dl>
 <p>Tiderna i mallen är förslag efter SKR:s gallringsråd. Stäm av dem mot kommunens gallringsbeslut. Lägg till en typ på en tom rad. Ta bort en typ genom att tömma namnet.</p>
 </details>
 {% for p in plan.processer %}
 {% set typer = p.typer or [] %}
-<details class="ihp-process"{% if loop.first %} open{% endif %}>
+<details class="ihp-process"{% if loop.first and not g %} open{% endif %}>
 <summary>{{ p.kod }} {{ p.namn }} <small>– {{ (p.bevarandetid_ar ~ " år") if p.bevarandetid_ar is not none else "bevaras" }} · {{ typer | length }} {{ "typ" if typer | length == 1 else "typer" }}</small></summary>
 <p><small>{{ p.beskrivning }}</small></p>
 <div class="tabellram">
