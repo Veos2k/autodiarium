@@ -665,10 +665,10 @@ def anmalningspliktiga_beslut(conn, fran=None, till=None):
     # Summering för samma period
     where_beg, params_beg = [], []
     if fran:
-        where_beg.append("substr(inkom_at, 1, 10) >= ?")
+        where_beg.append("substr(mottagen_at, 1, 10) >= ?")
         params_beg.append(fran)
     if till:
-        where_beg.append("substr(inkom_at, 1, 10) <= ?")
+        where_beg.append("substr(mottagen_at, 1, 10) <= ?")
         params_beg.append(till)
     beg_sql = (" WHERE " + " AND ".join(where_beg)) if where_beg else ""
     beg_totalt = conn.execute(f"SELECT COUNT(*) FROM begaran{beg_sql}", params_beg).fetchone()[0]

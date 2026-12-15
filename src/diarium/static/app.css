@@ -3303,7 +3303,7 @@ details.installning.resultat-ok { background: color-mix(in srgb, var(--ok) 6%, v
    markeringen nedan: gnistan och andelen har styrelsens accentfärg (F4). */
 .styr-ingress { margin: -.25rem 0 1rem; }
 .styr-urval .stat-urval { align-items: end; }
-.styr-urval input:is([type=month], [type=week], [type=number]) { font: inherit; color: var(--text); background: var(--surface);
+.styr-urval input:is([type=date], [type=month], [type=week], [type=number]) { font: inherit; color: var(--text); background: var(--surface);
   padding: .55rem .7rem; border: 1px solid var(--border-strong); border-radius: calc(var(--radie) * .7); min-width: 11rem; }
 .styr-bladdra { display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; margin: .5rem 0 .25rem; }
 .styr-bladdra a { font-weight: 600; }
@@ -3378,9 +3378,13 @@ details.installning.resultat-ok { background: color-mix(in srgb, var(--ok) 6%, v
 .styr-topp .styr-bladdra a:hover { background: rgba(255, 255, 255, .22); }
 .styr-period { margin: 0 0 .9rem; font-size: clamp(1.2rem, 1rem + .8vw, 1.6rem); font-weight: 750; letter-spacing: -.01em; }
 .styr-period small { font-size: .95rem; font-weight: 500; }
-.styr-urval .stat-urval { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: end; }
+.styr-urval .stat-urval { display: flex; flex-wrap: wrap; gap: .65rem 1rem; align-items: end; }
 .styr-urval .form-row { margin: 0; }
-.styr-visa button { background: #fff; color: #1e1b4b; }
+.styr-visa { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.styr-visa button { background: #fff; color: #1e1b4b; min-height: 2.65rem; padding: .55rem 1.25rem; }
+.styr-visa .styr-rensa { padding: .45rem .9rem; border-radius: 999px; background: rgba(255, 255, 255, .14);
+  border: 1px solid rgba(255, 255, 255, .28); text-decoration: none; font-weight: 600; font-size: .92rem; }
+.styr-visa .styr-rensa:hover { background: rgba(255, 255, 255, .24); }
 .styr-tips { margin: .5rem 0 0; font-size: .9rem; }
 
 /* Talen i toppen: glasrutor med ämnets färg överst och på talet. */
@@ -3417,9 +3421,11 @@ details.installning.resultat-ok { background: color-mix(in srgb, var(--ok) 6%, v
 .styr-tal meter { width: 100%; }
 @media (prefers-reduced-motion: reduce) { .styr-tal a { transition: none; } .styr-tal a:hover { transform: none; } }
 @media (max-width: 600px) {
+  .styr-topp h1 { font-size: clamp(1.55rem, 6.2vw, 2rem); overflow-wrap: break-word; hyphens: auto; }
   .styr-tal, .styr-sok ~ .styr-tal { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
   .styr-tal a, .styr-tal .styr-tal-ruta { padding: .8rem .8rem .75rem; }
   .styr-tal-n { font-size: 1.9rem; }
+  .styr-tal-text { font-size: .84rem; }
   .styr-topp-rad { font-size: .98rem; }
 }
 
@@ -3454,6 +3460,10 @@ details.kort.styr-del > summary { box-shadow: inset 0 5px 0 var(--amne); border-
 .styr-del .diagram [fill="#8ebcd5"] { fill: color-mix(in srgb, var(--amne-handlingar) 45%, #fff); }
 .styr-del .styr-fakta > div { background: color-mix(in srgb, var(--amne) 7%, var(--surface)); box-shadow: inset 3px 0 0 var(--amne); }
 .styr-del .styr-fakta dd { color: color-mix(in srgb, var(--amne) 75%, var(--text)); }
+.deleg-tabell .deleg-num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.deleg-tabell .deleg-nej { color: var(--muted); }
+.deleg-tom { margin: .5rem 0 0; }
+.deleg-fotnot { margin: 1.25rem 0 0; padding-top: .85rem; border-top: 1px solid var(--border); color: var(--muted); font-size: .88rem; line-height: 1.5; }
 .amne-etikett { background: color-mix(in srgb, var(--amne, #64748b) 13%, var(--surface)) !important;
   color: color-mix(in srgb, var(--amne, #64748b) 62%, var(--text)) !important; /* 62 %: minst 4,5:1 i alla teman (granskningen 2026-11-18) */
   border: 1px solid color-mix(in srgb, var(--amne, #64748b) 35%, transparent) !important; }

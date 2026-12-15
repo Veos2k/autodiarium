@@ -5145,7 +5145,7 @@ def avgiftsbeslut_skapa(conn, store, begaran_id, aktor, motivering="", belopp=No
     ersatt = {
         "{{diarienummer}}": arende_nr,
         "{{sokande_eller_anonym}}": (beg.get("sokande") or "").strip() or "Anonym sökande",
-        "{{begaran_datum}}": (beg.get("inkom_at") or now.isoformat())[:10],
+        "{{begaran_datum}}": (beg.get("mottagen_at") or now.isoformat())[:10],
         "{{begarda_handlingar}}": begarda_str,
         "{{avgift_belopp}}": belopp_str,
         "{{berakning}}": berakning,

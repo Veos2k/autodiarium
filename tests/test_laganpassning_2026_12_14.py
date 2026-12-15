@@ -103,7 +103,7 @@ def test_k2_anonymiserad_delegationsforteckning_for_styrelsen(env):
     logga_in(client, "EHT")
     assert client.get("/huvudman/delegationsbeslut", follow_redirects=False).status_code in (302, 303, 403)
 
-    # Positiv kontroll: HUVUDMAN, ADMIN, BESLUTSFATTARE och REVISOR ser sidan utan sökandenamn.
+    # Positiv kontroll: HUVUDMAN, ADMIN, BESLUTSFATTARE och REVISOR ser sidan utan sökandenamn (både med och utan datumfilter).
     for roll in ("HUVUDMAN", "ADMIN", "BESLUTSFATTARE", "REVISOR"):
         logga_in(client, roll)
         r = client.get("/huvudman/delegationsbeslut")
@@ -113,6 +113,8 @@ def test_k2_anonymiserad_delegationsforteckning_for_styrelsen(env):
         assert "Hemlig Sökande Persson" not in text
         assert "sokande@example.se" not in text
         assert "Vanlig Utlamningsson" not in text
+    r_filt = client.get("/huvudman/delegationsbeslut?fran=2020-01-01&till=2030-12-31")
+    assert r_filt.status_code == 200 and "Avslag" in r_filt.text and "Rensa" in r_filt.text
 
 
 def test_k3_och_k4_betalsatt_sarskilt_avgiftsbeslut_och_overklagande_till_skatteverket(env):
