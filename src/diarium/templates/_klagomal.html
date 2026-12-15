@@ -196,7 +196,7 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
 <div class="knapprad klagomal-knappar" id="klagomal-begar-knapp">
 <form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button" class="inline klagomal-begar">
     <input type="hidden" name="steg" value="begar_yttrande">
-    <label for="yt-senast">Yttrandet senast</label><input type="date" id="yt-senast" name="yttrande_senast">
+    <div class="form-row"><label for="yt-senast">Yttrandet senast</label><input type="date" id="yt-senast" name="yttrande_senast"></div>
     <button type="submit"{% if nu_steg != "yttrande" %} class="sekundar"{% endif %}>Begär yttrande från rektor</button></form>
 </div>
 {% endif %}

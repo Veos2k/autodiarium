@@ -70,6 +70,8 @@ td:first-child:has(input[type=checkbox]) { width: 2.5rem; }
 
 /* Formulär */
 .form-row { margin-bottom: 1rem; }
+/* Avstånd när en knapp står direkt efter ett fält i ett formulär utan .form-row eller .knapprad. */
+:where(form:not(.inline):not(.knapprad)) > :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea) + button { margin-top: .65rem; }
 label, .form-row label { display: block; font-size: .9rem; font-weight: 600; margin-bottom: .3rem; }
 input[type=text], input:not([type]), input[type=password], input[type=email], input[type=search], input[type=date],
 input[type=datetime-local], input[type=number], textarea, select { width: 100%; max-width: 32rem; font: inherit; color: var(--text); background: var(--surface);
@@ -3079,7 +3081,9 @@ details.eht-fall[open] > summary { margin-bottom: .8rem; }
    Avstånd till korten ovanför, så att knappen inte ser fastklistrad ut. */
 .klagomal-fas { margin: 1.15rem 0 .35rem; font-size: .82rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
 .klagomal-knappar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .75rem 0 .5rem; }
-.klagomal-begar { display: inline-flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+form.inline.klagomal-begar { display: inline-flex; flex-wrap: wrap; gap: .6rem .85rem; align-items: end; }
+form.inline.klagomal-begar .form-row { margin: 0; }
+form.inline.klagomal-begar input[type=date] { width: auto; min-width: 11rem; }
 .klagomal-yttrande-form { flex: 1 0 100%; }
 .klagomal-knappar form.inline button:not(.liten) { padding: .6rem 1.2rem; font-size: 1rem; }
 /* Rektorns svar: etiketten, textrutan och knappen under varandra, i linje till vänster (skärmbilden 2026-11-13). */
