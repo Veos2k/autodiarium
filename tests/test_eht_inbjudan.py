@@ -58,7 +58,8 @@ def test_klagomal_diariearende_inbjudan_och_fel_roller(env):
     # 3. Rektorn bjuder in EHT; inbjuden ser, antecknar, laddar upp fil men får inte avsluta/ta/bjuda in; rektorn tar bort.
     logga_in(client, "BESLUTSFATTARE")
     ruta = BeautifulSoup(client.get(f"/arenden/{aid}").text, "html.parser").select_one("#eht-inbjudan")
-    assert ruta and ruta.select_one(f"select[name=anvandare_id] option[value='{eva}']")
+    assert ruta and ruta.name == "details" and not ruta.has_attr("open"), "ihopfälld när ingen i elevhälsan är inbjuden"
+    assert ruta.select_one(f"select[name=anvandare_id] option[value='{eva}']")
     assert client.post(f"/api/arenden/{aid}/eht-inbjudan", data={"anvandare_id": str(eva)}, headers=cid(client)).json() == {"ok": True, "redan": False}
     assert client.post(f"/api/arenden/{aid}/eht-inbjudan", data={"anvandare_id": str(eva)}, headers=cid(client)).json()["redan"] is True
     c = sqlite3.connect(db)
@@ -66,7 +67,9 @@ def test_klagomal_diariearende_inbjudan_och_fel_roller(env):
     efter = c.execute("SELECT efter FROM audit_logg WHERE tabell = 'arende_inbjudan' ORDER BY id DESC LIMIT 1").fetchone()[0]
     c.close()
     assert json.loads(efter) == {"arende_id": aid, "anvandare_id": eva}
-    assert "Eva" in BeautifulSoup(client.get(f"/arenden/{aid}").text, "html.parser").select_one("#eht-inbjudan ul.inbjudna").get_text()
+    ruta_inbjuden = BeautifulSoup(client.get(f"/arenden/{aid}").text, "html.parser").select_one("#eht-inbjudan")
+    assert ruta_inbjuden and ruta_inbjuden.has_attr("open")
+    assert "Eva" in ruta_inbjuden.select_one("ul.inbjudna").get_text()
 
     logga_in(client, "EHT")
     assert BeautifulSoup(client.get("/eht").text, "html.parser").select_one(f"#inbjudna a[href='/eht/arenden/{aid}']")

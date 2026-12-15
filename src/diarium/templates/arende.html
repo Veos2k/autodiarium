@@ -378,8 +378,8 @@
    bara det här ärendet i EHT, läser handlingarna och lägger till anteckningar och filer. Registratorn ser vilka som är
    inbjudna. #}
 {% if not elev and not arende_ar_begaran and user.roll in ("ADMIN", "BESLUTSFATTARE") and (inbjudna or (user.roll == "BESLUTSFATTARE" and arende.status_kod != "AVSLUTAD")) %}
-<section class="kort" id="eht-inbjudan" aria-labelledby="eht-inbjudan-rubrik">
-<h2 id="eht-inbjudan-rubrik"><span class="del-ikon">{{ ikon("personer") }}</span>Elevhälsan i ärendet</h2>
+<details class="kort fallbar" id="eht-inbjudan"{% if inbjudna %} open{% endif %}>
+<summary id="eht-inbjudan-rubrik"><span class="del-ikon">{{ ikon("personer") }}</span><span class="sum-rubrik">Elevhälsan i ärendet</span><span class="kort-om">{% if inbjudna %}{{ inbjudna | length }} {{ "inbjuden" if inbjudna | length == 1 else "inbjudna" }}{% else %}Ingen inbjuden{% endif %}</span></summary>
 {% if inbjudna %}
 <ul class="inbjudna">
 {% for i in inbjudna %}
@@ -409,7 +409,7 @@
 <p><small>Alla i elevhälsan är redan inbjudna, eller så finns ingen användare med rollen Elevhälsoteamet.</small></p>
 {% endif %}
 {% endif %}
-</section>
+</details>
 {% endif %}
 
 {# Klagomålet: stegen och beslutet för alla som ser ärendet, också revisorn (beslut B5 2026-11-11). Formulären visas
