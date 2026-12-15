@@ -24,4 +24,4 @@
 | **Etapp 2** | `_klagomal.html`, `_klagomal_fragor.html`, `klagomal_sida.html`, `huvudman.html`, `huvudman_anmalan.html` | Klar |
 | **Etapp 3** | `eht.html`, `eht_arende.html`, `tjanst.html`, `tjanst_lamna.html` | Klar |
 | **Etapp 4** | `installningar.html`, `styrdokument.html`, `styrdokument_sida.html`, `ihp.html`, `gallring.html`, `kalendarium.html`, `inlamningar.html`, `mitt_konto.html`, `konsekvensbedomningar.html`, `revisor.html` | Klar |
-| **Verifiering** | Full pytest-svit + visuell genomgång i headless Chrome över alla 6 roller + Personalingången | Pågår |
+| **Verifiering** | Full pytest-svit (`1850 passed`) + visuell och DOM-genomgång i headless Chrome över alla 6 roller + publika/personalingång (`37/37 OK`, desktop + mobil) | Klar |
