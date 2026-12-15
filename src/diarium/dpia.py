@@ -252,11 +252,11 @@ SYSTEM = ("Du hjälper en svensk skola att skriva ett utkast till en konsekvensb
 def _llm(system, prompt, schema):
     """Ett anrop till den lokala språkmodellen (samma som chatten). Går att byta ut i testerna."""
     import httpx
-    from .agent import get_llm_url, llm_huvud, llm_modell
+    from .agent import get_llm_url, llm_huvud, llm_modell, llm_sparrade
     body = {"model": llm_modell(), "temperature": 0.2,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
             "response_format": {"type": "json_schema", "json_schema": {"name": "dpia", "schema": schema}},
-            "chat_template_kwargs": {"enable_thinking": True}}
+            "chat_template_kwargs": {"enable_thinking": True}, **llm_sparrade()}
     r = httpx.post(f"{get_llm_url()}/v1/chat/completions", json=body, headers=llm_huvud(), timeout=1200)
     r.raise_for_status()
     return json.loads(r.json()["choices"][0]["message"]["content"])

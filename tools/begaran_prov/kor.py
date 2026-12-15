@@ -78,7 +78,11 @@ def kor_fall(nr, text, facit):
     t0 = time.time()
     # Som agenten: utan tanke när koden har ASK_LLM_UTAN_TANKE (BV10; inte i äldre versioner).
     fraga = functools.partial(llm, tank=False) if hasattr(agent, "ASK_LLM_UTAN_TANKE") else llm
-    asyncio.run(agent.begaran_forslag_once(call_tool, fraga))
+    # Som agenten: valet tänker när koden har begaran_val_llm (BV11), om inte DIARIUM_BEGARAN_VAL_TANKE=0.
+    val = {}
+    if hasattr(agent, "begaran_val_llm"):
+        val["val_llm"] = functools.partial(llm, tank=agent.begaran_val_llm() is agent.ask_llm)
+    asyncio.run(agent.begaran_forslag_once(call_tool, fraga, **val))
     tid = round(time.time() - t0, 1)
     valda = {r[0] for r in c.execute("SELECT handling_id FROM begaran_handling WHERE begaran_id = ?", (bid,))}
     b = c.execute("SELECT ai_sokord, ai_fel FROM begaran WHERE id = ?", (bid,)).fetchone()

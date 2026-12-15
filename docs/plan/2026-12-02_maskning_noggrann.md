@@ -29,6 +29,9 @@ hänsyn till stor bokstav.
 | MN6 | Kontrollen tänker inte (BV10). Bilderna är 100 dpi, högst `MASK_BILDER` = 4 sidor per fil; texten täcker resten. En bild tar ca 20 s på llamAmpere (prov 2026-12-02). |
 | MN7 | Instruktionen är kort och bygger på sunt förnuft: maska det som kan peka ut eleven, familjen eller andra privatpersoner och som lagrummet skyddar, inget annat. Att maska för mycket är också fel. |
 | MN8 | Provbänk: `tools/granskning_prov/kor.py --maskning` kör förslag och kontroll på de 18 sekretessmarkerade handlingarna i en kopia av demons databas och räknar läsbara elevnamn, för mycket maskade ord, varv och tid. |
+| MN9 | Kontrollen får inte ta bort rutan över ett helt namn (två eller tre ord med stor bokstav) som AI:n själv valde. Ett vanligt ord eller en namndel får den ta bort som förut. Skäl: provet 2026-12-15 med Swift-Qwen4, där kontrollen tog bort alla rutor och bara lade tillbaka förnamnet. Test: `tests/test_maskning_helt_namn.py`. |
+| MN11 | I frågan om personal skriver modellen skälet först och listan sedan. Skäl: samma prov, där modellen skrev eleven i listan över personal fast skälet sa "Bella Berg är eleven"; eleven blev läsbar. |
+| MN10 | Instruktionen säger att också ett kort mejl från en förälder kan avslöja något känsligt om barnet. Skäl: samma prov, där ett mejl om att en elev blev knuffad inte maskades alls. |
 
 Utan en modell för kontrollen (testernas falska modeller) går maskningen som förut: förslaget sparas direkt, men
 med MN1 och MN3.

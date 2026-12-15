@@ -176,10 +176,13 @@ PROCESS_REGLER = [
     "Välj processen efter vad handlingen handlar om, inte efter vem som skickade den eller hur den kom in.",
     "Styrelse, styrdokument, delegation, kvalitetsarbete och tillsyn (Skolinspektionen m.fl.) hör till 1.1 Ledning och styrning.",
     "En begäran om allmän handling, ett överklagande och en begäran enligt GDPR hör till 1.2 Offentlighet och dataskydd. Den begärda handlingen behåller sin egen process.",
-    "Lokaler, fastighet, brandskydd, IT-drift, skolskjuts och skolmåltider hör till 2.1 Lokaler och service.",
+    "Lokaler, fastighet, brandskydd, IT-drift, skolskjuts och skolmåltider hör till 2.1 Lokaler och service. "
+    "Skolskjuts är elevernas dagliga resa till och från skolan. En utflykt, också bussen dit, hör till 3.2.",
     "Disciplinära åtgärder och omhändertagande av föremål (5 kap. skollagen), klagomål mot utbildningen (4 kap. 8 §) samt tillbud och olycksfall hör till 3.2 Trygghet och elevmiljö.",
     "Kränkande behandling, trakasserier och oro för en enskild elev hör alltid till 3.3 Elevhälsa, "
-    "också anmälan, utredning och åtgärder.",
+    "också anmälan, utredning och åtgärder. Våld och hot mellan elever är kränkande behandling (3.3), inte ett tillbud. "
+    "Skyddade personuppgifter för en elev: 3.3.",
+    "Elevrådets protokoll är inte ledning och styrning: välj efter vad mötet handlar om.",
     "Passar två processer: välj den med längst bevarandetid, eller den som skyddar eleven bäst.",
     "Bevarandetiderna följer er informationshanteringsplan. Justera dem där.",
 ]

@@ -13,7 +13,7 @@ import httpx
 
 from .katalog import wiki_sok, ladda_mallar, ladda_wiki, CONTENT_DIR, LAGRUM
 from . import service
-from .agent import get_llm_url, llm_huvud, llm_modell
+from .agent import get_llm_url, llm_huvud, llm_modell, llm_sparrade
 from .kalendarium import UPPREPA
 
 
@@ -617,7 +617,7 @@ async def anropa_llm(messages, tools):
     if os.environ.get("DIARIUM_CHATT_TANKE") == "av":
         tank = {"enable_thinking": False}
     body = {"model": llm_modell(), "temperature": 0, "messages": messages, "chat_template_kwargs": tank,
-            **({"tools": tools} if tools else {})}
+            **({"tools": tools} if tools else {}), **llm_sparrade()}
     from .agent import oppen_plats
     skicka = STROM.get()
     async with oppen_plats():

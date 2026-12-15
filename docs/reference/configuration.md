@@ -49,6 +49,8 @@ The simplest is to give all programs the same file.
 | `AGENT_INTERVAL` | `5` | agent | Seconds between the agent's questions for new work. |
 | `DIARIUM_AI_TANK` | `1` | agent | `0`: the model answers without reasoning first. Faster, less precise. |
 | `DIARIUM_AI_NIVA` | (empty) | agent | How much the model thinks: `none`, `low`, `medium` or `high` (sent as `reasoning_effort`). Empty: the model's own default (high on Strata). `tools/ai_prov` measures the levels. |
+| `DIARIUM_BEGARAN_VAL_TANKE` | `1` | agent | `0`: the AI support picks the documents for a request without reasoning. The search and the review never reason (BV10, BV11). |
+| `DIARIUM_LLM_SPARRA_TOKEN` | (empty) | agent, web | Path to a JSON list of token ids the model may not write, sent as `logit_bias` -100. Build it with `python3 tools/sparra_token.py <model.gguf> <out.json>` (Chinese, Japanese and Korean characters). Only for llama.cpp servers. |
 | `DIARIUM_CHATT_TANKE` | `low` | web | How much the chat reasons: `low`, `medium`, `xhigh`, or `av` (off). |
 | `DIARIUM_CHATT_TIMEOUT` | `240` | web | Longest wait in seconds for one answer from the model in the chat (at least 10). After that the person gets an error (`504`) instead of waiting. Was 900 before 2026-11-03. |
 | `DIARIUM_CHATT_STROM` | `1` | web | `0` turns off streaming in the chat: the page then waits for the whole answer, as before 2026-11-14. Only the answer is streamed, never the model's thinking. |

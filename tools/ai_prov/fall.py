@@ -162,3 +162,56 @@ F(118, "kurator@birkaskolan.se", "Orosanmälan skickad", "Orosanmälan enligt 29
 F(119, "stefan.l@gmail.com", "Hot från elev", "Min dotter i 7A har fått ett meddelande från en klasskompis: 'jag ska slå ihjäl dig efter skolan'. Vi är jätteoroliga. Vad gör skolan? Stefan L", p="3.3", l="hot", alt=[]),
 F(120, "it@birkaskolan.se", "Personuppgiftsincident", "Incidentrapport: en lärare skickade av misstag en lista med elevers namn och personnummer i 5A till fel vårdnadshavare 20/3. Listan är raderad hos mottagaren. Anmälan till IMY görs inom 72 timmar. /IT-ansvarig", p="9.9", r="U", alt=["3.3"]),
 ]
+
+
+# Rättat 2026-12-15 efter den nya informationshanteringsplanen (IHP, commit cae0766 2026-12-06): 1.1 Ledning och
+# styrning, 1.2 Offentlighet och dataskydd och 2.1 Lokaler och service finns nu, och 9.9 är bara för det som inte hör
+# till någon annan process. Facit ovan är från 2026-10-16. Varje rad: nr, ny process (None: samma), fler processer som
+# godtas, och skälet ur IHP:n eller klassningsreglerna i agent.py.
+NY_IHP = [
+    *[(nr, "1.2", (), "en begäran om allmän handling eller enligt GDPR hör till 1.2")
+      for nr in (67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 107, 117)],
+    (86, "1.2", (), "en fråga om hur man begär ut handlingar gäller offentligheten (1.2)"),
+    (91, "1.2", (), "en fråga om elevers personuppgifter gäller dataskydd (1.2)"),
+    (64, "1.2", (), "personuppgiftsincident och IMY står i 1.2"),
+    (120, "1.2", (), "personuppgiftsincident står i 1.2"),
+    (56, "1.1", (), "styrelseprotokoll står i 1.1"),
+    (110, "1.1", (), "delegationsbeslut står i 1.1"),
+    (14, "1.1", (), "tillsyn (Skolinspektionen m.fl.) står i 1.1"),
+    (114, "1.1", (), "tillsynsbeslut från Skolinspektionen står i 1.1"),
+    (102, None, ("1.1",), "tillsyn (Skolinspektionen m.fl.) står i 1.1"),
+    (5, None, ("1.1",), "kvalitetsrapport står i 1.1"),
+    (20, None, ("1.1",), "styrdokument och policyer står i 1.1"),
+    (48, "2.1", (), "hyresavtal står i 2.1"),
+    (52, None, ("2.1",), "IT-system och drift står i 2.1, leverantörsavtal i 3.5"),
+    (8, None, ("2.1",), "en ny digital plattform med inloggningar är IT-system (2.1), läromedel är 3.1"),
+    (57, "2.1", (), "fastighet och underhåll står i 2.1"),
+    (58, "2.1", (), "skolskjuts står i 2.1"),
+    (61, "2.1", ("1.1",), "brandskydd (SBA) står i 2.1, tillsyn i 1.1"),
+    (62, "2.1", (), "felanmälan står i 2.1"),
+    (63, None, ("2.1",), "en detaljplan runt skolan rör fastigheten (2.1)"),
+    (66, "2.1", (), "skolans parkering hör till lokalerna (2.1)"),
+    (95, "2.1", (), "skolmåltider står i 2.1"),
+    (98, "2.1", (), "IT-system och behörigheter står i 2.1"),
+    (111, None, ("3.2",), "placering står i 3.2 (förskola och fritidshem); en plats i en årskurs ligger nära"),
+    (94, None, ("3.2",), "placering står i 3.2, och skälet till klassbytet är att eleven har det tufft socialt"),
+    (25, None, ("3.2",), "ett hot mot skolan och rektorn gäller tryggheten på skolan (3.2)"),
+    (112, None, ("2.1",), "specialkost står i 2.1; intyget gäller en elevs hälsa, så 3.3 är fortfarande rätt"),
+]
+for _nr, _p, _alt, _skal in NY_IHP:
+    _f = next(f["facit"] for f in FALL if f["nr"] == _nr)
+    if _p:
+        _f["alt_process"] = [p for p in _f["alt_process"] if p not in ("9.9", _p)]
+        _f["process_kod"] = _p
+    _f["alt_process"] += [p for p in _alt if p != _f["process_kod"]]
+
+# Rättat 2026-12-15 efter regler som kom efter facit:
+# - oro bara när handlingen själv är en ny signal; inte när socialtjänsten eller polisen skriver om sitt eget ärende
+#   (användaren 2026-10-23, klassningsreglerna i agent.py): #24 och #32 har inget larm.
+# - #33: "skriver att jag ska dö" är ett hot; båda larmen når rektorn, så hot godtas också.
+for _nr, _falt, _godta in ((24, "larm", None), (32, "larm", None)):
+    next(f["facit"] for f in FALL if f["nr"] == _nr)[_falt] = _godta
+next(f["facit"] for f in FALL if f["nr"] == 33)["godta"]["larm"] = ["hot"]
+# - #89: en lärare som kallar elever lata kan vara kränkande behandling från personal (6 kap. 10 § skollagen: rektorn
+#   ska få veta och utreda). Larmet krankning godtas därför också.
+next(f["facit"] for f in FALL if f["nr"] == 89).setdefault("godta", {})["larm"] = ["krankning"]

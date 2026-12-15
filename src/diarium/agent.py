@@ -67,13 +67,19 @@ Beskrivningen döljs aldrig: skriv den alltid neutral, utan namn och känsliga u
 avsikt: tf_begaran bara när någon uttryckligen ber att få ta del av eller få kopior av handlingar (offentlighetsprincipen).
 gdpr_begaran bara när någon uttryckligen begär ut sina egna personuppgifter (registerutdrag enligt GDPR). Ett klagomål,
 en fråga, en ansökan, en anmälan eller ett samtal om något annat är inkommen_handling, också när det gäller elever.
+ej_allman bara för ett rent privat mejl som inte gäller skolans arbete, till exempel två kollegor som bestämmer
+lunch. Det får allman_status EJ_ALLMAN, inte RINGA_BETYDELSE.
 
 riktning: INKOMMEN när handlingen kom till skolan utifrån: från en vårdnadshavare, en elev, en annan myndighet,
 ett företag eller någon annan utanför skolan. UPPRATTAD när någon som arbetar på skolan skrev den: en
 tjänsteanteckning, minnesanteckningar, ett protokoll, en anmälan som personalen skrev, en rapport eller en plan.
 Det som avgör är vem som skrev och ur vems perspektiv, inte hur den kom till diariet. En lärare eller
 skolsköterska som skriver "vi", "eleven", "föräldern ringde" eller "åtgärder: skolan ska ..." skriver som personal.
-Ett mejl mellan två på skolan kommer inte in till skolan: det är upprättat. Se också ledtradar i handlingen.
+Ett mejl mellan två på skolan om arbetet kommer inte in till skolan: det är upprättat. Ett privat mejl mellan två
+kollegor (lunch, fika, privata planer) gäller inte arbetet: avsikt ej_allman. Huvudmannen (styrelsen, HR och
+ledningen hos huvudmannen) och skolan är samma organisation, och skyddsombudet är anställt på skolan: det de skriver
+är upprättat. Ett utskick från skolan, fritidshemmet eller förskolan till vårdnadshavare är upprättat och allmänt.
+Se också ledtrådar i handlingen.
 inlamning: kom handlingen från en inlämningsmapp står här vad som läggs i mappen, enligt skolan (till exempel
 "tjänsteanteckningar som personalen skriver" eller "skannade brev som kommer in"). Det är en stark ledtråd.
 upprattad_av: när riktning är UPPRATTAD, vem på skolan som skrev den (namn, eller roll som "skolsköterskan" om
@@ -87,7 +93,8 @@ begär yttrande eller beslutar om brister. delgivning: skolan delges något, til
 Prioritera hot, vald, krankning, oro och skyddad_identitet om handlingen gäller en elev eller anställd.
 oro bara när handlingen själv är en ny signal om att ett barn far illa, som skolan kan behöva anmäla. Inte när
 socialtjänsten, polisen, BUP eller en annan myndighet skriver om sitt eget ärende: de vet redan, och larmet ger rektorn
-inget att göra (användaren 2026-10-23).
+inget att göra (användaren 2026-10-23). Inte heller när någon klagar på säkerheten eller tillsynen på skolan, till
+exempel för få rastvakter: det är ett klagomål eller tillbud utan larm.
 osakerheter: lista bara fält där handlingen verkligen är tvetydig, motsägelsefull eller ofullständig (ALLMAN_STATUS,
 PROCESS, AVSANDARE_MOTTAGARE, DATUM, BESKRIVNING). Lämna tom lista [] när handlingen är tydlig, till exempel en
 standardblankett från Personalingången eller ett dokument som direkt matchar en process och handlingstyp i IHP:n.
@@ -120,6 +127,20 @@ def llm_huvud():
     if os.environ.get("LOCAL_LLM_KEY"):
         huvud["Authorization"] = f"Bearer {os.environ['LOCAL_LLM_KEY']}"
     return huvud
+
+
+@functools.cache
+def _sparrade(sokvag):
+    with open(sokvag) as f:
+        return [[int(t), -100] for t in json.load(f)]
+
+
+def llm_sparrade():
+    """Fältet logit_bias till modellservern: token som modellen inte får skriva, från filen i
+    DIARIUM_LLM_SPARRA_TOKEN (tools/sparra_token.py). Swift-Qwen4 skrev ibland kinesiska tecken i ett svenskt svar.
+    Listan med id (inte ett objekt med id som text, som llama.cpp tolkar som text att dela upp: 5 s per fråga)."""
+    sokvag = os.environ.get("DIARIUM_LLM_SPARRA_TOKEN")
+    return {"logit_bias": _sparrade(sokvag)} if sokvag else {}
 
 
 # Det modellen själv säger att den är osäker på. Osäkerhet om sekretess eller om handlingen är allmän ger röd färg,
@@ -275,7 +296,8 @@ async def ask_llm(prompt, system_prompt=None, schema=None, tank=None, bilder=Non
         "temperature": 0,
         "max_tokens": MAX_TOKENS,
         "response_format": ({"type": "json_schema", "json_schema": {"name": "klassa", "schema": schema}}
-                            if schema else {"type": "json_object"})
+                            if schema else {"type": "json_object"}),
+        **llm_sparrade(),
     }
 
     # Strata (andra servrar bryr sig inte om fälten): varje fråga står för sig, så ingen sparad mellanpunkt efter den.
@@ -337,6 +359,13 @@ async def ask_llm(prompt, system_prompt=None, schema=None, tank=None, bilder=Non
 # maskning). Tanken gav inte fler rätt men tog dubbelt så lång tid (provbänkarna tools/begaran_prov och
 # tools/granskning_prov, beslut av användaren 2026-12-02, BV10).
 ASK_LLM_UTAN_TANKE = functools.partial(ask_llm, tank=False)
+
+
+def begaran_val_llm():
+    """Valet av handlingar i en begäran tänker (BV11): utan tanke valde Swift-Qwen4 ett protokoll från fel månad och
+    handlingar som bara hittades med ett annat ord än begärans; med tanke var tools/begaran_prov rätt i alla fall och
+    inte långsammare (2026-12-15). DIARIUM_BEGARAN_VAL_TANKE=0 stänger av."""
+    return ASK_LLM_UTAN_TANKE if os.environ.get("DIARIUM_BEGARAN_VAL_TANKE") == "0" else ask_llm
 
 
 async def ask_vision(bild_b64, prompt):
@@ -810,7 +839,8 @@ MASK_VARV = 4  # högst så många kontroller av maskningen per fil (MN5)
 
 MASK_VAD = """Bestäm själv, med sunt förnuft, vad som ska maskas när dokumentet lämnas ut till den som begär: det som kan
 peka ut eleven, familjen eller någon annan privatperson och som lagrummet skyddar. Inget annat: att maska för mycket är
-också fel. Är lagrummet OSL 23:2 st.3 (tredje stycket) är ett namn offentligt: maska det bara om det finns en särskild
+också fel. Också ett kort mejl från en förälder kan avslöja något känsligt om barnet, till exempel att barnet blev
+knuffat eller är sjukt: maska då det som pekar ut barnet. Är lagrummet OSL 23:2 st.3 (tredje stycket) är ett namn offentligt: maska det bara om det finns en särskild
 anledning, till exempel skyddad identitet eller hot.
 Servern maskar en text överallt där den står, men bara som hela ord. Ett helt namn maskas också i delar: förnamnet och
 efternamnet var för sig. Ska bara en del av ett ord maskas, till exempel de fyra sista siffrorna i ett personnummer:
@@ -830,13 +860,18 @@ _KONTROLL_SCHEMA = {
 }
 
 
+def _helt_namn(text):
+    """Två eller tre ord med stor bokstav, till exempel "Wilma Wall"."""
+    delar = text.split()
+    return 2 <= len(delar) <= 3 and all(d[0].isupper() and d.replace("-", "").isalpha() for d in delar)
+
+
 def _med_namndelar(rutor):
     """MN3: ett helt namn (två eller tre ord med stor bokstav) maskas också i delar, som hela ord."""
     ut = list(rutor)
     for r in rutor:
         delar = r["text"].split()
-        if r.get("hela_ord", True) and 2 <= len(delar) <= 3 and all(
-                d[0].isupper() and d.replace("-", "").isalpha() for d in delar):
+        if r.get("hela_ord", True) and _helt_namn(r["text"]):
             # En initial ("V E") blir ingen egen ruta: då maskas varje fristående "e" i texten (provet 2026-12-02, handling 61).
             ut += [{"text": d, "hela_ord": True} for d in delar
                    if len(d) >= 2 and not any(_norm(x["text"]).lower() == d.lower() and x.get("hela_ord", True) for x in ut)]
@@ -864,11 +899,14 @@ en annan elev, en förälder eller någon annan privatperson är inte personal. 
 Texterna:
 {chr(10).join(f'- {t}' for t in texter)}
 
-personal: de texter som är personal (kan vara tom). skal: en kort mening.""", BEGARAN_SYSTEM, {
+skal: först en kort mening om vem varje text är. personal: sedan bara de texter som är personal (kan vara tom).""",
+        BEGARAN_SYSTEM, {
+        # skal före personal: utan tanke skrev modellen eleven i listan och "Bella Berg är eleven" i skälet (provet
+        # 2026-12-15). Med skälet först står listan efter resonemanget.
         "type": "object",
-        "properties": {"personal": {"type": "array", "items": {"type": "string", "enum": texter}},
-                       "skal": {"type": "string", "maxLength": 300}},
-        "required": ["personal", "skal"]})
+        "properties": {"skal": {"type": "string", "maxLength": 300},
+                       "personal": {"type": "array", "items": {"type": "string", "enum": texter}}},
+        "required": ["skal", "personal"]})
     personal = {t.lower() for t in sv.get("personal") or [] if t in texter}
     delar = {d for t in personal for d in t.split() if len(d) >= 2}
     return [c for c in citat if c["text"].lower() not in personal and c["text"].lower() not in delar]
@@ -901,7 +939,11 @@ lagg_till: exakta citat ur texten ovan som du ville maska men som går att läsa
 ("Elsas") eller ett förnamn ensamt. Hela_ord = false bara för en del av ett ord.
 ok = true när maskningen är som du tänkt. skal: en kort mening."""
         sv = await kontroll_llm(prompt, BEGARAN_SYSTEM, _KONTROLL_SCHEMA, bilder=[b["png"] for b in vy["bilder"]])
-        ta_bort = {n for n in sv.get("ta_bort") or [] if isinstance(n, int)}
+        # MN8: rutan över ett helt namn som AI:n valde står kvar. Kontrollen tog annars bort alla rutor och lade bara
+        # tillbaka förnamnet, och efternamnet gick att läsa (provet 2026-12-15).
+        namn = {_norm(a).lower() for a in avsikt if _helt_namn(a)}
+        ta_bort = {n for n in sv.get("ta_bort") or [] if isinstance(n, int)} - {
+            t["nr"] for t in vy["traffar"] if _norm(t["text"]).lower() in namn}
         nya = [{"text": _norm(r.get("text")), "hela_ord": r.get("hela_ord", True) is not False}
                for r in sv.get("lagg_till") or []
                if _norm(r.get("text")) and _norm(r.get("text")).lower() in _norm(doc_text).lower()]
@@ -1314,6 +1356,8 @@ Nytt sedan förra varvet:
             sokta[fraga.lower()] = {"fraga": fraga, "antal": res["antal"], "sida": res["sida"], "sidor": res["sidor"]}
             traffar = [t for t in res["traffar"] if t["id"] != b.get("kalla_handling_id")]
             nya_traffar = [t for t in traffar if t["id"] not in sett]
+            for t in nya_traffar:
+                t["hittad_med"] = fraga  # valet ska se vilket sökord som gav träffen, inte bara "träff i: text"
             sett.update((t["id"], t) for t in nya_traffar)
             rubrik = (f"Sökning \"{fraga}\": visar {res['fran']}–{res['fran'] + len(res['traffar']) - 1} av {res['antal']}."
                       if res["traffar"] else f"Sökning \"{fraga}\": inga träffar{' på den sidan' if sida > 1 else ''}.")
@@ -1334,8 +1378,8 @@ Nytt sedan förra varvet:
     return sokord, form, sokande, list(sett.values()), troliga, anteckning
 
 
-async def begaran_forslag_once(call_tool, llm, sekretess_text="", kontroll_llm=None):
-    """Gå igenom begäran som väntar och ge AI-förslag."""
+async def begaran_forslag_once(call_tool, llm, sekretess_text="", kontroll_llm=None, val_llm=None):
+    """Gå igenom begäran som väntar och ge AI-förslag. val_llm väljer handlingarna bland kandidaterna (utan: llm)."""
     from .katalog import LAGRUM
     
     vantande = await call_tool("begaran_vantande", {})
@@ -1399,8 +1443,12 @@ async def begaran_forslag_once(call_tool, llm, sekretess_text="", kontroll_llm=N
             
             # Det modellen tror hör till begäran först, högst BV_VAL (BV5).
             kandidater = sorted(kandidater, key=lambda k: k["id"] not in troliga)[:BV_VAL]
-            kand_text = "".join(f"{i+1}. {_traff_rad(k)}{' (du markerade den som trolig)' if k['id'] in troliga else ''}\n"
-                                for i, k in enumerate(kandidater))
+            def _kand_rad(k):
+                rad = _traff_rad(k)
+                if k.get("hittad_med"):
+                    rad += f" | hittad med sökningen \"{k['hittad_med']}\""
+                return rad + (" (du markerade den som trolig)" if k["id"] in troliga else "")
+            kand_text = "".join(f"- {_kand_rad(k)}\n" for k in kandidater)
             if anteckning:
                 kand_text += f"\nDina anteckningar från sökningen: {anteckning}\n"
             lagrum_text = "\n".join(f"- {n}: {v.get('skyddar', '')} (skaderekvisit: {v.get('skaderekvit', '')})"
@@ -1415,20 +1463,31 @@ Kandidat-handlingar:
 Lagrum som går att välja:
 {lagrum_text}
 
-Välj bara de handlingar som begäran gäller. Hör ingen handling i listan till begäran: svara med en tom lista.
+Välj bara de handlingar som begäran gäller. handling_id är talet inom hakparentes: 12 för [12].
+Välj en handling bara när beskrivningen, ärendets rubrik eller utdraget visar att den är det som begärs. Gissa inte, och
+välj inte en handling bara för att den tar upp samma ämne: ett protokoll som nämner ett brev är inte brevet.
+Säger begäran en tid (en månad, i höst, ett år): välj bara handlingar från den tiden. En handling från en annan tid
+är inte den som begärs, också när den är den enda av rätt sort: välj den inte.
+Hittades en handling med ett annat ord än det begäran handlar om (till exempel "vin" när begäran gäller alkohol), och
+visar inte beskrivningen, rubriken eller utdraget att den handlar om det som begärs: välj den inte.
+Hör ingen handling i listan till begäran: svara med en tom lista. Välj varje handling högst en gång.
 För varje val: handling_id (id ur listan), status (OFFENTLIG/DELVIS/SEKRETESS), lagrum (tomt om offentlig),
 skal (varför just den här handlingen är det som begärs), motivering (varför inte helt offentlig).
 Utgå från handlingens sekretessmarkering när den finns. Välj det lagrum som passar verksamheten (skola, förskola, fritidshem, elevhälsa).
 
 {VARDNADSHAVARE}"""
             
-            val_sv = await llm(val_prompt, BEGARAN_SYSTEM, val_schema)
+            val_sv = await (val_llm or llm)(val_prompt, BEGARAN_SYSTEM, val_schema)
             val = val_sv.get("val", [])
             markering = {k["id"]: list(k.get("sekretess_lagrum") or []) for k in kandidater}
             
             # Kasta påhittade handling_id som inte finns bland kandidaterna
             valid_ids = set(kandidate_ids)
             val = [v for v in val if v.get("handling_id") in valid_ids]
+            forsta = {}
+            for v in val:
+                forsta.setdefault(v["handling_id"], v)  # modellen kan välja samma handling två gånger
+            val = list(forsta.values())
             
             # Pröva känslighet: granska dokumentet innan status fastställs.
             # Registreringen gör inte sekretessprövning, så den görs här när handlingar väljs till begäran.
@@ -1836,7 +1895,7 @@ async def process_inkorg_once(token, llm_func=None):
             if not [x for x in inkorg if time.time() - _MISSLYCKADE.get(x.get("id"), 0) >= OMFORSOK_EFTER]:
                 if riktig_modell:
                     await begaran_forslag_once(mcp_call_tool(session), ASK_LLM_UTAN_TANKE, sekretess_text,
-                                           kontroll_llm=ASK_LLM_UTAN_TANKE)
+                                           kontroll_llm=ASK_LLM_UTAN_TANKE, val_llm=begaran_val_llm())
                     await tjanst_forslag_once(mcp_call_tool(session), ask_llm)
                     await begaran_granska_once(mcp_call_tool(session), ASK_LLM_UTAN_TANKE, sekretess_text,
                                            kontroll_llm=ASK_LLM_UTAN_TANKE)
@@ -2060,7 +2119,7 @@ async def process_inkorg_once(token, llm_func=None):
             # Begäran: AI-förslag på handlingar (bara med den riktiga modellen; testerna anropar steget själva).
             if riktig_modell:
                 await begaran_forslag_once(mcp_call_tool(session), ASK_LLM_UTAN_TANKE, sekretess_text,
-                                           kontroll_llm=ASK_LLM_UTAN_TANKE)
+                                           kontroll_llm=ASK_LLM_UTAN_TANKE, val_llm=begaran_val_llm())
                 await tjanst_forslag_once(mcp_call_tool(session), ask_llm)
                 await begaran_granska_once(mcp_call_tool(session), ASK_LLM_UTAN_TANKE, sekretess_text,
                                            kontroll_llm=ASK_LLM_UTAN_TANKE)

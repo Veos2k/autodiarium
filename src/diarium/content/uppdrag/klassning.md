@@ -23,8 +23,11 @@ Vid varje inkommande handling via e-post, brev, skanning eller uppladdning i UI.
   - Styrelse, styrdokument, delegation, kvalitetsarbete och tillsyn (Skolinspektionen m.fl.) hör till 1.1 Ledning och styrning.
   - En begäran om allmän handling, ett överklagande och en begäran enligt GDPR hör till 1.2 Offentlighet och dataskydd. Den begärda handlingen behåller sin egen process.
   - Lokaler, fastighet, brandskydd (SBA), IT-drift, skolskjuts och skolmåltider hör till 2.1 Lokaler och service.
+    Skolskjuts är elevernas dagliga resa till och från skolan. En utflykt, också bussen dit, hör till 3.2.
   - Disciplinära åtgärder och omhändertagande av föremål (5 kap. skollagen), klagomål mot utbildningen (4 kap. 8 §) samt tillbud och olycksfall hör till 3.2 Trygghet och elevmiljö.
   - Kränkande behandling, trakasserier och oro för en enskild elev hör alltid till 3.3 Elevhälsa, också anmälan, utredning och åtgärder.
+    Våld och hot mellan elever är kränkande behandling (3.3), inte ett tillbud. Skyddade personuppgifter för en elev: 3.3.
+  - Elevrådets protokoll är inte ledning och styrning: välj efter vad mötet handlar om.
   - En myndighet (socialtjänsten, polisen, Försäkringskassan) som begär uppgifter om en enskild elev: 3.3 Elevhälsa.
     Gäller det en anställd: 3.4 Personal.
   - Passar två processer: välj den med längst bevarandetid, eller den som skyddar eleven bäst.

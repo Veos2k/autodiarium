@@ -478,13 +478,13 @@ Svara med JSON: {"text": hela den nya sidan, "sammanfattning": vad som ändrades
 
 def _llm(system, prompt):
     import httpx
-    from .agent import get_llm_url, llm_huvud, llm_modell
+    from .agent import get_llm_url, llm_huvud, llm_modell, llm_sparrade
     url = get_llm_url()
     schema = {"type": "object", "properties": {"text": {"type": "string"}, "sammanfattning": {"type": "string"}},
               "required": ["text", "sammanfattning"]}
     body = {"model": llm_modell(), "temperature": 0, "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
             "response_format": {"type": "json_schema", "json_schema": {"name": "svar", "schema": schema}},
-            "chat_template_kwargs": {"enable_thinking": True}}
+            "chat_template_kwargs": {"enable_thinking": True}, **llm_sparrade()}
     r = httpx.post(f"{url}/v1/chat/completions", json=body, headers=llm_huvud(), timeout=900)
     r.raise_for_status()
     return json.loads(r.json()["choices"][0]["message"]["content"])

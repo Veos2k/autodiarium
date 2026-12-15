@@ -44,10 +44,23 @@ def ny_databas():
     return conn, ids
 
 
+def handling_id(conn, nyckel):
+    """Id för en handling i facit (fall.H). Stoppar om nyckeln inte pekar ut exakt en handling i den här databasen."""
+    beskrivning, rubrik, ord = nyckel
+    rader = conn.execute(
+        "SELECT h.id FROM handling h LEFT JOIN arende a ON a.id = h.arende_id LEFT JOIN fts_handling f ON f.rowid = h.id "
+        "WHERE h.makulerad_at IS NULL AND h.beskrivning = ? AND (? IS NULL OR a.rubrik = ?) "
+        "AND (? IS NULL OR f.extraherad_text LIKE '%' || ? || '%')", (beskrivning, rubrik, rubrik, ord, ord)).fetchall()
+    if len(rader) != 1:
+        raise SystemExit(f"Facit {nyckel} pekar ut {len(rader)} handlingar i {DEMO}, inte en. Rätta fall.py.")
+    return rader[0][0]
+
+
 async def kor(varv, valda):
     from diarium import agent, mcp_server
     mcp_server._check_rate = lambda: None
     conn, ids = ny_databas()
+    facit = {f["nr"]: ({handling_id(conn, n) for n in f["maste"]}, {handling_id(conn, n) for n in f["far"]}) for f in FALL}
     with conn:
         conn.execute("UPDATE tjanstebegaran SET status = 'KLAR' WHERE id NOT IN (%s)" % ",".join(
             str(ids[n]) for n in valda))
@@ -77,11 +90,12 @@ async def kor(varv, valda):
         ai = conn.execute("SELECT notering, fel, kommentar, avsla FROM tjanstebegaran_ai WHERE tjanstebegaran_id = ?",
                           (tid,)).fetchone()
         foreslagna = {r[0] for r in rader if r[1]}
-        ratt = f["maste"] <= foreslagna <= (f["maste"] | f["far"]) and not (ai and ai[1])
+        maste, far = facit[f["nr"]]
+        ratt = maste <= foreslagna <= (maste | far) and not (ai and ai[1])
         if f.get("avsla") is not None:
             ratt = ratt and bool(ai and ai[3]) == f["avsla"]
         res.append({"varv": varv, "nr": f["nr"], "ratt": ratt, "foreslagna": sorted(foreslagna),
-                    "saknas": sorted(f["maste"] - foreslagna), "fel": sorted(foreslagna - f["maste"] - f["far"]),
+                    "saknas": sorted(maste - foreslagna), "fel": sorted(foreslagna - maste - far),
                     "urval": [list(r) for r in rader], "notering": ai[0] if ai else None, "ai_fel": ai[1] if ai else None,
                     "kommentar": ai[2] if ai else None, "avsla": bool(ai and ai[3])})
     with open(UT / "res.jsonl", "a") as ut:
