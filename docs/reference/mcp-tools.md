@@ -52,6 +52,7 @@ The *Effect* column says what a call does:
 | Tool | Effect | Does |
 |---|---|---|
 | `arende_sok` | Read | Searches cases |
+| `klagomal_muntligt_yttrande` | Registers | Records a principal's oral statement (*muntligt yttrande*) on an open complaint to the governing body (*klagomål till huvudman*) after a statement has been requested and before one is recorded. Never writes personal names. |
 
 The AI cannot create, change or close a case, or file a document in one.
 

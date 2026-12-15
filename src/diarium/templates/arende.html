@@ -419,7 +419,8 @@
         kronologi = klagomal.kronologi, beslut_typer = klagomal.beslut_typer, idag = klagomal.idag,
         kan_redigera = klagomal.kan_redigera, far_styrelse = klagomal.far_styrelse, far_rektor = klagomal.far_rektor,
         ansvariga = klagomal.beredare, tider = klagomal.tider, bilagor = klagomal.k.bilagor,
-        huvudman = klagomal.huvudman, vantar = klagomal.vantar, personer = klagomal.personer,
+        huvudman = klagomal.huvudman, vantar = klagomal.vantar, vantar_ai = klagomal.vantar_ai,
+        vantar_registrator = klagomal.vantar_registrator, personer = klagomal.personer,
         nu_steg = klagomal.nasta, steg_nr = klagomal.steg_nr, rektor_tur = klagomal.rektor_tur %}{% include "_klagomal.html" %}{% endwith %}
 {% if klagomal.tvatt %}{# Registratorn läser den tvättade texten innan styrelsen ser den (pass 03, punkt 39). #}
 <section class="kort notis varning" id="klagomal-tvatt" aria-labelledby="klagomal-tvatt-rubrik">

@@ -93,9 +93,11 @@ def test_verktyg_per_roll(roll, ska_ha_sok):
     # Rollstyrda inställningsverktyg (beslut av användaren 2026-12-03, docs/plan/2026-12-03_chatt_installningar_och_sidkarta.md).
     # Alla roller kan läsa och föreslå ändringar inom sin egen behörighet (alltid Ja/Nej; hemligheter nekas).
     assert {"las_installningar", "andra_installning"} <= namn
+    # Muntligt yttrande i klagomål till huvudman (beslut av användaren 2026-12-15): HUVUDMAN, ADMIN och BESLUTSFATTARE.
+    assert ("anteckna_muntligt_yttrande" in namn) is (roll != "REVISOR")
     assert namn <= {"wiki_sok", "hjalp_sok", "mall_sok", "sok", "visa_sida", "las_sida", "hantera_rattelse",
                     "hantera_tagg", "kalendarium_atgard", "andra_handling", "sekretess_foresla", "las_installningar",
-                    "andra_installning"} | skriv | godkann | backup
+                    "andra_installning", "anteckna_muntligt_yttrande"} | skriv | godkann | backup
     for t in chatt.verktyg_for(roll):
         assert t["type"] == "function" and t["function"]["parameters"]["type"] == "object"
 

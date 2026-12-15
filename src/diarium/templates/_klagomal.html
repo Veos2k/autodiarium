@@ -24,7 +24,7 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
         {% set du = vem != "HUVUDMAN" and user and user.roll == "BESLUTSFATTARE" %}
         <span class="steg-punkt" aria-hidden="true">{% if klar %}{{ ikon("bock") }}{% else %}{{ loop.index }}{% endif %}</span>
         {% set st = "Ditt yttrande till styrelsen" if du and nyckel == "svar" else text %}
-        <span class="steg-text">{% if klar %}<span class="visually-hidden">Klart: </span>{% endif %}{% set gar = (nyckel in k_ankare and (nyckel not in ("beslut", "avsluta") or far_styrelse)) or nyckel in ("kvittera", "besked", "atgard") or (nyckel in ("yttrande", "underlag") and far_styrelse) %}{% if nu and kan_redigera and gar %}<a href="#{{ k_ankare.get(nyckel, 'klagomal-knappar') }}">{{ st }}</a>{% else %}{{ st }}{% endif %}</span>
+        <span class="steg-text">{% if klar %}<span class="visually-hidden">Klart: </span>{% endif %}{% set gar = (nyckel in k_ankare and (nyckel not in ("beslut", "besked", "avsluta") or far_styrelse)) or nyckel in ("kvittera", "atgard") or (nyckel in ("yttrande", "underlag", "besked") and far_styrelse) %}{% if nu and kan_redigera and gar %}<a href="#{{ k_ankare.get(nyckel, 'klagomal-knappar') }}">{{ st }}</a>{% else %}{{ st }}{% endif %}</span>
         <span class="steg-vem">{{ "styrelsen" if vem == "HUVUDMAN" else ("du" if du else "rektorn") }}</span>
         {% if nu %}<span class="steg-nu">Nu</span>{% endif %}
         {% if datum %}<span class="steg-datum tid">{{ datum | dag }}</span>{% endif %}
@@ -36,8 +36,9 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
 {% if huvudman %}
 <p id="klagomal-personer"><strong>Personer:</strong> {{ alias_lankar(personer, lankar=(user and user.roll == "HUVUDMAN")) }}
 <small>Namnen står inte här, av hänsyn till sekretessen. Samma person har samma alias i alla ärenden.</small></p>
-{% if vantar %}<div class="ai-jobb-krok" id="klagomal-vantar" hidden data-ai-jobb='{{ ai_jobb_json({"id": "klagomal:" ~ arende_id, "status": "pagar", "tid": "lang", "text": "Jag kontrollerar texten i klagomålet så att inga personnamn visas. Det tar oftast någon minut — du kan göra annat under tiden, så säger jag till här när allt är klart.", "url": "/klagomal/" ~ arende_id, "lank_text": "Klagomålet"}) }}'></div>
-<noscript><p class="notis info" role="status">AI-stödet kontrollerar en del av texten innan den visas, så att inga namn står här. Det tar oftast någon minut. Ladda om sidan.</p></noscript>{% endif %}
+{% if vantar_ai %}<div class="ai-jobb-krok" id="klagomal-vantar" hidden data-ai-jobb='{{ ai_jobb_json({"id": "klagomal:" ~ arende_id, "status": "pagar", "tid": "lang", "text": "Jag kontrollerar texten i klagomålet så att inga personnamn visas. Det tar oftast någon minut — du kan göra annat under tiden, så säger jag till här när allt är klart.", "url": "/klagomal/" ~ arende_id, "lank_text": "Klagomålet"}) }}'></div>
+<noscript><p class="notis info" role="status">AI-stödet kontrollerar en del av texten innan den visas, så att inga namn står här. Det tar oftast någon minut. Ladda om sidan.</p></noscript>
+{% elif vantar_registrator %}<p class="notis info" id="klagomal-vantar-registrator" role="status">AI-stödet är klart. Texten kontrolleras av registratorn innan den visas här.</p>{% endif %}
 {% endif %}
 {% if not laget | rejectattr(3) | list %}
 <p class="notis klar" role="status">Alla steg är klara.</p>
@@ -201,18 +202,33 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
 </div>
 {% endif %}
 {% if k.yttrande_begart_at and not k.yttrande_at and not rektor_tur %}
+{% if far_rektor %}
 <form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button" class="klagomal-yttrande-form">
     <input type="hidden" name="steg" value="yttrande">
-    {% if far_rektor %}<div class="form-row"><label for="yt-text">Rektorns yttrande</label>
+    <div class="form-row"><label for="yt-text">Rektorns yttrande</label>
         <textarea id="yt-text" name="yttrande_text" rows="4" maxlength="5000"></textarea>
-        <small>Kom yttrandet på papper eller i ett mejl? Skriv av det här, så att styrelsen kan läsa det. Har rektorn svarat på alla frågor kan rutan vara tom.</small></div>{% endif %}
+        <small>Kom yttrandet på papper, muntligt eller i ett mejl? Skriv av det här, så att styrelsen kan läsa det. Har rektorn svarat på alla frågor kan rutan vara tom.</small></div>
+    <div class="form-row"><label class="kryss"><input type="checkbox" name="muntligt" value="1"> Yttrandet lämnades muntligt</label></div>
     <p class="knapprad"><button type="submit"{% if nu_steg != "svar" %} class="sekundar"{% endif %}>Rektorn har lämnat yttrandet</button></p></form>
+{% else %}
+<p class="notis info" role="status">Väntar på rektorns yttrande{% if k.yttrande_senast %} senast {{ k.yttrande_senast | dag }}{% endif %}. Rektorn svarar i sitt ärende, och texten visas här när den är kontrollerad.</p>
+<details class="installning" id="klagomal-muntligt-yttrande">
+<summary><span class="del-ikon">{{ ikon("chatt") }}</span><h3>Kom yttrandet muntligt? Anteckna det här</h3></summary>
+<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" class="klagomal-yttrande-form">
+    <input type="hidden" name="steg" value="yttrande">
+    <input type="hidden" name="muntligt" value="1">
+    <div class="form-row"><label for="yt-muntligt">Sammanfattning av rektorns muntliga yttrande</label>
+        <textarea id="yt-muntligt" name="yttrande_text" rows="4" maxlength="5000" required></textarea>
+        <small>Skriv vad rektorn redovisade muntligt (till exempel på styrelsemöte eller i samtal). Skriv inga personnamn. Det märks som muntligt yttrande i underlaget och loggen.</small></div>
+    <p class="knapprad"><button type="submit" class="sekundar">Spara muntligt yttrande</button></p></form>
+</details>
+{% endif %}
 {% endif %}
 {% endif %}
 
 {# Rektors yttrande (K1). Fritext: revisorn ser den inte (beslut B5 2026-11-11). Huvudmannen ser den tvättad. #}
 {% if k.yttrande_text and user.roll != "REVISOR" %}
-<section id="klagomal-yttrande"><h3>Rektorns yttrande</h3><p class="fritext">{{ k.yttrande_text }}</p></section>
+<section id="klagomal-yttrande"><h3>Rektorns yttrande</h3>{% if k.yttrande_muntligt_etikett %}<p><span class="badge">{{ k.yttrande_muntligt_etikett }}</span></p>{% endif %}<p class="fritext">{{ k.yttrande_text }}</p></section>
 {% endif %}
 
 {% if (kan_redigera and far_styrelse and k.yttrande_at) or k.underlag_handling_id or k.beslut_typ or (kan_redigera and far_styrelse and not k.aterkoppling_at) %}
@@ -278,7 +294,7 @@ Ett klagomål som styrelsen behöver behandla tas upp på ett styrelsemöte.</p>
 <p class="klagomal-fas">5. Besked och åtgärd</p>
 {% endif %}
 {% if kan_redigera %}
-{% if k.beslut_typ and not k.aterkoppling_at %}
+{% if k.beslut_typ and not k.aterkoppling_at and far_styrelse %}
 <div class="knapprad klagomal-knappar" id="klagomal-besked-knapp">
 <form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button" class="inline"
       hx-confirm="Har klaganden fått det skriftliga beskedet? Sedan går beslutet inte att ändra.">

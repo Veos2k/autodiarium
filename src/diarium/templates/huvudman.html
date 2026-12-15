@@ -37,7 +37,7 @@
 <section class="kort styr-del amne-uppfoljning" id="vantar-rektorn" aria-labelledby="vantar-rektorn-rubrik">
 <h2 id="vantar-rektorn-rubrik"><span class="del-ikon">{{ ikon("klubba") }}</span>Väntar på rektorns svar</h2>
 <ul class="att-gora">
-{% for v in vantar_rektorn %}<li><a href="{{ v.lank }}">Ärende {{ v.arende_nr }}</a>: svar senast {{ v.senast | dag }}{% if v.forsenad %} <span class="badge badge-varning">Försenat</span>{% endif %} <span class="att-gora-nr">begärt {{ v.skickad | dag }}</span></li>{% endfor %}
+{% for v in vantar_rektorn %}<li><a href="{{ v.lank }}">Ärende {{ v.arende_nr }}</a>{% if v.vad %} ({{ v.vad }}){% endif %}: svar senast {{ v.senast | dag }}{% if v.forsenad %} <span class="badge badge-varning">Försenat</span>{% endif %} <span class="att-gora-nr">begärt {{ v.skickad | dag }}</span></li>{% endfor %}
 </ul>
 </section>
 {% endif %}

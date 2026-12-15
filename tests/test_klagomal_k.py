@@ -64,9 +64,13 @@ def test_k1_styrelsen_laser_rektorns_yttrande(env):
     """C8: förut var yttrandet en knapp och en fil som styrelsen inte fick öppna. Styrelsen beslutade utan att ha läst det."""
     client, db = env
     aid = _till_yttrande(client)
-    # Styrelsen skriver inte rektorns yttrande (R8).
+    # Styrelsen skriver inte rektorns skriftliga yttrande (R8). Muntligt yttrande finns i egen fällbar ruta
+    # #klagomal-muntligt-yttrande med muntligt=1 (beslut av användaren 2026-12-15).
     assert _steg(client, aid, "yttrande", yttrande_text="Styrelsen skriver åt rektorn.").status_code == 403
-    assert not BeautifulSoup(client.get(f"/klagomal/{aid}").text, "html.parser").select_one("textarea[name=yttrande_text]")
+    hm_sida = BeautifulSoup(client.get(f"/klagomal/{aid}").text, "html.parser")
+    for ta in hm_sida.select("textarea[name=yttrande_text]"):
+        form = ta.find_parent("form")
+        assert form is not None and form.select_one("input[name=muntligt][value='1']") is not None
     _byt(client, "BESLUTSFATTARE")
     s = BeautifulSoup(client.get(f"/arenden/{aid}").text, "html.parser")
     assert s.select_one("#klagomal-fragor textarea[name=yttrande_text]"), "rektorn skriver yttrandet i sitt kort"

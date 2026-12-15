@@ -121,6 +121,25 @@ def verktyg_for(roll):
             "parameters": {"type": "object", "properties": {"lank": {"type": "string"}}, "required": ["lank"]},
         }
     })
+    if roll in ("HUVUDMAN", "ADMIN", "BESLUTSFATTARE"):
+        bas.append({
+            "type": "function",
+            "function": {
+                "name": "anteckna_muntligt_yttrande",
+                "description": ("Föreslå att anteckna rektorns muntliga yttrande i ett klagomål till huvudman "
+                                "(t.ex. från styrelsemöte eller telefonsamtal). Skriv sammanfattningen utan personnamn. "
+                                "Personen får frågan Ja eller Nej i chatten."),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "text": {"type": "string", "description": "Sammanfattning av rektorns muntliga yttrande (utan personnamn, högst 5000 tecken)"},
+                        "arende_id": {"type": "integer", "description": "Ärende-id om personen inte står på klagomålet (valfritt)"},
+                        "arende_nr": {"type": "string", "description": "Ärendenummer t.ex. 2026-0021 om personen inte står på klagomålet (valfritt)"},
+                    },
+                    "required": ["text"],
+                },
+            },
+        })
     if roll in ("ADMIN", "BESLUTSFATTARE"):
         bas.append({
             "type": "function",
@@ -453,6 +472,7 @@ VERKTYG_TEXT = {
     "begransa_behandling": "förberett begränsning (art. 18)", "skapa_uppgift": "förberett ny uppgift",
     "tilldela_arende": "förberett tilldelning", "gdpr_forlang": "förberett förlängd tidsfrist",
     "kalendarium_atgard": "förberett kalendarium",
+    "anteckna_muntligt_yttrande": "förberett muntligt yttrande",
     "elevarenden_sok": "sökt bland elevärenden", "las_elevarende": "läst elevärendet",
     "personer_sok": "sökt i skolregistret", "las_person": "läst personkortet",
     "matcha_namn": "matchat namn i skolregistret", "ta_arende": "förberett att ta ärendet",
@@ -854,6 +874,14 @@ async def svara(conn, user, fraga, historik, sida=None):
             "en maskerad version. Revisorn ser aldrig elevhälsans EHT-sidor eller innehåll i sekretessprövningar "
             "och kan aldrig ändra något. Du som chatt har inte verktyg för att söka eller läsa enskilda handlingar/ärenden "
             "åt revisorn — hänvisa revisorn till sidorna ovan, [handboken för revisorn](/hjalp/handbok/revisor) och lagwikin.")
+    if roll == "HUVUDMAN":
+        messages[0]["content"] += (
+            "\n\n## Personen är huvudman (styrelseledamot)\n"
+            "Styrelsen ser bara avidentifierad text (alias i stället för namn) på /huvudman och /klagomal/{id}. "
+            "Fråga aldrig efter och skriv aldrig in personnamn på elever, vårdnadshavare eller personal. "
+            "På ett klagomål där styrelsen begärt yttrande kan du hjälpa till att anteckna ett muntligt yttrande från "
+            "rektorn med verktyget `anteckna_muntligt_yttrande` (alltid med Ja/Nej-bekräftelse)."
+        )
     plats = sida_text(sida)
     if plats:
         messages[0]["content"] += f"\n\n## Sidan som personen tittar på nu\n{plats}"
@@ -904,12 +932,14 @@ async def svara(conn, user, fraga, historik, sida=None):
         elif re.fullmatch(r"/(?:begaran|beslut)/\d+", sida.split("?")[0]) and roll in ("ADMIN", "BESLUTSFATTARE"):
             messages[0]["content"] += _sekretesskatalog_kontext()
         if roll in ("ADMIN", "BESLUTSFATTARE"):
-            messages[0]["content"] += sidans_sammanhang(conn, sida)
+            messages[0]["content"] += sidans_sammanhang(conn, sida, user=user)
             from .guide import sidtext, att_gora
             steg = sidtext(conn, user, sida)
             if steg:
                 messages[0]["content"] += (f"\nSidan och steget personen är i (fas {steg['fas_namn']}): {steg['text']}"
                                            f"\nPersonens lista Att göra: {_j([(p['text'], p['url']) for p in att_gora(conn, user)])}")
+        elif roll == "HUVUDMAN":
+            messages[0]["content"] += sidans_sammanhang(conn, sida, user=user)
     effekt = {"visa": None, "ladda_om": False, "bekrafta": []}
     
     # Historik: högst 20 senaste user/assistant-meddelanden (samtalet sedan inloggningen, från webbläsaren)
@@ -956,7 +986,7 @@ async def svara(conn, user, fraga, historik, sida=None):
                             "expediera_begaran", "hantera_rattelse", "hantera_tagg", "andra_installning",
                             "sakerhetskopia_starta", "sakerhetskopia_installning",
                             "gallringsstopp", "begransa_behandling", "skapa_uppgift", "tilldela_arende",
-                            "gdpr_forlang", "kalendarium_atgard", "sekretess_foresla"):
+                            "gdpr_forlang", "kalendarium_atgard", "sekretess_foresla", "anteckna_muntligt_yttrande"):
                     res, fraga_ = bekrafta(conn, user, sida, namn, args)
                     if fraga_:
                         res = {"vantar_pa_svar": True, "fragan_som_visas": fraga_["fraga"],
@@ -1130,6 +1160,40 @@ def bekrafta(conn, user, sida, namn, args):
         return {}, {"action": f"/api/begaran/{m.group(1)}/expediera", "falt": {},
                     "fraga": "Har du skickat handlingarna eller bokat tid för läsning på plats? "
                              "Vill du markera begäran som expedierad?"}
+    if namn == "anteckna_muntligt_yttrande":
+        if user.get("roll") not in ("HUVUDMAN", "ADMIN", "BESLUTSFATTARE"):
+            return {"fel": "verktyget är inte tillåtet"}, None
+        from . import huvudman_ansvar, klagomal
+        aid = None
+        if str(args.get("arende_id") or "").isdecimal():
+            aid = int(args["arende_id"])
+        elif str(args.get("arende_nr") or "").strip():
+            rad_a = conn.execute("SELECT id FROM arende WHERE arende_nr = ?",
+                                 (str(args["arende_nr"]).strip(),)).fetchone()
+            aid = rad_a["id"] if rad_a else None
+        else:
+            mk = re.fullmatch(r"/(?:klagomal|arenden)/(\d+)", str(sida or "").split("?")[0])
+            aid = int(mk.group(1)) if mk else None
+        if not aid or not klagomal.finns(conn, aid):
+            return {"fel": "Öppna klagomålet först, eller ange ärendenummer."}, None
+        if user.get("roll") == "HUVUDMAN" and huvudman_ansvar.har_sjalv_jav(conn, user["id"], "KLAGOMAL", aid):
+            return {"fel": "Du har anmält eget jäv i det här klagomålet och deltar inte i handläggningen."}, None
+        a_rad = conn.execute("SELECT arende_nr, status FROM arende WHERE id = ?", (aid,)).fetchone()
+        if a_rad["status"] == "AVSLUTAD":
+            return {"fel": "Ärendet är avslutat."}, None
+        k = klagomal.hamta(conn, aid)
+        if not k or not k.get("yttrande_begart_at"):
+            return {"fel": "Yttrandet måste begäras från rektorn först."}, None
+        if k.get("yttrande_at"):
+            return {"fel": "Yttrandet är redan registrerat som inkommet."}, None
+        text = str(args.get("text") or "").strip()[:5000]
+        if not text:
+            return {"fel": "Skriv en kort sammanfattning av rektorns muntliga yttrande (utan personnamn)."}, None
+        return {"vantar_pa_svar": True}, {
+            "action": f"/api/klagomal/{aid}/steg",
+            "falt": {"steg": "yttrande", "muntligt": "1", "yttrande_text": text},
+            "fraga": f"Vill du anteckna rektorns muntliga yttrande i klagomål {a_rad['arende_nr']}?",
+        }
     # Registratorn och beslutsfattaren registrerar. Rättelser, tagglistan och kalendariet hanterar bara registratorn.
     if user.get("roll") not in (("ADMIN",) if namn in ("hantera_rattelse", "hantera_tagg", "kalendarium_atgard")
                                 else ("ADMIN", "BESLUTSFATTARE")):
@@ -1944,12 +2008,36 @@ def handling_historik(conn, hid, namn=None):
     return ut
 
 
-def sidans_sammanhang(conn, sida):
-    """Det som finns i diariet om sidans handling, begäran eller ärende: kommentarer, beslut och historik.
+def sidans_sammanhang(conn, sida, user=None):
+    """Det som finns i diariet om sidans handling, begäran, klagomål eller ärende: kommentarer, beslut och historik.
     Aldrig filinnehåll och aldrig vem som har begärt något."""
     vag = sida.split("?")[0]
     namn = _namn(conn)
     ut = ""
+    mk = re.fullmatch(r"/klagomal/(\d+)", vag)
+    if mk:
+        from . import huvudman_ansvar, klagomal
+        aid = int(mk.group(1))
+        if klagomal.finns(conn, aid):
+            roll = (user or {}).get("roll")
+            if roll == "HUVUDMAN" and huvudman_ansvar.har_sjalv_jav(conn, user["id"], "KLAGOMAL", aid):
+                return "\nPersonen har anmält eget jäv i klagomålet och får inte se innehållet."
+            vy = klagomal.vy(conn, aid, roll or "HUVUDMAN")
+            k = vy["k"]
+            info = {
+                "arende_id": aid, "arende_nr": vy["arende_nr"], "nasta_steg": vy["nasta"],
+                "yttrande_begart_at": k.get("yttrande_begart_at"),
+                "yttrande_senast": k.get("yttrande_senast"),
+                "yttrande_at": k.get("yttrande_at"),
+                "yttrande_muntligt": bool(k.get("yttrande_muntligt")),
+                "beslut_typ": k.get("beslut_typ"),
+                "antal_fragor": len(k.get("fragor") or []),
+                "antal_besvarade_fragor": sum(1 for f in (k.get("fragor") or []) if (f.get("svar") or "").strip()),
+                "vantar_ai": vy["vantar_ai"],
+                "vantar_registrator": vy["vantar_registrator"],
+            }
+            ut += f"\nUppgifter om klagomålet (tvättad status, aldrig kontaktuppgifter): {_j(info)}"
+        return ut
     m = re.fullmatch(r"/handlingar/(\d+)", vag)
     if m:
         hist = handling_historik(conn, int(m.group(1)), namn)
@@ -2061,6 +2149,9 @@ SIDOR = [
     (r"/beslut/(\d+)", "Beslut i begäran {0}"),
     (r"/handlingar/(\d+)", "handling {0}"),
     (r"/arenden/(\d+)", "ärende {0}"),
+    (r"/klagomal", "Klagomål till huvudman (översikt)"),
+    (r"/klagomal/(\d+)", "klagomål {0}"),
+    (r"/huvudman", "Styrelsens rum (huvudmannens startsida)"),
     (r"/gallring", "Gallring (redo att gallra, gallringsstopp och gallringsjournal)"),
     (r"/kalendarium", "Kalendarium (års- och lagpåminnelser samt samråd med arkivmyndigheten)"),
     (r"/inlamningar", "Inlämningar från personal"),

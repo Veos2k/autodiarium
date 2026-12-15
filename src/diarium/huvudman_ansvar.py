@@ -500,33 +500,60 @@ def att_gora(conn, anvandare_id=None):
             ut.append({"sort": "Personuppgiftsincident", "text": f"IMY-steget är inte gjort: {i['tid']}",
                        "lank": "/huvudman#incidenter", "arende_nr": i["arende_nr"], "sedan": i["inkom"],
                        "amne": amne("INCIDENT")})
-    for k in conn.execute("SELECT a.id, a.arende_nr, a.oppnad_at FROM arende a WHERE a.typ = ? AND a.status <> 'AVSLUTAD' "
-                          "ORDER BY a.id", (klagomal.TYP,)).fetchall():
+    for k in conn.execute(
+            "SELECT a.id, a.arende_nr, a.oppnad_at, k.yttrande_begart_at, k.yttrande_senast, k.yttrande_at, "
+            "k.beslut_typ, k.atgard_senast, k.atgardad_at FROM arende a JOIN klagomal k ON k.arende_id = a.id "
+            "WHERE a.typ = ? AND a.status <> 'AVSLUTAD' ORDER BY a.id", (klagomal.TYP,)).fetchall():
         if k["id"] in jav["KLAGOMAL"]:
             continue
         # Steget efter det senaste som är gjort: styrelsen kan ha beslutat utan ett tidigare steg (beslut B4).
         lage = klagomal.lage(conn, k["id"])
         sist = max([i for i, s in enumerate(lage) if s[3]] or [-1])
         nasta = next((s for s in lage[sist + 1:] if not s[3]), None) or next((s for s in lage if not s[3]), None)
-        _n, text, vem = nasta[:3] if nasta else (None, None, None)
+        nyckel, text, vem = nasta[:3] if nasta else (None, None, None)
         if vem == "HUVUDMAN" and text:
             ut.append({"sort": "Klagomål", "text": text, "lank": f"/klagomal/{k['id']}", "arende_nr": k["arende_nr"],
                        "sedan": k["oppnad_at"], "amne": amne("KLAGOMAL")})
+        elif nyckel == "svar" and k["yttrande_begart_at"] and not k["yttrande_at"] and (k["yttrande_senast"] or "9999") < idag:
+            ut.append({"sort": "Försenat", "text": f"Rektorn har inte lämnat yttrande. Skulle komma senast {k['yttrande_senast']}",
+                       "lank": f"/klagomal/{k['id']}", "arende_nr": k["arende_nr"], "sedan": k["yttrande_senast"],
+                       "amne": amne("KLAGOMAL")})
+        elif nyckel == "atgard" and k["beslut_typ"] == "BRIST" and not k["atgardad_at"] and (k["atgard_senast"] or "9999") < idag:
+            ut.append({"sort": "Försenat", "text": f"Rektorn har inte återrapporterat åtgärden. Skulle komma senast {k['atgard_senast']}",
+                       "lank": f"/klagomal/{k['id']}", "arende_nr": k["arende_nr"], "sedan": k["atgard_senast"],
+                       "amne": amne("KLAGOMAL")})
     return ut
 
 
 def vantar_pa_rektorn(conn, anvandare_id=None):
-    """Begäran som rektorn inte har svarat på, för styrelsens Idag (G46, hugo-U6): ärendet, datumet, länken. Inga namn."""
-    jav = sjalv_jav_set(conn, anvandare_id)["ANMALAN"] if anvandare_id else set()
+    """Begäran och klagomål som rektorn inte har svarat på, för styrelsens Idag (G46, hugo-U6): ärendet, datumet, länken. Inga namn."""
+    from . import klagomal
+    jav = sjalv_jav_set(conn, anvandare_id) if anvandare_id else {"KLAGOMAL": set(), "ANMALAN": set()}
     idag = _nu().strftime("%Y-%m-%d")
     ut = []
     for s in conn.execute("SELECT s.senast, s.skapad_at, s.anmalan_id AS rid, a.arende_nr FROM huvudman_steg s "
                           "JOIN arende a ON a.id = s.arende_id "
                           "WHERE s.sort = 'BEGARAN' AND s.svar_at IS NULL ORDER BY s.senast, s.id").fetchall():
-        if s["rid"] in jav:
+        if s["rid"] in jav["ANMALAN"]:
             continue
         ut.append({"arende_nr": s["arende_nr"], "senast": s["senast"], "skickad": s["skapad_at"],
-                   "forsenad": (s["senast"] or "9999") < idag, "lank": f"/huvudman/{s['rid']}#uppfoljning"})
+                   "forsenad": (s["senast"] or "9999") < idag, "lank": f"/huvudman/{s['rid']}#uppfoljning", "vad": ""})
+    for k in conn.execute(
+            "SELECT a.id, a.arende_nr, k.yttrande_begart_at, k.yttrande_senast, k.yttrande_at, "
+            "k.beslut_typ, k.beslut_at, k.atgard_senast, k.atgardad_at FROM klagomal k "
+            "JOIN arende a ON a.id = k.arende_id WHERE a.typ = ? AND a.status <> 'AVSLUTAD' ORDER BY a.id",
+            (klagomal.TYP,)).fetchall():
+        if k["id"] in jav["KLAGOMAL"]:
+            continue
+        if k["yttrande_begart_at"] and not k["yttrande_at"]:
+            ut.append({"arende_nr": k["arende_nr"], "senast": k["yttrande_senast"], "skickad": k["yttrande_begart_at"],
+                       "forsenad": (k["yttrande_senast"] or "9999") < idag, "lank": f"/klagomal/{k['id']}",
+                       "vad": "klagomål – yttrande"})
+        elif k["beslut_typ"] == "BRIST" and not k["atgardad_at"]:
+            ut.append({"arende_nr": k["arende_nr"], "senast": k["atgard_senast"], "skickad": k["beslut_at"],
+                       "forsenad": (k["atgard_senast"] or "9999") < idag, "lank": f"/klagomal/{k['id']}",
+                       "vad": "klagomål – åtgärdsrapport"})
+    ut.sort(key=lambda r: (r["senast"] or "9999", r["arende_nr"]))
     return ut
 
 

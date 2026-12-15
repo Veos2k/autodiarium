@@ -64,14 +64,16 @@ def klagomal_tvatta(arende_id, underlag_user=None):
         conn = get_db()
         try:
             ok = await klagomal.anonymisera(conn, arende_id)
-            if ok and underlag_user:
-                k = klagomal.hamta(conn, arende_id)
-                if k and not k.get("underlag_handling_id"):
-                    try:
-                        klagomal.skapa_underlag(conn, get_store(), arende_id, underlag_user)
-                        await klagomal.anonymisera(conn, arende_id)
-                    except klagomal.Last:
-                        pass
+            if ok:
+                if underlag_user:
+                    k = klagomal.hamta(conn, arende_id)
+                    if k and not k.get("underlag_handling_id"):
+                        try:
+                            klagomal.skapa_underlag(conn, get_store(), arende_id, underlag_user)
+                            await klagomal.anonymisera(conn, arende_id)
+                        except klagomal.Last:
+                            pass
+                klagomal.notifiera_styrelsen_om_klar(conn, arende_id)
         except Exception as e:  # noqa: BLE001 – kontrollen görs om senare; svaret till användaren är redan skickat
             print(f"klagomal: tvätten för ärende {arende_id} gick inte: {type(e).__name__}: {e}", file=sys.stderr)
         finally:
@@ -322,8 +324,11 @@ def registrera_rutter(app):
         steg = str(form.get("steg", "")).strip()
         if steg in klagomal.STYRELSENS_STEG:
             _klagomal_roll(request, *klagomal.STYRELSE)
-        if steg == "yttrande" and str(form.get("yttrande_text", "")).strip():
-            _klagomal_roll(request, *klagomal.REKTOR)  # styrelsen skriver inte rektorns yttrande (K1, R8)
+        muntligt = str(form.get("muntligt", "")).strip().lower() in ("1", "true", "ja", "on")
+        if steg == "yttrande" and user["roll"] == "HUVUDMAN" and not muntligt:
+            # Skriftligt yttrande lämnar rektorn (eller registratorn åt rektorn). Muntligt yttrande får styrelsen
+            # anteckna själv med tydlig märkning (beslut av användaren 2026-12-15).
+            raise HTTPException(403, "Rektorn lämnar sitt skriftliga yttrande själv. Kom yttrandet muntligt? Använd rutan för muntligt yttrande.")
         if steg == "atgardad":
             _klagomal_roll(request, *klagomal.ATERRAPPORTERAR)  # rektorn eller registratorn, aldrig styrelsen (KR2)
         aktor = ("ANVANDARE", str(user["id"]))
@@ -341,8 +346,10 @@ def registrera_rutter(app):
                     klagomal.begar_yttrande(conn, arende_id, senast=str(form.get("yttrande_senast", "")), aktor=aktor)
                     svar = "Klart. Yttrandet är begärt från rektor."
                 elif steg == "yttrande":
-                    klagomal.yttrande_inkommet(conn, arende_id, aktor=aktor, text=str(form.get("yttrande_text", "")))
-                    svar = "Klart. Rektors yttrande är registrerat som inkommet."
+                    klagomal.yttrande_inkommet(conn, arende_id, aktor=aktor,
+                                               text=str(form.get("yttrande_text", "")), muntligt=muntligt)
+                    svar = ("Klart. Rektorns muntliga yttrande är antecknat." if muntligt else
+                            "Klart. Rektors yttrande är registrerat som inkommet.")
                     return _klagomal_svar(svar, arende_id, underlag_user=user)
                 elif steg == "underlag":
                     # Underlaget byggs av den tvättade texten utan att blockera HTTP-tråden: väntar något startas tvätten i
@@ -410,6 +417,8 @@ def registrera_rutter(app):
                     klagomal.skapa_underlag(conn, get_store(), arende_id, user)
                 except klagomal.Last:
                     pass
+            if klar:
+                klagomal.notifiera_styrelsen_om_klar(conn, arende_id)
             text = ("Klart. Styrelsen kan nu läsa texten." if klar else
                     "Klart. Orden är borttagna. Läs texten igen och godkänn den.")
             return Response(content=json.dumps({"ok": True, "godkand": klar}), media_type="application/json",

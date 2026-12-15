@@ -488,7 +488,9 @@ CREATE TABLE IF NOT EXISTS klagomal (
     beslutsform TEXT CHECK(beslutsform IN ('SAMMANTRADE','DELEGATION')),
     beslut_protokoll TEXT,                 -- protokollet eller paragrafen, valfritt
     beslut_av INTEGER REFERENCES anvandare(id),  -- den som förde in beslutet ("Införd av" när det inte är styrelsen)
-    inkom_satt_av INTEGER REFERENCES anvandare(id)  -- den som satte inkom_at för hand: datumet följer då inte handlingarna (D4)
+    inkom_satt_av INTEGER REFERENCES anvandare(id),  -- den som satte inkom_at för hand: datumet följer då inte handlingarna (D4)
+    yttrande_muntligt INTEGER NOT NULL DEFAULT 0,    -- 1: rektorns yttrande lämnades muntligt (beslut av användaren 2026-12-15)
+    yttrande_antecknat_av INTEGER REFERENCES anvandare(id)  -- den som antecknade det muntliga yttrandet
 );
 
 -- De numrerade frågorna till rektor (a, b, c ... som i underlaget till styrelsen), med rektors svar.
@@ -1650,7 +1652,10 @@ def init_db(conn):
                      ("beslutsform", "TEXT CHECK(beslutsform IN ('SAMMANTRADE','DELEGATION'))"),
                      ("beslut_protokoll", "TEXT"), ("beslut_av", "INTEGER REFERENCES anvandare(id)"),
                      # D4 (2026-11-15): datumet som registratorn satte för hand.
-                     ("inkom_satt_av", "INTEGER REFERENCES anvandare(id)")):
+                     ("inkom_satt_av", "INTEGER REFERENCES anvandare(id)"),
+                     # Muntligt yttrande (beslut av användaren 2026-12-15).
+                     ("yttrande_muntligt", "INTEGER NOT NULL DEFAULT 0"),
+                     ("yttrande_antecknat_av", "INTEGER REFERENCES anvandare(id)")):
         if kl_cols and kol not in kl_cols:
             conn.execute(f"ALTER TABLE klagomal ADD COLUMN {kol} {sql}")
     # Alias för huvudmannen (2026-11-12): de som redan är deltagare i ett ärende får sitt alias här, i den ordning de
