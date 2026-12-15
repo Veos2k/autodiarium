@@ -1392,7 +1392,7 @@ details.sjalv-jav-rad > summary::-webkit-details-marker { display: none; }
 details.sjalv-jav-rad > summary::before { content: "›"; font-weight: 700; transition: transform .15s; }
 details.sjalv-jav-rad[open] > summary::before { transform: rotate(90deg); }
 details.sjalv-jav-rad[open] > summary { margin-bottom: .6rem; color: var(--text); font-weight: 600; }
-.hjalp-text { position: absolute; left: 0; top: calc(100% + .3rem); z-index: 30; width: max-content;
+.hjalp-text { position: absolute; left: 0; top: calc(100% + .3rem); z-index: 60; width: max-content;
   max-width: min(24rem, calc(100vw - 1rem)); max-height: calc(100dvh - 1rem); overflow-y: auto; overscroll-behavior: contain;
   background: var(--surface); color: var(--text); font-size: .88rem; text-transform: none; letter-spacing: normal;
   font-weight: 400; line-height: 1.4; padding: .55rem .75rem; border: 1px solid var(--border-strong, var(--border));
@@ -2644,7 +2644,11 @@ form .tvakol { margin-top: 0; align-items: end; }
 .tur-ruta { position: fixed; width: min(30rem, calc(100vw - 2rem)); background: var(--surface); color: var(--text);
   border-radius: 16px; box-shadow: 0 20px 50px rgba(0,0,0,.35); padding: 1.1rem 1.25rem 1.2rem; font-size: 1.05rem; line-height: 1.55; }
 .tur-ruta[data-lage="mitt"] { top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(34rem, calc(100vw - 2rem)); }
-.tur-ruta[data-lage="botten"], .tur-ruta[data-lage="topp"] { left: .5rem; right: .5rem; bottom: .5rem; width: auto; max-height: 60vh; overflow: auto; }
+.tur-ruta[data-lage="botten"], .tur-ruta[data-lage="topp"] { left: .5rem; right: .5rem; bottom: .5rem; width: auto; max-height: 82dvh; overflow: auto; }
+@media (max-width: 640px) {
+  .tur-ruta { padding: .95rem 1.05rem; font-size: .96rem; line-height: 1.45; }
+  .tur-ruta h2 { font-size: 1.2rem; }
+}
 .tur-ruta[data-lage="topp"] { top: .5rem; bottom: auto; }
 .tur-ruta.syns { animation: tur-in .28s cubic-bezier(.25,.1,.25,1); }
 .tur-ruta[data-lage="mitt"].syns { animation-name: tur-in-mitt; }
@@ -4341,6 +4345,10 @@ details.begar-myndighet[open] > summary { margin-bottom: .75rem; }
 @media (max-width: 640px) {
   .topp-inre .nav:not(.ikoner) { gap: .2rem; }
   .topp-inre .nav:not(.ikoner) a { padding: .3rem .5rem; font-size: .88rem; }
+}
+@media (max-width: 420px) {
+  .topp-inre .nav:not(.ikoner) { gap: .1rem; }
+  .topp-inre .nav:not(.ikoner) a { padding: .28rem .4rem; font-size: .83rem; }
 }
 
 /* Batch 4 (spår 8): massåtgärder, avgiftsnotering, målnummer, självanmält jäv och inbäddad granskningsbild. */

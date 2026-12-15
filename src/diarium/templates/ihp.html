@@ -6,7 +6,7 @@
 {% block heading %}Informationshanteringsplan{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/installningar", "Till Inställningar") }}{% endblock %}
 {% block content %}
-<p class="kort-hjalp-rad"><span>Styr bevarandetiderna i diariet och fastställs av styrelsen.</span> {% call hjalp("ihp-hjalp", "Om informationshanteringsplanen") %}Informationshanteringsplanen beskriver vilka handlingar skolan har, hur de hanteras och hur länge de bevaras. Läs om reglerna i <a href="/wiki/skollagen-29#p16f">29 kap. 16 f § skollagen</a> och <a href="/wiki/arkivlagen">arkivlagen</a>.{% endcall %}</p>
+<div class="kort-hjalp-rad"><span>Styr bevarandetiderna i diariet och fastställs av styrelsen.</span> {% call hjalp("ihp-hjalp", "Om informationshanteringsplanen") %}Informationshanteringsplanen beskriver vilka handlingar skolan har, hur de hanteras och hur länge de bevaras. Läs om reglerna i <a href="/wiki/skollagen-29#p16f">29 kap. 16 f § skollagen</a> och <a href="/wiki/arkivlagen">arkivlagen</a>.{% endcall %}</div>
 
 <section class="kort" id="lage">
 <h2><span class="del-ikon">{{ ikon("puls") }}</span>Läget</h2>
@@ -74,7 +74,7 @@
 
 <details class="kort fallbar" id="ihp-huvudman"{% if not g or fragor %} open{% endif %}>
 <summary><span class="del-ikon">{{ ikon("skola") }}</span><h2>Uppgifter om huvudman</h2><span class="kort-om">{{ plan.uppgifter.get("huvudman") or "Komplettera uppgifter" }}</span></summary>
-<p class="kort-hjalp-rad"><span>Hämtas från <a href="/installningar#grupp-skolan">Inställningar → Skola och kontakt</a>.</span> {% call hjalp("ihp-hm-hjalp", "Om huvudmansuppgifter") %}Öppna rutan nedan om du behöver komplettera uppgifter för själva planen (till exempel arkivansvarig eller register).{% endcall %}</p>
+<div class="kort-hjalp-rad"><span>Hämtas från <a href="/installningar#grupp-skolan">Inställningar → Skola och kontakt</a>.</span> {% call hjalp("ihp-hm-hjalp", "Om huvudmansuppgifter") %}Öppna rutan nedan om du behöver komplettera uppgifter för själva planen (till exempel arkivansvarig eller register).{% endcall %}</div>
 <dl class="nyckeltal ihp-huvudman-kort">
     <dt>Huvudman</dt><dd>{{ plan.uppgifter.get("huvudman") or "Saknas" }}</dd>
     <dt>Organisationsnummer</dt><dd>{{ plan.uppgifter.get("organisationsnummer") or "Saknas" }}</dd>

@@ -50,7 +50,7 @@
     <button type="submit" class="sekundar">Ångra klarmarkering</button>
 </form>
 {% elif fore_2029 %}
-<p>Inför 2029 ska kommunens arkivmyndighet{% if huvudman_kommun %} ({{ huvudman_kommun }}){% endif %} kontaktas om leveransformat (FGS/PDF/A), leveransöverenskommelse och gallringsbeslut (arkivlagen 8 och 10 §§). Har ni redan haft kontakt kan du markera det här så att påminnelsen stängs av.</p>
+<div class="kort-hjalp-rad"><span>Kontakta kommunens arkivmyndighet{% if huvudman_kommun %} ({{ huvudman_kommun }}){% endif %} inför 2029 (arkivlagen 8 och 10 §§).</span> {% call hjalp("arkiv-samrad-hjalp", "Om samråd med arkivmyndigheten") %}Samrådet gäller leveransformat (FGS/PDF/A), leveransöverenskommelse och gallringsbeslut. Har ni redan haft kontakt kan du markera det här så att påminnelsen stängs av.{% endcall %}</div>
 <form hx-post="/api/kalendarium/arkivmyndighet" hx-disabled-elt="find button">
     <input type="hidden" name="klar" value="1">
     <div class="form-row"><label for="ark-notering">Kort notering (valfri, inga personnamn)</label>
@@ -75,7 +75,7 @@
 {% if user.roll == "ADMIN" %}
 <details class="kort fallbar" id="ny-handelse">
 <summary><span class="del-ikon">{{ ikon("plus") }}</span><h2>Lägg till en egen händelse</h2><span class="kort-om">Avtal, återkommande genomgång</span></summary>
-<p class="kort-hjalp-rad"><span>Egen påminnelse i kalendariet.</span> {% call hjalp("ny-handelse-hjalp", "Om egen händelse") %}Till exempel ett avtal som ska förnyas eller sägas upp, eller en återkommande genomgång. <strong>Klar</strong> flyttar en upprepad händelse till nästa gång.{% endcall %}</p>
+<div class="kort-hjalp-rad"><span>Egen påminnelse i kalendariet.</span> {% call hjalp("ny-handelse-hjalp", "Om egen händelse") %}Till exempel ett avtal som ska förnyas eller sägas upp, eller en återkommande genomgång. <strong>Klar</strong> flyttar en upprepad händelse till nästa gång.{% endcall %}</div>
 <form hx-post="/api/kalendarium" hx-disabled-elt="find button" data-kraver-inmatning>
     <div class="form-row"><label for="k-titel">Rubrik</label><input id="k-titel" name="titel" type="text" maxlength="120" required placeholder="till exempel Hyresavtalet ska sägas upp eller förlängas"></div>
     <div class="form-row"><label for="k-datum">Datum</label><input id="k-datum" name="datum" type="date" required></div>

@@ -16,15 +16,27 @@ def _soup(client, url):
 
 
 def test_inga_details_eller_hjalp_inuti_summary():
-    """HTML5-spärr: ingen mall får nästla <details> eller hjalp() inuti en <summary>."""
-    fel = []
+    """HTML5-spärr: ingen mall får nästla <details>/hjalp() i <summary> eller <p>, och alla ikon()-namn ska finnas."""
+    fel_summary = []
+    fel_p = []
+    fel_ikon = []
+    ik_src = open("src/diarium/templates/_ikoner.html", encoding="utf-8").read()
+    giltiga_ikoner = {x for pair in re.findall(r'namn\s*==\s*"([a-z0-9_]+)"|"([a-z0-9_]+)"\s*:', ik_src) for x in pair if x}
     for path in sorted(glob.glob("src/diarium/templates/*.html")):
         txt = open(path, encoding="utf-8").read()
         for m in re.finditer(r"<summary[^>]*>(.*?)</summary>", txt, re.S):
             inre = m.group(1)
             if "hjalp(" in inre or "<details" in inre:
-                fel.append(f"{path}: {inre.strip()[:80]}")
-    assert not fel, "Nästlad <details>/hjalp() i <summary>:\n" + "\n".join(fel)
+                fel_summary.append(f"{path}: {inre.strip()[:80]}")
+        for m in re.finditer(r"<p\b[^>]*>(.*?)</p>", txt, re.S):
+            if "hjalp(" in m.group(1) or "<details" in m.group(1):
+                fel_p.append(f"{path}: {m.group(0).strip()[:80]}")
+        for m in re.finditer(r'ikon\(\s*"([a-z0-9_]+)"', txt):
+            if m.group(1) not in giltiga_ikoner:
+                fel_ikon.append(f"{path}: okänd ikon {m.group(1)!r}")
+    assert not fel_summary, "Nästlad <details>/hjalp() i <summary>:\n" + "\n".join(fel_summary)
+    assert not fel_p, "Ogiltig <details>/hjalp() inuti <p> (använd <div>):\n" + "\n".join(fel_p)
+    assert not fel_ikon, "Okända ikon()-namn:\n" + "\n".join(fel_ikon)
 
 
 def test_etapp1_idag_handling_arende_begaran_beslut(env):

@@ -417,7 +417,7 @@ Vill personen ha handlingar och inte en lista över sina uppgifter, välj Allmä
 {% if handlingslogg %}
 <details class="kort fallbar" id="handlingslogg">
 <summary><span class="del-ikon">{{ ikon("klocka") }}</span><h2 id="handlingslogg-rubrik">Loggen för handlingen</h2><span class="kort-om">{{ handlingslogg | length }} händelser</span></summary>
-<p class="kort-hjalp-rad"><span>Vem som gjorde vad, och när.</span> {% call hjalp("handlingslogg-hjalp", "Om handlingsloggen") %}Värdena står inte här. De finns i loggen som du laddar ner, utan namn.{% endcall %}</p>
+<div class="kort-hjalp-rad"><span>Vem som gjorde vad, och när.</span> {% call hjalp("handlingslogg-hjalp", "Om handlingsloggen") %}Värdena står inte här. De finns i loggen som du laddar ner, utan namn.{% endcall %}</div>
 <div class="tabellram"><table>
     <thead><tr><th scope="col">När</th><th scope="col">Vem</th><th scope="col">Vad</th></tr></thead>
     <tbody>{% for l in handlingslogg %}<tr><td class="nowrap">{{ l.ts | datum }}</td><td>{{ l.vem }}</td><td>{{ l.vad }}</td></tr>{% endfor %}</tbody>

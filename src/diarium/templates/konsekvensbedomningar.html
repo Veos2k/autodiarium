@@ -19,7 +19,7 @@
 <div class="form-row"><label for="{{ pre }}-motivering">Varför?</label><textarea id="{{ pre }}-motivering" name="motivering" rows="3" required maxlength="2000">{{ b.motivering if b else '' }}</textarea></div>
 {% endmacro %}
 {% block content %}
-<p class="kort-hjalp-rad"><span>Bedöm skolans personuppgiftsbehandlingar och gör en konsekvensbedömning där hög risk finns (GDPR artikel 35).</span> {% call hjalp("dpia-om-hjalp", "Om konsekvensbedömning") %}Enligt IMY krävs en konsekvensbedömning som huvudregel när en behandling uppfyller minst två av nio kriterier. Bedömningen av alla behandlingar är ett eget styrdokument som styrelsen skriver under.{% endcall %}</p>
+<div class="kort-hjalp-rad"><span>Bedöm skolans personuppgiftsbehandlingar och gör en konsekvensbedömning där hög risk finns (GDPR artikel 35).</span> {% call hjalp("dpia-om-hjalp", "Om konsekvensbedömning") %}Enligt IMY krävs en konsekvensbedömning som huvudregel när en behandling uppfyller minst två av nio kriterier. Bedömningen av alla behandlingar är ett eget styrdokument som styrelsen skriver under.{% endcall %}</div>
 <p><small>Styrdokument: <a href="/installningar/styrdokument/behov_konsekvensbedomning">Bedömning av vilka behandlingar som kräver en konsekvensbedömning</a> {{ lage_badge("behov_konsekvensbedomning") }}</small></p>
 
 <section class="kort" id="behandlingar">
@@ -47,7 +47,7 @@
 {% if forslag %}
 <details class="kort fallbar" id="forslag"{% if not behandlingar %} open{% endif %}>
 <summary><span class="del-ikon">{{ ikon("puls") }}</span><h2>Vanliga behandlingar i en skola</h2><span class="kort-om">{{ forslag | length }} förslag att lägga till</span></summary>
-<p class="kort-hjalp-rad"><span>Lägg till dem som finns hos er och fyll sedan i systemet.</span></p>
+<div class="kort-hjalp-rad"><span>Lägg till dem som finns hos er och fyll sedan i systemet.</span></div>
 <ul class="lista">{% for k, f in forslag.items() %}
 <li><strong>{{ f.namn }}</strong> <small>Kriterier {{ f.kriterier | join(", ") }}. {{ "Krävs" if f.dpia else "Krävs oftast inte" }}.</small>
 <button type="button" class="sekundar" hx-post="/api/behandlingar/forslag/{{ k }}" hx-disabled-elt="this">Lägg till</button></li>

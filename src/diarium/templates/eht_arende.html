@@ -72,7 +72,7 @@
 {% set hm_behover_atgard = franvaro_vantar or (arende.typ == "KRANKNING" and not huvudman_anm and (lagkrav is sameas true or lagkrav is none)) or (larm and (larm | rejectattr("sedd_at") | list)) %}
 <details class="kort fallbar eht-sektion fas-ram fas-in" id="huvudman-ruta"{% if hm_behover_atgard %} open{% endif %}>
 <summary><span class="del-ikon">{{ ikon("skicka") }}</span><h2 id="huvudman-ruta-rubrik">{% if arende.typ == "KRANKNING" or franvaro_vantar %}Anmälan till huvudman{% else %}Larm till rektorn och huvudman{% endif %}</h2><span class="kort-om">{% if huvudman_anm %}Anmäld {{ (huvudman_anm.skickad_at | datum).split(" ")[0] }}{% elif lagkrav is sameas false %}Ingen anmälan krävs{% elif franvaro_vantar or (lagkrav is sameas true) %}Väntar på anmälan{% elif larm %}Larm skickat{% else %}Kontrollera allvarlighetsgrad{% endif %}</span></summary>
-<p class="kort-hjalp-rad"><span>Skollagen 6 kap. 10 § / 7 kap. 19 a §.</span> {% call hjalp(etikett="Om anmälan till huvudman") %}Rektorn anmäler till huvudman när lagen kräver det. Huvudman får ett mejl med bara en länk och ser ärendets uppgifter utan elevens namn. Ett larm väljs när ärendet registreras.{% endcall %}</p>
+<div class="kort-hjalp-rad"><span>Skollagen 6 kap. 10 § / 7 kap. 19 a §.</span> {% call hjalp(etikett="Om anmälan till huvudman") %}Rektorn anmäler till huvudman när lagen kräver det. Huvudman får ett mejl med bara en länk och ser ärendets uppgifter utan elevens namn. Ett larm väljs när ärendet registreras.{% endcall %}</div>
 {# Larmet väljs vid registreringen och syns här som en symbol (användaren 2026-10-25). #}
 {% for l in larm %}<p class="eht-larm-markering" id="larm-markering"><span class="badge badge-fel eht-larm-symbol"><span aria-hidden="true">🔔</span> Larm</span>
 Larmet skickades {{ (l.skickad_at | datum).split(" ")[0] }}: {{ l.skal }}. Rektorn och huvudman fick en notis.
@@ -157,7 +157,7 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
 {% set anm_oppen = (not arende.tilldelad_id) or (not anm.sorterad) or (kompl | selectattr("status", "equalto", "VANTAR") | list) %}
 <details class="kort fallbar eht-sektion fas-ram fas-in" id="anmalan"{% if anm_oppen %} open{% endif %}>
 <summary><span class="del-ikon">{{ ikon("glob") }}</span><h2 id="anmalan-rubrik">Anmälan från webben</h2><span class="kort-om">Från {{ (anm.roll or "okänd").lower() }}, {{ (anm.at | datum).split(" ")[0] }}{% if anm.sorterad %} · sorterad{% endif %}</span></summary>
-<p class="kort-hjalp-rad"><span>Anmälarens egna ord, ordagrant ({{ (anm.at | datum) }}).</span> {% call hjalp(etikett="Om anmälan") %}Anmälan kom in via formuläret på webben. Överst står anmälarens egna ord, ordagrant. Under står AI-stödets sortering: den är ett förslag, och det är anmälarens ord som gäller.{% endcall %}</p>
+<div class="kort-hjalp-rad"><span>Anmälarens egna ord, ordagrant ({{ (anm.at | datum) }}).</span> {% call hjalp(etikett="Om anmälan") %}Anmälan kom in via formuläret på webben. Överst står anmälarens egna ord, ordagrant. Under står AI-stödets sortering: den är ett förslag, och det är anmälarens ord som gäller.{% endcall %}</div>
 <blockquote class="anmal-original" id="anmal-original">{{ anm.original }}</blockquote>
 {% if anm.sorterad %}
 <h3 class="anmal-underrubrik">AI-stödets sortering <span class="vem-fyller ai">AI</span></h3>
@@ -309,7 +309,7 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
 {% set del_oppen = (not antal_elever) or (antal_elever > 1) or oklara or vh_forslag or personal_utovare_saknas %}
 <details class="kort fallbar eht-sektion fas-ram fas-in" id="deltagare"{% if del_oppen %} open{% endif %}>
 <summary><span class="del-ikon">{{ ikon("personer") }}</span><h2 id="deltagare-rubrik">Deltagare</h2><span class="kort-om">{% if deltagare %}{{ deltagare | length }} {{ "person" if deltagare | length == 1 else "personer" }}{% else %}Inga tillagda{% endif %}</span></summary>
-<p class="kort-hjalp-rad"><span>Namnen står bara här, aldrig i rubriker.</span> {% call hjalp(etikett="Om deltagarna") %}De som hör till ärendet. Namnen står bara här, aldrig i rubriken eller i anteckningarnas rubriker.{% endcall %}</p>
+<div class="kort-hjalp-rad"><span>Namnen står bara här, aldrig i rubriker.</span> {% call hjalp(etikett="Om deltagarna") %}De som hör till ärendet. Namnen står bara här, aldrig i rubriken eller i anteckningarnas rubriker.{% endcall %}</div>
 {% if deltagare %}
 <div class="tabellram"><table class="traffar" id="eht-deltagare">
     <thead><tr><th scope="col">Namn</th><th scope="col">Roll</th><th scope="col">Enhet eller klass</th><th scope="col">Tillagd</th>{% if oppet %}<th scope="col">Åtgärd</th>{% endif %}</tr></thead>
@@ -417,10 +417,11 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
 
 {% include "_eht_handlingar.html" %}
 
-<details class="kort fallbar eht-sektion fas-ram {% if oppet and uppgifter and not oppna %}fas-skicka{% elif not oppet %}resultat-ok{% else %}fas-klar{% endif %}" id="avsluta"{% if (not oppet) or (not oppna) %} open{% endif %}>
+{% set eht_avsluta_redo = arende.tilldelad_id and uppgifter and not oppna %}
+<details class="kort fallbar eht-sektion fas-ram {% if oppet and eht_avsluta_redo %}fas-skicka{% elif not oppet %}resultat-ok{% else %}fas-klar{% endif %}" id="avsluta"{% if (not oppet) or eht_avsluta_redo %} open{% endif %}>
 {% if oppet %}
-<summary><span class="del-ikon">{{ ikon("bock") }}</span><h2 id="avsluta-rubrik">Avsluta ärendet</h2><span class="kort-om">{% if oppna %}{{ oppna }} {{ "uppgift kvar" if oppna == 1 else "uppgifter kvar" }}{% else %}Redo att avslutas{% endif %}</span></summary>
-<p class="kort-hjalp-rad"><span>Skriv vad som utreddes och gjordes.</span> {% call hjalp(etikett="Om att avsluta") %}Skriv vad som utreddes och vad som gjordes. Det är ett avslut, inte ett beslut.{% if user.roll != "BESLUTSFATTARE" %} Ett beslut som går att överklaga fattar rektorn.{% endif %}{% endcall %}</p>
+<summary><span class="del-ikon">{{ ikon("bock") }}</span><h2 id="avsluta-rubrik">Avsluta ärendet</h2><span class="kort-om">{% if oppna %}{{ oppna }} {{ "uppgift kvar" if oppna == 1 else "uppgifter kvar" }}{% elif eht_avsluta_redo %}Redo att avslutas{% else %}Kan avslutas när ärendet har handlagts{% endif %}</span></summary>
+<div class="kort-hjalp-rad"><span>Skriv vad som utreddes och gjordes.</span> {% call hjalp(etikett="Om att avsluta") %}Skriv vad som utreddes och vad som gjordes. Det är ett avslut, inte ett beslut.{% if user.roll != "BESLUTSFATTARE" %} Ett beslut som går att överklaga fattar rektorn.{% endif %}{% endcall %}</div>
 {% if oppna %}
 <p class="tom-text">Du kan avsluta ärendet när alla uppgifter är gjorda. {{ oppna }} {{ "uppgift är" if oppna == 1 else "uppgifter är" }} kvar.</p>
 {% else %}
