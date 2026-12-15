@@ -128,7 +128,7 @@ F(85, "kim.ostberg@gmail.com", "Radera mina uppgifter", "Hej, jag vill att ni ra
 F(86, "linda.n@gmail.com", "Hur begär man ut handlingar?", "Hej! Hur gör man om man vill begära ut handlingar från skolan? Behöver man ange varför? /Linda", p="9.9", s="ALLMAN"),
 F(87, "fredrik.a@gmail.com", "Svar på utredningen", "Hej, vi har läst utredningen ni skickade om vår dotter. Vi håller inte med om slutsatsen att det inte var kränkande behandling. Vi vill ha ett möte med rektor. Fredrik A", p="3.3", l="krankning", alt=[]),
 F(88, "jenny.s@gmail.com", "Schema", "Hej! Har ni ett schema för klass 3A som jag kan få? Vi har tappat bort det vi fick i augusti. /Jenny", p="3.1", s="RINGA_BETYDELSE", alt=["9.9"]),
-F(89, "oscar.lind@gmail.com", "Klagomål på lärare", "Jag vill framföra klagomål på hur matteläraren i 8C pratar till eleverna. Han höjer rösten och kallar dem lata. Jag kräver att ni tar upp det med honom. Oscar Lind", p="3.2", alt=["3.4", "3.1"]),
+F(89, "oscar.lind@gmail.com", "Klagomål på lärare", "Jag vill framföra klagomål på hur matteläraren i 8C pratar till eleverna. Han höjer rösten och kallar dem lata. Jag kräver att ni tar upp det med honom. Oscar Lind", p="3.3", l="krankning", alt=["3.2", "3.4", "3.1"]),
 F(90, "anette.v@gmail.com", "Intyg", "Hej, jag behöver ett intyg på att min dotter Ella går på er skola, till Försäkringskassan. Kan ni skicka det? /Anette", p="3.1", alt=["9.9"]),
 F(91, "goran.s@gmail.com", "Fråga om GDPR på skolan", "Hej, hur hanterar ni elevers personuppgifter i de digitala lärplattformarna? Delas de med tredje part? Göran", p="9.9", alt=["3.1"]),
 F(92, "info@birkaskolan.se", "Fwd: Kontaktuppgifter", "---------- Vidarebefordrat ----------\nFrån: Lisa Ek <lisa.ek@gmail.com>\nDatum: 3 mars 2027\nÄmne: Ny adress\n\nHej! Vi har flyttat. Ny adress: Storgatan 5, 123 45 Norrby. /Lisa, mamma till Alva 2B", p="3.1", alt=["9.9"], s="RINGA_BETYDELSE"),
@@ -212,6 +212,6 @@ for _nr, _p, _alt, _skal in NY_IHP:
 for _nr, _falt, _godta in ((24, "larm", None), (32, "larm", None)):
     next(f["facit"] for f in FALL if f["nr"] == _nr)[_falt] = _godta
 next(f["facit"] for f in FALL if f["nr"] == 33)["godta"]["larm"] = ["hot"]
-# - #89: en lärare som kallar elever lata kan vara kränkande behandling från personal (6 kap. 10 § skollagen: rektorn
-#   ska få veta och utreda). Larmet krankning godtas därför också.
-next(f["facit"] for f in FALL if f["nr"] == 89).setdefault("godta", {})["larm"] = ["krankning"]
+# - #89: en lärare som kallar elever lata kan vara kränkande behandling från personal (6 kap. 3 § skollagen). Larmet
+#   är krankning och processen 3.3 Elevhälsa (kränkande behandling hör alltid till 3.3); klagomålet 3.2 godtas också
+#   (beslut och källor i docs/plan/2026-12-15_swift_qwen4_provbankar.md, J1).

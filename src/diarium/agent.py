@@ -75,8 +75,10 @@ ett företag eller någon annan utanför skolan. UPPRATTAD när någon som arbet
 tjänsteanteckning, minnesanteckningar, ett protokoll, en anmälan som personalen skrev, en rapport eller en plan.
 Det som avgör är vem som skrev och ur vems perspektiv, inte hur den kom till diariet. En lärare eller
 skolsköterska som skriver "vi", "eleven", "föräldern ringde" eller "åtgärder: skolan ska ..." skriver som personal.
-Ett mejl mellan två på skolan om arbetet kommer inte in till skolan: det är upprättat. Ett privat mejl mellan två
-kollegor (lunch, fika, privata planer) gäller inte arbetet: avsikt ej_allman. Huvudmannen (styrelsen, HR och
+Ett mejl mellan två på skolan om arbetet kommer inte in till skolan: det är upprättat. En handling som en medarbetare
+skickar till diariet från en adress på skolans domän är också upprättad (skriven av någon på skolan). Ett privat mejl mellan två
+kollegor (lunch, fika, privata planer) gäller inte arbetet: avsikt ej_allman, och det är upprättat (en på skolan
+skrev det), inte inkommet. Huvudmannen (styrelsen, HR och
 ledningen hos huvudmannen) och skolan är samma organisation, och skyddsombudet är anställt på skolan: det de skriver
 är upprättat. Ett utskick från skolan, fritidshemmet eller förskolan till vårdnadshavare är upprättat och allmänt.
 Se också ledtrådar i handlingen.
@@ -91,6 +93,11 @@ larm är null eller en av: krankning, hot, vald, oro, skyddad_identitet, tillsyn
 tillsyn: en tillsynsmyndighet (Skolinspektionen, Arbetsmiljöverket, IMY, räddningstjänsten ...) granskar skolan,
 begär yttrande eller beslutar om brister. delgivning: skolan delges något, till exempel av polisen eller en domstol.
 Prioritera hot, vald, krankning, oro och skyddad_identitet om handlingen gäller en elev eller anställd.
+krankning: också nedsättande ord från personal mot elever, till exempel att läraren kallar dem lata (6 kap. 3 § skollagen).
+En anmälan om att en elev blir retad, mobbad eller kränkt upprepade gånger får larmet krankning, också om det ingår
+knuffar eller slag. vald: en händelserapport eller ett beslut om ett enskilt våldstillfälle, till exempel slag eller misshandel.
+skyddad_identitet: bara när handlingen säger att någon har skyddade personuppgifter eller skyddad folkbokföring, inte
+bara för att ett personnummer eller en lista med elevers namn och personnummer finns i handlingen.
 oro bara när handlingen själv är en ny signal om att ett barn far illa, som skolan kan behöva anmäla. Inte när
 socialtjänsten, polisen, BUP eller en annan myndighet skriver om sitt eget ärende: de vet redan, och larmet ger rektorn
 inget att göra (användaren 2026-10-23). Inte heller när någon klagar på säkerheten eller tillsynen på skolan, till
@@ -386,6 +393,7 @@ async def ask_vision(bild_b64, prompt):
         "model": llm_modell(),
         "messages": messages,
         "temperature": 0,
+        **llm_sparrade(),
     }
 
     async with httpx.AsyncClient(timeout=300) as client:
@@ -885,7 +893,9 @@ def _nyckel(t):
 async def _utan_personal(kontroll_llm, fraga, doc_text, citat):
     """Personalens namn maskas inte (beslut av användaren 2026-12-02). En egen fråga, bara text: vilka av citaten är
     personal? Provet 2026-12-02 visade att kontrollen med bilder blandade ihop personal och elev när den fick avgöra
-    det själv (eleven blev läsbar i 3 av 10 handlingar). Ett citat som är en del av ett personalnamn tas också bort."""
+    det själv (eleven blev läsbar i 3 av 10 handlingar). Ett citat som är en del av ett personalnamn tas också bort.
+    Samma sak gäller en tjänsteperson på en annan myndighet som skriver i sitt arbete, till exempel en socialsekreterare:
+    namn och tjänstekontaktuppgifter är offentliga som utgångspunkt (kammarrätten, se planen 2026-12-15, MN12)."""
     texter = list(dict.fromkeys(c["text"] for c in citat))
     sv = await kontroll_llm(f"""{fraga}
 
@@ -893,8 +903,10 @@ Dokumentet:
 {doc_text}
 
 Texterna nedan ska maskas i dokumentet. Vilka av dem är namn på personal på skolan (lärare, mentor, rektor, kurator,
-skolsköterska, elevhälsan och andra som nämns i sitt arbete på skolan), eller deras e-postadress? Bara personal: eleven,
-en annan elev, en förälder eller någon annan privatperson är inte personal. Är du osäker: inte personal.
+skolsköterska, elevhälsan och andra som nämns i sitt arbete på skolan) eller på en annan myndighet som skriver i sitt
+arbete (till exempel en socialsekreterare)? Eller deras tjänste-e-post eller tjänstetelefon? Bara personal i tjänsten:
+eleven, en annan elev, en förälder eller någon annan privatperson är inte personal. En tjänstepersons privata adress
+eller privata telefon är inte heller en tjänsteuppgift. Är du osäker: inte personal.
 
 Texterna:
 {chr(10).join(f'- {t}' for t in texter)}

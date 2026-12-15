@@ -48,6 +48,9 @@ Nej, i grundskolan och gymnasieskolan är betyg, provresultat (även nationella 
 **Får vi lämna ut namnet på en elev?**
 I regel ja. Enligt 23 kap. 2 § tredje stycket är en elevs identitet, till exempel namnet, bara sekretess om det *av särskild anledning* kan antas att eleven eller en närstående lider men om uppgiften lämnas ut. En särskild anledning kan vara att eleven har skyddade personuppgifter eller är hotad. Se också 21 kap. 3 § om adress och telefonnummer. Men om namnet står i en handling om elevhälsa, särskilt elevstöd eller ett disciplinärende, kan första eller andra stycket gälla. Då avslöjar namnet något om eleven. En beslutsfattare prövar varje begäran.
 
+**Får vi lämna ut en elevs adress till en förälder som inte är vårdnadshavare?**
+En förälder som inte är vårdnadshavare har i sekretesshänseende samma ställning som en utomstående (Skolverket). En elevs adress bedöms därför på samma sätt som namnet: enligt 23 kap. 2 § tredje stycket OSL är adressen som huvudregel offentlig, och sekretess gäller bara om det *av särskild anledning* kan antas att eleven eller någon närstående lider men. Pröva också 21 kap. 3 § OSL: sekretess gäller för adressen om det av särskild anledning kan antas att eleven eller någon närstående kan utsättas för hot eller våld eller lida annat allvarligt men. En särskild anledning kan vara skyddade personuppgifter, en hotbild eller en vårdnadskonflikt. Finns ingen sådan anledning är adressen offentlig och får lämnas ut till den som begär den, också till den här föräldern. Han får den då som vem som helst, inte för att han är förälder. En beslutsfattare prövar varje begäran.
+
 **Är en utredning om kränkande behandling sekretess enligt andra stycket?**
 Vi behandlar den som särskild elevstödjande verksamhet och använder `OSL 23:2 st.2`. Det betyder rakt skaderekvisit: vi maskar bara uppgifter som kan antas skada eleven.
 

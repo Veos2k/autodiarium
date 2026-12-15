@@ -31,6 +31,7 @@ hänsyn till stor bokstav.
 | MN8 | Provbänk: `tools/granskning_prov/kor.py --maskning` kör förslag och kontroll på de 18 sekretessmarkerade handlingarna i en kopia av demons databas och räknar läsbara elevnamn, för mycket maskade ord, varv och tid. |
 | MN9 | Kontrollen får inte ta bort rutan över ett helt namn (två eller tre ord med stor bokstav) som AI:n själv valde. Ett vanligt ord eller en namndel får den ta bort som förut. Skäl: provet 2026-12-15 med Swift-Qwen4, där kontrollen tog bort alla rutor och bara lade tillbaka förnamnet. Test: `tests/test_maskning_helt_namn.py`. |
 | MN11 | I frågan om personal skriver modellen skälet först och listan sedan. Skäl: samma prov, där modellen skrev eleven i listan över personal fast skälet sa "Bella Berg är eleven"; eleven blev läsbar. |
+| MN12 | Personal på en annan myndighet som skriver i sitt arbete (till exempel en socialsekreterare), med tjänste-e-post och tjänstetelefon, är inte privatperson och maskas inte. Privat adress och privat telefon maskas. Skäl och källor: J2 i planen 2026-12-15. Test: `tests/test_maskning_myndighet.py`. |
 | MN10 | Instruktionen säger att också ett kort mejl från en förälder kan avslöja något känsligt om barnet. Skäl: samma prov, där ett mejl om att en elev blev knuffad inte maskades alls. |
 
 Utan en modell för kontrollen (testernas falska modeller) går maskningen som förut: förslaget sparas direkt, men
