@@ -18,4 +18,4 @@
 | `anmal_koppla_personer` (`ai_okopplade`) + `sortera_anmalan` / `sortera_alla` i `eht_ai.py` | Klar |
 | Direkt sortering i `agent.py` | Klar |
 | UI i `ui.py` + `eht_arende.html` | Klar |
-| Tester + verifiering på `https://alien.1-up.se/eht/arenden/23` | Pågår |
+| Tester + verifiering på `https://alien.1-up.se/eht/arenden/23` | Klar (`1853 passed`, verifierat live med Chrome-skärmbild) |
