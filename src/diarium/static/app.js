@@ -6538,6 +6538,8 @@ document.addEventListener('change', e => {
                 ? `${valda} ${valda === 1 ? 'handling markerad' : 'handlingar markerade'}`
                 : 'Markera handlingar nedan för massåtgärd';
         }
+        const rad = document.getElementById('massa-rad');
+        if (rad) rad.classList.toggle('har-val', valda > 0);
     };
     document.addEventListener('change', ev => {
         const t = ev.target;

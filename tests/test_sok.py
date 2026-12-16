@@ -327,7 +327,9 @@ def test_sok_massatgarder_validering_och_roller(env):
     for roll in ("ADMIN", "SYSADMIN"):
         logga_in(client, roll)
         s = BeautifulSoup(client.get("/sok").text, "html.parser")
-        assert s.find(id="massa-rad") and s.select("input.massa-check"), roll
+        rad = s.find(id="massa-rad")
+        assert rad and s.select("input.massa-check"), roll
+        assert rad.select_one(".massa-topp") and rad.select_one(".massa-atgarder"), roll
     for roll in ("BESLUTSFATTARE", "REVISOR"):
         logga_in(client, roll)
         s = BeautifulSoup(client.get("/sok").text, "html.parser")
