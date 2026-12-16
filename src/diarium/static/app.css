@@ -4399,6 +4399,34 @@ details.huvudman-andra > summary { cursor: pointer; font-weight: 600; color: var
 .huvudman-granskad-rad input[type=checkbox] { flex: 0 0 auto; margin-top: .2rem; }
 .huvudman-granskad-rad label { font-weight: 600; line-height: 1.4; cursor: pointer; }
 
+/* Omdesignad beslutsfokuserad klagomålssida för styrelsen (beslut av användaren 2026-12-16). */
+.klagomal-styrelse { display: grid; gap: 1rem; }
+.klagomal-styrelse > .kort { margin: 0; }
+.klagomal-fokus-topp { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .85rem 1.25rem; }
+.klagomal-fokus-text { flex: 1 1 20rem; min-width: 0; }
+.klagomal-fokus-etikett { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .35rem; }
+.klagomal-fokus-rubrik { margin: 0 0 .3rem; font-size: 1.2rem; }
+.klagomal-fokus-beskr { margin: 0; color: var(--muted); }
+.klagomal-fokus-knapp { flex: 0 0 auto; }
+.klagomal-process { margin-top: .85rem; padding-top: .7rem; border-top: 1px solid var(--border); }
+.klagomal-process > summary { cursor: pointer; font-weight: 600; color: var(--muted); display: inline-flex; align-items: center; gap: .4rem; }
+.klagomal-process[open] > summary { margin-bottom: .75rem; color: var(--text); }
+.klagomal-underrubrik { margin: 0 0 .65rem; font-size: 1.02rem; }
+.klagomal-personer { margin: .5rem 0 .75rem; }
+.klagomal-text-box { margin-top: .75rem; }
+.klagomal-text-box .anmal-original { margin: 0 0 .75rem; white-space: pre-wrap; }
+.klagomal-text-kalla { margin: .5rem 0 .25rem; }
+.klagomal-yttrande-box { margin: .65rem 0 1rem; padding: .85rem 1rem; border: 1px solid var(--border);
+  border-radius: var(--radie); background: var(--surface-2); }
+.klagomal-block-rubrik { margin: 0 0 .45rem; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; }
+.klagomal-yttrande-box .fritext { margin: 0; white-space: pre-wrap; }
+.klagomal-underlag-rad { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem .85rem;
+  padding: .65rem .85rem; margin: .5rem 0 .9rem; border: 1px solid var(--border); border-radius: var(--radie); background: var(--surface-2); }
+.klagomal-besked-kort { margin-top: 1rem; padding: 1rem 1.1rem; border: 1px solid var(--border);
+  border-radius: var(--radie); background: var(--surface-2); }
+.klagomal-besked-kort h3 { margin: 0 0 .4rem; display: flex; align-items: center; gap: .45rem; }
+.klagomal-avsluta-box { margin-top: 1rem; padding-top: .85rem; border-top: 1px solid var(--border); }
+
 /* Smala telefoner (320 px): ingen sidledes rullning (slutgranskningen M23, mätt 2026-12-07). Långa ord, koder och
    adresser bryts bara när de inte ryms, och stegen överst står i en kolumn. */
 @media (max-width: 400px) {

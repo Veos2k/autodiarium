@@ -650,6 +650,7 @@ The process around a klagomål to the huvudman (skollagen 4 kap. 7–8 §§). On
 | `beslutsform`, `beslut_protokoll`, `beslut_av` | How the board decided (`SAMMANTRADE` or `DELEGATION`, as `huvudman_steg.beslutsform`), the minutes, and who entered the decision. The decision document says "Införd av" only when that was not the board (K4) |
 | `inkom_satt_av` | Who set `inkom_at` by hand (D4). Without it, `inkom_at` is the earliest date among the case's incoming documents, so a complaint that a board member forwarded counts from the original email (D3, `klagomal.inkom_fran_handlingar`) |
 | `yttrande_muntligt`, `yttrande_antecknat_av` | `1` when the principal's statement was given orally and recorded by the board, registrar or AI (`beslut av användaren 2026-12-15`), together with the user id who recorded it (`NULL` when recorded via MCP) |
+| `besked_text`, `besked_satt` | The written answer text sent to the complainant and how it was delivered (`EPOST`, `REGISTRATOR`, or `MANUELL`; `beslut av användaren 2026-12-16`) |
 
 ### `klagomal_fraga`
 

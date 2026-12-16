@@ -490,7 +490,9 @@ CREATE TABLE IF NOT EXISTS klagomal (
     beslut_av INTEGER REFERENCES anvandare(id),  -- den som förde in beslutet ("Införd av" när det inte är styrelsen)
     inkom_satt_av INTEGER REFERENCES anvandare(id),  -- den som satte inkom_at för hand: datumet följer då inte handlingarna (D4)
     yttrande_muntligt INTEGER NOT NULL DEFAULT 0,    -- 1: rektorns yttrande lämnades muntligt (beslut av användaren 2026-12-15)
-    yttrande_antecknat_av INTEGER REFERENCES anvandare(id)  -- den som antecknade det muntliga yttrandet
+    yttrande_antecknat_av INTEGER REFERENCES anvandare(id),  -- den som antecknade det muntliga yttrandet
+    besked_text TEXT,                      -- det skriftliga beskedet till klaganden (beslut av användaren 2026-12-16)
+    besked_satt TEXT                       -- EPOST, REGISTRATOR eller MANUELL
 );
 
 -- De numrerade frågorna till rektor (a, b, c ... som i underlaget till styrelsen), med rektors svar.
@@ -1655,7 +1657,10 @@ def init_db(conn):
                      ("inkom_satt_av", "INTEGER REFERENCES anvandare(id)"),
                      # Muntligt yttrande (beslut av användaren 2026-12-15).
                      ("yttrande_muntligt", "INTEGER NOT NULL DEFAULT 0"),
-                     ("yttrande_antecknat_av", "INTEGER REFERENCES anvandare(id)")):
+                     ("yttrande_antecknat_av", "INTEGER REFERENCES anvandare(id)"),
+                     # Skriftligt besked till klaganden (beslut av användaren 2026-12-16).
+                     ("besked_text", "TEXT"),
+                     ("besked_satt", "TEXT")):
         if kl_cols and kol not in kl_cols:
             conn.execute(f"ALTER TABLE klagomal ADD COLUMN {kol} {sql}")
     # Alias för huvudmannen (2026-11-12): de som redan är deltagare i ett ärende får sitt alias här, i den ordning de

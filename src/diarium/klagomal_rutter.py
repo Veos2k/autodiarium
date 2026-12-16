@@ -370,9 +370,12 @@ def registrera_rutter(app):
                                     senast=str(form.get("atgard_senast", "")))
                     svar = "Klart. Beslutet är sparat."
                 elif steg == "aterkoppling":
-                    klagomal.aterkoppla(conn, arende_id, aktor=aktor)
+                    svar = klagomal.aterkoppla(
+                        conn, arende_id, aktor=aktor,
+                        text=str(form.get("besked_text", "")),
+                        satt=str(form.get("besked_satt", "MANUELL")),
+                    )
                     klagomal.beslut_handling(conn, get_store(), arende_id, user)  # beslutet är expedierat (TF 2:10, HA6)
-                    svar = "Klart. Klaganden har fått det skriftliga beskedet. Styrelsens beslut är sparat som handling."
                 elif steg == "atgardad":
                     klagomal.atgardad(conn, arende_id, aktor=aktor, text=str(form.get("atgard_text", "")))
                     svar = "Klart. Åtgärden är återrapporterad. Styrelsen bedömer den."

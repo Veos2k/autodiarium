@@ -118,6 +118,16 @@
 </div>
 {% endif %}
 
+{% if k.klagomal_texter and user.roll != "REVISOR" %}
+<details class="installning" id="klagomal-text"{% if not k.beslut_typ %} open{% endif %}>
+<summary><span class="del-ikon">{{ ikon("chatt") }}</span><h3>Själva klagomålet</h3><span class="kort-om">{{ k.klagomal_texter | length }} {{ "text" if k.klagomal_texter | length == 1 else "texter" }}</span></summary>
+{% for kt in k.klagomal_texter %}
+{% if k.klagomal_texter | length > 1 %}<p><strong>{{ kt.beskrivning }}</strong> <small>({{ kt.diarienr }})</small></p>{% endif %}
+<blockquote class="anmal-original">{{ kt.text }}</blockquote>
+{% endfor %}
+</details>
+{% endif %}
+
 <p class="klagomal-fas">2. Beredning och jäv</p>
 <details class="installning" id="klagomal-jav"{% if far_styrelse and not k.jav_kontrollerat_at %} open{% endif %}>
 <summary><span class="del-ikon">{{ ikon("skold") }}</span><h3>Jäv</h3><span class="kort-om">{% if k.jav_lista %}{{ k.jav_lista | length }} {{ "ledamot deltar" if k.jav_lista | length == 1 else "ledamöter deltar" }} inte{% elif k.jav_kontrollerat_at %}Kontrollerat {{ k.jav_kontrollerat_at | dag }}, inget jäv{% else %}Inte kontrollerat än{% endif %}</span></summary>
@@ -293,6 +303,13 @@
 
 {% if (kan_redigera and k.beslut_typ) or (k.atgard_text and k.atgardad_at and user.roll != "REVISOR") %}
 <p class="klagomal-fas">5. Besked och åtgärd</p>
+{% endif %}
+{% if k.aterkoppling_at and k.besked_text and user.roll != "REVISOR" %}
+<details class="installning" id="klagomal-besked-visning"{% if k.besked_satt == "REGISTRATOR" %} open{% endif %}>
+<summary><span class="del-ikon">{{ ikon("skicka") }}</span><h3>Skriftligt besked till klaganden</h3><span class="kort-om">{% if k.besked_satt == "EPOST" %}Skickat via e-post {{ k.aterkoppling_at | dag }}{% elif k.besked_satt == "REGISTRATOR" %}Väntar på utskick av registratorn{% else %}Skickat {{ k.aterkoppling_at | dag }}{% endif %}</span></summary>
+{% if k.besked_satt == "REGISTRATOR" %}<p class="notis varning" role="note">Styrelsen har skrivit beskedet nedan och bett registratorn skicka det till klaganden{% if k.kontakt %} (<strong>{{ k.kontakt }}</strong>){% endif %}.</p>{% endif %}
+<blockquote class="anmal-original">{{ k.besked_text }}</blockquote>
+</details>
 {% endif %}
 {% if kan_redigera %}
 {% if k.beslut_typ and not k.aterkoppling_at and far_styrelse %}

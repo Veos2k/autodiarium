@@ -3215,6 +3215,7 @@ NOTIS_TEXT = {
     "klagomal_brist_beslut": "Styrelsen har konstaterat en brist i ett klagomål. Åtgärda och återrapportera.",
     "klagomal_ny_fraga": "Styrelsen har lagt till en ny fråga i ett klagomål.",
     "klagomal_tvatt_vantar": "Ny text i ett klagomål väntar på granskning och godkännande innan styrelsen ser den.",
+    "klagomal_besked_skicka": "Styrelsen har skrivit beskedet till klaganden. Skicka det till klaganden via ärendet.",
     "klagomal_atgardad": "Rektorn har återrapporterat åtgärden i ett klagomål. Bedöm om bristen är åtgärdad.",
     "klagomal_atgard_racker_inte": "Styrelsen bedömer att åtgärden i ett klagomål inte räcker. Gör mer och återrapportera igen.",
     "begaran_forslag": "AI-stödet tror att en handling är en begäran. Öppna handlingen och svara ja eller nej.",
