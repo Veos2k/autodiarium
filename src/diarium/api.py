@@ -3483,11 +3483,16 @@ async def installningar_put(request: Request):
         raise HTTPException(400, "Google-nyckeln sparas under Inställningar → Skolregister.")
     if "brave_api_key" in body:
         raise HTTPException(400, "API-nyckeln för webbsökning sparas under Inställningar → Webbsökning.")
+    from .diariemapp import INSTALLNINGAR as _diariemapp_installningar
+    if any(k in body for k in _diariemapp_installningar):
+        # Valideras och loggas där (lösenordet som "satt"): 03-spec §10.
+        raise HTTPException(400, "Diariemappens inställningar sparas under Inställningar → Diariemapp på filserver.")
     for k in HEMLIGA_INSTALLNINGAR:
         if k in body:
             raise HTTPException(400, f"Hemliga inställningen {k} kan inte ändras här.")
+    from .diariemapp import TILLSTAND as _diariemapp_tillstand
     for k in ("ai_puls", "ai_aktivitet", "ovningslage", "schema_senast", "lagwiki_senast_koll", "fts_version",
-              "varumarke_logga_sha", "varumarke_logga_mime"):
+              "varumarke_logga_sha", "varumarke_logga_mime", *_diariemapp_tillstand):
         # Diariet sköter dessa själv (AI-stödets puls, schemat, sökindexet, validerad logotyp). Ändras de för hand visar sidorna fel läge.
         if k in body:
             raise HTTPException(400, f"Inställningen {k} sköts av diariet och kan inte ändras här.")
@@ -6141,6 +6146,8 @@ from .delegation_rutter import registrera_rutter as _delegation_rutter  # noqa: 
 _delegation_rutter(app)
 from .gallring import registrera_rutter as _gallring_rutter  # noqa: E402  gallringen (användaren 2026-11-04)
 _gallring_rutter(app)
+from .diariemapp import registrera_rutter as _diariemapp_rutter  # noqa: E402  diariemappen på filservern (03-spec)
+_diariemapp_rutter(app)
 from .ui import register_ui_routes
 register_ui_routes(app)
 from .ai_narvaro import registrera_rutter as _ai_narvaro_rutter  # samlad AI-närvaro i Fråga AI (2026-12-02)
@@ -6195,6 +6202,11 @@ async def halsa():
             puls = ai_puls_minuter(conn)
             if puls is not None and puls <= 10:
                 delar["ai_agent"] = "ok"
+            # Diariemappen (03-spec §9): samma ord som vakten får, utelämnad när den är av. Bara fel räknas som fel.
+            from .diariemapp import halsa_del
+            dm = halsa_del(conn)
+            if dm:
+                delar["diariemapp"] = dm
         finally:
             conn.close()
     except Exception as e:  # noqa: BLE001 – bara ok eller fel ut
@@ -6207,7 +6219,7 @@ async def halsa():
                 delar["ai"] = "ok"
     except httpx.HTTPError:
         pass
-    status = "ok" if all(v == "ok" for v in delar.values()) else "fel"
+    status = "ok" if all(v != "fel" for v in delar.values()) else "fel"
     return JSONResponse({"status": status, "delar": delar}, status_code=200 if delar["databasen"] == "ok" else 503,
                         headers={"Cache-Control": "no-store"})
 

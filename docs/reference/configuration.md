@@ -55,6 +55,21 @@ The simplest is to give all programs the same file.
 | `DIARIUM_CHATT_TIMEOUT` | `240` | web | Longest wait in seconds for one answer from the model in the chat (at least 10). After that the person gets an error (`504`) instead of waiting. Was 900 before 2026-11-03. |
 | `DIARIUM_CHATT_STROM` | `1` | web | `0` turns off streaming in the chat: the page then waits for the whole answer, as before 2026-11-14. Only the answer is streamed, never the model's thinking. |
 
+### Diarium folder on a file server
+
+The diarium folder ([diarium-folder.md](../how-to/diarium-folder.md)) is set up in the browser under
+Inställningar → Diariemapp på filserver (system administrator). These variables let Ansible preconfigure a server.
+**The saved setting wins over the variable** (as for `BRAVE_API_KEY`; e-mail is the other way round). The page shows a
+value from a variable as the placeholder, "(från servern)".
+
+| Variable | Default | Read by | Meaning |
+|---|---|---|---|
+| `DIARIUM_FILSERVER_TYP` | `nextcloud` | web | The kind of file server. Only `nextcloud` now. |
+| `DIARIUM_FILSERVER_URL` | – | web | The file server, for example `https://moln.skolan.se`. Must be https (only `http://127.0.0.1` in tests). |
+| `DIARIUM_FILSERVER_ANVANDARE` | – | web | The writer account, for example `diarium-spegel`. |
+| `DIARIUM_FILSERVER_LOSENORD` | – | web | The writer's app password. Never shown, logged or given to the chat. |
+| `DIARIUM_FILSERVER_MAPP` | `Diarium` | web | The folder as the writer sees it (the Team folder's mount name). |
+
 ### E-mail out
 
 The reply to a request can be sent by e-mail. Without a server – in the environment or on the settings page –
@@ -134,6 +149,11 @@ Changed in the browser by a registrar, unless the table says otherwise. Every ch
 | `eht_anmal_doman` | Inställningar → Elevhälsan → Anmälningar till huvudmannen → Anmälan till elevhälsan: bara e-postadresser på domänen | A domain, for example `skolan.se` (user decision 2026-11-01). The gate of `/lamna-in` (P2, docs/plan/2026-11-19_porten.md) sends a link only to addresses on it, and its example uses it; both paths (`/anmal` and the files) use the address the gate confirmed. Addresses with `elev@` never get a link, whatever the setting. Empty (default): any address; the person still confirms it with a link (`porten.py`). |
 | `auto_godkann` | Inställningar → AI-stödet → Godkänna automatiskt | `av` (default) or `pa`. `pa`: the AI's suggestions are approved at once for everything that comes in or is created (`granskad_av` = `AI-stödet (automatiskt)`, `handling.auto_godkand_at`). Such a document is not shown in the open diary until a person approves it, and a release always goes through a person's prövning. Documents saved by the student health forms in a student case (`service.eht_formular_handling`) are always approved this way, whatever the setting (user decision 2026-10-28). The setting also decides what happens when the AI thinks a document is a request: `av` keeps it as a suggestion on the document (`handling.ai_begaran`) until the registrar answers; `pa` starts the request at once (docs/plan/2026-12-11_ai_begaran_vantar_pa_registratorn.md). |
 | `styrdokument_mapp` | Inställningar → Styrdokument → Kopior på filservern (system administrator) | A folder on the server, chosen at installation (user decision 2026-11-03: no default). Empty (default): no copies. The diary saves each public governing document in force there as `Title (gäller från YYYY-MM-DD).ext` and moves older versions to `Tidigare/`. It must not be an intake folder. `styrdokument_mapp_fel` holds the last copy error, shown under Inställningar. |
+| `diariemapp` | Inställningar → Diariemapp på filserver (system administrator) | `av` (default), `pa` or `manuell`. `pa`: Autodiarium keeps a read-only copy of the diarium in the folder on the file server. `manuell`: it writes nothing, and staff keep the diarium by hand there. Not in `PUT /api/installningar`. |
+| `filserver_typ`, `filserver_url`, `filserver_anvandare`, `filserver_losenord`, `filserver_mapp` | Inställningar → Diariemapp på filserver (system administrator) | The file server. Saved setting first, then `DIARIUM_FILSERVER_*`, then the default. `filserver_losenord` is a secret (`db.HEMLIGA_INSTALLNINGAR`): never shown, never in `GET /api/installningar` or the chat, logged as `"satt"`. |
+| `diariemapp_intervall` | Inställningar → Diariemapp på filserver | Minutes between runs, 2–60 (default `5`). Above 10 the page says the 10-minute goal is not met. |
+| `diariemapp_kontroll_tid` | Inställningar → Diariemapp på filserver | The nightly full check, `HH:MM` Stockholm time (default `02:30`). |
+| `diariemapp_oppna_timmar` | Inställningar → Diariemapp på filserver | Hours without an answer before the guard on the file server opens write access, 1–72 (default `4`). `/diariemapp/vakt` sends it as `minuter`. |
 | `ovningslage` | Inställningar → Övningsläge före 2027 (system administrator) | `av` (default) or `pa`. Allows staff to practice with 2026 dates without `FORE_2027` blocking; enables full practice-data reset before 2027 launch. |
 | `ai_aktivitet` | Managed automatically | JSON describing what single AI job currently holds the model (`steg`, `sedan`), cleared when idle. Cannot be set through the API. |
 | `publicera_personuppgiftsbitradesavtal` | Styrdokument → Personuppgiftsbiträdesavtal → Den öppna sidan | `av` (default) or `pa`. All other governing documents in force are always on the public page `/styrdokument` (user decision 2026-11-03). |
@@ -153,7 +173,13 @@ Changed in the browser by a registrar, unless the table says otherwise. Every ch
 | `google_mentor_prefix` | Inställningar → Skolregister | The Google groups whose address or name starts with this hold the mentors. Default `mentor`. |
 | `eht_huvudman_epost` | Inställningar → Skolregister | The address to the operator where the student health team's notices are sent. |
 
-Autodiarium manages these itself; they cannot be set through the API: `ai_puls` (when the agent last asked for work),
+Autodiarium manages these itself; they cannot be set through the API: the diarium folder's state `diariemapp_senast`
+(last complete run, UTC), `diariemapp_kontroll` (last nightly check), `diariemapp_fel` (last error, short Swedish text),
+`diariemapp_varningar` (JSON, max 50: `{typ: FRAMMANDE|ANDRAD|VANTAR, sokvag, sedan}`), `diariemapp_antal` (counts from
+the last run), `diariemapp_kor` (run lock), `diariemapp_vakt_senast` (when the guard last called), `diariemapp_lage_sedan`
+(when the mode changed), `diariemapp_innehall` (hash and time of the last content change, for `LÄS MIG FÖRST`),
+`diariemapp_hand` (the hand register's etag and unread rows), `diariemapp_rensa` (purges to retry) and
+`diariemapp_kontroll_text` (the text of `Kontroll/Senaste kontroll.txt`); `ai_puls` (when the agent last asked for work),
 `schema_senast` (when the schedule last ran), `lagwiki_senast_koll` and `fts_version`,
 `skolregister_senast` (the numbers and the time of the last fetch from Google),
 `infomentor_senast` (the numbers and the time of the last import of guardians from InfoMentor) and `eht_natt_senast`

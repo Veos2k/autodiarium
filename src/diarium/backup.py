@@ -1279,6 +1279,11 @@ def _schema_loop(db_path, store):
             kalendarium.schema_tick(db_path)
         except Exception as e:
             print(f"påminnelserna i kalendariet: {e}", file=sys.stderr)
+        try:
+            from . import diariemapp  # diariemappen på filservern: i en egen tråd, aldrig i tabellen jobb (03-spec §7.3)
+            diariemapp.schema_tick(db_path, store)
+        except Exception as e:
+            print(f"diariemappen: {e}", file=sys.stderr)
         time.sleep(60)
 
 

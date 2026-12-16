@@ -549,6 +549,8 @@ def main(argv=None):
         startade = backup.schema_tick(db, store, vanta=True)
         # Lagwikins kontroll mot lagtexten hör till samma schema (webbservern kör båda när DIARIUM_SCHEMA inte är 0)
         lagkallor.schema_tick(db, vanta=True)
+        from . import diariemapp  # diariemappen på filservern (03-spec §7.3)
+        diariemapp.schema_tick(db, store, vanta=True)
         print(json.dumps({"startade": startade}, ensure_ascii=False))
         return 0
 

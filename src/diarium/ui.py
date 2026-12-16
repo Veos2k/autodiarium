@@ -4206,12 +4206,13 @@ def register_ui_routes(app):
         ("handbok", "admin_rutin"): (3, "oga", "Kapitel 1: Daglig rutin, intag, kameraskanning, tjänsteanteckning, granskning, gallringsstopp och sök."),
         ("handbok", "admin_begaran"): (4, "begaran", "Kapitel 2: Begäran om allmän handling, maskning, förbehåll, ombud, överklagande, avgifter och GDPR."),
         ("handbok", "admin_styrdokument"): (5, "dokument", "Kapitel 3: Styrdokument, 9 KlaSSa-processer (IHP), kalendarium (samråd/PUB/DPIA), gallring och gallringsstopp."),
-        ("handbok", "admin_drift"): (6, "installningar", "Kapitel 4: Användare, semesterläge, skolregister (CSV/Excel), inställningar, säkerhetskopia och åtkomstlogg."),
+        ("handbok", "admin_drift"): (6, "installningar", "Kapitel 4: Användare, semesterläge, skolregister (CSV/Excel), inställningar, säkerhetskopia, diariemapp och åtkomstlogg."),
         ("handbok", "beslutsfattare"): (7, "klubba", "För rektor och beslutsfattare: sekretessprövning, maskning, förbehåll, beslut, gallring och överklaganden."),
         ("handbok", "eht"): (8, "skold", "För elevhälsoteamet: elevärenden, anteckningar, hemkommun (7 kap. 22 §), uppgifter och åtkomstlogg."),
         ("handbok", "huvudman"): (9, "stapel", "För huvudmannen (styrelsen): anmälningar, klagomål, eget jäv, styrelsepaket och statistik."),
         ("handbok", "revisor"): (10, "oga", "För revisorn: regelefterlevnad och tillsyn, handlingslogg, åtkomstloggkedja och stickprov."),
         ("handbok", "sakerhetskopia"): (11, "las", "Säkerhetskopiering, kryptering, provläsning och återställning av diariet."),
+        ("handbok", "diarieforing_for_hand"): (12, "mapp", "Rutinen när Autodiarium inte går att använda: diarieföring för hand i diariemappen och inläsningen tillbaka."),
         ("onboarding", "onboarding"): (1, "lista_bock", "Checklista för dag 1, övningsuppgifter, AI-modulen och kunskapsfrågor."),
     }
 
@@ -5412,6 +5413,8 @@ def register_ui_routes(app):
                 "personal": conn.execute("SELECT COUNT(*) FROM person WHERE typ = 'PERSONAL' AND aktiv = 1").fetchone()[0],
             }
             epost_karantan_antal = conn.execute("SELECT COUNT(*) FROM epost_karantan").fetchone()[0]
+            from . import diariemapp as _diariemapp
+            dm = _diariemapp.sida_data(conn)  # diariemappen på filservern (03-spec §10); aldrig lösenordet
         finally:
             conn.close()
         
@@ -5455,6 +5458,7 @@ def register_ui_routes(app):
             "epost_regler_antal": len(json.loads(settings.get("epost_ignorera") or "[]")),
             "user": user,
             "backup": backup,
+            "dm": dm,
             "inlamningsmappar": inlamningsmappar, "mapp_lage": mapp_lage,
             "kallor": kallor_lista,
             "mapp_fel": [k for k, v in mapp_lage.items() if (v or {}).get("fel")], "mapp_spara_dagar": _kallor.SPARA_DAGAR,

@@ -409,6 +409,12 @@ def att_gora(conn, user, now=None):
             kort = vad if len(vad) <= 70 else vad[:67].rstrip() + "…"
             ut.append(("tjanst", f"Begäran om uppgifter (personal): {kort}" if kort else "Begäran om uppgifter (personal). Pröva och svara",
                        f"/tjanst/{t['id']}", "", 2, f"tj{t['id']}"))
+    if roll == "ADMIN" and not user.get("sysadmin"):
+        # Manuellt läge eller rader som förts in för hand: registratorn får också veta (03-spec §18 svar 3).
+        # Systemadministratören har samma punkt under Systemet.
+        from .diariemapp import hand_punkter
+        for t, u, i in hand_punkter(conn):
+            ut.append(("in", t, u, "", 2, i))
     if roll == "ADMIN":
         # Bortsorterad e-post (systemmejl/massutskick i karantän före diarienummer, beslut av användaren 2026-12-16).
         from . import epost_filter
@@ -496,7 +502,12 @@ _SIDOR = [
                                  "export, E-ARK-arkivpaket och återställning."),
     (r"/installningar(?:/.*)?", "klar", "Inställningar i fem grupper: skola och kontakt, användare och beslutsrätt, "
                                         "e-post och vägar in, begäran/styrdokument/IHP/skolregister (inkl. CSV/Excel-import) "
-                                        "samt säkerhetskopia och övningsläge – plus Avancerat längst ned."),
+                                        "samt säkerhetskopia, diariemapp och övningsläge – plus Avancerat längst ned."),
+    # Diariemappen på filservern (03-spec §10–§11).
+    (r"/diariemapp", "klar", "Här ser du läget för kopian av diariet på filservern: när den senast uppdaterades, vakten och "
+                             "det som behöver ses över. Autodiarium rör inte filer som någon annan har lagt dit eller ändrat."),
+    (r"/diariemapp/inlasning", "klar", "Här läser systemadministratören in det som har förts in för hand. Varje rad med "
+                                       "M-nummer blir en ny handling, som registratorn sedan granskar på Idag."),
     (r"/hjalp.*", "klar", "Hjälpen beskriver varje steg. Sidan Så arbetar vi visar hela flödet med färgerna."),
     (r"/sa-arbetar-vi", "klar", "Här är de tre flödena: en handling kommer in, någon begär handlingar, och ett ärende från början "
                                 "till slut. Färgerna är desamma på alla sidor."),
@@ -612,6 +623,11 @@ _STEG = [
                            "Ändra direkt i fälten det som är fel: beskrivning, datum, process, Typ av handling (styr bevarandetid) och taggar.",
                            "Kryssa bara i Dölj i diariet under avsändare eller mottagare om namnet avslöjar något känsligt; sätt Gallringsstopp under fliken Gallringsstopp vid behov.",
                            "Klicka Spara och godkänn. Vill du ha en andra åsikt? Klicka Fråga AI och fråga om fälten."]),
+    (r"/diariemapp", ["Står något under Att se över? Flytta bort filen i filservern, eller läs in det som förts in för hand.",
+                      "Uppdatera nu och Full kontroll nu gör samma sak som schemat, med detsamma."]),
+    (r"/diariemapp/inlasning", ["Kontrollera raderna och filerna. En rad med problem hoppas över.",
+                                "Klicka Läs in. Filerna tas bort ur mappen först när de finns i diariet.",
+                                "Granska sedan de nya handlingarna på Idag, som vanligt."]),
     (r"/installningar", ["Klicka på en rubrik för att öppna den.",
                          "Ändringar sparas direkt. Du ser Sparat kl. … när det är klart.",
                          "En knapp som Lägg till och skicka inbjudan sparar först när du klickar på den."]),
@@ -732,6 +748,13 @@ FLODEN = [
 # app.js visar den, också efter att sidan har laddats om eller bytts. (metod, sökväg som reguljärt uttryck, text)
 KLART_API = [
     ("POST", r"/api/hamtlankar/\d+/forlang", "Klart. Länken är förlängd."),
+    # Diariemappen på filservern (03-spec §10). Läget, knapparna och inläsningen sätter sitt eget kvitto.
+    ("POST", r"/api/installningar/diariemapp/lage$", "Klart. Läget är ändrat."),
+    ("POST", r"/api/installningar/diariemapp$", "Klart. Diariemappens inställningar är sparade."),
+    ("POST", r"/api/diariemapp/testa$", "Klart. Anslutningen är testad."),
+    ("POST", r"/api/diariemapp/uppdatera$", "Klart. Uppdateringen har startat."),
+    ("POST", r"/api/diariemapp/kontroll$", "Klart. Kontrollen har startat."),
+    ("POST", r"/api/diariemapp/inlasning$", "Klart. Raderna är inlästa."),
     ("POST", r"/api/granska", "Klart. Handlingen är granskad och godkänd."),
     ("POST", r"/api/handlingar/\d+/oppet-kopia", "Klart. Allmänheten kan nu läsa kopian i det öppna diariet."),
     ("POST", r"/api/klagomal/\d+/tvatt", "Klart. Den tvättade texten är sparad."),
@@ -1174,6 +1197,8 @@ def system_punkter(conn, now=None):
         ut.append(("DIARIUM_KOD_NYCKEL saknas i serverns inställningar. Utan den sparas inloggningskoderna svagare. "
                    "Sätt den en gång, spara en kopia utanför säkerhetskopian och starta om.",
                    "/installningar#anvandare-sektion", "sys-nyckel"))
+    from . import diariemapp  # diariemappen på filservern (03-spec §12)
+    ut += diariemapp.system_punkter(conn, now)
     puls = ai_puls_minuter(conn)
     if puls is None:
         ut.append(("AI-stödet har inte hört av sig än. Nya handlingar får inga förslag. Starta AI-stödet.",
