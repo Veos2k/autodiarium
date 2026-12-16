@@ -216,13 +216,22 @@ CREATE TABLE IF NOT EXISTS anvandare (
     uppdrag TEXT
 );
 
+-- Extra roller för en användare som har flera roller (beslut av användaren 2026-12-16).
+-- Primärrollen står kvar i anvandare.roll; användarens alla roller är unionen av båda.
+CREATE TABLE IF NOT EXISTS anvandare_roll (
+    anvandare_id INTEGER NOT NULL REFERENCES anvandare(id) ON DELETE CASCADE,
+    roll TEXT NOT NULL CHECK(roll IN ('SYSADMIN','ADMIN','BESLUTSFATTARE','REVISOR','EHT','HUVUDMAN')),
+    PRIMARY KEY (anvandare_id, roll)
+);
+
 -- Inloggade sessioner (bara hash av sessions-id; se auth.py)
 CREATE TABLE IF NOT EXISTS session (
     id_hash TEXT PRIMARY KEY,
     anvandare_id INTEGER NOT NULL REFERENCES anvandare(id),
     skapad_at TEXT NOT NULL,
     senast_at TEXT NOT NULL,
-    visa_som INTEGER REFERENCES anvandare(id)
+    visa_som INTEGER REFERENCES anvandare(id),
+    aktiv_roll TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_session_anvandare ON session(anvandare_id);
 
@@ -1274,7 +1283,7 @@ def _nya_kolumner(conn):
                                          "anonym_godkand_at TEXT", "anonym_godkand_av INTEGER")),
                              ("person", ("fornamn TEXT", "efternamn TEXT", "telefon TEXT",
                                          "skydd INTEGER NOT NULL DEFAULT 0", "kon TEXT", "enhet TEXT")),
-                             ("session", ("visa_som INTEGER REFERENCES anvandare(id)",)),
+                             ("session", ("visa_som INTEGER REFERENCES anvandare(id)", "aktiv_roll TEXT")),
                              # Styrelsens uppföljning är klar (huvudman_ansvar.py, 2026-11-15).
                              ("huvudman_anmalan", ("avslutad_at TEXT", "avslutad_av INTEGER REFERENCES anvandare(id)")),
                              # Uppföljning med anmälaren (eht_komplettera.py, användaren 2026-10-26).

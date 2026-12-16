@@ -91,7 +91,7 @@ finns kvar i loggen. <strong>Återställ konto</strong> om någon har tappat bor
     <thead><tr><th scope="col">Namn</th><th scope="col">Roll</th><th scope="col">Får besluta</th><th scope="col">Status</th><th scope="col">Senast inloggad</th><th scope="col">Åtgärd</th></tr></thead>
     <tbody>
     {% for a in anvandare %}
-    <tr{% if not a.aktiv %} class="inaktiv"{% endif %}><td class="s-namn">{{ a.namn }}{% if a.id == user.id %} <small>(du)</small>{% endif %}{% if a.uppdrag %}<small class="anv-uppdrag">{{ a.uppdrag }}</small>{% endif %}{% if a.epost %}<small class="anv-epost">{{ a.epost | replace("@", "@\u200b") }}</small>{% endif %}</td><td data-etikett="Roll">{{ ROLLNAMN.get(a.roll, a.roll) }}</td><td data-etikett="Får besluta">{% if a.kan_besluta %}<span class="badge badge-ok">Får besluta om maskning och avslag</span><br>{% endif %}<small>{% if (a.delegation_ref or "").startswith(("i ärende", "(handling")) %}Delegationsbeslut {% if (a.delegation_ref or "").startswith("(handling ") %}<a href="/handlingar/{{ a.delegation_ref[10:-1] }}">Öppna beslutet</a> · <a href="/installningar#vem-far-besluta">Vem får besluta</a>{% else %}{{ a.delegation_ref }}{% endif %}{% elif a.kan_besluta %}{{ a.delegation_ref or "" }}{% elif a.roll != "REVISOR" %}Nej{% else %}–{% endif %}</small></td>
+    <tr{% if not a.aktiv %} class="inaktiv"{% endif %}><td class="s-namn">{{ a.namn }}{% if a.id == user.id %} <small>(du)</small>{% endif %}{% if a.uppdrag %}<small class="anv-uppdrag">{{ a.uppdrag }}</small>{% endif %}{% if a.epost %}<small class="anv-epost">{{ a.epost | replace("@", "@\u200b") }}</small>{% endif %}</td><td data-etikett="Roll">{{ ROLLNAMN.get(a.roll, a.roll) }}{% for er in a.extra_roller %}<br><span class="badge">{{ ROLLNAMN.get(er, er) }}</span>{% endfor %}</td><td data-etikett="Får besluta">{% if a.kan_besluta %}<span class="badge badge-ok">Får besluta om maskning och avslag</span><br>{% endif %}<small>{% if (a.delegation_ref or "").startswith(("i ärende", "(handling")) %}Delegationsbeslut {% if (a.delegation_ref or "").startswith("(handling ") %}<a href="/handlingar/{{ a.delegation_ref[10:-1] }}">Öppna beslutet</a> · <a href="/installningar#vem-far-besluta">Vem får besluta</a>{% else %}{{ a.delegation_ref }}{% endif %}{% elif a.kan_besluta %}{{ a.delegation_ref or "" }}{% elif a.roll != "REVISOR" %}Nej{% else %}–{% endif %}</small></td>
         <td data-etikett="Status">{% if not a.aktiv %}<span class="badge">Avstängd</span>
             {% elif a.pagaende and not a.har_losen %}<span class="badge badge-varning">Länk skickad</span><br><small>Väntar på att hen hämtar lösenordet</small>
             {% elif a.har_losen and not a.aktiverad_at %}<span class="badge badge-varning">Nästan klar</span><br><small>Lägger till en reservadress</small>
@@ -128,7 +128,33 @@ finns kvar i loggen. <strong>Återställ konto</strong> om någon har tappat bor
                 </form>
             </details>
             {% endif %}
-            {% if a.roll == "HUVUDMAN" %}
+            {# Flera roller på samma konto (beslut av användaren 2026-12-16). #}
+            <details class="ny-kod" id="roller-{{ a.id }}">
+                <summary>Roller ({{ a.roller | length }})</summary>
+                <ul class="anv-roll-lista">
+                {% for r in a.roller %}
+                    <li>
+                        <span>{{ ROLLNAMN.get(r, r) }}{% if r == a.roll and a.roller | length > 1 %} <small>(primär)</small>{% endif %}</span>
+                        {% if a.roller | length > 1 and not (a.id == user.id and r == "SYSADMIN") %}
+                        <button type="button" class="sekundar liten" hx-post="/api/anvandare/{{ a.id }}/roller/ta-bort"
+                                hx-vals='{"roll": "{{ r }}"}' hx-disabled-elt="this"
+                                hx-confirm="Ta bort rollen {{ ROLLNAMN.get(r, r) }} från {{ a.namn }}?">Ta bort</button>
+                        {% endif %}
+                    </li>
+                {% endfor %}
+                </ul>
+                {% if a.lediga_roller %}
+                <form hx-post="/api/anvandare/{{ a.id }}/roller/lagg-till" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" data-kraver-inmatning>
+                    <label for="ny-roll-{{ a.id }}">Lägg till roll för {{ a.namn }}</label>
+                    <select id="ny-roll-{{ a.id }}" name="roll" required>
+                        <option value="">Välj roll</option>
+                        {% for k in a.lediga_roller %}<option value="{{ k }}">{{ ROLLNAMN.get(k, k) }}</option>{% endfor %}
+                    </select>
+                    <button type="submit">Lägg till roll</button>
+                </form>
+                {% endif %}
+            </details>
+            {% if "HUVUDMAN" in a.roller %}
             {# Uppdraget i styrelsen visas vid underskrifterna (docs/plan/2026-12-14_styrelsens_rum.md S1). #}
             <details class="ny-kod">
                 <summary>Uppdrag i styrelsen</summary>

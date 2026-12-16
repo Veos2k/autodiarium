@@ -78,13 +78,35 @@ def avsluta_alla(conn, anvandare_id, utom=None):
                  (anvandare_id, _h(utom) if utom else None))
 
 
+_ROLL_ORDNING = ("SYSADMIN", "ADMIN", "BESLUTSFATTARE", "REVISOR", "EHT", "HUVUDMAN")
+
+
+def anvandarens_roller(conn, anvandare_id, primar_roll=None):
+    """Alla roller användaren har, i fast ordning (beslut av användaren 2026-12-16): primärrollen i anvandare.roll
+    plus eventuella extra roller i anvandare_roll."""
+    roller = set()
+    if primar_roll:
+        roller.add(primar_roll)
+    else:
+        r = conn.execute("SELECT roll FROM anvandare WHERE id = ?", (anvandare_id,)).fetchone()
+        if r and r["roll"]:
+            roller.add(r["roll"])
+    try:
+        for r in conn.execute("SELECT roll FROM anvandare_roll WHERE anvandare_id = ?", (anvandare_id,)):
+            if r["roll"]:
+                roller.add(r["roll"])
+    except Exception:
+        pass
+    return [x for x in _ROLL_ORDNING if x in roller]
+
+
 def fran_session(conn, sid):
     """Användaren för ett sessions-id, eller None om sessionen saknas eller har gått ut."""
     if not sid:
         return None
     try:
         rad = conn.execute(
-            "SELECT s.id_hash, s.skapad_at, s.senast_at, s.visa_som, a.id, a.namn, a.roll, a.aktiv, "
+            "SELECT s.id_hash, s.skapad_at, s.senast_at, s.visa_som, s.aktiv_roll, a.id, a.namn, a.roll, a.aktiv, "
             "a.far_besluta, a.delegation_ref FROM session s "
             "JOIN anvandare a ON a.id = s.anvandare_id WHERE s.id_hash = ? AND a.aktiv = 1",
             (_h(sid),)).fetchone()
@@ -102,7 +124,10 @@ def fran_session(conn, sid):
     if (nu - senast).total_seconds() > 60:
         with conn:
             conn.execute("UPDATE session SET senast_at = ? WHERE id_hash = ?", (_iso(nu), rad["id_hash"]))
-    user = _med_roll({"id": rad["id"], "namn": rad["namn"], "roll": rad["roll"], "aktiv": rad["aktiv"],
+    roller = anvandarens_roller(conn, rad["id"], rad["roll"])
+    aktiv_roll = rad["aktiv_roll"] if rad["aktiv_roll"] in roller else rad["roll"]
+    user = _med_roll({"id": rad["id"], "namn": rad["namn"], "roll": aktiv_roll, "primar_roll": rad["roll"],
+                      "roller": roller, "aktiv": rad["aktiv"],
                       "far_besluta": rad["far_besluta"], "delegation_ref": rad["delegation_ref"],
                       # Märke för den här inloggningen (hash av hashen): chatten i webbläsaren hör till en inloggning.
                       "inlogg": _h(rad["id_hash"])[:16]})
@@ -119,7 +144,7 @@ def _som(conn, sysadmin, anvandar_id):
                        (anvandar_id,)).fetchone()
     if not mal or mal["id"] == sysadmin["id"]:
         return None
-    som = _med_roll(dict(mal))
+    som = _med_roll({**dict(mal), "primar_roll": mal["roll"], "roller": [mal["roll"]]})
     som["inlogg"] = sysadmin["inlogg"]
     som["visa_som_av"] = {"id": sysadmin["id"], "namn": sysadmin["namn"]}
     return som
@@ -149,7 +174,8 @@ def fran_kod(conn, kod):
     rad = rad_for_kod(conn, kod, "id, namn, roll, aktiv, far_besluta, delegation_ref")
     if not rad:
         return None
-    return _med_roll(dict(rad))
+    roller = anvandarens_roller(conn, rad["id"], rad["roll"])
+    return _med_roll({**dict(rad), "primar_roll": rad["roll"], "roller": roller})
 
 
 def _med_roll(user):
@@ -243,7 +269,7 @@ EHT_VAGAR = re.compile(
     r"|api/arenden"
     r"|tjanst(/\d+(/fil/\d+)?)?|api/tjanst/\d+/(beslut|urval(/\d+)?)"
     r"|api/arenden/\d+/(deltagare(/\d+/(andra|ta-bort))?|uppgift|uppgift/\d+/klar|tilldela|avsluta)"
-    r"|mitt-konto|api/konto/(tema|rorelse|loggut-overallt|notiser|oppna-delar|nytt-losenord|franvaro)|api/visa-som|api/tur(/klar)?"
+    r"|mitt-konto|api/konto/(tema|rorelse|loggut-overallt|notiser|oppna-delar|nytt-losenord|franvaro)|api/visa-som|api/byta-roll|api/tur(/klar)?"
     r"|plan-mot-krankande-behandling|styrdokument(/[a-z_0-9]+(/fil)?)?"
     r"|hjalp|hjalp/handbok/eht"
     r"|loggut|epost-verifiera(/skicka|/kod)?|tema\.css|varumarke/logga)$")
@@ -261,7 +287,7 @@ HUVUDMAN_VAGAR = re.compile(
     # handling som redan finns i diariet gör registratorn eller rektorn (beslut B6 2026-11-11).
     r"|api/arenden/\d+/bilaga"
     r"|elevarenden(/\d+)?|wiki(/[\w-]+)?"
-    r"|mitt-konto|api/konto/(tema|rorelse|loggut-overallt|notiser|oppna-delar|nytt-losenord)|api/tur(/klar)?"
+    r"|mitt-konto|api/konto/(tema|rorelse|loggut-overallt|notiser|oppna-delar|nytt-losenord)|api/byta-roll|api/tur(/klar)?"
     r"|plan-mot-krankande-behandling|styrdokument(/styrelsepaket\.zip|/[a-z_0-9]+(/fil)?)?"
     # Styrelsens rum (docs/plan/2026-12-14_styrelsens_rum.md, B1): styrelsen arbetar med styrdokumenten.
     r"|installningar/styrdokument(/[a-z_0-9]+(/redigera|/versioner(/\d+/fil)?)?)?"

@@ -1,6 +1,6 @@
 # Roles and permissions
 
-Every person who logs in has one role. The role decides which pages they see and what they may do. The right to
+Every person who logs in has one or more roles (a system administrator can add or remove extra roles per account under Settings; a user with several roles switches active role from the header menu via `POST /api/byta-roll`, with an active-role banner showing which role is active). The active role decides which pages they see and what they may do. The right to
 **mask or refuse** does not come from the role alone: it comes from a signed delegation decision.
 
 | Role | Code | Swedish | Typical person |

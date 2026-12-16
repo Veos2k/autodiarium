@@ -5292,9 +5292,12 @@ def register_ui_routes(app):
                 "(SELECT COUNT(*) FROM aktivering k WHERE k.anvandare_id = a.id AND k.forbrukad_at IS NULL"
                 " AND k.gjord_for = 'LOSEN') AS pagaende, (a.losen_hash IS NOT NULL) AS har_losen, a.epost "
                 "FROM anvandare a ORDER BY a.aktiv DESC, a.roll, a.namn")]
-            from . import delegation, semesterlage as _semesterlage
+            from . import auth as _auth, delegation, semesterlage as _semesterlage
             anv_namn = {a["id"]: a["namn"] for a in anvandare}
             for a in anvandare:
+                a["roller"] = _auth.anvandarens_roller(conn, a["id"], a["roll"])
+                a["extra_roller"] = [r for r in a["roller"] if r != a["roll"]]
+                a["lediga_roller"] = [r for r in _auth._ROLL_ORDNING if r not in a["roller"]]
                 a["kan_besluta"] = bool(a["aktiv"]) and delegation.kan_besluta(a["roll"], a["far_besluta"])
                 a["franvarande_aktiv"] = _semesterlage.ar_franvarande(a)
                 a["ersattare_namn"] = anv_namn.get(a["ersattare_id"]) if a["ersattare_id"] else None

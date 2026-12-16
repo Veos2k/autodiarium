@@ -564,13 +564,20 @@ A correction proposal for an approved document's field.
 
 All columns: `id`, `handling_id`, `falt`, `nytt_varde`, `orsak`, `status`
 
+### `anvandare_roll`
+
+Extra roles assigned to a user who holds several roles (decision 2026-12-16). The user's primary role stays in `anvandare.roll`; all held roles are the union of `anvandare.roll` and `anvandare_roll`.
+
+All columns: `anvandare_id`, `roll`
+
 ### `session`
 
 Login sessions. `id_hash` is the SHA-256 of the cookie. Never exported.
 
 `visa_som`: the user the system administrator is viewing the app as (read only), or `NULL`.
+`aktiv_roll`: the currently selected active role for a multi-role user in this browser session, or `NULL` (uses `anvandare.roll`).
 
-All columns: `id_hash`, `anvandare_id`, `skapad_at`, `senast_at`, `visa_som`
+All columns: `id_hash`, `anvandare_id`, `skapad_at`, `senast_at`, `visa_som`, `aktiv_roll`
 
 ### `aktivering`
 

@@ -3868,15 +3868,57 @@ async def visa_som(request: Request):
     return Response(status_code=204, headers={"HX-Redirect": "/"})
 
 
+@app.post("/api/byta-roll")
+async def byta_roll(request: Request):
+    """Byt aktiv roll i pågående webbläsarsession för en användare som har flera roller (beslut av användaren 2026-12-16).
+    Behörighetsgränserna följer alltid den aktiva rollen. Bytet loggas utan personnamn."""
+    from .auth import _h, anvandarens_roller
+    user = get_user(request)
+    if user.get("visa_som_av"):
+        raise HTTPException(403, "Gå tillbaka till dig själv innan du byter roll.")
+    sid = request.cookies.get("token")
+    if not sid:
+        raise HTTPException(400, "Det går bara i webbläsaren.")
+    ny = str((await request.form()).get("roll") or "").strip().upper()
+    if ny not in ROLLER:
+        raise HTTPException(400, "Välj en giltig roll.", headers={"X-Fel-Falt": "roll"})
+    conn = get_db()
+    try:
+        rad = conn.execute("SELECT id, roll FROM anvandare WHERE id = ? AND aktiv = 1", (user["id"],)).fetchone()
+        if not rad:
+            raise HTTPException(403, "Användaren är inte aktiv.")
+        roller = anvandarens_roller(conn, rad["id"], rad["roll"])
+        if ny not in roller:
+            raise HTTPException(403, f"Du har inte rollen {ROLLNAMN.get(ny, ny)}.")
+        sparad_roll = None if ny == rad["roll"] else ny
+        with conn:
+            conn.execute("UPDATE session SET aktiv_roll = ?, visa_som = NULL WHERE id_hash = ?", (sparad_roll, _h(sid)))
+            logg(conn, "ANVANDARE", "UPDATE", "session", None, aktor_id=str(user["id"]),
+                 efter=json.dumps({"aktiv_roll": ny}), orsak="Bytte aktiv roll")
+    finally:
+        conn.close()
+    return Response(status_code=204, headers={"HX-Redirect": "/"})
+
+
 ROLLER = ("SYSADMIN", "ADMIN", "BESLUTSFATTARE", "REVISOR", "EHT", "HUVUDMAN")
 ROLLNAMN = {"SYSADMIN": "systemadmin", "ADMIN": "registrator", "BESLUTSFATTARE": "beslutsfattare",
             "REVISOR": "revisor", "EHT": "elevhälsoteamet (EHT)", "HUVUDMAN": "huvudman"}
 
 
 def _sista_sysadmin(conn, rad):
-    """Sant om rad är den enda aktiva systemadminen. Utan hen kan ingen sköta användarna."""
-    return rad["roll"] == "SYSADMIN" and rad["aktiv"] and conn.execute(
-        "SELECT COUNT(*) FROM anvandare WHERE roll = 'SYSADMIN' AND aktiv = 1").fetchone()[0] <= 1
+    """Sant om rad är den enda aktiva systemadminen (antingen som primärroll eller extra roll).
+    Utan hen kan ingen sköta användarna."""
+    from .auth import anvandarens_roller
+    if not rad["aktiv"]:
+        return False
+    if "SYSADMIN" not in anvandarens_roller(conn, rad["id"], rad["roll"]):
+        return False
+    antal = conn.execute(
+        "SELECT COUNT(DISTINCT a.id) FROM anvandare a "
+        "LEFT JOIN anvandare_roll ar ON ar.anvandare_id = a.id "
+        "WHERE a.aktiv = 1 AND (a.roll = 'SYSADMIN' OR ar.roll = 'SYSADMIN')"
+    ).fetchone()[0]
+    return antal <= 1
 
 
 @app.post("/api/anvandare/{id}/ta-bort")
@@ -3995,7 +4037,65 @@ async def anvandare_roll(request: Request, id: int):
         far = conn.execute("SELECT far_besluta FROM anvandare WHERE id = ?", (rad["id"],)).fetchone()[0]
         far_ny = far if ny in ROLLER_MED_BESLUTSRATT else 0
         conn.execute("UPDATE anvandare SET roll = ?, far_besluta = ? WHERE id = ?", (ny, far_ny, rad["id"]))
+        conn.execute("DELETE FROM anvandare_roll WHERE anvandare_id = ? AND roll = ?", (rad["id"], ny))
+        conn.execute("UPDATE session SET aktiv_roll = NULL WHERE anvandare_id = ? AND aktiv_roll = ?", (rad["id"], rad["roll"]))
         return {"roll": rad["roll"], "far_besluta": far}, {"roll": ny, "far_besluta": far_ny}
+    return _anvandare_andra(request, id, andring)
+
+
+@app.post("/api/anvandare/{id}/roller/lagg-till")
+async def anvandare_roll_lagg_till(request: Request, id: int):
+    """Lägg till en extra roll på en användare (bara systemadminen, beslut av användaren 2026-12-16)."""
+    from .auth import anvandarens_roller
+    require_sysadmin(request)
+    form = await las_data(request)
+    ny = str(form.get("roll", "")).strip().upper()
+    if ny not in ROLLER:
+        raise HTTPException(400, "Välj en giltig roll.", headers={"X-Fel-Falt": "roll"})
+
+    def andring(conn, rad, user):
+        fore = anvandarens_roller(conn, rad["id"], rad["roll"])
+        if ny in fore:
+            raise HTTPException(400, f"Användaren har redan rollen {ROLLNAMN[ny]}.", headers={"X-Fel-Falt": "roll"})
+        conn.execute("INSERT INTO anvandare_roll (anvandare_id, roll) VALUES (?, ?)", (rad["id"], ny))
+        efter = anvandarens_roller(conn, rad["id"], rad["roll"])
+        return {"roller": fore}, {"roller": efter}
+    return _anvandare_andra(request, id, andring)
+
+
+@app.post("/api/anvandare/{id}/roller/ta-bort")
+async def anvandare_roll_ta_bort(request: Request, id: int):
+    """Ta bort en roll från en användare (bara systemadminen, beslut av användaren 2026-12-16).
+    Minst en roll måste finnas kvar, och systemadminen kan inte ta bort sin egen eller sista systemadmin-rollen."""
+    from .auth import anvandarens_roller
+    from .delegation import ROLLER_MED_BESLUTSRATT
+    require_sysadmin(request)
+    form = await las_data(request)
+    bort = str(form.get("roll", "")).strip().upper()
+    if bort not in ROLLER:
+        raise HTTPException(400, "Välj en giltig roll.", headers={"X-Fel-Falt": "roll"})
+
+    def andring(conn, rad, user):
+        fore = anvandarens_roller(conn, rad["id"], rad["roll"])
+        if bort not in fore:
+            raise HTTPException(404, f"Användaren har inte rollen {ROLLNAMN[bort]}.")
+        if len(fore) <= 1:
+            raise HTTPException(400, "Användaren måste ha minst en roll kvar.", headers={"X-Fel-Falt": "roll"})
+        if rad["id"] == user["id"] and bort == "SYSADMIN":
+            raise HTTPException(400, "Du kan inte ta bort systemadmin-rollen från dig själv.", headers={"X-Fel-Falt": "roll"})
+        if bort == "SYSADMIN" and _sista_sysadmin(conn, rad):
+            raise HTTPException(409, "Det måste finnas minst en aktiv systemadmin.")
+        kvar = [r for r in fore if r != bort]
+        if rad["roll"] == bort:
+            ny_primar = kvar[0]
+            far = conn.execute("SELECT far_besluta FROM anvandare WHERE id = ?", (rad["id"],)).fetchone()[0]
+            far_ny = far if any(r in ROLLER_MED_BESLUTSRATT for r in kvar) else 0
+            conn.execute("UPDATE anvandare SET roll = ?, far_besluta = ? WHERE id = ?", (ny_primar, far_ny, rad["id"]))
+            conn.execute("DELETE FROM anvandare_roll WHERE anvandare_id = ? AND roll = ?", (rad["id"], ny_primar))
+        else:
+            conn.execute("DELETE FROM anvandare_roll WHERE anvandare_id = ? AND roll = ?", (rad["id"], bort))
+        conn.execute("UPDATE session SET aktiv_roll = NULL WHERE anvandare_id = ? AND aktiv_roll = ?", (rad["id"], bort))
+        return {"roller": fore}, {"roller": kvar}
     return _anvandare_andra(request, id, andring)
 
 
@@ -4003,6 +4103,7 @@ async def anvandare_roll(request: Request, id: int):
 async def anvandare_uppdrag(request: Request, id: int):
     """Uppdraget i styrelsen, till exempel Ordförande (bara systemadminen). Visas vid styrelsens underskrifter
     (docs/plan/2026-12-14_styrelsens_rum.md S1). Tomt tar bort uppdraget."""
+    from .auth import anvandarens_roller
     require_sysadmin(request)
     form = await las_data(request)
     uppdrag = " ".join(str(form.get("uppdrag") or "").split())
@@ -4010,7 +4111,7 @@ async def anvandare_uppdrag(request: Request, id: int):
         raise HTTPException(400, "Skriv uppdraget kortare, högst 80 tecken.", headers={"X-Fel-Falt": "uppdrag"})
 
     def andring(conn, rad, user):
-        if rad["roll"] != "HUVUDMAN":
+        if "HUVUDMAN" not in anvandarens_roller(conn, rad["id"], rad["roll"]):
             raise HTTPException(409, "Bara styrelsens konton (huvudman) har ett uppdrag.")
         fore = conn.execute("SELECT uppdrag FROM anvandare WHERE id = ?", (rad["id"],)).fetchone()[0]
         conn.execute("UPDATE anvandare SET uppdrag = ? WHERE id = ?", (uppdrag or None, rad["id"]))

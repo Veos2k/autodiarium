@@ -16,7 +16,8 @@
     <script src="{{ statisk('htmx.min.js') }}" defer></script>
     <script src="{{ statisk('app.js') }}" defer></script>
 </head>
-<body{% if tur_auto(user) %} data-tur-auto="1"{% endif %}{% if user and user.inlogg %} data-inlogg="{{ user.inlogg }}"{% endif %}{% if user and user.visa_som_av %} class="visa-som" data-visa-som="{{ user.namn }}"{% endif %}>
+{% set fler_roller = user and not user.visa_som_av and user.roller and (user.roller | length > 1) %}
+<body{% if tur_auto(user) %} data-tur-auto="1"{% endif %}{% if user and user.inlogg %} data-inlogg="{{ user.inlogg }}"{% endif %}{% if user and user.visa_som_av %} class="visa-som" data-visa-som="{{ user.namn }}"{% elif fler_roller %} class="fler-roller" data-aktiv-roll="{{ user.rollkod }}"{% endif %}>
     <a class="hoppa" href="#innehall">Hoppa till innehållet</a>
     {% set now = now() %}
     {% if now >= "2028-07-01" and now < "2029-01-01" %}
@@ -87,11 +88,11 @@
             {# Systemadministratören ser Autodiarium som en annan användare (användaren 2026-10-23). Klick på namnet öppnar
                menyn: Mitt konto och Visa som. Medan hen ser som någon annan har namnet en annan färg och ett öga. #}
             {% set initialer = user.namn.split()[:2] | map("first") | join("") if user else "" %}
-            {% if user and (user.sysadmin or user.visa_som_av) %}
-            <details class="kontomeny{% if user.visa_som_av %} visar-som{% endif %}">
-                <summary class="anvandare" data-initialer="{{ initialer }}" title="{{ 'Du ser Autodiarium som ' ~ user.namn if user.visa_som_av else 'Mitt konto och Visa som' }}">
+            {% if user and (user.sysadmin or user.visa_som_av or fler_roller) %}
+            <details class="kontomeny{% if user.visa_som_av %} visar-som{% elif fler_roller %} har-fler-roller{% endif %}">
+                <summary class="anvandare" data-initialer="{{ initialer }}" title="{{ 'Du ser Autodiarium som ' ~ user.namn if user.visa_som_av else ('Mitt konto och byt roll (aktiv roll: ' ~ (user.rollkod | roll_text | capitalize) ~ ')' if fler_roller else 'Mitt konto och Visa som') }}">
                     <span class="avatar" aria-hidden="true">{{ initialer }}</span>
-                    {%- if user.visa_som_av %}<span class="visar-som-etikett">{{ ikon("oga") }}Visar som</span>{% endif %}<span class="anvandare-namn">{{ user.namn }}</span>{{ ikon("minimera", "pil") }}</summary>
+                    {%- if user.visa_som_av %}<span class="visar-som-etikett">{{ ikon("oga") }}Visar som</span>{% elif fler_roller %}<span class="aktiv-roll-etikett" id="aktiv-roll-etikett">{{ user.rollkod | roll_text | capitalize }}</span>{% endif %}<span class="anvandare-namn">{{ user.namn }}</span>{{ ikon("minimera", "pil") }}</summary>
                 <div class="kontomeny-ruta">
                     {% if user.visa_som_av %}
                     <p class="kontomeny-info">Du ser Autodiarium som <strong>{{ user.namn }}</strong>. Du kan läsa allt hen ser, men inget kan ändras.</p>
@@ -100,6 +101,22 @@
                     <a class="kontomeny-lank" href="/mitt-konto">Mitt konto <small>tema, inloggningar</small></a>
                     <button type="button" class="kontomeny-lank kontomeny-tur" data-tur-start>Visa rundturen igen <small>det viktigaste för din roll, steg för steg</small></button>
                     {% endif %}
+                    {% if fler_roller %}
+                    <p class="kontomeny-info" id="aktiv-roll-info">Aktiv roll: <strong>{{ user.rollkod | roll_text | capitalize }}</strong>.</p>
+                    <p class="kontomeny-rubrik" id="byt-roll-rubrik">Byt roll</p>
+                    <ul class="kontomeny-lista" aria-labelledby="byt-roll-rubrik">
+                    {% for r in user.roller %}
+                        <li>
+                        {% if r == user.rollkod %}
+                            <span class="kontomeny-val aktiv-roll-val" aria-current="true">{{ r | roll_text | capitalize }} <span class="badge badge-ok">Aktiv</span></span>
+                        {% else %}
+                            <button type="button" class="kontomeny-val" hx-post="/api/byta-roll" hx-vals='{"roll": "{{ r }}"}'>{{ r | roll_text | capitalize }} <span class="roll-text">Byt</span></button>
+                        {% endif %}
+                        </li>
+                    {% endfor %}
+                    </ul>
+                    {% endif %}
+                    {% if user.sysadmin or user.visa_som_av %}
                     <p class="kontomeny-rubrik" id="visa-som-rubrik">Visa som</p>
                     <ul class="kontomeny-lista" aria-labelledby="visa-som-rubrik">
                     {% for a in visa_som_lista(user) %}{% if not (user.visa_som_av and a.id == user.id) %}
@@ -107,6 +124,7 @@
                                     data-initialer="{{ a.namn.split()[:2] | map('first') | join('') }}">{{ a.namn }} <span class="roll-text">{{ a.roll }}</span></button></li>
                     {% endif %}{% endfor %}
                     </ul>
+                    {% endif %}
                 </div>
             </details>
             {% elif user %}<a class="anvandare" href="/mitt-konto" data-initialer="{{ initialer }}" title="Mitt konto: tema och inloggningar">{{ user.namn }}</a>{% endif %}
@@ -114,6 +132,16 @@
     </header>
 
     <main id="innehall" class="container">
+        {% if fler_roller %}
+        <div class="aktiv-roll-band" id="aktiv-roll-notis" role="status">
+            <span class="aktiv-roll-status">{{ ikon("person") }} Aktiv roll: <strong>{{ user.rollkod | roll_text | capitalize }}</strong></span>
+            <span class="aktiv-roll-snabb"><span class="aktiv-roll-etikett-snabb">Byt till:</span>
+            {% for r in user.roller if r != user.rollkod %}
+                <button type="button" class="sekundar liten" hx-post="/api/byta-roll" hx-vals='{"roll": "{{ r }}"}' hx-disabled-elt="this">{{ r | roll_text | capitalize }}</button>
+            {% endfor %}
+            </span>
+        </div>
+        {% endif %}
         {% if klart_text %}<div class="notis klar" role="status" data-kvitto>{{ klart_text }}</div>{% endif %}
         {% block tillbaka %}{% endblock %}
         {% set eht_sida = eht_anv or (active or "").startswith("eht") %}
