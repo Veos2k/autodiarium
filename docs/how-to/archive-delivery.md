@@ -14,6 +14,10 @@ archives. Ask the municipality in good time how and when it wants deliveries. Se
 Until then, and for smaller operators, the documents are kept in Autodiarium for at least seven years
 (29 kap. 16 f § skollagen), and the package is a way to keep a copy in an open, documented format.
 
+**The diarium folder** on the file server ([diarium-folder.md](diarium-folder.md)) is not an archive delivery. It is a
+working copy and a fallback for keeping the diarium by hand if Autodiarium stops. E-ARK stays the format for delivering
+to an archive authority or for moving to another system.
+
 ## What the package contains
 
 | Part | Standard |

@@ -29,6 +29,7 @@ Swedish words are explained in the [glossary](reference/glossary.md).
 | [Turn on the AI assistant](how-to/local-ai.md) | Connect the local language model so that new documents get proposals |
 | [Receive documents automatically](how-to/intake.md) | Scanner folder and e-mail intake |
 | [Back up and restore](how-to/backup-restore.md) | Nightly copies, encrypted cloud copies, test restores, full restore, move to a new server |
+| [Keep a copy of the diarium on the file server](how-to/diarium-folder.md) | A read-only folder on Nextcloud, the guard that opens it when Autodiarium stops, manual mode and reading back |
 | [Deliver to an archive](how-to/archive-delivery.md) | Build and validate an E-ARK package |
 | [Keep the law wiki up to date](how-to/lagwiki-updates.md) | Check the law texts and approve wiki updates |
 | [Upgrade Autodiarium](how-to/upgrade.md) | Install a new version safely |

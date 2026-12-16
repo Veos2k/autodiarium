@@ -98,5 +98,10 @@ The words are grouped by topic. Code names (roles, statuses, table names) are in
 | Nästa steg | Next step | The card, or the bar at the bottom of the page, that says what to do next. |
 | Fråga AI | Ask the AI | The help chat. |
 | Säkerhetskopia | Backup | The backup page. |
+| Diariemapp (på filserver) | Diarium folder (on the file server) | A read-only copy of the whole diarium that Autodiarium keeps in a folder on the school's file server (Nextcloud). Settings under Inställningar → Diariemapp på filserver; status at `/diariemapp`. |
+| Filserver | File server | The server that holds the diarium folder, for example the school's Nextcloud. |
+| Vakt | Guard | A small script on the file server that opens or closes write access to the diarium folder, from `GET /diariemapp/vakt`. Autodiarium never changes permissions itself. |
+| Manuellt läge | Manual mode | The diarium folder's mode `manuell`: Autodiarium writes nothing there, and staff keep the diarium by hand in the folder. |
+| M-nummer | M-number | The number of a document (`M-ÅÅÅÅ-NNNN`) or case (`M-ÅÅÅÅ-NNN`) registered by hand. Kept as `kalla_ref = 'manuell:<M>'` when the document is read in. |
 | Personalingång | Staff portal | `/lamna-in`: where school staff without an account report student incidents, hand in documents or request records for their work. |
 | Kvitto (the green message) | Receipt | Confirms that an action succeeded, and says what happened. |

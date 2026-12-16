@@ -1,0 +1,10 @@
+[Unit]
+Description=Kör vakten för Autodiarium:s diariemapp var tionde minut
+
+[Timer]
+OnCalendar=*:0/10
+Persistent=true
+RandomizedDelaySec=30
+
+[Install]
+WantedBy=timers.target

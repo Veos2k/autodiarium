@@ -185,6 +185,14 @@ Do not open port 8000 or 8765.
    - **Informationshanteringsplan**: review and adopt the plan.
 3. Set up backups before the first real document: [Back up and restore](backup-restore.md).
 
+## Optional: the diarium folder on the file server
+
+Autodiarium can keep a read-only copy of the diarium in a folder on the school's Nextcloud, with a guard there that
+opens write access if Autodiarium stops. Set it up after the first users, with
+[Keep a copy of the diarium on the file server](diarium-folder.md). The guard calls `/diariemapp/vakt` over the LAN:
+**do not add that path to the `@publik` paths in the Caddyfile.** Keep the example's rule that only `@publik` reaches
+the internet.
+
 ## Check that everything works
 
 ```bash

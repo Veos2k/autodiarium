@@ -109,6 +109,23 @@ the error.
 | *Ingen uppladdning är gjord.* / the cloud test fails | Run `sudo -u diarium -H rclone lsf <remote>:` and read the error. Often the login to the cloud service has expired: run `sudo -u diarium -H rclone config reconnect <remote>:`. |
 | *Den senaste provläsningen misslyckades.* | Take a new copy and test it. If it fails again, the backup disk may be broken. |
 
+## The diarium folder
+
+The system administrator's Idag lists the problems; [Keep a copy of the diarium on the file server](diarium-folder.md#troubleshooting)
+says what to do for each message. Quick checks on the server:
+
+```bash
+sudo diarium diariemapp status    # the mode, the guard's answer, counts, the last error
+sudo diarium diariemapp testa     # login, folder, write and delete a test file
+```
+
+- *Diariemappen på filservern uppdateras inte: Inloggningen misslyckades.* Make a new app password for the writer
+  account and save it under Inställningar → Diariemapp på filserver.
+- *… N saker i diariemappen behöver ses över.* Open `/diariemapp`. Autodiarium never overwrites a file it did not write
+  or that was changed by hand: move it away in the file server, and the next run writes its own file again.
+- *Vakten på filservern hör inte av sig.* On the Nextcloud host: `systemctl status diariemapp-vakt.timer` and
+  `journalctl -t diariemapp-vakt`. Check that the host reaches Autodiarium's `/diariemapp/vakt` on the LAN.
+
 ## The log
 
 **`sudo diarium verifiera` says `"ok": false`.**
