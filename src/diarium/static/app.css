@@ -4425,6 +4425,7 @@ details.huvudman-andra > summary { cursor: pointer; font-weight: 600; color: var
 .klagomal-besked-kort { margin-top: 1rem; padding: 1rem 1.1rem; border: 1px solid var(--border);
   border-radius: var(--radie); background: var(--surface-2); }
 .klagomal-besked-kort h3 { margin: 0 0 .4rem; display: flex; align-items: center; gap: .45rem; }
+.klagomal-besked-kort textarea { width: 100%; max-width: 100%; box-sizing: border-box; }
 .klagomal-avsluta-box { margin-top: 1rem; padding-top: .85rem; border-top: 1px solid var(--border); }
 
 /* Smala telefoner (320 px): ingen sidledes rullning (slutgranskningen M23, mätt 2026-12-07). Långa ord, koder och

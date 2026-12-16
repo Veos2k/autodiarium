@@ -964,10 +964,10 @@ async def anonymisera(conn, arende_id, llm=None):
         kopia = {}
         for n, _e, text in _kallor(conn, arende_id):
             h = _summa(text, ks_nu)
-            if h in egen:
-                kopia[n] = egen[h]
-            elif (sparad.get(n) or {}).get("h") == h:
+            if (sparad.get(n) or {}).get("h") == h:
                 kopia[n] = sparad[n]
+            elif h in egen:
+                kopia[n] = egen[h]
         conn.execute("UPDATE klagomal SET anonym = ?, anonym_at = ? WHERE arende_id = ?",
                      (json.dumps(kopia, ensure_ascii=False), _nu().isoformat(timespec="seconds"), arende_id))
         logg(conn, "AI", "UPDATE", "klagomal", arende_id, efter=json.dumps({"anonymiserad": len(kopia)}),
