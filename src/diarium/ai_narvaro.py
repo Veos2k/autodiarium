@@ -194,8 +194,8 @@ def jobb_ihp(conn, jid: int, roll: str):
         return None
     from . import ihp
     ihp.forbered(conn)
-    j = conn.execute("SELECT typ, status FROM ihp_ai WHERE id = ?", (jid,)).fetchone()
-    if not j:
+    j = conn.execute("SELECT typ, status, resultat_json FROM ihp_ai WHERE id = ?", (jid,)).fetchone()
+    if not j or j["status"] == "AVBRUTEN":
         return None
     bas = {"id": f"ihp:{jid}", "tid": "lang", "url": "/installningar/ihp", "lank_text": "Informationshanteringsplanen", "form": "ihp-form"}
     if j["status"] == "KOR":
@@ -203,7 +203,12 @@ def jobb_ihp(conn, jid: int, roll: str):
         return {**bas, "status": "pagar",
                 "text": f"Jag {vad}. Det kan ta några minuter, så fortsätt gärna med annat under tiden — jag säger till här när det är klart."}
     if j["status"] == "FEL":
-        return {**bas, "status": "fel", "text": "Jag kunde inte slutföra arbetet med informationshanteringsplanen. Försök gärna igen."}
+        try:
+            fel = (json.loads(j["resultat_json"] or "{}")).get("fel") or ""
+        except ValueError:
+            fel = ""
+        text = f"Jag kunde inte slutföra arbetet med informationshanteringsplanen: {fel}" if fel else "Jag kunde inte slutföra arbetet med informationshanteringsplanen. Försök gärna igen."
+        return {**bas, "status": "fel", "text": text}
     return {**bas, "status": "klar", "text": "Klart! Arbetet med informationshanteringsplanen är färdigt."}
 
 

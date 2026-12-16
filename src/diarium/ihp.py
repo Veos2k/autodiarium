@@ -529,20 +529,127 @@ GRANSKA_SCHEMA = {"type": "object", "properties": {
     "required": ["foljer_lagen", "brister", "fragor"]}
 
 
-def _llm(system, prompt, schema):
-    """Ett anrop till den lokala språkmodellen (samma som chatten). Går att byta ut i testerna."""
+def _kompakt_for_granskning(plan):
+    """Kompakt textsammanfattning av planen för GRANSKA-anropet (beslut av användaren 2026-12-16).
+    Krymper prompten kraftigt jämfört med rå JSON (88 handlingstyper + dubblettfält) utan att tappa lagstöd eller tider."""
+    rader = []
+    if plan.get("egen_plan"):
+        rader.append(f"Egen plan: Ja ({plan.get('egen_plan_ref') or 'saknar referens'})")
+    u = plan.get("uppgifter") or {}
+    u_rader = [f"- {k} ({namn}): {u[k]}" for k, namn, _ in UPPGIFTER if str(u.get(k) or "").strip()]
+    if u_rader:
+        rader += ["## Uppgifter", *u_rader]
+    rader.append("## Processer och handlingstyper")
+    for p in plan.get("processer") or []:
+        delar = [f"{p['kod']} {p.get('namn', '')}", f"Hantering: {p.get('hantering') or 'REGISTRERAS'}",
+                 f"Bevarande: {_tid(p.get('bevarandetid_ar'))}"]
+        if p.get("gallringsbeslut_ref"):
+            delar.append(f"Beslut: {p['gallringsbeslut_ref']}")
+        if p.get("sekretess"):
+            delar.append(f"Sekretess: {p['sekretess']}")
+        if p.get("anmarkning"):
+            delar.append(f"Anm: {p['anmarkning']}")
+        rader.append("### " + " | ".join(delar))
+        ts = p.get("typer") or []
+        if ts:
+            for t in ts:
+                td = [t.get("namn", ""), HANTERING.get(t.get("hantering"), t.get("hantering") or ""),
+                      _tid(t.get("bevarande")), f"PU:{t.get('personuppgifter') or 'JA'}"]
+                if t.get("stod"):
+                    td.append(f"Stöd: {t['stod']}")
+                if t.get("sekretess"):
+                    td.append(f"Sekr: {t['sekretess']}")
+                if t.get("anmarkning"):
+                    td.append(f"Anm: {t['anmarkning']}")
+                rader.append("- " + " | ".join(x for x in td if x))
+        elif p.get("handlingstyper"):
+            rader.append(f"- Handlingar: {p['handlingstyper']}")
+    rut = plan.get("rutiner") or {}
+    r_rader = [f"- {namn}: {rut[k]}" for k, namn, _ in RUTINER if str(rut.get(k) or "").strip()]
+    if r_rader:
+        rader += ["## Rutiner", *r_rader]
+    return "\n".join(rader)
+
+
+def _llm(system, prompt, schema, tanke_tak=2048):
+    """Ett anrop till den lokala språkmodellen via OpenAI-kompatibelt API (llamAmpere, llama.cpp, vLLM m.fl.).
+    Sätter max_tokens och tanketak samt gör automatiskt omförsök utan tänkande vid 502, tomt svar eller timeout
+    (beslut av användaren 2026-12-16). Går att byta ut i testerna via ihp.LLM."""
     import httpx
-    from .agent import get_llm_url, llm_huvud, llm_modell, llm_sparrade
+    from .agent import MAX_TOKENS, TANKE_TAK, get_llm_url, llm_huvud, llm_modell, llm_sparrade
     url = get_llm_url()
-    body = {"model": llm_modell(), "temperature": 0, "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
-            "response_format": {"type": "json_schema", "json_schema": {"name": "svar", "schema": schema}},
-            "chat_template_kwargs": {"enable_thinking": True}, **llm_sparrade()}
-    r = httpx.post(f"{url}/v1/chat/completions", json=body, headers=llm_huvud(), timeout=900)
-    r.raise_for_status()
-    return json.loads(r.json()["choices"][0]["message"]["content"])
+    headers = llm_huvud()
+    body = {
+        "model": llm_modell(),
+        "temperature": 0,
+        "max_tokens": MAX_TOKENS,
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+        "response_format": {"type": "json_schema", "json_schema": {"name": "svar", "schema": schema}},
+        **llm_sparrade(),
+    }
+    tank = os.environ.get("DIARIUM_AI_TANK", "1") != "0"
+    niva = os.environ.get("DIARIUM_AI_NIVA", "").strip().lower()
+    if niva == "none":
+        tank = False
+    elif niva and tank:
+        body["reasoning_effort"] = niva
+
+    if tank:
+        body["chat_template_kwargs"] = {"enable_thinking": True}
+        body["reasoning_budget_tokens"] = min(int(tanke_tak or TANKE_TAK), TANKE_TAK)
+    else:
+        body["chat_template_kwargs"] = {"enable_thinking": False}
+
+    def _tolka(resp):
+        if resp.status_code == 502:
+            return None
+        resp.raise_for_status()
+        content = (resp.json().get("choices") or [{}])[0].get("message", {}).get("content") or ""
+        if not content.strip():
+            return None
+        return json.loads(content)
+
+    try:
+        r = httpx.post(f"{url}/v1/chat/completions", json=body, headers=headers, timeout=240 if tank else 180)
+        res = _tolka(r)
+        if res is not None:
+            return res
+        if not tank:
+            raise ValueError("AI-stödet gav ett tomt svar.")
+    except (httpx.TimeoutException, json.JSONDecodeError):
+        if not tank:
+            raise
+    except httpx.HTTPStatusError as e:
+        if not tank or e.response.status_code != 502:
+            raise
+
+    # Automatiskt omförsök utan tänkande: då kommer JSON-svaret direkt utan att bränna tankebudgeten.
+    body2 = {k: v for k, v in body.items() if k not in ("reasoning_budget_tokens", "reasoning_effort")}
+    body2["chat_template_kwargs"] = {"enable_thinking": False}
+    r2 = httpx.post(f"{url}/v1/chat/completions", json=body2, headers=headers, timeout=180)
+    r2.raise_for_status()
+    content2 = (r2.json().get("choices") or [{}])[0].get("message", {}).get("content") or ""
+    if not content2.strip():
+        raise ValueError("AI-stödet gav ett tomt svar.")
+    return json.loads(content2)
 
 
 LLM = _llm
+_STUCK_MINUTER = 10
+
+
+def _feltext(e):
+    """Tydligt svenskt felmeddelande till användaren (aldrig tom sträng från httpx.ReadTimeout)."""
+    import httpx
+    if isinstance(e, httpx.TimeoutException):
+        return "AI-stödet nådde tidsgränsen (servern kan vara upptagen med andra jobb i bakgrunden). Försök igen om en stund."
+    if isinstance(e, httpx.ConnectError):
+        return "Kunde inte nå AI-servern just nu. Försök igen om en stund."
+    if isinstance(e, httpx.HTTPStatusError):
+        return f"AI-servern svarade med fel ({e.response.status_code}). Försök igen om en stund."
+    if isinstance(e, json.JSONDecodeError):
+        return "AI-stödet gav ett ofullständigt svar. Försök igen."
+    return str(e)[:300] or type(e).__name__
 
 
 def starta_ai(db_path, version_id, typ, fraga="", vanta=False):
@@ -556,14 +663,27 @@ def starta_ai(db_path, version_id, typ, fraga="", vanta=False):
             raise ValueError("Planen finns inte.")
         from datetime import timedelta
         from .service import stockholm_now
-        # Samma tidszon som skapad_at (_nu), inte serverns egen klocka (slutgranskningen 2026-10-17).
-        if conn.execute("SELECT 1 FROM ihp_ai WHERE status = 'KOR' AND skapad_at > ?",
-                        ((stockholm_now() - timedelta(minutes=30)).isoformat(),)).fetchone():
-            raise ValueError("AI-stödet arbetar redan med planen. Vänta tills det är klart.")
         plan = json.loads(v["plan_json"])
+        ph = plan_hash(plan)
+        grans = (stockholm_now() - timedelta(minutes=_STUCK_MINUTER)).isoformat()
+        with conn:
+            # Rensa fastnade KOR-jobb äldre än _STUCK_MINUTER så användaren aldrig låses ute i 30 minuter.
+            conn.execute(
+                "UPDATE ihp_ai SET status = 'FEL', resultat_json = ?, klar_at = ? WHERE status = 'KOR' AND skapad_at <= ?",
+                (json.dumps({"fel": "Arbetet nådde tidsgränsen och avbröts. Försök igen."}, ensure_ascii=False), _nu(), grans),
+            )
+            if typ == "GRANSKA":
+                # Om användaren sparat ett nytt utkast medan en gammal GRANSKA körs på ett äldre plan_hash: avbryt det gamla.
+                conn.execute(
+                    "UPDATE ihp_ai SET status = 'AVBRUTEN', klar_at = ? "
+                    "WHERE status = 'KOR' AND typ = 'GRANSKA' AND plan_hash IS NOT ?",
+                    (_nu(), ph),
+                )
+        if conn.execute("SELECT 1 FROM ihp_ai WHERE status = 'KOR' AND skapad_at > ?", (grans,)).fetchone():
+            raise ValueError("AI-stödet arbetar redan med planen. Vänta tills det är klart.")
         with conn:
             cur = conn.execute("INSERT INTO ihp_ai (version_id, typ, status, fraga, plan_hash, skapad_at) VALUES (?, ?, 'KOR', ?, ?, ?)",
-                               (version_id, typ, fraga, plan_hash(plan), _nu()))
+                               (version_id, typ, fraga, ph, _nu()))
         jid = cur.lastrowid
     finally:
         conn.close()
@@ -585,9 +705,10 @@ def _kor_ai(db_path, jid):
             if j["typ"] == "GRANSKA":
                 # Det som redan saknas frågar sidan om. AI-stödet ska inte fråga samma sak en gång till.
                 redan = [k for k, _ in saknas(plan)]
-                res = LLM(GRANSKA_SYSTEM, "Uppgifter som registratorn redan har fått frågor om (fråga inte om dem, och räkna "
+                prompt = ("Uppgifter som registratorn redan har fått frågor om (fråga inte om dem, och räkna "
                           "dem inte som brister): " + (", ".join(redan) or "inga") + ".\nFältnamnen för frågor är nycklarna i "
-                          "planens uppgifter, eller processens kod.\n\nPlanen:\n" + json.dumps(plan, ensure_ascii=False), GRANSKA_SCHEMA)
+                          "planens uppgifter, eller processens kod.\n\nPlanen:\n" + _kompakt_for_granskning(plan))
+                res = _llm(GRANSKA_SYSTEM, prompt, GRANSKA_SCHEMA, tanke_tak=2048) if LLM is _llm else LLM(GRANSKA_SYSTEM, prompt, GRANSKA_SCHEMA)
                 res = {"foljer_lagen": bool(res.get("foljer_lagen")), "brister": list(res.get("brister") or [])[:20],
                        "fragor": [f for f in list(res.get("fragor") or [])[:20] if f.get("falt") not in redan]}
                 if res["brister"]:
@@ -596,17 +717,18 @@ def _kor_ai(db_path, jid):
                 schema = {"type": "object", "properties": {"plan": {"type": "object"}, "andringar": {"type": "string"},
                                                            "fragor": {"type": "array", "items": {"type": "string"}}},
                           "required": ["plan", "andringar", "fragor"]}
-                svar = LLM(ANDRA_SYSTEM, "Instruktion: " + (j["fraga"] or "") + "\n\nPlanen:\n" + json.dumps(plan, ensure_ascii=False), schema)
+                prompt = "Instruktion: " + (j["fraga"] or "") + "\n\nPlanen:\n" + json.dumps(plan, ensure_ascii=False)
+                svar = _llm(ANDRA_SYSTEM, prompt, schema, tanke_tak=4096) if LLM is _llm else LLM(ANDRA_SYSTEM, prompt, schema)
                 ny = _sammanfoga(plan, svar.get("plan") or {})
                 res = {"plan": ny, "andringar": str(svar.get("andringar", ""))[:1500], "fragor": list(svar.get("fragor") or [])[:20]}
             with conn:
-                conn.execute("UPDATE ihp_ai SET status = 'KLAR', resultat_json = ?, klar_at = ? WHERE id = ?",
-                             (json.dumps(res, ensure_ascii=False), _nu(), jid))
-                logg(conn, "AI", "UPDATE", "ihp_ai", jid, efter=json.dumps({"typ": j["typ"]}), kanal="ihp")
+                if conn.execute("UPDATE ihp_ai SET status = 'KLAR', resultat_json = ?, klar_at = ? WHERE id = ? AND status = 'KOR'",
+                                (json.dumps(res, ensure_ascii=False), _nu(), jid)).rowcount:
+                    logg(conn, "AI", "UPDATE", "ihp_ai", jid, efter=json.dumps({"typ": j["typ"]}), kanal="ihp")
         except Exception as e:
             with conn:
-                conn.execute("UPDATE ihp_ai SET status = 'FEL', resultat_json = ?, klar_at = ? WHERE id = ?",
-                             (json.dumps({"fel": str(e)[:300]}, ensure_ascii=False), _nu(), jid))
+                conn.execute("UPDATE ihp_ai SET status = 'FEL', resultat_json = ?, klar_at = ? WHERE id = ? AND status = 'KOR'",
+                             (json.dumps({"fel": _feltext(e)}, ensure_ascii=False), _nu(), jid))
     finally:
         conn.close()
 
