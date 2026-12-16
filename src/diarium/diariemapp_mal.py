@@ -97,6 +97,7 @@ class NextcloudMal(Mal):
         self.mapp = nfc(mapp.strip("/"))
         self._dav = f"/remote.php/dav/files/{quote(anvandare, safe='')}/"
         self.rot = self._dav + "".join(quote(d, safe="") + "/" for d in self.mapp.split("/") if d)
+        self.namn = f"{self.url}|{anvandare}|{self.mapp}"  # för listningens minne (diariemapp._MAPPAR)
         self._klient = httpx.Client(base_url=self.url, auth=(anvandare, losenord), timeout=timeout,
                                     transport=transport, follow_redirects=False)
 
@@ -320,10 +321,17 @@ class NextcloudMal(Mal):
         return fel
 
 
+def skapa_mal(typ, url, anvandare, losenord, mapp):
+    """Ett mål av typen typ. Bara 'nextcloud' finns nu; None för en okänd typ."""
+    if typ != "nextcloud":
+        return None
+    return NextcloudMal(url, anvandare, losenord, mapp)
+
+
 def mal_fran_installningar(conn):
-    """Målet enligt inställningarna, eller None när filservern inte är inställd. Bara 'nextcloud' finns nu."""
+    """Målet enligt inställningarna, eller None när filservern inte är inställd."""
     from .diariemapp import varde
     url, anv, losen = varde(conn, "filserver_url"), varde(conn, "filserver_anvandare"), varde(conn, "filserver_losenord")
-    if varde(conn, "filserver_typ") != "nextcloud" or not (url and anv and losen):
+    if not (url and anv and losen):
         return None
-    return NextcloudMal(url, anv, losen, varde(conn, "filserver_mapp"))
+    return skapa_mal(varde(conn, "filserver_typ"), url, anv, losen, varde(conn, "filserver_mapp"))

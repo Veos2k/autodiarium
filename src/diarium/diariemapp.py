@@ -298,8 +298,8 @@ def _arende_md(a, egna, lankade, lankar_nr, version):
               "| Granskad | Bevaras till | Läge | Filer |",
               "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for h, filnamn, annat in [(h, f, None) for h, f in egna] + [(h, [], nr) for h, nr in lankade]:
-        lage = (f"Gallrad {h['gallrad_at']}" if h.get("gallrad_at") else
-                f"Makulerad {str(h['makulerad_at'])[:10]}" if h.get("makulerad_at") else "")
+        lage = (f"Makulerad {str(h['makulerad_at'])[:10]}" if h.get("makulerad_at") else
+                f"Gallrad {h['gallrad_at']}" if h.get("gallrad_at") else "")
         if annat:
             filer = f"finns i ärende {annat}"
         elif filnamn:
@@ -570,12 +570,14 @@ def _lista_allt(mal, full):
     namn = getattr(mal, "namn", None)
     gammal = {} if full or not namn else _MAPPAR.get(namn, {})
     ny, ut = {}, {}
+    listade = set()
 
     def ga(mapp, etag):
         if etag and mapp in gammal and gammal[mapp][0] == etag:
             barn = gammal[mapp][1]
         else:
             barn = mal.list(mapp)
+            listade.add(mapp)
         if etag:
             ny[mapp] = (etag, barn)
         for p in barn:
@@ -585,7 +587,7 @@ def _lista_allt(mal, full):
     ga("", None)
     if namn:
         _MAPPAR[namn] = ny
-    return ut
+    return ut, listade
 
 
 def _samma(mal, post, sha, storlek=None):
@@ -747,7 +749,7 @@ def _kor(conn, store, mal, full=False, nu=None, max_ops=MAX_OPERATIONER, max_sek
     lage = varde(conn, "diariemapp")
     skriv = lage == "pa"
     k = _Korning(conn, mal, max_ops, max_sek)
-    finns = _lista_allt(mal, full)
+    finns, listade = _lista_allt(mal, full)
     D, antal = onskat_trad(conn, store, nu)
     M = _manifest(conn)
 
@@ -757,6 +759,8 @@ def _kor(conn, store, mal, full=False, nu=None, max_ops=MAX_OPERATIONER, max_sek
             continue
         p = finns.get(s)
         if p is None:
+            if (s.rstrip("/").rsplit("/", 1)[0] + "/" if "/" in s.rstrip("/") else "") not in listade:
+                continue  # mappen lästes ur minnet: ta inte bort raden på en gammal listning
             _rad_bort(conn, s)
             del M[s]
             continue
@@ -820,6 +824,9 @@ def _kor(conn, store, mal, full=False, nu=None, max_ops=MAX_OPERATIONER, max_sek
             try:
                 if mal.mkdir(f):
                     M[f] = _rad_spara(conn, f, "mapp", None, None, None)
+                else:  # fanns redan fast listningen sa nej: lita inte på minnet, lista allt nästa gång
+                    _MAPPAR.pop(getattr(mal, "namn", None), None)
+                    k.klar, k.slut = False, 0
                 finns[f] = diariemapp_mal.Post(f, True, "")
             except Konflikt:
                 k.varna("FRAMMANDE", f)
@@ -931,14 +938,16 @@ def _kor(conn, store, mal, full=False, nu=None, max_ops=MAX_OPERATIONER, max_sek
     if full:
         _logga(conn, "KONTROLL", {"egna": sum(1 for r in M.values() if r["status"] == "OK"),
                                   "att_se_over": len(k.varningar), "version": _version()})
+    res = dict(k.res)  # MANIFEST och Spegellogg räknas inte som ändringar
     # 8. Sist, när allt annat är gjort: kontrollsummorna och loggen.
     if skriv and k.klar:
         manifest = "".join(f"{r['sha256']}  {s}\n" for s, r in sorted(M.items())
                            if r["status"] == "OK" and r["sha256"] and s not in SENA)
         _skriv_en(k, M, finns, SENA[0], _text("kontroll:manifest", manifest))
         _skriv_en(k, M, finns, SENA[1], _text("kontroll:spegellogg", _spegellogg(conn)))
+    k.res = res
     _spara_lage(conn, k, antal, M, nu, full)
-    return {**k.res, "klar": k.klar, "varningar": len(k.varningar), "skrivningar": k.ops}
+    return {**res, "klar": k.klar, "varningar": len(k.varningar), "skrivningar": k.ops}
 
 
 VARNINGSTYP = {"FRAMMANDE": "fil som Autodiarium inte har skrivit", "ANDRAD": "fil som har ändrats för hand",
@@ -1052,7 +1061,7 @@ def _underlag(conn, mal):
     except Konflikt:
         return None
     forteckning = las_forteckning(data)
-    finns = _lista_allt(mal, True)
+    finns, _ = _lista_allt(mal, True)
     egna = {s for s, r in _manifest(conn).items() if r["status"] in ("OK", "KONFLIKT")}
     hand = sorted(s for s, p in finns.items() if not p.mapp and s not in egna and s != MALL
                   and not _ARKIVERAD_MALL.match(s))
@@ -1244,6 +1253,7 @@ def synka(conn, store, mal=None, nu=None, full=False, **gransar):
         return {"hoppade": lage}
     if not _LAS.acquire(blocking=False):
         return {"hoppade": "pagar"}
+    egen = mal is None
     try:
         _satt(conn, "diariemapp_kor", _utc())
         mal = _hamta_mal(conn, mal)
@@ -1258,6 +1268,8 @@ def synka(conn, store, mal=None, nu=None, full=False, **gransar):
     finally:
         _satt(conn, "diariemapp_kor", None)
         _LAS.release()
+        if egen and hasattr(mal, "close"):
+            mal.close()
 
 
 def kontroll(conn, store, mal=None, nu=None, **gransar):
@@ -1653,12 +1665,13 @@ def registrera_rutter(app):
             conn.close()
         if not (v["filserver_url"] and v["filserver_anvandare"] and v["filserver_losenord"]):
             raise HTTPException(400, "Fyll i adress, användare och lösenord först.", headers={"X-Fel-Falt": "filserver_url"})
-        mal = diariemapp_mal.NextcloudMal(v["filserver_url"], v["filserver_anvandare"], v["filserver_losenord"],
-                                          v["filserver_mapp"] or "Diarium")
+        mal = diariemapp_mal.skapa_mal(v["filserver_typ"] or "nextcloud", v["filserver_url"], v["filserver_anvandare"],
+                                       v["filserver_losenord"], v["filserver_mapp"] or "Diarium")
         try:
             fel = await asyncio.to_thread(mal.testa)
         finally:
-            mal.close()
+            if hasattr(mal, "close"):
+                mal.close()
         from html import escape
         if not fel:
             return HTMLResponse('<p class="notis klar" role="status">Anslutningen fungerar: inloggningen, mappen och '

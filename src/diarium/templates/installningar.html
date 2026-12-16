@@ -1002,7 +1002,8 @@ Siv Sandberg;Fritidspedagog;siv@exempelskolan.se;Fritidshem;Fritidshemmet</code>
     </div>
     {% endfor %}
     {% if dm.intervall > 10 %}<p class="notis varning" role="note">Med {{ dm.intervall }} minuter når mappen inte målet att vara uppdaterad inom 10 minuter.</p>{% endif %}
-    <p class="knapprad"><button type="submit">Spara</button></p>
+    <p class="knapprad"><button type="submit">Bekräfta ändringarna</button></p>
+    <p><small>Den här knappen sparar. Lösenordsrutan ska inte sparas av sig själv.</small></p>
 </form>
 <form hx-post="/api/diariemapp/testa" hx-include="#diariemapp-form" hx-target="#diariemapp-testa-svar" hx-disabled-elt="button">
     <p class="knapprad"><button type="submit" class="sekundar">Testa anslutningen</button></p>
