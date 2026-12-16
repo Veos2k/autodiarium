@@ -9,10 +9,25 @@
     <li>Ladda upp det underskrivna dokumentet och klicka <strong>Registrera det underskrivna dokumentet</strong>.</li>
 </ol>
 <form hx-post="/api/styrdokument/{{ sd.id }}/underskriven" hx-encoding="multipart/form-data" hx-disabled-elt="button" data-kraver-inmatning>
-    <div class="form-row"><label for="sd-fil-{{ sd.id }}">Det underskrivna dokumentet (PDF, Word, JPG eller PNG)</label>
-        <input type="file" id="sd-fil-{{ sd.id }}" name="file" accept=".pdf,.docx,.odt,.jpg,.jpeg,.png" required></div>
+    {% if beslut_kand and (beslut_kand.handlingar or beslut_kand.arenden) %}
+    <fieldset class="sd-beslut-val"><legend>Fastställt i signerat styrelseprotokoll / ärende (ingen ny fil behövs)</legend>
+        <div class="form-row"><label for="sd-underskrift-beslut-{{ sd.id }}">Välj det signerade styrelseprotokollet eller beslutsärendet</label>
+            <select id="sd-underskrift-beslut-{{ sd.id }}" name="beslut_ref">
+                <option value="">Inget valt – ladda upp det underskrivna pappret nedan i stället</option>
+                {% if beslut_kand.handlingar %}<optgroup label="Protokoll och beslutshandlingar">{% for x in beslut_kand.handlingar %}<option value="{{ x.ref }}"{% if x.ref == beslut_kand.senaste %} selected{% endif %}>{{ x.etikett }}</option>{% endfor %}</optgroup>{% endif %}
+                {% if beslut_kand.arenden %}<optgroup label="Ärenden">{% for x in beslut_kand.arenden %}<option value="{{ x.ref }}"{% if x.ref == beslut_kand.senaste %} selected{% endif %}>{{ x.etikett }}</option>{% endfor %}</optgroup>{% endif %}
+            </select>
+        </div>
+        <div class="form-row"><label for="sd-underskrift-paragraf-{{ sd.id }}">Paragraf i protokollet (valfritt)</label>
+            <input type="text" id="sd-underskrift-paragraf-{{ sd.id }}" name="beslut_paragraf" maxlength="30" placeholder="t.ex. § 5">
+        </div>
+        <p><small>Väljer du protokollet ovan räcker det att klicka knappen nedan – diariet skapar den fastställda PDF:en och kopplar den till protokollet direkt.</small></p>
+    </fieldset>
+    {% endif %}
+    <div class="form-row"><label for="sd-fil-{{ sd.id }}">{{ "Eller ladda upp det underskrivna dokumentet (PDF, Word, JPG eller PNG)" if (beslut_kand and (beslut_kand.handlingar or beslut_kand.arenden)) else "Det underskrivna dokumentet (PDF, Word, JPG eller PNG)" }}</label>
+        <input type="file" id="sd-fil-{{ sd.id }}" name="file" accept=".pdf,.docx,.odt,.jpg,.jpeg,.png"{% if not (beslut_kand and (beslut_kand.handlingar or beslut_kand.arenden)) %} required{% endif %}></div>
     <label><input type="checkbox" name="bekraftar" value="1"> Dokumentet är underskrivet på papper, och kontrollkoden {{ sd.kod }} står på det.</label>
-    <p><small>En digitalt signerad PDF känner diariet igen själv. Då behöver du inte kryssa i rutan.</small></p>
+    <p><small>En digitalt signerad PDF känner diariet igen själv.{% if beslut_kand and (beslut_kand.handlingar or beslut_kand.arenden) %} Om du valt ett signerat protokoll ovan behöver du varken ladda upp fil eller kryssa i rutan.{% else %} Då behöver du inte kryssa i rutan.{% endif %}</small></p>
     {# Båda knapparna på samma rad med avstånd (användaren 2026-11-03: de låg för nära varandra). Ta bort hör till
        ett eget formulär (form-attributet), så att filen inte skickas med. #}
     <div class="knapprad underskrift-knappar"><button type="submit">Registrera det underskrivna dokumentet</button>

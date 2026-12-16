@@ -444,14 +444,25 @@ def registrera(conn, store, sid, data, filnamn, mime, user, bekraftar, fardigt=F
     d = _rad(conn.execute("SELECT * FROM styrdokument WHERE id = ? AND status = 'UTKAST'", (sid,)).fetchone())
     if not d:
         raise LookupError("Utkastet finns inte.")
+    har_beslut = bool(beslut_handling_id or beslut_arende_id)
     if not data:
-        raise ValueError("Välj filen med det underskrivna dokumentet.")
+        if not har_beslut:
+            raise ValueError("Välj filen med det underskrivna dokumentet, eller välj det signerade protokollet eller ärendet som fastställer dokumentet.")
+        # SK7 (beslut av användaren 2026-12-16): utkastet är antaget genom signerat styrelseprotokoll/ärende –
+        # skapa fastställd PDF direkt ur utkastet med hänvisning till protokollet (ingen skanning krävs).
+        info = beslut_info(conn, {"beslut_handling_id": beslut_handling_id, "beslut_arende_id": beslut_arende_id,
+                                  "beslut_paragraf": beslut_paragraf})
+        beslut_txt = info["etikett"] + (f", {info['paragraf']}" if info and info.get("paragraf") else "") if info else "styrelsens protokoll"
+        text = (d.get("text_md") or titel(conn, d["nyckel"]) or d["nyckel"]).rstrip()
+        text += f"\n\n---\nFastställt genom signerat beslut: {beslut_txt}.\n"
+        data = pdf_fran_markdown(text, sidfot=f"{titel(conn, d['nyckel'])} · Fastställt i protokoll")
+        mime = "application/pdf"
+        filnamn = f"{d['nyckel']}-faststalld.pdf"
     if mime not in FILTYPER:
         raise ValueError(f"Filen ska vara {FILTYPER_TEXT}.")
     if not fardigt and d.get("utkast_sha") and hashlib.sha256(data).hexdigest() == d["utkast_sha"]:
         raise ValueError("Det här är utkastet utan underskrifter. Låt styrelsen skriva under det först.")
     digital = mime == "application/pdf" and digitalt_signerad(data)
-    har_beslut = bool(beslut_handling_id or beslut_arende_id)
     if digital and not fardigt:
         if kontrollkod(d) not in " ".join(_pdf_text(data).split()):
             raise ValueError(f"Den signerade PDF:en har inte kontrollkoden {kontrollkod(d)}. Ladda upp det dokument som "

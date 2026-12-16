@@ -397,3 +397,70 @@ def test_sk5_sk6_dag1_framtida_delegation_och_egen_ihp_aktivera_direkt(env):
     assert s_ihp2.select_one(f'#lage a[href="/handlingar/{prot_hid}"]') is not None
 
 
+def test_sk7_underskrift_utkast_genom_protokoll_utan_fil(env):
+    """T1 + T4 + SK7: När ett IHP-utkast väntar på underskrift (_underskrift.html) kan registratorn
+    peka direkt på det signerade styrelseprotokollet (handling) utan att ladda upp någon ny fil ->
+    IHP blir gällande, kopplas till protokollet och bevarandetiderna aktiveras."""
+    from diarium import ihp, styrdokument as sd
+    from diarium.db import connect
+
+    client, db = env
+    logga_in(client, "ADMIN")
+
+    # 1. Registrera ett signerat styrelseprotokoll.
+    r_prot = client.post(
+        "/api/styrelsen/protokoll",
+        files={"file": ("Styrelseprotokoll_beslut.pdf", b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n", "application/pdf")},
+        data={"sammantrade": "2026-12-15", "bekraftar": "1"},
+        headers=_h(client),
+    )
+    assert r_prot.status_code in (200, 201), r_prot.text
+    conn = connect(db)
+    try:
+        prot = conn.execute("SELECT id, handling_id FROM styrelse_protokoll ORDER BY id DESC LIMIT 1").fetchone()
+        prot_pid, prot_hid = prot["id"], prot["handling_id"]
+    finally:
+        conn.close()
+
+    # 2. Skapa ett IHP-utkast för underskrift via HTTP (så _underskrift.html visas på /installningar/ihp).
+    assert client.post("/api/ihp/utkast", data={"p_3.5_bevarandetid": "12"}, headers=_h(client)).status_code == 200
+    r_u = client.post("/api/ihp/underskrift", headers=_h(client))
+    assert r_u.status_code == 200, r_u.text
+    sid = r_u.json()["id"]
+
+    # T4: /installningar/ihp visar #underskrift med fält för att välja signerat styrelseprotokoll/ärende!
+    s_ihp = BeautifulSoup(client.get("/installningar/ihp").text, "html.parser")
+    sel = s_ihp.select_one(f"#underskrift select[name='beslut_ref']")
+    assert sel is not None, "Fältet för att välja styrelseprotokoll saknas i #underskrift"
+    assert sel.select_one(f"option[value='h:{prot_hid}']") is not None
+    # Filfältet får inte ha HTML required när man ska kunna registrera via enbart protokoll.
+    fil_inp = s_ihp.select_one("#underskrift input[type='file']")
+    assert fil_inp is not None and not fil_inp.has_attr("required")
+
+    # 3. Registrera genom att BARA peka på protokollet (ingen uppladdad fil, ingen bekraftar-kryssruta!).
+    r_ok = client.post(
+        f"/api/styrdokument/{sid}/underskriven",
+        data={"beslut_ref": f"h:{prot_hid}", "beslut_paragraf": "§ 9"},
+        headers=_h(client),
+    )
+    assert r_ok.status_code == 200, r_ok.text
+    hid = r_ok.json()["handling_id"]
+
+    conn = connect(db)
+    try:
+        g_ihp = ihp.gallande(conn)
+        assert g_ihp is not None and g_ihp["handling_id"] == hid
+        assert conn.execute("SELECT bevarandetid_ar FROM process WHERE kod = '3.5'").fetchone()[0] == 12
+        g_sd = sd.gallande(conn, "ihp")
+        assert g_sd is not None and g_sd["signering"] == "PROTOKOLL"
+        assert g_sd["beslut_handling_id"] == prot_hid and g_sd["beslut_paragraf"] == "§ 9"
+        pb = conn.execute(
+            "SELECT paragraf FROM styrelse_protokoll_beslut WHERE protokoll_id = ? AND styrdokument_id = ?",
+            (prot_pid, g_sd["id"]),
+        ).fetchone()
+        assert pb is not None and pb["paragraf"] == "§ 9"
+    finally:
+        conn.close()
+
+
+

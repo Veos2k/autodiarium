@@ -174,8 +174,16 @@ def registrera_rutter(app):
         try:
             _sd_far(conn, user, id)
             try:
-                hid = styrdokument.registrera(conn, get_store(), id, data, file.filename if file else None,
-                                              (file.content_type if file else "") or "", user, form.get("bekraftar") == "1")
+                beslut_hid = beslut_aid = paragraf = None
+                if user["roll"] != "HUVUDMAN" and form.get("beslut_ref"):
+                    beslut_hid, beslut_aid, paragraf = styrdokument._tolka_beslut_ref(
+                        conn, form.get("beslut_ref"), form.get("beslut_paragraf"),
+                    )
+                hid = styrdokument.registrera(
+                    conn, get_store(), id, data, file.filename if file else None,
+                    (file.content_type if file else "") or "", user, form.get("bekraftar") == "1",
+                    beslut_handling_id=beslut_hid, beslut_arende_id=beslut_aid, beslut_paragraf=paragraf,
+                )
             except LookupError as e:
                 raise HTTPException(404, str(e))
             except ValueError as e:
