@@ -1356,7 +1356,13 @@ BEGARAN_TYPER = {"BEGARAN_TF": "Begäran om allmän handling", "BEGARAN_GDPR": "
 # Användaren 2026-11-03: elevhälsan arbetar bara med elevernas hälsa, kränkande behandling och frånvaro. Klagomål och
 # olycka/tillbud är vanliga ärenden i diariet sedan dess (som skadegörelse sedan 2026-10-24). Rektorn kan bjuda in
 # någon i elevhälsan till vilket ärende som helst (arende_inbjudan).
-ELEVARENDE_TYPER = ("KRANKNING", "ELEVHALSA", "FRANVARO")  # också i bladdra och soklista; SKADEGORELSE, KLAGOMAL och OLYCKA är diariets
+ELEVARENDE_TYPER = ("KRANKNING", "ELEVHALSA", "FRANVARO")  # SKADEGORELSE, KLAGOMAL och OLYCKA är diariets
+
+
+def elevarende_ids_sql():
+    """SQL: (SELECT id FROM arende WHERE typ IN (...)) för elevärendena, byggd ur ELEVARENDE_TYPER. Används av
+    sökningen, den publika portalen och revisorspärren, så listan bara finns på ett ställe (fynd 4, 2026-12-16)."""
+    return "(SELECT id FROM arende WHERE typ IN (" + ", ".join(f"'{t}'" for t in ELEVARENDE_TYPER) + "))"
 # Vem som arbetar i ett elevärende: elevhälsoteamet och rektorn (beslutsfattaren), aldrig registratorn eller revisorn
 # (användaren 2026-10-21, docs/plan/2026-10-21_eht.md E4–E6). Andra ärenden sköts av registratorn och rektorn.
 ELEVARENDE_ROLLER = ("BESLUTSFATTARE", "EHT")

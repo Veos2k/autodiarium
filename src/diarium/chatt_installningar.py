@@ -546,7 +546,7 @@ def bekrafta_installning(conn, user, args):
             d = date.fromisoformat(varde)
         except ValueError:
             return {"fel": "Datumet finns inte i kalendern."}, None
-        if d < date.today():
+        if d < service.stockholm_now().date():
             return {"fel": "Datumet har redan passerat. Välj i dag eller senare."}, None
         ers_ra = args.get("ersattare_id")
         try:

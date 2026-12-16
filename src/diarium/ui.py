@@ -1502,7 +1502,7 @@ def register_ui_routes(app):
                 "fallande" if res["sort"] == kol else ("fallande" if kol in ("datum", "nr", "status", "sekretess") else "stigande"))
             return lank(sort=kol, ordning=ny, sida="")
 
-        idag = datetime.now().date()
+        idag = datetime.now(ZoneInfo("Europe/Stockholm")).date()
         snabb = [("Att granska", "/sok?granskning=ogranskad"), ("Sekretessmarkerade", "/sok?sekretess=med"),
                  ("Senaste 7 dagarna", "/sok?fran=" + (idag - timedelta(days=7)).isoformat()),
                  ("I år", f"/sok?fran={idag.year}-01-01"), ("Utan ärende", "/sok?arende=utan")]

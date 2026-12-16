@@ -5,6 +5,7 @@ chmod 0o444 (read-only) efter skriv för write-once.
 """
 import os
 import hashlib
+import tempfile
 
 
 class Store:
@@ -16,7 +17,7 @@ class Store:
         return os.path.join(self.root, sha256[:2], sha256)
 
     def write(self, data):
-        """Skriv bytes, returnera sha256. Fel om filen redan finns."""
+        """Skriv bytes, returnera sha256. Samma innehåll ger samma sha (och skrivs bara en gång)."""
         sha = hashlib.sha256(data).hexdigest()
         p = self.path(sha)
         if os.path.exists(p):
@@ -26,14 +27,29 @@ class Store:
             if hashlib.sha256(existing).hexdigest() != sha:
                 raise ValueError(f"hash mismatch for {sha}")
             return sha
-        # Write to temp then rename (atomic enough for ponytail)
+        # Egen temporär fil per skrivning: två samtidiga skrivningar av samma bytes får inte dela .tmp-namn
+        # (granskningen 2026-12-16, fynd 1).
         d = os.path.dirname(p)
         os.makedirs(d, exist_ok=True)
-        tmp = p + ".tmp"
-        with open(tmp, "wb") as f:
-            f.write(data)
-        os.replace(tmp, p)
-        os.chmod(p, 0o444)
+        fd, tmp = tempfile.mkstemp(prefix=sha + ".", suffix=".tmp", dir=d)
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(data)
+            try:
+                os.replace(tmp, p)
+            except OSError:
+                # En annan skrivning kan ha hunnit lägga filen först; samma sha betyder samma innehåll.
+                if not os.path.exists(p):
+                    raise
+                with open(p, "rb") as f:
+                    if hashlib.sha256(f.read()).hexdigest() != sha:
+                        raise ValueError(f"hash mismatch for {sha}")
+            os.chmod(p, 0o444)
+        finally:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
         return sha
 
     def read(self, sha256):

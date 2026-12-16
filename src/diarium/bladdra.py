@@ -61,8 +61,10 @@ _PROVAD = ("(h.sekretess_ai_at IS NOT NULL OR EXISTS (SELECT 1 FROM audit_logg l
 # Elevärendens handlingar (användaren 2026-10-22): de syns i portalen först när de är rätt klassade och maskerade.
 # En handling med markering syns bara som maskerad version (ett beslut). En utan markering syns bara när en människa
 # har prövat sekretessen: AI-stödets prövning räcker inte, eftersom handlingarna nästan alltid handlar om en elev.
-_INTE_ELEVARENDE = ("COALESCE(h.arende_id, 0) NOT IN (SELECT id FROM arende WHERE typ IN "
-                    "('KRANKNING', 'ELEVHALSA', 'FRANVARO'))")  # service.ELEVARENDE_TYPER
+def _inte_elevarende():
+    """SQL: handlingen hör inte direkt till ett elevärende. Listan kommer från service.ELEVARENDE_TYPER."""
+    from .service import elevarende_ids_sql
+    return f"COALESCE(h.arende_id, 0) NOT IN {elevarende_ids_sql()}"
 _PROVAD_AV_MANNISKA = ("EXISTS (SELECT 1 FROM audit_logg l WHERE l.tabell = 'handling' AND l.rad_id = CAST(h.id AS TEXT) "
                        "AND l.aktor_typ = 'ANVANDARE' AND l.efter LIKE '%sekretess_lagrum%')")
 _UTAN_MARKERING = ("COALESCE(h.sekretess_lagrum, '[]') IN ('[]', '') AND COALESCE(h.sekretess_falt, '[]') IN ('[]', '')")
@@ -89,7 +91,7 @@ def villkor(conn, publik, maskade=None):
     sql = ("h.gallrad_at IS NULL AND h.makulerad_at IS NULL AND h.granskad_av IS NOT NULL AND h.auto_godkand_at IS NULL "
            "AND h.allman_status = 'ALLMAN' AND " + _INTE_BEGARAN + " AND ((NOT " + skydd_sql() + " AND "
            + _UTAN_MARKERING + " AND " + _PROVAD
-           + " AND (" + _INTE_ELEVARENDE + " OR " + _PROVAD_AV_MANNISKA + "))"
+           + " AND (" + _inte_elevarende() + " OR " + _PROVAD_AV_MANNISKA + "))"
            + (f" OR h.id IN ({','.join('?' * len(maskade_ids))})" if maskade_ids else "") + ")")
     return sql, maskade_ids
 
@@ -101,14 +103,16 @@ def _datum_sql():
 # Klagomål och elevärenden: rubriken är fritext, och den kan ha ett namn eller en klass. Det öppna diariet visar
 # ärendets sort i stället, och söker inte på rubriken (T15, användaren 2026-11-14). Styrelsen får klagomålets tvättade
 # rubrik; i elevärenden räcker sorten, som i utdraget till kommunen.
-_DOLD_RUBRIK = ("KRANKNING", "ELEVHALSA", "FRANVARO", "KLAGOMAL", "KLAGOMAL_SKOLA", "GDPR_RADERING")  # ELEVARENDE_TYPER, KLAGOMAL_TYPER, GDPR_RADERING
+def _dolda_rubrik_typer():
+    from .service import ELEVARENDE_TYPER, KLAGOMAL_TYPER
+    return tuple(ELEVARENDE_TYPER) + tuple(KLAGOMAL_TYPER) + ("GDPR_RADERING",)
 PUBLIKA_FACETTER = ("amne", "dokumenttyp", "verksamhet", "motpart")
 
 
 def publik_rubrik(typ, rubrik):
     """Ärendets rubrik i det öppna diariet."""
     from .service import ARENDE_TYPER, BEGARAN_TYPER, ELEVARENDE_TYPER
-    if typ in _DOLD_RUBRIK:
+    if typ in _dolda_rubrik_typer():
         namn = {**ARENDE_TYPER, **BEGARAN_TYPER}.get(typ, "Ärende")
         return f"{namn} (elevärende)" if typ in ELEVARENDE_TYPER else namn
     return rubrik
@@ -134,7 +138,7 @@ def _filter(conn, publik, process=None, ar=None, taggar=(), q=""):
                         "AND f.extraherad_text LIKE ?)")
         sql += (" AND (h.beskrivning LIKE ? OR h.lopnr LIKE ? OR a.arende_nr LIKE ? OR "
                 + ("(a.sekretess_lagrum IS NULL OR a.sekretess_lagrum IN ('[]', '')) "
-                   f"AND COALESCE(a.typ, '') NOT IN ({', '.join(repr(t) for t in _DOLD_RUBRIK)}) AND a.rubrik LIKE ?"
+                   f"AND COALESCE(a.typ, '') NOT IN ({', '.join(repr(t) for t in _dolda_rubrik_typer())}) AND a.rubrik LIKE ?"
                    if publik
                    else "a.rubrik LIKE ?")
                 + ("" if publik else " OR " + text) + ")")

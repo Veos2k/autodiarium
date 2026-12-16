@@ -4,6 +4,7 @@ Bara aggregering - inga personuppgifter, namn, avsändare eller beskrivning visa
 Alla funktioner tar conn som första argument (rengör efter dig).
 """
 from datetime import datetime, date
+import math
 from zoneinfo import ZoneInfo
 
 STHLM = ZoneInfo("Europe/Stockholm")
@@ -202,7 +203,7 @@ def handlangningstid(conn, fran, till):
         return {"median": 0, "p90": 0}
     n = len(dagar)
     median = dagar[n // 2] if n % 2 else (dagar[n // 2 - 1] + dagar[n // 2]) / 2
-    p90 = dagar[int(n * 0.9)]
+    p90 = dagar[max(0, math.ceil(n * 0.9) - 1)]
     return {"median": round(median), "p90": round(p90)}
 
 

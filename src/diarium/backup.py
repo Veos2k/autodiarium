@@ -530,10 +530,14 @@ def starta_jobb(db_path, store, typ, args=None, startad_av="?", vanta=False, nu=
     from .db import connect
     conn = connect(db_path)
     try:
-        # Kontrollera om samma typ redan körs eller väntar
+        # Kontrollera och lägg in i samma låsta transaktion: annars kan två samtidiga anrop båda se "inget jobb"
+        # och skapa två (granskningen 2026-12-16, fynd 3).
+        if not conn.in_transaction:
+            conn.execute("BEGIN IMMEDIATE")
         rad = conn.execute("SELECT id FROM jobb WHERE typ = ? AND status IN ('VANTAR', 'KOR') ORDER BY id DESC LIMIT 1",
                           (typ,)).fetchone()
         if rad:
+            conn.rollback()
             return rad[0]
         # Skapa nytt jobb
         if nu is not None:

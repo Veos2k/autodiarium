@@ -65,13 +65,17 @@ def _beskrivning_sql(h="h"):
 
 def _markerad(r):
     return any((r.get(k) or "[]").strip() not in ("", "[]") for k in ("sekretess_lagrum", "sekretess_falt"))
-_ELEV = "(SELECT id FROM arende WHERE typ IN ('KRANKNING', 'ELEVHALSA', 'FRANVARO'))"  # ELEVARENDE_TYPER
+def elev_sql():
+    """SQL: (SELECT id FROM arende WHERE typ IN ...) för elevärendena. Typen hämtas från service.ELEVARENDE_TYPER."""
+    from .service import elevarende_ids_sql
+    return elevarende_ids_sql()
 
 
 def inte_elev_sql(h="h"):
     """SQL: handlingen h hör inte till ett elevärende, varken direkt eller länkad."""
-    return (f"(COALESCE({h}.arende_id, 0) NOT IN {_ELEV} AND {h}.id NOT IN "
-            f"(SELECT handling_id FROM handling_lank WHERE arende_id IN {_ELEV}))")
+    elev = elev_sql()
+    return (f"(COALESCE({h}.arende_id, 0) NOT IN {elev} AND {h}.id NOT IN "
+            f"(SELECT handling_id FROM handling_lank WHERE arende_id IN {elev}))")
 
 
 def elev_handling(conn, hid):
@@ -630,7 +634,7 @@ BESLUT_VAL = ("UTLAMNANDE", "DELVIS_AVSLAG", "AVSLAG")
 def _arende_villkor(q="", status="", process="", typ="", beslut=""):
     villkor, par = [], []
     if UTAN_ELEVARENDEN.get():
-        villkor.append(f"a.id NOT IN {_ELEV}")
+        villkor.append(f"a.id NOT IN {elev_sql()}")
     if not MED_ERSATTA.get():
         villkor.append("a.ersatt_av IS NULL")
     # Beslut (användaren 2026-10-11, i stället för listan Senaste beslut): det senaste beslutet i ärendet, eller inget.

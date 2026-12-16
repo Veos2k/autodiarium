@@ -74,6 +74,28 @@ def for_manga(conn, epost, dator):
     return n_a >= PER_ADRESS or n_d >= PER_DATOR
 
 
+class ForManga(Exception):
+    """För många länkar i timmen (samma gräns som for_manga)."""
+
+
+def skicka_lank_om_tillaten(conn, epost, dator, val="", mejla=True, kom_ihag=False):
+    """Skapa en länk om timgränsen inte är nådd. Kontroll och insättning görs i en låst transaktion, så att
+    samtidiga anrop inte kan ge fler länkar än taket (granskningen 2026-12-16, fynd 2)."""
+    if not conn.in_transaction:
+        conn.execute("BEGIN IMMEDIATE")
+    try:
+        if for_manga(conn, epost, dator):
+            conn.rollback()
+            raise ForManga("För många länkar i timmen.")
+        return skicka_lank(conn, epost, dator, val=val, mejla=mejla, kom_ihag=kom_ihag)
+    except ForManga:
+        raise
+    except Exception:
+        if conn.in_transaction:
+            conn.rollback()
+        raise
+
+
 def skicka_lank(conn, epost, dator, val="", mejla=True, kom_ihag=False):
     """Sparar en länk och mejlar den. Returnerar (fel, koden)."""
     kod = secrets.token_urlsafe(24)

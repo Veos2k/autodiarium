@@ -329,7 +329,7 @@ def till_pptx(rapp):
     """PowerPoint i 16:9 med egen design (användaren 2026-11-03: "make the powerpoint export template way better
     looking"): titelbild, nyckeltal som kort, en bild per del med rubrikrad, diagram och tabell sida vid sida,
     tabeller i appens färger och sidfot med sidnummer."""
-    from datetime import date
+    from .service import stockholm_now
     from pptx import Presentation
     from pptx.dml.color import RGBColor
     from pptx.enum.shapes import MSO_SHAPE
@@ -442,7 +442,7 @@ def till_pptx(rapp):
     text(s, Inches(0.9), Inches(3.2), B - Inches(1.8), Inches(1.5),
          [(rapp["period"], 20, False, "vit")] + ([(rapp["urval"], 16, False, "BFDBFE")] if rapp.get("urval") else []))
     text(s, Inches(0.9), Inches(5.6), B - Inches(1.8), Inches(0.5),
-         f"Autodiarium · skapad {date.today().isoformat()} · bara antal, inga namn", 12, False, "BFDBFE")
+         f"Autodiarium · skapad {stockholm_now().date().isoformat()} · bara antal, inga namn", 12, False, "BFDBFE")
 
     # Nyckeltal
     s = bild("Nyckeltal", rapp["period"])

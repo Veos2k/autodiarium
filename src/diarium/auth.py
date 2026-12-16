@@ -211,13 +211,13 @@ def revisor_grind(conn, user, request):
     if not user or user.get("roll") != "REVISOR":
         return user
     from fastapi import HTTPException
-    from .soklista import _ELEV, elev_handling
+    from .soklista import elev_handling, elev_sql
     path = request.scope.get("path", "")
     m = _REV_NUMMER.match(path)
     if m and not re.fullmatch(r"\d+", m[3]) and _som_tal(m[3]):
         raise HTTPException(404, "Sidan finns inte.")
     m = _REV_ARENDE.match(path)
-    if m and conn.execute(f"SELECT 1 FROM arende WHERE id = ? AND id IN {_ELEV}", (int(m[2]),)).fetchone():
+    if m and conn.execute(f"SELECT 1 FROM arende WHERE id = ? AND id IN {elev_sql()}", (int(m[2]),)).fetchone():
         if m[1]:
             raise HTTPException(404, "Ärendet finns inte.")
         from .eht_anonym import GODKAND_SQL

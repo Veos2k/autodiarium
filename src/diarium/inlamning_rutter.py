@@ -145,13 +145,14 @@ def registrera_rutter(app):
             if fel:
                 return pt.sida(conn, fel=fel, epost=a, val=val, status=400, falt="epost")
             dator = request.client.host if request.client else "?"
-            if pt.for_manga(conn, a, dator):
-                return pt.sida(conn, fel="Du har bett om många länkar den senaste timmen. Titta efter den senaste länken i "
-                               "mejlen, eller försök igen om en timme.", epost=a, val=val, status=429, falt="epost")
             # Demon har ingen e-postserver: länken står på sidan (S6). I drift kommer den bara med e-post.
             demo = os.environ.get("DIARIUM_DEMO") == "1" and not epost.installd()
             kom_ihag = bool(form.get("kom_ihag"))
-            mejlfel, kod = pt.skicka_lank(conn, a, dator, val=val, mejla=not demo, kom_ihag=kom_ihag)
+            try:
+                mejlfel, kod = pt.skicka_lank_om_tillaten(conn, a, dator, val=val, mejla=not demo, kom_ihag=kom_ihag)
+            except pt.ForManga:
+                return pt.sida(conn, fel="Du har bett om många länkar den senaste timmen. Titta efter den senaste länken i "
+                               "mejlen, eller försök igen om en timme.", epost=a, val=val, status=429, falt="epost")
             if mejlfel:
                 return pt.sida(conn, fel="Mejlet med länken kunde inte skickas. Försök igen om en stund.", epost=a, val=val,
                                status=503)
