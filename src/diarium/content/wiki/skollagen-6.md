@@ -25,13 +25,19 @@ Varje år ska det finnas en plan med de åtgärder som behövs. Planen ska ocks�
 Huvudman och personalen får inte utsätta ett barn eller en elev för kränkande behandling.
 
 ## 6 kap. 10 § – informera och anmäla {#p10}
-- All personal ska aktivt uppmärksamma och motverka kränkande behandling och trakasserier.
-- Personal som får veta att ett barn eller en elev anser sig ha blivit utsatt för allvarlig eller upprepad kränkande behandling, ska informera rektorn.
-- Gäller det kränkningar från någon i personalen, ska personalen alltid informera rektorn.
-- Rektorn ska anmäla det till huvudman.
+*Lag (2026:1096), gäller från 2026-08-01 (prop. 2025/26:196).*
+
+- **Aktivt motverka och hantera:** All personal är skyldig att aktivt uppmärksamma och motverka kränkande behandling samt trakasserier och sexuella trakasserier enligt diskrimineringslagen (2008:567) och se till att de hanteras.
+- **Enstaka, mindre allvarliga händelser mellan elever:** Personalen uppmärksammar och hanterar händelsen direkt på plats, men har ingen skyldighet enligt 6 kap. 10 § att informera rektorn eller anmäla till huvudman.
+- **Allvarlig eller upprepad händelse mellan elever:** Personal som får veta att ett barn eller en elev anser sig ha blivit utsatt för **allvarlig eller upprepad** kränkande behandling, eller **allvarliga eller upprepade** trakasserier eller sexuella trakasserier, ska informera rektorn.
+- **Från någon i personalen (alltid):** Personal som får veta att ett barn eller en elev anser sig ha blivit utsatt för kränkande behandling, trakasserier eller sexuella trakasserier **av någon i personalen** ska alltid informera rektorn — ingen tröskel för allvarlighet eller upprepning gäller.
+- **Rektorns anmälan:** En rektor som får information enligt någon av de två punkterna ovan ska anmäla detta till huvudman.
 
 ## 6 kap. 10 a § – utreda skyndsamt {#p10a}
-Huvudman ska skyndsamt utreda det som har hänt, och vid behov göra det som skäligen kan krävas för att förhindra kränkningar i framtiden.
+*Lag (2026:1096), gäller från 2026-08-01.*
+
+- När huvudman får veta att ett barn eller en elev anser sig ha blivit utsatt för sådan kränkande behandling som avses i 6 kap. 10 § andra eller tredje stycket ska huvudman skyndsamt utreda omständigheterna och vid behov vidta de åtgärder som skäligen kan krävas för att förhindra kränkande behandling i framtiden.
+- För trakasserier och sexuella trakasserier (som har samband med en diskrimineringsgrund) gäller i stället utbildningsanordnarens utrednings- och åtgärdsskyldighet i **2 kap. 7 § diskrimineringslagen (2008:567)**.
 
 ## Vad det betyder för diariet
 - En anmälan kommer in och blir en allmän handling. AI:n sätter larmet `krankning`, och en beslutsfattare får en notis direkt.

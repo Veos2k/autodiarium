@@ -1094,6 +1094,13 @@ _SIDKARTA = {
             "Anmälan till huvudman, hemkommun-underrättelse (7 kap. 22 §) och avslut",
         ],
     },
+    "/eht/arenden/{id}/anonym-kopia": {
+        "rubrik": "Anonym kopia av elevärende",
+        "delar": [
+            "Avidentifierad sammanfattning (alias i stället för namn) som huvudmannen och revisorn får läsa efter godkännande",
+            "Granskning och godkännande av den anonyma kopian",
+        ],
+    },
     "/eht/sok": {
         "rubrik": "Sök i EHT",
         "delar": ["Sök i elevärenden, handlingar och skolregistret (elever, personal, vårdnadshavare)"],
@@ -1118,7 +1125,7 @@ _SIDKARTA = {
 
 
 _SIDA_MONSTER = (
-    (re.compile(r"^/handlingar/\d+$"), "/handlingar/{id}"),
+    (re.compile(r"^/handlingar/\d+(?:/oppet-kopia(?:/\d+)?)?$"), "/handlingar/{id}"),
     (re.compile(r"^/arenden/\d+$"), "/arenden/{id}"),
     (re.compile(r"^/begaran/\d+(?:/overklaga)?$"), "/begaran/{id}"),
     (re.compile(r"^/beslut/\d+$"), "/beslut/{id}"),
@@ -1128,6 +1135,7 @@ _SIDA_MONSTER = (
     (re.compile(r"^/installningar/styrdokument/[a-z0-9_]+/redigera$"), "/installningar/styrdokument/{nyckel}/redigera"),
     (re.compile(r"^/installningar/styrdokument/[a-z0-9_]+/versioner$"), "/installningar/styrdokument/{nyckel}/versioner"),
     (re.compile(r"^/elevarenden/\d+$"), "/elevarenden"),
+    (re.compile(r"^/eht/arenden/\d+/anonym-kopia$"), "/eht/arenden/{id}/anonym-kopia"),
     (re.compile(r"^/eht/arenden/\d+(?:/uppgifter/\d+)?$"), "/eht/arenden/{id}"),
     (re.compile(r"^/eht/personer/\d+$"), "/eht/personer/{id}"),
 )

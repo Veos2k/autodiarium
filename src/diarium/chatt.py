@@ -885,7 +885,7 @@ async def svara(conn, user, fraga, historik, sida=None):
     plats = sida_text(sida)
     if plats:
         messages[0]["content"] += f"\n\n## Sidan som personen tittar på nu\n{plats}"
-        m = re.fullmatch(r"/handlingar/(\d+)", sida.split("?")[0])
+        m = re.fullmatch(r"/handlingar/(\d+)(?:/oppet-kopia(?:/\d+)?)?", sida.split("?")[0])
         if m and roll in ("ADMIN", "BESLUTSFATTARE"):
             uppg = handling_text(conn, int(m.group(1)))
             if uppg:
@@ -2138,6 +2138,11 @@ def sidans_sammanhang(conn, sida, user=None):
     elif vag == "/tjanst":
         v = conn.execute("SELECT COUNT(*) FROM tjanstebegaran WHERE status = 'NY'").fetchone()[0]
         ut += f"\nLäget på /tjanst: {_j({'oppna_tjanstebegaran': v})}"
+    mw = re.fullmatch(r"/wiki/([\w-]+)", vag.rstrip("/"))
+    if mw:
+        ws = ladda_wiki().get(mw.group(1))
+        if ws:
+            ut += f"\nInnehåll på lagwikisidan ({ws['titel']}):\n{ws['text'][:4000]}"
     return ut
 
 
@@ -2148,6 +2153,7 @@ SIDOR = [
     (r"/begaran/(\d+)/overklaga", "Överklagande i begäran {0}"),
     (r"/beslut/(\d+)", "Beslut i begäran {0}"),
     (r"/handlingar/(\d+)", "handling {0}"),
+    (r"/handlingar/(\d+)/oppet-kopia(?:/\d+)?", "svärtad kopia av handling {0} för det öppna diariet"),
     (r"/arenden/(\d+)", "ärende {0}"),
     (r"/klagomal", "Klagomål till huvudman (översikt)"),
     (r"/klagomal/(\d+)", "klagomål {0}"),
@@ -2218,7 +2224,14 @@ def poang(text, ord_):
     return sum(3 if w in rub else 1 if w in lag else 0 for w in ord_)
 
 
-_LAGAR = {"osl": "OSL", "offentlighets- och sekretesslagen": "OSL", "tf": "TF", "skollagen": "SkolL", "sl": "SkolL"}
+_LAGAR = {
+    "osl": "OSL", "offentlighets- och sekretesslagen": "OSL",
+    "tf": "TF", "tryckfrihetsförordningen": "TF",
+    "skollagen": "SL", "skoll": "SL", "sl": "SL",
+    "dsl": "DSL", "dataskyddslagen": "DSL",
+    "arkivlagen": "AL", "al": "AL",
+    "fl": "FL", "förvaltningslagen": "FL",
+}
 
 
 def lagrum_i(fraga):
@@ -2245,7 +2258,7 @@ def _avsnitt(text, ankare):
     return None
 
 
-_KAP_PREFIX = {"OSL": "osl", "SkolL": "skollagen", "TF": "tf"}
+_KAP_PREFIX = {"OSL": "osl", "SL": "skollagen", "TF": "tf", "DSL": "dataskyddslagen"}
 
 
 def _sekretesskatalog_kontext():
@@ -2320,9 +2333,13 @@ def flera_ord(sokfn, fraga):
     return [rad[k] for k in sorted(poang_, key=lambda k: -poang_[k])]
 
 
-def _utdrag(text, ord_):
-    """Cirka 400 tecken, från den rubrik eller fråga som har flest sökord."""
+def _utdrag(text, ord_, max_tecken=1800):
+    """Utdrag (högst max_tecken tecken). Korta wikisidor (<= 3500 tecken) returneras i sin helhet så att inga
+    paragrafer kapas bort vid sökning (t.ex. 6 kap. 10 § och 10 a § skollagen)."""
     rader = [r for r in text.splitlines() if not r.startswith(("# ", ">"))]
+    hel = " ".join(re.sub(r"\{#[^}]*\}|[#*`|]", "", " ".join(rader)).split())
+    if len(hel) <= 3500:
+        return hel
     bast, start = 0, 0
     for i, r in enumerate(rader):
         if r in _rubriker(text):
@@ -2331,8 +2348,8 @@ def _utdrag(text, ord_):
                 bast, start = n, i
     brod = " ".join(rader[start:]) if bast else " ".join(rader)
     brod = " ".join(re.sub(r"\{#[^}]*\}|[#*`|]", "", brod).split())
-    idx = 0 if bast else max(min([i for i in (brod.lower().find(w) for w in ord_) if i >= 0] or [0]) - 80, 0)
-    return brod[idx:idx + 400]
+    idx = 0 if bast else max(min([i for i in (brod.lower().find(w) for w in ord_) if i >= 0] or [0]) - 120, 0)
+    return brod[idx:idx + max_tecken]
 
 
 def _ihp_text():

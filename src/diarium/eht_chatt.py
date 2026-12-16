@@ -17,6 +17,7 @@ MAX_UPPSLAG = 20
 _EHT_SIDOR = [
     (r"/eht", "Elevärenden (listan och sökningen)"),
     (r"/eht/arenden/(\d+)", "elevärende {0}"),
+    (r"/eht/arenden/(\d+)/anonym-kopia", "anonym kopia av elevärende {0} (för huvudmannen och revisorn)"),
     (r"/eht/(?:sok|personer)", "Sök (elevärenden, handlingar och skolregistret)"),
     (r"/eht/personer/(\d+)", "Elevkort eller personalkort {0}"),
     (r"/eht/arenden/(\d+)/uppgifter/(\d+)", "uppgift {1} i elevärende {0}"),
@@ -185,17 +186,27 @@ def las_elevarende(conn, id, user=None):
     kompl = [{"id": r["id"], "status": r["status"], "skapad_at": r["skapad_at"], "besvarad_at": r["besvarad_at"]}
              for r in conn.execute("SELECT id, status, skapad_at, besvarad_at FROM anmal_komplettering "
                                    "WHERE arende_id = ? ORDER BY id", (a["id"],))]
-    return {"id": a["id"], "arende_nr": a["arende_nr"], "rubrik": a["rubrik"],
-            "typ": service.ARENDE_TYPER.get(a["typ"], a["typ"]), "status": a["status"],
-            "allvar": a["allvar"], "tidsmal_at": a["tidsmal_at"],
-            "ansvarig": namn.get(a["tilldelad_id"]) or "ingen ännu", "oppnat": (a["oppnad_at"] or "")[:10],
-            "deltagare": deltagare,
-            "oklara_namn": [{"text": o["text"], "kandidater": [{k: c.get(k) for k in ("id", "namn", "typ", "klass")}
-                                                                for c in o["kandidater"]]} for o in oklara],
-            "foreslagna_vardnadshavare": [{"id": v["id"], "namn": v["namn"], "elev": v["elev"]} for v in vh],
-            "anmalan": _json(a["anmalan_data"]), "uppgifter": uppg, "handlingar": handlingar,
-            "huvudman_anmalan": huvudman, "kompletteringar": kompl,
-            "lank": f"/eht/arenden/{a['id']}"}
+    ut = {"id": a["id"], "arende_nr": a["arende_nr"], "rubrik": a["rubrik"],
+          "typ": service.ARENDE_TYPER.get(a["typ"], a["typ"]), "status": a["status"],
+          "allvar": a["allvar"], "tidsmal_at": a["tidsmal_at"],
+          "ansvarig": namn.get(a["tilldelad_id"]) or "ingen ännu", "oppnat": (a["oppnad_at"] or "")[:10],
+          "deltagare": deltagare,
+          "oklara_namn": [{"text": o["text"], "kandidater": [{k: c.get(k) for k in ("id", "namn", "typ", "klass")}
+                                                              for c in o["kandidater"]]} for o in oklara],
+          "foreslagna_vardnadshavare": [{"id": v["id"], "namn": v["namn"], "elev": v["elev"]} for v in vh],
+          "anmalan": _json(a["anmalan_data"]), "uppgifter": uppg, "handlingar": handlingar,
+          "huvudman_anmalan": huvudman, "kompletteringar": kompl,
+          "lank": f"/eht/arenden/{a['id']}"}
+    if a["anonym"] or a["anonymiserad_at"] or a["status"] == "AVSLUTAD":
+        ut["anonym_kopia"] = {
+            "status": "godkand" if a["anonym_godkand_at"] else ("vantar_pa_godkannande" if a["anonymiserad_at"] else "ej_klar"),
+            "anonymiserad_at": a["anonymiserad_at"],
+            "godkand_at": a["anonym_godkand_at"],
+            "godkand_av": a["anonym_godkand_av"],
+            "innehall": _json(a["anonym"]),
+            "lank": f"/eht/arenden/{a['id']}/anonym-kopia",
+        }
+    return ut
 
 
 def personer_sok(conn, args):
@@ -480,6 +491,12 @@ def systemprompt(conn, user, sida):
             if p:
                 text += (f"\nPersonkortet på sidan (/eht/personer/{p['id']}): "
                          + json.dumps(dict(p), ensure_ascii=False))
+        mw = re.fullmatch(r"/wiki/([\w-]+)", urlsplit(sida).path.rstrip("/")) if isinstance(sida, str) else None
+        if mw:
+            from .katalog import ladda_wiki
+            ws = ladda_wiki().get(mw.group(1))
+            if ws:
+                text += f"\nInnehåll på lagwikisidan ({ws['titel']}):\n{ws['text'][:4000]}"
     text += f"\n\n## Ansvariga (för nya uppgifter)\n{json.dumps(_ansvariga(conn), ensure_ascii=False)}"
     return text
 
