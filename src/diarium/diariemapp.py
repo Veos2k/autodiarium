@@ -1675,9 +1675,10 @@ def registrera_rutter(app):
         from html import escape
         if not fel:
             return HTMLResponse('<p class="notis klar" role="status">Anslutningen fungerar: inloggningen, mappen och '
-                                'att skriva och ta bort en provfil.</p>', headers=kvitto(None))
+                                'att skriva och ta bort en provfil.</p>', headers=kvitto(None, **{"X-Ingen-Omladdning": "1"}))
         return HTMLResponse('<div class="notis varning" role="status"><p>Det här fungerade inte:</p><ul>'
-                            + "".join(f"<li>{escape(f)}</li>" for f in fel) + "</ul></div>", headers=kvitto(None))
+                            + "".join(f"<li>{escape(f)}</li>" for f in fel) + "</ul></div>",
+                            headers=kvitto(None, **{"X-Ingen-Omladdning": "1"}))
 
     @app.post("/api/diariemapp/uppdatera")
     async def diariemapp_uppdatera(request: Request):
@@ -1743,7 +1744,7 @@ def registrera_rutter(app):
         n = len(rapport.get("lasta", []))
         text = (rapport["fel"] if rapport.get("fel") else
                 f"Klart. {n} {'handling är inläst' if n == 1 else 'handlingar är inlästa'}.")
-        return HTMLResponse(html, headers=kvitto(text))
+        return HTMLResponse(html, headers=kvitto(text, **{"X-Ingen-Omladdning": "1"}))  # rapporten ska stå kvar
 
 
 

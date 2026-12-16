@@ -25,14 +25,12 @@
 <p class="tom-text">Inget att se över. Allt i mappen är skrivet av Autodiarium och är som det skrev det.</p>
 {% else %}
 <p><small>Autodiarium rör inte de här filerna. Flytta bort en fil som inte hör hemma i mappen, eller läs in det som förts in för hand. Nästa körning skriver Autodiarium sina egna filer igen.</small></p>
-<div class="tabellram"><table>
-<thead><tr><th scope="col">Vad</th><th scope="col">Fil</th><th scope="col">Sedan</th></tr></thead>
-<tbody>
+<ul class="lista diariemapp-lista">
 {% for v in dm.varningar %}
-<tr><td>{{ varningstyp.get(v.typ, v.typ) }}</td><td><code>{{ v.sokvag }}</code></td><td>{{ v.sedan | datum }}</td></tr>
+{% set vad = varningstyp.get(v.typ, v.typ) %}
+<li><strong>{{ vad[:1] | upper }}{{ vad[1:] }}</strong> <small>sedan {{ v.sedan | datum }}</small><br><code>{{ v.sokvag }}</code></li>
 {% endfor %}
-</tbody>
-</table></div>
+</ul>
 {% if dm.vantar %}<p><a class="knapp" href="/diariemapp/inlasning">Läs in handlingar som förts in för hand</a></p>{% endif %}
 {% endif %}
 </section>

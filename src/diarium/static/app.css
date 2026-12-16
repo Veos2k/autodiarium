@@ -239,6 +239,9 @@ td.knapprad button { margin: .15rem .25rem .15rem 0; }
 .tvakol > .kort > h2:first-child, .kort > h2:first-child { margin-top: 0; }
 .lista { padding-left: 1.2rem; }
 .lista li { margin: .3rem 0; }
+.diariemapp-lista { list-style: none; padding-left: 0; }
+.diariemapp-lista li { padding: .5rem 0; border-bottom: 1px solid var(--border, #e5e7eb); }
+.diariemapp-lista code { overflow-wrap: anywhere; }
 .forslag { border-left: 4px solid var(--accent); }
 .granskad { border-left: 4px solid var(--ok); }
 dl.uppgifter { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1.25rem; margin: 0 0 1rem; }

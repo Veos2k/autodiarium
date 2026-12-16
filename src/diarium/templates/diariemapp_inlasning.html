@@ -21,16 +21,13 @@
 {% elif not rader %}
 <p class="tom-text">Inga rader väntar. Allt med M-nummer är redan inläst.</p>
 {% else %}
-<div class="tabellram"><table>
-<thead><tr><th scope="col">M-nummer</th><th scope="col">Datum</th><th scope="col">Riktning</th><th scope="col">Fil</th><th scope="col">Problem</th></tr></thead>
-<tbody>
+<ul class="lista diariemapp-lista">
 {% for r in rader %}
-<tr><td>{{ r.m }}</td><td>{{ r.datum }}</td><td>{{ r.riktning or "–" }}</td>
-<td>{% if r.fil %}<code>{{ r.fil }}</code>{% else %}Ingen fil: en PDF av raden görs{% endif %}</td>
-<td>{% if r.problem %}<span class="badge badge-varning">Hoppas över</span> {{ r.problem | join(" ") }}{% else %}–{% endif %}</td></tr>
+<li><strong>{{ r.m }}</strong> · {{ r.datum or "–" }} · {{ r.riktning or "–" }}{% if r.problem %} <span class="badge badge-varning">Hoppas över</span>{% endif %}<br>
+{% if r.fil %}<code>{{ r.fil }}</code>{% else %}<small>Ingen fil: en PDF av raden görs.</small>{% endif %}
+{% if r.problem %}<br><small>{{ r.problem | join(" ") }}</small>{% endif %}</li>
 {% endfor %}
-</tbody>
-</table></div>
+</ul>
 {% if user.sysadmin %}
 <form hx-post="/api/diariemapp/inlasning" hx-target="#inlasning-svar" hx-disabled-elt="button"
       hx-confirm="Läsa in raderna utan problem? Filerna tas bort ur mappen när de finns i diariet.">

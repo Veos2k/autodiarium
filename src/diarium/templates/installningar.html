@@ -980,7 +980,7 @@ Siv Sandberg;Fritidspedagog;siv@exempelskolan.se;Fritidshem;Fritidshemmet</code>
     {% set f = dm.falt[k] %}
     <div class="form-row">
         <label for="{{ k }}">{{ etikett }}</label>
-        <input type="{{ typ }}" id="{{ k }}" name="{{ k }}" value="{{ f.varde }}" placeholder="{{ (f.server ~ ' (från servern)') if f.server else exempel }}" autocomplete="off">
+        <input type="text"{% if typ == "url" %} inputmode="url"{% endif %} id="{{ k }}" name="{{ k }}" value="{{ f.varde }}" placeholder="{{ (f.server ~ ' (från servern)') if f.server else exempel }}" autocomplete="off">
     </div>
     {% endfor %}
     {% set f = dm.falt.filserver_losenord %}
