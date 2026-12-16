@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_ikoner.html" import ikon %}
+{% from "_hjalp.html" import hjalp %}
+{% from "_tillbaka.html" import tillbaka_lank %}
+{% block title %}Läs in handlingar som förts in för hand{% endblock %}
+{% block heading %}Läs in handlingar som förts in för hand{% endblock %}
+{% block tillbaka %}{{ tillbaka_lank("/diariemapp", "Till diariemappen") }}{% endblock %}
+{% block content %}
+<div class="kort-hjalp-rad"><span>Raderna i Manuell diarieförteckning.xlsx blir vanliga handlingar i diariet.</span> {% call hjalp("diariemapp-inlasning-hjalp", "Om inläsningen") %}Varje rad med ett M-nummer läses in som en ny handling, på samma sätt som Skapa → Filer. Datumet, riktningen och avsändaren behålls, och M-numret sparas. AI-stödet föreslår ärende, beskrivning och sekretess, och registratorn granskar på Idag som vanligt. Filen tas bort ur mappen först när den finns i diariet och kontrollsumman stämmer. Raden får texten "inläst som" och diarienumret. Se <a href="/hjalp/handbok/diarieforing_for_hand">rutinen</a>.{% endcall %}</div>
+
+<section class="kort" id="inlasning-rader">
+<h2><span class="del-ikon">{{ ikon("inkorg") }}</span>Rader som väntar{% if rader %} ({{ rader | length }}){% endif %}</h2>
+{% if dm.lage == "av" %}
+<p class="notis varning" role="status">Diariemappen är avstängd. Slå på den först (På eller Manuellt) under Inställningar.</p>
+{% elif not dm.installd %}
+<p class="notis varning" role="status">Filservern är inte inställd.</p>
+{% elif fel %}
+<p class="notis varning" role="status">Mappen gick inte att läsa: {{ fel }}</p>
+{% elif rader is none %}
+<p class="tom-text">Det finns ingen manuell diarieförteckning i mappen än.</p>
+{% elif not rader %}
+<p class="tom-text">Inga rader väntar. Allt med M-nummer är redan inläst.</p>
+{% else %}
+<ul class="lista diariemapp-lista">
+{% for r in rader %}
+<li><strong>{{ r.m }}</strong> · {{ r.datum or "–" }} · {{ r.riktning or "–" }}{% if r.problem %} <span class="badge badge-varning">Hoppas över</span>{% endif %}<br>
+{% if r.fil %}<code>{{ r.fil }}</code>{% else %}<small>Ingen fil: en PDF av raden görs.</small>{% endif %}
+{% if r.problem %}<br><small>{{ r.problem | join(" ") }}</small>{% endif %}</li>
+{% endfor %}
+</ul>
+{% if user.sysadmin %}
+<form hx-post="/api/diariemapp/inlasning" hx-target="#inlasning-svar" hx-disabled-elt="button"
+      hx-confirm="Läsa in raderna utan problem? Filerna tas bort ur mappen när de finns i diariet.">
+    <p class="knapprad"><button type="submit">Läs in</button></p>
+    <p class="notis laddar skickar" role="status"><span class="snurra" aria-hidden="true"></span><span>Läser in … Det kan ta en stund.</span></p>
+</form>
+{% else %}
+<p><small>Systemadministratören läser in raderna.</small></p>
+{% endif %}
+<div id="inlasning-svar" aria-live="polite"></div>
+{% endif %}
+</section>
+{% endblock %}

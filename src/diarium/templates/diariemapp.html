@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_ikoner.html" import ikon %}
+{% from "_hjalp.html" import hjalp %}
+{% from "_tillbaka.html" import tillbaka_lank %}
+{% block title %}Diariemappen{% endblock %}
+{% block heading %}Diariemappen på filservern{% endblock %}
+{% block tillbaka %}{{ tillbaka_lank("/installningar#diariemapp", "Till Inställningar") }}{% endblock %}
+{% block content %}
+<div class="kort-hjalp-rad"><span>En kopia av diariet i en mapp på filservern. Den går bara att läsa.</span> {% call hjalp("diariemapp-sida-hjalp", "Om diariemappen") %}Autodiarium skriver kopian själv och ändrar bara filer som det har skrivit. En fil som någon annan har lagt dit, eller ändrat, rörs inte: den står i listan nedan tills någon flyttar bort den eller läser in den. Inställningarna finns under Inställningar → Diariemapp på filserver.{% endcall %}</div>
+
+<section class="kort" id="diariemapp-lage">
+<h2><span class="del-ikon">{{ ikon("mapp") }}</span>Läge</h2>
+{% include "_diariemapp_status.html" %}
+{% if user.sysadmin and dm.lage != "av" %}
+<div class="knapprad">
+{% if dm.lage == "pa" %}<form hx-post="/api/diariemapp/uppdatera" hx-disabled-elt="button"><button type="submit" class="sekundar">Uppdatera nu</button></form>{% endif %}
+<form hx-post="/api/diariemapp/kontroll" hx-disabled-elt="button"><button type="submit" class="sekundar">Full kontroll nu</button></form>
+</div>
+{% endif %}
+</section>
+
+<section class="kort" id="diariemapp-se-over">
+<h2><span class="del-ikon">{{ ikon("lista_bock") }}</span>Att se över ({{ dm.varningar | length }})</h2>
+{% if not dm.varningar %}
+<p class="tom-text">Inget att se över. Allt i mappen är skrivet av Autodiarium och är som det skrev det.</p>
+{% else %}
+<p><small>Autodiarium rör inte de här filerna. Flytta bort en fil som inte hör hemma i mappen, eller läs in det som förts in för hand. Nästa körning skriver Autodiarium sina egna filer igen.</small></p>
+<ul class="lista diariemapp-lista">
+{% for v in dm.varningar %}
+{% set vad = varningstyp.get(v.typ, v.typ) %}
+<li><strong>{{ vad[:1] | upper }}{{ vad[1:] }}</strong> <small>sedan {{ v.sedan | datum }}</small><br><code>{{ v.sokvag }}</code></li>
+{% endfor %}
+</ul>
+{% if dm.vantar %}<p><a class="knapp" href="/diariemapp/inlasning">Läs in handlingar som förts in för hand</a></p>{% endif %}
+{% endif %}
+</section>
+{% endblock %}

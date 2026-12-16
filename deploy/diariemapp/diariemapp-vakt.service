@@ -1,0 +1,11 @@
+[Unit]
+Description=Vakten för Autodiarium:s diariemapp (öppnar eller stänger skrivrätten i Team folder)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+# Se deploy/diariemapp/README.md i Autodiarium.
+Type=oneshot
+# Valfritt: URL, MAPP, GRUPP, STATE, OCC (se början av skriptet)
+EnvironmentFile=-/etc/diariemapp-vakt.env
+ExecStart=/usr/local/sbin/nextcloud-vakt.sh

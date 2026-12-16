@@ -262,6 +262,24 @@ Automated/bulk incoming IMAP e-mails held for quick registrar/sysadmin triage on
 
 All columns: `id`, `message_id`, `avsandare`, `mottagare`, `amne`, `utdrag`, `orsak`, `inkom_at`, `skapad_at`, `fil_sha256`, `fil_storlek`
 
+### `diariemapp_fil`
+
+The manifest of the diarium folder on the file server (`diariemapp.py`): every file and folder that Autodiarium itself
+wrote there. Only these are changed or deleted, and only while their `etag` is the one stored. Not emptied by the practice
+reset (`ovningslage._RADERA_ORDNING`): after the reset the writer must still know its files, to remove the practice data.
+
+| Column | Meaning |
+|---|---|
+| `sokvag` | Primary key. Path relative to the folder, NFC, `/`-separated; a folder ends with `/` |
+| `nyckel` | The source: `fil:<id>`, `arende:<id>`, `forteckning`, `las-mig:md`/`las-mig:pdf`, `styrdokument:<nyckel>`, `ihp`, `rutin:md`/`rutin:pdf`, `arende-mall`, `kontroll:<namn>`, `styrdokument-forteckning`, or `mapp` for a folder Autodiarium created |
+| `sha256` | SHA-256 of the uploaded bytes (NULL for folders) |
+| `kalla_hash` | Generated files: SHA-256 of the deterministic input (markdown or the CSV of the register). xlsx and pdf are rebuilt only when it changes |
+| `etag` | The file server's etag after put or move |
+| `status` | `OK`; `KONFLIKT` (changed by someone else: never touched, shown on `/diariemapp`); `BORTTAGEN` (tombstone, kept 400 days: a file that comes back with the same SHA-256 is deleted again) |
+| `andrad_at` | When the row last changed (UTC) |
+
+All columns: `sokvag`, `nyckel`, `sha256`, `kalla_hash`, `etag`, `status`, `andrad_at`
+
 ### `huvudman_anmalan`
 
 A report or an alarm to the governing body (user decision 2026-10-24). The principal reports a kränkning
@@ -430,7 +448,7 @@ A document: one row per registered document. The number (`lopnr`/`id`) is never 
 | `avsandare`, `upprattad_av` | Who sent an incoming document, and who wrote an upprättad one (an upprättad document has no sender; the lists show `upprattad_av`, or else the user who added it). A name or a function, never a role in brackets: `service.utan_roll` removes "(personal)", "(elev)" and similar that the AI wrote. For what came in through the web forms (`kanal` `WEBB`) the sender is the reporter (`eht.anmalare_text`), and the AI does not change it (user decision 2026-11-03) |
 | `process_kod` | The process in the information management plan; decides `bevaras_till` |
 | `handlingstyp` | The type of record in the plan (a row under the process); its retention decides `bevaras_till`. Empty: the longest retention in the process, so nothing is disposed of too early |
-| `kalla_ref` | The e-mail `Message-ID`, used to avoid registering the same e-mail twice |
+| `kalla_ref` | The e-mail `Message-ID`, used to avoid registering the same e-mail twice. `manuell:<M-nummer>` (for example `manuell:M-2027-0001`) for a document read back from the diarium folder's manual register (`diariemapp.las_in`); it makes the read-in idempotent |
 | `granskad_av` | Who approved the details; empty means *to review* |
 | `publik_godkand`, `publik_godkand_av`, `publik_godkand_at` | The registrar approved the blacked-out copies for the open diary (säkerhetsgranskningen pass 03, punkt 10). `publik_godkand` is the fingerprint of the files and of what is blacked out (`bladdra.publik_summa`). When it no longer matches, `/oppet` shows no files of the document until the registrar approves again |
 | `auto_godkand_at` | When the AI's suggestions were approved automatically (setting `auto_godkann`, or always for a document saved by a student health form, 2026-10-28). Then `granskad_av` is `AI-stödet (automatiskt)`, and the document is not shown in the open diary until a person approves it, which clears this column |
@@ -482,7 +500,10 @@ The school's processing activities of personal data and whether each needs a DPI
 
 ### `installning`
 
-Settings as key and value. See [Configuration](configuration.md#settings-in-the-database).
+Settings as key and value. See [Configuration](configuration.md#settings-in-the-database). The diarium folder's
+settings (`diariemapp`, `filserver_*`, `diariemapp_intervall`, `diariemapp_kontroll_tid`, `diariemapp_oppna_timmar`) and
+its state keys (`diariemapp_senast`, `diariemapp_kontroll`, `diariemapp_fel`, `diariemapp_varningar`, `diariemapp_antal`,
+`diariemapp_kor`, `diariemapp_vakt_senast` and the others listed there) are described there too.
 
 All columns: `nyckel`, `varde`
 

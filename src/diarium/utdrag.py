@@ -264,7 +264,8 @@ def _om(info):
             ("Filer", info["antal"]["filer"]), ("Skapat", info["skapad"]), ("Format", f"autodiarium-utdrag v{VERSION}")]
 
 
-def _xlsx(info, arenden, handlingar, filer):
+def xlsx(info, arenden, handlingar, filer):
+    """Diarieförteckningen i Excel: Om utdraget, Ärenden, Handlingar och Filer (också diariemappens Diarieförteckning.xlsx)."""
     import xlsxwriter
     buf = io.BytesIO()
     wb = xlsxwriter.Workbook(buf, {"in_memory": True, "strings_to_formulas": False, "strings_to_urls": False})
@@ -292,7 +293,8 @@ def _xlsx(info, arenden, handlingar, filer):
     return buf.getvalue()
 
 
-def _csv(kol, rader):
+def csv_tabell(kol, rader):
+    """En tabell som CSV: UTF-8 med BOM, semikolon (också diariemappens Kontroll/*.csv)."""
     from .soklista import csv_cell
     buf = io.StringIO()
     w = csv.writer(buf, delimiter=";")
@@ -350,7 +352,7 @@ def skapa(db_path, store, mal, fran, till, maskning=True, format_="paket", aktor
                         "antal": {"arenden": len(arenden), "handlingar": len(handlingar), "filer": len(filer)}}
                 sokvag = os.path.join(mal, namn + ".xlsx")
                 with open(sokvag, "wb") as f:
-                    f.write(_xlsx(info, arenden, handlingar, fil_rader))
+                    f.write(xlsx(info, arenden, handlingar, fil_rader))
             else:
                 sokvag = os.path.join(mal, namn + ".zip")
                 fil_manifest = []
@@ -374,10 +376,10 @@ def skapa(db_path, store, mal, fran, till, maskning=True, format_="paket", aktor
                                                        for h in handlingar if not h["arende_id"]]}
                         meta = [
                             ("README.txt", _readme(info)),
-                            ("diarieforteckning.xlsx", _xlsx(info, arenden, handlingar, fil_rader)),
-                            ("arenden.csv", _csv(ARENDE_KOL, arenden)),
-                            ("handlingar.csv", _csv(HANDLING_KOL, handlingar)),
-                            ("filer.csv", _csv(FIL_KOL, fil_rader)),
+                            ("diarieforteckning.xlsx", xlsx(info, arenden, handlingar, fil_rader)),
+                            ("arenden.csv", csv_tabell(ARENDE_KOL, arenden)),
+                            ("handlingar.csv", csv_tabell(HANDLING_KOL, handlingar)),
+                            ("filer.csv", csv_tabell(FIL_KOL, fil_rader)),
                             ("diarium.json", json.dumps(js, ensure_ascii=False, indent=1, default=str).encode("utf-8")),
                         ]
                         meta_manifest = []

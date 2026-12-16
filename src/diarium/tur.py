@@ -172,7 +172,7 @@ _SYSADMIN_SYSTEM = _s(
 )
 TURER["SYSADMIN"] = [_valkommen("SYSADMIN", 4), TURER["ADMIN"][1], _SYSADMIN_SYSTEM] + TURER["ADMIN"][3:-3] + [
     _s("/installningar", "#grupp-skolan", "Inställningar",
-       "Här ställer du in skolans uppgifter, tidsmål, avgifter, e-post och säkerhetskopior. Allt sparas direkt och "
+       "Här ställer du in skolans uppgifter, tidsmål, avgifter, e-post, säkerhetskopior och diariemappen. Allt sparas och "
        "loggas.\nUnder Huvudman kan AI-stödet hämta skolans uppgifter från organisationsnumret."),
     _s("/", "details.kontomeny > summary", "Visa som",
        "Klicka på ditt namn. Under Visa som kan du se Autodiarium som en annan användare, till exempel för att hjälpa "

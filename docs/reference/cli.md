@@ -25,6 +25,7 @@ All commands find the database in `DIARIUM_DB` (default `data/diarium.db`) and t
 | [`diarium-mcp`](#diarium-mcp) | Runs the MCP server for the AI assistant |
 | [`diarium-agent`](#diarium-agent) | Runs the AI assistant |
 | [`diarium-watch`](#diarium-watch) | Fetches documents from the scanner folder and the mailbox |
+| [`diarium-diariemapp`](#diarium-diariemapp) | The diarium folder on the file server: run, check, test the connection, status |
 | [`diarium-konto`](#diarium-konto) | Accounts: create, password, e-mail verification, activate, deactivate |
 | [`uvicorn diarium.api:app`](#the-web-server) | Runs the web server |
 
@@ -243,6 +244,24 @@ Every 30 seconds: registers new `.pdf` and `.eml` files in `DIARIUM_SCAN_DIR` (a
 e-mail in the inbox at `IMAP_HOST` with `IMAP_USER` and `IMAP_PASS`. Files in `DIARIUM_EGNA_DIR` are registered the
 same way with channel `EGEN` (the school's own documents). Runs until stopped. See
 [Receive documents automatically](../how-to/intake.md).
+
+## diarium-diariemapp
+
+```
+diarium-diariemapp synka|kontroll|testa|status
+```
+
+The diarium folder on the file server ([diarium-folder.md](../how-to/diarium-folder.md)). Normally the web server's
+schedule runs it; the command is for troubleshooting.
+
+- `synka`: one run of the writer (mode På only). Skips while another run holds the lock (`diariemapp_kor` younger than
+  15 minutes).
+- `kontroll`: the full nightly check (in mode Manuellt only reading).
+- `testa`: log in, find the folder, write and delete a test file. Prints the steps that failed.
+- `status`: the mode, the answer the guard gets (`ok`/`manuell`/`fel`/`av`), `minuter`, counts and the last error.
+
+Exit code 0 when it worked, 1 on an error, 2 when the file server is not set up. Reading back hand-registered documents is
+only in the browser (a person starts it).
 
 ## The web server
 

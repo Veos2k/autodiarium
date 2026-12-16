@@ -925,10 +925,10 @@ Siv Sandberg;Fritidspedagog;siv@exempelskolan.se;Fritidshem;Fritidshemmet</code>
 {% endif %}
 </section>
 
-{% if user.sysadmin %}
 <section class="installning-grupp" aria-labelledby="grupp-system">
-<h2 class="grupp-rubrik" id="grupp-system">5. Säkerhetskopia och övningsläge</h2>
-<p class="grupp-text">Säkerhetskopior av diariet och övningsläge inför skarpt bruk 2027.</p>
+<h2 class="grupp-rubrik" id="grupp-system">5. Säkerhetskopia, diariemapp och övningsläge</h2>
+<p class="grupp-text">Säkerhetskopior av diariet, en kopia på filservern och övningsläge inför skarpt bruk 2027.</p>
+{% if user.sysadmin %}
 <details class="installning">
 <summary><span class="del-ikon">{{ ikon("arkiv") }}</span><h3>Säkerhetskopia</h3><span class="kort-om">Kopior av diariet och provläsning</span><span class="del-status">{% if not backup.installningar.backup_mapp.varde %}<span class="badge badge-varning">Inte igång</span>{% elif not backup.varningar %}<span class="badge badge-ok">Allt är i ordning</span>{% else %}<span class="badge badge-varning">{{ backup.varningar | length }} {{ "sak" if backup.varningar | length == 1 else "saker" }} att åtgärda</span>{% endif %}</span></summary>
 <section id="sakerhetskopia">
@@ -952,6 +952,74 @@ Siv Sandberg;Fritidspedagog;siv@exempelskolan.se;Fritidshem;Fritidshemmet</code>
 </section>
 </details>
 
+{% endif %}
+<details class="installning" id="diariemapp">
+<summary><span class="del-ikon">{{ ikon("mapp") }}</span><h3>Diariemapp på filserver</h3><span class="kort-om">En kopia av diariet som bara går att läsa</span><span class="del-status">{% if dm.lage == "av" %}<span class="badge">Av</span>{% elif dm.lage == "manuell" %}<span class="badge badge-varning">Manuellt</span>{% elif dm.vakt == "fel" or dm.att_se_over %}<span class="badge badge-varning">På, se över</span>{% else %}<span class="badge badge-ok">På</span>{% endif %}</span></summary>
+<section>
+<div class="kort-hjalp-rad"><span>Autodiarium skriver en kopia av hela diariet i en mapp på skolans filserver.</span> {% call hjalp("diariemapp-hjalp", "Om diariemappen") %}Rektor, registrator och systemadministratör kan läsa mappen om Autodiarium inte går att använda. Autodiarium ändrar bara de filer som det själv har skrivit. I läget <em>Manuellt</em> skriver det ingenting, och ni diarieför för hand enligt <a href="/hjalp/handbok/diarieforing_for_hand">rutinen</a>. En vakt på filservern öppnar skrivrätten när det behövs. Läs mer i <a href="/hjalp/handbok/admin_drift">handboken</a>.{% endcall %}</div>
+{% include "_diariemapp_status.html" %}
+<p class="knapprad"><a class="knapp sekundar" href="/diariemapp">Öppna diariemappens sida</a>{% if dm.vantar or dm.lage == "manuell" %} <a class="knapp sekundar" href="/diariemapp/inlasning">Läs in handlingar som förts in för hand</a>{% endif %}</p>
+{% if user.sysadmin %}
+<h4>Läge</h4>
+<div class="knapprad diariemapp-lage">
+{% for kod, namn in [("av", "Av"), ("pa", "På"), ("manuell", "Manuellt")] %}
+<form hx-post="/api/installningar/diariemapp/lage" hx-disabled-elt="button"{% if kod == "av" %} hx-confirm="Autodiarium slutar skriva i mappen. Ingenting i mappen tas bort. Fortsätta?"{% elif kod == "manuell" %} hx-confirm="Autodiarium slutar skriva i mappen, och vakten öppnar skrivrätten inom 10 minuter. Personalen diarieför för hand. Fortsätta?"{% endif %}>
+<input type="hidden" name="lage" value="{{ kod }}">
+<button type="submit" class="{{ 'sekundar' if dm.lage != kod else '' }}"{% if dm.lage == kod %} aria-pressed="true" disabled{% endif %}>{{ namn }}</button>
+</form>
+{% endfor %}
+</div>
+<h4>Filserver</h4>
+<form hx-post="/api/installningar/diariemapp" hx-target="#sparat-diariemapp" hx-disabled-elt="button" data-kraver-inmatning id="diariemapp-form">
+    <span id="sparat-diariemapp" class="sparat" role="status" aria-live="polite"></span>
+    <div class="form-row">
+        <label for="filserver_typ">Typ</label>
+        <select id="filserver_typ" name="filserver_typ">{% for k, n in dm.typer.items() %}<option value="{{ k }}"{% if (dm.falt.filserver_typ.varde or dm.falt.filserver_typ.server or 'nextcloud') == k %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+    </div>
+    {% for k, etikett, exempel, typ in [("filserver_url", "Adress", "till exempel https://moln.skolan.se", "url"), ("filserver_anvandare", "Användare", "till exempel diarium-spegel", "text"), ("filserver_mapp", "Mapp", "Diarium", "text")] %}
+    {% set f = dm.falt[k] %}
+    <div class="form-row">
+        <label for="{{ k }}">{{ etikett }}</label>
+        <input type="text"{% if typ == "url" %} inputmode="url"{% endif %} id="{{ k }}" name="{{ k }}" value="{{ f.varde }}" placeholder="{{ (f.server ~ ' (från servern)') if f.server else exempel }}" autocomplete="off">
+    </div>
+    {% endfor %}
+    {% set f = dm.falt.filserver_losenord %}
+    <div class="form-row">
+        <label for="filserver_losenord">Lösenord för appen</label>
+        <input type="password" id="filserver_losenord" name="filserver_losenord" autocomplete="new-password"
+               placeholder="{{ 'Sparat – lämna tomt för att behålla' if f.kalla == 'sparat' else ('Från servern – lämna tomt' if f.kalla == 'server' else 'Applösenordet för användaren') }}">
+        <small>Lösenordet visas aldrig. {% if f.kalla == "sparat" %}Ett lösenord är sparat.{% elif f.kalla == "server" %}Lösenordet kommer från servern.{% else %}Inget lösenord är sparat.{% endif %}</small>
+    </div>
+    {% if f.kalla == "sparat" %}
+    <div class="form-row"><label class="kryss"><input type="checkbox" name="filserver_losenord_ta_bort" value="1"> Ta bort sparat lösenord</label></div>
+    {% endif %}
+    {% for k, etikett, hjalptext in [("diariemapp_intervall", "Uppdatera var (minuter)", "2–60. Över 10 minuter når mappen inte målet att vara uppdaterad inom 10 minuter."), ("diariemapp_kontroll_tid", "Full kontroll kl.", "Varje natt, till exempel 02:30."), ("diariemapp_oppna_timmar", "Öppna skrivrätten efter (timmar)", "Om Autodiarium inte svarar så här länge öppnar vakten skrivrätten. 1–72.")] %}
+    {% set f = dm.falt[k] %}
+    <div class="form-row">
+        <label for="{{ k }}">{{ etikett }}</label>
+        <input type="text" inputmode="{{ 'numeric' if k != 'diariemapp_kontroll_tid' else 'text' }}" id="{{ k }}" name="{{ k }}" value="{{ f.varde }}" placeholder="{{ f.standard }}" autocomplete="off">
+        <small>{{ hjalptext }}</small>
+    </div>
+    {% endfor %}
+    {% if dm.intervall > 10 %}<p class="notis varning" role="note">Med {{ dm.intervall }} minuter når mappen inte målet att vara uppdaterad inom 10 minuter.</p>{% endif %}
+    <p class="knapprad"><button type="submit">Bekräfta ändringarna</button></p>
+    <p><small>Den här knappen sparar. Lösenordsrutan ska inte sparas av sig själv.</small></p>
+</form>
+<form hx-post="/api/diariemapp/testa" hx-include="#diariemapp-form" hx-target="#diariemapp-testa-svar" hx-disabled-elt="button">
+    <p class="knapprad"><button type="submit" class="sekundar">Testa anslutningen</button></p>
+    <p class="notis laddar skickar" role="status"><span class="snurra" aria-hidden="true"></span><span>Testar … Det tar några sekunder.</span></p>
+    <div id="diariemapp-testa-svar" aria-live="polite"></div>
+</form>
+{% if dm.lage != "av" %}
+<div class="knapprad">
+{% if dm.lage == "pa" %}<form hx-post="/api/diariemapp/uppdatera" hx-disabled-elt="button"><button type="submit" class="sekundar">Uppdatera nu</button></form>{% endif %}
+<form hx-post="/api/diariemapp/kontroll" hx-disabled-elt="button"><button type="submit" class="sekundar">Full kontroll nu</button></form>
+</div>
+{% endif %}
+{% endif %}
+</section>
+</details>
+{% if user.sysadmin %}
 <details class="installning" id="ovningslage">
 <summary><span class="del-ikon">{{ ikon("spela") }}</span><h3>Övningsläge före 2027</h3><span class="kort-om">Öva utan att handlingar före 2027 låses, och nollställ före skarp drift</span><span class="del-status">{% if ovningslage_aktiv %}<span class="badge badge-varning">På</span>{% else %}<span class="badge">Av</span>{% endif %}</span></summary>
 <section>
@@ -977,8 +1045,8 @@ Siv Sandberg;Fritidspedagog;siv@exempelskolan.se;Fritidshem;Fritidshemmet</code>
 {% endif %}
 </section>
 </details>
-</section>
 {% endif %}
+</section>
 
 <details class="installning-avancerat" id="grupp-avancerat">
 <summary><span class="del-ikon">{{ ikon("installningar") }}</span><h2>Avancerat</h2><span class="kort-om">Utseende, AI-stödets inställningar och lagwikin</span></summary>

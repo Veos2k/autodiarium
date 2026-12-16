@@ -7,7 +7,9 @@ information, and keep and archive everything as the law requires.
 
 An AI assistant that runs on the school's own computer proposes the details of each document, which case it belongs to,
 and which documents answer a request. A person always reviews the proposals, and only a person makes a decision.
-Every action is logged in a log that cannot be changed without detection.
+Every action is logged in a log that cannot be changed without detection. Optionally, Autodiarium keeps a read-only copy
+of the whole diarium in a folder on the school's file server, where staff can also keep the diarium by hand if
+Autodiarium stops ([how-to](docs/how-to/diarium-folder.md)).
 
 The user interface, the staff handbooks and the law wiki are in Swedish. This documentation is in English.
 

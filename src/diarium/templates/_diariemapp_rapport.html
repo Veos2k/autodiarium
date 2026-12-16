@@ -1,0 +1,6 @@
+{% if rapport.fel %}<p class="notis varning" role="status">{{ rapport.fel }}</p>{% endif %}
+{% if rapport.lasta %}<p class="notis klar" role="status">Inlästa: {% for m, dnr in rapport.lasta %}{{ m }} som {{ dnr }}{% if not loop.last %}, {% endif %}{% endfor %}. Registratorn granskar dem på Idag.</p>{% endif %}
+{% if rapport.fanns %}<p class="notis" role="status">Fanns redan: {% for m, dnr in rapport.fanns %}{{ m }} som {{ dnr }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+{% if rapport.problem %}<div class="notis varning" role="status"><p>Hoppades över:</p><ul>{% for m, text in rapport.problem %}<li>{% if m %}{{ m }}: {% endif %}{{ text }}</li>{% endfor %}</ul></div>{% endif %}
+{% if rapport.klar %}<p class="notis klar" role="status">Allt är inläst. Förteckningen är registrerad i diariet och flyttad till Kontroll/. En ny, tom förteckning läggs i mappen.</p>{% endif %}
+{% if not (rapport.fel or rapport.lasta or rapport.fanns or rapport.problem or rapport.klar) %}<p class="notis" role="status">Inget att läsa in.</p>{% endif %}

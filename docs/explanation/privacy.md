@@ -39,6 +39,12 @@ from Autodiarium contains only counts and links, never names or details.
   set on the backup page (default 90).
 - **Releases.** A released document goes to the requester after a person's assessment, masked where the law requires.
 - **Web search** (optional, Brave Search) searches only for the school's own details, such as opening hours.
+- **The diarium folder** (optional, [how-to](../how-to/diarium-folder.md)). A copy of the whole diarium, personal data
+  included, on the school's own file server (Nextcloud), readable only by the principal, the registrar and the system
+  administrator. Pupil cases hold register data only, as the registrar sees them in Autodiarium: no participants,
+  tasks or closing notes. Gallring and voiding also remove the file there, including from the server's trash and its old
+  versions. The file server's activity stream and logs keep **file names** until their own expiry; that is why names
+  use only public headings and never a pupil's name or a hidden description.
 
 ## Retention and legal hold (gallringsstopp)
 

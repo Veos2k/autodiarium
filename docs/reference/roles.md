@@ -5,7 +5,7 @@ Every person who logs in has one or more roles (a system administrator can add o
 
 | Role | Code | Swedish | Typical person |
 |---|---|---|---|
-| System administrator | `SYSADMIN` | Systemadmin | Everything the registrar can do, plus users and roles, backups and the default theme. Can view the app as any other user (read only) to help them |
+| System administrator | `SYSADMIN` | Systemadmin | Everything the registrar can do, plus users and roles, backups, the diarium folder on the file server and the default theme. Can view the app as any other user (read only) to help them |
 | Registrar | `ADMIN` | Registrator | The person who keeps the diarium: registration, requests, operator details, fees, delegation, plan, law wiki |
 | Decision-maker | `BESLUTSFATTARE` | Beslutsfattare | The principal (*rektor*) or the head of the operator |
 | Student health team | `EHT` | Elevhälsoteamet | Works only with student cases, in its own portal (`/eht`). Sees and decides nothing in the diarium |
@@ -200,6 +200,8 @@ The auditor's start page is the log. Everyone's actions are in the log, includin
 | Users: add, deactivate, new login code, **change role** (logged), set vacation mode for others | ✓ | – | – | – |
 | The default theme for everyone | ✓ | – | – | – |
 | **Säkerhetskopia**: copies, restore, exports, archive packages, settings, approve AI requests | ✓ | – | – | – |
+| **Diariemapp på filserver**: mode (Av/På/Manuellt), file server settings and password, Testa anslutningen, Uppdatera nu, Full kontroll nu, read in documents registered by hand (`/diariemapp/inlasning`) | ✓ | – | – | – |
+| Diariemapp: see the status (Inställningar → Diariemapp, `/diariemapp`, the preview at `/diariemapp/inlasning`) and the Idag item when documents registered by hand wait | ✓ | ✓ | – | – |
 | Own account (`/mitt-konto`): theme, e-mail notifications (except Auditor), vacation mode & deputy (Registrar, Decision-maker, EHT), Day 1 toggle (Registrar), password, log out everywhere | ✓ | ✓ | ✓ | ✓ (and EHT, HUVUDMAN) |
 
 There must always be at least one active system administrator: the last one cannot be deactivated or given another

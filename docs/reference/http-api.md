@@ -59,7 +59,10 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | Method | Path | Who | Does |
 |---|---|---|---|
 | `GET` | `/` | logged in | Idag: to do now, ongoing processes, since last time, and documents to review (the auditor sees the log) |
-| `GET` | `/halsa` | anyone (no login) | Health check for monitoring: JSON `{"status": "ok"\|"fel", "delar": {"tjansten", "databasen", "jobben", "ai", "ai_agent"}}`, only `ok` or `fel` per part, no details. `ai_agent` is `fel` when the AI support has not checked in for ten minutes (`ai_puls`). `503` when the database does not answer, otherwise `200`. `jobben` is `fel` when the latest job failed or the backup schedule has not run for five minutes; `ai` is `fel` when the local model does not answer `/health` within 2 s |
+| `GET` | `/halsa` | anyone (no login) | Health check for monitoring: JSON `{"status": "ok"\|"fel", "delar": {"tjansten", "databasen", "jobben", "ai", "ai_agent"}}`, only `ok` or `fel` per part, no details. `ai_agent` is `fel` when the AI support has not checked in for ten minutes (`ai_puls`). `503` when the database does not answer, otherwise `200`. `jobben` is `fel` when the latest job failed or the backup schedule has not run for five minutes; `ai` is `fel` when the local model does not answer `/health` within 2 s. The part `diariemapp` (only when the diarium folder is not `av`) has the same word as `/diariemapp/vakt` (`ok`, `manuell` or `fel`); only `fel` makes the overall status `fel` |
+| `GET` | `/diariemapp/vakt` | anyone (no login; keep it LAN only: not in the reverse proxy's `@publik`) | For the guard on the file server ([diarium-folder.md](../how-to/diarium-folder.md)). Exactly `{"status": "ok"\|"manuell"\|"fel"\|"av", "minuter": <int>}`; `minuter` = `diariemapp_oppna_timmar` × 60. `ok`: mode På, a complete run within max(30, 3 × interval) minutes and nothing found that Autodiarium did not write; `manuell`: mode Manuellt, or hand-written files, unread hand rows or own files changed by hand; `fel`: mode På without such a complete run (also after a restart until the first complete run). Sets `diariemapp_vakt_senast` (at most once a minute; no audit row, nothing about the caller). `503` when the database does not answer |
+| `GET` | `/diariemapp` | ADMIN (status); SYSADMIN also the buttons | The diarium folder on the file server: mode, last complete run, counts, last check, the guard, and the list of things to look at (type, path, since) |
+| `GET` | `/diariemapp/inlasning` | ADMIN (preview); SYSADMIN also the button | Preview of the rows in `Manuell diarieförteckning.xlsx` that wait to be read in: M-number, date, direction, the file found, problems |
 | `GET` | `/hamtlankar` | ADMIN, BESLUTSFATTARE | Download links: a list of all links (active first, inactive kept for reactivation and statistics), what is in it, how many times it was downloaded, days left; extend days or downloads |
 | `GET` | `/sedan-sist` | logged in | Since last time: all notices and what other users have done since your previous login |
 | `GET` | `/arenden/{id}` | logged in (REVISOR reads) | A case. For a student case the diarium shows number, heading, status and documents only; the principal gets a link to EHT |
@@ -524,6 +527,17 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/sakerhetskopia/nyckel` | SYSADMIN | Add a public gpg key |
 | `POST` | `/api/sakerhetskopia/ta-bort` | SYSADMIN | Delete an export or archive package |
 | `POST` | `/api/sakerhetskopia/ladda-upp-export` | SYSADMIN | Upload a whole export (multipart field `fil`): `export-….tar.gz` from *Ladda ner*, a zip with the folder `export-…`, or an encrypted `export-….tar.gz.gpg`. An unencrypted export is unpacked and checked against `MANIFEST.sha256` before it is saved in the export folder; `400` when it is not an export or does not match. Read it in with `ATERSTALL` and `export=<name>` |
+
+### Diarium folder on the file server
+
+| Method | Path | Who | What |
+|---|---|---|---|
+| `POST` | `/api/installningar/diariemapp/lage` | SYSADMIN | `lage` = `av`/`pa`/`manuell`. Logged. `pa`→`manuell` writes one last `LÄS MIG FÖRST`; nothing is deleted on the file server |
+| `POST` | `/api/installningar/diariemapp` | SYSADMIN | Save `filserver_typ`, `filserver_url` (https), `filserver_anvandare`, `filserver_mapp`, `filserver_losenord` (empty = keep, `filserver_losenord_ta_bort=1` removes; logged as `"satt"`), `diariemapp_intervall` (2–60), `diariemapp_kontroll_tid` (`HH:MM`), `diariemapp_oppna_timmar` (1–72). An empty field removes the saved value (then the env variable or the default applies). `400` + `X-Fel-Falt` for a bad value; nothing is saved then |
+| `POST` | `/api/diariemapp/testa` | SYSADMIN | Test the connection with the form values (the saved password if the field is empty): login, folder, write and delete a test file. HTML with the failed steps. Logged |
+| `POST` | `/api/diariemapp/uppdatera` | SYSADMIN | Run the writer now (same lock as the schedule). `409` unless mode På. Logged |
+| `POST` | `/api/diariemapp/kontroll` | SYSADMIN | Run the full nightly check now. `409` when mode Av. Logged |
+| `POST` | `/api/diariemapp/inlasning` | SYSADMIN | Read in the hand-registered rows (mode På or Manuellt) through the normal Skapa → Filer intake. HTML report. One audit row with the M-numbers and counts |
 
 ## Log
 

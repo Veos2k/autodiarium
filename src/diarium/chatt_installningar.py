@@ -110,8 +110,11 @@ _SKOLREGISTER_ICKE_HEMLIGA = (
     "eht_anmalan",
 )
 _SYSADMIN_NYCKLAR = {"system_tema", "ai_namn", "varumarke_namn", "ovningslage", "styrdokument_mapp"}
+# Diariemappen på filservern: Fråga AI läser läget men ändrar aldrig inställningarna (03-spec §10).
+_DIARIEMAPP_NYCKLAR = {"diariemapp", "filserver_typ", "filserver_url", "filserver_anvandare", "filserver_mapp",
+                       "diariemapp_intervall", "diariemapp_kontroll_tid", "diariemapp_oppna_timmar"}
 
-_HEMLIGA_NYCKLAR = {"smtp_pass", "google_nyckel", "brave_api_key", "mcp_token", "mcp_token_extern"}
+_HEMLIGA_NYCKLAR = {"smtp_pass", "google_nyckel", "brave_api_key", "mcp_token", "mcp_token_extern", "filserver_losenord"}
 _LOSENORDS_NYCKLAR = {"nytt_losenord", "losenord", "password", "token"}
 _DESTRUKTIVA_NYCKLAR = {
     "ovningslage_nollstall",
@@ -406,6 +409,17 @@ def las_installningar(conn, user):
             skola[nyckel] = inst.get(nyckel, "")
         ut["skola"] = skola
 
+    if roll == "ADMIN":
+        from . import diariemapp
+        dm = diariemapp.status(conn)
+        ut["diariemapp"] = {  # bara läsa; aldrig lösenordet (03-spec §10)
+            "lage": dm["lage"], "svar_till_vakten": dm["vakt"], "senast_uppdaterad": dm["senast"],
+            "senaste_kontroll": dm["kontroll"], "fel": dm["fel"], "antal": {k: dm["antal"].get(k) for k in
+                                                                           ("arenden", "handlingar", "filer")},
+            "att_se_over": dm["att_se_over"], "vantar_pa_inlasning": dm["vantar"],
+            "vakten_horde_av_sig": dm["vakt_senast"],
+            "andras": "Bara på sidan Inställningar → Diariemapp på filserver (systemadministratören).",
+        }
     if sysadmin:
         ut["system"] = {
             "system_tema": {"id": sys_tema_id, "namn": teman[sys_tema_id]["namn"]},
@@ -453,6 +467,8 @@ def bekrafta_installning(conn, user, args):
             "fel": "Destruktiva åtgärder, kontohantering och återställning görs direkt på sidan, aldrig i chatten "
                    "(/installningar eller /sakerhetskopia)."
         }, None
+    if nyckel in _DIARIEMAPP_NYCKLAR:
+        return {"fel": "Ändra det på sidan Inställningar → Diariemapp på filserver (/installningar#diariemapp)."}, None
     if nyckel in _BACKUP_NYCKLAR:
         if sysadmin:
             return {"fel": "Använd verktyget sakerhetskopia_installning för säkerhetskopians inställningar."}, None
@@ -895,7 +911,7 @@ _SIDKARTA = {
             "2. Användare och beslutsrätt: Användare (#anvandare-sektion, inkl. semesterläge för andra för systemadmin), Vem får besluta? (#vem-far-besluta)",
             "3. E-post och vägar in: Vägar in (#kallor), E-post (#epost), Inlämningsmappar (#inlamningsmappar)",
             "4. Begäran, styrdokument och elevhälsa: Tidsmål (#tidsmal), Avgifter (#avgifter), Styrdokument (/installningar/styrdokument), Informationshanteringsplan (/installningar/ihp), Öppet diarium (#oppet-diarium), Anmälningar till huvudman (#huvudman-anmalan), Skolregister (#skolregister: Google-synk, CSV/Excel-import utan Google och manuell hantering)",
-            "5. Säkerhetskopia och övningsläge: Säkerhetskopia (/sakerhetskopia), Övningsläge före 2027 (#ovningslage, bara systemadmin)",
+            "5. Säkerhetskopia, diariemapp och övningsläge: Säkerhetskopia (/sakerhetskopia, bara systemadmin), Diariemapp på filserver (#diariemapp: läge Av/På/Manuellt, filserver, Testa anslutningen, Uppdatera nu, Full kontroll nu och vaktens status; registratorn ser bara läget), Övningsläge före 2027 (#ovningslage, bara systemadmin)",
             "Avancerat (#grupp-avancerat, hopfälld längst ned): Utseende (#utseende – namn, logotyp och systemtema, bara systemadmin), Godkänna automatiskt (#auto-godkann), AI-stödets arbetstid (#ai-arbetstid), AI-stödets träffsäkerhet (#ai-traffsakerhet), AI-assistentens namn (#ai-namn, bara systemadmin), Lagwikin (/installningar/lagwiki)",
         ],
     },
@@ -1054,6 +1070,21 @@ _SIDKARTA = {
     "/elevarenden": {
         "rubrik": "Elevärenden (översikt)",
         "delar": ["Översikt över elevärenden (metadata utan känsligt innehåll för revisor/huvudman)"],
+    },
+    "/diariemapp": {
+        "rubrik": "Diariemappen på filservern",
+        "delar": [
+            "Läge (Av, På eller Manuellt), senast uppdaterad, antal ärenden, handlingar och filer, senaste kontroll och vakten på filservern",
+            "Knapparna Uppdatera nu och Full kontroll nu (bara systemadmin)",
+            "Att se över: filer i mappen som Autodiarium inte har skrivit, som har ändrats för hand eller som förts in för hand",
+        ],
+    },
+    "/diariemapp/inlasning": {
+        "rubrik": "Läs in handlingar som förts in för hand",
+        "delar": [
+            "Raderna med M-nummer i Manuell diarieförteckning.xlsx, filen som hittades och problem",
+            "Knappen Läs in (bara systemadmin): varje rad blir en ny handling som registratorn granskar på Idag",
+        ],
     },
     "/sakerhetskopia": {
         "rubrik": "Säkerhetskopia",
@@ -1223,7 +1254,7 @@ def granssnitt_karta(user, sida=None):
     if roll == "ADMIN":
         rader.append(
             "- **Inställningar (/installningar):** Har 5 grupper (1. Skola och kontakt, 2. Användare och beslutsrätt, "
-            "3. E-post och vägar in, 4. Begäran/styrdokument/elevhälsa, 5. Säkerhetskopia och övningsläge) samt en "
+            "3. E-post och vägar in, 4. Begäran/styrdokument/elevhälsa, 5. Säkerhetskopia, diariemapp och övningsläge) samt en "
             "hopfälld del **Avancerat** längst ned med Utseende (namn, logotyp, systemtema för systemadmin), "
             "Godkänna automatiskt, AI-stödets arbetstid, AI-stödets träffsäkerhet, AI-assistentens namn och Lagwikin."
         )

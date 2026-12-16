@@ -36,6 +36,13 @@ and a disk can break at any time.
   are disposed of (*gallrade*) also disappear from the copies.
 - Everything is logged, and the system administrator sees the state on the page **Säkerhetskopia**.
 
+**The diarium folder on the file server is not a backup** ([diarium-folder.md](diarium-folder.md)). It is a working copy
+that follows the diarium within minutes, so a mistake or a disposal reaches it too. After a restore, the writer compares
+the folder with the restored database and manifest: it adopts files that are already right, writes what is missing, and
+deletes again any disposed file that came back with the same content (a tombstone in `diariemapp_fil`, kept 400 days).
+It never touches a file it did not write. If the file server itself is restored from its backup, the next run and the
+nightly check correct the folder in the same way.
+
 The system administrator manages the backup on that page. This guide covers the parts that need the server: the disk, the
 key and the cloud service. The system administrator's side is in the Swedish help page *Säkerhetskopia – så fungerar den*.
 

@@ -37,6 +37,18 @@ See [Create an account and recover it](../how-to/konto.md).
 - The MCP server listens only on `127.0.0.1` and needs its own key. The AI agent has no access to the database.
 - `/halsa` tells monitoring whether the parts work, without any details.
 
+## The diarium folder on the file server
+
+When the diarium folder is on ([how-to](../how-to/diarium-folder.md)), a **full, unmasked copy** of the diarium lives on
+the school's file server. Only the principal, the registrar and the system administrator can open it, read only, through
+the web; no sync and no share links (the Nextcloud setup in the how-to). The writer account's app password is stored
+in the database like the SMTP password: write-only in the browser, never in `GET /api/installningar`, the audit log or
+the chat (`db.HEMLIGA_INSTALLNINGAR`), so it is in the backups (encrypt them). Autodiarium never changes permissions on
+the file server: the guard there does, from `GET /diariemapp/vakt`. That endpoint has no login and must stay on the
+LAN (not in the reverse proxy's `@publik`); it shows only the mode word and a number of minutes, and the permissions
+never depend on the "heard" time it records. The writer changes and deletes only files it wrote itself, and only while
+they are unchanged (WebDAV `If-Match`).
+
 ## The audit log
 
 Every change, decision, release, export, disposal, login, AI call and **READ access** (`db.logg_las`: student cases,
