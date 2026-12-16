@@ -260,8 +260,24 @@ def _las_zip_post(zf, namn, max_bytes):
     return data
 
 
-def _las_xlsx(data):
-    """En .xlsx-fil (bara standardbiblioteket: zipfile + xml.etree) som (rubrikrad, rader)."""
+def _bladets_fil(zf, namn, blad, max_bytes):
+    """Sökvägen i zip-filen till bladet som heter blad (workbook.xml och dess rels). LookupError om det saknas."""
+    rel_ns = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+    wb = ET.fromstring(_las_zip_post(zf, "xl/workbook.xml", max_bytes))
+    rid = next((s.get(f"{rel_ns}id") for s in wb.iter(f"{_XL_NS}sheet") if s.get("name") == blad), None)
+    if rid is None or "xl/_rels/workbook.xml.rels" not in namn:
+        raise LookupError(f"Excel-filen har inget blad som heter {blad}.")
+    rels = ET.fromstring(_las_zip_post(zf, "xl/_rels/workbook.xml.rels", max_bytes))
+    mal = next((r.get("Target") for r in rels if r.get("Id") == rid), None)
+    if not mal:
+        raise LookupError(f"Excel-filen har inget blad som heter {blad}.")
+    mal = mal.lstrip("/")
+    return mal if mal.startswith("xl/") else "xl/" + mal
+
+
+def _las_xlsx(data, blad=None):
+    """En .xlsx-fil (bara standardbiblioteket: zipfile + xml.etree) som (rubrikrad, rader). Första bladet, eller bladet
+    som heter blad (diariemappens manuella förteckning har två blad)."""
     try:
         zf = zipfile.ZipFile(io.BytesIO(data))
     except zipfile.BadZipFile:
@@ -278,7 +294,12 @@ def _las_xlsx(data):
             rot = ET.fromstring(raw_ss)
             for si in rot.findall(f"{_XL_NS}si"):
                 delade.append(_text_si(si))
-        blad = "xl/worksheets/sheet1.xml"
+        if blad is not None:
+            blad = _bladets_fil(zf, namn, blad, kvar)
+            if blad not in namn:
+                raise LookupError("Excel-filen har inget sådant blad.")
+        else:
+            blad = "xl/worksheets/sheet1.xml"
         if blad not in namn:
             kandidater = sorted(n for n in namn if n.startswith("xl/worksheets/") and n.endswith(".xml"))
             if not kandidater:

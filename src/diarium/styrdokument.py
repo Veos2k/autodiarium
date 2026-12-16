@@ -1152,18 +1152,26 @@ def satt_publicering(conn, nyckel, pa, user):
         logg(conn, "ANVANDARE", "UPDATE", "installning", "publicera_" + nyckel, aktor_id=str(user["id"]), fore=fore, efter=efter)
 
 
-def gallande_alla(conn):
+def gallande_alla(conn, alla=False):
     """De dokument som gäller nu, med filen: oversikt() och lopnr, fil (id, sha256, mime, ursprungsnamn), text_md
-    (tom om dokumentet skrevs utanför diariet) och publik."""
+    (tom om dokumentet skrevs utanför diariet) och publik. alla=True (diariemappen, som bara rektor, registrator och
+    systemadministratör kan läsa): också de som inte är allmänna eller har sekretess, och de som gäller medan en ny
+    version väntar på underskrift."""
     ut = []
     for d in oversikt(conn):
+        if alla and d["kod"] == "UNDERSKRIFT":
+            from . import delegation as _del
+            g = _del.galler(conn) if d["nyckel"] == "delegation" else gallande(conn, d["nyckel"])
+            if g and g.get("handling_id"):
+                d = {**d, "kod": "GALLER", "handling_id": g["handling_id"], "datum": g.get("registrerad_at")}
         if d["kod"] not in ("GALLER", "SASES_OVER") or not d.get("handling_id"):
             continue
         h = conn.execute("SELECT lopnr, makulerad_at, allman_status, sekretess_lagrum FROM handling WHERE id = ?",
                          (d["handling_id"],)).fetchone()
         # Sidorna är öppna för alla: inget som registratorn har markerat som sekretess eller inte allmänt
         # (säkerhetsgranskningen pass 03).
-        if not h or h["makulerad_at"] or h["allman_status"] == "EJ_ALLMAN" or json.loads(h["sekretess_lagrum"] or "[]"):
+        if not h or h["makulerad_at"] or (not alla and (h["allman_status"] == "EJ_ALLMAN"
+                                                         or json.loads(h["sekretess_lagrum"] or "[]"))):
             continue
         f = conn.execute("SELECT id, sha256, mime, ursprungsnamn FROM fil WHERE handling_id = ? AND roll = 'ORIGINAL' "
                          "ORDER BY id LIMIT 1", (d["handling_id"],)).fetchone()

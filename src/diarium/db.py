@@ -1181,6 +1181,18 @@ CREATE TABLE IF NOT EXISTS epost_karantan (
     fil_sha256 TEXT NOT NULL,
     fil_storlek INTEGER NOT NULL
 );
+-- Diariemappen på filservern (diariemapp.py): filerna som Autodiarium själv har skrivit där. Bara de ändras eller tas
+-- bort. Tas inte bort vid nollställningen av övningsläget: skrivaren måste veta vilka filer som är dess.
+CREATE TABLE IF NOT EXISTS diariemapp_fil (
+    sokvag TEXT PRIMARY KEY,
+    nyckel TEXT NOT NULL,
+    sha256 TEXT,
+    kalla_hash TEXT,
+    etag TEXT,
+    status TEXT NOT NULL DEFAULT 'OK',
+    andrad_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_diariemapp_fil_nyckel ON diariemapp_fil(nyckel);
 CREATE INDEX IF NOT EXISTS idx_beslut_arende ON beslut(arende_id);
 
 
@@ -1849,7 +1861,7 @@ def get_last_hash(conn):
     return row[0] if row else None
 
 
-HEMLIGA_INSTALLNINGAR = ("smtp_pass", "mcp_token", "mcp_token_extern", "google_nyckel", "brave_api_key")
+HEMLIGA_INSTALLNINGAR = ("smtp_pass", "mcp_token", "mcp_token_extern", "google_nyckel", "brave_api_key", "filserver_losenord")
 
 
 def logg(conn, aktor_typ, atgard, tabell=None, rad_id=None,
