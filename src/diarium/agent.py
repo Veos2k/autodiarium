@@ -1903,7 +1903,7 @@ async def process_inkorg_once(token, llm_func=None):
             except Exception as e:
                 print(f"Failed to read sekretesskatalog: {e}")
 
-            # Inget nytt, eller bara sådant som nyss misslyckades: bara begäran-steget.
+            # Inget nytt, eller bara sådant som nyss misslyckades: bara begäran- och EHT-sorteringssteget.
             if not [x for x in inkorg if time.time() - _MISSLYCKADE.get(x.get("id"), 0) >= OMFORSOK_EFTER]:
                 if riktig_modell:
                     await begaran_forslag_once(mcp_call_tool(session), ASK_LLM_UTAN_TANKE, sekretess_text,
@@ -1911,6 +1911,11 @@ async def process_inkorg_once(token, llm_func=None):
                     await tjanst_forslag_once(mcp_call_tool(session), ask_llm)
                     await begaran_granska_once(mcp_call_tool(session), ASK_LLM_UTAN_TANKE, sekretess_text,
                                            kontroll_llm=ASK_LLM_UTAN_TANKE)
+                    from . import eht_ai
+                    try:
+                        await eht_ai.sortera_alla(ASK_LLM_UTAN_TANKE)
+                    except Exception as e:
+                        print(f"eht_ai.sortera_alla error: {e}")
                 return
 
 
