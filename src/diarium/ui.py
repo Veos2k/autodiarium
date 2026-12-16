@@ -5201,6 +5201,8 @@ def register_ui_routes(app):
                 eht_plan_stat = _eht_stat.plan_sammanfattning(conn)
             kan_koppla = styrdokument.far_koppla(user, nyckel)
             kandidater = styrdokument.kandidat_handlingar(conn, nyckel) if kan_koppla else []
+            beslut_kand = styrdokument.beslut_kandidater(conn) if kan_koppla else {"handlingar": [], "arenden": [], "senaste": ""}
+            beslut_ref_info = styrdokument.beslut_info(conn, g) if g else None
         finally:
             conn.close()
         html = render_template("styrdokument_sida.html", {
@@ -5209,7 +5211,7 @@ def register_ui_routes(app):
             "valen": valen, "val": val, "galler_val": valen.get((g or {}).get("val") or ""),
             "accept": styrdokument.ACCEPT, "las": las, "versioner": versioner, "version": version, "kommentarer": kommentarer, "beslut": beslut, "protokoll": protokoll,
             "i_appen": styrdok_arbete.i_appen(nyckel),
-            "kan_koppla": kan_koppla, "kandidater": kandidater,
+            "kan_koppla": kan_koppla, "kandidater": kandidater, "beslut_kand": beslut_kand, "beslut_ref_info": beslut_ref_info,
             "eht_plan_stat": eht_plan_stat, "behandling": behandling,
             "ai_pagar": bool(behandling) and dpia_mod.pagar(behandling),
             # Texten ger dataskyddsombudet en uppgift, men skolan har inget.

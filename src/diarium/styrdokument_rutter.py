@@ -115,7 +115,9 @@ def registrera_rutter(app):
             try:
                 hid = sd.registrera_fardigt(conn, get_store(), nyckel, data, file.filename if file else None,
                                             (file.content_type if file else "") or "", user, form.get("bekraftar") == "1",
-                                            val=form.get("val") or None)
+                                            val=form.get("val") or None,
+                                            beslut_ref=form.get("beslut_ref") or None,
+                                            beslut_paragraf=form.get("beslut_paragraf") or None)
             except LookupError as e:
                 raise HTTPException(404, str(e))
             except sd.ValSaknas as e:
@@ -144,6 +146,8 @@ def registrera_rutter(app):
                     conn, get_store(), nyckel, int(raw_hid), user,
                     bekraftar=form.get("bekraftar") == "1",
                     val=form.get("val") or None,
+                    beslut_ref=form.get("beslut_ref") or None,
+                    beslut_paragraf=form.get("beslut_paragraf") or None,
                 )
             except LookupError as e:
                 raise HTTPException(404, str(e))
@@ -168,12 +172,12 @@ def registrera_rutter(app):
         def _kor():
             conn = get_db()
             try:
-                return sd.sok_passande_handlingar(conn, nyckel), sd.valen(nyckel)
+                return sd.sok_passande_handlingar(conn, nyckel), sd.valen(nyckel), sd.beslut_kandidater(conn)
             finally:
                 conn.close()
 
         try:
-            res, valen = await asyncio.to_thread(_kor)
+            res, valen, beslut_kand = await asyncio.to_thread(_kor)
         except LookupError as e:
             raise HTTPException(404, str(e))
 
@@ -186,6 +190,21 @@ def registrera_rutter(app):
                     for kod, etikett in valen.items()
                 )
                 val_html = f'<div class="sd-traff-val">{val_rader}</div>'
+            senaste_ref = beslut_kand.get("senaste") or ""
+            opts = ['<option value="">Inget protokoll valt (kryssa Underskrivet i stället)</option>']
+            if beslut_kand["handlingar"]:
+                opts.append('<optgroup label="Protokoll och beslutshandlingar">')
+                for x in beslut_kand["handlingar"]:
+                    sel = " selected" if x["ref"] == senaste_ref else ""
+                    opts.append(f'<option value="{escape(x["ref"])}"{sel}>{escape(x["etikett"])}</option>')
+                opts.append("</optgroup>")
+            if beslut_kand["arenden"]:
+                opts.append('<optgroup label="Ärenden">')
+                for x in beslut_kand["arenden"]:
+                    sel = " selected" if x["ref"] == senaste_ref else ""
+                    opts.append(f'<option value="{escape(x["ref"])}"{sel}>{escape(x["etikett"])}</option>')
+                opts.append("</optgroup>")
+            beslut_select = "".join(opts)
             delar.append('<ul class="lista" id="sd-ai-traff-lista">')
             for t in res["traffar"]:
                 titel_rad = escape(t["beskrivning"] or t["filnamn"] or f"Handling {t['id']}")
@@ -199,7 +218,9 @@ def registrera_rutter(app):
                     f'data-kraver-inmatning class="knapprad sd-traff-form">'
                     f'<input type="hidden" name="handling_id" value="{t["id"]}">'
                     f'{val_html}'
-                    f'<label><input type="checkbox" name="bekraftar" value="1"> Underskrivet</label>'
+                    f'<select name="beslut_ref" aria-label="Signerat protokoll eller ärende">{beslut_select}</select>'
+                    f'<input type="text" name="beslut_paragraf" maxlength="30" placeholder="§ (valfritt)" aria-label="Paragraf" class="sd-paragraf-kort">'
+                    f'<label><input type="checkbox" name="bekraftar" value="1"> Underskrivet i sig</label>'
                     f'<button type="submit" class="liten">Välj som gällande</button>'
                     f'</form></li>'
                 )

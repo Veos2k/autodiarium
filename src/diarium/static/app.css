@@ -2537,6 +2537,8 @@ body.fler-roller .topp { border-bottom: 3px solid var(--primary); }
 #sd-ai-traffar { margin: .65rem 0; }
 .sd-traff-form { margin-top: .35rem; }
 .sd-traff-val { display: flex; flex-wrap: wrap; gap: .5rem; }
+.sd-paragraf-kort { width: 7.5rem; }
+.sd-beslut-val { margin: .65rem 0; }
 
 /* Skyddade personuppgifter (användaren 2026-10-23): samma ruta överallt, med vad det betyder och vad man ska tänka på. */
 .skydd-notis { border-left: 4px solid var(--warn); background: color-mix(in srgb, var(--warn) 7%, var(--surface)); }

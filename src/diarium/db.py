@@ -1078,7 +1078,11 @@ CREATE TABLE IF NOT EXISTS styrdokument (
     -- Styrelsens rum S6: versionen som är klar för beslut, och serverns Ed25519-signatur av PDF:en som styrelsen
     -- skrev under i diariet ("ed25519 <publik nyckel> <signatur>", signatur.signera_data).
     version_nr INTEGER,
-    server_signatur TEXT
+    server_signatur TEXT,
+    -- SK4 (beslut av användaren 2026-12-16): fastställt via signerat styrelseprotokoll (handling) eller ärende.
+    beslut_handling_id INTEGER,
+    beslut_arende_id INTEGER,
+    beslut_paragraf TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_styrdokument_nyckel ON styrdokument(nyckel, status, id);
 
@@ -1520,7 +1524,8 @@ def _nya_kolumner(conn):
     sd_cols = [r[1] for r in conn.execute("PRAGMA table_info(styrdokument)")]
     if sd_cols and "val" not in sd_cols:
         conn.execute("ALTER TABLE styrdokument ADD COLUMN val TEXT")
-    for col in ("version_nr INTEGER", "server_signatur TEXT"):  # styrelsens rum S6
+    for col in ("version_nr INTEGER", "server_signatur TEXT",
+                "beslut_handling_id INTEGER", "beslut_arende_id INTEGER", "beslut_paragraf TEXT"):
         if sd_cols and col.split()[0] not in sd_cols:
             conn.execute(f"ALTER TABLE styrdokument ADD COLUMN {col}")
     if sd_cols:

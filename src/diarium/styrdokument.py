@@ -132,7 +132,8 @@ def forbered(conn):
     conn.execute("""CREATE TABLE IF NOT EXISTS styrdokument (
         id INTEGER PRIMARY KEY, nyckel TEXT NOT NULL, status TEXT NOT NULL, text_md TEXT NOT NULL, ref_id INTEGER,
         skapad_at TEXT, skapad_av TEXT, utkast_sha TEXT, handling_id INTEGER, signering TEXT,
-        registrerad_at TEXT, registrerad_av TEXT, val TEXT)""")
+        registrerad_at TEXT, registrerad_av TEXT, val TEXT, version_nr INTEGER, server_signatur TEXT,
+        beslut_handling_id INTEGER, beslut_arende_id INTEGER, beslut_paragraf TEXT)""")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_styrdokument_nyckel ON styrdokument(nyckel, status, id)")
 
 
@@ -434,10 +435,11 @@ def _pdf_text(data):
         return ""
 
 
-def registrera(conn, store, sid, data, filnamn, mime, user, bekraftar, fardigt=False, signering=None):
+def registrera(conn, store, sid, data, filnamn, mime, user, bekraftar, fardigt=False, signering=None,
+               beslut_handling_id=None, beslut_arende_id=None, beslut_paragraf=None):
     """Registrera det underskrivna dokumentet i diariet. Då gäller det. Returnerar handlingens id. fardigt: ett dokument
     som skrevs utanför diariet (registrera_fardigt), utan kontrollkod. signering: APPEN när styrelsen skrev under i
-    diariet (styrdok_arbete.skriv_under); annars DIGITAL eller PAPPER efter filen."""
+    diariet (styrdok_arbete.skriv_under); annars DIGITAL, PROTOKOLL eller PAPPER."""
     from .intake import ingest
     d = _rad(conn.execute("SELECT * FROM styrdokument WHERE id = ? AND status = 'UTKAST'", (sid,)).fetchone())
     if not d:
@@ -449,25 +451,22 @@ def registrera(conn, store, sid, data, filnamn, mime, user, bekraftar, fardigt=F
     if not fardigt and d.get("utkast_sha") and hashlib.sha256(data).hexdigest() == d["utkast_sha"]:
         raise ValueError("Det här är utkastet utan underskrifter. Låt styrelsen skriva under det först.")
     digital = mime == "application/pdf" and digitalt_signerad(data)
+    har_beslut = bool(beslut_handling_id or beslut_arende_id)
     if digital and not fardigt:
         if kontrollkod(d) not in " ".join(_pdf_text(data).split()):
             raise ValueError(f"Den signerade PDF:en har inte kontrollkoden {kontrollkod(d)}. Ladda upp det dokument som "
                              "styrelsen har signerat.")
-    elif not digital and not bekraftar:
-        raise ValueError("Bekräfta att dokumentet är underskrivet.")
+    elif not digital and not bekraftar and not har_beslut:
+        raise ValueError("Bekräfta att dokumentet är underskrivet, eller välj det signerade protokollet eller ärendet som fastställer dokumentet.")
     nyckel = d["nyckel"]
     nu = _nu()
     namn = titel(conn, nyckel)
     beskr = f"{namn} – fastställd {nu.date().isoformat()}"
     hid = ingest(conn, store, data, filnamn or f"{nyckel}.pdf", mime, aktor=("ANVANDARE", str(user["id"])))
     # Process och typ i planen (K2, 2026-12-06): styrdokument och arkiv i 1.1 (Bevaras), PUB-avtal i 1.2 (10 år).
-    if nyckel in ("ihp", "arkivbeskrivning", "arkivforteckning"):
-        proc, typ = "1.1", "Arkivbeskrivningar, arkivförteckningar och informationshanteringsplan"
-    elif nyckel == "personuppgiftsbitradesavtal":
-        proc, typ = "1.2", "Personuppgiftsbiträdesavtal (PUB) och dataskyddsavtal"
-    else:
-        proc, typ = "1.1", "Styrdokument, policyer, reglementen och arbetsordningar"
+    proc, typ = _standard_process_och_typ(nyckel)
     tidigare = gallande(conn, nyckel)
+    vald_sign = signering or ("DIGITAL" if digital else ("PROTOKOLL" if har_beslut else "PAPPER"))
     with conn:
         conn.execute("""UPDATE handling SET riktning = 'UPPRATTAD', allman_status = 'ALLMAN', kanal = 'EGEN',
             inkom_at = NULL, upprattad_at = ?, avsandare = 'Styrelsen', beskrivning = ?, process_kod = ?,
@@ -477,14 +476,20 @@ def registrera(conn, store, sid, data, filnamn, mime, user, bekraftar, fardigt=F
         if tidigare:
             conn.execute("UPDATE styrdokument SET status = 'ERSATT' WHERE id = ?", (tidigare["id"],))
         if not conn.execute("UPDATE styrdokument SET status = 'GALLER', handling_id = ?, signering = ?, registrerad_at = ?, "
-                            "registrerad_av = ? WHERE id = ? AND status = 'UTKAST'",
-                            (hid, signering or ("DIGITAL" if digital else "PAPPER"), nu.isoformat(), str(user["id"]),
-                             sid)).rowcount:
+                            "registrerad_av = ?, beslut_handling_id = ?, beslut_arende_id = ?, beslut_paragraf = ? "
+                            "WHERE id = ? AND status = 'UTKAST'",
+                            (hid, vald_sign, nu.isoformat(), str(user["id"]),
+                             beslut_handling_id, beslut_arende_id, beslut_paragraf, sid)).rowcount:
             raise ValueError("Utkastet togs bort eller ersattes medan filen laddades upp. Ladda upp på nytt.")
         logg(conn, "ANVANDARE", "UPDATE", "styrdokument", sid, aktor_id=str(user["id"]),
              efter=json.dumps({"dokument": namn, "status": "GALLER", "handling_id": hid,
-                               "underskrift": (signering or ("digital" if digital else "papper")).lower(),
+                               "underskrift": vald_sign.lower(),
+                               **({"beslut_handling_id": beslut_handling_id} if beslut_handling_id else {}),
+                               **({"beslut_arende_id": beslut_arende_id} if beslut_arende_id else {}),
+                               **({"beslut_paragraf": beslut_paragraf} if beslut_paragraf else {}),
                                "ersatter": tidigare["id"] if tidigare else None}, ensure_ascii=False))
+    if har_beslut:
+        _lanka_protokoll_beslut(conn, sid, beslut_handling_id, beslut_arende_id, beslut_paragraf)
     if nyckel == "ihp":
         from . import ihp
         ihp.aktivera(conn, d["ref_id"], user, hid)
@@ -689,18 +694,20 @@ def styrelsepaket_zip(conn, store):
 
 
 
-def registrera_fardigt(conn, store, nyckel, data, filnamn, mime, user, bekraftar, val=None):
-    """Ett styrdokument som redan är skrivet och underskrivet utanför diariet, till exempel i Word och med BankID
-    (användaren 2026-11-03). Det registreras och gäller direkt, och ersätter ett utkast som väntar. Returnerar handlingens
-    id. Delegationsbeslutet och informationshanteringsplanen styr diariet och görs alltid i diariet."""
+def registrera_fardigt(conn, store, nyckel, data, filnamn, mime, user, bekraftar, val=None,
+                       beslut_ref=None, beslut_paragraf=None):
+    """Ett styrdokument som redan är skrivet och underskrivet (eller fastställt i signerat protokoll/ärende)
+    utanför diariet, till exempel i Word och med BankID (användaren 2026-11-03; SK4 2026-12-16). Det registreras och
+    gäller direkt, och ersätter ett utkast som väntar. Returnerar handlingens id."""
     if nyckel in ("ihp", "delegation") or not titel(conn, nyckel):
         raise LookupError("Dokumentet finns inte.")
     if not data:
         raise ValueError("Välj filen med det underskrivna dokumentet.")
     if mime not in FILTYPER:
         raise ValueError(f"Filen ska vara {FILTYPER_TEXT}.")
-    if not (mime == "application/pdf" and digitalt_signerad(data)) and not bekraftar:
-        raise ValueError("Bekräfta att dokumentet är underskrivet.")
+    beslut_hid, beslut_aid, paragraf = _tolka_beslut_ref(conn, beslut_ref, beslut_paragraf)
+    if not (mime == "application/pdf" and digitalt_signerad(data)) and not bekraftar and not (beslut_hid or beslut_aid):
+        raise ValueError("Bekräfta att dokumentet är underskrivet, eller välj det signerade protokollet eller ärendet som fastställer dokumentet.")
     _kontrollera_val(nyckel, val)
     forbered(conn)
     with conn:
@@ -709,7 +716,8 @@ def registrera_fardigt(conn, store, nyckel, data, filnamn, mime, user, bekraftar
                            "VALUES (?, 'UTKAST', '', ?, ?, ?)", (nyckel, _nu().isoformat(), str(user["id"]),
                                                                  val if valen(nyckel) else None)).lastrowid
     try:
-        hid = registrera(conn, store, sid, data, filnamn, mime, user, bekraftar, fardigt=True)
+        hid = registrera(conn, store, sid, data, filnamn, mime, user, bekraftar, fardigt=True,
+                         beslut_handling_id=beslut_hid, beslut_arende_id=beslut_aid, beslut_paragraf=paragraf)
     except Exception:
         with conn:
             conn.execute("UPDATE styrdokument SET status = 'BORTTAGET' WHERE id = ?", (sid,))
@@ -790,12 +798,147 @@ def kandidat_handlingar(conn, nyckel, limit=40):
     return ut
 
 
-def koppla_befintlig_handling(conn, store, nyckel, handling_id, user, bekraftar, val=None):
-    """Koppla en redan registrerad handling i diariet som gällande styrdokument utan att skapa dubblett (SK1,
+def _tolka_beslut_ref(conn, beslut_ref, beslut_paragraf=None):
+    """Tolka beslut_ref ('h:<handling_id>' eller 'a:<arende_id>') för fastställande via signerat protokoll/ärende (SK4).
+    Returnerar (beslut_handling_id, beslut_arende_id, paragraf) eller kastar ValueError."""
+    ref = str(beslut_ref or "").strip()
+    paragraf = " ".join(str(beslut_paragraf or "").split())[:30] or None
+    if not ref:
+        return None, None, None
+    kind, sep, raw_id = ref.partition(":")
+    if sep != ":" or kind not in ("h", "a") or not raw_id.isdecimal():
+        raise ValueError("Välj ett giltigt protokoll (handling) eller ärende som beslutsunderlag.")
+    obj_id = int(raw_id)
+    if kind == "h":
+        h = conn.execute(
+            "SELECT id, gallrad_at, makulerad_at, sekretess_lagrum, process_kod FROM handling WHERE id = ?",
+            (obj_id,),
+        ).fetchone()
+        if not h or h["gallrad_at"] or h["makulerad_at"]:
+            raise ValueError("Den valda beslutshandlingen finns inte eller är borttagen.")
+        if _har_sekretess(h["sekretess_lagrum"]) or str(h["process_kod"] or "").startswith("3."):
+            raise ValueError("En sekretessmarkerad handling eller elevhandling kan inte anges som beslutsprotokoll.")
+        return obj_id, None, paragraf
+    a = conn.execute("SELECT id, typ FROM arende WHERE id = ?", (obj_id,)).fetchone()
+    if not a:
+        raise ValueError("Det valda beslutsärendet finns inte.")
+    if a["typ"] != "ARENDE":
+        raise ValueError("Ett elevärende eller en begäran kan inte anges som beslutsärende för ett styrdokument.")
+    return None, obj_id, paragraf
+
+
+def _lanka_protokoll_beslut(conn, styrdok_id, beslut_handling_id, beslut_arende_id, beslut_paragraf):
+    """Auto-koppla styrelse_protokoll_beslut när beslutshandlingen är ett registrerat styrelseprotokoll och kom ihåg
+    senaste valda protokoll/ärende så fler policyer från samma möte går att koppla med ett klick (SK4)."""
+    ref = f"h:{beslut_handling_id}" if beslut_handling_id else (f"a:{beslut_arende_id}" if beslut_arende_id else "")
+    with conn:
+        if ref:
+            conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('styrdok_senaste_beslut', ?)", (ref,))
+        if beslut_handling_id:
+            prot = conn.execute("SELECT id FROM styrelse_protokoll WHERE handling_id = ? ORDER BY id DESC LIMIT 1",
+                                (beslut_handling_id,)).fetchone()
+            if prot:
+                conn.execute(
+                    "INSERT OR REPLACE INTO styrelse_protokoll_beslut (protokoll_id, styrdokument_id, paragraf) "
+                    "VALUES (?, ?, ?)",
+                    (prot["id"], styrdok_id, beslut_paragraf or "–"),
+                )
+
+
+def beslut_kandidater(conn):
+    """Möjliga protokoll (handlingar) och ärenden som kan utgöra undertecknat beslut för ett styrdokument (SK4)."""
+    from .service import diarienummer
+    prot_map = {
+        r["handling_id"]: r["sammantrade"]
+        for r in conn.execute("SELECT handling_id, sammantrade FROM styrelse_protokoll ORDER BY sammantrade DESC, id DESC")
+    }
+    h_rader = conn.execute(
+        "SELECT h.id, h.lopnr, h.beskrivning, h.process_kod, h.handlingstyp, h.sekretess_lagrum, "
+        "(SELECT a.arende_nr FROM arende a WHERE a.id = h.arende_id) AS arende_nr, "
+        "(SELECT f.ursprungsnamn FROM fil f WHERE f.handling_id = h.id AND f.roll = 'ORIGINAL' ORDER BY f.id LIMIT 1) AS filnamn "
+        "FROM handling h "
+        "WHERE h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+        "ORDER BY CASE "
+        "  WHEN EXISTS (SELECT 1 FROM styrelse_protokoll p WHERE p.handling_id = h.id) THEN 0 "
+        "  WHEN lower(COALESCE(h.beskrivning, '') || ' ' || COALESCE(h.handlingstyp, '')) LIKE '%protokoll%' THEN 1 "
+        "  WHEN h.process_kod IN ('1.1', '1.2') THEN 2 "
+        "  ELSE 3 END, COALESCE(h.upprattad_at, h.inkom_at) DESC, h.id DESC LIMIT 60"
+    ).fetchall()
+    handlingar = []
+    for r in h_rader:
+        if _har_sekretess(r["sekretess_lagrum"]) or str(r["process_kod"] or "").startswith("3."):
+            continue
+        dnr = diarienummer(r["lopnr"], r["arende_nr"]) or f"#{r['id']}"
+        namn = (r["beskrivning"] or r["filnamn"] or f"Handling {r['id']}").strip()
+        prefix = f"Styrelseprotokoll {prot_map[r['id']]} · " if r["id"] in prot_map else ""
+        handlingar.append({"ref": f"h:{r['id']}", "etikett": f"{prefix}{dnr} – {namn}"})
+        if len(handlingar) >= 30:
+            break
+
+    a_rader = conn.execute(
+        "SELECT id, arende_nr, rubrik, process_kod FROM arende WHERE typ = 'ARENDE' "
+        "ORDER BY CASE "
+        "  WHEN lower(COALESCE(rubrik, '')) LIKE '%protokoll%' OR lower(COALESCE(rubrik, '')) LIKE '%styrelse%' THEN 0 "
+        "  WHEN process_kod IN ('1.1', '1.2') THEN 1 ELSE 2 END, oppnad_at DESC, id DESC LIMIT 20"
+    ).fetchall()
+    arenden = [{"ref": f"a:{a['id']}", "etikett": f"{a['arende_nr'] or ('#' + str(a['id']))} – {a['rubrik'] or 'Ärende'}"}
+               for a in a_rader]
+
+    giltiga = {x["ref"] for x in handlingar} | {x["ref"] for x in arenden}
+    senaste = _installning(conn, "styrdok_senaste_beslut")
+    if senaste not in giltiga:
+        senaste = next((f"h:{hid}" for hid in prot_map if f"h:{hid}" in giltiga), "")
+    return {"handlingar": handlingar, "arenden": arenden, "senaste": senaste}
+
+
+def beslut_info(conn, g):
+    """Information om det länkade protokollet/beslutsärendet för ett gällande styrdokument, eller None (SK4)."""
+    if not g:
+        return None
+    from .service import diarienummer
+    paragraf = (g.get("beslut_paragraf") or "").strip()
+    if g.get("beslut_handling_id"):
+        h = conn.execute(
+            "SELECT h.id, h.lopnr, h.beskrivning, (SELECT a.arende_nr FROM arende a WHERE a.id = h.arende_id) AS arende_nr "
+            "FROM handling h WHERE h.id = ?",
+            (g["beslut_handling_id"],),
+        ).fetchone()
+        if h:
+            dnr = diarienummer(h["lopnr"], h["arende_nr"]) or f"#{h['id']}"
+            prot = conn.execute("SELECT id, sammantrade FROM styrelse_protokoll WHERE handling_id = ? ORDER BY id DESC LIMIT 1",
+                                (h["id"],)).fetchone()
+            return {
+                "typ": "handling",
+                "id": h["id"],
+                "etikett": f"{dnr} – {h['beskrivning'] or 'Protokoll / beslut'}",
+                "url": f"/handlingar/{h['id']}",
+                "paragraf": paragraf,
+                "protokoll_id": prot["id"] if prot else None,
+                "sammantrade": prot["sammantrade"] if prot else None,
+            }
+    if g.get("beslut_arende_id"):
+        a = conn.execute("SELECT id, arende_nr, rubrik FROM arende WHERE id = ?", (g["beslut_arende_id"],)).fetchone()
+        if a:
+            return {
+                "typ": "arende",
+                "id": a["id"],
+                "etikett": f"Ärende {a['arende_nr'] or a['id']} – {a['rubrik'] or ''}".strip(" –"),
+                "url": f"/arenden/{a['id']}",
+                "paragraf": paragraf,
+                "protokoll_id": None,
+                "sammantrade": None,
+            }
+    return None
+
+
+def koppla_befintlig_handling(conn, store, nyckel, handling_id, user, bekraftar, val=None,
+                              beslut_ref=None, beslut_paragraf=None):
+    """Koppla en redan registrerad handling i diariet som gällande styrdokument utan att skapa dubblett (SK1/SK4,
     beslut av användaren 2026-12-16)."""
     if nyckel in ("ihp", "delegation") or not titel(conn, nyckel):
         raise LookupError("Dokumentet finns inte.")
     _kontrollera_val(nyckel, val)
+    beslut_hid, beslut_aid, paragraf = _tolka_beslut_ref(conn, beslut_ref, beslut_paragraf)
     h = conn.execute(
         "SELECT id, beskrivning, process_kod, handlingstyp, upprattad_at, inkom_at, granskad_av, "
         "gallrad_at, makulerad_at, sekretess_lagrum FROM handling WHERE id = ?",
@@ -819,8 +962,9 @@ def koppla_befintlig_handling(conn, store, nyckel, handling_id, user, bekraftar,
             digital = digitalt_signerad(store.read(fil["sha256"]))
         except FileNotFoundError:
             raise ValueError("Handlingens fil saknas i filförrådet.")
-    if not digital and not bekraftar:
-        raise ValueError("Bekräfta att dokumentet är underskrivet.")
+    har_beslut = bool(beslut_hid or beslut_aid)
+    if not digital and not bekraftar and not har_beslut:
+        raise ValueError("Bekräfta att dokumentet är underskrivet, eller välj det signerade protokollet eller ärendet som fastställer dokumentet.")
 
     forbered(conn)
     nu = _nu()
@@ -830,7 +974,7 @@ def koppla_befintlig_handling(conn, store, nyckel, handling_id, user, bekraftar,
     typ = h["handlingstyp"] or typ_std
     ref_datum = h["upprattad_at"] or h["inkom_at"] or nu.isoformat()
     tidigare = gallande(conn, nyckel)
-    signering = "DIGITAL" if digital else "PAPPER"
+    signering = "DIGITAL" if digital else ("PROTOKOLL" if har_beslut else "PAPPER")
     with conn:
         if not h["granskad_av"] or not h["process_kod"]:
             conn.execute(
@@ -844,14 +988,20 @@ def koppla_befintlig_handling(conn, store, nyckel, handling_id, user, bekraftar,
         conn.execute("UPDATE styrdokument SET status = 'BORTTAGET' WHERE nyckel = ? AND status = 'UTKAST'", (nyckel,))
         sid = conn.execute(
             "INSERT INTO styrdokument (nyckel, status, text_md, skapad_at, skapad_av, handling_id, signering, "
-            "registrerad_at, registrerad_av, val) VALUES (?, 'GALLER', '', ?, ?, ?, ?, ?, ?, ?)",
+            "registrerad_at, registrerad_av, val, beslut_handling_id, beslut_arende_id, beslut_paragraf) "
+            "VALUES (?, 'GALLER', '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (nyckel, nu.isoformat(), str(user["id"]), h["id"], signering, nu.isoformat(), str(user["id"]),
-             val if valen(nyckel) else None),
+             val if valen(nyckel) else None, beslut_hid, beslut_aid, paragraf),
         ).lastrowid
         logg(conn, "ANVANDARE", "UPDATE", "styrdokument", sid, aktor_id=str(user["id"]),
              efter=json.dumps({"dokument": namn, "status": "GALLER", "handling_id": h["id"],
                                "kopplad": True, "underskrift": signering.lower(),
+                               **({"beslut_handling_id": beslut_hid} if beslut_hid else {}),
+                               **({"beslut_arende_id": beslut_aid} if beslut_aid else {}),
+                               **({"beslut_paragraf": paragraf} if paragraf else {}),
                                "ersatter": tidigare["id"] if tidigare else None}, ensure_ascii=False))
+    if har_beslut:
+        _lanka_protokoll_beslut(conn, sid, beslut_hid, beslut_aid, paragraf)
     return h["id"]
 
 

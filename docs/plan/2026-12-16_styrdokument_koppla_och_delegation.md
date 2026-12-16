@@ -21,6 +21,12 @@
 - **SK3 — Framtida delegationsbeslut (`styrdokument.lage`):**
   - När `delegation.vantande(conn)` finns (underskrivet beslut med `galler_fran > idag`) och inget äldre beslut gäller än returnerar `lage(conn, "delegation")` `kod = "GALLER"`, `text = f"Gäller från {galler_fran}"` och `vantar_datum = galler_fran`, så att *Styrdokument*, *Idag* och räkneverken inte visar det som *Saknas*.
   - När ett äldre beslut gäller i dag *och* ett nytt väntar visas även `nytt_galler_fran`. Behörighetskontrollen (`delegation.galler` / `kan_besluta`) förblir oförändrad tills startdagen infaller.
+- **SK4 — Fastställande via signerat protokoll eller ärende (`beslut_ref`, `beslut_paragraf`):**
+  - Styrelsen skriver i praktiken sällan under varje policy separat utan antar flera styrdokument samtidigt i ett signerat styrelseprotokoll.
+  - `styrdokument` får kolumnerna `beslut_handling_id`, `beslut_arende_id` och `beslut_paragraf`.
+  - På `/installningar/styrdokument/{nyckel}` (i *Koppla befintlig handling*, *AI-sök* och *Har ni redan ett underskrivet dokument?*) kan man i stället för att kryssa i *"Dokumentet är underskrivet"* välja ett signerat protokoll/beslut (`beslut_ref = h:<id>` eller `a:<id>`) + valfri paragraf (`§ 7`).
+  - Valet uppfyller underskriftskravet utan separat kryssruta, sätter `signering = 'PROTOKOLL'`, länkas automatiskt i `styrelse_protokoll_beslut` om handlingen är ett registrerat styrelseprotokoll, visas klickbart under *Läget* och *Styrdokument*-översikten, och senast använda protokoll förväljs på nästa styrdokument.
+  - Elevärenden och sekretessmarkerade handlingar nekas som `beslut_ref` (400).
 
 ## Status
 
@@ -30,3 +36,4 @@
 | `styrdokument.py` (`koppla_befintlig_handling`, `kandidat_handlingar`, `sok_passande_handlingar`, `lage` för `VANTAR`) | Klar |
 | Rutter i `styrdokument_rutter.py`, `KLART_API`, mallar (`styrdokument_sida.html`, `styrdokument.html`), `ui.py` | Klar |
 | Referensdokumentation (`http-api.md`) + full testsvit (`1877 passed`) + deploy + tagg `v2026.12.16.9` | Klar |
+| SK4: Fastställande via protokoll/ärende (`beslut_ref`, `beslut_paragraf`, `1878 passed`) + `v2026.12.16.10` | Klar |

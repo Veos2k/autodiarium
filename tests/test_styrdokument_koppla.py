@@ -187,3 +187,97 @@ def test_sk3_framtida_delegation_visas_inte_som_saknas(env):
     assert rad["data-lage"] == "GALLER"
     assert "Gäller från" in rad.get_text()
     assert "Saknas" not in rad.get_text()
+
+
+def test_sk4_faststall_genom_protokoll_handling_och_arende(env):
+    """T1 + T4 + SK4: Koppla/ladda upp styrdokument med ett signerat protokoll (handling) eller ärende som
+    beslutsunderlag — kräver inte separat underskriftskryssruta på själva policyn, visar klickbar länk under Läget,
+    kopplar styrelse_protokoll_beslut automatiskt och förväljer senaste protokollet på nästa styrdokument."""
+    from diarium import styrdokument as sd
+    from diarium.db import connect
+
+    client, db = env
+    logga_in(client, "ADMIN")
+
+    # 1. Skapa en befintlig policyhandling och ett signerat styrelseprotokoll (via HTTP T1).
+    pol_hid = _skapa_policy_handling(
+        client,
+        namn="Policy_offentlighet_2027.txt",
+        text="Policy för offentlighet och meddelarskydd antagen vid styrelsemöte.",
+    )
+    r_prot = client.post(
+        "/api/styrelsen/protokoll",
+        files={"file": ("Styrelseprotokoll_2026-12-14.pdf", b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n", "application/pdf")},
+        data={"sammantrade": "2026-12-14", "bekraftar": "1"},
+        headers=_h(client),
+    )
+    assert r_prot.status_code in (200, 201), r_prot.text
+
+    conn = connect(db)
+    try:
+        prot = conn.execute("SELECT id, handling_id FROM styrelse_protokoll ORDER BY id DESC LIMIT 1").fetchone()
+        prot_pid, prot_hid = prot["id"], prot["handling_id"]
+        prot_aid = conn.execute("SELECT arende_id FROM handling WHERE id = ?", (prot_hid,)).fetchone()["arende_id"]
+        elev_aid = conn.execute("SELECT id FROM arende WHERE typ = 'KRANKNING' LIMIT 1").fetchone()
+        elev_aid = elev_aid["id"] if elev_aid else None
+    finally:
+        conn.close()
+
+    # 2. Koppla policy_offentlighet med beslut_ref=h:<prot_hid> och paragraf § 7 UTAN bekraftar=1!
+    r_koppla = client.post(
+        "/api/styrdokument/policy_offentlighet/koppla-handling",
+        data={"handling_id": str(pol_hid), "beslut_ref": f"h:{prot_hid}", "beslut_paragraf": "§ 7"},
+        headers=_h(client),
+    )
+    assert r_koppla.status_code == 200, r_koppla.text
+
+    conn = connect(db)
+    try:
+        g = sd.gallande(conn, "policy_offentlighet")
+        assert g is not None and g["handling_id"] == pol_hid
+        assert g["signering"] == "PROTOKOLL"
+        assert g["beslut_handling_id"] == prot_hid
+        assert g["beslut_paragraf"] == "§ 7"
+        # Auto-kopplad i styrelse_protokoll_beslut!
+        pb = conn.execute(
+            "SELECT paragraf FROM styrelse_protokoll_beslut WHERE protokoll_id = ? AND styrdokument_id = ?",
+            (prot_pid, g["id"]),
+        ).fetchone()
+        assert pb is not None and pb["paragraf"] == "§ 7"
+    finally:
+        conn.close()
+
+    # T4: Sidan visar beslutslänken till protokollet, och översikten visar "fastställt i protokoll".
+    s_pol = BeautifulSoup(client.get("/installningar/styrdokument/policy_offentlighet").text, "html.parser")
+    lage_txt = s_pol.select_one("#lage").get_text(" ", strip=True)
+    assert "Gäller" in lage_txt and "§ 7" in lage_txt
+    assert s_pol.select_one(f'#lage a[href="/handlingar/{prot_hid}"]') is not None
+    ov = BeautifulSoup(client.get("/installningar/styrdokument").text, "html.parser")
+    rad_pol = next(tr for tr in ov.select("table.styrdokument tbody tr") if "meddelarskydd" in tr.get_text().lower())
+    assert "fastställt i protokoll" in rad_pol.get_text().lower()
+
+    # 3. Nästa styrdokument förväljer senaste protokollet i beslut_ref-listan.
+    s_nasta = BeautifulSoup(client.get("/installningar/styrdokument/riktlinje_personal").text, "html.parser")
+    opt = s_nasta.select_one(f'#sd-koppla-beslut option[value="h:{prot_hid}"]')
+    assert opt is not None and opt.has_attr("selected")
+
+    # 4. Ladda upp färdigt dokument kopplat till ärende (a:<prot_aid>) UTAN bekraftar=1!
+    r_fard = client.post(
+        "/api/styrdokument/riktlinje_personal/fardigt",
+        files={"file": ("Riktlinje_personal.pdf", b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n", "application/pdf")},
+        data={"beslut_ref": f"a:{prot_aid}", "beslut_paragraf": "§ 8"},
+        headers=_h(client),
+    )
+    assert r_fard.status_code == 200, r_fard.text
+    s_rikt = BeautifulSoup(client.get("/installningar/styrdokument/riktlinje_personal").text, "html.parser")
+    assert s_rikt.select_one(f'#lage a[href="/arenden/{prot_aid}"]') is not None
+
+    # 5. Elevärende nekas som beslut_ref (400).
+    if elev_aid:
+        r_elev = client.post(
+            "/api/styrdokument/beslut_avgifter/koppla-handling",
+            data={"handling_id": str(pol_hid), "beslut_ref": f"a:{elev_aid}"},
+            headers=_h(client),
+        )
+        assert r_elev.status_code == 400
+
