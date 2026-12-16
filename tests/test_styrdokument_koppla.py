@@ -321,6 +321,8 @@ def test_sk5_sk6_dag1_framtida_delegation_och_egen_ihp_aktivera_direkt(env):
     steg = [li.get_text(" ", strip=True) for li in s_idag.select("#dag1-checklista li.dag1-steg")]
     assert any("Användare och beslutsrätt" in t and "Klart" in t for t in steg), steg
     assert any("E-post och Personalingång" in t and "Saknas:" in t and "e-postdomän" in t.lower() for t in steg), steg
+    steg2_a = s_idag.select_one("#dag1-checklista a[href='/installningar#eht_anmal_doman']")
+    assert steg2_a is not None, "Saknad e-postdomän ska länka direkt till #eht_anmal_doman så rätt sektion öppnas"
 
     # 2. SK6: Ladda upp skolans egen IHP + signerat styrelseprotokoll, spara egen_plan=1 -> ingen AI-granskning krävs!
     ihp_hid = _skapa_policy_handling(

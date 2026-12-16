@@ -3832,15 +3832,19 @@ def register_ui_routes(app):
         dold = bool(row and row["dag1_dold"])
         inst = {r["nyckel"]: (r["varde"] or "").strip() for r in conn.execute("SELECT nyckel, varde FROM installning")}
         from . import delegation as _del, epost as _ep, ihp as _ihp, kallor as _kl, styrdokument as _sd
-        steg1_saknas = [namn for k, namn in (("huvudman_namn", "huvudmans namn"), ("huvudman_orgnr", "organisationsnummer"),
-                                             ("huvudman_epost", "e-postadress")) if not inst.get(k)]
+        steg1_saknas = [(k, namn) for k, namn in (("huvudman_namn", "huvudmans namn"), ("huvudman_orgnr", "organisationsnummer"),
+                                                  ("huvudman_epost", "e-postadress")) if not inst.get(k)]
         steg1_klar = not steg1_saknas
+        steg1_lank = f"/installningar#{steg1_saknas[0][0]}" if steg1_saknas else "/installningar#grupp-skolan"
         steg2_saknas = []
         if not inst.get("eht_anmal_doman"):
             steg2_saknas.append("skolans e-postdomän för Personalingången")
-        if not (_ep.installd() or _ep.imap_konto() or _kl.mappar(conn)):
+        har_intag = bool(_ep.installd() or _ep.imap_konto() or _kl.mappar(conn))
+        if not har_intag:
             steg2_saknas.append("e-postserver (SMTP/IMAP) eller inlämningsmapp")
         steg2_klar = not steg2_saknas
+        steg2_lank = ("/installningar#eht_anmal_doman" if not inst.get("eht_anmal_doman")
+                      else ("/installningar#epost" if not har_intag else "/installningar#kallor"))
         aktiva_anv = conn.execute("SELECT COUNT(*) FROM anvandare WHERE aktiv = 1").fetchone()[0]
         har_delegation = _del.galler(conn) is not None or _del.vantande(conn) is not None
         steg3_saknas = []
@@ -3849,6 +3853,8 @@ def register_ui_routes(app):
         if not har_delegation:
             steg3_saknas.append("styrelsens delegationsbeslut")
         steg3_klar = not steg3_saknas
+        steg3_lank = ("/installningar#anvandare-sektion" if aktiva_anv < 2
+                      else ("/installningar#vem-far-besluta" if not har_delegation else "/installningar#anvandare-sektion"))
         _ihp.forbered(conn)
         steg4_klar = _ihp.gallande(conn) is not None
         if sd_akt is None:
@@ -3858,16 +3864,16 @@ def register_ui_routes(app):
         steg = [
             {"nr": 1, "nyckel": "huvudman", "titel": "Skolan och kontaktuppgifter",
              "text": "Fyll i huvudmans namn, organisationsnummer och e-postadress." if steg1_klar
-                     else f"Saknas: {', '.join(steg1_saknas)}.",
-             "lank": "/installningar#grupp-skolan", "klar": steg1_klar},
+                     else f"Saknas: {', '.join(n for _, n in steg1_saknas)}.",
+             "lank": steg1_lank, "klar": steg1_klar},
             {"nr": 2, "nyckel": "intag", "titel": "E-post och Personalingång",
              "text": "E-postdomän för Personalingång och e-post eller inlämningsmapp är inställt." if steg2_klar
                      else f"Saknas: {', '.join(steg2_saknas)}. (Inlämningsmappar behövs inte om ni använder e-post eller registrerar manuellt.)",
-             "lank": "/installningar#grupp-vagar-in", "klar": steg2_klar},
+             "lank": steg2_lank, "klar": steg2_klar},
             {"nr": 3, "nyckel": "anvandare", "titel": "Användare och beslutsrätt",
              "text": "Kollegor och styrelsens delegationsbeslut (Vem får besluta?) är på plats." if steg3_klar
                      else f"Saknas: {', '.join(steg3_saknas)}.",
-             "lank": "/installningar#grupp-anvandare", "klar": steg3_klar},
+             "lank": steg3_lank, "klar": steg3_klar},
             {"nr": 4, "nyckel": "ihp", "titel": "Informationshanteringsplan (IHP)",
              "text": "Gå igenom bevarandetiderna och låt styrelsen fastställa planen (eller aktivera er egna fastställda plan).",
              "lank": "/installningar/ihp", "klar": steg4_klar},
