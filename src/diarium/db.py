@@ -1162,6 +1162,21 @@ CREATE TABLE IF NOT EXISTS styrdok_underskrift (
     text_sha256 TEXT NOT NULL,
     UNIQUE (styrdokument_id, anvandare_id)
 );
+-- Karantän för automatiska mejl och massutskick innan de får diarienummer (beslut av användaren 2026-12-16,
+-- docs/plan/2026-12-16_epost_filter.md).
+CREATE TABLE IF NOT EXISTS epost_karantan (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    message_id TEXT,
+    avsandare TEXT NOT NULL,
+    mottagare TEXT,
+    amne TEXT,
+    utdrag TEXT,
+    orsak TEXT NOT NULL,
+    inkom_at TEXT,
+    skapad_at TEXT NOT NULL,
+    fil_sha256 TEXT NOT NULL,
+    fil_storlek INTEGER NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_beslut_arende ON beslut(arende_id);
 
 

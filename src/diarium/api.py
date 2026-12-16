@@ -676,7 +676,7 @@ async def installningar_uppgifter_post(request: Request):
 
 
 EPOST_NYCKLAR = ("smtp_host", "smtp_port", "smtp_user", "smtp_pass", "smtp_from", "publik_url",
-                 "imap_pa", "imap_host")
+                 "imap_pa", "imap_host", "epost_karantan_pa")
 
 
 def _epost_fel(nyckel, val):
@@ -771,6 +771,109 @@ async def installningar_epost_prov_post(request: Request):
     from html import escape
     return HTMLResponse(f'<p class="notis klar" role="status">Provmejlet är skickat till {escape(till)}. '
                         'Titta i inkorgen – och i skräpposten om det inte syns.</p>')
+
+
+@app.post("/api/epost-filter/karantan/slang-alla")
+async def epost_karantan_slang_alla(request: Request):
+    """Släng alla väntande bortsorterade mejl utan diarienummer (EF3, beslut av användaren 2026-12-16)."""
+    user = require_role(request, "ADMIN", "SYSADMIN")
+    from . import epost_filter
+    conn = get_db()
+    try:
+        antal = epost_filter.slang_alla_karantan(conn, get_store(), aktor_id=user["id"])
+    finally:
+        conn.close()
+    msg = (f"Klart. {antal} {'bortsorterat mejl slängdes' if antal == 1 else 'bortsorterade mejl slängdes'}."
+           if antal else "Det fanns inga bortsorterade mejl kvar.")
+    return Response(status_code=204, headers=kvitto(msg, **{"HX-Refresh": "true"}))
+
+
+@app.post("/api/epost-filter/karantan/{id}/slang")
+async def epost_karantan_slang(request: Request, id: int):
+    """Släng ett bortsorterat mejl utan diarienummer (EF3, beslut av användaren 2026-12-16)."""
+    user = require_role(request, "ADMIN", "SYSADMIN")
+    from . import epost_filter
+    conn = get_db()
+    try:
+        epost_filter.slang_karantan(conn, get_store(), id, aktor_id=user["id"], ignorera_avsandare=False)
+    except LookupError:
+        raise HTTPException(404, "Mejlet finns inte längre i listan.")
+    finally:
+        conn.close()
+    return Response(status_code=204, headers=kvitto("Klart. Mejlet är slängt utan diarienummer.", **{"HX-Refresh": "true"}))
+
+
+@app.post("/api/epost-filter/karantan/{id}/slang-ignorera")
+async def epost_karantan_slang_ignorera(request: Request, id: int):
+    """Släng ett bortsorterat mejl och ignorera avsändaren framöver (EF1/EF3, beslut av användaren 2026-12-16)."""
+    user = require_role(request, "ADMIN", "SYSADMIN")
+    from . import epost_filter
+    conn = get_db()
+    try:
+        res = epost_filter.slang_karantan(conn, get_store(), id, aktor_id=user["id"], ignorera_avsandare=True)
+    except LookupError:
+        raise HTTPException(404, "Mejlet finns inte längre i listan.")
+    finally:
+        conn.close()
+    msg = ("Klart. Mejlet är slängt och avsändaren ignoreras automatiskt framöver."
+           if res["ignorerad"] else "Klart. Mejlet är slängt.")
+    return Response(status_code=204, headers=kvitto(msg, **{"HX-Refresh": "true"}))
+
+
+@app.post("/api/epost-filter/karantan/{id}/ta-in")
+async def epost_karantan_ta_in(request: Request, id: int):
+    """Ta in ett bortsorterat mejl i diariet som en vanlig handling (EF3, beslut av användaren 2026-12-16)."""
+    user = require_role(request, "ADMIN", "SYSADMIN")
+    from . import epost_filter
+    conn = get_db()
+    try:
+        hid = epost_filter.ta_in_karantan(conn, get_store(), id, aktor_id=user["id"])
+    except LookupError:
+        raise HTTPException(404, "Mejlet finns inte längre i listan.")
+    finally:
+        conn.close()
+    return Response(status_code=204, headers=kvitto(
+        "Klart. Mejlet är registrerat i diariet och ligger nu under Att granska.",
+        **{"HX-Refresh": "true", "X-Handling-Id": str(hid)},
+    ))
+
+
+@app.post("/api/epost-filter/regler")
+async def epost_filter_regel_lagg_till(request: Request):
+    """Lägg till en ignoreringsregel för inkommande e-post (EF1, beslut av användaren 2026-12-16)."""
+    user = require_role(request, "ADMIN", "SYSADMIN")
+    from . import epost_filter
+    form = await request.form()
+    typ = str(form.get("typ") or "").strip()
+    varde = str(form.get("varde") or "").strip()
+    notering = str(form.get("notering") or "").strip()
+    conn = get_db()
+    try:
+        epost_filter.lagg_till_regel(conn, typ, varde, notering=notering, aktor_id=user["id"])
+    except ValueError as e:
+        falt = "epost-regel-typ" if typ not in epost_filter.REGEL_TYPER else "epost-regel-varde"
+        raise HTTPException(400, str(e), headers={"X-Fel-Falt": falt})
+    finally:
+        conn.close()
+    return Response(status_code=204, headers=kvitto("Klart. Ignoreringsregeln är sparad.", **{"HX-Refresh": "true"}))
+
+
+@app.post("/api/epost-filter/regler/ta-bort")
+async def epost_filter_regel_ta_bort(request: Request):
+    """Ta bort en ignoreringsregel för inkommande e-post (EF1, beslut av användaren 2026-12-16)."""
+    user = require_role(request, "ADMIN", "SYSADMIN")
+    from . import epost_filter
+    form = await request.form()
+    typ = str(form.get("typ") or "").strip()
+    varde = str(form.get("varde") or "").strip()
+    conn = get_db()
+    try:
+        borttagen = epost_filter.ta_bort_regel(conn, typ, varde, aktor_id=user["id"])
+    finally:
+        conn.close()
+    if not borttagen:
+        raise HTTPException(404, "Regeln hittades inte.")
+    return Response(status_code=204, headers=kvitto("Klart. Ignoreringsregeln är borttagen.", **{"HX-Refresh": "true"}))
 
 
 SKOLREGISTER_NYCKLAR = ("google_admin", "google_elev_ou", "google_personal_ou", "google_mentor_prefix",

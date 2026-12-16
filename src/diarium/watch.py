@@ -14,6 +14,7 @@ from .db import connect
 from .store import get_store
 from .intake import ingest
 from .epost import eget_utskick
+from . import epost_filter
 
 
 VILA = 10  # sekunder: en fil som ändrats nyss kan skannern fortfarande skriva, den tas nästa varv
@@ -270,6 +271,17 @@ def poll_imap():
                 if eget_utskick(msg):  # diariets eget mejl registreras aldrig (användaren 2026-11-02)
                     imap.store(msg_id, "+FLAGS", r"\Seen")
                     continue
+                utslag, orsak = epost_filter.bedom_mejl(conn, msg)
+                if utslag == "IGNORERA":
+                    epost_filter.rakna_ignorerat(conn)
+                    imap.store(msg_id, "+FLAGS", r"\Seen")
+                    print(f"Skipped filtered IMAP: {message_id or 'unknown'} ({orsak})")
+                    continue
+                if utslag == "KARANTAN":
+                    epost_filter.lagg_i_karantan(conn, store, raw, msg, orsak, inkom_at=inkom)
+                    imap.store(msg_id, "+FLAGS", r"\Seen")
+                    print(f"Quarantined IMAP: {message_id or 'unknown'} ({orsak})")
+                    continue
                 ingest(conn, store, raw, f"imap-{message_id or 'unknown'}.eml",
                        "application/eml", aktor=("SYSTEM", "imap"), inkom=inkom)
                 # Mark as seen
@@ -352,11 +364,21 @@ def _imap_hamta(conn, store, imap, senaste):
                 imap.uid("store", uid, "+FLAGS", r"\Seen")
                 print(f"Skipped own IMAP: {message_id or 'unknown'}")
             else:
-                ingest(conn, store, raw, f"imap-{message_id or 'unknown'}.eml", "application/eml",
-                       aktor=("SYSTEM", "imap"), inkom=inkom)
-                imap.uid("store", uid, "+FLAGS", r"\Seen")
-                print(f"Ingested IMAP: {message_id or 'unknown'}")
-                nya += 1
+                utslag, orsak = epost_filter.bedom_mejl(conn, msg)
+                if utslag == "IGNORERA":
+                    epost_filter.rakna_ignorerat(conn)
+                    imap.uid("store", uid, "+FLAGS", r"\Seen")
+                    print(f"Skipped filtered IMAP: {message_id or 'unknown'} ({orsak})")
+                elif utslag == "KARANTAN":
+                    epost_filter.lagg_i_karantan(conn, store, raw, msg, orsak, inkom_at=inkom)
+                    imap.uid("store", uid, "+FLAGS", r"\Seen")
+                    print(f"Quarantined IMAP: {message_id or 'unknown'} ({orsak})")
+                else:
+                    ingest(conn, store, raw, f"imap-{message_id or 'unknown'}.eml", "application/eml",
+                           aktor=("SYSTEM", "imap"), inkom=inkom)
+                    imap.uid("store", uid, "+FLAGS", r"\Seen")
+                    print(f"Ingested IMAP: {message_id or 'unknown'}")
+                    nya += 1
         except Exception as e:
             # Gick det inte att registrera mejlet flyttar vi inte fram senaste: nästa varv försöker igen.
             # Efter tre försök hoppar vi över det, så att ett trasigt mejl inte stoppar alla andra

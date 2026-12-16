@@ -410,6 +410,13 @@ def att_gora(conn, user, now=None):
             ut.append(("tjanst", f"Begäran om uppgifter (personal): {kort}" if kort else "Begäran om uppgifter (personal). Pröva och svara",
                        f"/tjanst/{t['id']}", "", 2, f"tj{t['id']}"))
     if roll == "ADMIN":
+        # Bortsorterad e-post (systemmejl/massutskick i karantän före diarienummer, beslut av användaren 2026-12-16).
+        from . import epost_filter
+        n_kar = epost_filter.antal_karantan(conn)
+        if n_kar:
+            ut.append(("in", f"{n_kar} {'bortsorterat mejl' if n_kar == 1 else 'bortsorterade mejl'} att kontrollera",
+                       "/#epost-karantan", "", 3, "epost-karantan"))
+    if roll == "ADMIN":
         # Filer från /lamna-in som AI-stödet inte registrerade själv (L6, docs/plan/2026-11-19_lamna_in.md).
         from .inlamning import att_besluta
         n = len(att_besluta(conn))
@@ -777,6 +784,12 @@ KLART_API = [
     ("POST", r"/api/installningar/uppgifter", "Klart. Uppgifterna är sparade."),
     ("POST", r"/api/installningar/epost", "Klart. E-postinställningarna är sparade."),
     ("POST", r"/api/installningar/epost/prov", "Klart. Provmejlet är skickat."),
+    ("POST", r"/api/epost-filter/karantan/slang-alla", "Klart. Alla bortsorterade mejl är slängda."),
+    ("POST", r"/api/epost-filter/karantan/\d+/slang-ignorera", "Klart. Mejlet är slängt och avsändaren ignoreras framöver."),
+    ("POST", r"/api/epost-filter/karantan/\d+/slang", "Klart. Mejlet är slängt."),
+    ("POST", r"/api/epost-filter/karantan/\d+/ta-in", "Klart. Mejlet är registrerat i diariet."),
+    ("POST", r"/api/epost-filter/regler/ta-bort", "Klart. Ignoreringsregeln är borttagen."),
+    ("POST", r"/api/epost-filter/regler", "Klart. Ignoreringsregeln är sparad."),
     ("POST", r"/api/installningar/skolregister/importera", "Klart. Skolregistret är importerat."),
     ("POST", r"/api/installningar/skolregister/person/\d+/aktiv", "Klart. Personens status är ändrad."),
     ("POST", r"/api/installningar/skolregister/person", "Klart. Personen är tillagd i skolregistret."),

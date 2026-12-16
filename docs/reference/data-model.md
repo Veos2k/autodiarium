@@ -255,6 +255,13 @@ The agent loop (`inlamning.rensa`) deletes drafts after 24 hours and decided row
 All columns: `id`, `token_hash`, `status`, `epost`, `namn`, `vad`, `riktning`, `kanal`, `datum`, `filnamn`, `mime`, `storlek`, `sha256`,, `ai_elev` (1: the AI judged that the file may concern a pupil, E4; never registered automatically), `samtal_id` (the chat about the file, E5)
 `data`, `skapad_at`, `giltig_till`, `inlamnad_at`, `ai_forslag`, `ai_skal`, `ai_at`, `beslut_av`, `beslut_at`,
 `beslut_skal`, `mejl_fel`, `handling_id`
+
+### `epost_karantan`
+
+Automated/bulk incoming IMAP e-mails held for quick registrar/sysadmin triage on Idag before receiving a diary number (`epost_filter.py`, `docs/plan/2026-12-16_epost_filter.md`, 29 kap. 16 e § skollagen). Raw `.eml` bytes live in `Store` (`fil_sha256`) while waiting; discarding deletes both the row and any unreferenced blob, and promoting calls `intake.ingest` with the original `inkom_at` preserved.
+
+All columns: `id`, `message_id`, `avsandare`, `mottagare`, `amne`, `utdrag`, `orsak`, `inkom_at`, `skapad_at`, `fil_sha256`, `fil_storlek`
+
 ### `huvudman_anmalan`
 
 A report or an alarm to the governing body (user decision 2026-10-24). The principal reports a kränkning

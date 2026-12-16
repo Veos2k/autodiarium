@@ -481,6 +481,11 @@ adressen som användarnamn. Fråga den som sköter Microsoft 365 om kontot får 
         <input type="text" id="imap_host" name="imap_host" value="{{ imap_host }}" placeholder="till exempel imap.gmail.com">
         <small>Lämna tom om SMTP-servern är smtp.gmail.com. Annars: imap.<em>din-server</em></small>
     </div>
+    <div class="form-row">
+        <input type="hidden" name="epost_karantan_pa" value="0">
+        <label><input type="checkbox" name="epost_karantan_pa" value="1"{% if epost_karantan_pa %} checked{% endif %}> Lägg automatiska systemmejl och massutskick i <strong>Bortsorterad e-post</strong> på Idag innan de får diarienummer</label>
+        <small>Hantera väntande mejl ({{ epost_karantan_antal }}) och ignoreringsregler ({{ epost_regler_antal }}) direkt under <a href="/#epost-karantan">Bortsorterad e-post på Idag</a>.</small>
+    </div>
     {% if imap_lage.ansluten %}
     <p role="status">Ansluten – väntar på mejl.</p>
     {% elif imap_lage.fel %}

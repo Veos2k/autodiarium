@@ -224,6 +224,73 @@ Du kan fylla i uppgifterna själv genom att öppna handlingen.</p>
 <p class="tom-text tom-ruta">Inget att granska just nu.</p>
 {% endif %}
 </details>
+{# Bortsorterad e-post (karantän + ignoreringsregler före diariet, beslut av användaren 2026-12-16). Syns för både registrator och systemadmin. #}
+<details class="kort fallbar fas-yta fas-in{% if not epost_karantan %} tom{% endif %}" id="epost-karantan"{% if epost_karantan %} open{% endif %}>
+<summary><span class="del-ikon">{{ ikon("brev") }}</span><span class="fas fas-in">Ta emot</span><h2 id="epost-karantan-rubrik">Bortsorterad e-post</h2><span class="kort-om lage-rad">{% if epost_karantan %}<span class="badge badge-varning">{{ epost_karantan | length }} att kontrollera</span>{% else %}Inget att kontrollera{% endif %}{% if epost_regler %} <span class="badge">{{ epost_regler | length }} {{ "regel" if epost_regler | length == 1 else "regler" }}</span>{% endif %}</span></summary>
+<div class="kort-hjalp-rad"><span>Systemmejl och massutskick hamnar här i stället för att få diarienummer.</span> {% call hjalp("epost-karantan-hjalp", "Om Bortsorterad e-post") %}Automatiska mejl (t.ex. från Nextcloud, <code>noreply@</code> eller e-postlistor) läggs här utan diarienummer. Släng det som inte hör till diariet — eller klicka <strong>Släng och ignorera avsändaren</strong> så hoppas den avsändaren över automatiskt framöver. Om ett viktigt mejl råkat hamna här tar du in det i diariet med ursprunglig inkomsttid bevarad (29 kap. 16 e § skollagen).{% endcall %}</div>
+{% if epost_karantan %}
+<table class="kortlista" id="epost-karantan-lista" aria-labelledby="epost-karantan-rubrik">
+    <thead>
+        <tr>
+            <th scope="col">Inkom</th>
+            <th scope="col">Från och ämne</th>
+            <th scope="col">Orsak</th>
+            <th scope="col">Åtgärd</th>
+        </tr>
+    </thead>
+    <tbody>
+    {% for m in epost_karantan %}
+        <tr>
+            <td class="nowrap">{{ m.inkom_at | datum }}</td>
+            <td><strong>{{ m.avsandare }}</strong><br>{{ m.amne }}{% if m.mottagare %}<br><small>Till: {{ m.mottagare }}</small>{% endif %}{% if m.utdrag %}<br><small>{{ m.utdrag }}</small>{% endif %}</td>
+            <td><span class="badge">{{ m.orsak }}</span></td>
+            <td class="knapprad">
+                <form hx-post="/api/epost-filter/karantan/{{ m.id }}/slang" hx-disabled-elt="button" class="inline"><button type="submit" class="sekundar liten">Släng</button></form>
+                <form hx-post="/api/epost-filter/karantan/{{ m.id }}/slang-ignorera" hx-disabled-elt="button" class="inline"><button type="submit" class="sekundar liten">Släng &amp; ignorera avsändaren</button></form>
+                <form hx-post="/api/epost-filter/karantan/{{ m.id }}/ta-in" hx-disabled-elt="button" class="inline"><button type="submit" class="liten">Ta in i diariet</button></form>
+            </td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% if epost_karantan | length >= 2 %}
+<div class="knapprad">
+    <form hx-post="/api/epost-filter/karantan/slang-alla" hx-disabled-elt="button" class="inline"><button type="submit" class="sekundar liten">Släng alla {{ epost_karantan | length }} bortsorterade</button></form>
+</div>
+{% endif %}
+{% else %}
+<p class="tom-text tom-ruta">Inga bortsorterade mejl väntar just nu.{% if epost_filter_stat.antal %} {{ epost_filter_stat.antal }} mejl har hoppats över automatiskt av dina regler.{% endif %}</p>
+{% endif %}
+<details id="epost-regler" class="sektion-under">
+    <summary><strong>Ignorerade avsändare och regler</strong> <small>({{ epost_regler | length }} {{ "aktiv regel" if epost_regler | length == 1 else "aktiva regler" }}{% if epost_filter_stat.antal %} · {{ epost_filter_stat.antal }} överhoppade mejl{% endif %})</small></summary>
+    <p><small>Mejl som matchar en regel nedan hoppas över helt innan diarieföring och utan att hamna i listan ovan.</small></p>
+    {% if epost_regler %}
+    <table class="kortlista" id="epost-regler-tabell">
+        <thead><tr><th scope="col">Typ</th><th scope="col">Värde</th><th scope="col"><span class="visually-hidden">Ta bort</span></th></tr></thead>
+        <tbody>
+        {% for r in epost_regler %}
+            <tr>
+                <td>{{ r.typ_namn }}</td>
+                <td><code>{{ r.varde }}</code>{% if r.notering %} <small>{{ r.notering }}</small>{% endif %}</td>
+                <td class="knapprad"><form hx-post="/api/epost-filter/regler/ta-bort" hx-disabled-elt="button" class="inline"><input type="hidden" name="typ" value="{{ r.typ }}"><input type="hidden" name="varde" value="{{ r.varde }}"><button type="submit" class="sekundar liten">Ta bort</button></form></td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="tom-text">Inga ignoreringsregler tillagda än.</p>
+    {% endif %}
+    <form hx-post="/api/epost-filter/regler" hx-disabled-elt="button" class="knapprad" id="epost-regel-form" data-kraver-inmatning>
+        <label for="epost-regel-typ" class="visually-hidden">Regeltyp</label>
+        <select id="epost-regel-typ" name="typ">
+            {% for kod, namn in epost_regel_typer.items() %}<option value="{{ kod }}">{{ namn }}</option>{% endfor %}
+        </select>
+        <label for="epost-regel-varde" class="visually-hidden">Adress, domän eller ord</label>
+        <input type="text" id="epost-regel-varde" name="varde" required placeholder="t.ex. nextcloud@skolan.se eller alla@skolan.se" autocomplete="off">
+        <button type="submit" class="liten">Lägg till regel</button>
+    </form>
+</details>
+</details>
 {% endif %}
 {% include "_idag_pagaende.html" %}
 {% include "_idag_sedan_sist.html" %}

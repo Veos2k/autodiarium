@@ -1329,7 +1329,7 @@ def register_ui_routes(app):
             from .tjanst import att_gora as tjanst_att_gora
             from .service import notiser_sedan_sist, auto_godkann_pa as _auto_godkann_pa, godkann_hinder as _godkann_hinder, tagg_forslag
             from .idag import pagaende_processer
-            from . import semesterlage as _semesterlage, styrdokument as _sd
+            from . import semesterlage as _semesterlage, styrdokument as _sd, epost_filter as _epost_filter
             sd_akt = _sd.aktuella(conn)[0] if user["roll"] == "ADMIN" else None
             dag1 = _dag1_checklista(conn, user, sd_akt=sd_akt) if user["roll"] == "ADMIN" else None
             html = render_template("idag.html", {
@@ -1339,6 +1339,11 @@ def register_ui_routes(app):
                 "semester": _semesterlage.status_for(conn, user["id"]),
                 "tjanst": tjanst_att_gora(conn, user["roll"]),
                 "pagaende": pagaende_processer(conn, user=user),
+                "epost_karantan": _epost_filter.hamta_karantan(conn) if user["roll"] == "ADMIN" else [],
+                "epost_regler": _epost_filter.regler(conn) if user["roll"] == "ADMIN" else [],
+                "epost_filter_stat": _epost_filter.ignorerade_statistik(conn) if user["roll"] == "ADMIN" else {"antal": 0},
+                "epost_regel_typer": _epost_filter.REGEL_TYPER,
+                "epost_karantan_pa": _epost_filter.karantan_pa(conn) if user["roll"] == "ADMIN" else False,
                 # hinder: handlingen måste öppnas för att godkännas (larm utan prövad sekretess, förslag om begäran,
                 # eller ingen process).
                 "ogranskade": [dict(r, hinder=_godkann_hinder(r)) for r in ogranskade],
@@ -5366,6 +5371,7 @@ def register_ui_routes(app):
                 "elever": conn.execute("SELECT COUNT(*) FROM person WHERE typ = 'ELEV' AND aktiv = 1").fetchone()[0],
                 "personal": conn.execute("SELECT COUNT(*) FROM person WHERE typ = 'PERSONAL' AND aktiv = 1").fetchone()[0],
             }
+            epost_karantan_antal = conn.execute("SELECT COUNT(*) FROM epost_karantan").fetchone()[0]
         finally:
             conn.close()
         
@@ -5404,6 +5410,9 @@ def register_ui_routes(app):
             "epost_pass_sparat": epost_pass_sparat,
             "imap_pa": settings.get("imap_pa", ""), "imap_host": settings.get("imap_host", ""),
             "imap_lage": json.loads(settings.get("imap_lage") or "{}"),
+            "epost_karantan_pa": settings.get("epost_karantan_pa", "1") != "0",
+            "epost_karantan_antal": epost_karantan_antal,
+            "epost_regler_antal": len(json.loads(settings.get("epost_ignorera") or "[]")),
             "user": user,
             "backup": backup,
             "inlamningsmappar": inlamningsmappar, "mapp_lage": mapp_lage,
