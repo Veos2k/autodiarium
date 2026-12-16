@@ -376,31 +376,44 @@ def _dolj_i(varde, rensa):
     return varde
 
 
+_GODKANN_ROLLER = ("BESLUTSFATTARE", "EHT")
+
+
 def att_granska(conn, user):
     """Avslutade elevärenden vars anonyma kopia väntar på att användaren läser och godkänner den: den som ansvarade
-    för ärendet, och rektorn när ingen aktiv användare ansvarade."""
+    för ärendet (eller hens aktiva ställföreträdare), och rektorn när ingen aktiv behörig användare ansvarade."""
     from .service import ELEVARENDE_TYPER
-    if user["roll"] not in ("BESLUTSFATTARE", "EHT"):
+    if user.get("roll") not in _GODKANN_ROLLER:
         return []
-    return [dict(r) for r in conn.execute(
-        f"SELECT a.id, a.arende_nr FROM arende a LEFT JOIN anvandare u ON u.id = a.tilldelad_id "
-        f"WHERE a.status = 'AVSLUTAD' AND a.anonymiserad_at IS NOT NULL AND a.anonym_godkand_at IS NULL "
-        f"AND a.typ IN ({','.join('?' * len(ELEVARENDE_TYPER))}) "
-        f"AND (a.tilldelad_id = ? OR (? AND COALESCE(u.aktiv, 0) = 0)) ORDER BY a.id",
-        (*ELEVARENDE_TYPER, user["id"], user["roll"] == "BESLUTSFATTARE"))]
+    rader = conn.execute(
+        f"SELECT id, arende_nr FROM arende "
+        f"WHERE status = 'AVSLUTAD' AND anonymiserad_at IS NOT NULL AND anonym_godkand_at IS NULL "
+        f"AND typ IN ({','.join('?' * len(ELEVARENDE_TYPER))}) ORDER BY id",
+        ELEVARENDE_TYPER).fetchall()
+    return [dict(r) for r in rader if far_godkanna(conn, r["id"], user)]
 
 
 def far_godkanna(conn, aid, user):
     """Får personen godkänna den anonyma kopian? Enligt planen (säkerhetsgranskningen pass 03, punkt 34) gör den
-    som ansvarar för ärendet det, och rektorn när ingen aktiv användare är ansvarig (fynd 2, 2026-12-16)."""
-    if user.get("roll") not in ("BESLUTSFATTARE", "EHT"):
+    som ansvarar för ärendet (eller hens aktiva ställföreträdare med behörig roll) det, och rektorn när ingen aktiv
+    behörig användare är ansvarig (fynd 2, 2026-12-16)."""
+    from . import auth, semesterlage
+    if user.get("roll") not in _GODKANN_ROLLER:
         return False
     r = conn.execute(
-        "SELECT a.tilldelad_id, COALESCE(u.aktiv, 0) AS aktiv FROM arende a "
+        "SELECT a.tilldelad_id, COALESCE(u.aktiv, 0) AS aktiv, u.roll AS ansv_roll FROM arende a "
         "LEFT JOIN anvandare u ON u.id = a.tilldelad_id WHERE a.id = ?", (aid,)).fetchone()
     if not r:
         return False
-    return r["tilldelad_id"] == user.get("id") or (user.get("roll") == "BESLUTSFATTARE" and not r["aktiv"])
+    tid = r["tilldelad_id"]
+    if tid == user.get("id"):
+        return True
+    if tid:
+        ers = semesterlage.aktiv_ersattare(conn, tid)
+        if ers and ers["id"] == user.get("id"):
+            return True
+    har_ansvarig = bool(tid and r["aktiv"] and (set(auth.anvandarens_roller(conn, tid, r["ansv_roll"])) & set(_GODKANN_ROLLER)))
+    return user.get("roll") == "BESLUTSFATTARE" and not har_ansvarig
 
 
 class Andrad(Exception):

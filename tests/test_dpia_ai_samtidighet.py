@@ -20,11 +20,11 @@ def test_tva_samtidiga_ai_starter_bara_ett_jobb(tmp_path, monkeypatch):
     monkeypatch.setattr(dpia, "_kor_ai", lambda *a: started.append(a))
     orig_lista = dpia.lista
 
-    def långsam_lista(conn):
+    def langsam_lista(conn):
         time.sleep(0.05)
         return orig_lista(conn)
 
-    monkeypatch.setattr(dpia, "lista", långsam_lista)
+    monkeypatch.setattr(dpia, "lista", langsam_lista)
     bar = threading.Barrier(2)
     fel = []
 

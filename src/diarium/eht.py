@@ -2064,9 +2064,13 @@ def register(app):
         """Godkänn den anonyma kopian, eller ta bort fler ord ur den (då ska den läsas och godkännas igen)."""
         from . import eht_anonym
         from .api import kvitto
+        from .service import ELEVARENDE_TYPER
         user = require_role(request, "BESLUTSFATTARE", "EHT")
         conn = get_db()
         try:
+            a = conn.execute("SELECT id, typ, anonymiserad_at FROM arende WHERE id = ?", (id,)).fetchone()
+            if not a or a["typ"] not in ELEVARENDE_TYPER or not a["anonymiserad_at"]:
+                raise HTTPException(404, "Det finns ingen anonym kopia av ärendet.")
             if not eht_anonym.far_godkanna(conn, id, user):
                 raise HTTPException(403, "Kopian godkänns av den som ansvarar för ärendet, eller av rektorn när ingen "
                                          "aktiv ansvarig finns.")

@@ -246,3 +246,15 @@ def test_skrivaren_mot_nextcloudmal(dav, env, monkeypatch):  # noqa: F811
     assert res["klar"] and [a for a in dav.anrop if a[0] not in ("PROPFIND", "GET")] == []
     assert diariemapp.vakt_status(conn) == "ok"
     conn.close()
+
+
+def test_avvisar_xml_med_doctype():
+    bomb = (b'<?xml version="1.0"?><!DOCTYPE lolz [<!ENTITY lol "lol">]>'
+            b'<d:multistatus xmlns:d="DAV:"><d:response><d:href>/x</d:href></d:response></d:multistatus>')
+    m = NextcloudMal("https://nc.test", "diarium-spegel", LOSEN, "Diarium",
+                     transport=httpx.MockTransport(lambda req: httpx.Response(207, content=bomb)))
+    try:
+        with pytest.raises(Otillganglig):
+            m.list("")
+    finally:
+        m.close()

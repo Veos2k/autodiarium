@@ -534,7 +534,7 @@ _LAS = threading.Lock()
 
 
 @contextmanager
-def _fillås(conn):
+def _fillas(conn):
     """Sant om ingen annan process kör diariemappen, annars False. Låset är en flock på en fil bredvid databasen,
     så att schematråden i webbtjänsten och kommandot diarium-diariemapp inte skriver i mappen samtidigt (fynd 4,
     granskningen 2026-12-16)."""
@@ -1140,7 +1140,7 @@ def _ledtrad(r, datum, arenden):
 
 def las_in(conn, store, mal, user):
     """Läs in manuellt förda handlingar. Låst mot andra processer runt hela inläsningen."""
-    with _fillås(conn) as fick:
+    with _fillas(conn) as fick:
         if not fick:
             return {"fel": "Diariemappen används av en annan process just nu. Försök igen om en minut."}
         return _las_in(conn, store, mal, user)
@@ -1293,7 +1293,7 @@ def synka(conn, store, mal=None, nu=None, full=False, **gransar):
     egen = mal is None
     startad = False
     try:
-        with _fillås(conn) as fick:
+        with _fillas(conn) as fick:
             if not fick:
                 return {"hoppade": "pagar"}
             _satt(conn, "diariemapp_kor", _utc())
@@ -1323,8 +1323,9 @@ def skriv_las_mig(conn, store, mal=None):
     """En sista LÄS MIG FÖRST när läget blir Manuellt ("Läge: Manuellt sedan …"). Sedan skrivs ingenting."""
     if not _LAS.acquire(blocking=False):
         return False
+    egen = mal is None
     try:
-        with _fillås(conn) as fick:
+        with _fillas(conn) as fick:
             if not fick:
                 return False
             mal = _hamta_mal(conn, mal)
@@ -1344,6 +1345,8 @@ def skriv_las_mig(conn, store, mal=None):
         return False
     finally:
         _LAS.release()
+        if egen and hasattr(mal, "close"):
+            mal.close()
 
 def _i_trad(fn, db_path, store):
     from .db import connect
@@ -1611,12 +1614,15 @@ def registrera_rutter(app):
 
         def forhand():  # i en egen tråd, med en egen anslutning: filservern får inte låsa webbservern
             c = get_db()
+            mal = None
             try:
                 mal = diariemapp_mal.mal_fran_installningar(c)
                 return (forhandsvisning(c, mal), "") if mal is not None else (None, "")
             except (Otillganglig, ValueError) as e:
                 return None, str(e)
             finally:
+                if mal is not None and hasattr(mal, "close"):
+                    mal.close()
                 c.close()
         rader, fel = await asyncio.to_thread(forhand)
         html = render_template("diariemapp_inlasning.html", {"active": "installningar", "user": user, "dm": data,
@@ -1769,10 +1775,13 @@ def registrera_rutter(app):
 
         def kor():
             c = get_db()
+            mal = None
             try:
                 mal = diariemapp_mal.mal_fran_installningar(c)
                 return las_in(c, _store_rot(), mal, user)
             finally:
+                if mal is not None and hasattr(mal, "close"):
+                    mal.close()
                 c.close()
         if not _LAS.acquire(blocking=False):
             raise HTTPException(409, "Autodiarium skriver i mappen just nu. Försök igen om en minut.")
@@ -1803,6 +1812,7 @@ def main(argv=None):
     p.add_argument("kommando", choices=("synka", "kontroll", "testa", "status"))
     a = p.parse_args(argv)
     conn = connect(db_sokvag())
+    mal = None
     try:
         if a.kommando == "status":
             s = status(conn)
@@ -1827,6 +1837,8 @@ def main(argv=None):
         print(json.dumps(res, ensure_ascii=False, indent=2))
         return 1 if res.get("fel") else 0
     finally:
+        if mal is not None and hasattr(mal, "close"):
+            mal.close()
         conn.close()
 
 

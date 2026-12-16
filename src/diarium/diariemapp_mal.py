@@ -23,6 +23,13 @@ class Otillganglig(Exception):
     """Nätet, inloggningen eller servern: avbryt körningen och försök igen nästa gång."""
 
 
+def _xml(raw):
+    """WebDAV-XML från filservern. Avvisar DOCTYPE/ENTITY (samma skydd som intake._xml, pass 03)."""
+    if re.search(rb"<!(DOCTYPE|ENTITY)" if isinstance(raw, bytes) else r"<!(DOCTYPE|ENTITY)", raw, re.IGNORECASE):
+        raise ET.ParseError("XML med DOCTYPE läses inte")
+    return ET.fromstring(raw)
+
+
 @dataclass
 class Post:
     """En rad i en listning."""
@@ -132,7 +139,7 @@ class NextcloudMal(Mal):
         """PROPFIND-svaret som [(relativ sökväg, Post, fileid)]."""
         ut = []
         try:
-            rot = ET.fromstring(svar.content)
+            rot = _xml(svar.content)
         except ET.ParseError:
             raise Otillganglig("Filservern svarade med något som inte går att läsa.") from None
         for resp in rot.iter(_D + "response"):
@@ -261,7 +268,7 @@ class NextcloudMal(Mal):
             if r.status_code != 207:
                 return list(sokvagar)
             onskade = {f"{self.mapp}/{s}" for s in sokvagar}
-            for resp in ET.fromstring(r.content).iter(_D + "response"):
+            for resp in _xml(r.content).iter(_D + "response"):
                 plats = nfc(resp.findtext(f".//{_NC}trashbin-original-location") or "")
                 if plats.lstrip("/") in onskade:
                     href = urlsplit(resp.findtext(_D + "href") or "").path
@@ -283,7 +290,7 @@ class NextcloudMal(Mal):
                     kvar.append(s)
                     continue
                 bas = f"/remote.php/dav/versions/{self.anvandare}/versions/{fid}/"
-                for resp in ET.fromstring(v.content).iter(_D + "response"):
+                for resp in _xml(v.content).iter(_D + "response"):
                     href = urlsplit(resp.findtext(_D + "href") or "").path
                     if unquote(href).rstrip("/") == bas.rstrip("/"):
                         continue

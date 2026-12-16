@@ -36,7 +36,7 @@ och inget jobb startas.
 
 `_LAS` är ett `threading.Lock` och skyddade inte mot att kommandot `diarium-diariemapp synka` och webbtjänstens
 schematråd skrev i mappen samtidigt.
-**Fix:** `_fillås` tar ett icke-blockerande `fcntl.flock` på `<databasen>.diariemapp.lock` runt `synka`,
+**Fix:** `_fillas` tar ett icke-blockerande `fcntl.flock` på `<databasen>.diariemapp.lock` runt `synka`,
 `skriv_las_mig` och `las_in`. Är låset taget hoppar `synka` över (`{"hoppade": "pagar"}`), `skriv_las_mig` svarar
 `False` och `las_in` svarar med ett felmeddelande. Minnesdatabaser hoppar över fillåset.
 **Test:** `tests/test_diariemapp_processlas.py`.
@@ -55,4 +55,5 @@ bara startdatumet `fran`).
 | KR9 samtidiga DPIA-AI-starter | Klar | `tests/test_dpia_ai_samtidighet.py` |
 | KR10 diariemapp processlås | Klar | `tests/test_diariemapp_processlas.py` |
 | Städning årsrapport | Klar | befintliga tester |
-| Full testsvit | 1937 passed | `/tmp/natt/full_granskning_fixar.log` |
+| Uppföljning: 404 före 403 på POST anonym-kopia, semesterersättare + rollkoll i `far_godkanna`/`att_granska`, stäng `NextcloudMal`, XML DOCTYPE-skydd, ASCII-identifierare | Klar | `tests/test_anonym_kopia_behorighet.py`, `tests/test_diariemapp_processlas.py`, `tests/test_diariemapp_mal.py` |
+| Full testsvit | 1942 passed | `/tmp/natt/full.log` |
