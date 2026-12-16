@@ -2741,7 +2741,12 @@ def register_ui_routes(app):
                 # om lagen kräver en anmälan (True), inte (False) eller om det inte står vad kränkningen gäller (None).
                 "huvudman_anm": huvudman_anm, "larm": _eht.larm_rader(conn, id),
                 "lagkrav": _eht.lagen_kraver(conn, id), "huvudman_adress": bool(_eht.huvudman_mottagare(conn)),
+                "hm_forhand": (_eht.huvudman_forhand(conn, a) if a["typ"] == "KRANKNING" and not huvudman_anm else None),
+                "har_personal_utovare": bool(conn.execute(
+                    "SELECT 1 FROM arende_deltagare WHERE arende_id = ? AND roll = 'PERSONAL' AND del_roll = 'UTOVARE'",
+                    (id,)).fetchone()),
                 "omprovad": _eht.allvar_omprovad(a), "lag_allvar": _eht.LAG_ALLVAR,  # G3, genomgång 2026-12-05
+                "ej_lag_allvar": [v for v in _M.ALLVAR if v not in _eht.LAG_ALLVAR],
                 # Komplettering från anmälaren med en säker länk (eht_komplettera, användaren 2026-10-26).
                 "kompl": _kompl.lista(conn, id) if anm.get("original") else [],
                 "kompl_hinder": _kompl.kan_fraga(conn, id)[1] if anm.get("original") else None,

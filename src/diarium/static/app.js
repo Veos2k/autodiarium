@@ -7054,3 +7054,39 @@ document.addEventListener('change', e => {
     document.addEventListener('htmx:afterSettle', init);
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
+
+// Förhandsgranskning av anmälan till huvudman (beslut av användaren 2026-12-16): ändrar rektorn ett fält i
+// "Ändra uppgifterna innan du skickar" uppdateras förhandsgranskningen direkt och kryssrutan bockas ur så att
+// de nya värdena bekräftas.
+(() => {
+    const bind = () => {
+        const form = document.getElementById('huvudman-form');
+        const box = document.getElementById('huvudman-forhand');
+        if (!form || !box || form.dataset.hmBund === '1') return;
+        form.dataset.hmBund = '1';
+        const kryss = document.getElementById('huvudman-granskad');
+        const uppdatera = (el) => {
+            const nyckel = el.dataset.hmKalla;
+            if (!nyckel) return;
+            const mal = box.querySelector('[data-hm-forhand="' + nyckel + '"]');
+            if (!mal) return;
+            const v = (el.value || '').trim();
+            mal.replaceChildren();
+            if (v) {
+                mal.textContent = v;
+            } else {
+                const sp = document.createElement('span');
+                sp.className = 'varning-text';
+                sp.textContent = 'Saknas';
+                mal.appendChild(sp);
+            }
+            if (kryss && kryss.checked) kryss.checked = false;
+        };
+        form.querySelectorAll('[data-hm-kalla]').forEach(el => {
+            el.addEventListener('input', () => uppdatera(el));
+            el.addEventListener('change', () => uppdatera(el));
+        });
+    };
+    document.addEventListener('htmx:afterSettle', bind);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
+})();

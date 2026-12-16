@@ -913,7 +913,7 @@ KLART_API = [
     ("POST", r"/api/eht/arenden/\d+/ta", "Klart. Du ansvarar nu för ärendet och har fått dess uppgifter."),
     ("POST", r"/api/eht/arenden/\d+/huvudman", "Klart. Kränkningen är anmäld till huvudman."),
     ("POST", r"/api/eht/arenden/\d+/anonym-kopia", "Klart. Den anonyma kopian är sparad."),
-    ("POST", r"/api/eht/arenden/\d+/allvar", "Klart. Steget Anmäl till huvudman är tillagt."),
+    ("POST", r"/api/eht/arenden/\d+/allvar", "Klart. Bedömningen är ändrad."),
     ("POST", r"/api/huvudman/\d+/last", "Klart. Det står att du har läst den."),
     ("POST", r"/api/huvudman/\d+/begaran", "Klart. Begäran är skickad till rektorn och sparad som en handling."),
     ("POST", r"/api/huvudman/\d+/bedomning", "Klart. Bedömningen är sparad som en handling i ärendet."),

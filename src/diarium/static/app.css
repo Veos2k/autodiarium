@@ -4380,6 +4380,25 @@ details.inline-andra > form { display: flex; flex-direction: column; gap: .4rem;
   background: var(--surface-2); min-width: 13rem; max-width: 18rem; }
 details.inline-andra > form :is(input, select) { width: 100%; box-sizing: border-box; }
 
+/* Förhandsgranskning och granskningsbekräftelse före anmälan till huvudman (beslut av användaren 2026-12-16). */
+.huvudman-forhand { margin: .85rem 0 1rem; padding: .95rem 1.1rem; border: 1px solid var(--border);
+  border-radius: var(--radie); background: var(--surface-2); }
+.huvudman-forhand-rubrik { margin: 0 0 .65rem; font-size: 1rem; color: var(--text); }
+.huvudman-forhand .uppgifter { margin: 0 0 .65rem; }
+.huvudman-forhand-del { margin: .75rem 0 .35rem; font-size: .92rem; }
+.huvudman-forhand .huvudman-steg { margin: 0 0 .75rem; padding-left: 1.2rem; }
+.huvudman-forhand .huvudman-steg li { margin: .25rem 0; }
+.huvudman-forhand-not { margin: .5rem 0 .75rem; }
+.huvudman-forhand-lankar { display: flex; flex-wrap: wrap; gap: .5rem .85rem; align-items: center; }
+.huvudman-forhand .varning-text { color: var(--fel, #b42318); font-weight: 600; }
+details.huvudman-andra { margin: .75rem 0; padding: .6rem .9rem; border: 1px solid var(--border);
+  border-radius: var(--radie); background: var(--surface); }
+details.huvudman-andra > summary { cursor: pointer; font-weight: 600; color: var(--text); }
+.huvudman-andra-inre { margin-top: .75rem; }
+.huvudman-granskad-rad { margin: .9rem 0; align-items: flex-start; }
+.huvudman-granskad-rad input[type=checkbox] { flex: 0 0 auto; margin-top: .2rem; }
+.huvudman-granskad-rad label { font-weight: 600; line-height: 1.4; cursor: pointer; }
+
 /* Smala telefoner (320 px): ingen sidledes rullning (slutgranskningen M23, mätt 2026-12-07). Långa ord, koder och
    adresser bryts bara när de inte ryms, och stegen överst står i en kolumn. */
 @media (max-width: 400px) {

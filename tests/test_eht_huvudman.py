@@ -260,10 +260,13 @@ def test_knappen_anmal_skickar_direkt_och_heter_huvudman_aven_i_gamla_steg(env, 
     assert "Att anmäla till huvudman" in idag.select_one("#huvudman-kort-rubrik").get_text(" ") and "till huvudmannen" not in idag.select_one("#huvudman-kort").get_text(" ")
     assert "Anmäl 1 kränkning till huvudman" in idag.select_one("#fas-eht").get_text(" ") and "Anmäl till huvudmannen" not in idag.get_text(" ")
 
-    assert not rad.select('a[href="#huvudman-ruta"]') and not rad.select(f'a[href^="/eht/arenden/{aid}/uppgifter/"]')
-    knapp = rad.select_one(f'button[hx-post="/api/eht/arenden/{aid}/huvudman"]')
-    assert knapp and knapp.get_text(strip=True) == "Anmäl" and knapp.get("hx-disabled-elt")
-    assert client.post(knapp["hx-post"], headers=cid(client)).status_code == 200
+    # Beslut av användaren 2026-12-16: uppgiftstabellen länkar till granskningsrutan (#huvudman-ruta) i stället för att
+    # skicka blint utan att rektorn granskat förhandsgranskningen och bekräftat utskicket.
+    assert rad.select_one('a[href="#huvudman-ruta"]') and not rad.select(f'a[href^="/eht/arenden/{aid}/uppgifter/"]')
+    assert not rad.select(f'button[hx-post="/api/eht/arenden/{aid}/huvudman"]')
+    form = sida_fore.select_one(f'form#huvudman-form[hx-post="/api/eht/arenden/{aid}/huvudman"]')
+    assert form and form.select_one("input#huvudman-granskad[required]") and form.select_one("button#huvudman-skicka")
+    assert client.post(form["hx-post"], data={"granska_krav": "1", "granskad": "1"}, headers=cid(client)).status_code == 200
     sida_efter = html(client, f"/eht/arenden/{aid}")
     assert "Rektorn anmälde kränkningen till huvudman" in sida_efter.select_one("#huvudman-ruta").get_text(" ")
-    assert not steget(sida_efter).select("button")
+    assert not steget(sida_efter).select("button") and not steget(sida_efter).select('a[href="#huvudman-ruta"]')

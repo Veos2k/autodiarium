@@ -244,19 +244,38 @@ def allvar_omprovad(a):
 
 
 def omprova_allvar(conn, user, aid, allvar, skal):
-    """Utredningen visar att kränkningen är allvarlig, upprepad eller gjord av personal fast steget Dokumentera sa
-    något annat (genomgång 2026-12-05, G3). Rektorn eller ärendets ansvariga anger det med ett kort skäl; då följer
-    lagen (folj_lagen): rektorns notis och steget Anmäl till huvudman (skollagen 6 kap. 10 § andra–fjärde st.)."""
+    """Ompröva vad kränkningen gäller med ett kort skäl (genomgång 2026-12-05, G3; nedåt-omprövning beslut av användaren
+    2026-12-16). Uppåt: rektorn eller ärendets ansvariga kan lägga till anmälningskrav när utredningen visar allvarlig,
+    upprepad eller personal-kränkning. Nedåt: rektorn kan före utskick (och utan larm eller personal som utövare) ändra
+    bedömningen till en nivå som inte kräver anmälan till huvudman (skollagen 6 kap. 10 §)."""
     from .db import logg
     a = _arende(conn, aid)
     if a["typ"] != "KRANKNING":
         raise HTTPException(400, "Bara en kränkning anmäls till huvudman här.")
     if user["roll"] != "BESLUTSFATTARE" and a["tilldelad_id"] != user["id"]:
         raise HTTPException(403, "Bara rektorn och den som ansvarar för ärendet kan ändra det här.")
-    if lagen_kraver(conn, aid) is not False:
-        raise HTTPException(409, "Lagen kräver redan anmälan, eller så står det inte än vad kränkningen gäller.")
-    if allvar not in LAG_ALLVAR:
-        raise HTTPException(400, "Välj vad kränkningen gäller.", headers={"X-Fel-Falt": "allvar"})
+    krav = lagen_kraver(conn, aid)
+    if krav is False:
+        if allvar not in LAG_ALLVAR:
+            raise HTTPException(400, "Välj vad kränkningen gäller.", headers={"X-Fel-Falt": "allvar"})
+        svar = "Steget Anmäl till huvudman är tillagt. Rektorn anmäler kränkningen till huvudman."
+    elif krav is True:
+        if allvar in LAG_ALLVAR:
+            raise HTTPException(409, "Lagen kräver redan anmälan till huvudman.")
+        if allvar not in M.ALLVAR:
+            raise HTTPException(400, "Välj vad kränkningen gäller.", headers={"X-Fel-Falt": "allvar"})
+        if user["roll"] != "BESLUTSFATTARE":
+            raise HTTPException(403, "Bara rektorn kan ändra bedömningen så att ingen anmälan skickas till huvudman.")
+        if huvudman_anmalan(conn, aid):
+            raise HTTPException(409, "Kränkningen är redan anmäld till huvudman.")
+        if larm_rader(conn, aid):
+            raise HTTPException(409, "Ett larm har redan skickats till huvudman i det här ärendet.")
+        if conn.execute("SELECT 1 FROM arende_deltagare WHERE arende_id = ? AND roll = 'PERSONAL' AND del_roll = 'UTOVARE'",
+                        (aid,)).fetchone():
+            raise HTTPException(409, "När någon i personalen står som den som utsatte eleven kräver lagen alltid anmälan till huvudman.")
+        svar = "Bedömningen är ändrad. Ingen anmälan till huvudman behövs."
+    else:
+        raise HTTPException(409, "Det står inte än vad kränkningen gäller.")
     skal = " ".join(str(skal or "").split())
     if not skal:
         raise HTTPException(400, "Skriv kort varför.", headers={"X-Fel-Falt": "skal"})
@@ -270,7 +289,7 @@ def omprova_allvar(conn, user, aid, allvar, skal):
         logg(conn, "ANVANDARE", "UPDATE", "arende", aid, efter=json.dumps({"allvar_omprovad": allvar}, ensure_ascii=False),
              orsak="Vad kränkningen gäller är omprövat", aktor_id=str(user["id"]))
     folj_lagen(conn, aid, utom=user["id"])
-    return "Steget Anmäl till huvudman är tillagt. Rektorn anmäler kränkningen till huvudman."
+    return svar
 
 
 def larm_rader(conn, aid):
@@ -447,9 +466,32 @@ def _krankningens_varden(conn, arende):
     return varden
 
 
-def anmal_krankning(conn, user, aid):
-    """Rektorn anmäler kränkningen till huvudmannen (skollagen 6 kap. 10 §) med ett klick: anmälan blir en handling i
-    ärendet, huvudmannen får mejlet och rektorns uppgift Anmäl till huvudmannen blir gjord."""
+def huvudman_forhand(conn, arende):
+    """Exakt förhandsgranskning av vad huvudmannen kommer att se på /huvudman/{id} när rektorn skickar en anmälan om
+    kränkande behandling (beslut av användaren 2026-12-16): bara valen, alias och skolans steg — aldrig namn eller fritext."""
+    from .service import ARENDE_TYPER
+    arende = dict(arende)
+    aid = arende["id"]
+    varden = _krankningens_varden(conn, arende)
+    steg_rader = [u for u in conn.execute("SELECT mall, klar_at FROM arende_uppgift WHERE arende_id = ? AND mall IS NOT NULL "
+                                          "ORDER BY id", (aid,)) if u["mall"] in M.MALLAR]
+    steg = [{"titel": M.MALLAR[u["mall"]]["titel"], "klar": (u["klar_at"] or "")[:10] or None} for u in steg_rader]
+    return {
+        "arende_nr": arende.get("arende_nr") or "",
+        "sort_text": HUVUDMAN_SORT["KRANKNING"],
+        "typ_text": ARENDE_TYPER.get(arende["typ"], arende["typ"]),
+        "av": "Rektorn",
+        "varden": varden,
+        "falt": [(etikett, varden[k]) for k, etikett in HUVUDMAN_FALT if varden.get(k)],
+        "personer": eht_anonym_alias(conn, aid),
+        "steg": steg,
+    }
+
+
+def anmal_krankning(conn, user, aid, andringar=None):
+    """Rektorn anmäler kränkningen till huvudmannen (skollagen 6 kap. 10 §) efter förhandsgranskning: anmälan blir en
+    handling i ärendet, huvudmannen får mejlet och rektorns uppgift Anmäl till huvudmannen blir gjord.
+    Om andringar ges (datum, allvar, utredning_startad) används de granskade värdena i både handlingen och anmälan."""
     from .service import uppgift_klar
     arende = _arende(conn, aid)
     if arende["typ"] != "KRANKNING":
@@ -457,6 +499,28 @@ def anmal_krankning(conn, user, aid):
     if huvudman_anmalan(conn, aid):
         raise HTTPException(409, "Kränkningen är redan anmäld till huvudman.")
     data = _krankningens_varden(conn, arende)
+    if andringar:
+        if "datum" in andringar:
+            datum = str(andringar.get("datum") or "").strip()
+            if datum:
+                try:
+                    date.fromisoformat(datum)
+                except ValueError:
+                    raise HTTPException(400, "Skriv ett giltigt datum (ÅÅÅÅ-MM-DD).", headers={"X-Fel-Falt": "datum"})
+                data["datum"] = datum
+        if "allvar" in andringar:
+            allvar = str(andringar.get("allvar") or "").strip()
+            if allvar:
+                if allvar not in LAG_ALLVAR:
+                    raise HTTPException(400, "Välj vad kränkningen gäller i listan.", headers={"X-Fel-Falt": "allvar"})
+                data["allvar"] = allvar
+        if "utredning_startad" in andringar:
+            utr = str(andringar.get("utredning_startad") or "").strip()
+            if utr:
+                if utr not in ("Ja", "Nej"):
+                    raise HTTPException(400, "Välj Ja eller Nej för om utredningen har börjat.",
+                                        headers={"X-Fel-Falt": "utredning_startad"})
+                data["utredning_startad"] = utr
     hid = _spara_handling(conn, user, arende, "ANMAL_HUVUDMAN", data)
     rid, text = till_huvudmannen(conn, user, arende, "KRANKNING", data, handling_id=hid)
     for u in conn.execute("SELECT id, data FROM arende_uppgift WHERE arende_id = ? AND mall = 'ANMAL_HUVUDMAN' "
@@ -1576,12 +1640,19 @@ def register(app):
 
     @app.post("/api/eht/arenden/{id}/huvudman")
     async def eht_huvudman_anmal(request: Request, id: int):
-        """Rektorn anmäler kränkningen till huvudmannen med ett klick (skollagen 6 kap. 10 §, användaren 2026-10-24
-        kväll). Bara BESLUTSFATTARE."""
+        """Rektorn anmäler kränkningen till huvudmannen efter granskning av förhandsgranskningen (skollagen 6 kap. 10 §,
+        beslut av användaren 2026-12-16). Bara BESLUTSFATTARE."""
         user = require_role(request, "BESLUTSFATTARE")
+        form = await request.form()
+        andringar = None
+        if any(k in form for k in ("granska_krav", "granskad", "datum", "allvar", "utredning_startad")):
+            if str(form.get("granskad", "")) != "1":
+                raise HTTPException(400, "Kryssa i rutan att du har granskat förhandsgranskningen innan du skickar.",
+                                    headers={"X-Fel-Falt": "granskad"})
+            andringar = {k: str(form.get(k, "")) for k in ("datum", "allvar", "utredning_startad") if k in form}
         conn = get_db()
         try:
-            text = anmal_krankning(conn, user, id)
+            text = anmal_krankning(conn, user, id, andringar=andringar)
             arende = _arende(conn, id, oppet=False)
             # BK2 (beslut av användaren 2026-12-03): när ärendet ägs av någon annan (EHT) landar rektorn överst
             # på "Du är klar med din del" i stället för att scrollas förbi till uppgifterna.
