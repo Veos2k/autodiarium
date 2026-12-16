@@ -76,6 +76,7 @@ def test_sk1_sk2_koppla_befintlig_handling_och_ai_sok(env, monkeypatch):
     monkeypatch.setattr(sd, "SOK_LLM", fake_llm)
     r_sok = client.post("/api/styrdokument/rutin_begaran/sok-handlingar", headers=_h(client))
     assert r_sok.status_code == 200, r_sok.text
+    assert "sqlite3.Row" not in r_sok.text and "2026-" in r_sok.text
     assert "Rutin för utlämnande av allmänna handlingar 2027" in r_sok.text
     assert "Innehåller skolans rutin" in r_sok.text
     assert "Elevärende med sekretess" not in r_sok.text

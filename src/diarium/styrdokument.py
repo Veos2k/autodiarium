@@ -777,7 +777,7 @@ def kandidat_handlingar(conn, nyckel, limit=40):
         k_nyckel = kopplade.get(r["id"])
         ut.append({
             "id": r["id"],
-            "diarienr": diarienummer(conn, r),
+            "diarienr": diarienummer(r["lopnr"], r["arende_nr"]) or f"#{r['id']}",
             "beskrivning": (r["beskrivning"] or "").strip(),
             "filnamn": (r["filnamn"] or "").strip(),
             "process_kod": r["process_kod"] or "",
