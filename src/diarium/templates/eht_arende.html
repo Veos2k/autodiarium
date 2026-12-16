@@ -156,8 +156,8 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
 {% if anm.original %}
 {% set anm_oppen = (not arende.tilldelad_id) or (not anm.sorterad) or (kompl | selectattr("status", "equalto", "VANTAR") | list) %}
 <details class="kort fallbar eht-sektion fas-ram fas-in" id="anmalan"{% if anm_oppen %} open{% endif %}>
-<summary><span class="del-ikon">{{ ikon("glob") }}</span><h2 id="anmalan-rubrik">Anmälan från webben</h2><span class="kort-om">Från {{ (anm.roll or "okänd").lower() }}, {{ (anm.at | datum).split(" ")[0] }}{% if anm.sorterad %} · sorterad{% endif %}</span></summary>
-<div class="kort-hjalp-rad"><span>Anmälarens egna ord, ordagrant ({{ (anm.at | datum) }}).</span> {% call hjalp(etikett="Om anmälan") %}Anmälan kom in via formuläret på webben. Överst står anmälarens egna ord, ordagrant. Under står AI-stödets sortering: den är ett förslag, och det är anmälarens ord som gäller.{% endcall %}</div>
+<summary><span class="del-ikon">{{ ikon("brev") if anm.kalla == "MEJL" else (ikon("dokument") if anm.kalla else ikon("glob")) }}</span><h2 id="anmalan-rubrik">{% if anm.kalla == "MEJL" %}Anmälan via e-post{% elif anm.kalla %}Anmälan från inkommen handling{% else %}Anmälan från webben{% endif %}</h2><span class="kort-om">Från {{ anm.anmalare or (anm.roll or "okänd").lower() }}, {{ (anm.at | datum).split(" ")[0] }}{% if anm.sorterad %} · sorterad{% endif %}</span></summary>
+<div class="kort-hjalp-rad"><span>{% if anm.kalla == "MEJL" %}Inkommet mejl ordagrant{% else %}Anmälarens egna ord, ordagrant{% endif %} ({{ (anm.at | datum) }}).</span> {% call hjalp(etikett="Om anmälan") %}{% if anm.kalla %}Anmälan kom in som en handling till skolan. Överst står texten ordagrant. Under står AI-stödets sortering: den är ett förslag, och det är originaltexten som gäller.{% else %}Anmälan kom in via formuläret på webben. Överst står anmälarens egna ord, ordagrant. Under står AI-stödets sortering: den är ett förslag, och det är anmälarens ord som gäller.{% endif %}{% endcall %}</div>
 <blockquote class="anmal-original" id="anmal-original">{{ anm.original }}</blockquote>
 {% if anm.sorterad %}
 <h3 class="anmal-underrubrik">AI-stödets sortering <span class="vem-fyller ai">AI</span></h3>
@@ -306,7 +306,7 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
 {% endif %}
 </section>
 
-{% set del_oppen = (not antal_elever) or (antal_elever > 1) or oklara or vh_forslag or personal_utovare_saknas %}
+{% set del_oppen = (not antal_elever) or (antal_elever > 1) or oklara or vh_forslag or personal_utovare_saknas or okopplade_forslag %}
 <details class="kort fallbar eht-sektion fas-ram fas-in" id="deltagare"{% if del_oppen %} open{% endif %}>
 <summary><span class="del-ikon">{{ ikon("personer") }}</span><h2 id="deltagare-rubrik">Deltagare</h2><span class="kort-om">{% if deltagare %}{{ deltagare | length }} {{ "person" if deltagare | length == 1 else "personer" }}{% else %}Inga tillagda{% endif %}</span></summary>
 <div class="kort-hjalp-rad"><span>Namnen står bara här, aldrig i rubriker.</span> {% call hjalp(etikett="Om deltagarna") %}De som hör till ärendet. Namnen står bara här, aldrig i rubriken eller i anteckningarnas rubriker.{% endcall %}</div>
@@ -366,6 +366,21 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
 {% endfor %}
 </ul>
 {% endfor %}
+</div>
+{% endif %}
+{% if oppet and okopplade_forslag %}
+<div class="notis info" id="ai-okopplade" role="status">
+<p><strong>AI-stödet hittade personer i texten som inte fanns i skolregistret.</strong> Kontrollera om någon av dem finns i registret nedan under annat namn, eller lägg till dem direkt:</p>
+<ul class="eht-personval">
+{% for p in okopplade_forslag %}
+<li><span><strong>{{ p.namn }}</strong> · {{ deltagar_roller.get(p.roll, p.roll) }}{% if p.klass %} ({{ p.klass }}){% endif %}</span>
+<form hx-post="/api/arenden/{{ arende.id }}/deltagare" hx-disabled-elt="find button" class="inline">
+    <input type="hidden" name="namn" value="{{ p.namn }}">
+    <input type="hidden" name="roll" value="{{ p.roll }}">
+    <input type="hidden" name="enhet" value="{{ p.klass or '' }}">
+    <button type="submit" class="sekundar">Lägg till som deltagare</button></form></li>
+{% endfor %}
+</ul>
 </div>
 {% endif %}
 {% if oppet and vh_forslag %}

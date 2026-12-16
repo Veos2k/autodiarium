@@ -855,6 +855,42 @@ def matcha_namn(conn, namn, roll, klass, kalla):
     return ut
 
 
+def okopplade_personer(conn, aid, personer, kalla):
+    """Personer som AI-stödet läste ut ur anmälan men som inte matchade någon i registret (beslut av användaren
+    2026-12-16). Namnets första ord måste stå i källtexten så att AI inte kan hitta på namn. Personer som redan är
+    deltagare i händelsen filtreras bort."""
+    import re
+    from .service import handelse_arenden
+    handelse = [a["id"] for a in handelse_arenden(conn, aid)] or [aid]
+    q = ",".join("?" * len(handelse))
+    redan_namn = {str(r[0] or "").strip().lower() for r in conn.execute(
+        f"SELECT namn FROM arende_deltagare WHERE arende_id IN ({q})", handelse)}
+    ordet_i_texten = set(_ord(kalla)) | {o[:-1] for o in _ord(kalla) if len(o) > 3 and o.endswith("s")}
+    ut, sedda = [], set()
+    for x in personer or []:
+        if not isinstance(x, dict):
+            continue
+        namn = " ".join(str(x.get("namn") or "").split())[:80]
+        ord_ = re.findall(r"[^\W\d_]+", namn.lower())
+        if not ord_ or len(ord_[0]) < 2 or ord_[0] not in ordet_i_texten:
+            continue
+        roll = x.get("roll") if x.get("roll") in ("ELEV", "PERSONAL", "VARDNADSHAVARE", "ANNAN") else "ANNAN"
+        klass = _klass(str(x.get("klass") or "")[:20])
+        if matcha_namn(conn, namn, roll, klass, kalla):
+            continue  # redan kopplad eller ligger under oklara_namn
+        nyckel = namn.lower()
+        if nyckel in redan_namn or nyckel in sedda:
+            continue
+        sedda.add(nyckel)
+        ut.append({
+            "namn": namn,
+            "roll": roll,
+            "klass": klass,
+            "del": x.get("del") if x.get("del") in DEL_ROLLER else "ANNAN",
+        })
+    return ut
+
+
 def anmal_koppla_personer(conn, aid, personer, kalla, aktor=("AI", "AI")):
     """Personerna som AI-stödet läste ut ur anmälan ({"namn", "roll", "klass"}) blir deltagare när namnet passar precis
     en person i registret. Passar det flera blir det ett oklart namn, som en människa väljer. Bara så länge ingen har
@@ -1352,25 +1388,95 @@ def anmal_sortering_spara(conn, aid, nyckel, falt, kontroll, aktor=("AI", "AI"))
                              (f"/eht/arenden/{a['id']}",))
 
 
+def _avsandare_namn(avsandare):
+    """Visningsnamn ur t.ex. 'Sara Lindqvist <sara@example.se>' -> 'Sara Lindqvist'."""
+    import re
+    s = str(avsandare or "").strip()
+    if not s:
+        return ""
+    namn = re.sub(r"\s*<[^>]+>\s*", "", s).strip().strip('"\'')
+    if namn and "@" not in namn:
+        return namn[:100]
+    return ""
+
+
+def _anmalan_data_fran_handling(conn, handling_id, text=None):
+    """Bygg anmalan_data från en inkommen handling (t.ex. e-post med larm='krankning', beslut av användaren
+    2026-12-16). Sätter inte 'epost' för externa avsändare så att interna kompletteringslänkar aldrig skickas ut."""
+    h = conn.execute(
+        "SELECT id, kanal, avsandare, inkom_at, upprattad_at, beskrivning FROM handling WHERE id = ?",
+        (handling_id,),
+    ).fetchone()
+    if not h:
+        return None
+    if text is None:
+        text = " ".join(r[0] or "" for r in conn.execute(
+            "SELECT extraherad_text FROM fil WHERE handling_id = ? AND roll = 'ORIGINAL'", (handling_id,)))
+    text = (text or "").strip()
+    if not text:
+        return None
+    avsandare = (h["avsandare"] or "").strip()
+    anmalare = _avsandare_namn(avsandare)
+    kanal = (h["kanal"] or "MEJL").upper()
+    roll = "E-post" if kanal == "MEJL" else "Inkommen handling"
+    at = h["inkom_at"] or h["upprattad_at"] or _nu().isoformat(timespec="seconds")
+    return {
+        "original": text[:12000],
+        "kalla": kanal,
+        "roll": roll,
+        "avsandare": avsandare[:200],
+        "anmalare": anmalare,
+        "at": str(at)[:19],
+        "handling_id": handling_id,
+    }
+
+
+def forbered_anmalan_fran_handling(conn, arende_id):
+    """Fyll i anmalan_data från ärendets inkomna handling om den saknas (t.ex. ärenden skapade före 2026-12-16).
+    Returnerar True om anmalan_data sparades, annars False."""
+    a = conn.execute("SELECT id, typ, status, anmalan_data FROM arende WHERE id = ?", (arende_id,)).fetchone()
+    if not a or a["status"] != "OPPEN":
+        return False
+    if json.loads(a["anmalan_data"] or "{}").get("original"):
+        return False
+    h = conn.execute(
+        "SELECT id FROM handling WHERE arende_id = ? AND riktning = 'INKOMMEN' AND makulerad_at IS NULL "
+        "AND gallrad_at IS NULL ORDER BY ai_larm = 'krankning' DESC, id LIMIT 1",
+        (arende_id,),
+    ).fetchone()
+    if not h:
+        return False
+    anm = _anmalan_data_fran_handling(conn, h["id"])
+    if not anm:
+        return False
+    with conn:
+        conn.execute("UPDATE arende SET anmalan_data = ? WHERE id = ?", (json.dumps(anm, ensure_ascii=False), arende_id))
+    return True
+
+
 def elevarende_fran_larm(conn, handling_id):
     """En inkommen handling som AI-stödet märkte med larmet kränkning (agent.py) blir ett elevärende om kränkande
     behandling, utan ansvarig, så att elevhälsan kan ta det direkt (användaren 2026-10-21). Personerna som nämns i
-    handlingen blir deltagare (hitta_personer). Gör inget om handlingen redan hör till ett ärende. Returnerar ärendets id
-    eller None."""
+    handlingen blir deltagare (hitta_personer), och anmalan_data sparas så att eht_ai.sortera_anmalan kan analysera
+    mejlet (beslut av användaren 2026-12-16). Gör inget om handlingen redan hör till ett ärende."""
     from .service import arende_skapa, handling_koppla
-    h = conn.execute("SELECT arende_id, riktning FROM handling WHERE id = ?", (handling_id,)).fetchone()
+    h = conn.execute("SELECT arende_id, riktning, avsandare FROM handling WHERE id = ?", (handling_id,)).fetchone()
     if not h or h["arende_id"] or h["riktning"] == "UPPRATTAD":
         return None
     text = " ".join(r[0] or "" for r in conn.execute(
         "SELECT extraherad_text FROM fil WHERE handling_id = ? AND roll = 'ORIGINAL'", (handling_id,)))
-    personer, oklara = hitta_personer(conn, text)
+    personer, oklara = hitta_personer(conn, text + " " + (h["avsandare"] or ""))
     klasser = _klasser(conn, personer)
     ai = ("AI", "AI")
     aid = arende_skapa(conn, ANMAL_RUBRIK["KRANKNING"] + (", " + ", ".join(klasser) if 0 < len(klasser) <= 2 else ""),
                        typ="KRANKNING", aktor=ai)
     handling_koppla(conn, handling_id, aid, aktor=ai)
     ids = _lagg_deltagare(conn, aid, personer, oklara, ai, rubrik=ANMAL_RUBRIK["KRANKNING"])  # ett ärende per elev
+    anm = _anmalan_data_fran_handling(conn, handling_id, text=text)
     with conn:
+        if anm:
+            conn.executemany("UPDATE arende SET anmalan_data = ? WHERE id = ?",
+                             [(json.dumps(anm, ensure_ascii=False), i) for i in ids])
         for m in conn.execute("SELECT id FROM anvandare WHERE aktiv = 1 AND roll = 'EHT'").fetchall():
             for i in ids:
                 _notis(conn, m["id"], "EHT", "eht_ny_anmalan", f"/eht/arenden/{i}")
@@ -2807,14 +2913,15 @@ def register(app):
     async def eht_sortera(request: Request, id: int):
         """Låt AI-stödet sortera anmälan nu (om det inte blev gjort när den kom in), eller igen."""
         from . import eht_ai
-        user = user_for(request)
+        user = require_role(request, "BESLUTSFATTARE", "EHT")
         if user.get("visa_som_av"):
             raise HTTPException(403, "Du ser Autodiarium som någon annan och kan inte ändra ärendet.")
         conn = get_db()
         try:
             a = _arende(conn, id)
             if not json.loads(a.get("anmalan_data") or "{}").get("original"):
-                raise HTTPException(400, "Ärendet kom inte in som en anmälan på webben.")
+                if not forbered_anmalan_fran_handling(conn, id):
+                    raise HTTPException(400, "Ärendet saknar en anmälan eller inkommen handling att sortera.")
             ok = await eht_ai.sortera_anmalan(id, conn=conn, igen=True)
         finally:
             conn.close()

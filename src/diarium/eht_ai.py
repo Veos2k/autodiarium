@@ -496,7 +496,7 @@ def _anmal_kalla(conn, aid, anm, idag):
     svar på frågor (2026-11-02)."""
     delt = _anmal_deltagare(conn, aid)
     svar = _anmal_svar(anm)
-    return (f"Anmälan kom in {str(anm.get('at') or '')[:16]} från en {str(anm.get('roll') or 'okänd').lower()}. "
+    return (f"Anmälan kom in {str(anm.get('at') or '')[:16]} från {anm.get('avsandare') or ('en ' + str(anm.get('roll') or 'okänd').lower())}. "
             f"I dag är {idag}.\n"
             + ("Personer i skolans register som nämns i anmälan:\n" + "\n".join(delt) + "\n" if delt else "")
             + f"\nAnmälarens egna ord:\n{anm['original'][:8000]}"
@@ -584,11 +584,25 @@ async def sortera_anmalan(arende_id, llm=None, conn=None, igen=False, fraga=Fals
         falt = {"sammanfattning": str(s1.get("sammanfattning") or "").strip()[:1500],
                 "sort_text": " ".join(str(s1.get("sort_text") or "").split())[:120]}
         # Personerna som nämns kopplas till registret (användaren 2026-10-24). Koden matchar, inte AI-stödet: namnet
-        # måste stå i anmälan och passa precis en person. Formuläret nedan får sedan veta vilka som är med.
-        kopplade = eht.anmal_koppla_personer(conn, arende_id, s1.get("personer") if isinstance(s1.get("personer"), list) else [],
-                                             anm["original"] + "\n" + _anmal_svar(anm))
+        # måste stå i anmälan och passa precis en person. Okopplade namn (inte i registret) sparas som förslag under
+        # Deltagare (beslut av användaren 2026-12-16). Formuläret nedan får sedan veta vilka som är med.
+        kalla_text = anm["original"] + "\n" + str(anm.get("avsandare") or "") + "\n" + _anmal_svar(anm)
+        ai_personlista = s1.get("personer") if isinstance(s1.get("personer"), list) else []
+        kopplade = eht.anmal_koppla_personer(conn, arende_id, ai_personlista, kalla_text)
         if kopplade:
             falt["ai_personer"] = kopplade + list(anm.get("ai_personer") or [])
+        okopp = eht.okopplade_personer(conn, arende_id, ai_personlista, kalla_text)
+        # Inkommet mejl: ta även med avsändaren som förslag om hen inte matchade i registret.
+        if anm.get("kalla") and anm.get("anmalare"):
+            avsandare_extra = eht.okopplade_personer(
+                conn, arende_id,
+                [{"namn": anm["anmalare"], "roll": "VARDNADSHAVARE", "klass": "", "del": "ANNAN"}],
+                kalla_text,
+            )
+            sedda_okopp = {x["namn"].lower() for x in okopp}
+            okopp += [x for x in avsandare_extra if x["namn"].lower() not in sedda_okopp]
+        if okopp:
+            falt["ai_okopplade"] = okopp
         # Delen för personerna som anmälaren valde; varje utsatt elev får ett eget ärende (eht.anmal_delar).
         if (eht.anmal_delar(conn, arende_id, s1.get("delar")) if okanda else 0) or kopplade:
             kalla = _anmal_kalla(conn, arende_id, anm, idag)
@@ -643,10 +657,19 @@ async def sortera_anmalan(arende_id, llm=None, conn=None, igen=False, fraga=Fals
 
 
 async def sortera_alla(llm=None, max_antal=10):
-    """Natten (agent.py): anmälningar som inte blev sorterade när de kom in (AI-stödet svarade inte)."""
+    """Agentens slinga och natten (agent.py): anmälningar (webb eller larmade mejl) som inte blev sorterade ännu."""
+    from . import eht
     from .db import connect, db_sokvag
     conn = connect(db_sokvag())
     try:
+        # Fånga även befintliga öppna KRANKNING-ärenden från larmade mejl som saknar anmalan_data (2026-12-16).
+        for (aid,) in conn.execute(
+            "SELECT DISTINCT a.id FROM arende a JOIN handling h ON h.arende_id = a.id "
+            "WHERE a.status = 'OPPEN' AND a.typ = 'KRANKNING' AND a.anmalan_data IS NULL "
+            "AND h.riktning = 'INKOMMEN' AND h.ai_larm = 'krankning' AND h.makulerad_at IS NULL "
+            "AND h.gallrad_at IS NULL ORDER BY a.id LIMIT ?", (max_antal,)
+        ).fetchall():
+            eht.forbered_anmalan_fran_handling(conn, aid)
         ids = [r[0] for r in conn.execute(
             "SELECT id FROM arende WHERE status = 'OPPEN' AND json_extract(anmalan_data, '$.original') IS NOT NULL "
             "AND json_extract(anmalan_data, '$.sorterad') IS NULL AND (handelse_id IS NULL OR handelse_id = id) "

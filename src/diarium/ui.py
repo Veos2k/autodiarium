@@ -2654,12 +2654,20 @@ def register_ui_routes(app):
             if anm.get("original") and anm.get("sorterad"):
                 from .eht_ai import _forsta_mall
                 fm = _forsta_mall(a["typ"])
-                anm_rader = [("Sort", anm.get("sort")), ("Sammanfattning", anm.get("sammanfattning"))] + [
+                anm_rader = ([("Inskickad av", anm.get("avsandare") or anm.get("anmalare"))] if anm.get("avsandare") else []) + [
+                    ("Sort", anm.get("sort")), ("Sammanfattning", anm.get("sammanfattning"))
+                ] + [
                     (f["etikett"], ", ".join(anm[f["namn"]]) if isinstance(anm[f["namn"]], list) else anm[f["namn"]])
                     for f in (_M.MALLAR[fm]["falt"] if fm else []) if f["typ"] not in ("deltagare", "rader")
                     and f["namn"] in anm and anm[f["namn"]] not in ("", [], None)
                     and not (f["namn"] == "vad" and anm["vad"] == anm["original"])]
                 anm_rader = [r for r in anm_rader if r[1]]
+            deltagare_nu = deltagar_lista(conn, id)
+            deltagare_namn = {str(d.get("namn") or "").strip().lower() for d in deltagare_nu}
+            okopplade_forslag = [
+                x for x in (anm.get("ai_okopplade") or [])
+                if isinstance(x, dict) and str(x.get("namn") or "").strip().lower() not in deltagare_namn
+            ]
             from .skolregister import ar_forskola_arende
             e = request.query_params.get("eget", "")
             eget = next((h for h in handelse if e.isdigit() and h["id"] == int(e)), None)
@@ -2722,7 +2730,7 @@ def register_ui_routes(app):
                 "idag": datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d"),
                 "nu_tid": datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%H:%M"),
                 "forslag_avslut": _sammanfattning(uppgifter)[:500],
-                "oklara": _forslag[0], "vh_forslag": _forslag[1],
+                "oklara": _forslag[0], "vh_forslag": _forslag[1], "okopplade_forslag": okopplade_forslag,
                 "handelse": handelse, "eget": eget, "anm": anm, "anm_rader": anm_rader,
                 "anm_oro": anm.get("sort_nyckel") in _eht.ANMAL_OROSANMALAN, "delat": request.query_params.get("delat", "").isdigit(),
                 # Bara de utsatta eleverna: de som utsatte någon eller såg det står med i ärendet (2026-11-02).

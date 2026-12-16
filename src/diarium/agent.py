@@ -2128,13 +2128,18 @@ async def process_inkorg_once(token, llm_func=None):
 
                 print(f"Classified handling {handling_id}")
 
-            # Begäran: AI-förslag på handlingar (bara med den riktiga modellen; testerna anropar steget själva).
+            # Begäran och EHT-anmälningar: AI-förslag direkt i körslingan (bara med den riktiga modellen).
             if riktig_modell:
                 await begaran_forslag_once(mcp_call_tool(session), ASK_LLM_UTAN_TANKE, sekretess_text,
                                            kontroll_llm=ASK_LLM_UTAN_TANKE, val_llm=begaran_val_llm())
                 await tjanst_forslag_once(mcp_call_tool(session), ask_llm)
                 await begaran_granska_once(mcp_call_tool(session), ASK_LLM_UTAN_TANKE, sekretess_text,
                                            kontroll_llm=ASK_LLM_UTAN_TANKE)
+                from . import eht_ai
+                try:
+                    await eht_ai.sortera_alla(ASK_LLM_UTAN_TANKE)
+                except Exception as e:
+                    print(f"eht_ai.sortera_alla error: {e}")
             # Annars (test) görs begäran- och ärendesteget utanpå.
 
 
