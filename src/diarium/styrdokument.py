@@ -508,10 +508,18 @@ def lage(conn, nyckel, _utkast=None, _gallande=None):
     if nyckel == "delegation":
         g = delegation.galler(conn)
         u = delegation.utkast(conn)
+        v = delegation.vantande(conn)
         if u:
             return {"kod": "UNDERSKRIFT", "text": "Väntar på underskrift", "datum": u.get("skapad_at"), "lank": "/installningar#beslutsratt"}
         if g:
             return {"kod": "GALLER", "text": "Gäller", "datum": g.get("registrerad_at"), "handling_id": g.get("handling_id"),
+                    "nytt_galler_fran": v.get("galler_fran") if v else None,
+                    "lank": "/installningar#beslutsratt"}
+        if v:
+            # SK3 (beslut av användaren 2026-12-16): ett underskrivet delegationsbeslut med framtida startdatum
+            # (status VANTAR) visas som "Gäller från <datum>" i stället för "Saknas".
+            return {"kod": "GALLER", "text": f"Gäller från {v.get('galler_fran')}", "datum": v.get("registrerad_at"),
+                    "vantar_datum": v.get("galler_fran"), "handling_id": v.get("handling_id"),
                     "lank": "/installningar#beslutsratt"}
         return {"kod": "SAKNAS", "text": "Saknas", "lank": "/installningar#beslutsratt"}
     lank = "/installningar/ihp" if nyckel == "ihp" else f"/installningar/styrdokument/{nyckel}"
@@ -709,6 +717,246 @@ def registrera_fardigt(conn, store, nyckel, data, filnamn, mime, user, bekraftar
     with conn:
         conn.execute("UPDATE styrdokument SET status = 'BORTTAGET' WHERE nyckel = ? AND status = 'UTKAST'", (nyckel,))
     return hid
+
+
+def far_koppla(user, nyckel):
+    """Får användaren koppla en befintlig handling i diariet till styrdokumentet?
+    ADMIN (inkl. SYSADMIN) för alla styrdokument utom ihp/delegation; BESLUTSFATTARE bara för plan_krankande.
+    HUVUDMAN ser inte diariets handlingar direkt."""
+    if nyckel in ("ihp", "delegation"):
+        return False
+    roll = user.get("roll")
+    return roll == "ADMIN" or (roll == "BESLUTSFATTARE" and nyckel in REKTORNS)
+
+
+def _standard_process_och_typ(nyckel):
+    if nyckel in ("ihp", "arkivbeskrivning", "arkivforteckning"):
+        return "1.1", "Arkivbeskrivningar, arkivförteckningar och informationshanteringsplan"
+    if nyckel == "personuppgiftsbitradesavtal":
+        return "1.2", "Personuppgiftsbiträdesavtal (PUB) och dataskyddsavtal"
+    return "1.1", "Styrdokument, policyer, reglementen och arbetsordningar"
+
+
+def _har_sekretess(sekretess_lagrum):
+    try:
+        lista = json.loads(sekretess_lagrum or "[]")
+    except (TypeError, ValueError):
+        return bool((sekretess_lagrum or "").strip())
+    return bool(lista)
+
+
+def kandidat_handlingar(conn, nyckel, limit=40):
+    """Befintliga handlingar i diariet som kan kopplas till styrdokumentet (SK1).
+    Exkluderar alltid gallrade, makulerade och sekretessmarkerade handlingar (utom för valbara dokument)."""
+    from .service import diarienummer
+    tillat_sekr = nyckel in VALBAR_PUBLICERING
+    kopplade = {
+        r["handling_id"]: r["nyckel"]
+        for r in conn.execute("SELECT handling_id, nyckel FROM styrdokument WHERE status = 'GALLER' AND handling_id IS NOT NULL")
+    }
+    rader = conn.execute(
+        "SELECT h.id, h.lopnr, h.arende_id, h.beskrivning, h.process_kod, h.handlingstyp, h.sekretess_lagrum, "
+        "COALESCE(h.upprattad_at, h.inkom_at) AS datum, "
+        "(SELECT a.arende_nr FROM arende a WHERE a.id = h.arende_id) AS arende_nr, "
+        "(SELECT f.ursprungsnamn FROM fil f WHERE f.handling_id = h.id AND f.roll = 'ORIGINAL' ORDER BY f.id LIMIT 1) AS filnamn, "
+        "(SELECT COALESCE(f.extraherad_text, '') FROM fil f WHERE f.handling_id = h.id AND f.roll IN ('ORIGINAL', 'OCR') "
+        " ORDER BY CASE WHEN f.roll = 'ORIGINAL' AND COALESCE(f.extraherad_text, '') != '' THEN 0 ELSE 1 END, f.id LIMIT 1) AS text "
+        "FROM handling h "
+        "WHERE h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+        "AND EXISTS (SELECT 1 FROM fil f WHERE f.handling_id = h.id AND f.roll = 'ORIGINAL') "
+        "ORDER BY CASE WHEN h.process_kod IN ('1.1', '1.2') THEN 0 WHEN h.process_kod IS NULL THEN 1 ELSE 2 END, "
+        "COALESCE(h.upprattad_at, h.inkom_at) DESC, h.id DESC LIMIT ?",
+        (int(limit) * 2,),
+    ).fetchall()
+    ut = []
+    for r in rader:
+        if not tillat_sekr and _har_sekretess(r["sekretess_lagrum"]):
+            continue
+        if not tillat_sekr and str(r["process_kod"] or "").startswith("3.") and nyckel != "plan_krankande":
+            continue
+        k_nyckel = kopplade.get(r["id"])
+        ut.append({
+            "id": r["id"],
+            "diarienr": diarienummer(conn, r),
+            "beskrivning": (r["beskrivning"] or "").strip(),
+            "filnamn": (r["filnamn"] or "").strip(),
+            "process_kod": r["process_kod"] or "",
+            "datum": r["datum"] or "",
+            "text": (r["text"] or "")[:500],
+            "kopplad_till": NAMN.get(k_nyckel, k_nyckel) if k_nyckel else None,
+        })
+        if len(ut) >= limit:
+            break
+    return ut
+
+
+def koppla_befintlig_handling(conn, store, nyckel, handling_id, user, bekraftar, val=None):
+    """Koppla en redan registrerad handling i diariet som gällande styrdokument utan att skapa dubblett (SK1,
+    beslut av användaren 2026-12-16)."""
+    if nyckel in ("ihp", "delegation") or not titel(conn, nyckel):
+        raise LookupError("Dokumentet finns inte.")
+    _kontrollera_val(nyckel, val)
+    h = conn.execute(
+        "SELECT id, beskrivning, process_kod, handlingstyp, upprattad_at, inkom_at, granskad_av, "
+        "gallrad_at, makulerad_at, sekretess_lagrum FROM handling WHERE id = ?",
+        (int(handling_id),),
+    ).fetchone()
+    if not h:
+        raise LookupError("Handlingen finns inte.")
+    if h["gallrad_at"] or h["makulerad_at"]:
+        raise ValueError("En gallrad eller makulerad handling kan inte kopplas som styrdokument.")
+    if nyckel not in VALBAR_PUBLICERING and _har_sekretess(h["sekretess_lagrum"]):
+        raise ValueError("En sekretessmarkerad handling kan inte kopplas som ett öppet styrdokument.")
+    fil = conn.execute(
+        "SELECT sha256, mime FROM fil WHERE handling_id = ? AND roll = 'ORIGINAL' ORDER BY id LIMIT 1",
+        (h["id"],),
+    ).fetchone()
+    if not fil:
+        raise ValueError("Handlingen saknar originalfil.")
+    digital = False
+    if fil["mime"] == "application/pdf":
+        try:
+            digital = digitalt_signerad(store.read(fil["sha256"]))
+        except FileNotFoundError:
+            raise ValueError("Handlingens fil saknas i filförrådet.")
+    if not digital and not bekraftar:
+        raise ValueError("Bekräfta att dokumentet är underskrivet.")
+
+    forbered(conn)
+    nu = _nu()
+    namn = titel(conn, nyckel)
+    proc_std, typ_std = _standard_process_och_typ(nyckel)
+    proc = h["process_kod"] or proc_std
+    typ = h["handlingstyp"] or typ_std
+    ref_datum = h["upprattad_at"] or h["inkom_at"] or nu.isoformat()
+    tidigare = gallande(conn, nyckel)
+    signering = "DIGITAL" if digital else "PAPPER"
+    with conn:
+        if not h["granskad_av"] or not h["process_kod"]:
+            conn.execute(
+                "UPDATE handling SET allman_status = 'ALLMAN', process_kod = ?, handlingstyp = ?, "
+                "bevaras_till = COALESCE(bevaras_till, ?), "
+                "granskad_av = COALESCE(granskad_av, ?), granskad_at = COALESCE(granskad_at, ?) WHERE id = ?",
+                (proc, typ, berakna_bevaras_till(conn, proc, ref_datum, typ), user["namn"], nu.isoformat(), h["id"]),
+            )
+        if tidigare:
+            conn.execute("UPDATE styrdokument SET status = 'ERSATT' WHERE id = ?", (tidigare["id"],))
+        conn.execute("UPDATE styrdokument SET status = 'BORTTAGET' WHERE nyckel = ? AND status = 'UTKAST'", (nyckel,))
+        sid = conn.execute(
+            "INSERT INTO styrdokument (nyckel, status, text_md, skapad_at, skapad_av, handling_id, signering, "
+            "registrerad_at, registrerad_av, val) VALUES (?, 'GALLER', '', ?, ?, ?, ?, ?, ?, ?)",
+            (nyckel, nu.isoformat(), str(user["id"]), h["id"], signering, nu.isoformat(), str(user["id"]),
+             val if valen(nyckel) else None),
+        ).lastrowid
+        logg(conn, "ANVANDARE", "UPDATE", "styrdokument", sid, aktor_id=str(user["id"]),
+             efter=json.dumps({"dokument": namn, "status": "GALLER", "handling_id": h["id"],
+                               "kopplad": True, "underskrift": signering.lower(),
+                               "ersatter": tidigare["id"] if tidigare else None}, ensure_ascii=False))
+    return h["id"]
+
+
+SOK_LLM = None  # Går att byta ut i testerna; standard är ihp._llm.
+_SOK_SCHEMA = {
+    "type": "object",
+    "required": ["traffar"],
+    "properties": {
+        "traffar": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["handling_id", "skal"],
+                "properties": {
+                    "handling_id": {"type": "integer"},
+                    "skal": {"type": "string"},
+                },
+            },
+        }
+    },
+}
+_STOPPORD = frozenset({"och", "för", "om", "av", "att", "som", "med", "den", "det", "en", "ett", "på", "i", "till", "från", "avser", "skolans", "de"})
+
+
+def _nyckelord_poang(nyckel, titel_txt, lagstod, kand):
+    ord_mal = {w for w in re.findall(r"[a-zåäö0-9]{3,}", f"{nyckel.replace('_', ' ')} {titel_txt} {lagstod}".lower())
+               if w not in _STOPPORD}
+    if not ord_mal:
+        return 0
+    hay = f"{kand['beskrivning']} {kand['filnamn']} {kand['text']}".lower()
+    poang = sum(3 if w in f"{kand['beskrivning']} {kand['filnamn']}".lower() else 1 for w in ord_mal if w in hay)
+    if kand["process_kod"] in ("1.1", "1.2"):
+        poang += 1
+    return poang
+
+
+def sok_passande_handlingar(conn, nyckel, max_traffar=5):
+    """Låt AI-stödet (med deterministisk fallback) föreslå befintliga handlingar i diariet som matchar styrdokumentet
+    (SK2, beslut av användaren 2026-12-16)."""
+    dok = next((d for d in dokument(conn) if d[0] == nyckel), None)
+    if not dok or nyckel in ("ihp", "delegation"):
+        raise LookupError("Dokumentet finns inte.")
+    _, namn, _, _, av, lagstod = dok
+    kandidater = kandidat_handlingar(conn, nyckel, limit=30)
+    if not kandidater:
+        return {"traffar": [], "kalla": "sok", "meddelande": "Det finns inga uppladdade handlingar att matcha mot än."}
+
+    poang_map = {k["id"]: _nyckelord_poang(nyckel, namn, lagstod, k) for k in kandidater}
+    sorterade = sorted(kandidater, key=lambda k: (-poang_map[k["id"]], -k["id"]))[:20]
+    tillatna = {k["id"]: k for k in sorterade}
+
+    # Bygg kompakt kandidatlista för AI:n.
+    rader = []
+    for k in sorterade:
+        utdrag = " ".join((k["text"] or "").split())[:300]
+        rader.append(f"- ID {k['id']} ({k['diarienr']}, process {k['process_kod'] or 'saknas'}): "
+                     f"Beskrivning: {k['beskrivning'] or '–'} | Fil: {k['filnamn'] or '–'}"
+                     + (f" | Utdrag: {utdrag}" if utdrag else ""))
+    system = (
+        "Du hjälper en registrator i en svensk skola att hitta vilken befintlig handling i diariet som motsvarar ett "
+        "efterfrågat styrdokument. Välj bara handlingar ur kandidatlistan som verkligen verkar vara det dokumentet "
+        "(högst 5, bäst träff först). Skriv ett kort skäl på svenska (högst en mening) per träff. "
+        "Om ingen handling matchar, returnera en tom lista."
+    )
+    prompt = (
+        f"Sökt styrdokument: {namn} (nyckel: {nyckel})\n"
+        f"Beslutas av: {av}\n"
+        f"Lagstöd: {lagstod}\n\n"
+        f"Kandidathandlingar i diariet:\n" + "\n".join(rader)
+    )
+
+    llm_fn = SOK_LLM
+    if llm_fn is None:
+        from . import ihp
+        llm_fn = ihp.LLM
+    try:
+        svar = llm_fn(system, prompt, _SOK_SCHEMA, tanke_tak=1024)
+        traffar = []
+        sedda = set()
+        for t in (svar or {}).get("traffar") or []:
+            hid = t.get("handling_id")
+            if isinstance(hid, int) and hid in tillatna and hid not in sedda:
+                sedda.add(hid)
+                k = tillatna[hid]
+                traffar.append({**k, "skal": " ".join(str(t.get("skal") or "").split())[:240]})
+                if len(traffar) >= max_traffar:
+                    break
+        return {
+            "traffar": traffar,
+            "kalla": "ai",
+            "meddelande": (f"AI-stödet hittade {len(traffar)} {'möjlig träff' if len(traffar) == 1 else 'möjliga träffar'}."
+                           if traffar else "AI-stödet hittade ingen befintlig handling som tydligt matchar dokumentet."),
+        }
+    except Exception:
+        # Deterministisk fallback om den lokala AI-servern inte svarar.
+        traffar = [
+            {**k, "skal": "Matchar på titel, filnamn eller text i diariet."}
+            for k in sorterade if poang_map[k["id"]] >= 2
+        ][:max_traffar]
+        return {
+            "traffar": traffar,
+            "kalla": "sok",
+            "meddelande": ("AI-stödet svarade inte just nu – visar träffar utifrån namn och text i diariet."
+                           if traffar else "AI-stödet svarade inte just nu och ingen tydlig namn- eller textträff hittades."),
+        }
 
 
 # --- Publicering (användaren 2026-11-03) ---

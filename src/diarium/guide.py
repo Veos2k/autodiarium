@@ -892,6 +892,8 @@ KLART_API = [
     ("POST", r"/api/styrdokument/\d+/underskriven", "Klart. Det underskrivna dokumentet är registrerat och gäller nu."),
     ("POST", r"/api/styrdokument/\d+/ta-bort", "Klart. Utkastet är borttaget."),
     ("POST", r"/api/styrdokument/\w+/fardigt", "Klart. Det underskrivna dokumentet är registrerat och gäller nu."),
+    ("POST", r"/api/styrdokument/\w+/koppla-handling", "Klart. Handlingen är kopplad som gällande styrdokument."),
+    ("POST", r"/api/styrdokument/\w+/sok-handlingar", "Klart. Sökningen efter passande handlingar är färdig."),
     # Styrelsens rum S2 (docs/plan/2026-12-14_styrelsens_rum.md). Pulsen visar inget kvitto (kvitto(None) i svaret): den
     # går var 60:e sekund.
     ("POST", r"/api/styrdokument/\w+/puls", "Klart. Låset är förlängt."),

@@ -169,6 +169,34 @@
 </details>
 {% endif %}
 
+{% if kan_koppla %}
+<details class="kort" id="koppla-befintlig"{% if not g and not sd %} open{% endif %}>
+<summary>Finns dokumentet redan uppladdat i diariet? (Koppla befintlig handling)</summary>
+<p>Har du redan laddat upp det underskrivna dokumentet under Skapa? Koppla det här så slipper du ladda upp en dubblett — det blir gällande styrdokument direkt{% if g %}, i stället för det som gäller nu{% endif %}.</p>
+<div class="knapprad">
+    <button type="button" class="sekundar" id="sd-sok-ai-knapp" hx-post="/api/styrdokument/{{ d.nyckel }}/sok-handlingar" hx-target="#sd-ai-traffar" hx-indicator="#sd-sok-laddar" hx-disabled-elt="this">{{ ikon("sok") }} Låt AI söka passande handlingar</button>
+    <span id="sd-sok-laddar" class="htmx-indicator"><small>Söker passande handlingar …</small></span>
+</div>
+<div id="sd-ai-traffar" aria-live="polite"></div>
+<form id="sd-koppla-form" hx-post="/api/styrdokument/{{ d.nyckel }}/koppla-handling" hx-disabled-elt="find button" data-kraver-inmatning>
+    <div class="form-row"><label for="sd-koppla-handling">Eller välj handling direkt ur listan</label>
+        <select id="sd-koppla-handling" name="handling_id" required>
+            <option value="">Välj handling …</option>
+            {% for k in kandidater %}
+            <option value="{{ k.id }}">{{ k.diarienr }} – {{ k.beskrivning or k.filnamn or ("Handling " ~ k.id) }}{% if k.process_kod %} ({{ k.process_kod }}){% endif %}{% if k.kopplad_till %} [redan kopplad]{% endif %}</option>
+            {% endfor %}
+        </select>
+    </div>
+    {% if valen %}<fieldset id="koppla-val"><legend>Vad beslutade styrelsen?</legend>
+    {% for kod, etikett in valen.items() %}<label><input type="radio" name="val" value="{{ kod }}" required> {{ etikett }}</label>
+    {% endfor %}</fieldset>{% endif %}
+    <label><input type="checkbox" name="bekraftar" value="1"> Dokumentet är underskrivet.</label>
+    <p><small>En digitalt signerad PDF känner diariet igen själv. Då behöver du inte kryssa i rutan.</small></p>
+    <div class="knapprad"><button type="submit">Koppla vald handling som gällande</button></div>
+</form>
+</details>
+{% endif %}
+
 <details class="kort" id="fardigt">
 <summary>Har ni redan ett underskrivet dokument?</summary>
 <p>Har {{ (d.beslutas_av[:1] | lower) ~ d.beslutas_av[1:] }} skrivit under ett dokument som ni har gjort någon annanstans, till exempel i Word? Ladda upp det här. Det registreras i diariet och gäller direkt{% if g %}, i stället för det som gäller nu{% endif %}{% if sd %}. Utkastet som väntar tas bort{% endif %}.</p>

@@ -127,6 +127,85 @@ def registrera_rutter(app):
         finally:
             conn.close()
 
+    @app.post("/api/styrdokument/{nyckel}/koppla-handling")
+    async def styrdokument_koppla_handling(request: Request, nyckel: str):
+        """Koppla en redan registrerad handling i diariet som gällande styrdokument (SK1, 2026-12-16)."""
+        user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+        if not sd.far_koppla(user, nyckel):
+            raise HTTPException(403, "Bara registratorn kopplar befintliga handlingar till det här styrdokumentet.")
+        form = await request.form()
+        raw_hid = str(form.get("handling_id") or "").strip()
+        if not raw_hid.isdecimal():
+            raise HTTPException(400, "Välj vilken handling som ska kopplas.", headers={"X-Fel-Falt": "sd-koppla-handling"})
+        conn = get_db()
+        try:
+            try:
+                hid = sd.koppla_befintlig_handling(
+                    conn, get_store(), nyckel, int(raw_hid), user,
+                    bekraftar=form.get("bekraftar") == "1",
+                    val=form.get("val") or None,
+                )
+            except LookupError as e:
+                raise HTTPException(404, str(e))
+            except sd.ValSaknas as e:
+                raise HTTPException(400, str(e), headers={"X-Fel-Falt": "val"})
+            except ValueError as e:
+                raise HTTPException(400, str(e))
+            sd.kopiera_tyst(conn, get_store())
+            return JSONResponse({"handling_id": hid}, headers={"HX-Refresh": "true"})
+        finally:
+            conn.close()
+
+    @app.post("/api/styrdokument/{nyckel}/sok-handlingar")
+    async def styrdokument_sok_handlingar(request: Request, nyckel: str):
+        """Låt AI-stödet söka fram befintliga handlingar i diariet som matchar styrdokumentet (SK2, 2026-12-16)."""
+        import asyncio
+        from html import escape
+        user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+        if not sd.far_koppla(user, nyckel):
+            raise HTTPException(403, "Bara registratorn söker handlingar till det här styrdokumentet.")
+
+        def _kor():
+            conn = get_db()
+            try:
+                return sd.sok_passande_handlingar(conn, nyckel), sd.valen(nyckel)
+            finally:
+                conn.close()
+
+        try:
+            res, valen = await asyncio.to_thread(_kor)
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+
+        delar = [f'<p class="notis" role="status">{escape(res["meddelande"])}</p>']
+        if res["traffar"]:
+            val_html = ""
+            if valen:
+                val_rader = "".join(
+                    f'<label><input type="radio" name="val" value="{escape(kod)}" required> {escape(etikett)}</label> '
+                    for kod, etikett in valen.items()
+                )
+                val_html = f'<div class="sd-traff-val">{val_rader}</div>'
+            delar.append('<ul class="lista" id="sd-ai-traff-lista">')
+            for t in res["traffar"]:
+                titel_rad = escape(t["beskrivning"] or t["filnamn"] or f"Handling {t['id']}")
+                fil_rad = f' <small>({escape(t["filnamn"])})</small>' if t["filnamn"] and t["filnamn"] != t["beskrivning"] else ""
+                koppl_rad = f' <span class="badge">Redan kopplad till {escape(t["kopplad_till"])}</span>' if t.get("kopplad_till") else ""
+                delar.append(
+                    f'<li><strong>{escape(t["diarienr"])}</strong>: {titel_rad}{fil_rad}{koppl_rad} '
+                    f'· <a href="/handlingar/{t["id"]}" target="_blank" rel="noopener">Öppna handlingen</a>'
+                    f'<br><small>{escape(t["skal"])}</small>'
+                    f'<form hx-post="/api/styrdokument/{escape(nyckel)}/koppla-handling" hx-disabled-elt="find button" '
+                    f'data-kraver-inmatning class="knapprad sd-traff-form">'
+                    f'<input type="hidden" name="handling_id" value="{t["id"]}">'
+                    f'{val_html}'
+                    f'<label><input type="checkbox" name="bekraftar" value="1"> Underskrivet</label>'
+                    f'<button type="submit" class="liten">Välj som gällande</button>'
+                    f'</form></li>'
+                )
+            delar.append("</ul>")
+        return Response("".join(delar), media_type="text/html")
+
     @app.post("/api/styrdokument/{nyckel}/publicera")
     async def styrdokument_publicera(request: Request, nyckel: str):
         """Visa personuppgiftsbiträdesavtalet på den öppna sidan, eller inte (av från början)."""
