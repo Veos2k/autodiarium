@@ -456,37 +456,46 @@ def underskrifter(conn, sid):
 
 def skriv_under(conn, store, sid, user, sammantrade, paragraf, bekraftar, db_path):
     """En ledamot skriver under utkastet som är klart för beslut, med sammanträdets datum och paragraf. När
-    antal_underskrifter är nått registreras dokumentet (_registrera). Returnerar handlingens id, eller None."""
+    antal_underskrifter är nått registreras dokumentet (_registrera). Returnerar handlingens id, eller None.
+
+    Läsningen av underskrifterna, insättningen och räkningen görs i samma låsta transaktion. Annars kan två
+    samtidiga underskrifter båda se för få tidigare underskrifter och ingen av dem registrera dokumentet
+    (granskningen 2026-12-16, fynd 1)."""
     from datetime import date
-    d = conn.execute("SELECT * FROM styrdokument WHERE id = ? AND status = 'UTKAST'", (sid,)).fetchone()
-    if not d:
-        raise LookupError("Dokumentet väntar inte på beslut.")
-    d = dict(d)
-    if not i_appen(d["nyckel"]):
-        raise Upptaget(f"Dokumentet beslutas av {styrdokument.BESLUTAS_AV.get(d['nyckel'], '').lower()}. Det skrivs under "
-                       "på papper eller med BankID.")
-    if str(bekraftar or "") != "1":
-        raise Fel("bekraftar", "Kryssa i att du har läst beslutsversionen och skriver under den.")
+    if not conn.in_transaction:
+        conn.execute("BEGIN IMMEDIATE")
     try:
-        dag = date.fromisoformat(str(sammantrade or ""))
-    except ValueError:
-        raise Fel("sammantrade", "Skriv sammanträdets datum.")
-    if dag > _nu().date():
-        raise Fel("sammantrade", "Sammanträdet kan inte vara senare än i dag.")
-    paragraf = " ".join(str(paragraf or "").split())
-    if not paragraf:
-        raise Fel("paragraf", "Skriv paragrafen i protokollet, till exempel § 7.")
-    if len(paragraf) > 20:
-        raise Fel("paragraf", "Skriv paragrafen kort, till exempel § 7.")
-    tidigare = underskrifter(conn, sid)
-    if any(u["anvandare_id"] == user["id"] for u in tidigare):
-        raise Upptaget("Du har redan skrivit under.")
-    if tidigare and tidigare[0]["sammantrade"] != dag.isoformat():
-        raise Fel("sammantrade", f"Den första underskriften gäller sammanträdet {tidigare[0]['sammantrade']}. Skriv samma datum.")
-    if tidigare and tidigare[0]["paragraf"] != paragraf:
-        raise Fel("paragraf", f"Den första underskriften gäller {tidigare[0]['paragraf']}. Skriv samma paragraf.")
-    uppdrag = conn.execute("SELECT uppdrag FROM anvandare WHERE id = ?", (user["id"],)).fetchone()[0]
-    with conn:
+        d = conn.execute("SELECT * FROM styrdokument WHERE id = ? AND status = 'UTKAST'", (sid,)).fetchone()
+        if not d:
+            raise LookupError("Dokumentet väntar inte på beslut.")
+        d = dict(d)
+        if not i_appen(d["nyckel"]):
+            raise Upptaget(f"Dokumentet beslutas av {styrdokument.BESLUTAS_AV.get(d['nyckel'], '').lower()}. Det skrivs under "
+                           "på papper eller med BankID.")
+        if str(bekraftar or "") != "1":
+            raise Fel("bekraftar", "Kryssa i att du har läst beslutsversionen och skriver under den.")
+        try:
+            dag = date.fromisoformat(str(sammantrade or ""))
+        except ValueError:
+            raise Fel("sammantrade", "Skriv sammanträdets datum.")
+        if dag > _nu().date():
+            raise Fel("sammantrade", "Sammanträdet kan inte vara senare än i dag.")
+        paragraf = " ".join(str(paragraf or "").split())
+        if not paragraf:
+            raise Fel("paragraf", "Skriv paragrafen i protokollet, till exempel § 7.")
+        if len(paragraf) > 20:
+            raise Fel("paragraf", "Skriv paragrafen kort, till exempel § 7.")
+        tidigare = underskrifter(conn, sid)
+        behov = antal_underskrifter(conn)
+        if any(u["anvandare_id"] == user["id"] for u in tidigare):
+            raise Upptaget("Du har redan skrivit under.")
+        if tidigare and tidigare[0]["sammantrade"] != dag.isoformat():
+            raise Fel("sammantrade", f"Den första underskriften gäller sammanträdet {tidigare[0]['sammantrade']}. Skriv samma datum.")
+        if tidigare and tidigare[0]["paragraf"] != paragraf:
+            raise Fel("paragraf", f"Den första underskriften gäller {tidigare[0]['paragraf']}. Skriv samma paragraf.")
+        if len(tidigare) >= behov:
+            raise Upptaget("Dokumentet har redan fått sina underskrifter.")
+        uppdrag = conn.execute("SELECT uppdrag FROM anvandare WHERE id = ?", (user["id"],)).fetchone()[0]
         uid = conn.execute("INSERT INTO styrdok_underskrift (styrdokument_id, anvandare_id, namn, uppdrag, sammantrade, "
                            "paragraf, skapad_at, text_sha256) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                            (sid, user["id"], user["namn"], uppdrag, dag.isoformat(), paragraf, _nu().isoformat(),
@@ -494,10 +503,14 @@ def skriv_under(conn, store, sid, user, sammantrade, paragraf, bekraftar, db_pat
         logg(conn, "ANVANDARE", "CREATE", "styrdok_underskrift", uid, aktor_id=str(user["id"]),
              efter=json.dumps({"dokument": d["nyckel"], "styrdokument": sid, "sammantrade": dag.isoformat(),
                                "paragraf": paragraf}, ensure_ascii=False))
-    if len(tidigare) + 1 < antal_underskrifter(conn):
+        conn.commit()
+    except Exception:
+        if conn.in_transaction:
+            conn.rollback()
+        raise
+    if len(tidigare) + 1 < behov:
         return None
     return _registrera(conn, store, d, user, db_path)
-
 
 def underskriftssida(conn, d):
     """Markdown för underskriftssidan: namn, uppdrag, tid, sammanträde, paragraf och SHA-256 av beslutsversionen."""

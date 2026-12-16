@@ -2046,6 +2046,9 @@ def register(app):
                              (id,)).fetchone()
             if not a or a["typ"] not in ELEVARENDE_TYPER or not a["anonymiserad_at"]:
                 raise HTTPException(404, "Det finns ingen anonym kopia av ärendet än.")
+            if not eht_anonym.far_godkanna(conn, id, user):
+                raise HTTPException(403, "Kopian godkänns av den som ansvarar för ärendet, eller av rektorn när ingen "
+                                         "aktiv ansvarig finns.")
             kopia = eht_anonym.utan_klassnamn(conn, json.loads(a["anonym"]))
             kopia["rubrik"] = eht_anonym.visa_rubrik(kopia.get("rubrik"))
             granska = {"id": id, "summa": eht_anonym.kopia_summa(a["anonym"]), "godkand_at": a["anonym_godkand_at"]}
@@ -2062,11 +2065,14 @@ def register(app):
         from . import eht_anonym
         from .api import kvitto
         user = require_role(request, "BESLUTSFATTARE", "EHT")
-        form = await request.form()
-        if "dolj" in form and not eht_anonym.dolj_lista(str(form["dolj"])):
-            raise HTTPException(400, "Skriv det som ska tas bort, minst två tecken.", headers={"X-Fel-Falt": "dolj"})
         conn = get_db()
         try:
+            if not eht_anonym.far_godkanna(conn, id, user):
+                raise HTTPException(403, "Kopian godkänns av den som ansvarar för ärendet, eller av rektorn när ingen "
+                                         "aktiv ansvarig finns.")
+            form = await request.form()
+            if "dolj" in form and not eht_anonym.dolj_lista(str(form["dolj"])):
+                raise HTTPException(400, "Skriv det som ska tas bort, minst två tecken.", headers={"X-Fel-Falt": "dolj"})
             try:
                 klar = eht_anonym.godkann(conn, id, user, str(form.get("summa", "")), str(form.get("dolj", ""))[:2000])
             except LookupError as e:

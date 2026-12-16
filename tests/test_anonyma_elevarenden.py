@@ -59,8 +59,10 @@ def _avslutat_elevarende(client, db):
     return aid, hid
 
 
-def _godkann_over_http(client, roll="BESLUTSFATTARE"):
-    """Rektorn läser den anonyma kopian och godkänner den, som på sidan (pass 03, punkt 34)."""
+def _godkann_over_http(client, roll="EHT"):
+    """Den ansvarige i elevhälsan läser den anonyma kopian och godkänner den, som på sidan (pass 03, punkt 34).
+    Ändrat 2026-12-16: ärendet skapades av elevhälsan och är tilldelat dem; enligt planen godkänner den ansvarige
+    (rektorn bara när ingen aktiv ansvarig finns). Rektorns 403 prövas i tests/test_anonym_kopia_behorighet.py."""
     def godkann(aid):
         logga_in(client, roll)
         s = html(client, f"/eht/arenden/{aid}/anonym-kopia")
@@ -92,6 +94,9 @@ def test_kopian_syns_forst_nar_en_person_har_godkant_den(env, ai):
     logga_in(client, "BESLUTSFATTARE")
     lage = html(client, f"/eht/arenden/{aid}").select_one("#anonym-kopia-lage")
     assert "väntar på att någon läser och godkänner den" in lage.get_text(" ")
+    # Den ansvarige i elevhälsan läser och godkänner kopian; rektorn får den bara när ingen aktiv ansvarig finns
+    # (planen 2026-12-11, punkt 34; fynd 2, 2026-12-16). Rektorns 403 står i tests/test_anonym_kopia_behorighet.py.
+    logga_in(client, "EHT")
     s = html(client, f"/eht/arenden/{aid}/anonym-kopia")
     assert "kuratorn" in s.select_one("main").get_text(" ")
     summa = s.select_one("form#anonym-godkann input[name=summa]")["value"]

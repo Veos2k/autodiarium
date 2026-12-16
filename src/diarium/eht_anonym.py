@@ -390,6 +390,19 @@ def att_granska(conn, user):
         (*ELEVARENDE_TYPER, user["id"], user["roll"] == "BESLUTSFATTARE"))]
 
 
+def far_godkanna(conn, aid, user):
+    """Får personen godkänna den anonyma kopian? Enligt planen (säkerhetsgranskningen pass 03, punkt 34) gör den
+    som ansvarar för ärendet det, och rektorn när ingen aktiv användare är ansvarig (fynd 2, 2026-12-16)."""
+    if user.get("roll") not in ("BESLUTSFATTARE", "EHT"):
+        return False
+    r = conn.execute(
+        "SELECT a.tilldelad_id, COALESCE(u.aktiv, 0) AS aktiv FROM arende a "
+        "LEFT JOIN anvandare u ON u.id = a.tilldelad_id WHERE a.id = ?", (aid,)).fetchone()
+    if not r:
+        return False
+    return r["tilldelad_id"] == user.get("id") or (user.get("roll") == "BESLUTSFATTARE" and not r["aktiv"])
+
+
 class Andrad(Exception):
     """Kopian har ändrats sedan sidan visades: personen har inte sett det som skulle godkännas."""
 

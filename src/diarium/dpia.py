@@ -296,24 +296,34 @@ def pagar(b):
 
 
 def starta_ai(db_path, bid, user):
-    """AI-stödet skriver ett utkast till konsekvensbedömningen. Ett jobb i taget, så att språkmodellen räcker till."""
+    """AI-stödet skriver ett utkast till konsekvensbedömningen. Ett jobb i taget, så att språkmodellen räcker till.
+    Kontrollen och anspråket (ai_status = KOR) görs i en låst transaktion, så att två samtidiga klick inte startar
+    två jobb (granskningen 2026-12-16, fynd 3)."""
     from .db import connect
     conn = connect(db_path)
     try:
-        b = hamta(conn, bid)
-        if not b or not b["dpia"]:
-            raise LookupError("Behandlingen finns inte eller kräver ingen konsekvensbedömning.")
-        if any(pagar(x) for x in lista(conn)):
-            raise RuntimeError("AI-stödet skriver redan en konsekvensbedömning. Vänta tills den är klar.")
-        with conn:
+        if not conn.in_transaction:
+            conn.execute("BEGIN IMMEDIATE")
+        try:
+            b = hamta(conn, bid)
+            if not b or not b["dpia"]:
+                raise LookupError("Behandlingen finns inte eller kräver ingen konsekvensbedömning.")
+            if any(pagar(x) for x in lista(conn)):
+                raise RuntimeError("AI-stödet skriver redan en konsekvensbedömning. Vänta tills den är klar.")
             conn.execute("UPDATE behandling SET ai_status = 'KOR', ai_fel = NULL, ai_at = ? WHERE id = ?", (_nu(), bid))
             _logga(conn, user, bid, "UPDATE", {"ai_utkast": "startat"})
+            conn.commit()
+        except Exception:
+            if conn.in_transaction:
+                conn.rollback()
+            raise
     finally:
         conn.close()
     t = threading.Thread(target=_kor_ai, args=(db_path, bid), daemon=True)
     t.start()
     if os.environ.get("DIARIUM_JOBB_SYNKRONT") == "1":
         t.join()
+
 
 
 def _kor_ai(db_path, bid):

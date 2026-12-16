@@ -13,6 +13,7 @@ Filserverns detaljer finns i diariemapp_mal.py. Körningen sker i schemats tråd
 tabellen jobb: Idag och /halsa läser "senaste jobbet misslyckades" som ett fel i säkerhetskopian.
 """
 import csv
+import fcntl
 import hashlib
 import io
 import json
@@ -24,6 +25,7 @@ import sys
 import threading
 import time
 import unicodedata
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
@@ -529,6 +531,33 @@ def onskat_trad(conn, store, nu=None):
 # --- Skrivaren (§7.2–7.5) ----------------------------------------------------------------------------------------
 
 _LAS = threading.Lock()
+
+
+@contextmanager
+def _fillås(conn):
+    """Sant om ingen annan process kör diariemappen, annars False. Låset är en flock på en fil bredvid databasen,
+    så att schematråden i webbtjänsten och kommandot diarium-diariemapp inte skriver i mappen samtidigt (fynd 4,
+    granskningen 2026-12-16)."""
+    rad = conn.execute("PRAGMA database_list").fetchone()
+    vag = rad[2] if rad else ""
+    if not vag or vag == ":memory:":
+        yield True
+        return
+    fil = open(vag + ".diariemapp.lock", "a")
+    try:
+        try:
+            fcntl.flock(fil.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            yield False
+            return
+        try:
+            yield True
+        finally:
+            fcntl.flock(fil.fileno(), fcntl.LOCK_UN)
+    finally:
+        fil.close()
+
+
 # När processen startade. Vakten får "fel" tills en hel körning är gjord efter det: mappen stängs aldrig innan
 # Autodiarium har letat efter det som förts in för hand (§9).
 _START = datetime.now(timezone.utc)
@@ -1110,6 +1139,14 @@ def _ledtrad(r, datum, arenden):
 
 
 def las_in(conn, store, mal, user):
+    """Läs in manuellt förda handlingar. Låst mot andra processer runt hela inläsningen."""
+    with _fillås(conn) as fick:
+        if not fick:
+            return {"fel": "Diariemappen används av en annan process just nu. Försök igen om en minut."}
+        return _las_in(conn, store, mal, user)
+
+
+def _las_in(conn, store, mal, user):
     """Läs in det som har förts in för hand (§11.3), med samma väg som Skapa → Filer. Bara systemadministratören,
     i läget På eller Manuellt. Filerna tas bort ur mappen först när handlingen finns i diariet med samma SHA-256."""
     from .db import logg
@@ -1254,23 +1291,28 @@ def synka(conn, store, mal=None, nu=None, full=False, **gransar):
     if not _LAS.acquire(blocking=False):
         return {"hoppade": "pagar"}
     egen = mal is None
+    startad = False
     try:
-        _satt(conn, "diariemapp_kor", _utc())
-        mal = _hamta_mal(conn, mal)
-        if mal is None:
-            _satt(conn, "diariemapp_fel", "Filservern är inte inställd.")
-            return {"fel": "Filservern är inte inställd."}
-        try:
-            return _kor(conn, store, mal, full=full, nu=nu, **gransar)
-        except Otillganglig as e:
-            _satt(conn, "diariemapp_fel", str(e))
-            return {"fel": str(e)}
+        with _fillås(conn) as fick:
+            if not fick:
+                return {"hoppade": "pagar"}
+            _satt(conn, "diariemapp_kor", _utc())
+            startad = True
+            mal = _hamta_mal(conn, mal)
+            if mal is None:
+                _satt(conn, "diariemapp_fel", "Filservern är inte inställd.")
+                return {"fel": "Filservern är inte inställd."}
+            try:
+                return _kor(conn, store, mal, full=full, nu=nu, **gransar)
+            except Otillganglig as e:
+                _satt(conn, "diariemapp_fel", str(e))
+                return {"fel": str(e)}
     finally:
-        _satt(conn, "diariemapp_kor", None)
+        if startad:
+            _satt(conn, "diariemapp_kor", None)
         _LAS.release()
         if egen and hasattr(mal, "close"):
             mal.close()
-
 
 def kontroll(conn, store, mal=None, nu=None, **gransar):
     """Nattens fullständiga kontroll (§7.5)."""
@@ -1282,24 +1324,26 @@ def skriv_las_mig(conn, store, mal=None):
     if not _LAS.acquire(blocking=False):
         return False
     try:
-        mal = _hamta_mal(conn, mal)
-        if mal is None:
-            return False
-        D, _ = onskat_trad(conn, store)
-        M = _manifest(conn)
-        k = _Korning(conn, mal, 10, 60)
-        for s in ("LÄS MIG FÖRST.md", "LÄS MIG FÖRST.pdf"):
-            p = mal.stat(s)
-            finns = {s: p} if p else {}
-            if M.get(s, {}).get("status") == "OK" and p and p.etag != M[s]["etag"]:
-                continue  # ändrad för hand: rörs inte
-            _skriv_en(k, M, finns, s, D[s])
-        return True
+        with _fillås(conn) as fick:
+            if not fick:
+                return False
+            mal = _hamta_mal(conn, mal)
+            if mal is None:
+                return False
+            D, _ = onskat_trad(conn, store)
+            M = _manifest(conn)
+            k = _Korning(conn, mal, 10, 60)
+            for s in ("LÄS MIG FÖRST.md", "LÄS MIG FÖRST.pdf"):
+                p = mal.stat(s)
+                finns = {s: p} if p else {}
+                if M.get(s, {}).get("status") == "OK" and p and p.etag != M[s]["etag"]:
+                    continue  # ändrad för hand: rörs inte
+                _skriv_en(k, M, finns, s, D[s])
+            return True
     except (Otillganglig, Konflikt):
         return False
     finally:
         _LAS.release()
-
 
 def _i_trad(fn, db_path, store):
     from .db import connect

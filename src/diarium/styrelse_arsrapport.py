@@ -1,13 +1,12 @@
 """Årsrapport för styrelsen (styrelsens rum S10, docs/plan/2026-12-14_styrelsens_rum.md): en PDF för ett år med
 statistiken, tillsynen, styrdokumentens läge och incidenterna. Bara antal, aldrig namn eller innehåll i handlingar."""
-import json
 from datetime import date
 
 
 def uppgifter(conn, ar, idag):
     """Talen för året."""
     from . import huvudman_statistik as HS, styrdokument
-    fran, till = date(ar, 1, 1), date(ar, 12, 31)
+    fran = date(ar, 1, 1)
     s = HS.berakna(conn, "ar", fran, idag)
     m = s["matt"][0]
     p = f"{ar}-"
