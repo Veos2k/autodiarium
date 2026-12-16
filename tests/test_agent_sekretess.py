@@ -71,7 +71,7 @@ def _mock_klient(monkeypatch, svar_fn):
 
 
 def test_ask_llm_tanke_fallbacks_och_502(monkeypatch):
-    """Tomt svar (length eller stop) eller 502 med tanke -> frågar en gång till utan tanke; tankegräns < MAX_TOKENS."""
+    """Tomt svar (length eller stop) eller 502 med tanke -> steg 2 med thinking low -> steg 3 utan tanke (beslut av användaren 2026-12-16)."""
     class Svar:
         def __init__(self, status, data):
             self.status_code, self._data = status, data
@@ -81,26 +81,31 @@ def test_ask_llm_tanke_fallbacks_och_502(monkeypatch):
         def json(self):
             return self._data
 
-    # 1. length utan svar -> fallback utan tanke.
+    # 1. length utan svar -> thinking low -> fallback utan tanke (beslut av användaren 2026-12-16).
     a1 = _mock_klient(monkeypatch, lambda b: Svar(200, {"choices": [{"message": {"content": ""}, "finish_reason": "length"}]}
                                                   if b.get("chat_template_kwargs", {}).get("enable_thinking")
                                                   else {"choices": [{"message": {"content": '{"ok": 1}'}, "finish_reason": "stop"}]}))
     assert asyncio.run(agent.ask_llm("fråga", "system", {"type": "object"}, tank=True)) == {"ok": 1}
-    assert [a["chat_template_kwargs"]["enable_thinking"] for a in a1] == [True, False]
+    assert [a["chat_template_kwargs"]["enable_thinking"] for a in a1] == [True, True, False]
+    assert a1[1]["reasoning_effort"] == "low" and a1[1]["reasoning_budget_tokens"] == 1024
+    assert "reasoning_effort" not in a1[2] and "reasoning_budget_tokens" not in a1[2]
     assert all(a["max_tokens"] == agent.MAX_TOKENS for a in a1)
 
-    # 2. 502 med tanke -> fallback utan tanke; reasoning_budget_tokens sätts bara när tanke är på.
+    # 2. 502 med tanke -> thinking low -> fallback utan tanke; reasoning_budget_tokens sätts bara när tanke är på.
     a2 = _mock_klient(monkeypatch, lambda b: Svar(502 if b.get("chat_template_kwargs", {}).get("enable_thinking") else 200,
                                                   {"choices": [{"message": {"content": '{"ok": 2}'}, "finish_reason": "stop"}]}))
     assert asyncio.run(agent.ask_llm("fråga", "system", {"type": "object"}, tank=True)) == {"ok": 2}
-    assert a2[0]["reasoning_budget_tokens"] == agent.TANKE_TAK < agent.MAX_TOKENS and "reasoning_budget_tokens" not in a2[1]
+    assert a2[0]["reasoning_budget_tokens"] == agent.TANKE_TAK < agent.MAX_TOKENS
+    assert a2[1]["reasoning_effort"] == "low" and "reasoning_budget_tokens" not in a2[2]
 
-    # 3. Tomt content med finish_reason=stop efter reasoning_content -> fallback utan tanke.
+    # 3. Tomt content med finish_reason=stop efter reasoning_content -> omförsök med thinking low lyckas direkt.
+    agent.UTAN_TANKE = False
     a3 = _mock_klient(monkeypatch, lambda b: Svar(200, {"choices": [{"message": {"content": "", "reasoning_content": "jag tänker"}, "finish_reason": "stop"}]}
-                                                  if b.get("chat_template_kwargs", {}).get("enable_thinking")
+                                                  if b.get("reasoning_effort") != "low"
                                                   else {"choices": [{"message": {"content": '{"ok": 4}'}, "finish_reason": "stop"}]}))
     assert asyncio.run(agent.ask_llm("fråga", "system", {"type": "object"}, tank=True)) == {"ok": 4}
-    assert [a["chat_template_kwargs"]["enable_thinking"] for a in a3] == [True, False]
+    assert [a["chat_template_kwargs"]["enable_thinking"] for a in a3] == [True, True]
+    assert a3[1]["reasoning_effort"] == "low" and agent.UTAN_TANKE is False
 
 
 def test_ask_llm_ai_niva_och_strata_prefix(monkeypatch):

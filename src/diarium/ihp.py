@@ -573,13 +573,13 @@ def _kompakt_for_granskning(plan):
 
 def _llm(system, prompt, schema, tanke_tak=2048):
     """Ett anrop till den lokala språkmodellen via OpenAI-kompatibelt API (llamAmpere, llama.cpp, vLLM m.fl.).
-    Sätter max_tokens och tanketak samt gör automatiskt omförsök utan tänkande vid 502, tomt svar eller timeout
-    (beslut av användaren 2026-12-16). Går att byta ut i testerna via ihp.LLM."""
+    Sätter max_tokens och tanketak samt gör automatiska omförsök i tre steg (normal -> thinking low -> utan tanke)
+    vid 502, tomt svar, trasig JSON eller timeout (beslut av användaren 2026-12-16). Går att byta ut i testerna via ihp.LLM."""
     import httpx
     from .agent import MAX_TOKENS, TANKE_TAK, get_llm_url, llm_huvud, llm_modell, llm_sparrade
     url = get_llm_url()
     headers = llm_huvud()
-    body = {
+    bas = {
         "model": llm_modell(),
         "temperature": 0,
         "max_tokens": MAX_TOKENS,
@@ -591,47 +591,38 @@ def _llm(system, prompt, schema, tanke_tak=2048):
     niva = os.environ.get("DIARIUM_AI_NIVA", "").strip().lower()
     if niva == "none":
         tank = False
-    elif niva and tank:
-        body["reasoning_effort"] = niva
 
+    tak = min(int(tanke_tak or TANKE_TAK), TANKE_TAK)
+    forsok = []
     if tank:
-        body["chat_template_kwargs"] = {"enable_thinking": True}
-        body["reasoning_budget_tokens"] = min(int(tanke_tak or TANKE_TAK), TANKE_TAK)
-    else:
-        body["chat_template_kwargs"] = {"enable_thinking": False}
+        b1 = {**bas, "chat_template_kwargs": {"enable_thinking": True}, "reasoning_budget_tokens": tak}
+        if niva:
+            b1["reasoning_effort"] = niva
+        forsok.append((b1, 240))
+        if niva != "low":
+            forsok.append(({**bas, "chat_template_kwargs": {"enable_thinking": True},
+                            "reasoning_effort": "low", "reasoning_budget_tokens": min(1024, tak)}, 180))
+    forsok.append(({**bas, "chat_template_kwargs": {"enable_thinking": False}}, 180))
 
-    def _tolka(resp):
-        if resp.status_code == 502:
-            return None
-        resp.raise_for_status()
-        content = (resp.json().get("choices") or [{}])[0].get("message", {}).get("content") or ""
-        if not content.strip():
-            return None
-        return json.loads(content)
-
-    try:
-        r = httpx.post(f"{url}/v1/chat/completions", json=body, headers=headers, timeout=240 if tank else 180)
-        res = _tolka(r)
-        if res is not None:
-            return res
-        if not tank:
-            raise ValueError("AI-stödet gav ett tomt svar.")
-    except (httpx.TimeoutException, json.JSONDecodeError):
-        if not tank:
-            raise
-    except httpx.HTTPStatusError as e:
-        if not tank or e.response.status_code != 502:
-            raise
-
-    # Automatiskt omförsök utan tänkande: då kommer JSON-svaret direkt utan att bränna tankebudgeten.
-    body2 = {k: v for k, v in body.items() if k not in ("reasoning_budget_tokens", "reasoning_effort")}
-    body2["chat_template_kwargs"] = {"enable_thinking": False}
-    r2 = httpx.post(f"{url}/v1/chat/completions", json=body2, headers=headers, timeout=180)
-    r2.raise_for_status()
-    content2 = (r2.json().get("choices") or [{}])[0].get("message", {}).get("content") or ""
-    if not content2.strip():
-        raise ValueError("AI-stödet gav ett tomt svar.")
-    return json.loads(content2)
+    for i, (body, timeout) in enumerate(forsok):
+        sista = (i == len(forsok) - 1)
+        try:
+            r = httpx.post(f"{url}/v1/chat/completions", json=body, headers=headers, timeout=timeout)
+            if not sista and r.status_code == 502:
+                continue
+            r.raise_for_status()
+            content = (r.json().get("choices") or [{}])[0].get("message", {}).get("content") or ""
+            if not content.strip():
+                if not sista:
+                    continue
+                raise ValueError("AI-stödet gav ett tomt svar.")
+            return json.loads(content)
+        except (httpx.TimeoutException, json.JSONDecodeError):
+            if sista:
+                raise
+        except httpx.HTTPStatusError as e:
+            if sista or e.response is None or e.response.status_code != 502:
+                raise
 
 
 LLM = _llm

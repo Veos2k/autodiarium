@@ -20,7 +20,7 @@ from mcp import ClientSession
 async def _mcp_klient(mcp_url, token):
     """StreamableHTTP-klient med auth-huvud (ersätter föråldrade streamablehttp_client)."""
     async with httpx.AsyncClient(headers={"Authorization": f"Bearer {token}"},
-                                 timeout=httpx.Timeout(30.0, read=300.0)) as http_client:
+                                 timeout=httpx.Timeout(30.0, read=900.0)) as http_client:
         async with streamable_http_client(mcp_url, http_client=http_client) as (read, write, _):
             yield read, write
 
@@ -320,46 +320,49 @@ async def ask_llm(prompt, system_prompt=None, schema=None, tank=None, bilder=Non
 
     if tank is None:
         tank = os.environ.get("DIARIUM_AI_TANK", "1") != "0"
-    # Hur mycket modellen tänker: none, low, medium eller high (Strata och OpenAI: reasoning_effort). Utan värde
-    # väljer modellen själv, och Strata-modellen tänker då på high. Provbänken i tools/ai_prov mäter vilken nivå
-    # som ger rätt svar (2026-10-16).
-    niva = os.environ.get("DIARIUM_AI_NIVA", "")
+    # Hur mycket modellen tänker: none, low, medium eller high (OpenAI / kompatibla servrar: reasoning_effort). Utan värde
+    # väljer modellen själv. Provbänken i tools/ai_prov mäter vilken nivå som ger rätt svar (2026-10-16).
+    niva = os.environ.get("DIARIUM_AI_NIVA", "").strip().lower()
     if niva == "none":
         tank = False
-    elif niva and tank:
-        body["reasoning_effort"] = niva
-    if tank:
-        # Modellen tänker först och svarar sedan. Tanken kommer i reasoning_content och
-        # stör inte JSON-svaret. Det tar längre tid men ger rätt paragraf oftare.
-        body["chat_template_kwargs"] = {"enable_thinking": True}
-        # Tanken får ta högst en del av taket, så att det finns plats kvar för svaret. Utan gräns tänkte modellen
-        # ibland till 8192 token och svarade inget; Strata svarade då 502 (demon 2026-10-16). Servrar som inte
-        # känner till fältet bryr sig inte om det.
-        body["reasoning_budget_tokens"] = TANKE_TAK
-    else:
-        # Utan tanke måste det sägas till servern: Strata-modellen tänker annars på high, utan gräns, och svarade
-        # 502 efter 8192 token (provbänken 2026-10-16).
-        body["chat_template_kwargs"] = {"enable_thinking": False}
 
-    async with oppen_plats(), httpx.AsyncClient(timeout=900) as client:
-        resp = await client.post(f"{url}/v1/chat/completions", headers=headers, json=body)
-        if tank and resp.status_code == 502:
-            data = {"choices": [{"message": {"content": ""}, "finish_reason": "length"}]}   # tänkte utan att svara
-        else:
-            resp.raise_for_status()
-            data = resp.json()
-        content = data["choices"][0]["message"]["content"]
-        if tank and not (content or "").strip():
-            # Modellen tänkte utan att svara: till taket, eller den avslutade tanken utan svar (llamAmpere,
-            # provbänken 2026-12-02). Fråga en gång till utan tanke: då kommer ett svar direkt.
-            global UTAN_TANKE
-            UTAN_TANKE = True
-            body["chat_template_kwargs"] = {"enable_thinking": False}
-            body.pop("reasoning_budget_tokens", None)
-            resp = await client.post(f"{url}/v1/chat/completions", headers=headers, json=body)
-            resp.raise_for_status()
-            content = resp.json()["choices"][0]["message"]["content"]
-        return json.loads(content)
+    # Omförsök i tre steg vid 502, tomt svar, ogiltig JSON eller timeout: normal -> thinking low -> utan tanke
+    # (beslut av användaren 2026-12-16). Tänkande ger rätt paragraf oftare; low bevarar det mesta av kvaliteten när
+    # standardläget kör fast, och utan tanke är sista utvägen.
+    forsok = []
+    if tank:
+        b1 = {**body, "chat_template_kwargs": {"enable_thinking": True}, "reasoning_budget_tokens": TANKE_TAK}
+        if niva:
+            b1["reasoning_effort"] = niva
+        forsok.append(("normal", b1, 900))
+        if niva != "low":
+            forsok.append(("low", {**body, "chat_template_kwargs": {"enable_thinking": True},
+                                   "reasoning_effort": "low", "reasoning_budget_tokens": 1024}, 300))
+    forsok.append(("off", {**body, "chat_template_kwargs": {"enable_thinking": False}}, 300))
+
+    global UTAN_TANKE
+    async with oppen_plats():
+        for i, (steg, b, timeout) in enumerate(forsok):
+            sista = (i == len(forsok) - 1)
+            if tank and steg == "off":
+                UTAN_TANKE = True
+            try:
+                async with httpx.AsyncClient(timeout=timeout) as client:
+                    resp = await client.post(f"{url}/v1/chat/completions", headers=headers, json=b)
+                if not sista and resp.status_code == 502:
+                    continue
+                resp.raise_for_status()
+                content = (resp.json().get("choices") or [{}])[0].get("message", {}).get("content") or ""
+                if not content.strip():
+                    if not sista:
+                        continue
+                return json.loads(content)
+            except (httpx.TimeoutException, json.JSONDecodeError):
+                if sista:
+                    raise
+            except httpx.HTTPStatusError as e:
+                if sista or e.response is None or e.response.status_code != 502:
+                    raise
 
 
 # AI-stödet i en begäran tänker aldrig: sökningen, valet och granskningen av handlingarna (känslighet, lagrum,

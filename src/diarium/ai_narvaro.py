@@ -288,22 +288,28 @@ def jobb_huvudman_svar(conn, rid: int, user):
 
 
 def jobb_ai_ko(conn, roll: str):
-    """AI-jobbstatus för pågående kö på Idag (bara ADMIN när AI-tjänsten är igång)."""
+    """AI-jobbstatus för pågående kö på Idag och vid bulkuppladdning (bara ADMIN när AI-tjänsten är igång)."""
     if roll != "ADMIN":
         return None
-    from .guide import ai_aktivitet, ai_ko
+    from .guide import ai_aktivitet, ai_ko, ai_ko_sekretess
     ko = ai_ko(conn)
+    sekr_kvar = ai_ko_sekretess(conn)
     bas = {"id": "ai-ko:1", "tid": "lang", "url": "/#granska-kort", "lank_text": "Att granska"}
-    if not ko:
+    if not ko and sekr_kvar == 0:
         return {**bas, "status": "klar", "text": "Klart! Alla handlingar i kön har nu fått förslag."}
     if not ai_igang(conn):
         return None
     akt = ai_aktivitet(conn)
-    n = ko["antal"]
-    ord_h = "handling väntar" if n == 1 else "handlingar väntar"
     steg = f" Just nu arbetar jag med: {akt['steg']}." if akt and akt.get("steg") else ""
+    if ko:
+        n = ko["antal"]
+        ord_h = "handling väntar" if n == 1 else "handlingar väntar"
+        sekr_del = f" Dessutom väntar {sekr_kvar} på sekretessprövning." if sekr_kvar else ""
+        return {**bas, "status": "pagar",
+                "text": f"Jag jobbar igenom kön: {n} {ord_h} på förslag.{sekr_del}{steg} Du kan arbeta med annat under tiden — jag säger till här när kön är klar."}
+    ord_s = "handling" if sekr_kvar == 1 else "handlingar"
     return {**bas, "status": "pagar",
-            "text": f"Jag jobbar igenom kön: {n} {ord_h} på förslag.{steg} Du kan arbeta med annat under tiden — jag säger till här när kön är klar."}
+            "text": f"Klassningen är klar — nu prövar jag sekretessen för {sekr_kvar} {ord_s}.{steg} Du kan arbeta med annat under tiden — jag säger till här när allt är klart."}
 
 
 def _tolka_och_hamta(conn, user, spec: str):

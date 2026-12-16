@@ -1019,7 +1019,9 @@ def _sekretess_pagar(conn, h):
         skapad = datetime.fromisoformat(rad[0])
         if skapad.tzinfo is None:
             skapad = skapad.replace(tzinfo=timezone.utc)
-        ny = datetime.now(timezone.utc) - skapad < timedelta(minutes=30)
+        # 6 timmars fönster i stället för 30 minuter: vid stor bulkuppladdning under Skapa (t.ex. 15–30 filer) kan
+        # de sista filerna vänta mer än 30 min på sin tur innan steg 2 (sekretessprövning) hinner köra (2026-12-16).
+        ny = datetime.now(timezone.utc) - skapad < timedelta(hours=6)
     except ValueError:
         return False
     return ny and sekretess_direkt(conn)
@@ -1095,6 +1097,20 @@ def ai_ko(conn, nu=None):
         minuter = (nu - d).total_seconds() / 60
         aldst = minuter if aldst is None else max(aldst, minuter)
     return {"antal": len(rader), "aldsta_min": int(aldst) if aldst is not None else None}
+
+
+def ai_ko_sekretess(conn):
+    """Antal handlingar som är klara med steg 1 (eller begärda för omprövning) och fortfarande väntar på steg 2
+    (sekretessprövning). Räknas separat från ai_ko() så Idags '#ai-ko' fortsätter visa steg 1-kön medan
+    Fråga AI:s ai-ko:1 väntar tills även steg 2 är klart innan den säger 'Klart!' (2026-12-16)."""
+    rader = conn.execute(
+        "SELECT id, makulerad_at, gallrad_at, sekretess_ai_at, sekretess_ai_begard_at FROM handling "
+        "WHERE gallrad_at IS NULL AND makulerad_at IS NULL AND ("
+        "  sekretess_ai_begard_at IS NOT NULL "
+        "  OR (process_kod IS NOT NULL AND COALESCE(ai_vantar, 0) = 0 AND granskad_av IS NULL AND sekretess_ai_at IS NULL)"
+        ")"
+    ).fetchall()
+    return sum(1 for r in rader if _sekretess_pagar(conn, dict(r)))
 
 
 def _sedan(minuter):

@@ -1301,8 +1301,11 @@ async def skapa_filer(request: Request):
                 nya.append(hid)
             elif dubl not in fanns:
                 fanns.append(dubl)
-        from .ai_narvaro import jobb_handling, jobb_header
-        ai_hdr = jobb_header([jobb_handling(conn, hid, user["roll"]) for hid in nya[:5]])
+        from .ai_narvaro import jobb_ai_ko, jobb_handling, jobb_header
+        ai_jobb = [jobb_handling(conn, hid, user["roll"]) for hid in nya[:5]]
+        if len(nya) > 5:
+            ai_jobb.append(jobb_ai_ko(conn, user["roll"]))
+        ai_hdr = jobb_header(ai_jobb)
         if arende_id:
             from .service import handling_koppla as _koppla
             for hid in nya:

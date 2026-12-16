@@ -53,10 +53,10 @@ def test_llm_har_tanketak_och_forsoker_igen_utan_tanke(monkeypatch):
         def json(self):
             return self._payload
 
-    # Fall 1: första anropet med tänkande ger ReadTimeout -> automatiskt omförsök med enable_thinking=False.
+    # Fall 1: första anropet med tänkande ger ReadTimeout -> omförsök med thinking low -> omförsök med thinking false.
     def fake_post_timeout(url, json=None, headers=None, timeout=None):
-        anrop.append({"body": json, "timeout": timeout})
-        if len(anrop) == 1:
+        anrop.append({"body": dict(json), "timeout": timeout})
+        if len(anrop) < 3:
             raise httpx.ReadTimeout("timed out")
         return FakeResp(200, {"choices": [{"message": {"content": '{"foljer_lagen": true, "brister": [], "fragor": []}'}}]})
 
@@ -65,27 +65,35 @@ def test_llm_har_tanketak_och_forsoker_igen_utan_tanke(monkeypatch):
     monkeypatch.delenv("DIARIUM_AI_NIVA", raising=False)
     res = ihp._llm("sys", "prompt", ihp.GRANSKA_SCHEMA)
     assert res["foljer_lagen"] is True
-    assert len(anrop) == 2
+    assert len(anrop) == 3
     assert anrop[0]["body"]["max_tokens"] == 8192
     assert anrop[0]["body"]["reasoning_budget_tokens"] <= 4096
     assert anrop[0]["body"]["chat_template_kwargs"]["enable_thinking"] is True
     assert "strata_checkpoint" not in anrop[0]["body"]
-    assert anrop[1]["body"]["chat_template_kwargs"]["enable_thinking"] is False
-    assert "reasoning_budget_tokens" not in anrop[1]["body"]
+    # Steg 2: thinking low med mindre budget.
+    assert anrop[1]["body"]["chat_template_kwargs"]["enable_thinking"] is True
+    assert anrop[1]["body"]["reasoning_effort"] == "low"
+    assert anrop[1]["body"]["reasoning_budget_tokens"] == 1024
+    # Steg 3: thinking false först när även low misslyckas.
+    assert anrop[2]["body"]["chat_template_kwargs"]["enable_thinking"] is False
+    assert "reasoning_budget_tokens" not in anrop[2]["body"]
+    assert "reasoning_effort" not in anrop[2]["body"]
 
-    # Fall 2: första anropet ger tomt svar (llamAmpere avslutade tanken utan svar) -> omförsök utan tänkande.
+    # Fall 2: första anropet ger tomt svar -> steg 2 (thinking low) lyckas direkt utan att behöva thinking false.
     anrop.clear()
 
-    def fake_post_tom(url, json=None, headers=None, timeout=None):
-        anrop.append(json)
+    def fake_post_low_ok(url, json=None, headers=None, timeout=None):
+        anrop.append(dict(json))
         if len(anrop) == 1:
             return FakeResp(200, {"choices": [{"message": {"content": ""}}]})
         return FakeResp(200, {"choices": [{"message": {"content": '{"foljer_lagen": false, "brister": [], "fragor": []}'}}]})
 
-    monkeypatch.setattr(httpx, "post", fake_post_tom)
+    monkeypatch.setattr(httpx, "post", fake_post_low_ok)
     res2 = ihp._llm("sys", "prompt", ihp.GRANSKA_SCHEMA)
     assert res2["foljer_lagen"] is False
-    assert len(anrop) == 2 and anrop[1]["chat_template_kwargs"]["enable_thinking"] is False
+    assert len(anrop) == 2
+    assert anrop[1]["chat_template_kwargs"]["enable_thinking"] is True
+    assert anrop[1]["reasoning_effort"] == "low"
 
 
 def test_ny_sparning_avbryter_foraldrat_jobb_och_tydligt_timeoutfel(env, monkeypatch):
@@ -134,3 +142,53 @@ def test_ny_sparning_avbryter_foraldrat_jobb_och_tydligt_timeoutfel(env, monkeyp
     j_info = ai_narvaro.jobb_ihp(c, senaste["id"], "ADMIN")
     assert j_info["status"] == "fel" and fel_txt in j_info["text"]
     c.close()
+
+
+def test_ai_ko_vantar_pa_sekretessprovning_och_tappar_inte_bulkfiler_efter_30_min(env):
+    """ai-ko:1 säger INTE 'Klart!' medan nyligen klassade handlingar fortfarande väntar på sekretessprövning (steg 2),
+    och en handling som väntat > 30 minuter i en stor batch tappar inte sin steg 2-status."""
+    from datetime import datetime, timezone
+    from diarium import ai_narvaro, guide
+    from diarium.db import connect
+
+    client, db = env
+    logga_in(client, "ADMIN")
+    c = connect(db)
+    try:
+        nu = datetime.now(timezone.utc)
+        with c:
+            c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('ai_puls', ?)", (nu.isoformat(),))
+            # Markera seedade handlingar som redan prövade så bara vår testbatch är öppen.
+            c.execute("UPDATE handling SET sekretess_ai_at = ? WHERE sekretess_ai_at IS NULL", (nu.isoformat(),))
+            # Skapa en ny handling som är klar med steg 1 (process_kod satt) men väntar på steg 2 (sekretess_ai_at IS NULL),
+            # uppladdad för 45 minuter sedan (större än gamla 30-minutersgränsen).
+            hid = c.execute(
+                "INSERT INTO handling (riktning, allman_status, kanal, inkom_at, process_kod, beskrivning, ai_vantar) "
+                "VALUES ('INKOMMEN', 'ALLMAN', 'UPLOAD', ?, '3.1', 'Bulkfil 1', 0)",
+                ((nu - timedelta(minutes=45)).isoformat(),),
+            ).lastrowid
+            c.execute(
+                "INSERT INTO fil (handling_id, sha256, mime, storlek, ursprungsnamn, roll, extraherad_text, skapad_at) "
+                "VALUES (?, 'abc123bulk', 'text/plain', 40, 'bulk1.txt', 'ORIGINAL', 'Text i bulkfilen.', ?)",
+                (hid, (nu - timedelta(minutes=45)).isoformat()),
+            )
+        h = dict(c.execute("SELECT * FROM handling WHERE id = ?", (hid,)).fetchone())
+        assert guide._sekretess_pagar(c, h) is True, "45 min gammal bulkfil ska fortfarande räknas som väntande i steg 2"
+        j_ko = ai_narvaro.jobb_ai_ko(c, "ADMIN")
+        assert j_ko is not None and j_ko["status"] == "pagar", j_ko
+        assert "sekretess" in j_ko["text"].lower()
+
+        # Först när sekretess_ai_at sätts blir ai-ko:1 klar!
+        with c:
+            c.execute("UPDATE handling SET sekretess_ai_at = ? WHERE id = ?", (nu.isoformat(), hid))
+        j_klar = ai_narvaro.jobb_ai_ko(c, "ADMIN")
+        assert j_klar["status"] == "klar"
+    finally:
+        c.close()
+
+    # T1: Uppladdning av > 5 filer via /api/skapa/filer tar också med ai-ko:1 i X-AI-Jobb.
+    filer = [("filer", (f"fil_{i}.txt", f"Innehåll i dokument nummer {i}.".encode("utf-8"), "text/plain")) for i in range(6)]
+    r = client.post("/api/skapa/filer", files=filer, data={"riktning": "INKOMMEN"}, headers=_h(client))
+    assert r.status_code == 200, r.text
+    jobb_ids = [j["id"] for j in json.loads(r.headers.get("X-AI-Jobb") or "[]")]
+    assert "ai-ko:1" in jobb_ids, jobb_ids
