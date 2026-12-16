@@ -888,6 +888,7 @@ KLART_API = [
     ("POST", r"/api/ihp/ai/\d+/godkann", "Klart. Ändringarna är med i utkastet. AI-stödet granskar det nu. Sedan skriver styrelsen under planen."),
     ("POST", r"/api/ihp/ai/\d+/avsla", "Klart. Förslaget är avslaget. Utkastet ändrades inte."),
     ("POST", r"/api/ihp/underskrift", "Klart. Ladda ner planen och låt styrelsen skriva under den."),
+    ("POST", r"/api/ihp/aktivera-egen", "Klart. Er informationshanteringsplan gäller nu och styr bevarandetiderna i diariet."),
     ("POST", r"/api/styrdokument/\w+/utkast", "Klart. Ladda ner dokumentet och låt styrelsen skriva under det."),
     ("POST", r"/api/styrdokument/\d+/underskriven", "Klart. Det underskrivna dokumentet är registrerat och gäller nu."),
     ("POST", r"/api/styrdokument/\d+/ta-bort", "Klart. Utkastet är borttaget."),

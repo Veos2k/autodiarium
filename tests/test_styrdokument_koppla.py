@@ -281,3 +281,117 @@ def test_sk4_faststall_genom_protokoll_handling_och_arende(env):
         )
         assert r_elev.status_code == 400
 
+
+def test_sk5_sk6_dag1_framtida_delegation_och_egen_ihp_aktivera_direkt(env):
+    """T1 + T3 + T4 + SK5 + SK6:
+    - Dag 1 steg 3 är Klart även när delegationsbeslutet börjar gälla i framtiden (VANTAR).
+    - Dag 1 steg 2 visar tydligt vad som saknas och kräver inga inlämningsmappar när e-post finns.
+    - Egen IHP (egen_plan=1) startar inte tvingande AI-granskning och kan aktiveras direkt med uppladdad
+      IHP-handling + signerat styrelseprotokoll (beslut_ref), utan ny styrelseunderskrift -> Dag 1 steg 4 blir Klart."""
+    from diarium import ihp, styrdokument as sd
+    from diarium.db import connect
+
+    client, db = env
+    logga_in(client, "ADMIN")
+    framtid = (date.today() + timedelta(days=30)).isoformat()
+
+    # 1. SK5: Framtida delegationsbeslut (VANTAR) räcker för Dag 1 steg 3.
+    conn = connect(db)
+    try:
+        with conn:
+            conn.execute("UPDATE delegation SET status = 'ERSATT' WHERE status = 'GALLER'")
+            # Ta bort eht_anmal_doman för att se tydlig saknas-text i steg 2.
+            conn.execute("DELETE FROM installning WHERE nyckel = 'eht_anmal_doman'")
+        bo_id = conn.execute("SELECT id FROM anvandare WHERE roll = 'BESLUTSFATTARE' LIMIT 1").fetchone()["id"]
+    finally:
+        conn.close()
+
+    r_u = client.post("/api/delegation", data={"person_ids": str(bo_id), "galler_fran": framtid}, headers=_h(client))
+    assert r_u.status_code in (200, 201), r_u.text
+    did = r_u.json()["id"]
+    r_reg = client.post(
+        f"/api/delegation/{did}/underskriven",
+        files={"file": ("delegation_2027.pdf", b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n", "application/pdf")},
+        data={"bekraftar": "1"},
+        headers=_h(client),
+    )
+    assert r_reg.status_code == 200, r_reg.text
+
+    s_idag = BeautifulSoup(client.get("/").text, "html.parser")
+    steg = [li.get_text(" ", strip=True) for li in s_idag.select("#dag1-checklista li.dag1-steg")]
+    assert any("Användare och beslutsrätt" in t and "Klart" in t for t in steg), steg
+    assert any("E-post och Personalingång" in t and "Saknas:" in t and "e-postdomän" in t.lower() for t in steg), steg
+
+    # 2. SK6: Ladda upp skolans egen IHP + signerat styrelseprotokoll, spara egen_plan=1 -> ingen AI-granskning krävs!
+    ihp_hid = _skapa_policy_handling(
+        client,
+        namn="Informationshanteringsplan_2027.txt",
+        text="Skolans fastställda informationshanteringsplan 2027.",
+    )
+    r_prot = client.post(
+        "/api/styrelsen/protokoll",
+        files={"file": ("Styrelseprotokoll_ihp.pdf", b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n", "application/pdf")},
+        data={"sammantrade": "2026-12-14", "bekraftar": "1"},
+        headers=_h(client),
+    )
+    assert r_prot.status_code in (200, 201), r_prot.text
+    conn = connect(db)
+    try:
+        prot_hid = conn.execute("SELECT handling_id FROM styrelse_protokoll ORDER BY id DESC LIMIT 1").fetchone()["handling_id"]
+        ai_fore = conn.execute("SELECT COUNT(*) FROM ihp_ai").fetchone()[0]
+    finally:
+        conn.close()
+
+    r_spara = client.post(
+        "/api/ihp/utkast",
+        data={"egen_plan": "1", "egen_plan_ref": f"Handling #{ihp_hid}", "p_3.5_bevarandetid": "11"},
+        headers=_h(client),
+    )
+    assert r_spara.status_code == 200, r_spara.text
+    conn = connect(db)
+    try:
+        # Inget automatiskt GRANSKA-jobb startades för egen_plan=1!
+        assert conn.execute("SELECT COUNT(*) FROM ihp_ai").fetchone()[0] == ai_fore
+    finally:
+        conn.close()
+
+    # T4: /installningar/ihp visar direktaktiveringsformuläret för egen plan (#ihp-egen-form).
+    s_ihp = BeautifulSoup(client.get("/installningar/ihp").text, "html.parser")
+    assert s_ihp.select_one("#ihp-egen-form") is not None
+
+    # T3: Icke-ADMIN nekas.
+    logga_in(client, "BESLUTSFATTARE")
+    assert client.post(
+        "/api/ihp/aktivera-egen",
+        data={"handling_id": str(ihp_hid), "beslut_ref": f"h:{prot_hid}"},
+        headers=_h(client),
+    ).status_code == 403
+
+    # SK6: ADMIN aktiverar den egna planen direkt med uppladdad IHP-handling + styrelseprotokoll (utan bekraftar=1 och utan AI-granskning!).
+    logga_in(client, "ADMIN")
+    r_akt = client.post(
+        "/api/ihp/aktivera-egen",
+        data={"handling_id": str(ihp_hid), "beslut_ref": f"h:{prot_hid}", "beslut_paragraf": "§ 5"},
+        headers=_h(client),
+    )
+    assert r_akt.status_code == 200, r_akt.text
+
+    conn = connect(db)
+    try:
+        g_ihp = ihp.gallande(conn)
+        assert g_ihp is not None and g_ihp["handling_id"] == ihp_hid
+        assert conn.execute("SELECT bevarandetid_ar FROM process WHERE kod = '3.5'").fetchone()[0] == 11
+        g_sd = sd.gallande(conn, "ihp")
+        assert g_sd is not None and g_sd["handling_id"] == ihp_hid and g_sd["signering"] == "PROTOKOLL"
+        assert g_sd["beslut_handling_id"] == prot_hid and g_sd["beslut_paragraf"] == "§ 5"
+    finally:
+        conn.close()
+
+    # T4: Dag 1 steg 4 (IHP) är nu Klart och /installningar/ihp visar länk till protokollet!
+    s_idag2 = BeautifulSoup(client.get("/").text, "html.parser")
+    steg2 = [li.get_text(" ", strip=True) for li in s_idag2.select("#dag1-checklista li.dag1-steg")]
+    assert any("Informationshanteringsplan" in t and "Klart" in t for t in steg2), steg2
+    s_ihp2 = BeautifulSoup(client.get("/installningar/ihp").text, "html.parser")
+    assert s_ihp2.select_one(f'#lage a[href="/handlingar/{prot_hid}"]') is not None
+
+

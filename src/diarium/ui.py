@@ -3832,10 +3832,23 @@ def register_ui_routes(app):
         dold = bool(row and row["dag1_dold"])
         inst = {r["nyckel"]: (r["varde"] or "").strip() for r in conn.execute("SELECT nyckel, varde FROM installning")}
         from . import delegation as _del, epost as _ep, ihp as _ihp, kallor as _kl, styrdokument as _sd
-        steg1_klar = bool(inst.get("huvudman_namn") and inst.get("huvudman_orgnr") and inst.get("huvudman_epost"))
-        steg2_klar = bool(inst.get("eht_anmal_doman") and (_ep.installd() or _kl.mappar(conn)))
+        steg1_saknas = [namn for k, namn in (("huvudman_namn", "huvudmans namn"), ("huvudman_orgnr", "organisationsnummer"),
+                                             ("huvudman_epost", "e-postadress")) if not inst.get(k)]
+        steg1_klar = not steg1_saknas
+        steg2_saknas = []
+        if not inst.get("eht_anmal_doman"):
+            steg2_saknas.append("skolans e-postdomän för Personalingången")
+        if not (_ep.installd() or _ep.imap_konto() or _kl.mappar(conn)):
+            steg2_saknas.append("e-postserver (SMTP/IMAP) eller inlämningsmapp")
+        steg2_klar = not steg2_saknas
         aktiva_anv = conn.execute("SELECT COUNT(*) FROM anvandare WHERE aktiv = 1").fetchone()[0]
-        steg3_klar = aktiva_anv >= 2 and (_del.galler(conn) is not None)
+        har_delegation = _del.galler(conn) is not None or _del.vantande(conn) is not None
+        steg3_saknas = []
+        if aktiva_anv < 2:
+            steg3_saknas.append("minst 2 aktiva användare")
+        if not har_delegation:
+            steg3_saknas.append("styrelsens delegationsbeslut")
+        steg3_klar = not steg3_saknas
         _ihp.forbered(conn)
         steg4_klar = _ihp.gallande(conn) is not None
         if sd_akt is None:
@@ -3844,19 +3857,23 @@ def register_ui_routes(app):
         steg5_klar = oblig_saknas == 0
         steg = [
             {"nr": 1, "nyckel": "huvudman", "titel": "Skolan och kontaktuppgifter",
-             "text": "Fyll i huvudmans namn, organisationsnummer och e-postadress.",
+             "text": "Fyll i huvudmans namn, organisationsnummer och e-postadress." if steg1_klar
+                     else f"Saknas: {', '.join(steg1_saknas)}.",
              "lank": "/installningar#grupp-skolan", "klar": steg1_klar},
             {"nr": 2, "nyckel": "intag", "titel": "E-post och Personalingång",
-             "text": "Ange skolans e-postdomän för Personalingång och ställ in e-post eller inlämningsmappar.",
+             "text": "E-postdomän för Personalingång och e-post eller inlämningsmapp är inställt." if steg2_klar
+                     else f"Saknas: {', '.join(steg2_saknas)}. (Inlämningsmappar behövs inte om ni använder e-post eller registrerar manuellt.)",
              "lank": "/installningar#grupp-vagar-in", "klar": steg2_klar},
             {"nr": 3, "nyckel": "anvandare", "titel": "Användare och beslutsrätt",
-             "text": "Lägg till kollegor och registrera styrelsens delegationsbeslut (Vem får besluta?).",
+             "text": "Kollegor och styrelsens delegationsbeslut (Vem får besluta?) är på plats." if steg3_klar
+                     else f"Saknas: {', '.join(steg3_saknas)}.",
              "lank": "/installningar#grupp-anvandare", "klar": steg3_klar},
             {"nr": 4, "nyckel": "ihp", "titel": "Informationshanteringsplan (IHP)",
-             "text": "Gå igenom bevarandetiderna och låt styrelsen fastställa planen.",
+             "text": "Gå igenom bevarandetiderna och låt styrelsen fastställa planen (eller aktivera er egna fastställda plan).",
              "lank": "/installningar/ihp", "klar": steg4_klar},
             {"nr": 5, "nyckel": "styrdokument", "titel": "Grundläggande styrdokument",
-             "text": "Ladda ner styrelsepaketet och registrera de fastställda 2027-dokumenten.",
+             "text": "Alla obligatoriska 2027-dokument är registrerade." if steg5_klar
+                     else f"Saknas: {oblig_saknas} obligatoriska 2027-dokument.",
              "lank": "/installningar/styrdokument", "klar": steg5_klar},
         ]
         klara = sum(1 for s in steg if s["klar"])
@@ -4997,6 +5014,16 @@ def register_ui_routes(app):
                 forslag = {"id": f["id"], "fraga": f["fraga"], "res": res, "skillnader": ihp.skillnader(plan, res["plan"])}
             from . import styrdokument
             sd = styrdokument.vantar(conn, "ihp")
+            sd_g = styrdokument.gallande(conn, "ihp")
+            g_beslut_info = styrdokument.beslut_info(conn, sd_g) if sd_g else None
+            ihp_kandidater = styrdokument.kandidat_handlingar(conn, "ihp")
+            beslut_kand = styrdokument.beslut_kandidater(conn)
+            ref_txt = str(plan.get("egen_plan_ref") or "").strip()
+            forvald_ihp_hid = next(
+                (k["id"] for k in ihp_kandidater
+                 if ref_txt and (k["diarienr"] in ref_txt or f"#{k['id']}" in ref_txt or str(k["id"]) == ref_txt)),
+                (g["handling_id"] if g and g.get("handling_id") else None),
+            )
             gr = ihp.senaste_granskning(conn, u["id"], plan)
             granskning = {"res": json.loads(gr["resultat_json"])} if gr and gr["status"] == "KLAR" else None
             if granskning:
@@ -5011,6 +5038,8 @@ def register_ui_routes(app):
             "granskning": granskning, "fragor": ihp.saknas(plan), "uppgifter": ihp.UPPGIFTER, "rutiner": ihp.RUTINER,
             "sd": sd, "hjalp": ihp.HJALP, "hantering": ihp.HANTERING, "pu": ihp.PU,
             "huvudman_synk": huvudman_synk,
+            "ihp_kandidater": ihp_kandidater, "beslut_kand": beslut_kand,
+            "g_beslut_info": g_beslut_info, "forvald_ihp_hid": forvald_ihp_hid,
         })
         return Response(html, media_type="text/html")
 

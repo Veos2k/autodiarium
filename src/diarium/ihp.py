@@ -448,6 +448,95 @@ def aktivera(conn, version_id, user, handling_id):
     _berakna_om(conn)
 
 
+def aktivera_egen_plan(conn, store, user, handling_id, bekraftar=False, beslut_ref=None, beslut_paragraf=None):
+    """Ta en redan fastställd extern informationshanteringsplan i bruk direkt utan AI-granskning eller ny
+    styrelseunderskrift (SK6, beslut av användaren 2026-12-16). Kopplar handlingen + ev. signerat styrelseprotokoll/ärende
+    till styrdokument ('ihp') och aktiverar bevarandetiderna i utkastet."""
+    from . import styrdokument
+    from .service import diarienummer, berakna_bevaras_till
+
+    u = utkast(conn, user=user)
+    plan = _komplettera(json.loads(u["plan_json"]))
+    for p in plan["processer"]:
+        fel = kort_tid(p.get("bevarandetid_ar"), p.get("gallringsbeslut_ref"))
+        if fel:
+            raise ValueError(f"{p['kod']} {p['namn']}: {fel}")
+
+    beslut_hid, beslut_aid, paragraf = styrdokument._tolka_beslut_ref(conn, beslut_ref, beslut_paragraf)
+    h = conn.execute(
+        "SELECT id, lopnr, beskrivning, process_kod, handlingstyp, upprattad_at, inkom_at, granskad_av, "
+        "gallrad_at, makulerad_at, sekretess_lagrum, "
+        "(SELECT a.arende_nr FROM arende a WHERE a.id = handling.arende_id) AS arende_nr "
+        "FROM handling WHERE id = ?",
+        (int(handling_id),),
+    ).fetchone()
+    if not h:
+        raise LookupError("Handlingen finns inte.")
+    if h["gallrad_at"] or h["makulerad_at"]:
+        raise ValueError("En gallrad eller makulerad handling kan inte kopplas som informationshanteringsplan.")
+    if styrdokument._har_sekretess(h["sekretess_lagrum"]):
+        raise ValueError("En sekretessmarkerad handling kan inte kopplas som informationshanteringsplan.")
+    fil = conn.execute(
+        "SELECT sha256, mime FROM fil WHERE handling_id = ? AND roll = 'ORIGINAL' ORDER BY id LIMIT 1",
+        (h["id"],),
+    ).fetchone()
+    if not fil:
+        raise ValueError("Handlingen saknar originalfil.")
+    digital = False
+    if fil["mime"] == "application/pdf":
+        try:
+            digital = styrdokument.digitalt_signerad(store.read(fil["sha256"]))
+        except FileNotFoundError:
+            raise ValueError("Handlingens fil saknas i filförrådet.")
+    har_beslut = bool(beslut_hid or beslut_aid)
+    if not digital and not bekraftar and not har_beslut:
+        raise ValueError("Bekräfta att planen är underskriven, eller välj det signerade protokollet eller ärendet som fastställer planen.")
+
+    dnr = diarienummer(h["lopnr"], h["arende_nr"]) or f"#{h['id']}"
+    plan["egen_plan"] = True
+    if not str(plan.get("egen_plan_ref") or "").strip():
+        plan["egen_plan_ref"] = f"{dnr} – {h['beskrivning']}" if h["beskrivning"] else dnr
+    nu = _nu()
+    styrdokument.forbered(conn)
+    tidigare = styrdokument.gallande(conn, "ihp")
+    signering = "DIGITAL" if digital else ("PROTOKOLL" if har_beslut else "PAPPER")
+    proc_std, typ_std = styrdokument._standard_process_och_typ("ihp")
+    proc = h["process_kod"] or proc_std
+    typ = h["handlingstyp"] or typ_std
+    ref_datum = h["upprattad_at"] or h["inkom_at"] or nu
+    with conn:
+        conn.execute("UPDATE ihp_version SET plan_json = ?, skapad_at = ? WHERE id = ?",
+                     (json.dumps(plan, ensure_ascii=False), nu, u["id"]))
+        if not h["granskad_av"] or not h["process_kod"]:
+            conn.execute(
+                "UPDATE handling SET allman_status = 'ALLMAN', process_kod = ?, handlingstyp = ?, "
+                "bevaras_till = COALESCE(bevaras_till, ?), "
+                "granskad_av = COALESCE(granskad_av, ?), granskad_at = COALESCE(granskad_at, ?) WHERE id = ?",
+                (proc, typ, berakna_bevaras_till(conn, proc, ref_datum, typ), user["namn"], nu, h["id"]),
+            )
+        if tidigare:
+            conn.execute("UPDATE styrdokument SET status = 'ERSATT' WHERE id = ?", (tidigare["id"],))
+        conn.execute("UPDATE styrdokument SET status = 'BORTTAGET' WHERE nyckel = 'ihp' AND status = 'UTKAST'")
+        sid = conn.execute(
+            "INSERT INTO styrdokument (nyckel, status, text_md, ref_id, skapad_at, skapad_av, handling_id, signering, "
+            "registrerad_at, registrerad_av, beslut_handling_id, beslut_arende_id, beslut_paragraf) "
+            "VALUES ('ihp', 'GALLER', '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (u["id"], nu, str(user["id"]), h["id"], signering, nu, str(user["id"]),
+             beslut_hid, beslut_aid, paragraf),
+        ).lastrowid
+        logg(conn, "ANVANDARE", "UPDATE", "styrdokument", sid, aktor_id=str(user["id"]),
+             efter=json.dumps({"dokument": "Informationshanteringsplan", "status": "GALLER", "handling_id": h["id"],
+                               "egen_plan": True, "underskrift": signering.lower(),
+                               **({"beslut_handling_id": beslut_hid} if beslut_hid else {}),
+                               **({"beslut_arende_id": beslut_aid} if beslut_aid else {}),
+                               **({"beslut_paragraf": paragraf} if paragraf else {}),
+                               "ersatter": tidigare["id"] if tidigare else None}, ensure_ascii=False))
+    if har_beslut:
+        styrdokument._lanka_protokoll_beslut(conn, sid, beslut_hid, beslut_aid, paragraf)
+    aktivera(conn, u["id"], user, h["id"])
+    return h["id"]
+
+
 def _berakna_om(conn):
     """Nya bevarandetider för handlingar som inte är gallrade (gallringsspärren före sju år finns kvar i gallra)."""
     from .service import berakna_bevaras_till

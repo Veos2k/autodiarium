@@ -27,6 +27,14 @@
   - På `/installningar/styrdokument/{nyckel}` (i *Koppla befintlig handling*, *AI-sök* och *Har ni redan ett underskrivet dokument?*) kan man i stället för att kryssa i *"Dokumentet är underskrivet"* välja ett signerat protokoll/beslut (`beslut_ref = h:<id>` eller `a:<id>`) + valfri paragraf (`§ 7`).
   - Valet uppfyller underskriftskravet utan separat kryssruta, sätter `signering = 'PROTOKOLL'`, länkas automatiskt i `styrelse_protokoll_beslut` om handlingen är ett registrerat styrelseprotokoll, visas klickbart under *Läget* och *Styrdokument*-översikten, och senast använda protokoll förväljs på nästa styrdokument.
   - Elevärenden och sekretessmarkerade handlingar nekas som `beslut_ref` (400).
+- **SK5 — Dag 1-checklistan på Idag (`ui._dag1_checklista`):**
+  - Steg 3 (*Användare och beslutsrätt*) räknar även ett underskrivet delegationsbeslut med framtida `galler_fran`-datum (`delegation.vantande(conn)`) som klart.
+  - Steg 2 (*E-post och Personalingång*) räknar e-post som klar när antingen SMTP (`epost.installd()`) eller IMAP (`epost.imap_konto()`) är inställt (inlämningsmappar krävs inte).
+  - Ofullständiga steg visar tydligt *exakt vad som saknas* (t.ex. *"Saknas: skolans e-postdomän för Personalingången."*).
+- **SK6 — Egen redan fastställd IHP (`POST /api/ihp/aktivera-egen`):**
+  - När *Vi har en egen plan och behåller den* (`egen_plan = 1`) är vald på `/installningar/ihp` ska skolan INTE tvingas genom AI-granskning och ny styrelseunderskrift.
+  - Att spara utkast med `egen_plan = 1` startar inte automatiskt ett `GRANSKA`-jobb (frivillig AI-granskning ligger i stället ihopfälld som val).
+  - Under *Nästa steg* kan registratorn direkt koppla den uppladdade IHP-handlingen + signerat styrelseprotokoll/ärende (`beslut_ref` + valfri `beslut_paragraf`, eller `bekraftar=1`) och klicka **Aktivera planen nu**, vilket aktiverar bevarandetiderna (`ihp.aktivera`), markerar `styrdokument.nyckel = 'ihp'` som `GALLER` (med protokollänk) och bockar av Dag 1 steg 4 direkt.
 
 ## Status
 
@@ -37,3 +45,4 @@
 | Rutter i `styrdokument_rutter.py`, `KLART_API`, mallar (`styrdokument_sida.html`, `styrdokument.html`), `ui.py` | Klar |
 | Referensdokumentation (`http-api.md`) + full testsvit (`1877 passed`) + deploy + tagg `v2026.12.16.9` | Klar |
 | SK4: Fastställande via protokoll/ärende (`beslut_ref`, `beslut_paragraf`, `1878 passed`) + `v2026.12.16.10` | Klar |
+| SK5 + SK6: Dag 1 (framtida delegation + tydliga saknas-texter) och direktaktivering av egen IHP (`1879 passed`) + `v2026.12.16.12` | Klar |

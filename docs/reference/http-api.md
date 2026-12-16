@@ -458,7 +458,8 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/ihp/granska` | ADMIN | Let the AI review the plan draft against the laws |
 | `POST` | `/api/ihp/mall` | ADMIN | Replace the draft with the template |
 | `POST` | `/api/ihp/underskrift` | ADMIN | Turn the reviewed plan draft into a governing document for the board to sign (the plan applies once the signed copy is registered) |
-| `POST` | `/api/ihp/utkast` | ADMIN | Save the plan draft (starts an AI review) |
+| `POST` | `/api/ihp/aktivera-egen` | ADMIN | Activate an external, already-adopted IHP directly without AI review or board re-signing (SK6, 2026-12-16): links `handling_id` + `beslut_ref` (`h:<id>` / `a:<id>`, optional `beslut_paragraf`) or `bekraftar=1`, marks `styrdokument.nyckel='ihp'` as `GALLER` and activates the draft's retention periods |
+| `POST` | `/api/ihp/utkast` | ADMIN | Save the plan draft (starts an AI review unless `egen_plan=1`) |
 | `GET` | `/styrdokument/styrelsepaket.zip` | ADMIN, BESLUTSFATTARE, HUVUDMAN | Download a bundled ZIP (`styrelsepaket-YYYY-MM-DD.zip`) of current 2027 governing documents, active drafts and pre-filled templates for board meetings |
 | `POST` | `/api/styrdokument/{nyckel}/utkast` | ADMIN, HUVUDMAN, BESLUTSFATTARE (only `plan_krankande`) | Make a draft of a governing document for signing (the button "Klar för beslut" for the board and the registrar, S6). When the text is the latest version's, the draft records it (`version_nr`). 409 while someone else has the document checked out. Changing the text later (check-in or upload) removes the draft, and its signatures fall. Field `val` (the board's choice) is required when the template has choices; 400 with `X-Fel-Falt: val` otherwise |
 | `GET` | `/api/styrdokument/{id}/pdf` | ADMIN, HUVUDMAN, BESLUTSFATTARE (only `plan_krankande`) | The draft as a PDF with a control code |

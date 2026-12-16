@@ -2337,6 +2337,11 @@ async def ihp_utkast(request: Request):
         vid = ihp.spara_utkast(conn, plan, user)
     finally:
         conn.close()
+    # SK6 (beslut av användaren 2026-12-16): när skolan har en egen redan fastställd plan tvingas ingen AI-granskning.
+    if plan.get("egen_plan"):
+        svar = "Klart. Utkastet för er egna plan är sparat. Välj den uppladdade planen och protokoll/underskrift nedan för att ta den i bruk."
+        return Response(content=json.dumps({"ok": True}), media_type="application/json",
+                        headers=kvitto(svar, **{"HX-Refresh": "true"}))
     # Nästa steg börjar av sig självt: AI-stödet granskar det sparade utkastet (fel hittat av användaren 2026-09-28:
     # efter Spara hände inget, och Granska låg högst upp på sidan utan att något pekade dit).
     from .ai_narvaro import jobb_ihp, jobb_header
@@ -2460,6 +2465,39 @@ async def ihp_underskrift(request: Request):
         return Response(content=json.dumps({"ok": True, "id": sid}), media_type="application/json", headers={"HX-Refresh": "true"})
     finally:
         conn.close()
+
+
+@app.post("/api/ihp/aktivera-egen")
+async def ihp_aktivera_egen(request: Request):
+    """Aktivera en egen redan fastställd informationshanteringsplan direkt utan AI-granskning eller ny underskrift (SK6)."""
+    from . import ihp, styrdokument
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    raw_hid = str(form.get("handling_id") or "").strip()
+    if not raw_hid.isdecimal():
+        raise HTTPException(400, "Välj den uppladdade handlingen för informationshanteringsplanen.",
+                            headers={"X-Fel-Falt": "ihp-egen-handling"})
+    conn = get_db()
+    try:
+        try:
+            hid = ihp.aktivera_egen_plan(
+                conn, get_store(), user, int(raw_hid),
+                bekraftar=form.get("bekraftar") == "1",
+                beslut_ref=form.get("beslut_ref") or None,
+                beslut_paragraf=form.get("beslut_paragraf") or None,
+            )
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        styrdokument.kopiera_tyst(conn, get_store())
+    finally:
+        conn.close()
+    return Response(
+        content=json.dumps({"ok": True, "handling_id": hid}),
+        media_type="application/json",
+        headers=kvitto("Klart. Er informationshanteringsplan gäller nu och styr bevarandetiderna i diariet.", **{"HX-Refresh": "true"}),
+    )
 
 
 @app.post("/api/ihp/mall")

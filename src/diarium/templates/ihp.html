@@ -14,6 +14,7 @@
 <p><span class="badge badge-ok">Gäller</span> Version {{ g.id }}, fastställd {{ g.fastslagen_at | datum }} av {{ g.fastslagen_av or "–" }}.
 {% if g.granskning_accepterad %}<span class="badge badge-varning">Fastställd trots AI-stödets synpunkter</span>{% endif %}
 {% if g.handling_id %}Den underskrivna planen är <a href="/handlingar/{{ g.handling_id }}">handling {{ g.handling_id | diarienr }}</a>.{% endif %}</p>
+{% if g_beslut_info %}<p id="lage-beslut-ref">Fastställd genom signerat beslut: <a href="{{ g_beslut_info.url }}">{{ g_beslut_info.etikett }}</a>{% if g_beslut_info.paragraf %}, {{ g_beslut_info.paragraf }}{% endif %}.</p>{% endif %}
 {% else %}
 <p><span class="badge badge-varning">Inte fastställd</span> Ingen plan är fastställd av styrelsen än. Diariet använder bevarandetiderna i mallen nedan tills en plan är fastställd.</p>
 {% endif %}
@@ -30,6 +31,7 @@
         {% if jobb.typ != "GRANSKA" %}<span class="ai-jobb-krok" hidden data-ai-jobb='{{ ai_jobb_json({"id": "ihp:" ~ jobb.id, "status": "pagar", "tid": "lang", "text": "Jag arbetar med dina ändringar i informationshanteringsplanen. Det kan ta några minuter, så fortsätt gärna med annat under tiden — jag säger till här när förslaget är klart.", "url": "/installningar/ihp", "lank_text": "Informationshanteringsplanen", "form": "ihp-form"}) }}'></span>{% endif %}
         {% elif sd %}Låt styrelsen skriva under planen, och ladda upp den.
         {% elif u.status == "GALLER" %}Planen är fastställd. Ändra och spara utkastet om något behöver ändras.
+        {% elif plan.egen_plan %}Koppla den uppladdade planen och ert signerade protokoll nedan för att ta bevarandetiderna i bruk direkt (ingen ny underskrift eller AI-granskning krävs).
         {% elif granskning %}{{ "AI-stödet hittade inga brister." if granskning.res.foljer_lagen else "Läs AI-stödets synpunkter." }} Gör dokumentet för styrelsens underskrift.
         {% else %}Spara utkastet. Sedan granskar AI-stödet planen.{% endif %}</p>
         <a class="knapp{{ '' if not (jobb and jobb.status == 'KOR') else ' sekundar' }}" href="{{ '#ai-forslag' if forslag else '#fastsla' }}">{{ "Till förslaget" if forslag else ("Till underskriften" if sd else ("Till granskningen" if (jobb and jobb.status == "KOR") or not granskning else "Till nästa steg")) }}</a>
@@ -188,17 +190,48 @@
 </div>
 </details>
 <p class="knapprad"><button type="submit">Spara utkastet</button> <span class="sparlage" role="status" aria-live="polite"></span></p>
-<p><small>När du sparar granskar AI-stödet planen mot lagarna. Resultatet visas under Nästa steg, direkt nedanför.</small></p>
+<p><small>{% if plan.egen_plan %}Utkastet sparas direkt utan tvingande AI-granskning. Koppla er uppladdade plan och protokoll nedan för att ta bevarandetiderna i bruk.{% else %}När du sparar granskar AI-stödet planen mot lagarna. Resultatet visas under Nästa steg, direkt nedanför.{% endif %}</small></p>
 </section>
 </form>
 
 <section class="kort" id="fastsla">
-<h2><span class="del-ikon">{{ ikon("penna") }}</span>Nästa steg: granska och låt styrelsen skriva under</h2>
+<h2><span class="del-ikon">{{ ikon("penna") }}</span>{{ "Nästa steg: aktivera er redan fastställda plan" if plan.egen_plan and u.status != "GALLER" and not sd else "Nästa steg: granska och låt styrelsen skriva under" }}</h2>
 {% if sd %}
 {% include "_underskrift.html" %}
 <p><small>Ändrar du planen ovan och sparar, tas det här utkastet bort. Då gör du ett nytt för underskrift.</small></p>
 {% elif u.status == "GALLER" and not (jobb and jobb.status == "KOR") %}
-<p><span class="badge badge-ok">Gäller</span> Planen ovan är fastställd av styrelsen. Vill du ändra den, ändra ovan och klicka <strong>Spara utkastet</strong>. Då granskar AI-stödet det nya utkastet, och styrelsen skriver sedan under det.</p>
+<p><span class="badge badge-ok">Gäller</span> Planen ovan är fastställd av styrelsen. Vill du ändra den, ändra ovan och klicka <strong>Spara utkastet</strong>.{% if not plan.egen_plan %} Då granskar AI-stödet det nya utkastet, och styrelsen skriver sedan under det.{% endif %}</p>
+{% elif plan.egen_plan %}
+<p>Eftersom ni redan har en egen fastställd informationshanteringsplan behöver styrelsen inte skriva under den på nytt och AI-granskning krävs inte. Koppla den uppladdade planen och det signerade protokollet (eller bekräfta att planen är underskriven i sig) så börjar bevarandetiderna ovan gälla direkt.</p>
+<form id="ihp-egen-form" hx-post="/api/ihp/aktivera-egen" hx-disabled-elt="find button" data-kraver-inmatning>
+    <div class="form-row"><label for="ihp-egen-handling">Uppladdad informationshanteringsplan i diariet</label>
+        <select id="ihp-egen-handling" name="handling_id" required>
+            <option value="">Välj handling …</option>
+            {% for k in ihp_kandidater %}
+            <option value="{{ k.id }}"{% if k.id == forvald_ihp_hid %} selected{% endif %}>{{ k.diarienr }} – {{ k.beskrivning or k.filnamn or ("Handling " ~ k.id) }}{% if k.process_kod %} ({{ k.process_kod }}){% endif %}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <fieldset class="sd-beslut-val"><legend>Hur är planen fastställd?</legend>
+        <div class="form-row"><label for="ihp-egen-beslut">Signerat styrelseprotokoll eller beslutsärende (ersätter egen underskrift på planen)</label>
+            <select id="ihp-egen-beslut" name="beslut_ref">
+                <option value="">Inget valt – planen är underskriven i sig</option>
+                {% if beslut_kand.handlingar %}<optgroup label="Protokoll och beslutshandlingar">{% for x in beslut_kand.handlingar %}<option value="{{ x.ref }}"{% if x.ref == beslut_kand.senaste %} selected{% endif %}>{{ x.etikett }}</option>{% endfor %}</optgroup>{% endif %}
+                {% if beslut_kand.arenden %}<optgroup label="Ärenden">{% for x in beslut_kand.arenden %}<option value="{{ x.ref }}"{% if x.ref == beslut_kand.senaste %} selected{% endif %}>{{ x.etikett }}</option>{% endfor %}</optgroup>{% endif %}
+            </select>
+        </div>
+        <div class="form-row"><label for="ihp-egen-paragraf">Paragraf i protokollet (valfritt)</label>
+            <input type="text" id="ihp-egen-paragraf" name="beslut_paragraf" maxlength="30" placeholder="t.ex. § 5">
+        </div>
+        <label><input type="checkbox" name="bekraftar" value="1"> Eller: själva planen är underskriven i sig.</label>
+        <p><small>Väljer du ett signerat protokoll eller ärende ovan behöver du inte kryssa i rutan. Digitalt signerad PDF känns också igen automatiskt.</small></p>
+    </fieldset>
+    <div class="knapprad"><button type="submit">Aktivera planen nu</button></div>
+</form>
+<details class="sektion-under" id="ihp-egen-valfri-ai">
+    <summary><small>Frivilligt: låt AI-stödet granska bevarandetiderna mot lagarna</small></summary>
+    <form hx-post="/api/ihp/granska" hx-disabled-elt="find button"><div class="knapprad"><button type="submit" class="sekundar liten"{% if jobb and jobb.status == "KOR" %} disabled{% endif %}>Granska med AI-stödet</button></div></form>
+</details>
 {% else %}
 {# Stegen i ordning, direkt efter Spara utkastet: AI-stödet granskar, registratorn gör PDF:en, styrelsen skriver under. #}
 {% if jobb and jobb.status == "KOR" and jobb.typ == "GRANSKA" %}
