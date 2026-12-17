@@ -312,7 +312,7 @@ def saknas(plan):
     ut = []
     if plan.get("egen_plan"):
         if not (plan.get("egen_plan_ref") or "").strip():
-            ut.append(("egen_plan_ref", "Var finns er egen plan? Skriv till exempel handlingsnumret eller dokumentets namn och datum."))
+            ut.append(("egen_plan_ref", "Var finns er egen plan? Koppla den uppladdade planen och styrelseprotokollet under Aktivera er plan nedan."))
         return ut
     for k, _, fraga in UPPGIFTER:
         if not str(plan.get("uppgifter", {}).get(k, "")).strip():
@@ -324,7 +324,8 @@ def tolka_formular(form, gammal):
     """Planen från formuläret på sidan. Tal valideras; resten är text."""
     plan = json.loads(json.dumps(gammal))
     plan["egen_plan"] = form.get("egen_plan") == "1"
-    plan["egen_plan_ref"] = " ".join(str(form.get("egen_plan_ref", "")).split())
+    if "egen_plan_ref" in form:
+        plan["egen_plan_ref"] = " ".join(str(form.get("egen_plan_ref", "")).split())
     for k, _, _ in UPPGIFTER:
         if k in form:
             plan["uppgifter"][k] = str(form.get(k, "")).strip()

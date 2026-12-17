@@ -126,10 +126,35 @@ def test_sok_handling_och_ai_sok_for_ihp(env, monkeypatch):
     logga_in(client, "HUVUDMAN")
     assert client.get("/api/styrdokument/sok-handling", params={"nyckel": "ihp", "q": "plan"}).status_code == 403
 
-    # T4: /installningar/ihp i läge egen_plan visar både handling-sök, AI-sök och protokoll-sök.
+    # T4: /installningar/ihp i läge egen_plan visar både handling-sök, AI-sök och protokoll-sök,
+    # men inget dubbelt manuellt textfält i "Vilken plan?".
     logga_in(client, "ADMIN")
     assert client.post("/api/ihp/utkast", data={"egen_plan": "1"}, headers=_h(client)).status_code == 200
     soup = BeautifulSoup(client.get("/installningar/ihp").text, "html.parser")
+    assert soup.select_one("#u-egen_plan_ref") is None
+    assert soup.select_one("#fragor a[href='#fastsla']") is not None
     assert soup.select_one("#ihp-egen-form [data-sok-valjare='handling']") is not None
     assert soup.select_one("#ihp-egen-form [data-sok-valjare='beslut']") is not None
     assert soup.select_one("#ihp-sok-ai-knapp") is not None
+
+    # Handling utan originalfil visas under ej_valbara med tydligt skäl när man söker efter den.
+    conn = connect(db)
+    try:
+        with conn:
+            utan_fil = conn.execute(
+                "INSERT INTO handling (lopnr, riktning, beskrivning, process_kod, allman_status, granskad_av, "
+                "granskad_at, upprattad_at) VALUES ('2026-09801', 'UPPRATTAD', 'IHP utan bifogad fil 2027', "
+                "'1.1', 'ALLMAN', 'Rita Registrator', '2026-12-16T10:00:00+01:00', '2026-12-16T10:00:00+01:00')"
+            ).lastrowid
+    finally:
+        conn.close()
+    r_utan = client.get("/api/styrdokument/sok-handling", params={"nyckel": "ihp", "q": "IHP utan bifogad fil"})
+    assert r_utan.status_code == 200
+    ej_u = {x["id"]: x for x in r_utan.json()["ej_valbara"]}
+    assert utan_fil in ej_u and "originalfil" in ej_u[utan_fil]["orsak_text"].lower()
+
+    # När egen plan väl aktiverats finns en hopfälld ruta för att byta kopplad plan/protokoll.
+    r_akt = client.post("/api/ihp/aktivera-egen", data={"handling_id": str(ihp_hid), "bekraftar": "1"}, headers=_h(client))
+    assert r_akt.status_code == 200, r_akt.text
+    soup_g = BeautifulSoup(client.get("/installningar/ihp").text, "html.parser")
+    assert soup_g.select_one("#ihp-egen-byt #ihp-egen-form") is not None

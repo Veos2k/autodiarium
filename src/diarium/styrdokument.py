@@ -1016,11 +1016,11 @@ def sok_handling_kandidater(conn, nyckel, q="", limit=30):
         "COALESCE(h.upprattad_at, h.inkom_at) AS datum, "
         "(SELECT a.arende_nr FROM arende a WHERE a.id = h.arende_id) AS arende_nr, "
         "(SELECT f.ursprungsnamn FROM fil f WHERE f.handling_id = h.id AND f.roll = 'ORIGINAL' ORDER BY f.id LIMIT 1) AS filnamn, "
+        "EXISTS (SELECT 1 FROM fil f WHERE f.handling_id = h.id AND f.roll = 'ORIGINAL') AS har_fil, "
         "(SELECT COALESCE(f.extraherad_text, '') FROM fil f WHERE f.handling_id = h.id AND f.roll IN ('ORIGINAL', 'OCR') "
         " ORDER BY CASE WHEN f.roll = 'ORIGINAL' AND COALESCE(f.extraherad_text, '') != '' THEN 0 ELSE 1 END, f.id LIMIT 1) AS text "
         "FROM handling h "
         "WHERE h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
-        "AND EXISTS (SELECT 1 FROM fil f WHERE f.handling_id = h.id AND f.roll = 'ORIGINAL') "
         "ORDER BY CASE WHEN h.process_kod IN ('1.1', '1.2') THEN 0 WHEN h.process_kod IS NULL THEN 1 ELSE 2 END, "
         "COALESCE(h.upprattad_at, h.inkom_at) DESC, h.id DESC"
     ).fetchall()
@@ -1035,14 +1035,17 @@ def sok_handling_kandidater(conn, nyckel, q="", limit=30):
                                       (r["text"] or "")[:4000]):
             continue
         orsak = _handling_ogiltig_orsak(r, nyckel)
+        if not orsak and not r["har_fil"]:
+            orsak = "saknar_fil"
         if orsak:
-            if orsak in _EJ_VALBAR_TEXT and len(ej_valbara) < 10:
+            orsak_txt = _EJ_VALBAR_TEXT.get(orsak) or ("Saknar uppladdad originalfil" if orsak == "saknar_fil" else None)
+            if orsak_txt and (q_ren or orsak != "saknar_fil") and len(ej_valbara) < 10:
                 ej_valbara.append({
                     "id": r["id"],
                     "dnr": dnr,
                     "etikett": f"{dnr} – {namn}",
                     "orsak": orsak,
-                    "orsak_text": _EJ_VALBAR_TEXT[orsak],
+                    "orsak_text": orsak_txt,
                     "url": f"/handlingar/{r['id']}",
                 })
             continue

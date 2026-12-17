@@ -34,7 +34,7 @@
         {% elif plan.egen_plan %}Koppla den uppladdade planen och ert signerade protokoll nedan för att ta bevarandetiderna i bruk direkt (ingen ny underskrift eller AI-granskning krävs).
         {% elif granskning %}{{ "AI-stödet hittade inga brister." if granskning.res.foljer_lagen else "Läs AI-stödets synpunkter." }} Gör dokumentet för styrelsens underskrift.
         {% else %}Spara utkastet. Sedan granskar AI-stödet planen.{% endif %}</p>
-        <a class="knapp{{ '' if not (jobb and jobb.status == 'KOR') else ' sekundar' }}" href="{{ '#ai-forslag' if forslag else '#fastsla' }}">{{ "Till förslaget" if forslag else ("Till underskriften" if sd else ("Till granskningen" if (jobb and jobb.status == "KOR") or not granskning else "Till nästa steg")) }}</a>
+        <a class="knapp{{ '' if not (jobb and jobb.status == 'KOR') else ' sekundar' }}" href="{{ '#ai-forslag' if forslag else '#fastsla' }}">{{ "Till förslaget" if forslag else ("Till underskriften" if sd else ("Koppla och aktivera" if plan.egen_plan and u.status != "GALLER" else ("Till granskningen" if (jobb and jobb.status == "KOR") or not granskning else "Till nästa steg"))) }}</a>
     </div>
 </div>
 
@@ -61,20 +61,21 @@
 {% if fragor %}
 <section class="kort" id="fragor">
 <h2><span class="del-ikon">{{ ikon("lista") }}</span>Det här behöver planen veta</h2>
-<ul class="lista">{% for falt, fraga in fragor %}<li><a href="#u-{{ falt }}">{{ fraga }}</a></li>{% endfor %}</ul>
+<ul class="lista">{% for falt, fraga in fragor %}<li><a href="{{ '#fastsla' if falt == 'egen_plan_ref' else '#u-' ~ falt }}">{{ fraga }}</a></li>{% endfor %}</ul>
 </section>
 {% endif %}
 
 <form id="ihp-form" hx-post="/api/ihp/utkast" hx-disabled-elt="find button" data-spara-vid-andring>
 <details class="kort fallbar" id="ihp-val"{% if not g %} open{% endif %}>
 <summary><span class="del-ikon">{{ ikon("tabell") }}</span><h2>Vilken plan?</h2><span class="kort-om">{{ "Egen plan" if plan.egen_plan else "Diariets mall" }}</span></summary>
-<label><input type="radio" name="egen_plan" value="0"{% if not plan.egen_plan %} checked{% endif %}> Vi använder planen här (mallen, med våra ändringar)</label>
-<label><input type="radio" name="egen_plan" value="1"{% if plan.egen_plan %} checked{% endif %}> Vi har en egen plan och behåller den. Här anger vi bara bevarandetiderna som diariet använder.</label>
-<div class="form-row"><label for="u-egen_plan_ref">Var finns er egen plan? (handlingsnummer, eller dokumentets namn och datum)</label>
-    <input type="text" id="u-egen_plan_ref" name="egen_plan_ref" value="{{ plan.egen_plan_ref }}" maxlength="200"></div>
+<label class="sd-kryss-rad"><input type="radio" name="egen_plan" value="0"{% if not plan.egen_plan %} checked{% endif %}> <span>Vi använder planen här (mallen, med våra ändringar)</span></label>
+<label class="sd-kryss-rad"><input type="radio" name="egen_plan" value="1"{% if plan.egen_plan %} checked{% endif %}> <span>Vi har en egen plan och behåller den (ange bevarandetiderna nedan och koppla er uppladdade plan)</span></label>
+{% if plan.egen_plan %}
+<p class="ihp-egen-notis"><small>{% if g and g.handling_id %}Kopplad plan: <a href="/handlingar/{{ g.handling_id }}">{{ plan.egen_plan_ref or (g.handling_id | diarienr) }}</a> · <a href="#fastsla">Byt kopplad plan eller protokoll</a>.{% else %}När du sparat bevarandetiderna kopplar du den uppladdade planen och styrelseprotokollet under <a href="#fastsla">Aktivera er redan fastställda plan</a> nedan.{% endif %}</small></p>
+{% endif %}
 </details>
 
-<details class="kort fallbar" id="ihp-huvudman"{% if not g or fragor %} open{% endif %}>
+<details class="kort fallbar" id="ihp-huvudman"{% if (not g and not plan.egen_plan) or (fragor and not plan.egen_plan) %} open{% endif %}>
 <summary><span class="del-ikon">{{ ikon("skola") }}</span><h2>Uppgifter om huvudman</h2><span class="kort-om">{{ plan.uppgifter.get("huvudman") or "Komplettera uppgifter" }}</span></summary>
 <div class="kort-hjalp-rad"><span>Hämtas från <a href="/installningar#grupp-skolan">Inställningar → Skola och kontakt</a>.</span> {% call hjalp("ihp-hm-hjalp", "Om huvudmansuppgifter") %}Öppna rutan nedan om du behöver komplettera uppgifter för själva planen (till exempel arkivansvarig eller register).{% endcall %}</div>
 <dl class="nyckeltal ihp-huvudman-kort">
@@ -194,18 +195,7 @@
 </section>
 </form>
 
-<section class="kort" id="fastsla">
-<h2><span class="del-ikon">{{ ikon("penna") }}</span>{{ "Nästa steg: aktivera er redan fastställda plan" if plan.egen_plan and u.status != "GALLER" and not sd else "Nästa steg: granska och låt styrelsen skriva under" }}</h2>
-{% if sd %}
-{% include "_underskrift.html" %}
-<p><small>Ändrar du planen ovan och sparar, tas det här utkastet bort. Då gör du ett nytt för underskrift.</small></p>
-{% elif u.status == "GALLER" and not (jobb and jobb.status == "KOR") %}
-<p><span class="badge badge-ok">Gäller</span> Planen ovan är fastställd av styrelsen. Vill du ändra den, ändra ovan och klicka <strong>Spara utkastet</strong>.{% if not plan.egen_plan %} Då granskar AI-stödet det nya utkastet, och styrelsen skriver sedan under det.{% endif %}</p>
-{% elif plan.egen_plan %}
-<div class="kort-hjalp-rad">
-    <span>Koppla er uppladdade plan och ert signerade protokoll så börjar bevarandetiderna gälla direkt.</span>
-    {% call hjalp("ihp-egen-hjalp", "Om egen informationshanteringsplan") %}Eftersom ni redan har en fastställd plan behöver styrelsen inte skriva under den på nytt och AI-granskning krävs inte. Väljer du ett signerat protokoll eller ärende behöver du inte kryssa i underskriftsrutan. Digitalt signerad PDF känns också igen automatiskt.{% endcall %}
-</div>
+{% macro _ihp_egen_koppling(knapp_text) %}
 <div class="knapprad sd-ai-verktyg">
     <button type="button" class="sekundar" id="ihp-sok-ai-knapp" hx-post="/api/styrdokument/ihp/sok-handlingar" hx-target="#ihp-ai-traffar" hx-indicator="#ihp-sok-laddar" hx-disabled-elt="this">{{ ikon("sok") }} Låt AI föreslå planen ur diariet</button>
     <span id="ihp-sok-laddar" class="htmx-indicator"><small>Söker passande handlingar …</small></span>
@@ -218,8 +208,28 @@
         <div class="sd-eller-rad"><span>eller</span></div>
         <label class="sd-kryss-rad"><input type="checkbox" name="bekraftar" value="1"> <span>Själva planen är underskriven i sig</span></label>
     </fieldset>
-    <div class="knapprad"><button type="submit">Aktivera planen nu</button></div>
+    <div class="knapprad"><button type="submit">{{ knapp_text }}</button></div>
 </form>
+{% endmacro %}
+<section class="kort" id="fastsla">
+<h2><span class="del-ikon">{{ ikon("penna") }}</span>{{ "Nästa steg: aktivera er redan fastställda plan" if plan.egen_plan and u.status != "GALLER" and not sd else ("Kopplad plan och protokoll" if plan.egen_plan and u.status == "GALLER" else "Nästa steg: granska och låt styrelsen skriva under") }}</h2>
+{% if sd %}
+{% include "_underskrift.html" %}
+<p><small>Ändrar du planen ovan och sparar, tas det här utkastet bort. Då gör du ett nytt för underskrift.</small></p>
+{% elif u.status == "GALLER" and not (jobb and jobb.status == "KOR") %}
+<p><span class="badge badge-ok">Gäller</span> Planen ovan är fastställd av styrelsen. Vill du ändra den, ändra ovan och klicka <strong>Spara utkastet</strong>.{% if not plan.egen_plan %} Då granskar AI-stödet det nya utkastet, och styrelsen skriver sedan under det.{% endif %}</p>
+{% if plan.egen_plan %}
+<details class="sektion-under" id="ihp-egen-byt">
+    <summary>Byt kopplad plan eller styrelseprotokoll</summary>
+    {{ _ihp_egen_koppling("Uppdatera kopplad plan") }}
+</details>
+{% endif %}
+{% elif plan.egen_plan %}
+<div class="kort-hjalp-rad">
+    <span>Koppla er uppladdade plan och ert signerade protokoll så börjar bevarandetiderna gälla direkt.</span>
+    {% call hjalp("ihp-egen-hjalp", "Om egen informationshanteringsplan") %}Eftersom ni redan har en fastställd plan behöver styrelsen inte skriva under den på nytt och AI-granskning krävs inte. Väljer du ett signerat protokoll eller ärende behöver du inte kryssa i underskriftsrutan. Digitalt signerad PDF känns också igen automatiskt.{% endcall %}
+</div>
+{{ _ihp_egen_koppling("Aktivera planen nu") }}
 <details class="sektion-under" id="ihp-egen-valfri-ai">
     <summary><small>Frivilligt: låt AI-stödet granska bevarandetiderna mot lagarna</small></summary>
     <form hx-post="/api/ihp/granska" hx-disabled-elt="find button"><div class="knapprad"><button type="submit" class="sekundar liten"{% if jobb and jobb.status == "KOR" %} disabled{% endif %}>Granska med AI-stödet</button></div></form>

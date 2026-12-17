@@ -2603,8 +2603,9 @@ body.fler-roller .topp { border-bottom: 3px solid var(--primary); }
   color: var(--muted); font-size: .82rem; text-transform: uppercase; letter-spacing: .04em;
 }
 .sd-eller-rad::before, .sd-eller-rad::after { content: ""; flex: 1; height: 1px; background: var(--border); }
-.sd-kryss-rad { display: inline-flex; align-items: center; gap: .5rem; margin: .15rem 0; cursor: pointer; font-weight: 400; }
+.sd-kryss-rad { display: flex; align-items: center; gap: .5rem; margin: .3rem 0; cursor: pointer; font-weight: 400; }
 .sd-kryss-rad input[type="checkbox"], .sd-kryss-rad input[type="radio"] { margin: 0; flex: 0 0 auto; }
+.ihp-egen-notis { margin: .55rem 0 0; color: var(--muted); }
 @media (max-width: 640px) {
   .sd-beslut-rad { grid-template-columns: 1fr; }
 }
