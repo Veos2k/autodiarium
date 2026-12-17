@@ -1279,9 +1279,17 @@ def sok_passande_handlingar(conn, nyckel, max_traffar=5):
         if not dok or nyckel == "delegation":
             raise LookupError("Dokumentet finns inte.")
         _, namn, _, _, av, lagstod = dok
-    kandidater = kandidat_handlingar(conn, nyckel, limit=40)
+    kandidater = kandidat_handlingar(conn, nyckel, limit=200)
+    ogranskade_antal = conn.execute(
+        "SELECT COUNT(*) FROM handling h WHERE h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+        "AND COALESCE(h.process_kod, '') NOT LIKE '3.%' AND h.granskad_av IS NULL "
+        "AND EXISTS (SELECT 1 FROM fil f WHERE f.handling_id = h.id AND f.roll = 'ORIGINAL')"
+    ).fetchone()[0]
+    tips = (f" ({ogranskade_antal} uppladdad{'e handlingar' if ogranskade_antal != 1 else ' handling'} väntar på granskning under Att granska — godkänn först om filen finns där.)"
+            if ogranskade_antal else "")
     if not kandidater:
-        return {"traffar": [], "kalla": "sok", "meddelande": "Det finns inga uppladdade handlingar att matcha mot än."}
+        return {"traffar": [], "kalla": "sok",
+                "meddelande": "Det finns inga godkända uppladdade handlingar att matcha mot än." + tips}
 
     poang_map = {k["id"]: _nyckelord_poang(nyckel, namn, lagstod, k) for k in kandidater}
     sorterade = sorted(kandidater, key=lambda k: (-poang_map[k["id"]], -k["id"]))[:20]
@@ -1327,7 +1335,7 @@ def sok_passande_handlingar(conn, nyckel, max_traffar=5):
             "traffar": traffar,
             "kalla": "ai",
             "meddelande": (f"AI-stödet hittade {len(traffar)} {'möjlig träff' if len(traffar) == 1 else 'möjliga träffar'}."
-                           if traffar else "AI-stödet hittade ingen befintlig handling som tydligt matchar dokumentet."),
+                           if traffar else "AI-stödet hittade ingen godkänd handling som tydligt matchar dokumentet." + tips),
         }
     except Exception:
         # Deterministisk fallback om den lokala AI-servern inte svarar.

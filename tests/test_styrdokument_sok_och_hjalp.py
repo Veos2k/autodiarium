@@ -116,18 +116,20 @@ def test_sok_handling_och_ai_sok_for_ihp(env, monkeypatch):
     assert r.status_code == 200, r.text
     assert any(x["id"] == ihp_hid for x in r.json()["valbara"])
 
-    # AI-sök fungerar nu även för IHP.
+    # AI-sök fungerar nu även för IHP och skickar X-AI-Klar-Text för Fråga Saga.
     monkeypatch.setattr(sd, "SOK_LLM", lambda *a, **k: {"traffar": [{"handling_id": ihp_hid, "skal": "Skolans IHP 2027."}]})
     r_ai = client.post("/api/styrdokument/ihp/sok-handlingar", headers=_h(client))
     assert r_ai.status_code == 200, r_ai.text
     assert "Skolans informationshanteringsplan 2027" in r_ai.text
+    assert r_ai.headers.get("X-AI-Klar-Text")
+    assert r_ai.headers.get("X-Ingen-Omladdning") == "1"
 
     # T3: HUVUDMAN får inte söka i alla diariets handlingar via sok-handling.
     logga_in(client, "HUVUDMAN")
     assert client.get("/api/styrdokument/sok-handling", params={"nyckel": "ihp", "q": "plan"}).status_code == 403
 
-    # T4: /installningar/ihp i läge egen_plan visar både handling-sök, AI-sök och protokoll-sök,
-    # men inget dubbelt manuellt textfält i "Vilken plan?".
+    # T4: /installningar/ihp i läge egen_plan visar handling-sök, AI-sök med data-ai-knapp (Fråga Saga),
+    # protokoll-sök och ingen synlig legend på fieldset-kanten.
     logga_in(client, "ADMIN")
     assert client.post("/api/ihp/utkast", data={"egen_plan": "1"}, headers=_h(client)).status_code == 200
     soup = BeautifulSoup(client.get("/installningar/ihp").text, "html.parser")
@@ -135,7 +137,10 @@ def test_sok_handling_och_ai_sok_for_ihp(env, monkeypatch):
     assert soup.select_one("#fragor a[href='#fastsla']") is not None
     assert soup.select_one("#ihp-egen-form [data-sok-valjare='handling']") is not None
     assert soup.select_one("#ihp-egen-form [data-sok-valjare='beslut']") is not None
-    assert soup.select_one("#ihp-sok-ai-knapp") is not None
+    ai_btn = soup.select_one("#ihp-sok-ai-knapp")
+    assert ai_btn is not None and ai_btn.has_attr("data-ai-knapp")
+    for lg in soup.select(".sd-beslut-val > legend"):
+        assert "visually-hidden" in (lg.get("class") or [])
 
     # Handling utan originalfil visas under ej_valbara med tydligt skäl när man söker efter den.
     conn = connect(db)

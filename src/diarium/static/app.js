@@ -1563,7 +1563,12 @@ document.body.addEventListener('htmx:afterRequest', e => {
             // Ett jobb som bevakas är inte klart när svaret kommer: det körs vidare på servern, och bevakningen
             // säger till när det är klart. Annars kom "Klart!" två gånger, och för tidigt (eva-V3 i genomgången 2026-12-05).
             if (aiKnappCfg && !aiKnappCfg.bevaka) {
-                window.diariumAiChatt.klar(aiKnappCfg.id, aiKnappCfg.klar_text || 'Klart!', {
+                let klarTxt = aiKnappCfg.klar_text || 'Klart!';
+                const srvKlar = x.getResponseHeader('X-Ai-Klar-Text');
+                if (srvKlar) {
+                    try { klarTxt = decodeURIComponent(srvKlar); } catch (_) { klarTxt = srvKlar; }
+                }
+                window.diariumAiChatt.klar(aiKnappCfg.id, klarTxt, {
                     url: aiKnappCfg.url, lankText: aiKnappCfg.lank_text
                 });
             }
@@ -3993,33 +3998,41 @@ window._vikStang = d => vik(d, false);
             }
             if (valbara.length) {
                 const ul = document.createElement('ul');
-                ul.className = 'sd-sok-lista';
+                ul.className = 'eht-personval sd-sok-lista';
                 valbara.forEach(item => {
                     const li = document.createElement('li');
-                    const k = document.createElement('button');
-                    k.type = 'button'; k.className = 'sd-sok-val';
-                    const titel = document.createElement('span');
-                    titel.className = 'sd-sok-val-titel';
+                    const valjRad = () => {
+                        sattVal(wrap, item.ref, item.etikett, item.url || '');
+                        box.hidden = true;
+                        inp.value = '';
+                    };
+                    const info = document.createElement('span');
+                    info.className = 'sd-sok-rad-info';
+                    const titel = document.createElement('strong');
                     titel.textContent = item.etikett;
-                    k.appendChild(titel);
+                    info.appendChild(titel);
                     const meta = [item.datum, item.process_kod ? 'Process ' + item.process_kod : ''].filter(Boolean).join(' · ');
                     if (meta) {
                         const sm = document.createElement('small');
                         sm.textContent = meta;
-                        k.appendChild(sm);
+                        info.appendChild(sm);
                     }
-                    k.addEventListener('click', () => {
-                        sattVal(wrap, item.ref, item.etikett, item.url || '');
-                        box.hidden = true;
-                        inp.value = '';
-                    });
-                    li.appendChild(k);
+                    info.addEventListener('click', valjRad);
+                    li.appendChild(info);
+                    const knappar = document.createElement('span');
+                    knappar.className = 'sd-sok-rad-knappar';
                     if (item.url) {
                         const a = document.createElement('a');
                         a.href = item.url; a.target = '_blank'; a.rel = 'noopener';
-                        a.className = 'sd-sok-oppna'; a.textContent = 'Öppna';
-                        li.appendChild(a);
+                        a.className = 'knapp sekundar liten'; a.textContent = 'Öppna';
+                        knappar.appendChild(a);
                     }
+                    const k = document.createElement('button');
+                    k.type = 'button'; k.className = 'liten sd-sok-val';
+                    k.textContent = 'Välj';
+                    k.addEventListener('click', valjRad);
+                    knappar.appendChild(k);
+                    li.appendChild(knappar);
                     ul.appendChild(li);
                 });
                 box.appendChild(ul);
@@ -4027,19 +4040,28 @@ window._vikStang = d => vik(d, false);
             if (ej.length) {
                 const rub = document.createElement('p');
                 rub.className = 'sd-sok-ej-rubrik';
-                rub.textContent = 'Hittades i diariet men kan inte väljas än:';
+                rub.textContent = valbara.length
+                    ? 'Hittades också i diariet men kan inte väljas än:'
+                    : 'Inga godkända träffar att välja än. Följande handlingar matchar men måste granskas/åtgärdas först:';
                 box.appendChild(rub);
                 const ul = document.createElement('ul');
                 ul.className = 'sd-sok-ej-lista';
                 ej.forEach(item => {
                     const li = document.createElement('li');
                     const info = document.createElement('span');
-                    info.textContent = item.etikett + ' — ' + item.orsak_text;
+                    info.className = 'sd-sok-ej-info';
+                    const namn = document.createElement('strong');
+                    namn.textContent = item.etikett;
+                    const badge = document.createElement('span');
+                    badge.className = 'badge badge-varning';
+                    badge.textContent = item.orsak_text;
+                    info.append(namn, document.createTextNode(' '), badge);
                     li.appendChild(info);
                     if (item.url) {
                         const a = document.createElement('a');
                         a.href = item.url; a.target = '_blank'; a.rel = 'noopener';
-                        a.textContent = 'Öppna handlingen';
+                        a.className = 'knapp sekundar liten';
+                        a.textContent = item.orsak === 'ogranskad' ? 'Öppna och granska' : 'Öppna handlingen';
                         li.appendChild(a);
                     }
                     ul.appendChild(li);

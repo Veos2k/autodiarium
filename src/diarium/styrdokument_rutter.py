@@ -235,7 +235,16 @@ def registrera_rutter(app):
                     f'</div></li>'
                 )
             delar.append("</ul>")
-        return Response("".join(delar), media_type="text/html")
+        return Response(
+            "".join(delar),
+            media_type="text/html",
+            headers={
+                "X-Ingen-Omladdning": "1",
+                "X-Klart": "-",
+                "X-AI-Klar-Text": quote(res["meddelande"], safe=""),
+                "Cache-Control": "no-store",
+            },
+        )
 
     @app.post("/api/styrdokument/{nyckel}/publicera")
     async def styrdokument_publicera(request: Request, nyckel: str):

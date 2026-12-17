@@ -197,13 +197,15 @@
 
 {% macro _ihp_egen_koppling(knapp_text) %}
 <div class="knapprad sd-ai-verktyg">
-    <button type="button" class="sekundar" id="ihp-sok-ai-knapp" hx-post="/api/styrdokument/ihp/sok-handlingar" hx-target="#ihp-ai-traffar" hx-indicator="#ihp-sok-laddar" hx-disabled-elt="this">{{ ikon("sok") }} Låt AI föreslå planen ur diariet</button>
-    <span id="ihp-sok-laddar" class="htmx-indicator"><small>Söker passande handlingar …</small></span>
+    <button type="button" class="sekundar" id="ihp-sok-ai-knapp" hx-post="/api/styrdokument/ihp/sok-handlingar" hx-target="#ihp-ai-traffar" hx-disabled-elt="this" data-ai-knapp='{"id": "sd-sok:ihp", "text": "Jag letar bland uppladdade handlingar i diariet efter er informationshanteringsplan (bevarandetiderna i tabellen ändras inte). Vänta en stund …", "klar_text": "Sökningen är klar!"}'>{{ ikon("sok") }} Låt AI leta efter uppladdad IHP-fil</button>
+    {% call hjalp("ihp-ai-sok-hjalp", "Vad gör AI-sökningen här?") %}Söker bland godkända uppladdade handlingar i diariet för att hitta er IHP-fil så du slipper leta för hand. Ändrar inte bevarandetiderna i tabellen ovan.{% endcall %}
 </div>
 <div id="ihp-ai-traffar" aria-live="polite"></div>
 <form id="ihp-egen-form" hx-post="/api/ihp/aktivera-egen" hx-disabled-elt="find button" data-kraver-inmatning>
     {% with handling_select_id="ihp-egen-handling", handling_nyckel="ihp", handling_etikett="1. Uppladdad informationshanteringsplan i diariet", handling_kandidater=ihp_kandidater, handling_forvald_id=forvald_ihp_hid %}{% include "_handling_valjare.html" %}{% endwith %}
-    <fieldset class="sd-beslut-val"><legend>2. Hur är planen fastställd? {% call hjalp("ihp-beslut-hjalp", "Om fastställande av planen") %}Välj det signerade styrelseprotokollet (eller beslutsärendet) där planen antogs — eller kryssa i att själva planen är underskriven i sig. Om protokollet inte går att välja ser du i sökresultatet varför (t.ex. om handlingen väntar på granskning).{% endcall %}</legend>
+    <fieldset class="sd-beslut-val">
+        <legend class="visually-hidden">2. Hur är planen fastställd?</legend>
+        <div class="sd-steg-huvud"><strong>2. Hur är planen fastställd?</strong> {% call hjalp("ihp-beslut-hjalp", "Om fastställande av planen") %}Välj det signerade styrelseprotokollet (eller beslutsärendet) där planen antogs — eller kryssa i att själva planen är underskriven i sig. Om protokollet inte går att välja ser du i sökresultatet varför (t.ex. om handlingen väntar på granskning).{% endcall %}</div>
         {% with beslut_select_id="ihp-egen-beslut", beslut_paragraf_id="ihp-egen-paragraf", beslut_tom_text="Inget protokoll valt – planen är underskriven i sig", beslut_paragraf_placeholder="t.ex. § 5" %}{% include "_beslut_valjare.html" %}{% endwith %}
         <div class="sd-eller-rad"><span>eller</span></div>
         <label class="sd-kryss-rad"><input type="checkbox" name="bekraftar" value="1"> <span>Själva planen är underskriven i sig</span></label>

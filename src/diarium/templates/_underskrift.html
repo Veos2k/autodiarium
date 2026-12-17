@@ -7,12 +7,16 @@
 {% call hjalp("sd-underskrift-hjalp-" ~ sd.id, "Så registrerar du underskriften") %}Dokumentet gäller så snart beslutet är registrerat här. Du kan antingen välja ett signerat styrelseprotokoll/ärende nedan (då skapas den fastställda PDF:en automatiskt utan ny fil), eller ladda upp det underskrivna dokumentet. En digitalt signerad PDF känns igen automatiskt.{% endcall %}</div>
 <form hx-post="/api/styrdokument/{{ sd.id }}/underskriven" hx-encoding="multipart/form-data" hx-disabled-elt="button" data-kraver-inmatning>
     {% if beslut_kand is defined and beslut_kand is not none %}
-    <fieldset class="sd-beslut-val"><legend>Alternativ 1: Fastställt i signerat styrelseprotokoll / ärende (ingen ny fil behövs)</legend>
+    <fieldset class="sd-beslut-val">
+        <legend class="visually-hidden">Alternativ 1: Fastställt i signerat styrelseprotokoll / ärende</legend>
+        <div class="sd-steg-huvud"><strong>Alternativ 1: Fastställt i signerat styrelseprotokoll / ärende</strong> <small>(ingen ny fil behövs)</small></div>
         {% with beslut_select_id="sd-underskrift-beslut-" ~ sd.id, beslut_paragraf_id="sd-underskrift-paragraf-" ~ sd.id, beslut_tom_text="Inget protokoll valt – ladda upp det underskrivna dokumentet nedan", beslut_paragraf_placeholder="t.ex. § 5" %}{% include "_beslut_valjare.html" %}{% endwith %}
     </fieldset>
     <div class="sd-eller-rad"><span>eller</span></div>
     {% endif %}
-    <fieldset class="sd-beslut-val"><legend>{{ "Alternativ 2: Ladda upp det underskrivna dokumentet" if (beslut_kand is defined and beslut_kand is not none) else "Ladda upp det underskrivna dokumentet" }}</legend>
+    <fieldset class="sd-beslut-val">
+        <legend class="visually-hidden">Ladda upp det underskrivna dokumentet</legend>
+        <div class="sd-steg-huvud"><strong>{{ "Alternativ 2: Ladda upp det underskrivna dokumentet" if (beslut_kand is defined and beslut_kand is not none) else "Ladda upp det underskrivna dokumentet" }}</strong></div>
         <div class="form-row"><label for="sd-fil-{{ sd.id }}">Underskrivet dokument (PDF, Word, JPG eller PNG)</label>
             <input type="file" id="sd-fil-{{ sd.id }}" name="file" accept=".pdf,.docx,.odt,.jpg,.jpeg,.png"{% if not (beslut_kand is defined and beslut_kand is not none) %} required{% endif %}></div>
         <label class="sd-kryss-rad"><input type="checkbox" name="bekraftar" value="1"> <span>Dokumentet är underskrivet på papper, och kontrollkoden {{ sd.kod }} står på det.</span></label>
