@@ -163,3 +163,118 @@ def test_sok_handling_och_ai_sok_for_ihp(env, monkeypatch):
     assert r_akt.status_code == 200, r_akt.text
     soup_g = BeautifulSoup(client.get("/installningar/ihp").text, "html.parser")
     assert soup_g.select_one("#ihp-egen-byt #ihp-egen-form") is not None
+
+
+def test_fore_2027_styrdokument_och_protokoll_valbara_och_publika(env, monkeypatch):
+    """T1 + T3 + T4 (beslut av användaren 2026-12-17): Godkända handlingar märkta FORE_2027 ska kunna
+    sökas fram, väljas i rullistorna (med tydlig markering 'Från före 2027'), kopplas som styrdokument,
+    IHP eller beslutsprotokoll, och vara öppet publicerade på /styrdokument redan före 2027.
+    EJ_ALLMAN fortsätter att nekas."""
+    from diarium import styrdokument as sd
+    from diarium.db import connect
+
+    client, db = env
+    logga_in(client, "ADMIN")
+
+    pol_hid = _skapa_policy_handling(
+        client,
+        namn="Policy_offentlighet_2026.pdf",
+        text="Policy för offentlighet och meddelarskydd antagen december 2026.",
+    )
+    ihp_hid = _skapa_policy_handling(
+        client,
+        namn="IHP_2026.pdf",
+        text="Informationshanteringsplan antagen december 2026.",
+    )
+    prot_hid = _skapa_policy_handling(
+        client,
+        namn="Styrelseprotokoll_2026-12-14.pdf",
+        text="Styrelseprotokoll 2026-12-14 beslut om policy och informationshanteringsplan.",
+    )
+    ej_hid = _skapa_policy_handling(
+        client,
+        namn="Arbetsutkast_ej_allman.pdf",
+        text="Internt arbetsmaterial ej allmän handling.",
+    )
+
+    conn = connect(db)
+    try:
+        with conn:
+            for hid, beskr in (
+                (pol_hid, "Policy för offentlighet antagen 2026"),
+                (ihp_hid, "Informationshanteringsplan antagen 2026"),
+                (prot_hid, "Styrelseprotokoll 2026-12-14"),
+            ):
+                conn.execute(
+                    "UPDATE handling SET beskrivning = ?, process_kod = '1.1', allman_status = 'FORE_2027', "
+                    "granskad_av = 'Rita Registrator', granskad_at = '2026-12-16T10:00:00+01:00' WHERE id = ?",
+                    (beskr, hid),
+                )
+            conn.execute(
+                "UPDATE handling SET beskrivning = 'Arbetsutkast intern', process_kod = '1.1', allman_status = 'EJ_ALLMAN', "
+                "granskad_av = 'Rita Registrator', granskad_at = '2026-12-16T10:00:00+01:00' WHERE id = ?",
+                (ej_hid,),
+            )
+    finally:
+        conn.close()
+
+    # 1. Sök-API:n returnerar FORE_2027 under valbara med fore_2027=True, men aldrig EJ_ALLMAN.
+    r_sh = client.get("/api/styrdokument/sok-handling", params={"nyckel": "policy_offentlighet", "q": "antagen 2026"})
+    assert r_sh.status_code == 200, r_sh.text
+    val_h = {x["id"]: x for x in r_sh.json()["valbara"]}
+    assert pol_hid in val_h and val_h[pol_hid]["fore_2027"] is True
+    assert ej_hid not in val_h
+
+    r_sb = client.get("/api/styrdokument/sok-beslut", params={"q": "2026-12-14"})
+    assert r_sb.status_code == 200, r_sb.text
+    val_b = {x["ref"]: x for x in r_sb.json()["valbara"]}
+    assert f"h:{prot_hid}" in val_b and val_b[f"h:{prot_hid}"]["fore_2027"] is True
+
+    # 2. Rullistorna på styrdokumentsidan och IHP visar FORE_2027-handlingarna med "Från före 2027" (aldrig råkod FORE_2027).
+    s_pol = client.get("/installningar/styrdokument/policy_offentlighet").text
+    assert "FORE_2027" not in s_pol
+    soup_pol = BeautifulSoup(s_pol, "html.parser")
+    opt_h = soup_pol.select_one(f"#sd-koppla-handling option[value='{pol_hid}']")
+    assert opt_h is not None and "Från före 2027" in opt_h.get_text()
+    opt_b = soup_pol.select_one(f"#sd-koppla-beslut option[value='h:{prot_hid}']")
+    assert opt_b is not None and "Från före 2027" in opt_b.get_text()
+
+    # 3. AI-sök inkluderar FORE_2027 och märker träffen med "Från före 2027".
+    monkeypatch.setattr(sd, "SOK_LLM", lambda *a, **k: {"traffar": [{"handling_id": ihp_hid, "skal": "Skolans IHP 2026."}]})
+    r_ai = client.post("/api/styrdokument/ihp/sok-handlingar", headers=_h(client))
+    assert r_ai.status_code == 200, r_ai.text
+    assert "Informationshanteringsplan antagen 2026" in r_ai.text
+    assert "Från före 2027" in r_ai.text
+
+    # 4. EJ_ALLMAN nekas fortfarande (400).
+    assert client.post(
+        "/api/styrdokument/policy_offentlighet/koppla-handling",
+        data={"handling_id": str(ej_hid), "bekraftar": "1"},
+        headers=_h(client),
+    ).status_code == 400
+
+    # 5. Koppla FORE_2027-policy + FORE_2027-protokoll samt aktivera FORE_2027-IHP.
+    r_kp = client.post(
+        "/api/styrdokument/policy_offentlighet/koppla-handling",
+        data={"handling_id": str(pol_hid), "beslut_ref": f"h:{prot_hid}", "beslut_paragraf": "§ 4"},
+        headers=_h(client),
+    )
+    assert r_kp.status_code == 200, r_kp.text
+    assert client.post("/api/ihp/utkast", data={"egen_plan": "1"}, headers=_h(client)).status_code == 200
+    r_ki = client.post(
+        "/api/ihp/aktivera-egen",
+        data={"handling_id": str(ihp_hid), "beslut_ref": f"h:{prot_hid}", "beslut_paragraf": "§ 5"},
+        headers=_h(client),
+    )
+    assert r_ki.status_code == 200, r_ki.text
+
+    # 6. T3/T4: Oinloggad besökare ser båda styrdokumenten öppet på /styrdokument redan före 2027 och kan öppna filerna!
+    client.cookies.clear()
+    r_opp = client.get("/styrdokument")
+    assert r_opp.status_code == 200
+    soup_opp = BeautifulSoup(r_opp.text, "html.parser")
+    nycklar = {tr.get("data-nyckel") for tr in soup_opp.select("tr[data-nyckel]")}
+    assert "policy_offentlighet" in nycklar
+    assert "ihp" in nycklar
+    assert client.get("/styrdokument/policy_offentlighet/fil").status_code == 200
+    assert client.get("/styrdokument/ihp/fil").status_code == 200

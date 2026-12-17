@@ -774,7 +774,9 @@ def _handling_ogiltig_orsak(rad, nyckel=None, *, krav_allman=True, krav_sekretes
     if str(v("process_kod") or "").startswith("3."):
         return "elevhandling"
     if krav_allman:
-        if (v("allman_status") or "ALLMAN") != "ALLMAN":
+        # FORE_2027-handlingar (t.ex. styrdokument och protokoll antagna före 2027-01-01) får sökas, väljas och
+        # kopplas som öppna styrdokument redan före 2027 (beslut av användaren 2026-12-17). EJ_ALLMAN nekas alltid.
+        if (v("allman_status") or "ALLMAN") not in ("ALLMAN", "FORE_2027"):
             return "ej_allman"
         if not v("granskad_av"):
             return "ogranskad"
@@ -819,6 +821,7 @@ def kandidat_handlingar(conn, nyckel, limit=40):
             "datum": r["datum"] or "",
             "text": (r["text"] or "")[:500],
             "kopplad_till": NAMN.get(k_nyckel, k_nyckel) if k_nyckel else None,
+            "fore_2027": r["allman_status"] == "FORE_2027",
         })
         if len(ut) >= limit:
             break
@@ -969,6 +972,7 @@ def sok_beslut_kandidater(conn, q="", endast_protokoll=False, limit=30):
                 "datum": (r["datum"] or "")[:10],
                 "process_kod": r["process_kod"] or "",
                 "ar_protokoll": bool(samm),
+                "fore_2027": r["allman_status"] == "FORE_2027",
                 "url": f"/handlingar/{r['id']}" if not endast_protokoll else "",
             })
 
@@ -994,6 +998,7 @@ def sok_beslut_kandidater(conn, q="", endast_protokoll=False, limit=30):
                 "datum": (a["oppnad_at"] or "")[:10],
                 "process_kod": a["process_kod"] or "",
                 "ar_protokoll": False,
+                "fore_2027": False,
                 "url": f"/arenden/{a['id']}",
             })
             if len(valbara) >= limit:
@@ -1065,6 +1070,7 @@ def sok_handling_kandidater(conn, nyckel, q="", limit=30):
                 "datum": (r["datum"] or "")[:10],
                 "process_kod": r["process_kod"] or "",
                 "kopplad_till": NAMN.get(k_nyckel, k_nyckel) if k_nyckel else None,
+                "fore_2027": r["allman_status"] == "FORE_2027",
                 "url": f"/handlingar/{r['id']}",
             })
     return {"valbara": valbara, "ej_valbara": ej_valbara}
@@ -1098,7 +1104,9 @@ def beslut_kandidater(conn):
         dnr = diarienummer(r["lopnr"], r["arende_nr"]) or f"#{r['id']}"
         namn = (r["beskrivning"] or r["filnamn"] or f"Handling {r['id']}").strip()
         prefix = f"Styrelseprotokoll {prot_map[r['id']]} · " if r["id"] in prot_map else ""
-        handlingar.append({"ref": f"h:{r['id']}", "etikett": f"{prefix}{dnr} – {namn}"})
+        fore = r["allman_status"] == "FORE_2027"
+        suffix = " [Från före 2027]" if fore else ""
+        handlingar.append({"ref": f"h:{r['id']}", "etikett": f"{prefix}{dnr} – {namn}{suffix}", "fore_2027": fore})
         if len(handlingar) >= 30:
             break
 

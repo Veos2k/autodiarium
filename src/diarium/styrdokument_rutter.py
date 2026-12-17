@@ -221,11 +221,14 @@ def registrera_rutter(app):
                 etikett = f"{t['diarienr']} – {t['beskrivning'] or t['filnamn'] or ('Handling ' + str(t['id']))}"
                 if t.get("process_kod"):
                     etikett += f" ({t['process_kod']})"
+                if t.get("fore_2027"):
+                    etikett += " [Från före 2027]"
                 fil_rad = f' <small>({escape(t["filnamn"])})</small>' if t["filnamn"] and t["filnamn"] != t["beskrivning"] else ""
+                fore_rad = ' <span class="badge badge-varning">Från före 2027</span>' if t.get("fore_2027") else ""
                 koppl_rad = f' <span class="badge">Redan kopplad till {escape(t["kopplad_till"])}</span>' if t.get("kopplad_till") else ""
                 delar.append(
                     f'<li class="sd-ai-rad"><div class="sd-ai-info">'
-                    f'<strong>{escape(t["diarienr"])}</strong>: {titel_rad}{fil_rad}{koppl_rad}'
+                    f'<strong>{escape(t["diarienr"])}</strong>: {titel_rad}{fil_rad}{fore_rad}{koppl_rad}'
                     f'<br><small>{escape(t["skal"])}</small>'
                     f'</div><div class="sd-ai-knappar">'
                     f'<a class="knapp sekundar liten" href="/handlingar/{t["id"]}" target="_blank" rel="noopener">Öppna</a>'

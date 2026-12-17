@@ -4002,15 +4002,26 @@ window._vikStang = d => vik(d, false);
                 valbara.forEach(item => {
                     const li = document.createElement('li');
                     const valjRad = () => {
-                        sattVal(wrap, item.ref, item.etikett, item.url || '');
+                        const valText = item.fore_2027 && !item.etikett.includes('Från före 2027')
+                            ? item.etikett + ' [Från före 2027]' : item.etikett;
+                        sattVal(wrap, item.ref, valText, item.url || '');
                         box.hidden = true;
                         inp.value = '';
                     };
                     const info = document.createElement('span');
                     info.className = 'sd-sok-rad-info';
+                    const rubRad = document.createElement('span');
+                    rubRad.className = 'sd-sok-rad-rubrik';
                     const titel = document.createElement('strong');
                     titel.textContent = item.etikett;
-                    info.appendChild(titel);
+                    rubRad.appendChild(titel);
+                    if (item.fore_2027) {
+                        const b = document.createElement('span');
+                        b.className = 'badge badge-varning';
+                        b.textContent = 'Från före 2027';
+                        rubRad.appendChild(b);
+                    }
+                    info.appendChild(rubRad);
                     const meta = [item.datum, item.process_kod ? 'Process ' + item.process_kod : ''].filter(Boolean).join(' · ');
                     if (meta) {
                         const sm = document.createElement('small');

@@ -2578,9 +2578,10 @@ ul.sd-sok-lista li {
 }
 ul.sd-sok-lista li:hover { border-color: color-mix(in srgb, var(--primary) 45%, var(--border)); }
 .sd-sok-rad-info {
-  flex: 1 1 14rem; min-width: 0; display: flex; flex-direction: column; gap: .1rem;
+  flex: 1 1 14rem; min-width: 0; display: flex; flex-direction: column; gap: .15rem;
   cursor: pointer; font-size: .9rem; line-height: 1.35;
 }
+.sd-sok-rad-rubrik { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
 .sd-sok-rad-info small { color: var(--muted); font-size: .8rem; }
 .sd-sok-rad-knappar { display: flex; align-items: center; gap: .35rem; flex: 0 0 auto; }
 .sd-sok-ej-rubrik {

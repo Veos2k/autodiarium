@@ -11,7 +11,7 @@
         <select id="{{ handling_select_id }}" name="handling_id" class="sd-sok-select" required aria-label="{{ handling_etikett }}">
             <option value="">Välj handling ur listan eller sök ovan …</option>
             {% for k in handling_kandidater %}
-            <option value="{{ k.id }}"{% if handling_forvald_id and k.id == handling_forvald_id %} selected{% endif %}>{{ k.diarienr }} – {{ k.beskrivning or k.filnamn or ("Handling " ~ k.id) }}{% if k.process_kod %} ({{ k.process_kod }}){% endif %}{% if k.kopplad_till %} [redan kopplad]{% endif %}</option>
+            <option value="{{ k.id }}"{% if handling_forvald_id and k.id == handling_forvald_id %} selected{% endif %}>{{ k.diarienr }} – {{ k.beskrivning or k.filnamn or ("Handling " ~ k.id) }}{% if k.process_kod %} ({{ k.process_kod }}){% endif %}{% if k.fore_2027 %} [Från före 2027]{% endif %}{% if k.kopplad_till %} [redan kopplad]{% endif %}</option>
             {% endfor %}
         </select>
         <div class="sd-vald-rad" hidden></div>
