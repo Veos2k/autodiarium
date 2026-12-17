@@ -284,3 +284,56 @@ def test_idag_punkterna_kommer_och_gar(dm):
     assert "Handlingar som förts in för hand väntar på att läsas in" in punkter("ADMIN")
     lage(dm.conn, "av")
     assert "förts in för hand" not in punkter("ADMIN") and "iariemapp" not in punkter("SYSADMIN")
+
+
+def test_trasig_forteckning_ger_meddelande_inte_500(dm):
+    lage(dm.conn, "pa")
+    diariemapp.synka(dm.conn, dm.store, dm.mal)
+    dm.mal.lagg(diariemapp.MALL, b"inte en xlsx")
+    logga_in(dm.client, "SYSADMIN")
+    r = dm.client.get("/diariemapp/inlasning")
+    assert r.status_code == 200 and "inte att läsa" in r.text
+    r = post(dm.client, "/api/diariemapp/inlasning")
+    assert r.status_code == 200 and "inte att läsa" in r.text
+
+
+def test_manuellt_under_pagaende_korning_skriver_sista_las_mig_senare(dm):
+    lage(dm.conn, "pa")
+    diariemapp.synka(dm.conn, dm.store, dm.mal)
+    logga_in(dm.client, "SYSADMIN")
+    assert diariemapp._LAS.acquire(blocking=False)
+    try:
+        r = post(dm.client, "/api/installningar/diariemapp/lage", {"lage": "manuell"})
+        assert r.status_code == 204
+        assert diariemapp.varde(dm.conn, "diariemapp") == "manuell"
+        rad = dm.conn.execute("SELECT varde FROM installning WHERE nyckel = 'diariemapp_las_mig'").fetchone()
+        assert rad and rad[0] == "1"
+        assert "Läge: På" in dm.mal.data("LÄS MIG FÖRST.md").decode()
+    finally:
+        diariemapp._LAS.release()
+    assert diariemapp.schema_tick(dm.db, dm.store) == "las_mig"
+    assert dm.conn.execute("SELECT 1 FROM installning WHERE nyckel = 'diariemapp_las_mig'").fetchone() is None
+    assert "Läge: Manuellt sedan" in dm.mal.data("LÄS MIG FÖRST.md").decode()
+
+
+def test_synka_med_ogiltiga_miljovarden_ger_fel_utan_att_krascha(env, monkeypatch):  # noqa: F811
+    from diarium import diariemapp
+    from diarium.db import connect
+    from diarium.store import Store
+    _, db = env
+    conn = connect(db)
+    try:
+        with conn:
+            for k in ("filserver_url", "filserver_anvandare", "filserver_losenord", "filserver_mapp", "filserver_typ"):
+                conn.execute("DELETE FROM installning WHERE nyckel = ?", (k,))
+            conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('diariemapp', 'pa')")
+        monkeypatch.setenv("DIARIUM_FILSERVER_URL", "http://moln.example")
+        monkeypatch.setenv("DIARIUM_FILSERVER_ANVANDARE", "anv")
+        monkeypatch.setenv("DIARIUM_FILSERVER_LOSENORD", "losen")
+        monkeypatch.delenv("DIARIUM_FILSERVER_MAPP", raising=False)
+        monkeypatch.delenv("DIARIUM_FILSERVER_TYP", raising=False)
+        res = diariemapp.synka(conn, Store(os.environ["DIARIUM_STORE"]))
+        assert "fel" in res and "https" in res["fel"]
+        assert diariemapp.status(conn)["fel"] == res["fel"]
+    finally:
+        conn.close()

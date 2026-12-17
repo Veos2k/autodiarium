@@ -355,6 +355,8 @@ def test_manuellt_skriver_ingenting(dm):
 
 # 15
 def test_befintlig_mapp_tas_over_utan_att_skrivas_om(dm):
+    """Efter manifestförlust: samma innehåll tas över, och de genererade filerna med tidsstämpel samt
+    MANIFEST/Spegellogg blir egna igen i stället för att stå kvar som främmande (granskningen 2026-12-17 H3)."""
     lage(dm.conn, "pa")
     synka(dm)
     filer = {s: d for s, (d, _) in dm.mal.filer.items()}
@@ -365,11 +367,26 @@ def test_befintlig_mapp_tas_over_utan_att_skrivas_om(dm):
     for s, d in filer.items():
         ny.lagg(s, d)
     res = diariemapp.synka(dm.conn, dm.store, ny)
-    assert res["adopterade"] > 20
+    assert res["adopterade"] > 20 and res["klar"]
+    assert diariemapp.status(dm.conn)["varningar"] == []
     skrivna = {s for _, s in ny.skrivningar}
-    # Bara det som har tidsstämplar i sig (xlsx, pdf) kan inte tas över och står kvar som varning
-    assert not [s for s in skrivna if s.endswith((".md", ".csv", ".eml"))], skrivna
-    assert all(ny.data(s) == d for s, d in filer.items())
+    # Textfiler med samma innehåll skrivs inte om
+    assert not [s for s in skrivna if s.endswith((".md", ".eml", ".json"))], skrivna
+    for s, d in filer.items():
+        if s.endswith((".md", ".eml", ".json")):
+            assert ny.data(s) == d, s
+    # Tidsstämplade filer och kontrollfilerna är egna igen
+    from diarium.infomentor import _las_xlsx
+    _las_xlsx(ny.data("Diarieförteckning.xlsx"), blad="Handlingar")
+    assert ny.data("LÄS MIG FÖRST.pdf")[:4] == b"%PDF"
+    manifest_rader = ny.data("Kontroll/MANIFEST.sha256").decode().splitlines()
+    assert manifest_rader and all(hashlib.sha256(ny.data(rad.split("  ", 1)[1])).hexdigest() == rad.split("  ", 1)[0]
+                                  for rad in manifest_rader)
+    dm.conn.execute("SELECT 1 FROM diariemapp_fil WHERE sokvag = 'Kontroll/MANIFEST.sha256' AND status = 'OK'").fetchone()
+    # Nästa körning skriver ingenting
+    ny.anrop.clear()
+    assert diariemapp.synka(dm.conn, dm.store, ny)["klar"]
+    assert ny.skrivningar == []
 
 
 # 16
@@ -447,3 +464,72 @@ def test_manuellt_efter_pa_skriver_en_sista_las_mig(dm):
     assert diariemapp.skriv_las_mig(dm.conn, dm.store, dm.mal)
     assert {s for _, s in dm.mal.skrivningar} == {"LÄS MIG FÖRST.md", "LÄS MIG FÖRST.pdf"}
     assert "Läge: Manuellt sedan 2027-01-05 10:00" in dm.mal.data("LÄS MIG FÖRST.md").decode()
+
+
+def test_saknad_fil_i_filforradet_stoppar_korningen_och_tar_inte_bort_mappen(dm):
+    """Om en fil saknas i filförrådet får mappens kopia inte tas bort (granskningen 2026-12-17 H1)."""
+    lage(dm.conn, "pa")
+    synka(dm)
+    s = fil_for(dm, 4)
+    sha = manifest(dm)[s]["sha256"]
+    fore = dm.mal.data(s)
+    os.remove(dm.store.path(sha))
+    dm.mal.anrop.clear()
+    dm.mal.purgade.clear()
+    res = synka(dm)
+    assert "fel" in res and "filförrådet" in res["fel"]
+    assert diariemapp.status(dm.conn)["fel"] == res["fel"]
+    assert dm.mal.data(s) == fore and manifest(dm)[s]["status"] == "OK"
+    assert ("DELETE", s) not in dm.mal.anrop and s not in dm.mal.purgade
+
+
+def test_saknad_fil_for_styrdokument_stoppar_korningen(dm):
+    lage(dm.conn, "pa")
+    synka(dm)
+    s = next((s for s, r in manifest(dm).items() if r["nyckel"].startswith("styrdokument:")), None)
+    if s is None:
+        pytest.skip("seedningen har inget gällande styrdokument med fil")
+    sha = manifest(dm)[s]["sha256"]
+    os.remove(dm.store.path(sha))
+    res = synka(dm)
+    assert "fel" in res and "filförrådet" in res["fel"]
+    assert s in dm.mal.filer
+
+
+def test_laget_lases_om_fore_varje_skrivning(dm, monkeypatch):
+    """På→Manuellt mitt i en körning stoppar alla senare skrivningar (granskningen 2026-12-17 H2)."""
+    lage(dm.conn, "pa")
+    original = dm.mal.put
+    puts = []
+
+    def put_och_manuell(sokvag, *a, **k):
+        etag = original(sokvag, *a, **k)
+        puts.append(sokvag)
+        lage(dm.conn, "manuell")
+        return etag
+
+    monkeypatch.setattr(dm.mal, "put", put_och_manuell)
+    res = synka(dm)
+    assert not res["klar"] and len(puts) == 1
+    assert diariemapp.status(dm.conn)["senast"] is None
+    assert len([a for a in dm.mal.anrop if a[0] == "PUT"]) == 1
+
+
+def test_laget_manuell_mitt_i_korningen_stoppar_borttagning(dm, monkeypatch):
+    from diarium import service
+    lage(dm.conn, "pa")
+    synka(dm)
+    s = fil_for(dm, 4)
+    service.makulera(dm.conn, 4, "FEL_FIL", "Fel fil registrerades av misstag", store=dm.store)
+    original = diariemapp.onskat_trad
+
+    def onskat_och_manuell(*a, **k):
+        D, antal = original(*a, **k)
+        lage(dm.conn, "manuell")
+        return D, antal
+
+    monkeypatch.setattr(diariemapp, "onskat_trad", onskat_och_manuell)
+    dm.mal.anrop.clear()
+    res = synka(dm)
+    assert not res["klar"] and s in dm.mal.filer
+    assert not [a for a in dm.mal.anrop if a[0] in ("PUT", "MOVE", "DELETE", "MKCOL")]

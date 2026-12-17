@@ -24,10 +24,12 @@ class Otillganglig(Exception):
 
 
 def _xml(raw):
-    """WebDAV-XML från filservern. Avvisar DOCTYPE/ENTITY (samma skydd som intake._xml, pass 03)."""
-    if re.search(rb"<!(DOCTYPE|ENTITY)" if isinstance(raw, bytes) else r"<!(DOCTYPE|ENTITY)", raw, re.IGNORECASE):
-        raise ET.ParseError("XML med DOCTYPE läses inte")
-    return ET.fromstring(raw)
+    """WebDAV-XML från filservern. Samma avkodade DOCTYPE-skydd som intake._xml (även UTF-16)."""
+    from .intake import _xml as las_xml
+    try:
+        return las_xml(raw)
+    except ValueError as e:
+        raise ET.ParseError(str(e)) from None
 
 
 @dataclass
@@ -131,8 +133,10 @@ class NextcloudMal(Mal):
             raise Konflikt(f"{metod} {r.status_code}")
         if r.status_code == 401:
             raise Otillganglig(FELTEXT["login"] + ".")
-        if r.status_code in (404, 409, 403, 405, 423, 507):
-            return r  # den som anropar avgör
+        if r.status_code in (403, 423, 507) or r.status_code >= 500:
+            raise Otillganglig(f"Filservern svarade {r.status_code} på {metod}.")
+        if r.status_code in (404, 405, 409):
+            return r  # den som anropar avgör (409 är Konflikt bara där det är ett villkor)
         raise Otillganglig(f"Filservern svarade {r.status_code} på {metod}.")
 
     def _poster(self, svar, bas):
@@ -195,7 +199,11 @@ class NextcloudMal(Mal):
     def _fileid(self, sokvag):
         r = self._anrop("PROPFIND", self._href(sokvag), headers={"Depth": "0", "Content-Type": "application/xml"},
                         content=_PROPFIND)
-        poster = self._poster(r, unquote(self.rot)) if r.status_code == 207 else []
+        if r.status_code == 404:
+            return None
+        if r.status_code != 207:
+            raise Otillganglig(f"Filservern svarade {r.status_code} på frågan om filid.")
+        poster = self._poster(r, unquote(self.rot))
         return poster[0][2] if poster else None
 
     def get(self, sokvag):
@@ -217,8 +225,6 @@ class NextcloudMal(Mal):
         else:
             with open(fil, "rb") as f:  # strömmas från filförrådet
                 r = self._anrop("PUT", self._href(sokvag), headers=huvud, content=f)
-        if r.status_code in (403, 423, 507):
-            raise Konflikt(f"PUT {r.status_code}")
         if r.status_code not in (200, 201, 204):
             raise Otillganglig(f"Filservern svarade {r.status_code} när en fil skrevs.")
         etag = _etag(r.headers.get("OC-ETag") or r.headers.get("ETag"))
@@ -232,8 +238,10 @@ class NextcloudMal(Mal):
         if if_match:
             huvud["If-Match"] = f'"{if_match}"'
         r = self._anrop("MOVE", self._href(fran), headers=huvud)
-        if r.status_code in (404, 409, 403, 423):
+        if r.status_code in (404, 409):
             raise Konflikt(f"MOVE {r.status_code}")
+        if r.status_code not in (200, 201, 204, 207):
+            raise Otillganglig(f"Filservern svarade {r.status_code} på MOVE.")
         etag = _etag(r.headers.get("OC-ETag") or r.headers.get("ETag"))
         if not etag:
             p = self.stat(till)
@@ -243,8 +251,10 @@ class NextcloudMal(Mal):
     def delete(self, sokvag, if_match=None):
         huvud = {"If-Match": f'"{if_match}"'} if if_match else {}
         r = self._anrop("DELETE", self._href(sokvag), headers=huvud)
-        if r.status_code in (403, 423):
-            raise Konflikt(f"DELETE {r.status_code}")
+        if r.status_code == 404:
+            return  # fanns inte: inget fel
+        if r.status_code == 409 or r.status_code not in (200, 204, 207):
+            raise Otillganglig(f"Filservern svarade {r.status_code} på DELETE.")
 
     def mkdir(self, sokvag):
         r = self._anrop("MKCOL", self._href(sokvag.rstrip("/") + "/"), ok=(201,))
@@ -329,9 +339,17 @@ class NextcloudMal(Mal):
 
 
 def skapa_mal(typ, url, anvandare, losenord, mapp):
-    """Ett mål av typen typ. Bara 'nextcloud' finns nu; None för en okänd typ."""
+    """Ett mål av typen typ. Bara 'nextcloud' finns nu. Kontrollerar värdena även när de kommer från miljövariabler."""
+    from urllib.parse import urlsplit
     if typ != "nextcloud":
-        return None
+        raise ValueError("Välj typ av filserver.")
+    url = str(url or "").strip().rstrip("/")
+    u = urlsplit(url)
+    if not u.hostname or u.scheme not in ("https", "http") or (u.scheme == "http" and u.hostname != "127.0.0.1"):
+        raise ValueError("Adressen ska börja på https://, till exempel https://moln.skolan.se.")
+    mapp = nfc(str(mapp or "").strip()).strip("/")
+    if not mapp or "\\" in mapp or any(d in ("", ".", "..") for d in mapp.split("/")):
+        raise ValueError("Skriv mappens namn som den syns i filservern, till exempel Diarium.")
     return NextcloudMal(url, anvandare, losenord, mapp)
 
 
