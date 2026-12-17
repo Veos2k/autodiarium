@@ -11,6 +11,21 @@ def _h(client):
     return {"HX-Request": "true", "X-CSRF": client.cookies.get("csrf", "")}
 
 
+def _godkann(db, hid, process_kod="1.1"):
+    """Samma läge som efter att registratorn granskat och godkänt handlingen i diariet."""
+    from diarium.db import connect
+    conn = connect(db)
+    try:
+        with conn:
+            conn.execute(
+                "UPDATE handling SET process_kod = COALESCE(process_kod, ?), allman_status = 'ALLMAN', "
+                "granskad_av = 'Rita Registrator', granskad_at = '2026-12-16T10:00:00+01:00' WHERE id = ?",
+                (process_kod, hid),
+            )
+    finally:
+        conn.close()
+
+
 def _skapa_policy_handling(client, namn="Rutin_utlamnande_2027.pdf", text="Rutin för utlämnande av allmänna handlingar fastställd av styrelsen."):
     r = client.post(
         "/api/skapa/filer",
@@ -205,6 +220,7 @@ def test_sk4_faststall_genom_protokoll_handling_och_arende(env):
         namn="Policy_offentlighet_2027.txt",
         text="Policy för offentlighet och meddelarskydd antagen vid styrelsemöte.",
     )
+    _godkann(db, pol_hid)
     r_prot = client.post(
         "/api/styrelsen/protokoll",
         files={"file": ("Styrelseprotokoll_2026-12-14.pdf", b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n", "application/pdf")},
@@ -222,6 +238,7 @@ def test_sk4_faststall_genom_protokoll_handling_och_arende(env):
         elev_aid = elev_aid["id"] if elev_aid else None
     finally:
         conn.close()
+    _godkann(db, prot_hid)
 
     # 2. Koppla policy_offentlighet med beslut_ref=h:<prot_hid> och paragraf § 7 UTAN bekraftar=1!
     r_koppla = client.post(
@@ -330,6 +347,7 @@ def test_sk5_sk6_dag1_framtida_delegation_och_egen_ihp_aktivera_direkt(env):
         namn="Informationshanteringsplan_2027.txt",
         text="Skolans fastställda informationshanteringsplan 2027.",
     )
+    _godkann(db, ihp_hid)
     r_prot = client.post(
         "/api/styrelsen/protokoll",
         files={"file": ("Styrelseprotokoll_ihp.pdf", b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n", "application/pdf")},
@@ -343,6 +361,7 @@ def test_sk5_sk6_dag1_framtida_delegation_och_egen_ihp_aktivera_direkt(env):
         ai_fore = conn.execute("SELECT COUNT(*) FROM ihp_ai").fetchone()[0]
     finally:
         conn.close()
+    _godkann(db, prot_hid)
 
     r_spara = client.post(
         "/api/ihp/utkast",
@@ -421,6 +440,7 @@ def test_sk7_underskrift_utkast_genom_protokoll_utan_fil(env):
         prot_pid, prot_hid = prot["id"], prot["handling_id"]
     finally:
         conn.close()
+    _godkann(db, prot_hid)
 
     # 2. Skapa ett IHP-utkast för underskrift via HTTP (så _underskrift.html visas på /installningar/ihp).
     assert client.post("/api/ihp/utkast", data={"p_3.5_bevarandetid": "12"}, headers=_h(client)).status_code == 200
@@ -464,3 +484,115 @@ def test_sk7_underskrift_utkast_genom_protokoll_utan_fil(env):
 
 
 
+
+
+def test_sk1_negativ_behorighet_sekretess_falt_elev_ogranskad_och_visning(env):
+    """T3 + T4 + SK1: Gemensam behörighetskontroll för styrdokument (granskningen 2026-12-17): en handling med
+    sekretess bara i sekretess_falt, en elevhandling (3.x), en icke-allmän eller en ogranskad handling får varken
+    föreslås, kopplas eller användas som beslut, och länkning uppgraderar aldrig statusen tyst. Gällande lista och
+    öppna sidan döljer en handling som senare blivit sekretessmarkerad, elevhandling, icke-allmän eller ogranskad."""
+    from diarium import styrdokument as sd
+    from diarium.db import connect
+
+    client, db = env
+    logga_in(client, "ADMIN")
+
+    def ny_handling(namn):
+        return _skapa_policy_handling(client, namn=namn, text=f"Innehåll i {namn}.")
+
+    sekr = ny_handling("Sekretess_falt_2027.txt")
+    elev = ny_handling("Elevhandling_2027.txt")
+    ej_allman = ny_handling("Ej_allman_2027.txt")
+    ogranskad = ny_handling("Ogranskad_2027.txt")
+    giltig = ny_handling("Giltig_policy_2027.txt")
+
+    conn = connect(db)
+    try:
+        with conn:
+            conn.execute("UPDATE handling SET process_kod = '1.1', allman_status = 'ALLMAN', granskad_av = "
+                         "'Rita Registrator', granskad_at = '2026-12-16T10:00:00+01:00', sekretess_falt = ? WHERE id = ?",
+                         ('["beskrivning"]', sekr))
+            conn.execute("UPDATE handling SET process_kod = '3.1', allman_status = 'ALLMAN', granskad_av = "
+                         "'Rita Registrator', granskad_at = '2026-12-16T10:00:00+01:00' WHERE id = ?", (elev,))
+            conn.execute("UPDATE handling SET process_kod = '1.1', allman_status = 'EJ_ALLMAN', granskad_av = "
+                         "'Rita Registrator', granskad_at = '2026-12-16T10:00:00+01:00' WHERE id = ?", (ej_allman,))
+            conn.execute("UPDATE handling SET process_kod = '1.1', allman_status = 'ALLMAN', granskad_av = NULL, "
+                         "granskad_at = NULL WHERE id = ?", (ogranskad,))
+            conn.execute("UPDATE handling SET process_kod = '1.1', allman_status = 'ALLMAN', granskad_av = "
+                         "'Rita Registrator', granskad_at = '2026-12-16T10:00:00+01:00' WHERE id = ?", (giltig,))
+        kand = {k["id"] for k in sd.kandidat_handlingar(conn, "rutin_begaran", limit=100)}
+        assert giltig in kand
+        for hid in (sekr, elev, ej_allman, ogranskad):
+            assert hid not in kand, hid
+        # plan_krankande har ingen egen elevhandlings-undantag längre.
+        assert elev not in {k["id"] for k in sd.kandidat_handlingar(conn, "plan_krankande", limit=100)}
+        beslut_refs = {k["ref"] for k in sd.beslut_kandidater(conn)["handlingar"]}
+        for hid in (sekr, elev, ej_allman, ogranskad):
+            assert f"h:{hid}" not in beslut_refs, hid
+    finally:
+        conn.close()
+
+    # Koppling av varje otillåten handling nekas (400) och ändrar inget.
+    for hid in (sekr, elev, ej_allman, ogranskad):
+        r = client.post("/api/styrdokument/rutin_begaran/koppla-handling",
+                        data={"handling_id": str(hid), "bekraftar": "1"}, headers=_h(client))
+        assert r.status_code == 400, (hid, r.status_code, r.text[:200])
+
+    logga_in(client, "BESLUTSFATTARE")
+    r_plan = client.post("/api/styrdokument/plan_krankande/koppla-handling",
+                         data={"handling_id": str(elev), "bekraftar": "1"}, headers=_h(client))
+    assert r_plan.status_code == 400
+    logga_in(client, "ADMIN")
+
+    conn = connect(db)
+    try:
+        og = conn.execute("SELECT granskad_av FROM handling WHERE id = ?", (ogranskad,)).fetchone()
+        ej = conn.execute("SELECT allman_status FROM handling WHERE id = ?", (ej_allman,)).fetchone()
+        assert og["granskad_av"] is None, "länkning får inte sätta granskad_av"
+        assert ej["allman_status"] == "EJ_ALLMAN", "länkning får inte sätta ALLMAN"
+    finally:
+        conn.close()
+
+    # Beslutshandling (protokoll) med sekretess_falt eller 3.x nekas och listas inte heller.
+    for hid in (sekr, elev, ogranskad):
+        r_b = client.post("/api/styrdokument/rutin_begaran/koppla-handling",
+                          data={"handling_id": str(giltig), "bekraftar": "1", "beslut_ref": f"h:{hid}"},
+                          headers=_h(client))
+        assert r_b.status_code == 400, (hid, r_b.status_code, r_b.text[:200])
+
+    # En giltig koppling kan göras, men den visade handlingen måste själv vara behörig hela vägen ut.
+    r_ok = client.post("/api/styrdokument/rutin_begaran/koppla-handling",
+                       data={"handling_id": str(giltig), "bekraftar": "1"}, headers=_h(client))
+    assert r_ok.status_code == 200, r_ok.text
+
+    def syns():
+        conn = connect(db)
+        try:
+            return "rutin_begaran" in {d["nyckel"] for d in sd.gallande_alla(conn)}
+        finally:
+            conn.close()
+
+    assert syns()
+    assert client.get("/styrdokument/rutin_begaran").status_code == 200
+    for sql, params in (
+        ("UPDATE handling SET sekretess_falt = ? WHERE id = ?", ('["beskrivning"]', giltig)),
+        ("UPDATE handling SET sekretess_falt = '[]', process_kod = '3.1' WHERE id = ?", (giltig,)),
+        ("UPDATE handling SET process_kod = '1.1', allman_status = 'EJ_ALLMAN' WHERE id = ?", (giltig,)),
+        ("UPDATE handling SET allman_status = 'ALLMAN', granskad_av = NULL WHERE id = ?", (giltig,)),
+    ):
+        conn = connect(db)
+        try:
+            with conn:
+                conn.execute(sql, params)
+        finally:
+            conn.close()
+        assert not syns(), sql
+        assert client.get("/styrdokument/rutin_begaran").status_code == 404, sql
+
+    # Egen IHP: samma avvisning för elevhandling, sekretess_falt och ogranskad handling.
+    assert client.post("/api/ihp/utkast", data={"egen_plan": "1", "p_3.5_bevarandetid": "11"},
+                       headers=_h(client)).status_code == 200
+    for hid in (sekr, elev, ogranskad):
+        r_ihp = client.post("/api/ihp/aktivera-egen",
+                            data={"handling_id": str(hid), "bekraftar": "1"}, headers=_h(client))
+        assert r_ihp.status_code == 400, (hid, r_ihp.status_code, r_ihp.text[:200])

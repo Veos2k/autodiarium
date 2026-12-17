@@ -12,7 +12,7 @@ import re
 from datetime import datetime, timedelta
 
 from .db import logg
-from .service import stockholm_now, berakna_bevaras_till, fts_uppdatera, pdf_fran_markdown
+from .service import stockholm_now, berakna_bevaras_till, fts_uppdatera, pdf_fran_markdown, sekretessmarkerad
 
 CONTENT = os.path.join(os.path.dirname(__file__), "content")
 # Det underskrivna dokumentet: en PDF, en skanning, eller ett färdigt dokument från Word eller LibreOffice (användaren
@@ -756,25 +756,43 @@ def _standard_process_och_typ(nyckel):
     return "1.1", "Styrdokument, policyer, reglementen och arbetsordningar"
 
 
-def _har_sekretess(sekretess_lagrum):
-    try:
-        lista = json.loads(sekretess_lagrum or "[]")
-    except (TypeError, ValueError):
-        return bool((sekretess_lagrum or "").strip())
-    return bool(lista)
+def _handling_ogiltig_orsak(rad, nyckel=None, *, krav_allman=True, krav_sekretess=True):
+    """Gemensam kontroll för en handling som ska kopplas till, föreslås för eller visas som styrdokument (SK1,
+    granskningen 2026-12-17). Sekretess räknas både i lagrum och i dolda fält (service.sekretessmarkerad), och en
+    elevhandling (process 3.x) får aldrig bli ett öppet styrdokument. Returnerar None om handlingen får användas,
+    annars en kort orsak: borttagen, sekretess, elevhandling, ej_allman eller ogranskad."""
+    def v(falt):
+        try:
+            return rad[falt]
+        except (KeyError, IndexError):
+            return None
+
+    if v("gallrad_at") or v("makulerad_at"):
+        return "borttagen"
+    if krav_sekretess and nyckel not in VALBAR_PUBLICERING and sekretessmarkerad(rad):
+        return "sekretess"
+    if str(v("process_kod") or "").startswith("3."):
+        return "elevhandling"
+    if krav_allman:
+        if (v("allman_status") or "ALLMAN") != "ALLMAN":
+            return "ej_allman"
+        if not v("granskad_av"):
+            return "ogranskad"
+    return None
 
 
 def kandidat_handlingar(conn, nyckel, limit=40):
-    """Befintliga handlingar i diariet som kan kopplas till styrdokumentet (SK1).
-    Exkluderar alltid gallrade, makulerade och sekretessmarkerade handlingar (utom för valbara dokument)."""
+    """Befintliga handlingar i diariet som kan kopplas till styrdokumentet (SK1). Använder samma behörighetskontroll
+    som kopplingen: gallrade/makulerade, sekretessmarkerade (utom för valbara dokument), elevhandlingar (3.x),
+    icke-allmänna och ogranskade handlingar tas bort."""
     from .service import diarienummer
-    tillat_sekr = nyckel in VALBAR_PUBLICERING
     kopplade = {
         r["handling_id"]: r["nyckel"]
         for r in conn.execute("SELECT handling_id, nyckel FROM styrdokument WHERE status = 'GALLER' AND handling_id IS NOT NULL")
     }
     rader = conn.execute(
         "SELECT h.id, h.lopnr, h.arende_id, h.beskrivning, h.process_kod, h.handlingstyp, h.sekretess_lagrum, "
+        "h.sekretess_falt, h.allman_status, h.granskad_av, h.gallrad_at, h.makulerad_at, "
         "COALESCE(h.upprattad_at, h.inkom_at) AS datum, "
         "(SELECT a.arende_nr FROM arende a WHERE a.id = h.arende_id) AS arende_nr, "
         "(SELECT f.ursprungsnamn FROM fil f WHERE f.handling_id = h.id AND f.roll = 'ORIGINAL' ORDER BY f.id LIMIT 1) AS filnamn, "
@@ -789,9 +807,7 @@ def kandidat_handlingar(conn, nyckel, limit=40):
     ).fetchall()
     ut = []
     for r in rader:
-        if not tillat_sekr and _har_sekretess(r["sekretess_lagrum"]):
-            continue
-        if not tillat_sekr and str(r["process_kod"] or "").startswith("3.") and nyckel != "plan_krankande":
+        if _handling_ogiltig_orsak(r, nyckel):
             continue
         k_nyckel = kopplade.get(r["id"])
         ut.append({
@@ -822,19 +838,26 @@ def _tolka_beslut_ref(conn, beslut_ref, beslut_paragraf=None):
     obj_id = int(raw_id)
     if kind == "h":
         h = conn.execute(
-            "SELECT id, gallrad_at, makulerad_at, sekretess_lagrum, process_kod FROM handling WHERE id = ?",
+            "SELECT id, gallrad_at, makulerad_at, sekretess_lagrum, sekretess_falt, process_kod, allman_status, "
+            "granskad_av FROM handling WHERE id = ?",
             (obj_id,),
         ).fetchone()
         if not h or h["gallrad_at"] or h["makulerad_at"]:
             raise ValueError("Den valda beslutshandlingen finns inte eller är borttagen.")
-        if _har_sekretess(h["sekretess_lagrum"]) or str(h["process_kod"] or "").startswith("3."):
-            raise ValueError("En sekretessmarkerad handling eller elevhandling kan inte anges som beslutsprotokoll.")
+        orsak = _handling_ogiltig_orsak(h)
+        if orsak:
+            raise ValueError("Den valda handlingen kan inte anges som beslutsprotokoll: "
+                             + {"sekretess": "den är sekretessmarkerad.", "elevhandling": "det är en elevhandling.",
+                                "ej_allman": "den är inte allmän handling.",
+                                "ogranskad": "den är inte granskad och godkänd."}.get(orsak, "den är borttagen."))
         return obj_id, None, paragraf
-    a = conn.execute("SELECT id, typ FROM arende WHERE id = ?", (obj_id,)).fetchone()
+    a = conn.execute("SELECT id, typ, process_kod FROM arende WHERE id = ?", (obj_id,)).fetchone()
     if not a:
         raise ValueError("Det valda beslutsärendet finns inte.")
     if a["typ"] != "ARENDE":
         raise ValueError("Ett elevärende eller en begäran kan inte anges som beslutsärende för ett styrdokument.")
+    if str(a["process_kod"] or "").startswith("3."):
+        raise ValueError("Ett ärende i process 3.x (elev) kan inte anges som beslutsärende för ett styrdokument.")
     return None, obj_id, paragraf
 
 
@@ -864,7 +887,8 @@ def beslut_kandidater(conn):
         for r in conn.execute("SELECT handling_id, sammantrade FROM styrelse_protokoll ORDER BY sammantrade DESC, id DESC")
     }
     h_rader = conn.execute(
-        "SELECT h.id, h.lopnr, h.beskrivning, h.process_kod, h.handlingstyp, h.sekretess_lagrum, "
+        "SELECT h.id, h.lopnr, h.beskrivning, h.process_kod, h.handlingstyp, h.sekretess_lagrum, h.sekretess_falt, "
+        "h.allman_status, h.granskad_av, h.gallrad_at, h.makulerad_at, "
         "(SELECT a.arende_nr FROM arende a WHERE a.id = h.arende_id) AS arende_nr, "
         "(SELECT f.ursprungsnamn FROM fil f WHERE f.handling_id = h.id AND f.roll = 'ORIGINAL' ORDER BY f.id LIMIT 1) AS filnamn "
         "FROM handling h "
@@ -877,7 +901,7 @@ def beslut_kandidater(conn):
     ).fetchall()
     handlingar = []
     for r in h_rader:
-        if _har_sekretess(r["sekretess_lagrum"]) or str(r["process_kod"] or "").startswith("3."):
+        if _handling_ogiltig_orsak(r):
             continue
         dnr = diarienummer(r["lopnr"], r["arende_nr"]) or f"#{r['id']}"
         namn = (r["beskrivning"] or r["filnamn"] or f"Handling {r['id']}").strip()
@@ -893,7 +917,7 @@ def beslut_kandidater(conn):
         "  WHEN process_kod IN ('1.1', '1.2') THEN 1 ELSE 2 END, oppnad_at DESC, id DESC LIMIT 20"
     ).fetchall()
     arenden = [{"ref": f"a:{a['id']}", "etikett": f"{a['arende_nr'] or ('#' + str(a['id']))} – {a['rubrik'] or 'Ärende'}"}
-               for a in a_rader]
+               for a in a_rader if not str(a["process_kod"] or "").startswith("3.")]
 
     giltiga = {x["ref"] for x in handlingar} | {x["ref"] for x in arenden}
     senaste = _installning(conn, "styrdok_senaste_beslut")
@@ -952,15 +976,20 @@ def koppla_befintlig_handling(conn, store, nyckel, handling_id, user, bekraftar,
     beslut_hid, beslut_aid, paragraf = _tolka_beslut_ref(conn, beslut_ref, beslut_paragraf)
     h = conn.execute(
         "SELECT id, beskrivning, process_kod, handlingstyp, upprattad_at, inkom_at, granskad_av, "
-        "gallrad_at, makulerad_at, sekretess_lagrum FROM handling WHERE id = ?",
+        "gallrad_at, makulerad_at, sekretess_lagrum, sekretess_falt, allman_status FROM handling WHERE id = ?",
         (int(handling_id),),
     ).fetchone()
     if not h:
         raise LookupError("Handlingen finns inte.")
-    if h["gallrad_at"] or h["makulerad_at"]:
-        raise ValueError("En gallrad eller makulerad handling kan inte kopplas som styrdokument.")
-    if nyckel not in VALBAR_PUBLICERING and _har_sekretess(h["sekretess_lagrum"]):
-        raise ValueError("En sekretessmarkerad handling kan inte kopplas som ett öppet styrdokument.")
+    orsak = _handling_ogiltig_orsak(h, nyckel)
+    if orsak:
+        raise ValueError({
+            "borttagen": "En gallrad eller makulerad handling kan inte kopplas som styrdokument.",
+            "sekretess": "En sekretessmarkerad handling kan inte kopplas som ett öppet styrdokument.",
+            "elevhandling": "En elevhandling kan inte kopplas som styrdokument.",
+            "ej_allman": "En handling som inte är allmän kan inte kopplas som ett öppet styrdokument.",
+            "ogranskad": "Handlingen är inte granskad och godkänd. Granska den i diariet först.",
+        }[orsak])
     fil = conn.execute(
         "SELECT sha256, mime FROM fil WHERE handling_id = ? AND roll = 'ORIGINAL' ORDER BY id LIMIT 1",
         (h["id"],),
@@ -987,12 +1016,11 @@ def koppla_befintlig_handling(conn, store, nyckel, handling_id, user, bekraftar,
     tidigare = gallande(conn, nyckel)
     signering = "DIGITAL" if digital else ("PROTOKOLL" if har_beslut else "PAPPER")
     with conn:
-        if not h["granskad_av"] or not h["process_kod"]:
+        if not h["process_kod"] or not h["handlingstyp"]:
             conn.execute(
-                "UPDATE handling SET allman_status = 'ALLMAN', process_kod = ?, handlingstyp = ?, "
-                "bevaras_till = COALESCE(bevaras_till, ?), "
-                "granskad_av = COALESCE(granskad_av, ?), granskad_at = COALESCE(granskad_at, ?) WHERE id = ?",
-                (proc, typ, berakna_bevaras_till(conn, proc, ref_datum, typ), user["namn"], nu.isoformat(), h["id"]),
+                "UPDATE handling SET process_kod = ?, handlingstyp = ?, bevaras_till = COALESCE(bevaras_till, ?) "
+                "WHERE id = ?",
+                (proc, typ, berakna_bevaras_till(conn, proc, ref_datum, typ), h["id"]),
             )
         if tidigare:
             conn.execute("UPDATE styrdokument SET status = 'ERSATT' WHERE id = ?", (tidigare["id"],))
@@ -1166,12 +1194,13 @@ def gallande_alla(conn, alla=False):
                 d = {**d, "kod": "GALLER", "handling_id": g["handling_id"], "datum": g.get("registrerad_at")}
         if d["kod"] not in ("GALLER", "SASES_OVER") or not d.get("handling_id"):
             continue
-        h = conn.execute("SELECT lopnr, makulerad_at, allman_status, sekretess_lagrum FROM handling WHERE id = ?",
-                         (d["handling_id"],)).fetchone()
-        # Sidorna är öppna för alla: inget som registratorn har markerat som sekretess eller inte allmänt
-        # (säkerhetsgranskningen pass 03).
-        if not h or h["makulerad_at"] or (not alla and (h["allman_status"] == "EJ_ALLMAN"
-                                                         or json.loads(h["sekretess_lagrum"] or "[]"))):
+        h = conn.execute(
+            "SELECT lopnr, gallrad_at, makulerad_at, allman_status, sekretess_lagrum, sekretess_falt, process_kod, "
+            "granskad_av FROM handling WHERE id = ?", (d["handling_id"],)).fetchone()
+        # Sidorna är öppna för alla: inget som registratorn har markerat som sekretess eller inte allmänt, inga
+        # elevhandlingar och bara granskade handlingar (säkerhetsgranskningen pass 03, granskningen 2026-12-17).
+        # Diariemappen (alla=True) får däremot in även sekretessmarkerade och icke-allmänna dokument.
+        if not h or _handling_ogiltig_orsak(h, krav_allman=not alla, krav_sekretess=not alla):
             continue
         f = conn.execute("SELECT id, sha256, mime, ursprungsnamn FROM fil WHERE handling_id = ? AND roll = 'ORIGINAL' "
                          "ORDER BY id LIMIT 1", (d["handling_id"],)).fetchone()

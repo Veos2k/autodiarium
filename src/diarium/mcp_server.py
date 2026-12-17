@@ -1091,31 +1091,10 @@ def tool_sakerhetskopia_godkannande(id: int) -> dict:
         conn.close()
 
 
-
-@mcp.tool(name="klagomal_muntligt_yttrande")
-def tool_klagomal_muntligt_yttrande(arende_id: int, text: str) -> dict:
-    """Anteckna rektorns muntliga yttrande i ett klagomål till huvudman (skollagen 4 kap. 8 §).
-    Kräver att styrelsen har begärt yttrande och att yttrandet inte redan är lämnat.
-    Skriv inga personnamn i texten."""
-    _check_rate()
-    conn = connect(_get_db_path())
-    try:
-        from . import klagomal
-        _audit(conn, "klagomal_muntligt_yttrande", {"arende_id": arende_id, "langd": len(text or "")}, _vem())
-        if not klagomal.finns(conn, arende_id):
-            raise ValueError("Klagomålet finns inte.")
-        rad = conn.execute("SELECT status FROM arende WHERE id = ?", (arende_id,)).fetchone()
-        if rad and rad["status"] == "AVSLUTAD":
-            raise ValueError("Ärendet är avslutat.")
-        k = klagomal.yttrande_inkommet(conn, arende_id, aktor=("AI", _vem()), text=text, muntligt=True)
-        return {
-            "ok": True,
-            "arende_id": arende_id,
-            "yttrande_at": k["yttrande_at"],
-            "muntligt": True,
-        }
-    finally:
-        conn.close()
+# klagomal_muntligt_yttrande finns medvetet inte som MCP-verktyg: ett muntligt yttrande från rektorn är en
+# rättsligt betydelsefull uppgift som bara får antecknas efter att en person har svarat Ja i bekräftelsen
+# (jfr chatt.py, anteckna_muntligt_yttrande). MCP har ingen sådan Ja/Nej-steg; skrivningen sker via /api/klagomal/{id}/steg
+# efter bekräftelse i appen (granskningen 2026-12-17).
 
 
 @mcp.tool(name="wiki_sok")

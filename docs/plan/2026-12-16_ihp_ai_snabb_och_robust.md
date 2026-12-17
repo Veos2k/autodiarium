@@ -15,7 +15,7 @@
    2. `thinking low` (`enable_thinking: True`, `reasoning_effort: "low"`, `reasoning_budget_tokens: 1024`, `180 s` i IHP / `300 s` i agenten) — behåller resonemangskvaliteten när normalläget kör fast
    3. Utan tänkande (`enable_thinking: False`, `180 s` i IHP / `300 s` i agenten) först om även `low` misslyckas.
 3. **Ersätt föråldrade jobb och rensa fastnade (`ihp.starta_ai`, `_kor_ai`, `ai_narvaro.jobb_ihp`):**
-   - `KOR`-jobb äldre än 10 minuter markeras automatiskt `FEL` med tydlig svensk text.
+   - `KOR`-jobb äldre än 15 minuter (längre än hela omförsöksbudgeten 10 minuter) markeras automatiskt `FEL` med tydlig svensk text. Kontrollen och starten sker i en `BEGIN IMMEDIATE`-transaktion så att två samtidiga starter bara ger ett jobb.
    - När ett nytt `GRANSKA`-jobb startas för en ny `plan_hash` markeras eventuellt pågående `GRANSKA`-jobb med gammal `plan_hash` som `AVBRUTEN`.
    - `_kor_ai` skriver bara resultat om jobbet fortfarande är `KOR` och översätter timeout/nätverksfel till tydliga svenska felmeddelanden.
 4. **Robust AI-kö vid bulkuppladdning under Skapa (`guide.py`, `ai_narvaro.py`, `api.py`, `agent.py`):**

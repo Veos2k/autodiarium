@@ -106,13 +106,13 @@ def test_anmalan_till_huvudmannen_ar_rektorns_och_ifylld(env):
     assert skicka(client, aid, uppgift(db, aid, "INFORMERA_REKTOR"), INFORMERA).status_code == 200
     uid = uppgift(db, aid, "ANMAL_HUVUDMAN")
     assert rader(db, "SELECT ansvarig FROM arende_uppgift WHERE id = ?", (uid,)) == id_for_roll(db, "BESLUTSFATTARE")
-    assert client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client)).status_code == 403, "bara rektorn"
+    assert client.post(f"/api/eht/arenden/{aid}/huvudman", data={"granskad": "1"}, headers=cid(client)).status_code == 403, "bara rektorn"
     byt(client, "BESLUTSFATTARE")
     r = client.get(f"/eht/arenden/{aid}/uppgifter/{uid}", follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == f"/eht/arenden/{aid}#huvudman-ruta", "inget formulär"
     s = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser")
     assert s.select_one("#huvudman-ruta #huvudman-skicka") and s.select_one("#huvudman-ingen-adress")
-    r = client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client))
+    r = client.post(f"/api/eht/arenden/{aid}/huvudman", data={"granskad": "1"}, headers=cid(client))
     assert r.status_code == 200, r.text[:300]
     assert "ingen e-postadress än" in r.json()["text"], "Utan adress sägs det ärligt (demodatan har ett konto)"
     d = json.loads(rader(db, "SELECT data FROM arende_uppgift WHERE id = ?", (uid,)))
@@ -120,7 +120,7 @@ def test_anmalan_till_huvudmannen_ar_rektorns_och_ifylld(env):
     assert d["varden"]["allvar"] == INFORMERA["allvar"] and d["varden"]["datum"] == INFORMERA["datum"]
     assert rader(db, "SELECT beskrivning FROM handling WHERE id = ?", (d["handling_id"],)) == \
         "Anmälan till huvudman om kränkande behandling"
-    assert client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client)).status_code == 409
+    assert client.post(f"/api/eht/arenden/{aid}/huvudman", data={"granskad": "1"}, headers=cid(client)).status_code == 409
     s = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser")
     assert "Huvudman har inte läst den än" in s.select_one("#huvudman-gjord").get_text()
 
@@ -312,7 +312,7 @@ def test_hela_krankningsarendet_med_formular_och_inga_namn_i_loggen(env):
         assert skicka(client, aid, uppgift(db, aid, mall), data).status_code == 200, mall
     byt(client, "BESLUTSFATTARE")
     # Ändrat medvetet (2026-11-24, T2, P3-SLIM-04): ANMAL_HUVUDMAN görs via 1-klicksvägen /api/eht/arenden/{id}/huvudman.
-    assert client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client)).status_code == 200
+    assert client.post(f"/api/eht/arenden/{aid}/huvudman", data={"granskad": "1"}, headers=cid(client)).status_code == 200
     byt(client, "EHT")
     atgard = rader(db, "SELECT id FROM arende_uppgift WHERE arende_id = ? AND text LIKE 'Åtgärd:%'", (aid,))
     assert client.post(f"/api/arenden/{aid}/uppgift/{atgard}/klar", headers=cid(client)).status_code == 200

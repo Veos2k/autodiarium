@@ -10,7 +10,7 @@
 - **SK1 — Koppla befintlig handling som gällande styrdokument (`POST /api/styrdokument/{nyckel}/koppla-handling`):**
   - Tillåts för `ADMIN` (och `BESLUTSFATTARE` enbart för `plan_krankande`; nekas med 403 för `HUVUDMAN`, `REVISOR`, `EHT` och 401 för oinloggad).
   - Skapar **ingen** ny handling (inga dubbletter). Sätter `styrdokument.status = 'GALLER'` med `handling_id = <vald>`, markerar tidigare `GALLER` som `ERSATT` och väntande `UTKAST` som `BORTTAGET`.
-  - Avvisar gallrade/makulerade handlingar, handlingar utan fil, samt handlingar med sekretessmarkering (`sekretess_lagrum`, förutom valbara dokument) så att sekretessbelagda handlingar aldrig råkar publiceras på `/styrdokument`.
+  - Avvisar gallrade/makulerade handlingar, handlingar utan fil, handlingar med sekretessmarkering (både `sekretess_lagrum` och `sekretess_falt`, förutom valbara dokument), elevhandlingar (process `3.x`, även för `plan_krankande`), icke-allmänna handlingar (`allman_status` inte `ALLMAN`) och ogranskade handlingar (`granskad_av` saknas). Samma gemensamma kontroll (`styrdokument._handling_ogiltig_orsak`) används av kandidatlistan, kopplingen, AI-sökets kandidater, beslutskandidater/-val, egen IHP och den öppna listan så att sekretessbelagda eller elevrelaterade handlingar aldrig råkar publiceras på `/styrdokument`. Kopplingen uppgraderar aldrig `allman_status` eller `granskad_av` i efterhand.
   - Kräver bekräftelse `bekraftar=1` om originalfilen inte är en digitalt signerad PDF (och `val` när dokumentet har flera beslutsval).
   - Loggas i `audit_logg` utan personuppgifter och synkar filservermappen (`kopiera_tyst`).
 - **SK2 — AI-sök efter passande befintliga handlingar (`POST /api/styrdokument/{nyckel}/sok-handlingar`):**

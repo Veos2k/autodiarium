@@ -6,6 +6,7 @@ import email
 import email.message
 import email.policy
 import json
+import pytest
 from bs4 import BeautifulSoup
 from test_ui_flows import env, logga_in  # noqa: F401
 
@@ -211,3 +212,40 @@ def test_ef3_ef4_idag_flode_slang_ignorera_ta_in_och_behorighet(env):
     assert r_del.status_code in (200, 204), r_del.text
     s_efter = BeautifulSoup(client.get("/").text, "html.parser")
     assert "nextcloud@skolan.se" not in s_efter.select_one("#epost-karantan").get_text()
+
+
+def test_ef1_list_id_regel_matchar_och_loggar_inte_vardet(env):
+    """Mottagarregel för e-postlista matchar List-Id utan To/Cc, accepterar domänform och loggar inte adressen."""
+    from diarium import epost_filter
+    from diarium.db import connect
+
+    _client, db = env
+    msg = email.message.EmailMessage()
+    msg["From"] = "rektor@skolan.se"
+    msg["Subject"] = "Information till alla"
+    msg["Message-ID"] = "<lista-bara@example.invalid>"
+    msg["List-Id"] = "Alla <alla.skolan.se>"
+    msg.set_content("Information.")
+    bara_lista = email.message_from_bytes(msg.as_bytes(), policy=email.policy.default)
+
+    conn = connect(db)
+    try:
+        epost_filter.lagg_till_regel(conn, "mottagare", "<alla.skolan.se>")
+        assert any(r["typ"] == "mottagare" and r["varde"] == "alla.skolan.se"
+                   for r in epost_filter.regler(conn))
+        utslag, orsak = epost_filter.bedom_mejl(conn, bara_lista)
+        assert utslag == "IGNORERA"
+        assert "skolan.se" not in orsak and "alla" not in orsak, "matchat värde ska inte ut i loggen"
+
+        # Samma List-Id matchar även om regeln sparades som e-postadressformen alla@skolan.se.
+        assert epost_filter._lista_matchar("alla@skolan.se", "alla.skolan.se")
+        assert epost_filter._lista_matchar("skolan.se", "alla.skolan.se")
+        assert not epost_filter._lista_matchar("annan.se", "alla.skolan.se")
+        epost_filter.ta_bort_regel(conn, "mottagare", "alla.skolan.se")
+        epost_filter.lagg_till_regel(conn, "mottagare", "alla@skolan.se")
+        assert epost_filter.bedom_mejl(conn, bara_lista)[0] == "IGNORERA"
+
+        with pytest.raises(ValueError):
+            epost_filter.normalisera_regel("mottagare", "inte en giltig adress")
+    finally:
+        conn.close()

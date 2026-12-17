@@ -10,7 +10,7 @@ Täcker:
   och styrelsens yttrandenotis skickas när texten är godkänd.
 - Fel #5: Klagomål som väntar på rektorns yttrande/åtgärd syns i "Väntar på rektorn" och ger Försenat vid försening.
 - Fel #6: Rektorn kan inte markera "Klaganden har fått beskedet" (aterkoppling) och låsa styrelsens beslut.
-- MCP + Fråga AI: klagomal_muntligt_yttrande i mcp_server.py och anteckna_muntligt_yttrande i chatt.py.
+- Fråga AI: anteckna_muntligt_yttrande i chatt.py (med Ja/Nej); MCP har ingen direkt skrivning för muntligt yttrande.
 """
 import asyncio
 import os
@@ -301,22 +301,17 @@ def test_fel6_rektor_far_inte_markera_besked_aterkoppling(env, klagomal_ai):
     assert _k(db, aid, "aterkoppling_at") is not None
 
 
-def test_mcp_och_fraga_ai_muntligt_yttrande(env, klagomal_ai, monkeypatch):
-    """MCP-verktyget klagomal_muntligt_yttrande och Fråga AI-verktyget anteckna_muntligt_yttrande fungerar."""
+def test_fraga_ai_muntligt_yttrande_och_ingen_mcp_skrivning(env, klagomal_ai, monkeypatch):
+    """Fråga AI-verktyget anteckna_muntligt_yttrande kräver Ja/Nej-bekräftelse; MCP har ingen direkt skrivning."""
     from diarium import chatt, mcp_server
     client, db = env
     monkeypatch.setenv("DIARIUM_DB", db)
 
-    # 1. MCP-verktyg: registrerar muntligt yttrande på ett klagomål där yttrande är begärt.
+    # 1. MCP exponerar inte skrivningen: ett muntligt yttrande kräver en persons Ja/Nej i appen.
+    assert "klagomal_muntligt_yttrande" not in mcp_server.mcp._tool_manager._tools
+    assert not hasattr(mcp_server, "tool_klagomal_muntligt_yttrande")
     aid1 = _till_yttrande(client)
-    res = mcp_server.tool_klagomal_muntligt_yttrande(aid1, "Rektorn berättade muntligt att vikarie är tillsatt.")
-    assert res["ok"] is True and res["muntligt"] is True and res["yttrande_at"]
-    assert _k(db, aid1, "yttrande_muntligt") == 1
-    assert "vikarie är tillsatt" in (_k(db, aid1, "yttrande_text") or "")
-
-    # MCP-verktyg nekar om yttrande redan är lämnat.
-    with pytest.raises(ValueError):
-        mcp_server.tool_klagomal_muntligt_yttrande(aid1, "Försök igen.")
+    assert not _k(db, aid1, "yttrande_muntligt")
 
     # 2. Fråga AI (chatt.py): HUVUDMAN får verktyget anteckna_muntligt_yttrande och Ja/Nej-bekräftelse.
     verktyg_hm = {v["function"]["name"] for v in chatt.verktyg_for("HUVUDMAN")}

@@ -64,7 +64,7 @@ def test_rektorn_anmaler_med_ett_klick_och_mejlet_har_bara_lanken(env, mejl):
     assert skicka(client, aid, uppgift(db, aid, "INFORMERA_REKTOR"), INFORMERA).status_code == 200
     # Elevhälsan ser vem som gör steget, och får inte skicka det.
     assert "Rektorn anmäler" in html(client, f"/eht/arenden/{aid}").select_one("#huvudman-ruta").get_text()
-    assert client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client)).status_code == 403
+    assert client.post(f"/api/eht/arenden/{aid}/huvudman", data={"granskad": "1"}, headers=cid(client)).status_code == 403
     byt(client, "BESLUTSFATTARE")
     # Idag: som Att granska, en lista med det som ska anmälas, och en rad i Väntar på dig.
     idag = html(client, "/")
@@ -76,7 +76,7 @@ def test_rektorn_anmaler_med_ett_klick_och_mejlet_har_bara_lanken(env, mejl):
     # gäller hela diariets fyra steg (inget av dem nämner huvudman).
     assert not any("huvudman" in d.get_text().lower() for d in idag.select("#att-gora .att-gora-fas:not(.att-gora-eht)"))
     mejl.clear()
-    r = client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client))
+    r = client.post(f"/api/eht/arenden/{aid}/huvudman", data={"granskad": "1"}, headers=cid(client))
     assert r.status_code == 200 and "Huvudman har fått ett mejl" in r.json()["text"]
     till, amne, text, avs = next(m for m in mejl if m[0] == "huvudman@kommunen.se")
     assert amne == "En kränkning har anmälts till huvudman" and avs == "Anmälan till huvudman"
@@ -92,7 +92,7 @@ def test_huvudmannen_ser_bara_anmalan_och_lage(env, mejl):
     huvudmannen(client)
     logga_in(client, "BESLUTSFATTARE")
     aid = nytt_krankningsarende(client)
-    assert client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client)).status_code == 200
+    assert client.post(f"/api/eht/arenden/{aid}/huvudman", data={"granskad": "1"}, headers=cid(client)).status_code == 200
     rid = rader(db, "SELECT id FROM huvudman_anmalan WHERE arende_id = ?", (aid,))
     som_huvudmannen(client)
     # Inloggningen leder till huvudmannens sida; allt annat är stängt.
@@ -130,7 +130,7 @@ def test_anmalan_innan_nagon_tagit_arendet_gor_steget_gjort(env, monkeypatch, me
     aid = _skicka(client, db)
     assert rader(db, "SELECT typ FROM arende WHERE id = ?", (aid,)) == "KRANKNING"
     logga_in(client, "BESLUTSFATTARE")
-    assert client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client)).status_code == 200
+    assert client.post(f"/api/eht/arenden/{aid}/huvudman", data={"granskad": "1"}, headers=cid(client)).status_code == 200
     logga_in(client, "EHT")
     assert client.post(f"/api/eht/arenden/{aid}/ta", headers=cid(client)).status_code == 200
     assert rader(db, "SELECT klar_at FROM arende_uppgift WHERE arende_id = ? AND mall = 'ANMAL_HUVUDMAN'", (aid,))

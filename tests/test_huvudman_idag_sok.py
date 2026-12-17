@@ -207,7 +207,7 @@ def test_alias_stabilitet_personer_och_anmalan(env):
 
     # Anmälan till huvudmannen visar samma alias och länkar från personens sida.
     logga_in(client, "BESLUTSFATTARE")
-    assert client.post(f"/api/eht/arenden/{a1}/huvudman", headers=cid(client)).status_code == 200
+    assert client.post(f"/api/eht/arenden/{a1}/huvudman", data={"granskad": "1"}, headers=cid(client)).status_code == 200
     rid = rader(db, "SELECT id FROM huvudman_anmalan WHERE arende_id = ?", (a1,))
     logga_in(client, "HUVUDMAN")
     assert _alias_i(_rad_for(_html(client, "/huvudman"), "#huvudman-lista", _nr(db, a1))) == alias1

@@ -207,5 +207,5 @@ def test_g3_utredningen_visar_att_det_ar_upprepat(env):
     assert rader(db, "SELECT COUNT(*) FROM notis WHERE skal = 'eht_krankning' AND lank = ?", (f"/eht/arenden/{aid}",)) >= 1
     assert rader(db, "SELECT COUNT(*) FROM audit_logg WHERE efter LIKE ? OR orsak LIKE ?", (f"%{skal}%", f"%{skal}%")) == 0
     logga_in(client, "BESLUTSFATTARE")
-    assert client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client)).status_code == 200
+    assert client.post(f"/api/eht/arenden/{aid}/huvudman", data={"granskad": "1"}, headers=cid(client)).status_code == 200
     assert json.loads(rader(db, "SELECT data FROM huvudman_anmalan WHERE arende_id = ?", (aid,)))["allvar"] == "Upprepad kränkning"

@@ -95,7 +95,7 @@ def test_g10_krankning_av_personal_utan_den_som_utsatte(env, klagomal_ai):
     varning = html(client, f"/eht/arenden/{aid}").find(id="personal-utovare-saknas")
     assert varning and "Utsatte en elev" in varning.get_text(), "skolan ska se att den i personalen som utsatte fattas"
     byt(client, "BESLUTSFATTARE")
-    assert client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client)).status_code == 200
+    assert client.post(f"/api/eht/arenden/{aid}/huvudman", data={"granskad": "1"}, headers=cid(client)).status_code == 200
     rid = rader(db, "SELECT id FROM huvudman_anmalan WHERE arende_id = ?", (aid,))
     byt(client, "HUVUDMAN")
     s = _visa(client, rid)

@@ -10,7 +10,7 @@ Skolans diarieadress fungerar samtidigt som inläsningsadress (IMAP) och finns i
 - **EF1 — Ignoreringsregler före diarieföring (`epost_ignorera`):** Registrator (ADMIN) och systemadmin (SYSADMIN) kan lägga till och ta bort regler för:
   - `avsandare` (exakt e-postadress, t.ex. `nextcloud@skolan.se`)
   - `doman` (avsändardomän, t.ex. `notify.example.com`)
-  - `mottagare` (adress i `To`, `Cc`, `Delivered-To` eller `List-Id`, t.ex. `alla@skolan.se`)
+  - `mottagare` (adress i `To`, `Cc`, `Delivered-To` eller `List-Id`, t.ex. `alla@skolan.se` eller listdomänen `alla.skolan.se`; List-Id normaliseras utan `<...>` och en e-postregel matchar även listformen `alla.skolan.se`)
   - `amne` (ord/fras i ämnesraden, skiftlägesokänsligt, t.ex. `[Nextcloud]`)
   Matchande mejl hoppas över **före** `ingest()`, får inget diarienummer, markeras lästa i IMAP och räknas bara i en enkel totalsiffra (`epost_ignorerade_antal`).
 - **EF2 — Automatisk karantän före diariet (`epost_karantan`):** När `epost_karantan_pa` är aktivt (standard: på) fångas mejl som *inte* matchar en ignoreringsregel men har tydliga tecken på automatiska systemmejl eller massutskick (`Auto-Submitted`, `Precedence: bulk/list/junk/auto_reply`, `List-Id`/`List-Unsubscribe`, `X-Auto-Response-Suppress`, eller automatisk avsändaradress som `noreply@`, `no-reply@`, `nextcloud@`, `notifications@`, `mailer-daemon@`) upp i tabellen `epost_karantan` (rå `.eml` i `Store`, inget diarienummer). Vanliga mejl från människor går rakt in i diariet som förut.
