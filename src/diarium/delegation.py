@@ -42,6 +42,14 @@ def kan_besluta(roll, far_besluta):
     return roll in ROLLER_MED_BESLUTSRATT and bool(far_besluta)
 
 
+def _beslutsroll(conn, rad):
+    """Den av kontots roller som hör till ROLLER_MED_BESLUTSRATT, annars None. Alla roller räknas
+    (granskningen 2026-12-17, M3)."""
+    from .auth import anvandarens_roller
+    roller = anvandarens_roller(conn, rad["id"], rad["roll"])
+    return next((r for r in roller if r in ROLLER_MED_BESLUTSRATT), None)
+
+
 def _rad(r):
     if not r:
         return None
@@ -62,9 +70,12 @@ def utkast(conn):
 
 def personer_med_ratt(conn):
     """Aktiva användare som får besluta nu (namn och roll)."""
-    return [dict(r) for r in conn.execute(
-        "SELECT id, namn, roll FROM anvandare WHERE aktiv = 1 AND far_besluta = 1 "
-        "AND roll IN ('SYSADMIN', 'ADMIN', 'BESLUTSFATTARE') ORDER BY namn")]
+    ut = []
+    for r in conn.execute("SELECT id, namn, roll FROM anvandare WHERE aktiv = 1 AND far_besluta = 1 ORDER BY namn"):
+        roll = _beslutsroll(conn, r)
+        if roll:
+            ut.append({"id": r["id"], "namn": r["namn"], "roll": roll})
+    return ut
 
 
 def skapa_utkast(conn, person_ids, galler_fran, user):
@@ -76,8 +87,12 @@ def skapa_utkast(conn, person_ids, galler_fran, user):
         f"SELECT id, namn, roll FROM anvandare WHERE aktiv = 1 AND id IN ({','.join('?' * len(ids))})", ids).fetchall()
     if len(rader) != len(ids):
         raise ValueError("En av personerna finns inte eller är avstängd.")
-    if any(r["roll"] not in ROLLER_MED_BESLUTSRATT for r in rader):
-        raise ValueError("En revisor kan inte få rätt att besluta.")
+    personer = []
+    for r in rader:
+        roll = _beslutsroll(conn, r)
+        if not roll:
+            raise ValueError("En revisor kan inte få rätt att besluta.")
+        personer.append({"id": r["id"], "namn": r["namn"], "roll": roll})
     galler_fran = (galler_fran or "").strip() or None
     if galler_fran:
         try:
@@ -86,7 +101,6 @@ def skapa_utkast(conn, person_ids, galler_fran, user):
             galler_fran = date.fromisoformat(galler_fran).isoformat()
         except ValueError:
             raise ValueError("Skriv datumet som ÅÅÅÅ-MM-DD, till exempel 2027-01-15. Datumet måste finnas i kalendern.")
-    personer = [{"id": r["id"], "namn": r["namn"], "roll": r["roll"]} for r in rader]
     with conn:
         for gammalt in conn.execute("SELECT id FROM delegation WHERE typ = 'DELEGATION' AND status = 'UTKAST'").fetchall():
             conn.execute("UPDATE delegation SET status = 'BORTTAGET' WHERE id = ?", (gammalt["id"],))
@@ -319,9 +333,11 @@ def registrera(conn, store, did, data, filnamn, mime, user, bekraftar):
     ids = [p["id"] for p in d["personer"]]
     # Personer som har bytt roll eller stängts av sedan utkastet gjordes får ingen rätt. Får ingen i beslutet rätten
     # skulle ett beslut som "gäller" lämna ingen kvar som får besluta: då registreras inget.
+    from .auth import roller_villkor
+    villkor, params = roller_villkor("u", ROLLER_MED_BESLUTSRATT)
     kan = {r["id"] for r in conn.execute(
-        f"SELECT id FROM anvandare WHERE aktiv = 1 AND roll IN ('SYSADMIN', 'ADMIN', 'BESLUTSFATTARE') "
-        f"AND id IN ({','.join('?' * len(ids))})", ids)}
+        f"SELECT u.id FROM anvandare u WHERE u.aktiv = 1 AND {villkor} "
+        f"AND u.id IN ({','.join('?' * len(ids))})", (*params, *ids))}
     if not kan:
         raise ValueError(f"Ingen i beslutet kan få rätten att besluta: {', '.join(p['namn'] for p in d['personer'])}. "
                          "Gör ett nytt utkast.")
@@ -387,10 +403,15 @@ def _satt_i_kraft(conn, did, aktor, nu):
     if tidigare:
         conn.execute("UPDATE delegation SET status = 'UPPHORD' WHERE id = ?", (tidigare["id"],))
     conn.execute("UPDATE delegation SET status = 'GALLER' WHERE id = ?", (did,))
+    from .auth import har_nagon_roll
     fore = {r["id"]: r["far_besluta"] for r in conn.execute("SELECT id, far_besluta FROM anvandare")}
     conn.execute("UPDATE anvandare SET far_besluta = 0 WHERE far_besluta = 1")
-    conn.execute(f"UPDATE anvandare SET far_besluta = 1, delegation_ref = ? WHERE id IN ({','.join('?' * len(ids))}) "
-                 "AND roll IN ('SYSADMIN', 'ADMIN', 'BESLUTSFATTARE') AND aktiv = 1", [ref] + ids)
+    kan = [r["id"] for r in conn.execute(
+        f"SELECT id, roll FROM anvandare WHERE aktiv = 1 AND id IN ({','.join('?' * len(ids))})", ids)
+        if har_nagon_roll(conn, r["id"], ROLLER_MED_BESLUTSRATT, r["roll"])]
+    if kan:
+        conn.execute(f"UPDATE anvandare SET far_besluta = 1, delegation_ref = ? "
+                     f"WHERE id IN ({','.join('?' * len(kan))})", [ref] + kan)
     # Personer som har bytt roll eller stängts av sedan utkastet gjordes får ingen rätt.
     far = {r["id"] for r in conn.execute("SELECT id FROM anvandare WHERE far_besluta = 1")}
     utan = [p["namn"] for p in d["personer"] if p["id"] not in far]
@@ -421,11 +442,12 @@ def aterkallelse_utkast(conn):
 def aterkallelse_lagg_till(conn, person_id, user):
     """Avregistrera: lägg personen i utkastet till återkallelse, eller börja ett nytt utkast. Rätten ligger kvar tills
     det underskrivna beslutet är registrerat. Bara den som har rätten nu kan läggas till. Returnerar utkastets id."""
-    r = conn.execute("SELECT id, namn, roll FROM anvandare WHERE id = ? AND aktiv = 1 AND far_besluta = 1 "
-                     "AND roll IN ('SYSADMIN', 'ADMIN', 'BESLUTSFATTARE')", (person_id,)).fetchone()
-    if not r:
+    r = conn.execute("SELECT id, namn, roll FROM anvandare WHERE id = ? AND aktiv = 1 AND far_besluta = 1",
+                     (person_id,)).fetchone()
+    roll = _beslutsroll(conn, r) if r else None
+    if not roll:
         raise ValueError("Personen får inte besluta nu, så det finns ingen rätt att återkalla.")
-    ny = {"id": r["id"], "namn": r["namn"], "roll": r["roll"]}
+    ny = {"id": r["id"], "namn": r["namn"], "roll": roll}
     d = aterkallelse_utkast(conn)
     with conn:
         if d:
@@ -530,8 +552,12 @@ def registrera_fardigt(conn, store, person_ids, galler_fran, data, filnamn, mime
         f"SELECT id, namn, roll FROM anvandare WHERE aktiv = 1 AND id IN ({','.join('?' * len(ids))})", ids).fetchall()
     if len(rader) != len(ids):
         raise ValueError("En av personerna finns inte eller är avstängd.")
-    if any(r["roll"] not in ROLLER_MED_BESLUTSRATT for r in rader):
-        raise ValueError("En revisor kan inte få rätt att besluta.")
+    personer = []
+    for r in rader:
+        roll = _beslutsroll(conn, r)
+        if not roll:
+            raise ValueError("En revisor kan inte få rätt att besluta.")
+        personer.append({"id": r["id"], "namn": r["namn"], "roll": roll})
 
     galler_fran = (galler_fran or "").strip() or None
     if galler_fran:
@@ -542,7 +568,6 @@ def registrera_fardigt(conn, store, person_ids, galler_fran, data, filnamn, mime
         except ValueError:
             raise ValueError("Skriv datumet som ÅÅÅÅ-MM-DD, till exempel 2027-01-15. Datumet måste finnas i kalendern.")
 
-    personer = [{"id": r["id"], "namn": r["namn"], "roll": r["roll"]} for r in rader]
     nu = stockholm_now()
     aktor = ("ANVANDARE", str(user["id"]))
     beskrivning = "Delegationsbeslut – beslut om maskning och avslag"

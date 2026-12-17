@@ -312,9 +312,11 @@ def uppdatera(conn, arende_id, aktor=("ANVANDARE", None), **falt):
         if nya["inkom_at"] > _nu().date().isoformat():
             raise Fel("Datumet kan inte vara senare än i dag.", "inkom_at")
         nya["inkom_satt_av"] = int(aktor[1]) if str(aktor[1] or "").isdecimal() else None
+    from .auth import roller_villkor
+    villkor, roller = roller_villkor("u", BEREDARE_ROLLER)
     if nya.get("beredare_id") is not None and not conn.execute(
-            f"SELECT 1 FROM anvandare WHERE id = ? AND aktiv = 1 AND roll IN ({','.join('?' * len(BEREDARE_ROLLER))})",
-            (nya["beredare_id"], *BEREDARE_ROLLER)).fetchone():
+            f"SELECT 1 FROM anvandare u WHERE u.id = ? AND u.aktiv = 1 AND {villkor}",
+            (nya["beredare_id"], *roller)).fetchone():
         raise Fel("Välj en person i listan.", "beredare_id")
     fore = conn.execute(f"SELECT {', '.join(nya)} FROM klagomal WHERE arende_id = ?", (arende_id,)).fetchone()
     if fore is None:
@@ -484,8 +486,10 @@ def _notis_registrator_besked(conn, arende_id):
     """Meddela registratorn att styrelsens besked till klaganden finns sparat och ska skickas."""
     from .eht import _notis
     lank = f"/arenden/{arende_id}#klagomal"
+    from .auth import roller_villkor
+    villkor, params = roller_villkor("u", ("ADMIN",))
     with conn:
-        for adm in conn.execute("SELECT id FROM anvandare WHERE roll = 'ADMIN' AND aktiv = 1").fetchall():
+        for adm in conn.execute(f"SELECT u.id FROM anvandare u WHERE u.aktiv = 1 AND {villkor}", params).fetchall():
             _notis(conn, adm["id"], "ADMIN", "klagomal_besked_skicka", lank)
 
 
@@ -579,7 +583,9 @@ def till_rektorn(conn, arende_id, skal, amne, ankare="#klagomal"):
     """Rektorn får veta att styrelsen begärt yttrande, ställt en fråga eller beslutat om brist: notis + mejl med bara länken."""
     from .eht import _notis, _mejla, _lank
     lank = f"/arenden/{arende_id}{ankare}"
-    rektorer = conn.execute("SELECT id, epost FROM anvandare WHERE roll = 'BESLUTSFATTARE' AND aktiv = 1").fetchall()
+    from .auth import roller_villkor
+    villkor, params = roller_villkor("u", ("BESLUTSFATTARE",))
+    rektorer = conn.execute(f"SELECT u.id, u.epost FROM anvandare u WHERE u.aktiv = 1 AND {villkor}", params).fetchall()
     with conn:
         for r in rektorer:
             _notis(conn, r["id"], "BESLUTSFATTARE", skal, lank)
@@ -593,8 +599,10 @@ def _notis_registrator_tvatt(conn, arende_id):
     """Registratorn får en notis när ny text i klagomålet väntar på godkännande innan styrelsen ser den."""
     from .eht import _notis
     lank = f"/arenden/{arende_id}#klagomal-tvatt"
+    from .auth import roller_villkor
+    villkor, params = roller_villkor("u", ("ADMIN",))
     with conn:
-        for adm in conn.execute("SELECT id FROM anvandare WHERE roll = 'ADMIN' AND aktiv = 1").fetchall():
+        for adm in conn.execute(f"SELECT u.id FROM anvandare u WHERE u.aktiv = 1 AND {villkor}", params).fetchall():
             _notis(conn, adm["id"], "ADMIN", "klagomal_tvatt_vantar", lank)
 
 
@@ -629,8 +637,10 @@ def till_styrelsen(conn, arende_id, skal, amne):
     """Styrelsen får veta att något har hänt i ett klagomål: en notis och ett mejl med bara länken (HA6)."""
     from .eht import _notis, _mejla, _lank, huvudman_mottagare
     lank = f"/klagomal/{arende_id}"
+    from .auth import roller_villkor
+    villkor, params = roller_villkor("u", ("HUVUDMAN",))
     with conn:
-        for h in conn.execute("SELECT id FROM anvandare WHERE roll = 'HUVUDMAN' AND aktiv = 1").fetchall():
+        for h in conn.execute(f"SELECT u.id FROM anvandare u WHERE u.aktiv = 1 AND {villkor}", params).fetchall():
             _notis(conn, h["id"], "HUVUDMAN", skal, lank)
     for a in huvudman_mottagare(conn):
         _mejla(a, amne, f"{amne}.\n\nLogga in och läs: {_lank(lank)}\n\nAv hänsyn till sekretessen står inga namn i mejlet.",
@@ -1140,6 +1150,8 @@ def vy(conn, arende_id, roll):
     # exempel beredaren); då står det kvar som inte klart, men det är inte det som är nu.
     sist = max((n for n, s in enumerate(laget) if s[3]), default=-1)
     nasta = next((s[0] for s in laget[sist + 1:] if not s[3]), None)
+    from .auth import roller_villkor
+    villkor_beredare, params_beredare = roller_villkor("u", BEREDARE_ROLLER)
     return {
         "k": k, "arende_id": arende_id, "arende_nr": a["arende_nr"], "arende_rubrik": arende_rubrik, "laget": laget,
         # Steget som är nu (S3b): bara det har huvudknappen, och senare steg är stängda.
@@ -1161,8 +1173,8 @@ def vy(conn, arende_id, roll):
         "kan_redigera": oppet and roll in ALLA, "far_styrelse": oppet and roll in STYRELSE,
         "far_rektor": oppet and roll in REKTOR, "far_aterrapport": oppet and roll in ATERRAPPORTERAR,
         "beredare": [dict(r) for r in conn.execute(
-            f"SELECT id, namn FROM anvandare WHERE aktiv = 1 AND roll IN ({','.join('?' * len(BEREDARE_ROLLER))}) "
-            "ORDER BY namn", BEREDARE_ROLLER)],
+            f"SELECT u.id, u.namn FROM anvandare u WHERE u.aktiv = 1 AND {villkor_beredare} ORDER BY u.namn",
+            params_beredare)],
         "tider": [("Kvitterat", k["bekraftad_at"]), ("Yttrande begärt", k["yttrande_begart_at"]),
                   ("Yttrande inkommet", k["yttrande_at"]), ("Beslut", k["beslut_at"]),
                   ("Besked till klaganden", k["aterkoppling_at"]), ("Åtgärdat", k["atgardad_at"])],

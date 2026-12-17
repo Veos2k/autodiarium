@@ -1388,8 +1388,9 @@ def eht_bjud_in(conn, arende_id, anvandare_id, aktor_id):
         raise ValueError("En begäran sköts av registratorn och beslutsfattaren.")
     if a["status"] == "AVSLUTAD":
         raise ArendeStangt("Ärendet är avslutat.")
-    u = conn.execute("SELECT id, epost FROM anvandare WHERE id = ? AND roll = 'EHT' AND aktiv = 1", (anvandare_id,)).fetchone()
-    if not u:
+    from .auth import har_nagon_roll
+    u = conn.execute("SELECT id, epost, roll FROM anvandare WHERE id = ? AND aktiv = 1", (anvandare_id,)).fetchone()
+    if not u or not har_nagon_roll(conn, u["id"], ("EHT",), u["roll"]):
         raise ValueError("Välj någon i elevhälsan.")
     if eht_inbjuden(conn, arende_id, u["id"]):
         return False
@@ -1469,8 +1470,10 @@ UPPGIFTSMALLAR_FORSKOLA_ELEVHALSA = (
 def rektor_id(conn):
     """En aktiv rektor (BESLUTSFATTARE), den med lägst id. Har rektorn aktivt semesterläge med ställföreträdare
     styrs nya uppgifter till ersättaren (P2-EXT-01). None om det inte finns någon."""
-    from . import semesterlage
-    r = conn.execute("SELECT id FROM anvandare WHERE roll = 'BESLUTSFATTARE' AND aktiv = 1 ORDER BY id LIMIT 1").fetchone()
+    from . import auth, semesterlage
+    villkor, params = auth.roller_villkor("u", ("BESLUTSFATTARE",))
+    r = conn.execute(f"SELECT u.id FROM anvandare u WHERE u.aktiv = 1 AND {villkor} ORDER BY u.id LIMIT 1",
+                     params).fetchone()
     if not r:
         return None
     ers = semesterlage.aktiv_ersattare(conn, r[0])
@@ -1482,8 +1485,9 @@ def _elevarende_ansvarig(conn, typ, aktor):
     rektorn. Annars None."""
     if typ not in ELEVARENDE_TYPER or aktor[0] != "ANVANDARE" or not str(aktor[1] or "").isdigit():
         return None
+    from .auth import har_nagon_roll
     u = conn.execute("SELECT roll FROM anvandare WHERE id = ?", (int(aktor[1]),)).fetchone()
-    return int(aktor[1]) if u and u["roll"] in ELEVARENDE_ROLLER else None
+    return int(aktor[1]) if u and har_nagon_roll(conn, int(aktor[1]), ELEVARENDE_ROLLER, u["roll"]) else None
 
 
 def _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor, ansvarig=None, stod_steg=False, forskola=False,
@@ -2056,7 +2060,9 @@ def begaran_skapa(conn, kalla_handling_id=None, text="", kanal="MEJL",
 
         # AI-stödet skapade begäran: finns det bara en registrator blir hen ansvarig direkt.
         if aktor[0] == "AI":
-            reg = conn.execute("SELECT id FROM anvandare WHERE roll = 'ADMIN' AND aktiv = 1").fetchall()
+            from .auth import roller_villkor
+            villkor, params = roller_villkor("u", ("ADMIN",))
+            reg = conn.execute(f"SELECT u.id FROM anvandare u WHERE u.aktiv = 1 AND {villkor}", params).fetchall()
             if len(reg) == 1:
                 conn.execute("UPDATE begaran SET tilldelad_id = ? WHERE id = ?", (reg[0][0], begaran_id))
 
@@ -3265,10 +3271,12 @@ def begaran_kommentera(conn, begaran_id, user, text=None, tilldela=None):
             tilldela = int(tilldela)
         except (ValueError, TypeError):
             raise ValueError("Välj en kollega som arbetar med begäran.")
+        from .auth import har_nagon_roll
         kollega = conn.execute(
             "SELECT id, roll, aktiv FROM anvandare WHERE id = ?", (tilldela,)
         ).fetchone()
-        if not kollega or not kollega["aktiv"] or kollega["roll"] not in ("ADMIN", "BESLUTSFATTARE"):
+        if not kollega or not kollega["aktiv"] or not har_nagon_roll(
+                conn, kollega["id"], ("ADMIN", "BESLUTSFATTARE"), kollega["roll"]):
             raise ValueError("Välj en kollega som arbetar med begäran.")
     else:
         tilldela = None
@@ -5383,20 +5391,27 @@ def _oppet_arende(conn, arende_id):
     return a["typ"]
 
 
-def _ansvar_hinder(roll, typ):
-    """Varför personen inte kan ansvara för ett ärende av typen, eller None (R4, E6)."""
-    if roll == "REVISOR":
-        return "Revisorn kan inte ansvara för ett ärende eller en uppgift."
-    if typ in ELEVARENDE_TYPER and roll not in ELEVARENDE_ROLLER:
+def _ansvar_hinder(roller, typ):
+    """Varför personen inte kan ansvara för ett ärende av typen, eller None (R4, E6). Alla roller kontot har
+    räknas (granskningen 2026-12-17, M3)."""
+    roller = {roller} if isinstance(roller, str) else set(roller)
+    if typ in ELEVARENDE_TYPER:
+        if any(r in ELEVARENDE_ROLLER for r in roller):
+            return None
+        if roller == {"REVISOR"}:
+            return "Revisorn kan inte ansvara för ett ärende eller en uppgift."
         return "Ett elevärende sköts av elevhälsoteamet och rektorn. Välj någon av dem."
-    if typ not in ELEVARENDE_TYPER and roll == "EHT":
-        return "Elevhälsoteamet arbetar bara med elevärenden."
-    return None
+    if any(r not in ("REVISOR", "EHT") for r in roller):
+        return None
+    if "REVISOR" in roller and "EHT" not in roller:
+        return "Revisorn kan inte ansvara för ett ärende eller en uppgift."
+    return "Elevhälsoteamet arbetar bara med elevärenden."
 
 
 def _kan_ansvara(conn, anvandar_id, vad="uppgiften", typ=None):
     """R4 och E6: den som ansvarar finns, är aktiv, är inte revisorn, och i ett elevärende hör hen till
     elevhälsoteamet eller är rektorn."""
+    from .auth import anvandarens_roller
     try:
         anvandar_id = int(str(anvandar_id).strip())
     except (TypeError, ValueError):
@@ -5406,7 +5421,7 @@ def _kan_ansvara(conn, anvandar_id, vad="uppgiften", typ=None):
         raise ValueError(f"Den som ska göra {vad} finns inte.")
     if not u["aktiv"]:
         raise ValueError(f"Den som ska göra {vad} är avstängd.")
-    hinder = _ansvar_hinder(u["roll"], typ)
+    hinder = _ansvar_hinder(anvandarens_roller(conn, anvandar_id, u["roll"]), typ)
     if hinder:
         raise ValueError(hinder)
     return anvandar_id
@@ -5888,12 +5903,13 @@ def arende_tilldela(conn, arende_id, tilldelad_id, tidsmal_at=None, aktor=("SYST
             ny_tilldelad = int(str(tilldelad_id).strip())
         except (TypeError, ValueError):
             raise ValueError("Välj vem som ska ansvara för ärendet.")
+        from .auth import anvandarens_roller
         u = conn.execute("SELECT id, roll, aktiv FROM anvandare WHERE id = ?", (ny_tilldelad,)).fetchone()
         if not u:
             raise ValueError("Den som ska ansvara för ärendet finns inte.")
         if not u["aktiv"]:
             raise ValueError("Den som ska ansvara för ärendet är avstängd.")
-        hinder = _ansvar_hinder(u["roll"], a["typ"])
+        hinder = _ansvar_hinder(anvandarens_roller(conn, u["id"], u["roll"]), a["typ"])
         if hinder:
             raise ValueError(hinder)
     ny_tidsmal = None

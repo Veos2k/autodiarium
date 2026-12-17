@@ -1,6 +1,6 @@
 # Roles and permissions
 
-Every person who logs in has one or more roles (a system administrator can add or remove extra roles per account under Settings; a user with several roles switches active role from the header menu via `POST /api/byta-roll`, with an active-role banner showing which role is active). The active role decides which pages they see and what they may do. The right to
+Every person who logs in has one or more roles (a system administrator can add or remove extra roles per account under Settings; a user with several roles switches active role from the header menu via `POST /api/byta-roll`, with an active-role banner showing which role is active). The active role decides which pages they see and what they may do. API clients with `Authorization: Bearer` have no session and no active-role switch: route gates use the account's primary role, while all held roles count in domain checks (case owner, substitute, delegation, lists). "Visa som" shows the target user's full role list but acts with their primary role. The right to
 **mask or refuse** does not come from the role alone: it comes from a signed delegation decision.
 
 | Role | Code | Swedish | Typical person |

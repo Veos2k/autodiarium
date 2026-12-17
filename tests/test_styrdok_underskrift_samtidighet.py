@@ -47,3 +47,36 @@ def test_tva_samtidiga_underskrifter_registrerar_dokumentet(env):
         c.close()
     assert antal == 2
     assert status == "GALLER", f"två underskrifter men status {status}"
+
+
+def test_registreringen_kan_goras_om_efter_ett_fel(env, monkeypatch):
+    """H1: ett fel i registreringen lämnar utkastet med alla underskrifter; nästa försök registrerar utan ny underskrift."""
+    import pytest
+    from test_styrelsens_rum_s1 import logga_in_ledamot
+    from test_styrelsens_rum_s6 import _ny_version, klar_for_beslut, skriv_under
+    from diarium import styrdok_arbete as sa
+
+    client, db = env
+    logga_in(client, "HUVUDMAN")
+    _ny_version(client)
+    sid = klar_for_beslut(client)
+    assert skriv_under(client, sid).status_code == 200
+
+    riktig = sa._registrera
+
+    def fel_en_gang(*a, **k):
+        raise RuntimeError("PDF-fel")
+
+    monkeypatch.setattr(sa, "_registrera", fel_en_gang)
+    logga_in_ledamot(client)
+    with pytest.raises(RuntimeError, match="PDF-fel"):
+        skriv_under(client, sid)
+    assert rader(db, f"SELECT status FROM styrdokument WHERE id = {sid}") == "UTKAST"
+    assert rader(db, f"SELECT COUNT(*) FROM styrdok_underskrift WHERE styrdokument_id = {sid}") == 2
+
+    # En redan signerad ledamot försöker igen: ingen ny underskrift läggs till, och dokumentet registreras.
+    monkeypatch.setattr(sa, "_registrera", riktig)
+    r = skriv_under(client, sid)
+    assert r.status_code == 200 and r.json()["handling_id"]
+    assert rader(db, f"SELECT status FROM styrdokument WHERE id = {sid}") == "GALLER"
+    assert rader(db, f"SELECT COUNT(*) FROM styrdok_underskrift WHERE styrdokument_id = {sid}") == 2

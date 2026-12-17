@@ -94,3 +94,133 @@ def test_sysadmin_lagger_till_tar_bort_roller_och_anvandare_byter_aktiv_roll(env
         client.cookies.set(k, v)
     assert client.get("/installningar").status_code == 200
     assert client.post("/api/byta-roll", data={"roll": "EHT"}, headers=_csrf(client)).status_code == 403
+
+
+def test_roll_befordrar_extra_roll_och_raknar_far_besluta_fran_alla_roller(env):
+    """M5: byte av primärroll tar inte bort en roll som redan finns som extra, och far_besluta räknas på alla kvarvarande roller."""
+    import json
+    client, db = env
+    bo = _id_for(db, "BESLUTSFATTARE")
+    c = sqlite3.connect(db)
+    with c:
+        c.execute("UPDATE anvandare SET far_besluta = 1 WHERE id = ?", (bo,))
+    c.close()
+    logga_in(client, "SYSADMIN")
+    assert client.post(f"/api/anvandare/{bo}/roller/lagg-till", data={"roll": "EHT"},
+                       headers=_csrf(client)).status_code in (200, 204)
+    r = client.post(f"/api/anvandare/{bo}/roll", data={"roll": "EHT"}, headers=_csrf(client))
+    assert r.status_code == 200, r.text
+    c = sqlite3.connect(db)
+    roll, far = c.execute("SELECT roll, far_besluta FROM anvandare WHERE id = ?", (bo,)).fetchone()
+    extra = [x[0] for x in c.execute("SELECT roll FROM anvandare_roll WHERE anvandare_id = ?", (bo,))]
+    efter = json.loads(c.execute("SELECT efter FROM audit_logg WHERE tabell = 'anvandare' AND rad_id = ? "
+                                 "ORDER BY id DESC LIMIT 1", (str(bo),)).fetchone()[0])
+    c.close()
+    assert (roll, far) == ("EHT", 1), "den gamla primärrollen blir extra och beslutsrätten finns kvar"
+    assert extra == ["BESLUTSFATTARE"]
+    assert efter["roller"] == ["BESLUTSFATTARE", "EHT"]
+
+    # Primärrollen byts till en roll utan beslutsrätt, men en extra roll med beslutsrätt finns kvar.
+    eva = sqlite3.connect(db).execute("SELECT id FROM anvandare WHERE namn = 'Eva Elevhälsa'").fetchone()[0]
+    assert client.post(f"/api/anvandare/{eva}/roller/lagg-till", data={"roll": "ADMIN"},
+                       headers=_csrf(client)).status_code in (200, 204)
+    c = sqlite3.connect(db)
+    with c:
+        c.execute("UPDATE anvandare SET far_besluta = 1 WHERE id = ?", (eva,))
+    c.close()
+    assert client.post(f"/api/anvandare/{eva}/roll", data={"roll": "REVISOR"},
+                       headers=_csrf(client)).status_code == 200
+    c = sqlite3.connect(db)
+    roll, far = c.execute("SELECT roll, far_besluta FROM anvandare WHERE id = ?", (eva,)).fetchone()
+    extra = [x[0] for x in c.execute("SELECT roll FROM anvandare_roll WHERE anvandare_id = ?", (eva,))]
+    c.close()
+    assert (roll, far) == ("REVISOR", 1), "ADMIN finns kvar som extra roll och ger beslutsrätten"
+    assert extra == ["ADMIN"]
+
+
+def test_sista_sysadmin_raknas_pa_rollerna_efter_andringen(env):
+    from diarium import api
+    from diarium.db import connect
+    client, db = env
+    conn = connect(db)
+    try:
+        sam = conn.execute("SELECT id, namn, roll, aktiv FROM anvandare WHERE roll = 'SYSADMIN'").fetchone()
+        assert api._sista_sysadmin(conn, sam, {"ADMIN"}) is True
+        assert api._sista_sysadmin(conn, sam, {"SYSADMIN", "ADMIN"}) is False
+    finally:
+        conn.close()
+
+
+def test_alla_roller_raknas_i_ansvar_semester_och_klagomal(env):
+    """M3: ansvarig i elevärende, ställföreträdare, beredare och registratornotiser använder alla roller kontot har."""
+    from diarium import klagomal, semesterlage, service
+    from diarium.db import connect
+
+    client, db = env
+    rita = _id_for(db, "ADMIN")
+    sam = _id_for(db, "SYSADMIN")
+    hugo = _id_for(db, "HUVUDMAN")
+    bo = _id_for(db, "BESLUTSFATTARE")
+    logga_in(client, "SYSADMIN")
+    assert client.post(f"/api/anvandare/{rita}/roller/lagg-till", data={"roll": "EHT"},
+                       headers=_csrf(client)).status_code in (200, 204)
+    assert client.post(f"/api/anvandare/{hugo}/roller/lagg-till", data={"roll": "EHT"},
+                       headers=_csrf(client)).status_code in (200, 204)
+    assert client.post(f"/api/anvandare/{bo}/roller/lagg-till", data={"roll": "ADMIN"},
+                       headers=_csrf(client)).status_code in (200, 204)
+
+    conn = connect(db)
+    try:
+        assert service._elevarende_ansvarig(conn, "ELEVHALSA", ("ANVANDARE", str(rita))) == rita
+        assert service._kan_ansvara(conn, rita, typ="ELEVHALSA") == rita
+        assert any(k["id"] == hugo for k in semesterlage.kandidater(conn, rita))
+        semesterlage.spara(conn, rita, "2099-12-31", hugo, sam)
+        assert semesterlage.aktiv_ersattare(conn, rita)["id"] == hugo
+    finally:
+        conn.close()
+
+    logga_in(client, "ADMIN")
+    aid = client.post("/api/arenden", data={"rubrik": "Klagomål om undervisning", "typ": "KLAGOMAL"},
+                      headers=_csrf(client)).json()["id"]
+    r = client.post(f"/api/klagomal/{aid}/falt", data={"beredare_id": str(bo)}, headers=_csrf(client))
+    assert r.status_code == 200, r.text
+    c = sqlite3.connect(db)
+    assert c.execute("SELECT beredare_id FROM klagomal WHERE arende_id = ?", (aid,)).fetchone()[0] == bo
+    c.close()
+    conn = connect(db)
+    try:
+        klagomal._notis_registrator_tvatt(conn, aid)
+        assert conn.execute("SELECT 1 FROM notis WHERE anvandare_id = ? AND skal = 'klagomal_tvatt_vantar'",
+                            (bo,)).fetchone()
+    finally:
+        conn.close()
+
+
+def test_anvandarens_roller_doljer_bara_saknad_tabell_och_visa_som_har_alla_roller(env):
+    """L3: bara en saknad anvandare_roll-tabell ger primärrollen; andra databasfel syns. Visa som visar alla roller."""
+    import pytest
+    from diarium import auth
+    from diarium.db import connect
+
+    c = sqlite3.connect(":memory:")
+    c.row_factory = sqlite3.Row
+    assert auth.anvandarens_roller(c, 1, "ADMIN") == ["ADMIN"]
+    c.execute("CREATE TABLE anvandare_roll (anvandare_id INTEGER)")
+    with pytest.raises(sqlite3.OperationalError):
+        auth.anvandarens_roller(c, 1, "ADMIN")
+    c.close()
+
+    client, db = env
+    rita = _id_for(db, "ADMIN")
+    sam = _id_for(db, "SYSADMIN")
+    logga_in(client, "SYSADMIN")
+    assert client.post(f"/api/anvandare/{rita}/roller/lagg-till", data={"roll": "EHT"},
+                       headers=_csrf(client)).status_code in (200, 204)
+    conn = connect(db)
+    try:
+        som = auth._som(conn, {"id": sam, "namn": "Sam Systemadmin", "inlogg": "test"},
+                        rita)
+        assert som["roll"] == "ADMIN" and som["primar_roll"] == "ADMIN"
+        assert som["roller"] == ["ADMIN", "EHT"]
+    finally:
+        conn.close()

@@ -4054,11 +4054,13 @@ ROLLNAMN = {"SYSADMIN": "systemadmin", "ADMIN": "registrator", "BESLUTSFATTARE":
             "REVISOR": "revisor", "EHT": "elevhälsoteamet (EHT)", "HUVUDMAN": "huvudman"}
 
 
-def _sista_sysadmin(conn, rad):
-    """Sant om rad är den enda aktiva systemadminen (antingen som primärroll eller extra roll).
-    Utan hen kan ingen sköta användarna."""
+def _sista_sysadmin(conn, rad, efter_roller=None):
+    """Sant om rad är den enda aktiva systemadminen (antingen som primärroll eller extra roll) och ändringen
+    tar bort rollen. Utan hen kan ingen sköta användarna. efter_roller: rollerna kontot har efter ändringen."""
     from .auth import anvandarens_roller
     if not rad["aktiv"]:
+        return False
+    if efter_roller is not None and "SYSADMIN" in efter_roller:
         return False
     if "SYSADMIN" not in anvandarens_roller(conn, rad["id"], rad["roll"]):
         return False
@@ -4082,14 +4084,16 @@ async def anvandare_ta_bort(request: Request, id: int):
         raise HTTPException(400, "Du kan inte ta bort ditt eget konto.")
     conn = get_db()
     try:
-        rad = conn.execute("SELECT * FROM anvandare WHERE id = ?", (id,)).fetchone()
-        if not rad:
-            raise HTTPException(404, "Användaren finns inte.")
-        if _sista_sysadmin(conn, rad):
-            raise HTTPException(409, "Det är den enda systemadminen. Utan hen kan ingen sköta användarna.")
-        fore = json.dumps({"namn": rad["namn"], "roll": rad["roll"], "epost": rad["epost"]})
-        spar = conn.execute("SELECT 1 FROM audit_logg WHERE aktor_id = ? LIMIT 1", (str(id),)).fetchone()
-        with conn:
+        if not conn.in_transaction:
+            conn.execute("BEGIN IMMEDIATE")
+        try:
+            rad = conn.execute("SELECT * FROM anvandare WHERE id = ?", (id,)).fetchone()
+            if not rad:
+                raise HTTPException(404, "Användaren finns inte.")
+            if _sista_sysadmin(conn, rad):
+                raise HTTPException(409, "Det är den enda systemadminen. Utan hen kan ingen sköta användarna.")
+            fore = json.dumps({"namn": rad["namn"], "roll": rad["roll"], "epost": rad["epost"]})
+            spar = conn.execute("SELECT 1 FROM audit_logg WHERE aktor_id = ? LIMIT 1", (str(id),)).fetchone()
             conn.execute("DELETE FROM session WHERE anvandare_id = ?", (id,))
             conn.execute("DELETE FROM aktivering WHERE anvandare_id = ?", (id,))
             helt = False
@@ -4109,23 +4113,37 @@ async def anvandare_ta_bort(request: Request, id: int):
                              " namn = namn || ' (borttagen)' WHERE id = ?", (id,))
             logg(conn, "ANVANDARE", "DELETE", "anvandare", id, aktor_id=str(user["id"]), fore=fore,
                  orsak="Kontot togs bort helt" if helt else "Kontot togs bort; raden finns kvar för loggens skull")
+            conn.commit()
+        except Exception:
+            if conn.in_transaction:
+                conn.rollback()
+            raise
     finally:
         conn.close()
     return Response(status_code=204, headers={"HX-Redirect": "/installningar#anvandare-sektion"})
 
 
 def _anvandare_andra(request, id, andring):
-    """Gemensamt för inaktivera, aktivera, ny kod och ny roll. andring(conn, rad) returnerar (fore, efter)."""
+    """Gemensamt för inaktivera, aktivera, ny kod och ny roll. andring(conn, rad) returnerar (fore, efter).
+    BEGIN IMMEDIATE tar skrivlåset före kontrollen av den sista systemadminen, så att två samtidiga ändringar inte
+    båda ser två systemadminer (granskningen 2026-12-17, M4)."""
     user = require_sysadmin(request)
     conn = get_db()
     try:
-        rad = conn.execute("SELECT id, namn, roll, aktiv FROM anvandare WHERE id = ?", (id,)).fetchone()
-        if not rad:
-            raise HTTPException(404, "Användaren finns inte.")
-        with conn:
+        if not conn.in_transaction:
+            conn.execute("BEGIN IMMEDIATE")
+        try:
+            rad = conn.execute("SELECT id, namn, roll, aktiv FROM anvandare WHERE id = ?", (id,)).fetchone()
+            if not rad:
+                raise HTTPException(404, "Användaren finns inte.")
             fore, efter = andring(conn, dict(rad), user)
             logg(conn, "ANVANDARE", "UPDATE", "anvandare", id, aktor_id=str(user["id"]),
                  fore=json.dumps(fore, ensure_ascii=False), efter=json.dumps(efter, ensure_ascii=False))
+            conn.commit()
+        except Exception:
+            if conn.in_transaction:
+                conn.rollback()
+            raise
         return {"ok": True}
     finally:
         conn.close()
@@ -4176,19 +4194,32 @@ async def anvandare_roll(request: Request, id: int):
         raise HTTPException(400, "Välj en roll.", headers={"X-Fel-Falt": "roll"})
 
     def andring(conn, rad, user):
+        from .auth import anvandarens_roller
+        from .delegation import ROLLER_MED_BESLUTSRATT
         if rad["id"] == user["id"]:
             raise HTTPException(400, "Du kan inte byta din egen roll. Be en annan systemadmin.")
         if rad["roll"] == ny:
             raise HTTPException(400, f"{rad['namn']} är redan {ROLLNAMN[ny]}.", headers={"X-Fel-Falt": "roll"})
-        if _sista_sysadmin(conn, rad):
+        fore_roller = anvandarens_roller(conn, rad["id"], rad["roll"])
+        if ny in fore_roller:
+            # Rollen finns redan som extra roll: befordra den till primärroll och behåll alla roller.
+            nytt = set(fore_roller)
+        else:
+            nytt = (set(fore_roller) - {rad["roll"]}) | {ny}
+        if _sista_sysadmin(conn, rad, nytt):
             raise HTTPException(400, "Det måste finnas minst en aktiv systemadmin.")
-        from .delegation import ROLLER_MED_BESLUTSRATT
         far = conn.execute("SELECT far_besluta FROM anvandare WHERE id = ?", (rad["id"],)).fetchone()[0]
-        far_ny = far if ny in ROLLER_MED_BESLUTSRATT else 0
+        far_ny = far if any(r in ROLLER_MED_BESLUTSRATT for r in nytt) else 0
         conn.execute("UPDATE anvandare SET roll = ?, far_besluta = ? WHERE id = ?", (ny, far_ny, rad["id"]))
-        conn.execute("DELETE FROM anvandare_roll WHERE anvandare_id = ? AND roll = ?", (rad["id"], ny))
-        conn.execute("UPDATE session SET aktiv_roll = NULL WHERE anvandare_id = ? AND aktiv_roll = ?", (rad["id"], rad["roll"]))
-        return {"roll": rad["roll"], "far_besluta": far}, {"roll": ny, "far_besluta": far_ny}
+        conn.execute("DELETE FROM anvandare_roll WHERE anvandare_id = ?", (rad["id"],))
+        for r in sorted(nytt - {ny}):
+            conn.execute("INSERT INTO anvandare_roll (anvandare_id, roll) VALUES (?, ?)", (rad["id"], r))
+        if rad["roll"] not in nytt:
+            conn.execute("UPDATE session SET aktiv_roll = NULL WHERE anvandare_id = ? AND aktiv_roll = ?",
+                         (rad["id"], rad["roll"]))
+        efter_roller = anvandarens_roller(conn, rad["id"], ny)
+        return ({"roll": rad["roll"], "roller": fore_roller, "far_besluta": far},
+                {"roll": ny, "roller": efter_roller, "far_besluta": far_ny})
     return _anvandare_andra(request, id, andring)
 
 

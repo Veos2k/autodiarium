@@ -60,7 +60,7 @@ def test_revisor_tappar_ratten_att_besluta(env):
     assert rader(db, f"SELECT far_besluta FROM anvandare WHERE id = {rita}") == 0
     efter = json.loads(rader(db, f"SELECT efter FROM audit_logg WHERE tabell = 'anvandare' AND rad_id = '{rita}' "
                                  "ORDER BY id DESC LIMIT 1"))
-    assert efter == {"roll": "REVISOR", "far_besluta": 0}
+    assert efter == {"roll": "REVISOR", "roller": ["REVISOR"], "far_besluta": 0}
 
 
 def test_egen_roll_och_sista_systemadministratoren(env):
@@ -137,3 +137,28 @@ def test_databas_utan_eht_far_rollen(tmp_path):
         c.execute("INSERT INTO anvandare (namn, roll) VALUES ('Hugo', 'HUVUDMAN')")  # rollen från 2026-10-24 kväll
     assert c.execute("SELECT COUNT(*) FROM audit_logg WHERE tabell = 'anvandare' AND efter LIKE '%SYSADMIN%'").fetchone()[0] == 0
     c.close()
+
+
+def test_anvandarandringar_tar_skrivlas_fore_sista_sysadmin_kontrollen(env, monkeypatch):
+    """M4: BEGIN IMMEDIATE före SELECT av användaren och kontrollen av sista systemadminen."""
+    import diarium.api as api
+
+    client, db = env
+    bo = rader(db, "SELECT id FROM anvandare WHERE roll = 'BESLUTSFATTARE'")
+    spår = []
+    ursprunglig = api.get_db
+
+    def get_db():
+        conn = ursprunglig()
+        conn.set_trace_callback(spår.append)
+        return conn
+
+    monkeypatch.setattr(api, "get_db", get_db)
+    logga_in(client, "SYSADMIN")
+    assert _post(client, f"/api/anvandare/{bo}/inaktivera").status_code == 200
+    i = spår.index("BEGIN IMMEDIATE")
+    assert any(s.startswith("SELECT id, namn, roll, aktiv FROM anvandare") for s in spår[i + 1:])
+    spår.clear()
+    assert _post(client, f"/api/anvandare/{bo}/ta-bort").status_code == 204
+    i = spår.index("BEGIN IMMEDIATE")
+    assert any(s.startswith("SELECT * FROM anvandare") for s in spår[i + 1:])

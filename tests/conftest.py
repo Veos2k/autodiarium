@@ -289,15 +289,21 @@ def godkann_tvatt(conn, arende_id):
 
 
 def godkann_anonym(db, aid):
-    """Rektorn godkänner den anonyma kopian av ett elevärende (eht_anonym.godkann), som på sidan för kopian.
-    Säkerhetsgranskningen pass 03, punkt 34; vägen över HTTP prövas i tests/test_anonym_godkann.py."""
-    from diarium import eht_anonym
+    """Ansvarig (eller rektorn när ingen aktiv behörig ansvarig finns) godkänner den anonyma kopian av ett
+    elevärende (eht_anonym.godkann), som på sidan för kopian. Säkerhetsgranskningen pass 03, punkt 34."""
+    from diarium import auth, eht_anonym
     from diarium.db import connect
     conn = connect(db) if isinstance(db, str) or hasattr(db, "__fspath__") else db
     try:
-        a = conn.execute("SELECT anonym FROM arende WHERE id = ?", (aid,)).fetchone()
-        bo = conn.execute("SELECT id FROM anvandare WHERE roll = 'BESLUTSFATTARE' ORDER BY id LIMIT 1").fetchone()[0]
-        assert eht_anonym.godkann(conn, aid, {"id": bo}, eht_anonym.kopia_summa(a["anonym"]))
+        a = conn.execute("SELECT anonym, tilldelad_id FROM arende WHERE id = ?", (aid,)).fetchone()
+        ansvarig = conn.execute("SELECT id, roll FROM anvandare WHERE id = ? AND aktiv = 1",
+                                (a["tilldelad_id"],)).fetchone() if a["tilldelad_id"] else None
+        if ansvarig and set(auth.anvandarens_roller(conn, ansvarig["id"], ansvarig["roll"])) & {"BESLUTSFATTARE", "EHT"}:
+            user = {"id": ansvarig["id"], "roll": ansvarig["roll"]}
+        else:
+            bo = conn.execute("SELECT id, roll FROM anvandare WHERE roll = 'BESLUTSFATTARE' ORDER BY id LIMIT 1").fetchone()
+            user = {"id": bo["id"], "roll": bo["roll"]}
+        assert eht_anonym.godkann(conn, aid, user, eht_anonym.kopia_summa(a["anonym"]))
     finally:
         if conn is not db:
             conn.close()

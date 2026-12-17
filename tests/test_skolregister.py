@@ -184,3 +184,45 @@ def test_aldre_deltagare_kopplas_bara_vid_ett_entydigt_namn(tmp_path):
     c.execute("INSERT INTO person (typ, kalla, extern_id, namn) VALUES ('ELEV', 'GOOGLE', 'x', 'Okänd Person')")
     c.execute("INSERT INTO person (typ, kalla, extern_id, namn) VALUES ('ELEV', 'GOOGLE', 'y', 'Okänd Person')")
     assert skolregister.koppla_deltagare(c) == 0, "Två med samma namn: ingen koppling"
+
+
+def test_google_klient_stangs_aven_vid_fel(conn, nyckel, monkeypatch):
+    """L2: Google.close och synka stänger klienten som synka själv skapade, även när hämtningen misslyckas."""
+    k = httpx.Client(transport=transport([]))
+    g = skolregister.Google(nyckel[0], "admin@skola.se", klient=k)
+    g.close()
+    assert k.is_closed
+    k2 = httpx.Client(transport=transport([]))
+    g2 = skolregister.Google(nyckel[0], "admin@skola.se", klient=k2)
+    skolregister.synka(conn, g2)
+    assert not k2.is_closed, "en klient som anroparen skickade in stängs inte av synka"
+    k2.close()
+
+    skapade = []
+    fel = {}
+    OriginalGoogle = skolregister.Google
+
+    def fabrik(n, a):
+        kl = httpx.Client(transport=transport([], **fel))
+        gg = OriginalGoogle(n, a, klient=kl)
+        skapade.append(kl)
+        return gg
+
+    ursprunglig = skolregister.installning
+
+    def installning(c, namn):
+        if namn == "google_nyckel":
+            return json.dumps(nyckel[0])
+        if namn == "google_admin":
+            return "admin@skola.se"
+        return ursprunglig(c, namn)
+
+    monkeypatch.setattr(skolregister, "Google", fabrik)
+    monkeypatch.setattr(skolregister, "installning", installning)
+    skolregister.synka(conn)
+    assert len(skapade) == 1 and skapade[0].is_closed
+    skapade.clear()
+    fel["token_status"] = 401
+    with pytest.raises(skolregister.RegisterFel):
+        skolregister.synka(conn)
+    assert len(skapade) == 1 and skapade[0].is_closed

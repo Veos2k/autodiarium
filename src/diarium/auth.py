@@ -7,6 +7,7 @@ användaren loggar ut eller inaktiveras. API-klienter (MCP, skript) använder fo
 import re
 import hashlib
 import secrets
+import sqlite3
 import threading
 import time
 from datetime import datetime, timedelta, timezone
@@ -95,9 +96,26 @@ def anvandarens_roller(conn, anvandare_id, primar_roll=None):
         for r in conn.execute("SELECT roll FROM anvandare_roll WHERE anvandare_id = ?", (anvandare_id,)):
             if r["roll"]:
                 roller.add(r["roll"])
-    except Exception:
-        pass
+    except sqlite3.OperationalError as e:
+        # En mycket gammal databas kan sakna anvandare_roll innan migreringen. Andra databasfel får inte döljas:
+        # då skulle kontot tyst få bara primärrollen (granskningen 2026-12-17, L3).
+        if "no such table" not in str(e):
+            raise
     return [x for x in _ROLL_ORDNING if x in roller]
+
+
+def har_nagon_roll(conn, anvandare_id, roller, primar_roll=None):
+    """Sant om kontot har någon av rollerna, som primärroll eller extra roll."""
+    return bool(set(anvandarens_roller(conn, anvandare_id, primar_roll)) & set(roller))
+
+
+def roller_villkor(alias, roller):
+    """SQL-villkor och parametrar för att välja användare (tabellalias) som har någon av rollerna, som primärroll
+    eller extra roll. Rollerna är interna konstanter, inte indata."""
+    marks = ",".join("?" * len(roller))
+    sql = (f"({alias}.roll IN ({marks}) OR EXISTS (SELECT 1 FROM anvandare_roll ar "
+           f"WHERE ar.anvandare_id = {alias}.id AND ar.roll IN ({marks})))")
+    return sql, tuple(roller) + tuple(roller)
 
 
 def fran_session(conn, sid):
@@ -144,7 +162,9 @@ def _som(conn, sysadmin, anvandar_id):
                        (anvandar_id,)).fetchone()
     if not mal or mal["id"] == sysadmin["id"]:
         return None
-    som = _med_roll({**dict(mal), "primar_roll": mal["roll"], "roller": [mal["roll"]]})
+    # Visa som visar målets alla roller, men agerar i målets primärroll (granskningen 2026-12-17, L3).
+    som = _med_roll({**dict(mal), "primar_roll": mal["roll"],
+                     "roller": anvandarens_roller(conn, mal["id"], mal["roll"])})
     som["inlogg"] = sysadmin["inlogg"]
     som["visa_som_av"] = {"id": sysadmin["id"], "namn": sysadmin["namn"]}
     return som
@@ -168,7 +188,11 @@ def visa_som_grind(user, request):
 
 
 def fran_kod(conn, kod):
-    """Användaren för en inloggningskod (Bearer eller inloggningsformulär)."""
+    """Användaren för en inloggningskod (Bearer eller inloggningsformulär).
+
+    Bearer-klienter har ingen session och kan inte byta aktiv roll. De agerar med kontots primärroll i vägarnas
+    behörighetsgrindar; alla roller kontot har finns i ``roller`` och räknas när en uppgift gäller behörighet, till
+    exempel ansvarig och ställföreträdare (granskningen 2026-12-17, L3)."""
     if not kod:
         return None
     rad = rad_for_kod(conn, kod, "id, namn, roll, aktiv, far_besluta, delegation_ref")
