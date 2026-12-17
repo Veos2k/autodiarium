@@ -38,6 +38,8 @@ def test_kryssrutor_pa_inlogg_ar_urkryssade_som_standard(tmp_path, monkeypatch):
     lita = soup.find("input", {"type": "checkbox", "name": "lita_pa"})
     assert kom is not None and not kom.has_attr("checked")
     assert lita is not None and not lita.has_attr("checked")
+    hjalp = soup.find(id="lita-pa-hjalp")
+    assert hjalp is not None and "egen dator" in hjalp.get_text()
 
 
 def test_stanna_inloggad_i_7_dagar_och_overlever_inaktivitet_och_annan_inloggning(tmp_path, monkeypatch):

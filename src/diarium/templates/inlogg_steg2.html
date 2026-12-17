@@ -1,4 +1,4 @@
-{% set vm = varumarke() %}<!DOCTYPE html>
+{% set vm = varumarke() %}{% from "_hjalp.html" import hjalp %}<!DOCTYPE html>
 <html lang="sv">
 <head>
     <meta charset="utf-8">
@@ -35,7 +35,10 @@
         <form method="post" action="/inlogg/lank/{{ lank }}" data-skickar="Loggar in …">
             <input type="hidden" name="lita_pa_synlig" value="1">
             <div class="inlogg-val">
-                <label class="inlogg-kryss"><input type="checkbox" name="lita_pa" value="1"{% if rad.lita_pa %} checked{% endif %}> <span>Kom ihåg den här webbläsaren <small>(kräv inte mejlkod igen — bara på din egen dator)</small></span></label>
+                <div class="inlogg-kryss-rad">
+                    <label class="inlogg-kryss"><input type="checkbox" name="lita_pa" value="1" aria-describedby="lita-pa-hjalp"{% if rad.lita_pa %} checked{% endif %}><span>Kom ihåg den här webbläsaren</span></label>
+                    {% call hjalp("lita-pa-hjalp", "Om Kom ihåg den här webbläsaren") %}Kräv inte mejlkod igen — bara på din egen dator.{% endcall %}
+                </div>
             </div>
             <button type="submit" class="stor">Logga in</button>
         </form>
@@ -59,7 +62,10 @@
             </div>
             <input type="hidden" name="lita_pa_synlig" value="1">
             <div class="inlogg-val">
-                <label class="inlogg-kryss"><input type="checkbox" name="lita_pa" value="1"{% if rad.lita_pa %} checked{% endif %}> <span>Kom ihåg den här webbläsaren <small>(kräv inte mejlkod igen — bara på din egen dator)</small></span></label>
+                <div class="inlogg-kryss-rad">
+                    <label class="inlogg-kryss"><input type="checkbox" name="lita_pa" value="1" aria-describedby="lita-pa-hjalp"{% if rad.lita_pa %} checked{% endif %}><span>Kom ihåg den här webbläsaren</span></label>
+                    {% call hjalp("lita-pa-hjalp", "Om Kom ihåg den här webbläsaren") %}Kräv inte mejlkod igen — bara på din egen dator.{% endcall %}
+                </div>
             </div>
             <button type="submit" class="stor">Logga in</button>
         </form>
