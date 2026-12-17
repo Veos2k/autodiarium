@@ -33,6 +33,31 @@ def _adresser(text):
     return [a.lower() for a in _EPOST_RE.findall(str(text or ""))]
 
 
+def _lista_id(text):
+    """Identifieraren i List-Id, utan namn och vinkelparenteser (t.ex. <alla.skolan.se> -> alla.skolan.se)."""
+    s = str(text or "").strip().lower()
+    if not s:
+        return ""
+    m = re.search(r"<([^>\s]+)>", s)
+    if m:
+        return m.group(1).strip()
+    delar = s.split()
+    return delar[0].strip("<>") if delar else ""
+
+
+def _lista_matchar(regel, lista_id):
+    """Mottagarregeln matchar en e-postlista om List-Id är samma identifierare, en underdomän till regelns domän,
+    eller om regelns e-postadress skrivs om till dess listform (alla@skolan.se -> alla.skolan.se)."""
+    if not lista_id:
+        return False
+    if regel == lista_id:
+        return True
+    if "@" in regel:
+        lokal, _, doman = regel.partition("@")
+        return bool(lokal and doman and f"{lokal}.{doman}" == lista_id)
+    return lista_id.endswith("." + regel)
+
+
 def _raw_header(msg, namn):
     try:
         delar = [str(v) for k, v in msg.raw_items() if k.lower() == namn.lower()]
@@ -120,10 +145,21 @@ def normalisera_regel(typ, varde):
         val = val.lstrip("@")
         if not val or "." not in val or " " in val or "@" in val:
             raise ValueError("Skriv en giltig domän, till exempel notify.example.se.")
-    elif typ in ("avsandare", "mottagare"):
+    elif typ == "avsandare":
         adr = _adresser(val)
         if not adr or len(adr) != 1 or adr[0] != val:
             raise ValueError("Skriv en giltig e-postadress, till exempel nextcloud@skolan.se.")
+    elif typ == "mottagare":
+        adr = _adresser(val)
+        if adr and len(adr) == 1 and adr[0] == val:
+            pass
+        else:
+            # Mottagarregeln får också vara en e-postlista/domän som i List-Id, t.ex. alla.skolan.se eller <alla.skolan.se>.
+            lista = _lista_id(val)
+            if not lista or "." not in lista or " " in lista or "@" in lista:
+                raise ValueError("Skriv en giltig e-postadress eller e-postlista, till exempel nextcloud@skolan.se "
+                                 "eller alla.skolan.se.")
+            val = lista
     elif typ == "amne":
         if len(val) < 2:
             raise ValueError("Skriv minst två tecken för ämnesregeln.")
@@ -198,21 +234,23 @@ def bedom_mejl(conn, msg):
     mott_adr = set()
     for h in ("To", "Cc", "Delivered-To", "X-Original-To"):
         mott_adr.update(_adresser(_raw_header(msg, h)))
-    list_id = str(msg.get("List-Id") or "").strip().lower()
+    lista_id = _lista_id(msg.get("List-Id") or "")
+    har_lista = bool(str(msg.get("List-Id") or "").strip())
     amne = str(msg.get("Subject") or "").strip()
     amne_lag = amne.lower()
 
     # EF1: Explicit ignoreringsregel vinner alltid och hoppar över direkt utan spår i diariet.
+    # Orsaken till loggen innehåller bara regeltypen, aldrig den matchade adressen/domänen (EF4).
     for r in regler(conn):
         t, v = r["typ"], r["varde"]
         if t == "avsandare" and v in fran_adr:
-            return "IGNORERA", f"Ignorerad avsändare ({v})"
+            return "IGNORERA", "Ignorerad avsändare"
         if t == "doman" and any(a.endswith("@" + v) for a in fran_adr):
-            return "IGNORERA", f"Ignorerad domän ({v})"
-        if t == "mottagare" and (v in mott_adr or (list_id and v in list_id)):
-            return "IGNORERA", f"Ignorerad mottagare/lista ({v})"
+            return "IGNORERA", "Ignorerad domän"
+        if t == "mottagare" and (v in mott_adr or _lista_matchar(v, lista_id)):
+            return "IGNORERA", "Ignorerad mottagare/lista"
         if t == "amne" and v in amne_lag:
-            return "IGNORERA", f"Ignorerat ämne ({v})"
+            return "IGNORERA", "Ignorerat ämne"
 
     # EF2: Automatisk karantän för uppenbara systemmejl och massutskick (ingen tyst radering).
     if karantan_pa(conn):
@@ -222,7 +260,7 @@ def bedom_mejl(conn, msg):
         prec = str(msg.get("Precedence") or "").strip().lower()
         if prec in _PRECEDENCE_AUTO:
             return "KARANTAN", "Massutskick eller automatiskt mejl"
-        if list_id or str(msg.get("List-Unsubscribe") or "").strip():
+        if har_lista or str(msg.get("List-Unsubscribe") or "").strip():
             return "KARANTAN", "E-postlista eller nyhetsbrev"
         if str(msg.get("X-Auto-Response-Suppress") or "").strip():
             return "KARANTAN", "Automatiskt systemmejl"

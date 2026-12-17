@@ -34,7 +34,7 @@ def anmalt_arende(client, db):
     aid = nytt_krankningsarende(client)
     assert skicka(client, aid, uppgift(db, aid, "INFORMERA_REKTOR"), INFORMERA).status_code == 200
     byt(client, "BESLUTSFATTARE")
-    assert client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client)).status_code == 200
+    assert client.post(f"/api/eht/arenden/{aid}/huvudman", data={"granskad": "1"}, headers=cid(client)).status_code == 200
     return aid, rader(db, "SELECT id FROM huvudman_anmalan WHERE arende_id = ?", (aid,))
 
 

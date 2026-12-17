@@ -465,17 +465,22 @@ def aktivera_egen_plan(conn, store, user, handling_id, bekraftar=False, beslut_r
     beslut_hid, beslut_aid, paragraf = styrdokument._tolka_beslut_ref(conn, beslut_ref, beslut_paragraf)
     h = conn.execute(
         "SELECT id, lopnr, beskrivning, process_kod, handlingstyp, upprattad_at, inkom_at, granskad_av, "
-        "gallrad_at, makulerad_at, sekretess_lagrum, "
+        "gallrad_at, makulerad_at, sekretess_lagrum, sekretess_falt, allman_status, "
         "(SELECT a.arende_nr FROM arende a WHERE a.id = handling.arende_id) AS arende_nr "
         "FROM handling WHERE id = ?",
         (int(handling_id),),
     ).fetchone()
     if not h:
         raise LookupError("Handlingen finns inte.")
-    if h["gallrad_at"] or h["makulerad_at"]:
-        raise ValueError("En gallrad eller makulerad handling kan inte kopplas som informationshanteringsplan.")
-    if styrdokument._har_sekretess(h["sekretess_lagrum"]):
-        raise ValueError("En sekretessmarkerad handling kan inte kopplas som informationshanteringsplan.")
+    orsak = styrdokument._handling_ogiltig_orsak(h, "ihp")
+    if orsak:
+        raise ValueError({
+            "borttagen": "En gallrad eller makulerad handling kan inte kopplas som informationshanteringsplan.",
+            "sekretess": "En sekretessmarkerad handling kan inte kopplas som informationshanteringsplan.",
+            "elevhandling": "En elevhandling kan inte kopplas som informationshanteringsplan.",
+            "ej_allman": "En handling som inte är allmän kan inte kopplas som informationshanteringsplan.",
+            "ogranskad": "Handlingen är inte granskad och godkänd. Granska den i diariet först.",
+        }[orsak])
     fil = conn.execute(
         "SELECT sha256, mime FROM fil WHERE handling_id = ? AND roll = 'ORIGINAL' ORDER BY id LIMIT 1",
         (h["id"],),
@@ -507,12 +512,11 @@ def aktivera_egen_plan(conn, store, user, handling_id, bekraftar=False, beslut_r
     with conn:
         conn.execute("UPDATE ihp_version SET plan_json = ?, skapad_at = ? WHERE id = ?",
                      (json.dumps(plan, ensure_ascii=False), nu, u["id"]))
-        if not h["granskad_av"] or not h["process_kod"]:
+        if not h["process_kod"] or not h["handlingstyp"]:
             conn.execute(
-                "UPDATE handling SET allman_status = 'ALLMAN', process_kod = ?, handlingstyp = ?, "
-                "bevaras_till = COALESCE(bevaras_till, ?), "
-                "granskad_av = COALESCE(granskad_av, ?), granskad_at = COALESCE(granskad_at, ?) WHERE id = ?",
-                (proc, typ, berakna_bevaras_till(conn, proc, ref_datum, typ), user["namn"], nu, h["id"]),
+                "UPDATE handling SET process_kod = ?, handlingstyp = ?, bevaras_till = COALESCE(bevaras_till, ?) "
+                "WHERE id = ?",
+                (proc, typ, berakna_bevaras_till(conn, proc, ref_datum, typ), h["id"]),
             )
         if tidigare:
             conn.execute("UPDATE styrdokument SET status = 'ERSATT' WHERE id = ?", (tidigare["id"],))
@@ -715,7 +719,9 @@ def _llm(system, prompt, schema, tanke_tak=2048):
 
 
 LLM = _llm
-_STUCK_MINUTER = 10
+# Större än den längsta kedjan av omförsök i _llm (240 + 180 + 180 = 600 s) med marginal, så att ett pågående
+# jobb som gör sitt sista försök inte avbryts och markeras som fel medan det fortfarande kör (granskningen 2026-12-17).
+_STUCK_MINUTER = 15
 
 
 def _feltext(e):
@@ -746,8 +752,9 @@ def starta_ai(db_path, version_id, typ, fraga="", vanta=False):
         plan = json.loads(v["plan_json"])
         ph = plan_hash(plan)
         grans = (stockholm_now() - timedelta(minutes=_STUCK_MINUTER)).isoformat()
-        with conn:
-            # Rensa fastnade KOR-jobb äldre än _STUCK_MINUTER så användaren aldrig låses ute i 30 minuter.
+        try:
+            conn.execute("BEGIN IMMEDIATE")  # kontrollen och insättningen sker i en och samma skrivlåsta transaktion
+            # Rensa fastnade KOR-jobb äldre än _STUCK_MINUTER så användaren aldrig låses ute i onödan.
             conn.execute(
                 "UPDATE ihp_ai SET status = 'FEL', resultat_json = ?, klar_at = ? WHERE status = 'KOR' AND skapad_at <= ?",
                 (json.dumps({"fel": "Arbetet nådde tidsgränsen och avbröts. Försök igen."}, ensure_ascii=False), _nu(), grans),
@@ -759,12 +766,17 @@ def starta_ai(db_path, version_id, typ, fraga="", vanta=False):
                     "WHERE status = 'KOR' AND typ = 'GRANSKA' AND plan_hash IS NOT ?",
                     (_nu(), ph),
                 )
-        if conn.execute("SELECT 1 FROM ihp_ai WHERE status = 'KOR' AND skapad_at > ?", (grans,)).fetchone():
-            raise ValueError("AI-stödet arbetar redan med planen. Vänta tills det är klart.")
-        with conn:
+            if conn.execute("SELECT 1 FROM ihp_ai WHERE status = 'KOR' AND skapad_at > ?", (grans,)).fetchone():
+                conn.commit()
+                raise ValueError("AI-stödet arbetar redan med planen. Vänta tills det är klart.")
             cur = conn.execute("INSERT INTO ihp_ai (version_id, typ, status, fraga, plan_hash, skapad_at) VALUES (?, ?, 'KOR', ?, ?, ?)",
                                (version_id, typ, fraga, ph, _nu()))
-        jid = cur.lastrowid
+            jid = cur.lastrowid
+            conn.commit()
+        except Exception:
+            if conn.in_transaction:
+                conn.rollback()
+            raise
     finally:
         conn.close()
     t = threading.Thread(target=_kor_ai, args=(db_path, jid), daemon=True)

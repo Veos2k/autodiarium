@@ -1644,12 +1644,12 @@ def register(app):
         beslut av användaren 2026-12-16). Bara BESLUTSFATTARE."""
         user = require_role(request, "BESLUTSFATTARE")
         form = await request.form()
-        andringar = None
-        if any(k in form for k in ("granska_krav", "granskad", "datum", "allvar", "utredning_startad")):
-            if str(form.get("granskad", "")) != "1":
-                raise HTTPException(400, "Kryssa i rutan att du har granskat förhandsgranskningen innan du skickar.",
-                                    headers={"X-Fel-Falt": "granskad"})
-            andringar = {k: str(form.get(k, "")) for k in ("datum", "allvar", "utredning_startad") if k in form}
+        # Bekräftelsen krävs för varje POST, även ett tomt formulär (granskningen 2026-12-17). granska_krav är
+        # bara en ledtråd i webblanketten.
+        if str(form.get("granskad", "")) != "1":
+            raise HTTPException(400, "Kryssa i rutan att du har granskat förhandsgranskningen innan du skickar.",
+                                headers={"X-Fel-Falt": "granskad"})
+        andringar = {k: str(form.get(k, "")) for k in ("datum", "allvar", "utredning_startad") if k in form}
         conn = get_db()
         try:
             text = anmal_krankning(conn, user, id, andringar=andringar)

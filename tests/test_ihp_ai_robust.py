@@ -192,3 +192,65 @@ def test_ai_ko_vantar_pa_sekretessprovning_och_tappar_inte_bulkfiler_efter_30_mi
     assert r.status_code == 200, r.text
     jobb_ids = [j["id"] for j in json.loads(r.headers.get("X-AI-Jobb") or "[]")]
     assert "ai-ko:1" in jobb_ids, jobb_ids
+
+
+def test_ihp_fastnat_grans_och_atomisk_start(env, monkeypatch):
+    """IHP AI-jobb: gränsen för fastnade jobb är över hela omförsöksbudgeten, ett 11 minuter gammalt jobb avbryts
+    inte, och två samtidiga starter ger bara ett jobb (granskningen 2026-12-17)."""
+    import threading
+    from diarium import ihp
+    from diarium.db import connect
+    from diarium.service import stockholm_now
+
+    assert ihp._STUCK_MINUTER * 60 > 240 + 180 + 180, "måste vara längre än alla omförsök i _llm"
+
+    client, db = env
+    logga_in(client, "ADMIN")
+    assert client.get("/installningar/ihp").status_code == 200
+    conn = connect(db)
+    try:
+        v = conn.execute("SELECT id, plan_json FROM ihp_version WHERE status = 'UTKAST' ORDER BY id DESC LIMIT 1").fetchone()
+        vid = v["id"]
+        ph = ihp.plan_hash(json.loads(v["plan_json"]))
+        with conn:
+            conn.execute("UPDATE ihp_ai SET status = 'FEL' WHERE status = 'KOR'")
+            jobb_id = conn.execute(
+                "INSERT INTO ihp_ai (version_id, typ, status, fraga, plan_hash, skapad_at) VALUES (?, 'GRANSKA', 'KOR', '', ?, ?)",
+                (vid, ph, (stockholm_now() - timedelta(minutes=11)).isoformat()),
+            ).lastrowid
+        with pytest.raises(ValueError, match="arbetar redan"):
+            ihp.starta_ai(db, vid, "GRANSKA")
+        assert conn.execute("SELECT status FROM ihp_ai WHERE id = ?", (jobb_id,)).fetchone()["status"] == "KOR"
+        with conn:
+            conn.execute("UPDATE ihp_ai SET status = 'FEL' WHERE status = 'KOR'")
+    finally:
+        conn.close()
+
+    # Två samtidiga starter: bara en tråd släpps igenom, den andra får ValueError.
+    started = []
+    monkeypatch.setattr(ihp, "_kor_ai", lambda *a: started.append(a))
+    orig_nu = ihp._nu
+
+    def langsammare_nu():
+        import time
+        time.sleep(0.05)
+        return orig_nu()
+
+    monkeypatch.setattr(ihp, "_nu", langsammare_nu)
+    bar = threading.Barrier(2)
+    fel = []
+
+    def starta():
+        bar.wait()
+        try:
+            ihp.starta_ai(db, vid, "GRANSKA")
+        except Exception as e:  # noqa: BLE001
+            fel.append(e)
+
+    tr = [threading.Thread(target=starta) for _ in range(2)]
+    for x in tr:
+        x.start()
+    for x in tr:
+        x.join()
+    assert len(started) == 1, f"{len(started)} jobb startade; fel={fel}"
+    assert len(fel) == 1 and isinstance(fel[0], ValueError), fel

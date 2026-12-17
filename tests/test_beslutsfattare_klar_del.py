@@ -47,7 +47,7 @@ def test_bk1_bk2_krankning_anmal_huvudman_visar_din_del_klar_och_skuffar_inte_in
     # Före anmälan: syns i Bo:s Idag under Att anmäla till huvudman.
     assert f"/eht/arenden/{aid}" in _soup(client, "/").select_one("#huvudman-kort").decode()
 
-    r = client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client))
+    r = client.post(f"/api/eht/arenden/{aid}/huvudman", data={"granskad": "1"}, headers=cid(client))
     assert r.status_code == 200, r.text[:200]
     redir = r.headers.get("HX-Redirect", "")
     assert redir == f"/eht/arenden/{aid}?klart=huvudman", f"ska landa överst på klar-beskedet, inte scrolla förbi: {redir}"
@@ -148,7 +148,7 @@ def test_bk1_nar_bo_sjalv_ager_elevarendet_skuffas_han_som_vanligt(env):
     client, db = env
     _byt(client, "BESLUTSFATTARE")
     aid = nytt_krankningsarende(client)
-    assert client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client)).status_code == 200
+    assert client.post(f"/api/eht/arenden/{aid}/huvudman", data={"granskad": "1"}, headers=cid(client)).status_code == 200
     s = _soup(client, f"/eht/arenden/{aid}")
     assert s.select_one("#din-del-klar") is None
     assert len(s.select("#eht-uppgifter tr.eht-nasta")) == 1
@@ -291,7 +291,7 @@ def test_bk6_otilldelat_krankningsarende_forsvinner_fran_bo_idag_efter_anmalan_t
     assert f"/eht/arenden/{aid}" in idag_fore.select_one("#att-gora").decode()
 
     # Bo anmäler till huvudmannen.
-    r = client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client))
+    r = client.post(f"/api/eht/arenden/{aid}/huvudman", data={"granskad": "1"}, headers=cid(client))
     assert r.status_code == 200, r.text[:200]
     assert r.headers.get("HX-Redirect") == f"/eht/arenden/{aid}?klart=huvudman"
 

@@ -53,7 +53,7 @@ def _larm_och_anmalan(client, db):
     assert client.post(DELTAGARE_VAG.format(aid=aid), data={"roll": "ELEV", "namn": "Vera Vaskadotter", "enhet": "7A"}, headers=cid(client)).status_code == 200
     assert skicka(client, aid, uppgift(db, aid, "INFORMERA_REKTOR"), INFORMERA).status_code == 200
     byt(client, "BESLUTSFATTARE")
-    assert client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client)).status_code == 200
+    assert client.post(f"/api/eht/arenden/{aid}/huvudman", data={"granskad": "1"}, headers=cid(client)).status_code == 200
     rid = rader(db, "SELECT id FROM huvudman_anmalan WHERE arende_id = ? AND sort = 'KRANKNING'", (aid,))
     larm = rader(db, "SELECT id FROM huvudman_anmalan WHERE arende_id = ? AND sort = 'LARM'", (aid,))
     assert rid and larm

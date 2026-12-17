@@ -219,7 +219,7 @@ def test_agaren_far_notis_nar_rektorn_anmalt(env):
         c.execute("UPDATE arende_uppgift SET klar_at = '2026-11-02T10:00:00+01:00' WHERE arende_id = ? AND klar_at IS NULL "
                   "AND COALESCE(mall, '') != 'ANMAL_HUVUDMAN'", (aid,))
     byt(client, "BESLUTSFATTARE")
-    assert client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client)).status_code == 200
+    assert client.post(f"/api/eht/arenden/{aid}/huvudman", data={"granskad": "1"}, headers=cid(client)).status_code == 200
     eva = id_for_roll(db, "EHT")
     assert rader(db, "SELECT skal || ' ' || lank FROM notis WHERE anvandare_id = ? AND skal LIKE 'eht_%'", (eva,)) == \
         f"eht_klar_att_avsluta /eht/arenden/{aid}#avsluta"

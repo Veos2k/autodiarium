@@ -109,3 +109,21 @@ def test_rektor_kan_omprova_nedat_om_det_inte_ska_anmalas(env):
     s2 = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser")
     assert s2.select_one("#huvudman-behovs-inte") is not None
     assert s2.select_one("#huvudman-skicka") is None
+
+
+def test_tom_post_utan_granskad_nekas_ocksa(env):
+    """Ett tomt POST (eller bara orelaterade fält) till /huvudman måste också kräva granskad=1 (granskningen 2026-12-17)."""
+    from diarium.db import connect
+    client, db = env
+    aid = _skapa_allvarligt_krankningsarende(client, db)
+
+    for data in ({}, {"granska_krav": "1"}, {"datum": "2026-10-21"}):
+        r = client.post(f"/api/eht/arenden/{aid}/huvudman", data=data, headers=_csrf(client))
+        assert r.status_code == 400, (data, r.status_code, r.text[:200])
+        assert r.headers.get("X-Fel-Falt") == "granskad"
+
+    conn = connect(db)
+    try:
+        assert conn.execute("SELECT COUNT(*) FROM huvudman_anmalan WHERE arende_id = ?", (aid,)).fetchone()[0] == 0
+    finally:
+        conn.close()

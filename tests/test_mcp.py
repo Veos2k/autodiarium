@@ -177,9 +177,9 @@ def test_mcp_verktyg_forbjudna_och_resurser():
         "sakerhetskopia_lista", "sakerhetskopia_andra_installning", "sakerhetskopia_lagg_till_nyckel",
         "sakerhetskopia_aterstall", "sakerhetskopia_ta_bort_paket", "sakerhetskopia_godkannande",
         "tjanst_vantande", "tjanst_ai_klar", "tjanst_kandidater",
-        "klagomal_muntligt_yttrande",
     }
     assert tool_names == expected and len(tools) >= 24
+    assert "klagomal_muntligt_yttrande" not in tool_names, "muntligt yttrande kräver Ja/Nej i appen"
     for name in ("exportera", "export", "radera", "delete", "slang", "send", "email", "internet", "sok_internet", "ldap", "api"):
         assert not any(name in t for t in tool_names), f"förbjudet verktyg: {name}"
     for tool in ("exportera", "radera", "send_email", "skicka_externt", "change_role", "change_settings"):

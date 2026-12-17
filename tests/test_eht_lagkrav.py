@@ -204,7 +204,7 @@ def test_bara_rektorn_skickar_anmalan_till_huvudmannen(env):
     byt(client, "BESLUTSFATTARE")
     assert client.get(f"/eht/arenden/{aid}/uppgifter/{uid}", follow_redirects=False).status_code == 303
     assert client.post(vag, data=HUVUDMAN, headers=cid(client)).status_code == 409
-    assert client.post(f"/api/eht/arenden/{aid}/huvudman", headers=cid(client)).status_code == 200
+    assert client.post(f"/api/eht/arenden/{aid}/huvudman", data={"granskad": "1"}, headers=cid(client)).status_code == 200
     assert rader(db, "SELECT klar_at FROM arende_uppgift WHERE id = ?", (uid,)) is not None
 
 

@@ -194,7 +194,7 @@ def fyll(katalog):
         "direkt": "Ola Idrott skilde eleverna åt, stannade hos Rasmus och kontaktade skolsköterskan och rektorn. "
                   "Vårdnadshavarna ringdes samma dag."})
     d.som(*BO)
-    d.post(f"/api/eht/arenden/{aid}/huvudman")
+    d.post(f"/api/eht/arenden/{aid}/huvudman", data={"granskad": "1"})
     d.som(*EVA)
     antal += 1
 
@@ -209,7 +209,7 @@ def fyll(katalog):
                "Hon skämdes och vill inte gå på lektionerna.",
         "direkt": "Kuratorn Karl Kurator pratade med Wilma samma dag och informerade rektorn."})
     d.som(*BO)
-    d.post(f"/api/eht/arenden/{aid}/huvudman")
+    d.post(f"/api/eht/arenden/{aid}/huvudman", data={"granskad": "1"})
     d.som(*EVA)
     d.gor(aid, "UTRED", {
         "samtal-0-med": "Wilma Wall", "samtal-0-datum": _dag(39), "samtal-0-satt": "Samtal",

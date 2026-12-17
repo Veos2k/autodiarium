@@ -551,7 +551,7 @@ def test_huvudman_sjalv_jav_klagomal_och_anmalan(env):
         if not kr_aid:
             kr_aid = client.post("/api/arenden", data={"typ": "KRANKNING", "rubrik": "Kränkning på skolgården",
                                                        "allvar": next(iter(ALLVAR))}, headers=csrf()).json()["id"]
-        assert client.post(f"/api/eht/arenden/{kr_aid}/huvudman", headers=csrf()).status_code in (200, 204)
+        assert client.post(f"/api/eht/arenden/{kr_aid}/huvudman", data={"granskad": "1"}, headers=csrf()).status_code in (200, 204)
         anm_id = _rad(db, "SELECT id FROM huvudman_anmalan ORDER BY id LIMIT 1")[0]
 
     _byt(client, "HUVUDMAN")
