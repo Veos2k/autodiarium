@@ -160,69 +160,79 @@ def registrera_rutter(app):
         finally:
             conn.close()
 
+    @app.get("/api/styrdokument/sok-beslut")
+    async def styrdokument_sok_beslut(request: Request, q: str = ""):
+        """Sök bland alla handlingar och ärenden efter ett signerat protokoll eller beslutsärende (2026-12-17).
+        HUVUDMAN ser bara registrerade styrelseprotokoll."""
+        user = require_role(request, "ADMIN", "BESLUTSFATTARE", "HUVUDMAN")
+        conn = get_db()
+        try:
+            res = sd.sok_beslut_kandidater(conn, q=q, endast_protokoll=(user["roll"] == "HUVUDMAN"))
+        finally:
+            conn.close()
+        return JSONResponse(res, headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/styrdokument/sok-handling")
+    async def styrdokument_sok_handling(request: Request, nyckel: str = "", q: str = ""):
+        """Sök bland alla uppladdade handlingar (med originalfil) för att koppla styrdokument eller egen IHP (2026-12-17)."""
+        user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+        if nyckel == "ihp":
+            if user["roll"] != "ADMIN":
+                raise HTTPException(403, "Bara registratorn söker handlingar till informationshanteringsplanen.")
+        elif not sd.far_koppla(user, nyckel):
+            raise HTTPException(403, "Bara registratorn söker handlingar till det här styrdokumentet.")
+        conn = get_db()
+        try:
+            res = sd.sok_handling_kandidater(conn, nyckel, q=q)
+        finally:
+            conn.close()
+        return JSONResponse(res, headers={"Cache-Control": "no-store"})
+
     @app.post("/api/styrdokument/{nyckel}/sok-handlingar")
     async def styrdokument_sok_handlingar(request: Request, nyckel: str):
-        """Låt AI-stödet söka fram befintliga handlingar i diariet som matchar styrdokumentet (SK2, 2026-12-16)."""
+        """Låt AI-stödet söka fram befintliga handlingar i diariet som matchar styrdokumentet eller IHP (SK2)."""
         import asyncio
         from html import escape
         user = require_role(request, "ADMIN", "BESLUTSFATTARE")
-        if not sd.far_koppla(user, nyckel):
+        if nyckel == "ihp":
+            if user["roll"] != "ADMIN":
+                raise HTTPException(403, "Bara registratorn söker handlingar till informationshanteringsplanen.")
+        elif not sd.far_koppla(user, nyckel):
             raise HTTPException(403, "Bara registratorn söker handlingar till det här styrdokumentet.")
 
         def _kor():
             conn = get_db()
             try:
-                return sd.sok_passande_handlingar(conn, nyckel), sd.valen(nyckel), sd.beslut_kandidater(conn)
+                return sd.sok_passande_handlingar(conn, nyckel)
             finally:
                 conn.close()
 
         try:
-            res, valen, beslut_kand = await asyncio.to_thread(_kor)
+            res = await asyncio.to_thread(_kor)
         except LookupError as e:
             raise HTTPException(404, str(e))
 
+        mal_id = "ihp-egen-handling" if nyckel == "ihp" else "sd-koppla-handling"
         delar = [f'<p class="notis" role="status">{escape(res["meddelande"])}</p>']
         if res["traffar"]:
-            val_html = ""
-            if valen:
-                val_rader = "".join(
-                    f'<label><input type="radio" name="val" value="{escape(kod)}" required> {escape(etikett)}</label> '
-                    for kod, etikett in valen.items()
-                )
-                val_html = f'<div class="sd-traff-val">{val_rader}</div>'
-            senaste_ref = beslut_kand.get("senaste") or ""
-            opts = ['<option value="">Inget protokoll valt (kryssa Underskrivet i stället)</option>']
-            if beslut_kand["handlingar"]:
-                opts.append('<optgroup label="Protokoll och beslutshandlingar">')
-                for x in beslut_kand["handlingar"]:
-                    sel = " selected" if x["ref"] == senaste_ref else ""
-                    opts.append(f'<option value="{escape(x["ref"])}"{sel}>{escape(x["etikett"])}</option>')
-                opts.append("</optgroup>")
-            if beslut_kand["arenden"]:
-                opts.append('<optgroup label="Ärenden">')
-                for x in beslut_kand["arenden"]:
-                    sel = " selected" if x["ref"] == senaste_ref else ""
-                    opts.append(f'<option value="{escape(x["ref"])}"{sel}>{escape(x["etikett"])}</option>')
-                opts.append("</optgroup>")
-            beslut_select = "".join(opts)
-            delar.append('<ul class="lista" id="sd-ai-traff-lista">')
+            delar.append('<ul class="sd-ai-lista" id="sd-ai-traff-lista">')
             for t in res["traffar"]:
                 titel_rad = escape(t["beskrivning"] or t["filnamn"] or f"Handling {t['id']}")
+                etikett = f"{t['diarienr']} – {t['beskrivning'] or t['filnamn'] or ('Handling ' + str(t['id']))}"
+                if t.get("process_kod"):
+                    etikett += f" ({t['process_kod']})"
                 fil_rad = f' <small>({escape(t["filnamn"])})</small>' if t["filnamn"] and t["filnamn"] != t["beskrivning"] else ""
                 koppl_rad = f' <span class="badge">Redan kopplad till {escape(t["kopplad_till"])}</span>' if t.get("kopplad_till") else ""
                 delar.append(
-                    f'<li><strong>{escape(t["diarienr"])}</strong>: {titel_rad}{fil_rad}{koppl_rad} '
-                    f'· <a href="/handlingar/{t["id"]}" target="_blank" rel="noopener">Öppna handlingen</a>'
+                    f'<li class="sd-ai-rad"><div class="sd-ai-info">'
+                    f'<strong>{escape(t["diarienr"])}</strong>: {titel_rad}{fil_rad}{koppl_rad}'
                     f'<br><small>{escape(t["skal"])}</small>'
-                    f'<form hx-post="/api/styrdokument/{escape(nyckel)}/koppla-handling" hx-disabled-elt="find button" '
-                    f'data-kraver-inmatning class="knapprad sd-traff-form">'
-                    f'<input type="hidden" name="handling_id" value="{t["id"]}">'
-                    f'{val_html}'
-                    f'<select name="beslut_ref" aria-label="Signerat protokoll eller ärende">{beslut_select}</select>'
-                    f'<input type="text" name="beslut_paragraf" maxlength="30" placeholder="§ (valfritt)" aria-label="Paragraf" class="sd-paragraf-kort">'
-                    f'<label><input type="checkbox" name="bekraftar" value="1"> Underskrivet i sig</label>'
-                    f'<button type="submit" class="liten">Välj som gällande</button>'
-                    f'</form></li>'
+                    f'</div><div class="sd-ai-knappar">'
+                    f'<a class="knapp sekundar liten" href="/handlingar/{t["id"]}" target="_blank" rel="noopener">Öppna</a>'
+                    f'<button type="button" class="liten" data-valj-handling="{t["id"]}" '
+                    f'data-valj-etikett="{escape(etikett)}" data-valj-url="/handlingar/{t["id"]}" '
+                    f'data-valj-mal="{mal_id}">Välj i formuläret</button>'
+                    f'</div></li>'
                 )
             delar.append("</ul>")
         return Response("".join(delar), media_type="text/html")

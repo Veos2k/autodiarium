@@ -1,0 +1,24 @@
+{# Sökbar väljare för signerat styrelseprotokoll eller beslutsärende + paragraf (beslut av användaren 2026-12-17).
+   Fungerar utan JavaScript (vanlig select) och utökas med direktsökning i hela diariet av app.js. #}
+<div class="sd-sok-valjare" data-sok-valjare="beslut" data-sok-url="/api/styrdokument/sok-beslut" data-select-id="{{ beslut_select_id }}">
+    <div class="sd-beslut-rad">
+        <div class="form-row sd-beslut-kol">
+            <label for="{{ beslut_select_id }}-sok">Signerat styrelseprotokoll eller beslutsärende</label>
+            <div class="sd-sok-rad">
+                <input type="search" id="{{ beslut_select_id }}-sok" class="sd-sok-input" placeholder="Sök i alla handlingar (diarienummer, titel, filnamn eller text) …" autocomplete="off">
+                <button type="button" class="sekundar liten sd-sok-knapp">Sök</button>
+            </div>
+            <div class="sd-sok-traffar" role="region" aria-live="polite" hidden></div>
+            <select id="{{ beslut_select_id }}" name="beslut_ref" class="sd-sok-select" aria-label="Signerat styrelseprotokoll eller beslutsärende">
+                <option value="">{{ beslut_tom_text }}</option>
+                {% if beslut_kand and beslut_kand.handlingar %}<optgroup label="Protokoll och beslutshandlingar">{% for x in beslut_kand.handlingar %}<option value="{{ x.ref }}"{% if x.ref == beslut_kand.senaste %} selected{% endif %}>{{ x.etikett }}</option>{% endfor %}</optgroup>{% endif %}
+                {% if beslut_kand and beslut_kand.arenden %}<optgroup label="Ärenden">{% for x in beslut_kand.arenden %}<option value="{{ x.ref }}"{% if x.ref == beslut_kand.senaste %} selected{% endif %}>{{ x.etikett }}</option>{% endfor %}</optgroup>{% endif %}
+            </select>
+            <div class="sd-vald-rad" hidden></div>
+        </div>
+        <div class="form-row sd-paragraf-kol">
+            <label for="{{ beslut_paragraf_id }}">Paragraf <small>(valfritt)</small></label>
+            <input type="text" id="{{ beslut_paragraf_id }}" name="beslut_paragraf" maxlength="30" placeholder="{{ beslut_paragraf_placeholder | default('t.ex. § 5') }}">
+        </div>
+    </div>
+</div>

@@ -172,37 +172,24 @@
 {% if kan_koppla %}
 <details class="kort" id="koppla-befintlig"{% if not g and not sd %} open{% endif %}>
 <summary>Finns dokumentet redan uppladdat i diariet? (Koppla befintlig handling)</summary>
-<p>Har du redan laddat upp det underskrivna dokumentet under Skapa? Koppla det här så slipper du ladda upp en dubblett — det blir gällande styrdokument direkt{% if g %}, i stället för det som gäller nu{% endif %}.</p>
-<div class="knapprad">
+<div class="kort-hjalp-rad">
+    <span>Koppla ett dokument som redan laddats upp under Skapa så slipper du dubbletter.</span>
+    {% call hjalp("sd-koppla-hjalp", "Om att koppla befintlig handling") %}Handlingen blir gällande styrdokument direkt{% if g %}, i stället för det som gäller nu{% endif %}. Väljer du ett signerat protokoll eller ärende behöver du inte kryssa i underskriftsrutan. Digitalt signerad PDF känns också igen automatiskt.{% endcall %}
+</div>
+<div class="knapprad sd-ai-verktyg">
     <button type="button" class="sekundar" id="sd-sok-ai-knapp" hx-post="/api/styrdokument/{{ d.nyckel }}/sok-handlingar" hx-target="#sd-ai-traffar" hx-indicator="#sd-sok-laddar" hx-disabled-elt="this">{{ ikon("sok") }} Låt AI söka passande handlingar</button>
     <span id="sd-sok-laddar" class="htmx-indicator"><small>Söker passande handlingar …</small></span>
 </div>
 <div id="sd-ai-traffar" aria-live="polite"></div>
 <form id="sd-koppla-form" hx-post="/api/styrdokument/{{ d.nyckel }}/koppla-handling" hx-disabled-elt="find button" data-kraver-inmatning>
-    <div class="form-row"><label for="sd-koppla-handling">Eller välj handling direkt ur listan</label>
-        <select id="sd-koppla-handling" name="handling_id" required>
-            <option value="">Välj handling …</option>
-            {% for k in kandidater %}
-            <option value="{{ k.id }}">{{ k.diarienr }} – {{ k.beskrivning or k.filnamn or ("Handling " ~ k.id) }}{% if k.process_kod %} ({{ k.process_kod }}){% endif %}{% if k.kopplad_till %} [redan kopplad]{% endif %}</option>
-            {% endfor %}
-        </select>
-    </div>
-    {% if valen %}<fieldset id="koppla-val"><legend>Vad beslutade styrelsen?</legend>
-    {% for kod, etikett in valen.items() %}<label><input type="radio" name="val" value="{{ kod }}" required> {{ etikett }}</label>
+    {% with handling_select_id="sd-koppla-handling", handling_nyckel=d.nyckel, handling_etikett="1. Välj eller sök handling i diariet", handling_kandidater=kandidater, handling_forvald_id=None %}{% include "_handling_valjare.html" %}{% endwith %}
+    {% if valen %}<fieldset id="koppla-val" class="sd-beslut-val"><legend>Vad beslutade styrelsen?</legend>
+    {% for kod, etikett in valen.items() %}<label class="sd-kryss-rad"><input type="radio" name="val" value="{{ kod }}" required> <span>{{ etikett }}</span></label>
     {% endfor %}</fieldset>{% endif %}
-    <fieldset class="sd-beslut-val"><legend>Hur är dokumentet fastställt?</legend>
-        <div class="form-row"><label for="sd-koppla-beslut">Signerat protokoll eller beslutsärende (ersätter egen underskrift på dokumentet)</label>
-            <select id="sd-koppla-beslut" name="beslut_ref">
-                <option value="">Inget valt – dokumentet är underskrivet i sig</option>
-                {% if beslut_kand.handlingar %}<optgroup label="Protokoll och beslutshandlingar">{% for x in beslut_kand.handlingar %}<option value="{{ x.ref }}"{% if x.ref == beslut_kand.senaste %} selected{% endif %}>{{ x.etikett }}</option>{% endfor %}</optgroup>{% endif %}
-                {% if beslut_kand.arenden %}<optgroup label="Ärenden">{% for x in beslut_kand.arenden %}<option value="{{ x.ref }}"{% if x.ref == beslut_kand.senaste %} selected{% endif %}>{{ x.etikett }}</option>{% endfor %}</optgroup>{% endif %}
-            </select>
-        </div>
-        <div class="form-row"><label for="sd-koppla-paragraf">Paragraf i protokollet (valfritt)</label>
-            <input type="text" id="sd-koppla-paragraf" name="beslut_paragraf" maxlength="30" placeholder="t.ex. § 7">
-        </div>
-        <label><input type="checkbox" name="bekraftar" value="1"> Eller: dokumentet är underskrivet i sig.</label>
-        <p><small>Väljer du ett signerat protokoll eller ärende ovan behöver du inte kryssa i rutan. Digitalt signerad PDF känns också igen automatiskt.</small></p>
+    <fieldset class="sd-beslut-val"><legend>2. Hur är dokumentet fastställt?</legend>
+        {% with beslut_select_id="sd-koppla-beslut", beslut_paragraf_id="sd-koppla-paragraf", beslut_tom_text="Inget protokoll valt – dokumentet är underskrivet i sig", beslut_paragraf_placeholder="t.ex. § 7" %}{% include "_beslut_valjare.html" %}{% endwith %}
+        <div class="sd-eller-rad"><span>eller</span></div>
+        <label class="sd-kryss-rad"><input type="checkbox" name="bekraftar" value="1"> <span>Dokumentet är underskrivet i sig</span></label>
     </fieldset>
     <div class="knapprad"><button type="submit">Koppla vald handling som gällande</button></div>
 </form>
@@ -215,23 +202,18 @@
 <form hx-post="/api/styrdokument/{{ d.nyckel }}/fardigt" hx-encoding="multipart/form-data" hx-disabled-elt="find button" data-kraver-inmatning>
     <div class="form-row"><label for="sd-fardigt">Det underskrivna dokumentet (PDF, Word, JPG eller PNG)</label>
         <input type="file" id="sd-fardigt" name="file" accept="{{ accept }}" required></div>
-    {% if valen %}<fieldset id="fardigt-val"><legend>Vad beslutade styrelsen?</legend>
-    {% for kod, etikett in valen.items() %}<label><input type="radio" name="val" value="{{ kod }}" required> {{ etikett }}</label>
+    {% if valen %}<fieldset id="fardigt-val" class="sd-beslut-val"><legend>Vad beslutade styrelsen?</legend>
+    {% for kod, etikett in valen.items() %}<label class="sd-kryss-rad"><input type="radio" name="val" value="{{ kod }}" required> <span>{{ etikett }}</span></label>
     {% endfor %}</fieldset>{% endif %}
     {% if kan_koppla %}
-    <div class="form-row"><label for="sd-fardigt-beslut">Eller fastställt i signerat protokoll / ärende (valfritt)</label>
-        <select id="sd-fardigt-beslut" name="beslut_ref">
-            <option value="">Inget valt – dokumentet är underskrivet i sig</option>
-            {% if beslut_kand.handlingar %}<optgroup label="Protokoll och beslutshandlingar">{% for x in beslut_kand.handlingar %}<option value="{{ x.ref }}"{% if x.ref == beslut_kand.senaste %} selected{% endif %}>{{ x.etikett }}</option>{% endfor %}</optgroup>{% endif %}
-            {% if beslut_kand.arenden %}<optgroup label="Ärenden">{% for x in beslut_kand.arenden %}<option value="{{ x.ref }}"{% if x.ref == beslut_kand.senaste %} selected{% endif %}>{{ x.etikett }}</option>{% endfor %}</optgroup>{% endif %}
-        </select>
-    </div>
-    <div class="form-row"><label for="sd-fardigt-paragraf">Paragraf i protokollet (valfritt)</label>
-        <input type="text" id="sd-fardigt-paragraf" name="beslut_paragraf" maxlength="30" placeholder="t.ex. § 7">
-    </div>
+    <fieldset class="sd-beslut-val"><legend>Fastställt i signerat protokoll / ärende (valfritt)</legend>
+        {% with beslut_select_id="sd-fardigt-beslut", beslut_paragraf_id="sd-fardigt-paragraf", beslut_tom_text="Inget protokoll valt – dokumentet är underskrivet i sig", beslut_paragraf_placeholder="t.ex. § 7" %}{% include "_beslut_valjare.html" %}{% endwith %}
+        <div class="sd-eller-rad"><span>eller</span></div>
+        <label class="sd-kryss-rad"><input type="checkbox" name="bekraftar" value="1"> <span>Dokumentet är underskrivet i sig</span></label>
+    </fieldset>
+    {% else %}
+    <label class="sd-kryss-rad"><input type="checkbox" name="bekraftar" value="1"> <span>Dokumentet är underskrivet.</span></label>
     {% endif %}
-    <label><input type="checkbox" name="bekraftar" value="1"> Dokumentet är underskrivet.</label>
-    <p><small>En digitalt signerad PDF känner diariet igen själv.{% if kan_koppla %} Om du valt ett signerat protokoll ovan behöver du inte heller kryssa i rutan.{% endif %}</small></p>
     <div class="knapprad"><button type="submit">Registrera det underskrivna dokumentet</button></div>
 </form>
 </details>

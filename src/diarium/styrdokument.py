@@ -879,6 +879,194 @@ def _lanka_protokoll_beslut(conn, styrdok_id, beslut_handling_id, beslut_arende_
                 )
 
 
+_EJ_VALBAR_TEXT = {
+    "ogranskad": "Väntar på granskning — godkänn handlingen först",
+    "ej_allman": "Inte allmän handling",
+    "sekretess": "Sekretessmarkerad — kan inte anges här",
+}
+
+
+def _matchar_sok(q, *texter):
+    """Sant om varje ord i sökfrågan q finns i någon av texterna (case-insensitive)."""
+    ord_ = [w for w in (q or "").lower().split() if w]
+    if not ord_:
+        return True
+    hay = " ".join(str(t or "") for t in texter).lower()
+    return all(w in hay for w in ord_)
+
+
+def sok_beslut_kandidater(conn, q="", endast_protokoll=False, limit=30):
+    """Sök i ALLA handlingar och ärenden efter ett signerat protokoll eller beslutsärende (beslut av användaren
+    2026-12-17). Returnerar valbara träffar samt icke-3.x-handlingar som matchade men inte får väljas än (med skäl
+    och länk), så användaren alltid ser varför en uppladdad handling inte syns."""
+    from .service import diarienummer
+    prot_map = {
+        r["handling_id"]: r["sammantrade"]
+        for r in conn.execute("SELECT handling_id, sammantrade FROM styrelse_protokoll ORDER BY sammantrade DESC, id DESC")
+    }
+    q_ren = (q or "").strip()
+    if endast_protokoll:
+        h_rader = conn.execute(
+            "SELECT h.id, h.lopnr, h.beskrivning, h.process_kod, h.handlingstyp, h.avsandare, h.mottagare, "
+            "h.sekretess_lagrum, h.sekretess_falt, h.allman_status, h.granskad_av, h.gallrad_at, h.makulerad_at, "
+            "COALESCE(h.upprattad_at, h.inkom_at) AS datum, "
+            "(SELECT a.arende_nr FROM arende a WHERE a.id = h.arende_id) AS arende_nr, "
+            "(SELECT f.ursprungsnamn FROM fil f WHERE f.handling_id = h.id AND f.roll = 'ORIGINAL' ORDER BY f.id LIMIT 1) AS filnamn, "
+            "'' AS text "
+            "FROM handling h JOIN styrelse_protokoll p ON p.handling_id = h.id "
+            "WHERE h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+            "ORDER BY p.sammantrade DESC, h.id DESC"
+        ).fetchall()
+    else:
+        h_rader = conn.execute(
+            "SELECT h.id, h.lopnr, h.beskrivning, h.process_kod, h.handlingstyp, h.avsandare, h.mottagare, "
+            "h.sekretess_lagrum, h.sekretess_falt, h.allman_status, h.granskad_av, h.gallrad_at, h.makulerad_at, "
+            "COALESCE(h.upprattad_at, h.inkom_at) AS datum, "
+            "(SELECT a.arende_nr FROM arende a WHERE a.id = h.arende_id) AS arende_nr, "
+            "(SELECT f.ursprungsnamn FROM fil f WHERE f.handling_id = h.id AND f.roll = 'ORIGINAL' ORDER BY f.id LIMIT 1) AS filnamn, "
+            "(SELECT COALESCE(f.extraherad_text, '') FROM fil f WHERE f.handling_id = h.id AND f.roll IN ('ORIGINAL', 'OCR') "
+            " ORDER BY CASE WHEN f.roll = 'ORIGINAL' AND COALESCE(f.extraherad_text, '') != '' THEN 0 ELSE 1 END, f.id LIMIT 1) AS text "
+            "FROM handling h "
+            "WHERE h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+            "ORDER BY CASE "
+            "  WHEN EXISTS (SELECT 1 FROM styrelse_protokoll p WHERE p.handling_id = h.id) THEN 0 "
+            "  WHEN lower(COALESCE(h.beskrivning, '') || ' ' || COALESCE(h.handlingstyp, '')) LIKE '%protokoll%' THEN 1 "
+            "  WHEN lower(COALESCE(h.beskrivning, '') || ' ' || COALESCE(h.handlingstyp, '')) LIKE '%styrelse%' THEN 2 "
+            "  WHEN h.process_kod IN ('1.1', '1.2') THEN 3 "
+            "  ELSE 4 END, COALESCE(h.upprattad_at, h.inkom_at) DESC, h.id DESC"
+        ).fetchall()
+
+    valbara = []
+    ej_valbara = []
+    for r in h_rader:
+        if str(r["process_kod"] or "").startswith("3."):
+            continue
+        dnr = diarienummer(r["lopnr"], r["arende_nr"]) or f"#{r['id']}"
+        namn = (r["beskrivning"] or r["filnamn"] or f"Handling {r['id']}").strip()
+        samm = prot_map.get(r["id"]) or ""
+        if q_ren and not _matchar_sok(q_ren, dnr, namn, r["filnamn"], r["handlingstyp"], r["avsandare"],
+                                      r["mottagare"], r["process_kod"], samm, (r["text"] or "")[:4000]):
+            continue
+        orsak = _handling_ogiltig_orsak(r)
+        if orsak:
+            if not endast_protokoll and orsak in _EJ_VALBAR_TEXT and len(ej_valbara) < 10:
+                ej_valbara.append({
+                    "id": r["id"],
+                    "dnr": dnr,
+                    "etikett": f"{dnr} – {namn}",
+                    "orsak": orsak,
+                    "orsak_text": _EJ_VALBAR_TEXT[orsak],
+                    "url": f"/handlingar/{r['id']}",
+                })
+            continue
+        if len(valbara) < limit:
+            prefix = f"Styrelseprotokoll {samm} · " if samm else ""
+            valbara.append({
+                "ref": f"h:{r['id']}",
+                "typ": "handling",
+                "dnr": dnr,
+                "etikett": f"{prefix}{dnr} – {namn}",
+                "datum": (r["datum"] or "")[:10],
+                "process_kod": r["process_kod"] or "",
+                "ar_protokoll": bool(samm),
+                "url": f"/handlingar/{r['id']}" if not endast_protokoll else "",
+            })
+
+    if not endast_protokoll and len(valbara) < limit:
+        a_rader = conn.execute(
+            "SELECT id, arende_nr, rubrik, process_kod, oppnad_at FROM arende WHERE typ = 'ARENDE' "
+            "ORDER BY CASE "
+            "  WHEN lower(COALESCE(rubrik, '')) LIKE '%protokoll%' OR lower(COALESCE(rubrik, '')) LIKE '%styrelse%' THEN 0 "
+            "  WHEN process_kod IN ('1.1', '1.2') THEN 1 ELSE 2 END, oppnad_at DESC, id DESC"
+        ).fetchall()
+        for a in a_rader:
+            if str(a["process_kod"] or "").startswith("3."):
+                continue
+            anr = a["arende_nr"] or f"#{a['id']}"
+            rub = (a["rubrik"] or "Ärende").strip()
+            if q_ren and not _matchar_sok(q_ren, anr, rub, a["process_kod"]):
+                continue
+            valbara.append({
+                "ref": f"a:{a['id']}",
+                "typ": "arende",
+                "dnr": anr,
+                "etikett": f"Ärende {anr} – {rub}",
+                "datum": (a["oppnad_at"] or "")[:10],
+                "process_kod": a["process_kod"] or "",
+                "ar_protokoll": False,
+                "url": f"/arenden/{a['id']}",
+            })
+            if len(valbara) >= limit:
+                break
+    return {"valbara": valbara, "ej_valbara": ej_valbara}
+
+
+def sok_handling_kandidater(conn, nyckel, q="", limit=30):
+    """Sök i ALLA uppladdade handlingar (med originalfil) som kan kopplas till ett styrdokument eller IHP
+    (beslut av användaren 2026-12-17). Returnerar valbara och ej valbara (aldrig 3.x elevhandlingar)."""
+    from .service import diarienummer
+    kopplade = {
+        r["handling_id"]: r["nyckel"]
+        for r in conn.execute("SELECT handling_id, nyckel FROM styrdokument WHERE status = 'GALLER' AND handling_id IS NOT NULL")
+    }
+    q_ren = (q or "").strip()
+    rader = conn.execute(
+        "SELECT h.id, h.lopnr, h.arende_id, h.beskrivning, h.process_kod, h.handlingstyp, h.sekretess_lagrum, "
+        "h.sekretess_falt, h.allman_status, h.granskad_av, h.gallrad_at, h.makulerad_at, "
+        "COALESCE(h.upprattad_at, h.inkom_at) AS datum, "
+        "(SELECT a.arende_nr FROM arende a WHERE a.id = h.arende_id) AS arende_nr, "
+        "(SELECT f.ursprungsnamn FROM fil f WHERE f.handling_id = h.id AND f.roll = 'ORIGINAL' ORDER BY f.id LIMIT 1) AS filnamn, "
+        "(SELECT COALESCE(f.extraherad_text, '') FROM fil f WHERE f.handling_id = h.id AND f.roll IN ('ORIGINAL', 'OCR') "
+        " ORDER BY CASE WHEN f.roll = 'ORIGINAL' AND COALESCE(f.extraherad_text, '') != '' THEN 0 ELSE 1 END, f.id LIMIT 1) AS text "
+        "FROM handling h "
+        "WHERE h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+        "AND EXISTS (SELECT 1 FROM fil f WHERE f.handling_id = h.id AND f.roll = 'ORIGINAL') "
+        "ORDER BY CASE WHEN h.process_kod IN ('1.1', '1.2') THEN 0 WHEN h.process_kod IS NULL THEN 1 ELSE 2 END, "
+        "COALESCE(h.upprattad_at, h.inkom_at) DESC, h.id DESC"
+    ).fetchall()
+    valbara = []
+    ej_valbara = []
+    for r in rader:
+        if str(r["process_kod"] or "").startswith("3."):
+            continue
+        dnr = diarienummer(r["lopnr"], r["arende_nr"]) or f"#{r['id']}"
+        namn = (r["beskrivning"] or r["filnamn"] or f"Handling {r['id']}").strip()
+        if q_ren and not _matchar_sok(q_ren, dnr, namn, r["filnamn"], r["handlingstyp"], r["process_kod"],
+                                      (r["text"] or "")[:4000]):
+            continue
+        orsak = _handling_ogiltig_orsak(r, nyckel)
+        if orsak:
+            if orsak in _EJ_VALBAR_TEXT and len(ej_valbara) < 10:
+                ej_valbara.append({
+                    "id": r["id"],
+                    "dnr": dnr,
+                    "etikett": f"{dnr} – {namn}",
+                    "orsak": orsak,
+                    "orsak_text": _EJ_VALBAR_TEXT[orsak],
+                    "url": f"/handlingar/{r['id']}",
+                })
+            continue
+        if len(valbara) < limit:
+            k_nyckel = kopplade.get(r["id"])
+            etikett = f"{dnr} – {namn}"
+            if r["process_kod"]:
+                etikett += f" ({r['process_kod']})"
+            if k_nyckel:
+                etikett += " [redan kopplad]"
+            valbara.append({
+                "id": r["id"],
+                "ref": str(r["id"]),
+                "dnr": dnr,
+                "etikett": etikett,
+                "filnamn": (r["filnamn"] or "").strip(),
+                "datum": (r["datum"] or "")[:10],
+                "process_kod": r["process_kod"] or "",
+                "kopplad_till": NAMN.get(k_nyckel, k_nyckel) if k_nyckel else None,
+                "url": f"/handlingar/{r['id']}",
+            })
+    return {"valbara": valbara, "ej_valbara": ej_valbara}
+
+
 def beslut_kandidater(conn):
     """Möjliga protokoll (handlingar) och ärenden som kan utgöra undertecknat beslut för ett styrdokument (SK4)."""
     from .service import diarienummer
@@ -896,8 +1084,9 @@ def beslut_kandidater(conn):
         "ORDER BY CASE "
         "  WHEN EXISTS (SELECT 1 FROM styrelse_protokoll p WHERE p.handling_id = h.id) THEN 0 "
         "  WHEN lower(COALESCE(h.beskrivning, '') || ' ' || COALESCE(h.handlingstyp, '')) LIKE '%protokoll%' THEN 1 "
-        "  WHEN h.process_kod IN ('1.1', '1.2') THEN 2 "
-        "  ELSE 3 END, COALESCE(h.upprattad_at, h.inkom_at) DESC, h.id DESC LIMIT 60"
+        "  WHEN lower(COALESCE(h.beskrivning, '') || ' ' || COALESCE(h.handlingstyp, '')) LIKE '%styrelse%' THEN 2 "
+        "  WHEN h.process_kod IN ('1.1', '1.2') THEN 3 "
+        "  ELSE 4 END, COALESCE(h.upprattad_at, h.inkom_at) DESC, h.id DESC LIMIT 80"
     ).fetchall()
     handlingar = []
     for r in h_rader:
@@ -1079,12 +1268,15 @@ def _nyckelord_poang(nyckel, titel_txt, lagstod, kand):
 
 def sok_passande_handlingar(conn, nyckel, max_traffar=5):
     """Låt AI-stödet (med deterministisk fallback) föreslå befintliga handlingar i diariet som matchar styrdokumentet
-    (SK2, beslut av användaren 2026-12-16)."""
-    dok = next((d for d in dokument(conn) if d[0] == nyckel), None)
-    if not dok or nyckel in ("ihp", "delegation"):
-        raise LookupError("Dokumentet finns inte.")
-    _, namn, _, _, av, lagstod = dok
-    kandidater = kandidat_handlingar(conn, nyckel, limit=30)
+    eller informationshanteringsplanen (SK2, 2026-12-16; utökad till IHP 2026-12-17)."""
+    if nyckel == "ihp":
+        namn, av, lagstod = "Informationshanteringsplan (dokumenthanteringsplan)", "Styrelsen", "29 kap. 16 f § skollagen, arkivlagen"
+    else:
+        dok = next((d for d in dokument(conn) if d[0] == nyckel), None)
+        if not dok or nyckel == "delegation":
+            raise LookupError("Dokumentet finns inte.")
+        _, namn, _, _, av, lagstod = dok
+    kandidater = kandidat_handlingar(conn, nyckel, limit=40)
     if not kandidater:
         return {"traffar": [], "kalla": "sok", "meddelande": "Det finns inga uppladdade handlingar att matcha mot än."}
 

@@ -3874,37 +3874,210 @@ document.addEventListener('submit', e => {
     });
 })();
 
-// En ?-förklaring läggs där den får plats i fönstret. Den ligger fast i fönstret, så att en ruta med
-// overflow (till exempel formuläret under Ändra uppgifter) inte klipper texten (användaren 2026-10-08).
-function hjalpPlacera(d) {
-    const t = d.querySelector('.hjalp-text'), s = d.querySelector('summary');
-    if (!t || !s) return;
-    const r = s.getBoundingClientRect(), kant = 8;
-    t.style.position = 'fixed'; t.style.left = '0px'; t.style.top = '0px';
-    t.style.maxHeight = Math.max(120, window.innerHeight - kant * 2) + 'px';
-    const w = t.offsetWidth, h = t.offsetHeight;
-    const x = Math.max(kant, Math.min(r.left, window.innerWidth - w - kant));
-    let y = r.bottom + 5;
-    if (y + h > window.innerHeight - kant) {
-        const over = r.top - h - 5;
-        y = over >= kant ? over : Math.max(kant, window.innerHeight - h - kant);
-    }
-    t.style.left = x + 'px'; t.style.top = y + 'px';
-}
-document.addEventListener('toggle', e => {
-    if (e.target.matches && e.target.matches('details.hjalp') && e.target.open) hjalpPlacera(e.target);
-}, true);
-['scroll', 'resize'].forEach(h => window.addEventListener(h, () => {
-    document.querySelectorAll('details.hjalp[open]').forEach(hjalpPlacera);
-}, {passive: true, capture: true}));
+// ?-förklaringar hanteras av den delade static/hjalp.js (laddas i både base.html och inloggningssidor).
+window._vikStang = d => vik(d, false);
 
-// En ?-förklaring stängs när man klickar någon annanstans eller trycker Esc.
-document.addEventListener('click', e => {
-    document.querySelectorAll('details.hjalp[open]').forEach(d => { if (!d.contains(e.target)) vik(d, false); });
-});
-document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') document.querySelectorAll('details.hjalp[open]').forEach(d => vik(d, false));
-});
+// Sökbar handling- och protokollväljare på IHP och styrdokument ([data-sok-valjare], beslut av användaren 2026-12-17).
+(function () {
+    function sattVal(wrap, ref, etikett, url) {
+        const sel = document.getElementById(wrap.dataset.selectId);
+        if (!sel) return;
+        if (ref) {
+            let opt = [...sel.options].find(o => o.value === String(ref));
+            if (!opt) {
+                opt = document.createElement('option');
+                opt.value = String(ref);
+                opt.textContent = etikett || String(ref);
+                sel.appendChild(opt);
+            } else if (etikett) {
+                opt.textContent = etikett;
+            }
+            sel.value = String(ref);
+        } else {
+            sel.value = '';
+        }
+        sel.dispatchEvent(new Event('change', {bubbles: true}));
+        uppdateraVald(wrap, url);
+    }
+
+    function uppdateraVald(wrap, url) {
+        const sel = document.getElementById(wrap.dataset.selectId);
+        const pill = wrap.querySelector('.sd-vald-rad');
+        if (!sel || !pill) return;
+        const val = sel.value;
+        pill.textContent = '';
+        if (!val) {
+            pill.hidden = true;
+            return;
+        }
+        const opt = sel.selectedOptions[0];
+        const text = opt ? opt.textContent : val;
+        const etikett = document.createElement('span');
+        etikett.className = 'sd-vald-text';
+        const b = document.createElement('strong');
+        b.textContent = 'Vald: ';
+        etikett.append(b, document.createTextNode(text));
+        pill.appendChild(etikett);
+        let lankUrl = url || '';
+        if (!lankUrl) {
+            if (val.startsWith('h:')) lankUrl = '/handlingar/' + val.slice(2);
+            else if (val.startsWith('a:')) lankUrl = '/arenden/' + val.slice(2);
+            else if (/^\d+$/.test(val)) lankUrl = '/handlingar/' + val;
+        }
+        if (lankUrl) {
+            const a = document.createElement('a');
+            a.href = lankUrl; a.target = '_blank'; a.rel = 'noopener';
+            a.textContent = 'Öppna';
+            a.className = 'sd-vald-lank';
+            pill.appendChild(a);
+        }
+        const rensa = document.createElement('button');
+        rensa.type = 'button'; rensa.className = 'lank-knapp sd-vald-rensa';
+        rensa.textContent = 'Rensa';
+        rensa.addEventListener('click', () => sattVal(wrap, '', '', ''));
+        pill.appendChild(rensa);
+        pill.hidden = false;
+    }
+
+    function initValjare(wrap) {
+        if (wrap._sdInit) return;
+        wrap._sdInit = true;
+        const inp = wrap.querySelector('.sd-sok-input');
+        const btn = wrap.querySelector('.sd-sok-knapp');
+        const box = wrap.querySelector('.sd-sok-traffar');
+        const sel = document.getElementById(wrap.dataset.selectId);
+        if (!inp || !box || !sel) return;
+        let timer = null, sek = 0;
+
+        uppdateraVald(wrap);
+        sel.addEventListener('change', () => uppdateraVald(wrap));
+
+        async function sok() {
+            const nr = ++sek;
+            const bas = wrap.dataset.sokUrl || '';
+            const sep = bas.includes('?') ? '&' : '?';
+            box.hidden = false;
+            box.textContent = '';
+            const ladd = document.createElement('p');
+            ladd.className = 'sd-sok-status';
+            ladd.textContent = 'Söker i diariet …';
+            box.appendChild(ladd);
+            try {
+                const r = await fetch(bas + sep + 'q=' + encodeURIComponent(inp.value.trim()), {
+                    headers: {'Accept': 'application/json'}
+                });
+                if (nr !== sek) return;
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                const data = await r.json();
+                rita(data);
+            } catch (_) {
+                if (nr !== sek) return;
+                box.textContent = '';
+                const f = document.createElement('p');
+                f.className = 'sd-sok-status';
+                f.textContent = 'Sökningen misslyckades. Välj ur listan nedan eller försök igen.';
+                box.appendChild(f);
+            }
+        }
+
+        function rita(data) {
+            box.textContent = '';
+            const valbara = data.valbara || [];
+            const ej = data.ej_valbara || [];
+            if (!valbara.length && !ej.length) {
+                const tom = document.createElement('p');
+                tom.className = 'sd-sok-status';
+                tom.textContent = 'Inga matchande handlingar eller ärenden hittades.';
+                box.appendChild(tom);
+                return;
+            }
+            if (valbara.length) {
+                const ul = document.createElement('ul');
+                ul.className = 'sd-sok-lista';
+                valbara.forEach(item => {
+                    const li = document.createElement('li');
+                    const k = document.createElement('button');
+                    k.type = 'button'; k.className = 'sd-sok-val';
+                    const titel = document.createElement('span');
+                    titel.className = 'sd-sok-val-titel';
+                    titel.textContent = item.etikett;
+                    k.appendChild(titel);
+                    const meta = [item.datum, item.process_kod ? 'Process ' + item.process_kod : ''].filter(Boolean).join(' · ');
+                    if (meta) {
+                        const sm = document.createElement('small');
+                        sm.textContent = meta;
+                        k.appendChild(sm);
+                    }
+                    k.addEventListener('click', () => {
+                        sattVal(wrap, item.ref, item.etikett, item.url || '');
+                        box.hidden = true;
+                        inp.value = '';
+                    });
+                    li.appendChild(k);
+                    if (item.url) {
+                        const a = document.createElement('a');
+                        a.href = item.url; a.target = '_blank'; a.rel = 'noopener';
+                        a.className = 'sd-sok-oppna'; a.textContent = 'Öppna';
+                        li.appendChild(a);
+                    }
+                    ul.appendChild(li);
+                });
+                box.appendChild(ul);
+            }
+            if (ej.length) {
+                const rub = document.createElement('p');
+                rub.className = 'sd-sok-ej-rubrik';
+                rub.textContent = 'Hittades i diariet men kan inte väljas än:';
+                box.appendChild(rub);
+                const ul = document.createElement('ul');
+                ul.className = 'sd-sok-ej-lista';
+                ej.forEach(item => {
+                    const li = document.createElement('li');
+                    const info = document.createElement('span');
+                    info.textContent = item.etikett + ' — ' + item.orsak_text;
+                    li.appendChild(info);
+                    if (item.url) {
+                        const a = document.createElement('a');
+                        a.href = item.url; a.target = '_blank'; a.rel = 'noopener';
+                        a.textContent = 'Öppna handlingen';
+                        li.appendChild(a);
+                    }
+                    ul.appendChild(li);
+                });
+                box.appendChild(ul);
+            }
+        }
+
+        inp.addEventListener('input', () => {
+            clearTimeout(timer);
+            timer = setTimeout(sok, 200);
+        });
+        inp.addEventListener('keydown', e => {
+            if (e.key === 'Enter') { e.preventDefault(); clearTimeout(timer); sok(); }
+            if (e.key === 'Escape') { box.hidden = true; }
+        });
+        if (btn) btn.addEventListener('click', () => { clearTimeout(timer); sok(); });
+        document.addEventListener('click', e => { if (!wrap.contains(e.target)) box.hidden = true; });
+    }
+
+    function initAlla(rot) {
+        (rot || document).querySelectorAll('[data-sok-valjare]').forEach(initValjare);
+    }
+    initAlla(document);
+    document.body.addEventListener('htmx:afterSwap', e => initAlla(e.detail.elt));
+
+    document.addEventListener('click', e => {
+        const b = e.target.closest && e.target.closest('[data-valj-handling]');
+        if (!b) return;
+        const malId = b.dataset.valjMal;
+        const sel = malId && document.getElementById(malId);
+        const wrap = sel && sel.closest('[data-sok-valjare]');
+        if (wrap) {
+            sattVal(wrap, b.dataset.valjHandling, b.dataset.valjEtikett, b.dataset.valjUrl || '');
+            sel.focus();
+        }
+    });
+})();
 
 // Flikar (handlingens Ärende, Begäran, Makulera): knapparna står still, en panel i taget fälls ut under raden.
 document.querySelectorAll('[data-flikar]').forEach(rad => {

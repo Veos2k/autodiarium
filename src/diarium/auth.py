@@ -336,7 +336,7 @@ HUVUDMAN_VAGAR = re.compile(
     # Styrelsens rum (docs/plan/2026-12-14_styrelsens_rum.md, B1): styrelsen arbetar med styrdokumenten.
     r"|installningar/styrdokument(/[a-z_0-9]+(/redigera|/versioner(/\d+/fil)?)?)?"
     r"|api/styrdokument/[a-z_0-9]+/(utkast|fardigt|checka-ut|checka-in|slapp|puls|be-om|ladda-upp|kommentar)"
-    r"|api/styrdokument/kommentar/\d+/klar|api/styrelsen/protokoll(/\d+/beslut)?"
+    r"|api/styrdokument/sok-beslut|api/styrdokument/kommentar/\d+/klar|api/styrelsen/protokoll(/\d+/beslut)?"
     r"|api/styrdokument/\d+/(pdf|underskriven|ta-bort|skriv-under)"
     r"|hjalp|hjalp/handbok/huvudman"
     r"|loggut|epost-verifiera(/skicka|/kod)?|tema\.css|varumarke/logga)$")

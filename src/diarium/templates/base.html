@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="{{ statisk('app.css') }}">
     <link id="tema-css" rel="stylesheet" href="/tema.css{% if tema_forhand %}?tema={{ tema_forhand }}{% endif %}">
     <script src="{{ statisk('htmx.min.js') }}" defer></script>
+    <script src="{{ statisk('hjalp.js') }}" defer></script>
     <script src="{{ statisk('app.js') }}" defer></script>
 </head>
 {% set fler_roller = user and not user.visa_som_av and user.roller and (user.roller | length > 1) %}
