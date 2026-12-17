@@ -17,10 +17,12 @@ guard for Nextcloud.
 `{"status": "ok"|"manuell"|"fel"|"av", "minuter": <int>}`, or `503` when Autodiarium's database does not answer.
 
 1. Every 10 minutes: call the endpoint, timeout 30 s.
-2. Valid answer: save `minuter` and the time in a local state file. `ok` → the readers may only read; `manuell` → the
-   readers may write; `av` and `fel` → no change.
+2. Valid answer (`ok`, `manuell`, `av`): save `minuter` and the time in a local state file. `ok` → the readers may
+   only read; `manuell` → the readers may write; `av` → no change. `fel` → no change, and it does not move the saved
+   time (the outage clock keeps counting from the last valid answer).
 3. No valid answer (timeout, not `200`, bad JSON): if the last valid answer is older than the saved `minuter`
-   (240 if never) → the readers may write. Otherwise no change. This also works when Autodiarium is gone for good.
+   (default 240; no saved time counts as older) → the readers may write. Otherwise no change. This also works when
+   Autodiarium is gone for good.
 4. Change a permission only when it differs, and tell the readers when it changes (Nextcloud: a notification).
 5. The folder, the readers' group and the writer account come from the guard's own configuration, never from
    Autodiarium.

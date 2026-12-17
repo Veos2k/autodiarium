@@ -52,7 +52,8 @@ INSTALLNINGAR = {
 # Sköts av koden, aldrig i PUT /api/installningar.
 TILLSTAND = ("diariemapp_senast", "diariemapp_kontroll", "diariemapp_fel", "diariemapp_varningar", "diariemapp_antal",
              "diariemapp_kor", "diariemapp_vakt_senast", "diariemapp_lage_sedan", "diariemapp_innehall",
-             "diariemapp_hand", "diariemapp_rensa", "diariemapp_kontroll_text")
+             "diariemapp_hand", "diariemapp_rensa", "diariemapp_kontroll_text", "diariemapp_las_mig",
+             "diariemapp_ta_bort")
 LAGEN = {"av": "Av", "pa": "På", "manuell": "Manuellt"}
 TYPER = {"nextcloud": "Nextcloud"}
 
@@ -269,7 +270,9 @@ def _handlingens_filer(h, filer, store):
     ut, upptagna, n = [], set(), 0
     for f in filer:
         if not os.path.exists(store.path(f["sha256"])):
-            continue  # saknas i filförrådet: kan inte skrivas
+            # Filförrådet är sanningskällan: saknas en fil där får körningen inte fortsätta och tro att filen är
+            # borttagen ur diariet (då skulle mappens enda kopia tas bort, granskningen 2026-12-17 H1).
+            raise Otillganglig("En fil saknas i filförrådet. Mappen uppdaterades inte.")
         ext = filandelse(f["ursprungsnamn"], f["mime"])
         if f["roll"] == "MASKERAD":
             stam = f"{bas} (maskad {str(f['skapad_at'])[:10]})"
@@ -496,8 +499,10 @@ def onskat_trad(conn, store, nu=None):
     sd_rader = ["# Styrdokument som gäller", "", "| Titel | Diarienummer | Beslutat | Gäller från | Ses över senast | Fil |",
                 "|---|---|---|---|---|---|"]
     for d in sd_lista:
-        if not d.get("fil") or not os.path.exists(store.path(d["fil"]["sha256"])):
+        if not d.get("fil"):
             continue
+        if not os.path.exists(store.path(d["fil"]["sha256"])):
+            raise Otillganglig("En fil saknas i filförrådet. Mappen uppdaterades inte.")
         namn = _segment(sakert_namn(os.path.splitext(sd.kopians_namn(d))[0], 140), os.path.splitext(sd.kopians_namn(d))[1])
         D["Styrdokument/" + namn] = Onskad(f"styrdokument:{d['nyckel']}", d["fil"]["sha256"], None,
                                            (lambda s=d["fil"]["sha256"]: store.path(s)))
@@ -640,8 +645,12 @@ def _storlek(d):
         return None
 
 
+FORTECKNING_FEL = "Den manuella diarieförteckningen går inte att läsa. Kontrollera att filen är en Excel-fil (.xlsx)."
+
+
 def las_forteckning(data):
-    """Manuell diarieförteckning.xlsx som {"Handlingar": [dict], "Ärenden": [dict]} (rubrikraden som nycklar)."""
+    """Manuell diarieförteckning.xlsx som {"Handlingar": [dict], "Ärenden": [dict]} (rubrikraden som nycklar).
+    En trasig fil ger ValueError med en mening som går att visa (granskningen 2026-12-17 M4)."""
     from .infomentor import _las_xlsx
     ut = {}
     for blad in ("Handlingar", "Ärenden"):
@@ -649,6 +658,8 @@ def las_forteckning(data):
             rubrik, rader = _las_xlsx(data, blad=blad)
         except LookupError:
             rader, rubrik = [], []
+        except Exception:  # noqa: BLE001  ParseError, BadZipFile, KeyError m.m. ur en fil som en person har sparat
+            raise ValueError(FORTECKNING_FEL) from None
         rubrik = [str(r).strip() for r in rubrik]
         ut[blad] = [{k: str(r[i]).strip() if i < len(r) and r[i] is not None else "" for i, k in enumerate(rubrik)}
                     for r in rader if any(str(c).strip() for c in r)]
@@ -660,6 +671,12 @@ def _olasta(forteckning):
             if M_HANDLING.match(r.get("Diarienummer", "")) and not r.get("Inläst som")]
 
 
+def _olasta_arenden(forteckning):
+    """Ärenden som förts för hand och ännu inte har fått sina handlingar inlästa. De räknas som väntande."""
+    return [a for a in forteckning.get("Ärenden", [])
+            if M_ARENDE.match(a.get("Ärendenummer", "")) and not a.get("Inläst som")]
+
+
 def _hand_rader(conn, mal, post):
     """Hur många rader i den manuella förteckningen som väntar på att läsas in. Räknas bara om när filen har ändrats."""
     sparat = _json(conn, "diariemapp_hand", {})
@@ -667,7 +684,8 @@ def _hand_rader(conn, mal, post):
         return sparat["rader"]
     try:
         data, _ = mal.get(post.sokvag)
-        rader = len(_olasta(las_forteckning(data)))
+        f = las_forteckning(data)
+        rader = len(_olasta(f)) + len(_olasta_arenden(f))
     except Konflikt:
         rader = 0
     except ValueError:
@@ -701,11 +719,12 @@ def _spegellogg(conn):
 
 
 class _Korning:
-    def __init__(self, conn, mal, max_ops, max_sek):
+    def __init__(self, conn, mal, max_ops, max_sek, kraver_pa=False):
         self.conn, self.mal = conn, mal
         self.max_ops, self.slut = max_ops, time.monotonic() + max_sek
+        self.kraver_pa = kraver_pa
         self.ops = 0
-        self.klar = True  # blir False när gränsen för en körning nås
+        self.klar = True  # blir False när gränsen för en körning nås eller läget inte längre är På
         self.res = {"nya": 0, "flyttade": 0, "andrade": 0, "borttagna": 0, "konflikter": 0, "adopterade": 0}
         self.varningar = []
         self.rensa = set()
@@ -715,11 +734,21 @@ class _Korning:
             self.klar = False
         return self.klar
 
+    def far_skriva(self):
+        """Läget läses om före varje skrivning, borttagning och flytt: Manuellt eller Av ska stoppa en pågående
+        körning (granskningen 2026-12-17 H2)."""
+        if self.kraver_pa and varde(self.conn, "diariemapp") != "pa":
+            self.klar = False
+            return False
+        return self.rum()
+
     def varna(self, typ, sokvag):
         if (typ, sokvag) not in self.varningar:
             self.varningar.append((typ, sokvag))
 
     def purge(self, sokvagar):
+        if not self.far_skriva():
+            return
         self.rensa |= set(self.mal.purge(sokvagar))
 
 
@@ -734,7 +763,7 @@ def _skriv_en(k, M, finns, s, d):
             if r["nyckel"] != d.nyckel or (d.kalla_hash and r["kalla_hash"] != d.kalla_hash):
                 M[s] = _rad_spara(conn, s, d.nyckel, r["sha256"], d.kalla_hash, r["etag"])
             return
-        if not k.rum():
+        if not k.far_skriva():
             return
         data = d.data()
         sha = d.sha256 or _sha(data)
@@ -755,7 +784,7 @@ def _skriv_en(k, M, finns, s, d):
         k.res["andrade"] += 1
         k.purge([s])  # de gamla versionerna kan ha uppgifter som har tagits bort
         return
-    if s in finns or not k.rum():
+    if s in finns or not k.far_skriva():
         return  # något annat står där: det är redan en varning
     data = d.data()
     sha = d.sha256 or _sha(data)
@@ -771,13 +800,29 @@ def _skriv_en(k, M, finns, s, d):
     k.res["nya"] += 1
 
 
+def _genererad(d):
+    """Sann för en fil som Autodiarium bygger av databasen (inte en fil ur filförrådet)."""
+    return not d.nyckel.startswith(("fil:", "styrdokument:"))
+
+
+def _fil_sha(mal, s, p):
+    """Filkontrollsumman på servern, eller None om filen inte går att hämta."""
+    if p.sha256:
+        return p.sha256
+    try:
+        data, _ = mal.get(s)
+    except Konflikt:
+        return None
+    return _sha(data)
+
+
 def _kor(conn, store, mal, full=False, nu=None, max_ops=MAX_OPERATIONER, max_sek=MAX_SEKUNDER):
     """En körning: lista mappen, jämför med manifestet och det önskade trädet, och skriv skillnaden (bara i läget På).
     full=True är nattens kontroll: allt listas, 50 egna filer hämtas och kontrolleras, och rensningar görs om."""
     nu = nu or datetime.now(timezone.utc)
     lage = varde(conn, "diariemapp")
     skriv = lage == "pa"
-    k = _Korning(conn, mal, max_ops, max_sek)
+    k = _Korning(conn, mal, max_ops, max_sek, kraver_pa=skriv)
     finns, listade = _lista_allt(mal, full)
     D, antal = onskat_trad(conn, store, nu)
     M = _manifest(conn)
@@ -823,12 +868,28 @@ def _kor(conn, store, mal, full=False, nu=None, max_ops=MAX_OPERATIONER, max_sek
                 k.varna("VANTAR", s)
             continue
         d = D.get(s)
-        if d and d.sha256 and _samma(mal, p, d.sha256, _storlek(d)):
-            M[s] = _rad_spara(conn, s, d.nyckel, d.sha256, d.kalla_hash, p.etag)
-            k.res["adopterade"] += 1
-            continue
+        if d:
+            if d.sha256 and _samma(mal, p, d.sha256, _storlek(d)):
+                M[s] = _rad_spara(conn, s, d.nyckel, d.sha256, d.kalla_hash, p.etag)
+                k.res["adopterade"] += 1
+                continue
+            # Efter en återställning av manifestet står en egen genererad fil på sin reserverade sökväg utan rad.
+            # Den tas över och skrivs sedan om med If-Match om innehållet inte stämmer (xlsx/pdf har tidsstämplar).
+            if r is None and _genererad(d) and skriv:
+                server_sha = _fil_sha(mal, s, p)
+                if server_sha:
+                    M[s] = _rad_spara(conn, s, d.nyckel, server_sha, None, p.etag)
+                    k.res["adopterade"] += 1
+                    continue
+        if r is None and s in SENA and skriv:
+            server_sha = _fil_sha(mal, s, p)
+            if server_sha:
+                nyckel = "kontroll:manifest" if s == SENA[0] else "kontroll:spegellogg"
+                M[s] = _rad_spara(conn, s, nyckel, server_sha, None, p.etag)
+                k.res["adopterade"] += 1
+                continue
         if r and r["status"] == "BORTTAGEN" and r["sha256"] and _samma(mal, p, r["sha256"]):
-            if skriv and k.rum():
+            if skriv and k.far_skriva():
                 try:
                     mal.delete(s, if_match=p.etag)
                     k.res["borttagna"] += 1
@@ -848,7 +909,7 @@ def _kor(conn, store, mal, full=False, nu=None, max_ops=MAX_OPERATIONER, max_sek
         for f in sorted(behovs, key=lambda x: (x.count("/"), x)):
             if f in finns:
                 continue
-            if not k.rum():
+            if not k.far_skriva():
                 break
             try:
                 if mal.mkdir(f):
@@ -867,7 +928,7 @@ def _kor(conn, store, mal, full=False, nu=None, max_ops=MAX_OPERATIONER, max_sek
             gammal = pa_nyckel.get(d.nyckel)
             if not gammal or gammal == s or s in finns or (s in M and M[s]["status"] != "BORTTAGEN"):
                 continue
-            if not k.rum():
+            if not k.far_skriva():
                 break
             r = M[gammal]
             try:
@@ -893,7 +954,7 @@ def _kor(conn, store, mal, full=False, nu=None, max_ops=MAX_OPERATIONER, max_sek
             if s not in SENA:
                 _skriv_en(k, M, finns, s, d)
         # Mallen för diarieföring för hand skrivs när den saknas, och följs sedan inte: den är personalens fil.
-        if MALL not in finns and MALL not in M and k.rum():
+        if MALL not in finns and MALL not in M and k.far_skriva():
             try:
                 _skriv_mall(mal)
                 finns[MALL] = diariemapp_mal.Post(MALL, False, "")
@@ -907,7 +968,7 @@ def _kor(conn, store, mal, full=False, nu=None, max_ops=MAX_OPERATIONER, max_sek
         for s, r in sorted(M.items()):
             if r["status"] != "OK" or r["nyckel"] == "mapp" or r["nyckel"] in nycklar:
                 continue
-            if not k.rum():
+            if not k.far_skriva():
                 break
             try:
                 mal.delete(s, if_match=r["etag"])
@@ -924,7 +985,7 @@ def _kor(conn, store, mal, full=False, nu=None, max_ops=MAX_OPERATIONER, max_sek
             k.purge([s])
         # 7. Egna mappar som har blivit tomma tas bort, den djupaste först.
         for f, r in sorted(M.items(), key=lambda x: -x[0].count("/")):
-            if r["nyckel"] != "mapp" or f in behovs or not k.rum():
+            if r["nyckel"] != "mapp" or f in behovs or not k.far_skriva():
                 continue
             if any(x.startswith(f) and x != f for x in finns):
                 continue
@@ -941,7 +1002,7 @@ def _kor(conn, store, mal, full=False, nu=None, max_ops=MAX_OPERATIONER, max_sek
 
     # Nattens kontroll: rensningar som inte gick förut, gamla gravstenar och Senaste kontroll.txt.
     if full:
-        if skriv:
+        if skriv and k.far_skriva():
             kvar = _json(conn, "diariemapp_rensa", [])
             if kvar:
                 k.rensa |= set(mal.purge(kvar))
@@ -949,10 +1010,11 @@ def _kor(conn, store, mal, full=False, nu=None, max_ops=MAX_OPERATIONER, max_sek
             conn.execute("DELETE FROM diariemapp_fil WHERE status = 'BORTTAGEN' AND andrad_at < ?",
                          (_utc(nu - timedelta(days=GRAV_DAGAR)),))
         typer = sorted({t for t, _ in k.varningar})
+        egna_antal = sum(1 for r in M.values() if r["status"] == "OK" and r["nyckel"] != "mapp")
+        stickprov = sum(1 for r in M.values() if r["status"] == "OK" and r["nyckel"] != "mapp" and r["sha256"])
         text = (f"Senaste kontroll: {nu.astimezone(SE).strftime('%Y-%m-%d %H:%M')}\n"
                 f"Ärenden: {antal['arenden']}. Handlingar: {antal['handlingar']}. Filer: {antal['filer']}.\n"
-                f"Egna filer: {sum(1 for r in M.values() if r['status'] == 'OK' and r['nyckel'] != 'mapp')}. "
-                f"Stickprov: {min(STICKPROV, len(M))}.\n"
+                f"Egna filer: {egna_antal}. Stickprov: {min(STICKPROV, stickprov)}.\n"
                 + ("Resultat: OK\n" if not k.varningar else
                    f"Resultat: {len(k.varningar)} att se över ({', '.join(VARNINGSTYP[t] for t in typer)})\n"))
         _satt(conn, "diariemapp_kontroll_text", text)
@@ -969,7 +1031,7 @@ def _kor(conn, store, mal, full=False, nu=None, max_ops=MAX_OPERATIONER, max_sek
                                   "att_se_over": len(k.varningar), "version": _version()})
     res = dict(k.res)  # MANIFEST och Spegellogg räknas inte som ändringar
     # 8. Sist, när allt annat är gjort: kontrollsummorna och loggen.
-    if skriv and k.klar:
+    if skriv and k.klar and k.far_skriva():
         manifest = "".join(f"{r['sha256']}  {s}\n" for s, r in sorted(M.items())
                            if r["status"] == "OK" and r["sha256"] and s not in SENA)
         _skriv_en(k, M, finns, SENA[0], _text("kontroll:manifest", manifest))
@@ -1143,12 +1205,16 @@ def las_in(conn, store, mal, user):
     with _fillas(conn) as fick:
         if not fick:
             return {"fel": "Diariemappen används av en annan process just nu. Försök igen om en minut."}
-        return _las_in(conn, store, mal, user)
+        try:
+            return _las_in(conn, store, mal, user)
+        except ValueError as e:
+            return {"fel": str(e), "lasta": [], "fanns": [], "problem": [], "klar": False}
 
 
 def _las_in(conn, store, mal, user):
     """Läs in det som har förts in för hand (§11.3), med samma väg som Skapa → Filer. Bara systemadministratören,
-    i läget På eller Manuellt. Filerna tas bort ur mappen först när handlingen finns i diariet med samma SHA-256."""
+    i läget På eller Manuellt. Filerna tas bort ur mappen först när handlingen finns i diariet med samma SHA-256.
+    Borttagningar som inte går sparas och provas igen vid nästa inläsning (granskningen 2026-12-17 H4)."""
     from .db import logg
     from .service import diarienummer
     from .skapa import registrera_fil
@@ -1159,6 +1225,23 @@ def _las_in(conn, store, mal, user):
     arenden = {a.get("Ärendenummer", "").strip(): a for a in f["Ärenden"]}
     rapport = {"lasta": [], "fanns": [], "problem": [], "klar": False}
     att_ta_bort = []
+    andrade = False
+
+    # Väntande borttagningar från en tidigare inläsning när filservern inte svarade.
+    vantar = _json(conn, "diariemapp_ta_bort", [])
+    kvar = []
+    for p in vantar:
+        s = p.get("sokvag")
+        if not s or s not in u["finns"]:
+            continue  # redan borta eller aldrig där
+        try:
+            mal.delete(s, if_match=p.get("etag"))
+        except Konflikt:
+            rapport["problem"].append((p.get("m", ""), "Filen ändrades sedan den lästes in. Den ligger kvar i mappen."))
+        except Otillganglig:
+            kvar.append(p)
+            rapport["problem"].append((p.get("m", ""), "Filen kunde inte tas bort just nu. Den ligger kvar i mappen och provas igen vid nästa inläsning."))
+
     for rad in u["rader"]:
         m, r = rad["m"], rad["rad"]
         if rad["problem"]:
@@ -1216,17 +1299,19 @@ def _las_in(conn, store, mal, user):
                          "WHERE h.id = ?", (hid,)).fetchone()
         dnr = diarienummer(h[0], h[1])
         r["Inläst som"] = f"fanns redan som {dnr}" if fanns else f"inläst som {dnr}"
+        andrade = True
         (rapport["fanns"] if fanns else rapport["lasta"]).append((m, dnr))
 
-    # Ärenden som har alla sina handlingar inlästa
+    # Ärenden som har alla sina handlingar inlästa. En rad utan handlingar står kvar som väntande (L4).
     for nr, a in arenden.items():
         if not M_ARENDE.match(nr) or a.get("Inläst som"):
             continue
         egna = [r for r in f["Handlingar"] if r.get("Ärendenummer", "").strip() == nr]
-        if all(r.get("Inläst som") for r in egna):
-            a["Inläst som"] = "handlingarna är inlästa" if egna else "inga handlingar"
+        if egna and all(r.get("Inläst som") for r in egna):
+            a["Inläst som"] = "handlingarna är inlästa"
+            andrade = True
 
-    andrade = rapport["lasta"] or rapport["fanns"] or any(a.get("Inläst som") for a in arenden.values())
+    ny = ny_etag = None
     if andrade:
         ny = skriv_forteckning(f)
         try:
@@ -1240,28 +1325,64 @@ def _las_in(conn, store, mal, user):
                 mal.delete(s, if_match=etag)
             except Konflikt:
                 rapport["problem"].append((m, "Filen ändrades medan den lästes in. Den ligger kvar i mappen."))
+            except Otillganglig:
+                kvar.append({"sokvag": s, "etag": etag, "m": m})
+                rapport["problem"].append((m, "Filen kunde inte tas bort just nu. Den ligger kvar i mappen och provas "
+                                              "igen vid nästa inläsning."))
+    if vantar or att_ta_bort:
+        _satt(conn, "diariemapp_ta_bort", json.dumps(kvar, ensure_ascii=False) if kvar else None)
+
+    if andrade or vantar:
         # Tomma mappar för ärenden som förts för hand
         for s, p in sorted(u["finns"].items(), key=lambda x: -x[0].count("/")):
             if p.mapp and s.rstrip("/").rsplit("/", 1)[-1].startswith("M-"):
                 try:
                     if not mal.list(s):
                         mal.delete(s)
-                except Konflikt:
+                except (Konflikt, Otillganglig):
                     pass
-        # Allt inläst: förteckningen registreras som en upprättad handling och flyttas till Kontroll/.
-        med_nr = [r for r in f["Handlingar"] if M_HANDLING.match(r.get("Diarienummer", "").strip())]
-        if med_nr and all(r.get("Inläst som") for r in med_nr):
-            datum = sorted(d for d in (_datum_eller_tomt(r.get("Datum")) for r in med_nr) if d)
-            namn = f"Manuell diarieförteckning {datum[0] if datum else ''}–{datum[-1] if datum else ''}.xlsx"
-            hid, dubblett = registrera_fil(conn, store, ny, namn, XLSX_MIME, user, riktning="UPPRATTAD",
-                                           aktor=("ANVANDARE", str(user["id"])),
-                                           orsak="Manuell diarieförteckning, allt inläst")
+
+    # Allt inläst: förteckningen registreras som en upprättad handling och flyttas till Kontroll/. Provas också om
+    # flytten inte gick vid en tidigare inläsning (H4, L6).
+    med_nr = [r for r in f["Handlingar"] if M_HANDLING.match(r.get("Diarienummer", "").strip())]
+    if med_nr and all(r.get("Inläst som") for r in med_nr) and not kvar:
+        if ny is None:
             try:
-                mal.move(MALL, "Kontroll/" + namn, ny_etag)
-                rapport["klar"] = True
-                _satt(conn, "diariemapp_hand", None)
+                ny, ny_etag = mal.get(MALL)
             except Konflikt:
-                rapport["problem"].append(("", "Förteckningen kunde inte flyttas till Kontroll/."))
+                ny = None
+            except Otillganglig:
+                ny = None
+                rapport["problem"].append(("", "Förteckningen kunde inte flyttas till Kontroll/ just nu. Den flyttas "
+                                               "vid nästa inläsning."))
+        if ny is not None:
+            datum = sorted(d for d in (_datum_eller_tomt(r.get("Datum")) for r in med_nr) if d)
+            bas = f"Manuell diarieförteckning {datum[0] if datum else ''}–{datum[-1] if datum else ''}"
+            namn, n = bas + ".xlsx", 2
+            while "Kontroll/" + namn in u["finns"]:
+                namn = f"{bas} ({n}).xlsx"
+                n += 1
+            try:
+                mal.mkdir("Kontroll/")
+            except Konflikt:
+                pass
+            except Otillganglig:
+                ny = None
+                rapport["problem"].append(("", "Förteckningen kunde inte flyttas till Kontroll/ just nu. Den flyttas "
+                                               "vid nästa inläsning."))
+            if ny is not None:
+                try:
+                    registrera_fil(conn, store, ny, namn, XLSX_MIME, user, riktning="UPPRATTAD",
+                                   aktor=("ANVANDARE", str(user["id"])),
+                                   orsak="Manuell diarieförteckning, allt inläst")
+                    mal.move(MALL, "Kontroll/" + namn, ny_etag)
+                    rapport["klar"] = True
+                    _satt(conn, "diariemapp_hand", None)
+                except Konflikt:
+                    rapport["problem"].append(("", "Förteckningen kunde inte flyttas till Kontroll/."))
+                except Otillganglig:
+                    rapport["problem"].append(("", "Förteckningen kunde inte flyttas till Kontroll/ just nu. Den "
+                                                   "flyttas vid nästa inläsning."))
     with conn:
         logg(conn, "ANVANDARE", "IMPORT", "diariemapp", None, aktor_id=str(user["id"]),
              efter=json.dumps({"inlasta": [m for m, _ in rapport["lasta"]], "fanns": [m for m, _ in rapport["fanns"]],
@@ -1291,25 +1412,29 @@ def synka(conn, store, mal=None, nu=None, full=False, **gransar):
     if not _LAS.acquire(blocking=False):
         return {"hoppade": "pagar"}
     egen = mal is None
-    startad = False
     try:
         with _fillas(conn) as fick:
             if not fick:
                 return {"hoppade": "pagar"}
             _satt(conn, "diariemapp_kor", _utc())
-            startad = True
-            mal = _hamta_mal(conn, mal)
-            if mal is None:
-                _satt(conn, "diariemapp_fel", "Filservern är inte inställd.")
-                return {"fel": "Filservern är inte inställd."}
             try:
-                return _kor(conn, store, mal, full=full, nu=nu, **gransar)
-            except Otillganglig as e:
-                _satt(conn, "diariemapp_fel", str(e))
-                return {"fel": str(e)}
+                try:
+                    mal = _hamta_mal(conn, mal)
+                except ValueError as e:
+                    _satt(conn, "diariemapp_fel", str(e))
+                    return {"fel": str(e)}
+                if mal is None:
+                    _satt(conn, "diariemapp_fel", "Filservern är inte inställd.")
+                    return {"fel": "Filservern är inte inställd."}
+                try:
+                    return _kor(conn, store, mal, full=full, nu=nu, **gransar)
+                except Otillganglig as e:
+                    _satt(conn, "diariemapp_fel", str(e))
+                    return {"fel": str(e)}
+            finally:
+                # Rensas inne i låset: annars kan en ny körning ha hunnit sätta sin markör (L1).
+                _satt(conn, "diariemapp_kor", None)
     finally:
-        if startad:
-            _satt(conn, "diariemapp_kor", None)
         _LAS.release()
         if egen and hasattr(mal, "close"):
             mal.close()
@@ -1320,7 +1445,8 @@ def kontroll(conn, store, mal=None, nu=None, **gransar):
 
 
 def skriv_las_mig(conn, store, mal=None):
-    """En sista LÄS MIG FÖRST när läget blir Manuellt ("Läge: Manuellt sedan …"). Sedan skrivs ingenting."""
+    """En sista LÄS MIG FÖRST när läget blir Manuellt ("Läge: Manuellt sedan …"). Sedan skrivs ingenting.
+    Kan den inte köra nu (annat lås eller nätet) står diariemapp_las_mig kvar och schemat provar igen."""
     if not _LAS.acquire(blocking=False):
         return False
     egen = mal is None
@@ -1328,21 +1454,29 @@ def skriv_las_mig(conn, store, mal=None):
         with _fillas(conn) as fick:
             if not fick:
                 return False
-            mal = _hamta_mal(conn, mal)
+            if varde(conn, "diariemapp") != "manuell":
+                _satt(conn, "diariemapp_las_mig", None)
+                return False
+            try:
+                mal = _hamta_mal(conn, mal)
+            except ValueError:
+                return False
             if mal is None:
                 return False
-            D, _ = onskat_trad(conn, store)
-            M = _manifest(conn)
-            k = _Korning(conn, mal, 10, 60)
-            for s in ("LÄS MIG FÖRST.md", "LÄS MIG FÖRST.pdf"):
-                p = mal.stat(s)
-                finns = {s: p} if p else {}
-                if M.get(s, {}).get("status") == "OK" and p and p.etag != M[s]["etag"]:
-                    continue  # ändrad för hand: rörs inte
-                _skriv_en(k, M, finns, s, D[s])
+            try:
+                D, _ = onskat_trad(conn, store)
+                M = _manifest(conn)
+                k = _Korning(conn, mal, 10, 60, kraver_pa=False)
+                for s in ("LÄS MIG FÖRST.md", "LÄS MIG FÖRST.pdf"):
+                    p = mal.stat(s)
+                    finns = {s: p} if p else {}
+                    if M.get(s, {}).get("status") == "OK" and p and p.etag != M[s]["etag"]:
+                        continue  # ändrad för hand: rörs inte
+                    _skriv_en(k, M, finns, s, D[s])
+            except (Otillganglig, Konflikt, ValueError):
+                return False
+            _satt(conn, "diariemapp_las_mig", None)
             return True
-    except (Otillganglig, Konflikt):
-        return False
     finally:
         _LAS.release()
         if egen and hasattr(mal, "close"):
@@ -1388,7 +1522,8 @@ def _kontroll_slot(conn, nu):
 
 def schema_tick(db_path, store, nu=None, vanta=False):
     """Varje minut från schemat (backup._schema_loop): en körning när intervallet har gått, och nattens kontroll
-    första gången efter klockslaget. Returnerar 'synka', 'kontroll' eller None."""
+    första gången efter klockslaget. En sista LÄS MIG FÖRST som väntar efter På→Manuellt skrivs direkt.
+    Returnerar 'synka', 'kontroll', 'las_mig' eller None."""
     from .db import connect
     nu = nu or datetime.now(timezone.utc)
     conn = connect(db_path)
@@ -1396,13 +1531,19 @@ def schema_tick(db_path, store, nu=None, vanta=False):
         lage = varde(conn, "diariemapp")
         if lage == "av" or _LAS.locked():
             return None
-        if _SENASTE_START and nu - _SENASTE_START < timedelta(minutes=intervall(conn)):
+        if lage == "manuell" and _varde_db(conn, "diariemapp_las_mig"):
+            vad = "las_mig"
+        elif _SENASTE_START and nu - _SENASTE_START < timedelta(minutes=intervall(conn)):
             return None
-        senast_k = _tid(_varde_db(conn, "diariemapp_kontroll"))
-        vad = "kontroll" if senast_k is None or senast_k < _kontroll_slot(conn, nu) else ("synka" if lage == "pa" else None)
+        else:
+            senast_k = _tid(_varde_db(conn, "diariemapp_kontroll"))
+            vad = ("kontroll" if senast_k is None or senast_k < _kontroll_slot(conn, nu)
+                   else ("synka" if lage == "pa" else None))
     finally:
         conn.close()
-    if vad:
+    if vad == "las_mig":
+        starta(skriv_las_mig, db_path, store, vanta=vanta)
+    elif vad:
         starta(kontroll if vad == "kontroll" else synka, db_path, store, vanta=vanta)
     return vad
 
@@ -1520,9 +1661,10 @@ def validera(nyckel, v):
             raise ValueError("Adressen ska börja på https://, till exempel https://moln.skolan.se.")
         return v.rstrip("/")
     if nyckel == "filserver_mapp":
-        if ".." in v.split("/") or "\\" in v:
+        mapp = v.strip("/")
+        if not mapp or "\\" in v or any(d in ("", ".", "..") for d in mapp.split("/")):
             raise ValueError("Skriv mappens namn som den syns i filservern, till exempel Diarium.")
-        return v.strip("/")
+        return mapp
     if nyckel == "filserver_anvandare" and ("/" in v or len(v) > 200):
         raise ValueError("Skriv användarnamnet utan snedstreck.")
     if nyckel == "diariemapp_intervall":
@@ -1539,9 +1681,6 @@ def validera(nyckel, v):
             raise ValueError("Skriv ett antal timmar mellan 1 och 72.")
         return str(int(v))
     return v
-
-
-_FELFALT = {"filserver_typ": "filserver_typ", "filserver_url": "filserver_url"}
 
 
 def _lage_text(conn):
@@ -1645,13 +1784,19 @@ def registrera_rutter(app):
                     conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('diariemapp', ?)", (ny,))
                     conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('diariemapp_lage_sedan', ?)",
                                  (_utc(),))
+                    if ny == "manuell" and fore == "pa":
+                        conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('diariemapp_las_mig', '1')")
+                    elif ny == "pa":
+                        conn.execute("DELETE FROM installning WHERE nyckel = 'diariemapp_las_mig'")
                     logg(conn, "ANVANDARE", "UPDATE", "installning", "diariemapp", aktor_id=str(user["id"]), fore=fore,
                          efter=ny)
             text = _lage_text(conn)
         finally:
             conn.close()
         if ny != fore and ny == "manuell" and fore == "pa":
-            starta(skriv_las_mig, db_sokvag(), _store_rot())
+            t = starta(skriv_las_mig, db_sokvag(), _store_rot())
+            if t is None:
+                text += " LÄS MIG FÖRST uppdateras så snart den pågående körningen är klar."
         elif ny != fore and ny == "pa":
             starta(synka, db_sokvag(), _store_rot())
         return Response(status_code=204, headers=kvitto(f"Klart. {text}", **{"HX-Refresh": "true"}))
@@ -1715,8 +1860,12 @@ def registrera_rutter(app):
             conn.close()
         if not (v["filserver_url"] and v["filserver_anvandare"] and v["filserver_losenord"]):
             raise HTTPException(400, "Fyll i adress, användare och lösenord först.", headers={"X-Fel-Falt": "filserver_url"})
-        mal = diariemapp_mal.skapa_mal(v["filserver_typ"] or "nextcloud", v["filserver_url"], v["filserver_anvandare"],
-                                       v["filserver_losenord"], v["filserver_mapp"] or "Diarium")
+        try:
+            mal = diariemapp_mal.skapa_mal(v["filserver_typ"] or "nextcloud", v["filserver_url"],
+                                           v["filserver_anvandare"], v["filserver_losenord"],
+                                           v["filserver_mapp"] or "Diarium")
+        except ValueError as e:
+            raise HTTPException(400, str(e), headers={"X-Fel-Falt": "filserver_url"})
         try:
             fel = await asyncio.to_thread(mal.testa)
         finally:
@@ -1789,6 +1938,8 @@ def registrera_rutter(app):
             rapport = await asyncio.to_thread(kor)
         except Otillganglig as e:
             raise HTTPException(502, str(e))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
         finally:
             _LAS.release()
         if rapport.get("lasta") or rapport.get("klar"):
@@ -1821,7 +1972,11 @@ def main(argv=None):
                               "fel": s["fel"], "antal": s["antal"], "att_se_over": s["att_se_over"],
                               "vakt_senast": s["vakt_senast"]}, ensure_ascii=False, indent=2))
             return 0
-        mal = diariemapp_mal.mal_fran_installningar(conn)
+        try:
+            mal = diariemapp_mal.mal_fran_installningar(conn)
+        except ValueError as e:
+            print(str(e), file=sys.stderr)
+            return 2
         if mal is None:
             print("Filservern är inte inställd (Inställningar → Diariemapp på filserver).", file=sys.stderr)
             return 2

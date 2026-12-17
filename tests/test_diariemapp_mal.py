@@ -258,3 +258,108 @@ def test_avvisar_xml_med_doctype():
             m.list("")
     finally:
         m.close()
+
+
+def test_serverfel_ger_otillganglig_och_412_stannar_konflikt():
+    """403/423/507/5xx ska stoppa körningen; 412 är en konflikt (granskningen 2026-12-17 M1)."""
+    def ny(status):
+        return NextcloudMal("https://moln.example", "anvandare", LOSEN, "Diarium",
+                            transport=httpx.MockTransport(lambda req: httpx.Response(status)))
+    for status in (403, 423, 507, 500):
+        for metod in ("put", "delete", "move"):
+            m = ny(status)
+            try:
+                with pytest.raises(Otillganglig):
+                    if metod == "put":
+                        m.put("a.md", b"x", hashlib.sha256(b"x").hexdigest())
+                    elif metod == "delete":
+                        m.delete("a.md")
+                    else:
+                        m.move("a.md", "b.md", None)
+            finally:
+                m.close()
+    m = ny(412)
+    try:
+        with pytest.raises(Konflikt):
+            m.put("a.md", b"x", hashlib.sha256(b"x").hexdigest())
+        with pytest.raises(Konflikt):
+            m.delete("a.md")
+        with pytest.raises(Konflikt):
+            m.move("a.md", "b.md", None)
+    finally:
+        m.close()
+    m = ny(409)
+    try:
+        with pytest.raises(Otillganglig):
+            m.delete("a.md")
+    finally:
+        m.close()
+    m = ny(404)
+    try:
+        m.delete("a.md")  # redan borta: inget fel
+    finally:
+        m.close()
+
+
+def test_purge_lamnar_kvar_nar_filid_nekas(dav):
+    mal(dav).put("Ärenden/a.md", b"1", hashlib.sha256(b"1").hexdigest())
+
+    def svar(req):
+        if req.method == "PROPFIND" and unquote(req.url.path).endswith("/Ärenden/a.md"):
+            return httpx.Response(403)
+        return dav(req)
+    m = NextcloudMal("https://moln.example", "diarium-spegel", LOSEN, "Diarium",
+                     transport=httpx.MockTransport(svar))
+    try:
+        assert m.purge(["Ärenden/a.md"]) == ["Ärenden/a.md"]
+    finally:
+        m.close()
+
+
+def test_utf16_doctype_avvisas_ocksa():
+    bomb = ('<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE x [<!ENTITY a "aaaa">]>'
+            '<d:multistatus xmlns:d="DAV:"><d:response><d:href>/x</d:href></d:response></d:multistatus>')
+    for kodning in ("utf-16", "utf-16-le"):
+        data = bomb.encode(kodning) if kodning == "utf-16" else b"\xff\xfe" + bomb.encode("utf-16-le")
+        m = NextcloudMal("https://nc.test", "diarium-spegel", LOSEN, "Diarium",
+                         transport=httpx.MockTransport(lambda req, d=data: httpx.Response(207, content=d)))
+        try:
+            with pytest.raises(Otillganglig):
+                m.list("")
+        finally:
+            m.close()
+
+
+def test_installningar_med_daliga_varden_avvisas(env, monkeypatch):  # noqa: F811
+    from diarium import diariemapp_mal
+    from diarium.db import connect
+    _, db = env
+    conn = connect(db)
+    try:
+        for typ, url, mapp in (("smb", "https://moln.example", "Diarium"),
+                               ("nextcloud", "http://moln.example", "Diarium"),
+                               ("nextcloud", "https://moln.example", "Diarium/../Annat"),
+                               ("nextcloud", "https://moln.example", "Diarium/./Annat"),
+                               ("nextcloud", "https://moln.example", "Diarium\\Annat")):
+            with pytest.raises(ValueError):
+                diariemapp_mal.skapa_mal(typ, url, "anv", "losen", mapp)
+        with conn:
+            for k in ("filserver_url", "filserver_anvandare", "filserver_losenord", "filserver_mapp", "filserver_typ"):
+                conn.execute("DELETE FROM installning WHERE nyckel = ?", (k,))
+        monkeypatch.setenv("DIARIUM_FILSERVER_URL", "http://moln.example")
+        monkeypatch.setenv("DIARIUM_FILSERVER_ANVANDARE", "anv")
+        monkeypatch.setenv("DIARIUM_FILSERVER_LOSENORD", "losen")
+        monkeypatch.delenv("DIARIUM_FILSERVER_MAPP", raising=False)
+        monkeypatch.delenv("DIARIUM_FILSERVER_TYP", raising=False)
+        with pytest.raises(ValueError):
+            diariemapp_mal.mal_fran_installningar(conn)
+        monkeypatch.setenv("DIARIUM_FILSERVER_URL", "https://moln.example")
+        monkeypatch.setenv("DIARIUM_FILSERVER_MAPP", "Diarium/..")
+        with pytest.raises(ValueError):
+            diariemapp_mal.mal_fran_installningar(conn)
+        monkeypatch.setenv("DIARIUM_FILSERVER_MAPP", "Diarium")
+        monkeypatch.setenv("DIARIUM_FILSERVER_TYP", "okand")
+        with pytest.raises(ValueError):
+            diariemapp_mal.mal_fran_installningar(conn)
+    finally:
+        conn.close()

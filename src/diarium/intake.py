@@ -83,8 +83,27 @@ TEXT_MAX_LANGD = 2_000_000
 
 def _xml(raw):
     """XML ur en fil utifrån. En DOCTYPE behövs aldrig i ett kontorsdokument och kan definiera entiteter som växer till
-    gigabyte, så den läses inte (säkerhetsgranskningen pass 03)."""
-    if re.search(rb"<!(DOCTYPE|ENTITY)" if isinstance(raw, bytes) else r"<!(DOCTYPE|ENTITY)", raw):
+    gigabyte, så den läses inte (säkerhetsgranskningen pass 03). Avkoda efter teckenkodning först: annars går DOCTYPE
+    förbi i UTF-16/UTF-32 (granskningen 2026-12-17)."""
+    if isinstance(raw, (bytes, bytearray)):
+        b = bytes(raw)
+        if b[:4] in (b"\xff\xfe\x00\x00", b"\x00\x00\xfe\xff"):
+            text = b.decode("utf-32", errors="replace")
+        elif b[:2] in (b"\xff\xfe", b"\xfe\xff"):
+            text = b.decode("utf-16", errors="replace")
+        elif b[:4] == b"<\x00\x00\x00":
+            text = b.decode("utf-32-le", errors="replace")
+        elif b[:4] == b"\x00\x00\x00<":
+            text = b.decode("utf-32-be", errors="replace")
+        elif b[:2] == b"<\x00":
+            text = b.decode("utf-16-le", errors="replace")
+        elif b[:2] == b"\x00<":
+            text = b.decode("utf-16-be", errors="replace")
+        else:
+            text = b.decode("utf-8", errors="replace")
+    else:
+        text = str(raw)
+    if re.search(r"<!\s*(DOCTYPE|ENTITY)", text, re.IGNORECASE):
         raise ValueError("XML med DOCTYPE läses inte")
     return ET.fromstring(raw)
 

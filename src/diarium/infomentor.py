@@ -260,14 +260,23 @@ def _las_zip_post(zf, namn, max_bytes):
     return data
 
 
+def _las_xml(raw):
+    """Samma DOCTYPE-skydd som intake._xml. Parsefel blir ValueError som resten av _las_xlsx."""
+    from .intake import _xml
+    try:
+        return _xml(raw)
+    except ET.ParseError:
+        raise ValueError("Filen är inte en giltig Excel-fil (.xlsx).") from None
+
+
 def _bladets_fil(zf, namn, blad, max_bytes):
     """Sökvägen i zip-filen till bladet som heter blad (workbook.xml och dess rels). LookupError om det saknas."""
     rel_ns = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
-    wb = ET.fromstring(_las_zip_post(zf, "xl/workbook.xml", max_bytes))
+    wb = _las_xml(_las_zip_post(zf, "xl/workbook.xml", max_bytes))
     rid = next((s.get(f"{rel_ns}id") for s in wb.iter(f"{_XL_NS}sheet") if s.get("name") == blad), None)
     if rid is None or "xl/_rels/workbook.xml.rels" not in namn:
         raise LookupError(f"Excel-filen har inget blad som heter {blad}.")
-    rels = ET.fromstring(_las_zip_post(zf, "xl/_rels/workbook.xml.rels", max_bytes))
+    rels = _las_xml(_las_zip_post(zf, "xl/_rels/workbook.xml.rels", max_bytes))
     mal = next((r.get("Target") for r in rels if r.get("Id") == rid), None)
     if not mal:
         raise LookupError(f"Excel-filen har inget blad som heter {blad}.")
@@ -291,7 +300,7 @@ def _las_xlsx(data, blad=None):
         if "xl/sharedStrings.xml" in namn:
             raw_ss = _las_zip_post(zf, "xl/sharedStrings.xml", kvar)
             kvar -= len(raw_ss)
-            rot = ET.fromstring(raw_ss)
+            rot = _las_xml(raw_ss)
             for si in rot.findall(f"{_XL_NS}si"):
                 delade.append(_text_si(si))
         if blad is not None:
@@ -305,7 +314,7 @@ def _las_xlsx(data, blad=None):
             if not kandidater:
                 raise ValueError("Excel-filen har inget blad.")
             blad = kandidater[0]
-        rot = ET.fromstring(_las_zip_post(zf, blad, kvar))
+        rot = _las_xml(_las_zip_post(zf, blad, kvar))
         rader = []
         for rad_el in rot.iter(f"{_XL_NS}row"):
             celler = {}

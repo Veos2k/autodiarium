@@ -114,7 +114,8 @@ and gets `{"status": "ok"|"manuell"|"fel"|"av", "minuter": N}`:
 | `av` | Av | no change |
 
 With no valid answer for `minuter` (default 240), the guard opens write access by itself. That works even when
-Autodiarium is gone for good.
+Autodiarium is gone for good. A status `fel` does not count as a valid answer for this clock: it stays at the last
+`ok`, `manuell` or `av`.
 
 The reference guard for Nextcloud is in `deploy/diariemapp/` (`nextcloud-vakt.sh`, a systemd service and a timer).
 Install it on the Nextcloud host as described in [deploy/diariemapp/README.md](../../deploy/diariemapp/README.md).

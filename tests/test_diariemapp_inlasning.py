@@ -1,6 +1,9 @@
 """Diariemappen: den manuella diarieförteckningen och inläsningen av det som förts in för hand (03-spec §11, §14 punkt 17)."""
+import json
 import os
 import sys
+
+import pytest
 
 sys.path.insert(0, os.path.dirname(__file__))
 from test_diariemapp import dm, lage, manifest  # noqa: E402,F401
@@ -128,9 +131,11 @@ def test_inlasning_hela_vagen(dm):
                                       "ORDER BY id DESC").fetchone()[0])
     assert logg["inlasta"] == ["M-2027-0001", "M-2027-0002", "M-2027-0003"] and "Fastighetsbolaget" not in str(logg)
 
-    # Samma inläsning igen: inget nytt
+    # Samma inläsning igen: inget nytt och inga skrivningar (L5)
+    dm.mal.anrop.clear()
     rapport2 = diariemapp.las_in(dm.conn, dm.store, dm.mal, sysadmin(dm.conn))
     assert rapport2["lasta"] == [] and dm.conn.execute("SELECT COUNT(*) FROM handling").fetchone()[0] == antal_fore + 3
+    assert dm.mal.skrivningar == []
 
     # Personalen rättar de två raderna: allt läses in, förteckningen registreras och flyttas till Kontroll/
     del dm.mal.filer["Ärenden/2027/M-2027-0004 2027-01-08 B.pdf"]
@@ -170,3 +175,94 @@ def test_forteckningen_andras_samtidigt_inget_tas_bort(dm, monkeypatch):
     antal = dm.conn.execute("SELECT COUNT(*) FROM handling").fetchone()[0]
     rapport = diariemapp.las_in(dm.conn, dm.store, dm.mal, sysadmin(dm.conn))
     assert len(rapport["lasta"]) == 3 and dm.conn.execute("SELECT COUNT(*) FROM handling").fetchone()[0] == antal
+
+
+def test_inlasning_retar_borttagning_efter_otillganglig(dm, monkeypatch):
+    """En fil som inte kunde tas bort sparas och tas bort vid nästa inläsning; rapporten försvinner inte (H4)."""
+    lage(dm.conn, "pa")
+    diariemapp.synka(dm.conn, dm.store, dm.mal)
+    filer = lagg_hand(dm)
+    mal_fil = next(s for s in filer if "M-2027-0001" in s)
+    original = dm.mal.delete
+
+    def delete_med_fel(sokvag, if_match=None):
+        if sokvag == mal_fil:
+            raise diariemapp.Otillganglig("Filservern svarar inte (ConnectError).")
+        return original(sokvag, if_match=if_match)
+
+    monkeypatch.setattr(dm.mal, "delete", delete_med_fel)
+    rapport = diariemapp.las_in(dm.conn, dm.store, dm.mal, sysadmin(dm.conn))
+    assert "M-2027-0001" in [m for m, _ in rapport["lasta"]]
+    assert not rapport.get("fel")
+    assert any(m == "M-2027-0001" and "kunde inte tas bort" in t for m, t in rapport["problem"])
+    assert mal_fil in dm.mal.filer
+    vantar = json.loads(dm.conn.execute("SELECT varde FROM installning WHERE nyckel = 'diariemapp_ta_bort'").fetchone()[0])
+    assert [p["sokvag"] for p in vantar] == [mal_fil]
+    monkeypatch.setattr(dm.mal, "delete", original)
+    rapport2 = diariemapp.las_in(dm.conn, dm.store, dm.mal, sysadmin(dm.conn))
+    assert mal_fil not in dm.mal.filer
+    assert dm.conn.execute("SELECT 1 FROM installning WHERE nyckel = 'diariemapp_ta_bort'").fetchone() is None
+    assert not rapport2.get("fel")
+
+
+def test_trasig_forteckning_wedgar_inte_synken_och_ger_tydligt_fel(dm):
+    lage(dm.conn, "pa")
+    diariemapp.synka(dm.conn, dm.store, dm.mal)
+    dm.mal.lagg(MALL, b"inte en xlsx-fil")
+    res = diariemapp.synka(dm.conn, dm.store, dm.mal)
+    assert res["klar"] and diariemapp.status(dm.conn)["vantar"] >= 1
+    with pytest.raises(ValueError) as fel:
+        diariemapp.las_forteckning(b"inte en xlsx-fil")
+    assert "inte att läsa" in str(fel.value)
+    rapport = diariemapp.las_in(dm.conn, dm.store, dm.mal, sysadmin(dm.conn))
+    assert "inte att läsa" in rapport["fel"] and not rapport["lasta"]
+
+
+def test_arende_rad_utan_handlingar_star_kvar_som_vantande(dm):
+    """En handgjord ärenderad med M-nummer men utan handlingar får inte stängas som 'inga handlingar' (L4)."""
+    lage(dm.conn, "pa")
+    diariemapp.synka(dm.conn, dm.store, dm.mal)
+    f = {"Handlingar": [], "Ärenden": [{"Ärendenummer": "M-2027-001", "Rubrik": "Nytt ärende", "Sort": "Allmän",
+                                        "Öppnat": "2027-01-05", "Registrerad av": "Rita"}]}
+    dm.mal.lagg(MALL, diariemapp.skriv_forteckning(f))
+    diariemapp.synka(dm.conn, dm.store, dm.mal)
+    assert diariemapp.status(dm.conn)["vantar"] == 1
+    rapport = diariemapp.las_in(dm.conn, dm.store, dm.mal, sysadmin(dm.conn))
+    assert not rapport["lasta"] and not rapport["klar"]
+    kvar = diariemapp.las_forteckning(dm.mal.data(MALL))["Ärenden"][0]
+    assert not kvar.get("Inläst som")
+
+
+def test_arkivering_skapar_kontroll_och_unikt_namn(dm):
+    """Förteckningen kan flyttas även när Kontroll/ saknas, och en andra likadan får ett eget namn (L6)."""
+    lage(dm.conn, "manuell")
+    for i, m in enumerate(("M-2027-0001", "M-2027-0002"), 1):
+        s = f"Ärenden/2027/M-2027-00{i} Nytt/M-2027-000{i} 2027-01-05 Brev.pdf"
+        dm.mal.lagg(s, pdf_fran_markdown(f"# Brev {i}"))
+        r = rad(m, fil=s)
+        dm.mal.lagg(MALL, diariemapp.skriv_forteckning({"Handlingar": [r], "Ärenden": []}))
+        rapport = diariemapp.las_in(dm.conn, dm.store, dm.mal, sysadmin(dm.conn))
+        assert rapport["klar"], rapport
+        assert s not in dm.mal.filer
+    arkiv = sorted(s for s in dm.mal.filer if s.startswith("Kontroll/Manuell diarieförteckning "))
+    assert arkiv == ["Kontroll/Manuell diarieförteckning 2027-01-05–2027-01-05 (2).xlsx",
+                     "Kontroll/Manuell diarieförteckning 2027-01-05–2027-01-05.xlsx"]
+
+
+def test_inlasning_arkiverar_inte_forran_borttagningen_lyckats(dm, monkeypatch):
+    """Väntar en borttagning får förteckningen stå kvar så att nästa inläsning kan prova igen (H4)."""
+    lage(dm.conn, "manuell")
+    s = "Ärenden/2027/M-2027-001 Nytt/M-2027-0001 2027-01-05 Brev.pdf"
+    dm.mal.lagg(s, pdf_fran_markdown("# Brev"))
+    dm.mal.lagg(MALL, diariemapp.skriv_forteckning({"Handlingar": [rad("M-2027-0001", fil=s)], "Ärenden": []}))
+    original = dm.mal.delete
+
+    def delete_med_fel(sokvag, if_match=None):
+        raise diariemapp.Otillganglig("Filservern svarar inte (ConnectError).")
+
+    monkeypatch.setattr(dm.mal, "delete", delete_med_fel)
+    rapport = diariemapp.las_in(dm.conn, dm.store, dm.mal, sysadmin(dm.conn))
+    assert not rapport["klar"] and MALL in dm.mal.filer and s in dm.mal.filer
+    monkeypatch.setattr(dm.mal, "delete", original)
+    rapport2 = diariemapp.las_in(dm.conn, dm.store, dm.mal, sysadmin(dm.conn))
+    assert rapport2["klar"] and MALL not in dm.mal.filer and s not in dm.mal.filer
