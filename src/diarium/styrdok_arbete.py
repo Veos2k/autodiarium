@@ -487,14 +487,18 @@ def skriv_under(conn, store, sid, user, sammantrade, paragraf, bekraftar, db_pat
             raise Fel("paragraf", "Skriv paragrafen kort, till exempel § 7.")
         tidigare = underskrifter(conn, sid)
         behov = antal_underskrifter(conn)
-        if any(u["anvandare_id"] == user["id"] for u in tidigare):
-            raise Upptaget("Du har redan skrivit under.")
         if tidigare and tidigare[0]["sammantrade"] != dag.isoformat():
             raise Fel("sammantrade", f"Den första underskriften gäller sammanträdet {tidigare[0]['sammantrade']}. Skriv samma datum.")
         if tidigare and tidigare[0]["paragraf"] != paragraf:
             raise Fel("paragraf", f"Den första underskriften gäller {tidigare[0]['paragraf']}. Skriv samma paragraf.")
         if len(tidigare) >= behov:
-            raise Upptaget("Dokumentet har redan fått sina underskrifter.")
+            # Alla underskrifter finns redan, men dokumentet är fortfarande ett utkast: registreringen avbröts
+            # tidigare. Försök igen utan att lägga till en ny underskrift (granskningen 2026-12-17, H1).
+            if conn.in_transaction:
+                conn.rollback()
+            return _registrera(conn, store, d, user, db_path)
+        if any(u["anvandare_id"] == user["id"] for u in tidigare):
+            raise Upptaget("Du har redan skrivit under.")
         uppdrag = conn.execute("SELECT uppdrag FROM anvandare WHERE id = ?", (user["id"],)).fetchone()[0]
         uid = conn.execute("INSERT INTO styrdok_underskrift (styrdokument_id, anvandare_id, namn, uppdrag, sammantrade, "
                            "paragraf, skapad_at, text_sha256) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",

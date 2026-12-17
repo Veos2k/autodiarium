@@ -85,6 +85,15 @@ class Google:
         self.klient = klient or httpx.Client(timeout=30)
         self._token = None
 
+    def close(self):
+        self.klient.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *fel):
+        self.close()
+
     def token(self):
         if not self._token:
             r = self.klient.post(TOKEN_URL, data={"grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
@@ -162,68 +171,73 @@ def _klass(u, rot):
 def synka(conn, google=None, nu=None):
     """Hämta elever, personal och mentorer från Google och uppdatera registret. Returnerar antalen.
     Kastar RegisterFel (eller ValueError om inställningarna saknas) utan att ändra något."""
-    if google is None:
+    egen_klient = google is None
+    if egen_klient:
         text, admin = installning(conn, "google_nyckel"), installning(conn, "google_admin")
         if not text or not admin:
             raise ValueError("Lägg in tjänstekontots nyckel och en administratörs adress under Inställningar → Skolregister.")
         google = Google(las_nyckel(text), admin)
-    nu = (nu or datetime.now(timezone.utc)).isoformat(timespec="seconds")
-    elev_ou, pers_ou = installning(conn, "google_elev_ou"), installning(conn, "google_personal_ou")
-    prefix = installning(conn, "google_mentor_prefix").lower()
-    # Hämta allt först: går något fel ändras ingenting i registret.
-    elever = google.anvandare(elev_ou)
-    personal = google.anvandare(pers_ou)
-    mentorgrupper = [g for g in google.grupper()
-                     if str(g.get("email", "")).lower().startswith(prefix) or str(g.get("name", "")).lower().startswith(prefix)]
-    medlemmar = {g["id"]: google.medlemmar(g["id"]) for g in mentorgrupper}
+    try:
+        nu = (nu or datetime.now(timezone.utc)).isoformat(timespec="seconds")
+        elev_ou, pers_ou = installning(conn, "google_elev_ou"), installning(conn, "google_personal_ou")
+        prefix = installning(conn, "google_mentor_prefix").lower()
+        # Hämta allt först: går något fel ändras ingenting i registret.
+        elever = google.anvandare(elev_ou)
+        personal = google.anvandare(pers_ou)
+        mentorgrupper = [g for g in google.grupper()
+                         if str(g.get("email", "")).lower().startswith(prefix) or str(g.get("name", "")).lower().startswith(prefix)]
+        medlemmar = {g["id"]: google.medlemmar(g["id"]) for g in mentorgrupper}
 
-    with conn:
-        sedda = set()
-        for typ, lista in (("ELEV", elever), ("PERSONAL", personal)):
-            for u in lista:
-                if u.get("suspended") or u.get("archived"):
-                    continue
-                n = u.get("name") or {}
-                rad = {"typ": typ, "extern_id": str(u["id"]), "epost": (u.get("primaryEmail") or "").lower(),
-                       "namn": _namn(u), "fornamn": (n.get("givenName") or "").strip() or None,
-                       "efternamn": (n.get("familyName") or "").strip() or None,
-                       "klass": _klass(u, elev_ou) if typ == "ELEV" else None,
-                       "titel": _org(u, "title") if typ == "PERSONAL" else None,
-                       "kon": _kon_google(u) if typ == "ELEV" else None}
-                # Kön: det som står i Google gäller; saknas det står det som sattes för hand eller från InfoMentor kvar.
-                conn.execute(
-                    "INSERT INTO person (typ, kalla, extern_id, epost, namn, fornamn, efternamn, klass, titel, kon, aktiv, synkad_at) "
-                    "VALUES (:typ, 'GOOGLE', :extern_id, :epost, :namn, :fornamn, :efternamn, :klass, :titel, :kon, 1, :nu) "
-                    "ON CONFLICT(kalla, extern_id) DO UPDATE SET typ = excluded.typ, epost = excluded.epost, "
-                    "namn = excluded.namn, fornamn = excluded.fornamn, efternamn = excluded.efternamn, klass = excluded.klass, "
-                    "titel = excluded.titel, kon = COALESCE(excluded.kon, person.kon), aktiv = 1, synkad_at = excluded.synkad_at",
-                    {**rad, "nu": nu})
-                sedda.add(rad["extern_id"])
-        inaktiva = 0
-        for r in conn.execute("SELECT id, extern_id FROM person WHERE kalla = 'GOOGLE' AND aktiv = 1").fetchall():
-            if r["extern_id"] not in sedda:
-                conn.execute("UPDATE person SET aktiv = 0 WHERE id = ?", (r["id"],))
-                inaktiva += 1
-        idn = {r["extern_id"]: (r["id"], r["typ"]) for r in conn.execute(
-            "SELECT id, extern_id, typ FROM person WHERE kalla = 'GOOGLE' AND aktiv = 1")}
-        conn.execute("DELETE FROM person_mentor WHERE kalla = 'GOOGLE'")
-        par = 0
-        for g in mentorgrupper:
-            folk = [idn.get(str(m.get("id"))) for m in medlemmar[g["id"]] if m.get("type", "USER") == "USER"]
-            mentorer = [p[0] for p in folk if p and p[1] == "PERSONAL"]
-            elevlista = [p[0] for p in folk if p and p[1] == "ELEV"]
-            for e in elevlista:
-                for m in mentorer:
-                    par += conn.execute("INSERT OR IGNORE INTO person_mentor (elev_id, mentor_id, kalla) VALUES (?, ?, 'GOOGLE')",
-                                        (e, m)).rowcount
-        antal = {"elever": sum(1 for v in idn.values() if v[1] == "ELEV"),
-                 "personal": sum(1 for v in idn.values() if v[1] == "PERSONAL"),
-                 "mentorspar": par, "inaktiva": inaktiva, "at": nu}
-        conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('skolregister_senast', ?)",
-                     (json.dumps(antal),))
-        logg(conn, "SYSTEM", "SYNK", "person", None, efter=json.dumps(antal), kanal="google_workspace")
-    koppla_deltagare(conn)
-    return antal
+        with conn:
+            sedda = set()
+            for typ, lista in (("ELEV", elever), ("PERSONAL", personal)):
+                for u in lista:
+                    if u.get("suspended") or u.get("archived"):
+                        continue
+                    n = u.get("name") or {}
+                    rad = {"typ": typ, "extern_id": str(u["id"]), "epost": (u.get("primaryEmail") or "").lower(),
+                           "namn": _namn(u), "fornamn": (n.get("givenName") or "").strip() or None,
+                           "efternamn": (n.get("familyName") or "").strip() or None,
+                           "klass": _klass(u, elev_ou) if typ == "ELEV" else None,
+                           "titel": _org(u, "title") if typ == "PERSONAL" else None,
+                           "kon": _kon_google(u) if typ == "ELEV" else None}
+                    # Kön: det som står i Google gäller; saknas det står det som sattes för hand eller från InfoMentor kvar.
+                    conn.execute(
+                        "INSERT INTO person (typ, kalla, extern_id, epost, namn, fornamn, efternamn, klass, titel, kon, aktiv, synkad_at) "
+                        "VALUES (:typ, 'GOOGLE', :extern_id, :epost, :namn, :fornamn, :efternamn, :klass, :titel, :kon, 1, :nu) "
+                        "ON CONFLICT(kalla, extern_id) DO UPDATE SET typ = excluded.typ, epost = excluded.epost, "
+                        "namn = excluded.namn, fornamn = excluded.fornamn, efternamn = excluded.efternamn, klass = excluded.klass, "
+                        "titel = excluded.titel, kon = COALESCE(excluded.kon, person.kon), aktiv = 1, synkad_at = excluded.synkad_at",
+                        {**rad, "nu": nu})
+                    sedda.add(rad["extern_id"])
+            inaktiva = 0
+            for r in conn.execute("SELECT id, extern_id FROM person WHERE kalla = 'GOOGLE' AND aktiv = 1").fetchall():
+                if r["extern_id"] not in sedda:
+                    conn.execute("UPDATE person SET aktiv = 0 WHERE id = ?", (r["id"],))
+                    inaktiva += 1
+            idn = {r["extern_id"]: (r["id"], r["typ"]) for r in conn.execute(
+                "SELECT id, extern_id, typ FROM person WHERE kalla = 'GOOGLE' AND aktiv = 1")}
+            conn.execute("DELETE FROM person_mentor WHERE kalla = 'GOOGLE'")
+            par = 0
+            for g in mentorgrupper:
+                folk = [idn.get(str(m.get("id"))) for m in medlemmar[g["id"]] if m.get("type", "USER") == "USER"]
+                mentorer = [p[0] for p in folk if p and p[1] == "PERSONAL"]
+                elevlista = [p[0] for p in folk if p and p[1] == "ELEV"]
+                for e in elevlista:
+                    for m in mentorer:
+                        par += conn.execute("INSERT OR IGNORE INTO person_mentor (elev_id, mentor_id, kalla) VALUES (?, ?, 'GOOGLE')",
+                                            (e, m)).rowcount
+            antal = {"elever": sum(1 for v in idn.values() if v[1] == "ELEV"),
+                     "personal": sum(1 for v in idn.values() if v[1] == "PERSONAL"),
+                     "mentorspar": par, "inaktiva": inaktiva, "at": nu}
+            conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('skolregister_senast', ?)",
+                         (json.dumps(antal),))
+            logg(conn, "SYSTEM", "SYNK", "person", None, efter=json.dumps(antal), kanal="google_workspace")
+        koppla_deltagare(conn)
+        return antal
+    finally:
+        if egen_klient:
+            google.close()
 
 
 

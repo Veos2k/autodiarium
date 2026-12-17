@@ -507,3 +507,26 @@ def test_avregistrera_knappen_har_personens_namn_som_tillganglig_namn(env):
     s = BeautifulSoup(rita.get("/installningar").text, "html.parser").find(id="beslutsratt")
     knappar = [b for b in s.find_all("button") if b.get_text(strip=True) == "Avregistrera"]
     assert sorted(b["aria-label"] for b in knappar) == ["Avregistrera Bo Beslutsfattare", "Avregistrera Rita Registrator"]
+
+
+def test_delegation_rakknar_extra_roller(env):
+    """M3: en person som har beslutsroll bara som extra roll får delegationen och kan återkallas."""
+    from diarium.delegation import personer_med_ratt
+    from diarium.db import connect
+
+    client, db = env
+    sam = _klient(client, "SYSADMIN")
+    rita = _klient(client, "ADMIN")
+    hugo = _id(db, "HUVUDMAN")
+    assert _post(sam, f"/api/anvandare/{hugo}/roller/lagg-till", {"roll": "ADMIN"}).status_code in (200, 204)
+    did = _utkast(rita, [hugo]).json()["id"]
+    pdf = rita.get(f"/api/delegation/{did}/pdf").content
+    assert _ladda_upp(rita, did, _signerad(pdf)).status_code == 200
+    assert rader(db, f"SELECT far_besluta FROM anvandare WHERE id = {hugo}") == 1
+    conn = connect(db)
+    try:
+        rad = [p for p in personer_med_ratt(conn) if p["id"] == hugo]
+        assert rad and rad[0]["roll"] == "ADMIN"
+    finally:
+        conn.close()
+    assert _avregistrera(rita, hugo).status_code == 200

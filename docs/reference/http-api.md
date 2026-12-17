@@ -13,7 +13,9 @@ The Swedish words in the paths are explained in the [glossary](glossary.md). Who
 - **The browser:** `POST /inlogg` with the form field `token` (the login code) gives a session cookie `token`
   (HttpOnly, SameSite=Strict, `Secure` with `DIARIUM_HTTPS=1`) and a cookie `csrf`.
 - **API clients:** the header `Authorization: Bearer <login code>`. The client then acts as that user. Wrong codes
-  count toward the same lockout as the login page.
+  count toward the same lockout as the login page. A Bearer client has no session and cannot switch active role; route
+  gates use the account's primary role (the same role a browser starts in), while all held roles count in domain
+  checks such as case ownership, substitutes and delegation (decision 2026-12-17, review L3).
 
 **CSRF.** A request that changes something (`POST`, `PUT`, `PATCH`, `DELETE`) with the session cookie must send the
 value of the `csrf` cookie, in the header `X-CSRF` or the form field `csrf`. Requests with `Authorization: Bearer`,
@@ -377,7 +379,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/anvandare/{id}/kod` | SYSADMIN | Give a user a new login code and log them out elsewhere |
 | `POST` | `/api/anvandare/{id}/aterhallning` | SYSADMIN | Start an account recovery for an ordinary user. The link is sent, never shown here. Administrators are reset with `diarium-konto` on the server |
 | `POST` | `/api/anvandare/{id}/ta-bort` | SYSADMIN | Remove an account so the address can be registered again. Sessions and links are deleted. If the person is in the audit log as an actor, the row stays as "(borttagen)" without e-mail or login; otherwise it is deleted. Logged as `DELETE` |
-| `POST` | `/api/anvandare/{id}/roll` | SYSADMIN | Change a user's primary role (logged with before and after) |
+| `POST` | `/api/anvandare/{id}/roll` | SYSADMIN | Change a user's primary role (logged with before and after, including the full role lists). If the new role is already an extra role it is promoted and the old primary role stays as an extra role. `far_besluta` is recomputed from all remaining roles, and the last-active-SYSADMIN check uses the roles left after the change |
 | `POST` | `/api/anvandare/{id}/roller/lagg-till` | SYSADMIN | Add an extra role (`roll`) to a user (`anvandare_roll`, decision 2026-12-16). 400 if invalid or already held. Logged |
 | `POST` | `/api/anvandare/{id}/roller/ta-bort` | SYSADMIN | Remove a role (`roll`) from a user. 400 if it is the user's only role or own `SYSADMIN` role; 409 if it is the last active `SYSADMIN`. Promotes the next remaining role if the primary role was removed and resets active sessions using the removed role. Logged |
 | `POST` | `/api/anvandare/{id}/uppdrag` | SYSADMIN | `uppdrag` (at most 80 characters, empty removes it): the board member's assignment, for example "Ordförande", shown with the in-app signatures (styrelsens rum S1). 409 for a user who is not HUVUDMAN. Logged with before and after |

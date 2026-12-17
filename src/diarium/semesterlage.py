@@ -63,12 +63,13 @@ def aktiv_ersattare(conn, user_id: int, idag=None):
         if nasta_id in sedda:
             break
         sedda.add(nasta_id)
+        from .auth import har_nagon_roll
         ers = conn.execute(
             "SELECT id, namn, epost, roll, far_besluta, franvarande_till, ersattare_id "
             "FROM anvandare WHERE id = ? AND aktiv = 1",
             (nasta_id,),
         ).fetchone()
-        if not ers or ers["roll"] not in FRANVARO_ROLLER:
+        if not ers or not har_nagon_roll(conn, ers["id"], FRANVARO_ROLLER, ers["roll"]):
             break
         hittad = dict(ers)
         if not ers["franvarande_till"] or ers["franvarande_till"] < dag:
@@ -115,24 +116,27 @@ def status_for(conn, user_id: int, idag=None) -> dict:
 
 
 def kandidater(conn, utom_id: int) -> list[dict]:
-    """Aktiva kollegor som kan väljas som ställföreträdare (aldrig personen själv, aldrig REVISOR/HUVUDMAN)."""
-    ph = ",".join("?" * len(FRANVARO_ROLLER))
+    """Aktiva kollegor som kan väljas som ställföreträdare (aldrig personen själv, aldrig REVISOR/HUVUDMAN).
+    Alla roller kontot har räknas (granskningen 2026-12-17, M3)."""
+    from .auth import roller_villkor
+    villkor, roller = roller_villkor("u", FRANVARO_ROLLER)
     rader = conn.execute(
-        f"SELECT id, namn, roll FROM anvandare WHERE aktiv = 1 AND id != ? AND roll IN ({ph}) ORDER BY namn",
-        (int(utom_id), *FRANVARO_ROLLER),
+        f"SELECT u.id, u.namn, u.roll FROM anvandare u WHERE u.aktiv = 1 AND u.id != ? AND {villkor} ORDER BY u.namn",
+        (int(utom_id), *roller),
     ).fetchall()
     return [dict(r) for r in rader]
 
 
 def spara(conn, target_id: int, till: str | None, ersattare_id, aktor_id: int, kanal: str = "konto/franvaro", idag=None):
     """Spara eller rensa semesterläge och ställföreträdare. Loggar utan personnamn."""
+    from .auth import har_nagon_roll
     rad = conn.execute(
         "SELECT id, roll, aktiv, franvarande_till, ersattare_id FROM anvandare WHERE id = ?",
         (int(target_id),),
     ).fetchone()
     if not rad:
         raise LookupError("Användaren finns inte.")
-    if rad["roll"] not in FRANVARO_ROLLER:
+    if not har_nagon_roll(conn, rad["id"], FRANVARO_ROLLER, rad["roll"]):
         raise FranvaroFel("Semesterläge gäller inte den här rollen.", "franvarande_till")
 
     till_str = str(till or "").strip()
@@ -161,7 +165,7 @@ def spara(conn, target_id: int, till: str | None, ersattare_id, aktor_id: int, k
             "SELECT id, roll, aktiv FROM anvandare WHERE id = ?",
             (ny_ers,),
         ).fetchone()
-        if not ers or not ers["aktiv"] or ers["roll"] not in FRANVARO_ROLLER:
+        if not ers or not ers["aktiv"] or not har_nagon_roll(conn, ers["id"], FRANVARO_ROLLER, ers["roll"]):
             raise FranvaroFel("Välj en aktiv kollega i listan.", "ersattare_id")
 
     fore = {"franvarande_till": rad["franvarande_till"], "ersattare_id": rad["ersattare_id"]}

@@ -422,16 +422,24 @@ class Andrad(Exception):
 
 def godkann(conn, aid, user, summa, dolj=""):
     """En person i elevhälsan eller rektorn har läst kopian. Med dolj tas orden bort ur kopian, och den behöver
-    godkännas igen (personen ska ha sett det som visas). Returnerar True när kopian är godkänd."""
+    godkännas igen (personen ska ha sett det som visas). Returnerar True när kopian är godkänd.
+
+    Kontrollen av behörighet och kontrollsumma görs i samma låsta transaktion som skrivningen, så att en samtidig
+    ändring av kopian inte kan godkännas med en gammal summa (granskningen 2026-12-17, H2)."""
     from .db import logg
     from .service import ELEVARENDE_TYPER
-    a = conn.execute("SELECT typ, anonym, anonymiserad_at FROM arende WHERE id = ?", (aid,)).fetchone()
-    if not a or a["typ"] not in ELEVARENDE_TYPER or not a["anonymiserad_at"]:
-        raise LookupError("Det finns ingen anonym kopia av ärendet.")
-    if summa != kopia_summa(a["anonym"]):
-        raise Andrad("Kopian har ändrats sedan du öppnade sidan. Läs den igen innan du godkänner den.")
-    ord_ = dolj_lista(dolj)
-    with conn:
+    if not conn.in_transaction:
+        conn.execute("BEGIN IMMEDIATE")
+    try:
+        a = conn.execute("SELECT typ, anonym, anonymiserad_at FROM arende WHERE id = ?", (aid,)).fetchone()
+        if not a or a["typ"] not in ELEVARENDE_TYPER or not a["anonymiserad_at"]:
+            raise LookupError("Det finns ingen anonym kopia av ärendet.")
+        if not far_godkanna(conn, aid, user):
+            raise PermissionError("Kopian godkänns av den som ansvarar för ärendet, eller av rektorn när ingen "
+                                  "aktiv ansvarig finns.")
+        if summa != kopia_summa(a["anonym"]):
+            raise Andrad("Kopian har ändrats sedan du öppnade sidan. Läs den igen innan du godkänner den.")
+        ord_ = dolj_lista(dolj)
         if ord_:
             skydd = set(pseudonymer(conn, aid).values()) | {KLASS, BORTTAGET, "[namn]"}
             ny = _dolj_i(json.loads(a["anonym"]), _rensare(ord_, skydd))
@@ -439,12 +447,18 @@ def godkann(conn, aid, user, summa, dolj=""):
                          (json.dumps(ny, ensure_ascii=False), aid))
             logg(conn, "ANVANDARE", "UPDATE", "arende", aid, efter=json.dumps({"anonym_dolt": len(ord_)}),
                  kanal="anonym", aktor_id=str(user["id"]))
+            conn.commit()
             return False
         conn.execute("UPDATE arende SET anonym_godkand_at = ?, anonym_godkand_av = ? WHERE id = ?",
                      (_nu().isoformat(timespec="seconds"), user["id"], aid))
         logg(conn, "ANVANDARE", "UPDATE", "arende", aid, efter=json.dumps({"anonym_godkand": True}),
              kanal="anonym", aktor_id=str(user["id"]))
-    return True
+        conn.commit()
+        return True
+    except Exception:
+        if conn.in_transaction:
+            conn.rollback()
+        raise
 
 
 _SENAST = {}
