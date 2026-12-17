@@ -140,7 +140,8 @@
 
 <details class="installning" id="inloggningar">
 <summary><span class="del-ikon">{{ ikon("skarm") }}</span><h2>Inloggningar</h2></summary>
-<p>Har du loggat in på en annan dator och glömt att logga ut? Då kan du logga ut överallt.</p>
+<p>Har du loggat in på en annan dator och glömt att logga ut? Då kan du logga ut överallt. Det tar också bort alla sparade betrodda webbläsare så att mejlkod krävs igen överallt.</p>
+{% if betrodda_webblasare %}<p><small>Du har just nu <strong>{{ betrodda_webblasare }} betrodd{% if betrodda_webblasare != 1 %}a{% endif %} webbläsare</strong> sparad{% if betrodda_webblasare != 1 %}e{% endif %} för tvåfaktorinloggning.</small></p>{% endif %}
 <form hx-post="/api/konto/loggut-overallt">
     <button type="submit" class="fara">Logga ut på alla enheter</button>
 </form>

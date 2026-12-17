@@ -604,8 +604,15 @@ Login sessions. `id_hash` is the SHA-256 of the cookie. Never exported.
 
 `visa_som`: the user the system administrator is viewing the app as (read only), or `NULL`.
 `aktiv_roll`: the currently selected active role for a multi-role user in this browser session, or `NULL` (uses `anvandare.roll`).
+`utgar_at`: optional absolute expiry for "Håll mig inloggad i 7 dagar" (decision 2026-12-17). When set, the session stays valid until `utgar_at` without the 2-hour inactivity timeout; when `NULL`, the standard 2-hour inactivity / 12-hour max rules apply.
 
-All columns: `id_hash`, `anvandare_id`, `skapad_at`, `senast_at`, `visa_som`, `aktiv_roll`
+All columns: `id_hash`, `anvandare_id`, `skapad_at`, `senast_at`, `visa_som`, `aktiv_roll`, `utgar_at`
+
+### `betrodd_webblasare`
+
+Trusted browsers that may skip step two (e-mail code) for a specific user (decision 2026-12-17). `id_hash` is the SHA-256 of the `betrodd_webb` cookie (400-day `Max-Age`, refreshed on each login). Never exported (`export.HOPPA_OVER`). Cleared on "Logga ut på alla enheter", password change, password reset, account reset, deactivation or deletion.
+
+All columns: `id_hash`, `anvandare_id`, `skapad_at`, `senast_anvand_at`
 
 ### `aktivering`
 
@@ -615,9 +622,9 @@ All columns: `id`, `anvandare_id`, `typ`, `epost`, `hash`, `gjord_for`, `skapad_
 
 ### `inlogg_steg2`
 
-The second step of a password login: a code or a link from the e-mail (two-factor, 2026-10-15). `webblasare_hash` binds the step to the browser where the password was typed. Only hashes are stored.
+The second step of a password login: a code or a link from the e-mail (two-factor, 2026-10-15). `webblasare_hash` binds the step to the browser where the password was typed. Only hashes are stored. `kom_ihag` and `lita_pa` carry the optional login checkboxes ("Håll mig inloggad i 7 dagar" and "Kom ihåg den här webbläsaren", decision 2026-12-17) through step two.
 
-All columns: `id`, `anvandare_id`, `webblasare_hash`, `kod_hash`, `lank_hash`, `skapad_at`, `forbrukad_at`, `forsoek`
+All columns: `id`, `anvandare_id`, `webblasare_hash`, `kod_hash`, `lank_hash`, `skapad_at`, `forbrukad_at`, `forsoek`, `kom_ihag`, `lita_pa`
 
 ### `tagg`
 

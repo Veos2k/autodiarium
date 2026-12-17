@@ -13,7 +13,9 @@ import pytest
 
 from test_ui_flows import env, logga_in, rader  # noqa: F401
 
-HOPPAS_OVER = {"session"}  # inloggningar följer aldrig med
+# Ändrat medvetet (2026-12-17, T2): betrodd_webblasare lagrar 2FA-kakor och följer liksom session aldrig med i export
+# (docs/plan/2026-12-17_inlogg_vecka_och_betrodd_webblasare.md, R7).
+HOPPAS_OVER = {"session", "betrodd_webblasare"}  # inloggningar och 2FA-kakor följer aldrig med
 
 
 def _tabeller(db):
@@ -69,6 +71,7 @@ def test_exporten_ar_hel_och_i_oppna_format(env, tmp_path):
         assert rows == _rader(db, t, max_id=max_id), t
         assert meta["antal"][t] == len(rows)
     assert not os.path.exists(os.path.join(mapp, "tabeller", "session.json"))
+    assert not os.path.exists(os.path.join(mapp, "tabeller", "betrodd_webblasare.json"))
     # Alla filer som databasen pekar på följer med, under sitt sha256-namn.
     c = sqlite3.connect(db)
     shas = {r[0] for r in c.execute("SELECT DISTINCT sha256 FROM fil")}

@@ -44,7 +44,7 @@ def _sha256_fil(path):
 
 FORMAT = "autodiarium-export"
 VERSION = 1
-HOPPA_OVER = {"session"}
+HOPPA_OVER = {"session", "betrodd_webblasare"}
 
 
 def tabeller(conn):

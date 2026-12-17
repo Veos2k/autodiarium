@@ -3799,6 +3799,13 @@ body.inlogg-sida {
 .inlogg-rad-huvud label { margin: 0; }
 .inlogg-glomt { font-size: .82rem; text-decoration: none; color: var(--muted); font-weight: 500; }
 .inlogg-glomt:hover, .inlogg-glomt:focus-visible { color: var(--primary); text-decoration: underline; }
+.inlogg-val { display: flex; flex-direction: column; gap: .45rem; margin: .15rem 0 .95rem; }
+.inlogg-kryss {
+  display: flex; align-items: flex-start; gap: .5rem; margin: 0;
+  font-size: .88rem; font-weight: 400; line-height: 1.35; cursor: pointer; color: var(--text);
+}
+.inlogg-kryss input[type="checkbox"] { margin: .2rem 0 0; width: auto; flex: 0 0 auto; }
+.inlogg-kryss small { color: var(--muted); font-size: .82rem; }
 .inlogg-knapp {
   width: 100%; justify-content: center; text-align: center;
   padding: .68rem 1rem; font-size: .95rem; font-weight: 600;

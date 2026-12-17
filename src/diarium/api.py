@@ -3898,6 +3898,7 @@ async def konto_loggut_overallt(request: Request):
     resp.headers["HX-Redirect"] = "/inlogg"
     resp.delete_cookie("token")
     resp.delete_cookie("csrf")
+    resp.delete_cookie("betrodd_webb", path="/inlogg")
     return resp
 
 
@@ -4096,6 +4097,7 @@ async def anvandare_ta_bort(request: Request, id: int):
             spar = conn.execute("SELECT 1 FROM audit_logg WHERE aktor_id = ? LIMIT 1", (str(id),)).fetchone()
             conn.execute("DELETE FROM session WHERE anvandare_id = ?", (id,))
             conn.execute("DELETE FROM aktivering WHERE anvandare_id = ?", (id,))
+            conn.execute("DELETE FROM betrodd_webblasare WHERE anvandare_id = ?", (id,))
             helt = False
             if not spar:
                 try:

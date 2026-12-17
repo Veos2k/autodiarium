@@ -33,6 +33,10 @@
         <h1>Logga in</h1>
         <p>Du loggar in som <strong>{{ rad.epost }}</strong>.</p>
         <form method="post" action="/inlogg/lank/{{ lank }}" data-skickar="Loggar in …">
+            <input type="hidden" name="lita_pa_synlig" value="1">
+            <div class="inlogg-val">
+                <label class="inlogg-kryss"><input type="checkbox" name="lita_pa" value="1"{% if rad.lita_pa %} checked{% endif %}> <span>Kom ihåg den här webbläsaren <small>(kräv inte mejlkod igen — bara på din egen dator)</small></span></label>
+            </div>
             <button type="submit" class="stor">Logga in</button>
         </form>
         <p><small>Försökte du inte logga in nyss? Tryck inte på knappen. Byt lösenord med <a href="/glomt">Glömt lösenordet?</a></small></p>
@@ -52,6 +56,10 @@
             <div class="form-row">
                 <label for="kod">Koden från mejlet</label>
                 <input id="kod" name="kod" class="kod-ruta" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" autocomplete="one-time-code" required autofocus>
+            </div>
+            <input type="hidden" name="lita_pa_synlig" value="1">
+            <div class="inlogg-val">
+                <label class="inlogg-kryss"><input type="checkbox" name="lita_pa" value="1"{% if rad.lita_pa %} checked{% endif %}> <span>Kom ihåg den här webbläsaren <small>(kräv inte mejlkod igen — bara på din egen dator)</small></span></label>
             </div>
             <button type="submit" class="stor">Logga in</button>
         </form>

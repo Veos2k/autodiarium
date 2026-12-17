@@ -92,7 +92,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/hjalp` | public | Help: handbooks, templates, public pages |
 | `GET` | `/hjalp/{mapp}/{namn}` | public (externa), otherwise logged in | A help page |
 | `GET` | `/inlogg` | public | The login page |
-| `POST` | `/inlogg` | public | Log in with a login code. After login (also after step two and the demo login) the person goes to the page they tried to open while logged out (cookie `efter_inlogg`, set by the redirect to `/inlogg`, only a same-site path without `?` or `//`, 30 minutes), otherwise to `/` |
+| `POST` | `/inlogg` | public | Log in with e-mail and password (optional checkboxes `kom_ihag` for a 7-day persistent session and `lita_pa` to remember this browser for 2FA via `betrodd_webb`, decision 2026-12-17), or with a login code (`token`). After login (also after step two and the demo login) the person goes to the page they tried to open while logged out (cookie `efter_inlogg`, set by the redirect to `/inlogg`, only a same-site path without `?` or `//`, 30 minutes), otherwise to `/` |
 | `POST` | `/inlogg/demo` | public (demo mode only) | One-click login (only with DIARIUM_DEMO=1) |
 | `GET` | `/aktivering/{varde}` | public | The one-time link page: only a button. Opening the link does nothing, because mail programs may open links |
 | `POST` | `/aktivering/{varde}` | public | The click: shows the new password once, or confirms an e-mail address. Never cached, no referrer, no third-party assets. On an account that is not active yet it also sets the httponly cookie `forsta_inlogg` (path `/inlogg`, 30 minutes): the first login in this browser skips the code |
@@ -406,7 +406,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/overklaganden/{id}/dom-atgardad` | ADMIN, decision right | Mark that the school has done what the ruling requires |
 | `POST` | `/api/arenden/{id}/lank` | ADMIN | Link a case to another case (related) |
 | `POST` | `/api/arenden/{id}/lank/{lank_id}/ta-bort` | ADMIN | Remove a related link |
-| `POST` | `/api/konto/loggut-overallt` | logged in | Log me out everywhere |
+| `POST` | `/api/konto/loggut-overallt` | logged in | Log me out everywhere and revoke all trusted browsers (`betrodd_webblasare`) for the account |
 | `POST` | `/api/konto/nytt-losenord` | logged in | `nuvarande`: a new six-word password, shown once in the reply (`no-store`). Other sessions end, this one stays. 400 wrong password (`X-Fel-Falt: nuvarande`), 409 no password yet, 429 after too many tries (S5b) |
 | `GET` | `/eht/statistik` | EHT, BESLUTSFATTARE | Statistics for student health, most important first: the situation now, the legal steps in time, new cases per type (vs the same period one year earlier) and per period, where and how (from Dokumentera vad som hände, formerly Informera rektorn), per class, time to close. `?skala=` (vecka/manad/kvartal/lasar/ar), `fran`, `till` (ISO dates; default: from 1 July of this school year to today), as on `/statistik`; filters `?ak=8&klass=8A&kon=FLICKA` (repeat a key for "or"; different keys combine with "and"). Warns when fewer than 5 cases match. Counts only, no names (`eht_statistik.py`) |
 | `GET` | `/eht/statistik/export` | EHT, BESLUTSFATTARE | Download everything `/eht/statistik` shows for the same query (period, scale and filters), in the formats of `/statistik/export`. Counts only |

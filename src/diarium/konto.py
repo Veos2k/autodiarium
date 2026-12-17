@@ -19,6 +19,7 @@ SKILJARE = "-"                   # bindestreck, som på Effs lista (användaren 
 LANK_TIMMAR = 24                 # engångslänk för inloggning (användaren 2026-10-12)
 KOD_MINUTER = 30                 # engångskod (användaren 2026-10-12)
 FORSTA_INLOGG_MINUTER = 30       # genväg förbi koden efter aktiveringslänken (användaren 2026-11-16)
+BETRODD_WEBB_DAGAR = 400         # max livslängd för cookie enligt webbläsarstandard; förnyas vid varje inloggning (2026-12-17)
 MAX_FORSOEK = 10                 # försök per konto, sparas i databasen (användaren 2026-10-12)
 MAX_PER_DAG = 10                 # nya länkar per dygn (användaren 2026-10-12)
 
@@ -456,7 +457,7 @@ def for_manga_fel_koder(conn, anv_id):
                         (anv_id, timme)).fetchone()[0] >= MAX_FORSOEK
 
 
-def starta_inlogg(conn, anv):
+def starta_inlogg(conn, anv, kom_ihag=False, lita_pa=False):
     """Lösenordet stämde. Skicka kod och länk, returnera (webbläsarens värde, koden). Ingen commit.
 
     Äldre väntande steg för kontot slutar gälla: bara det senaste mejlet fungerar."""
@@ -465,12 +466,51 @@ def starta_inlogg(conn, anv):
     conn.execute("UPDATE inlogg_steg2 SET forbrukad_at = ? WHERE anvandare_id = ? AND forbrukad_at IS NULL",
                  (t, anv["id"]))
     webb, kod, lank = ny_lank(), ny_kod(), ny_lank()
-    conn.execute("INSERT INTO inlogg_steg2 (anvandare_id, webblasare_hash, kod_hash, lank_hash, skapad_at)"
-                 " VALUES (?, ?, ?, ?, ?)", (anv["id"], varde_hash(webb), varde_hash(kod), varde_hash(lank), t))
+    conn.execute(
+        "INSERT INTO inlogg_steg2 (anvandare_id, webblasare_hash, kod_hash, lank_hash, skapad_at, kom_ihag, lita_pa)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (anv["id"], varde_hash(webb), varde_hash(kod), varde_hash(lank), t, 1 if kom_ihag else 0, 1 if lita_pa else 0),
+    )
     if epost.installd():
         url = f"{epost.publik_url().rstrip('/')}/inlogg/lank/{lank}"
         _posta(anv["epost"], f"Din inloggningskod: {kod}", text_inlogg(anv["namn"], kod, url), "Inloggningskod")
     return webb, kod
+
+
+def skapa_betrodd_webblasare(conn, anv_id):
+    """Registrera den här webbläsaren som betrodd för 2FA (beslut av användaren 2026-12-17).
+    Returnerar kakans värde i klartext (bara SHA-256-hashen sparas i databasen). Ingen commit."""
+    varde = secrets.token_urlsafe(32)
+    t = st_format(nu())
+    conn.execute(
+        "INSERT INTO betrodd_webblasare (id_hash, anvandare_id, skapad_at, senast_anvand_at) VALUES (?, ?, ?, ?)",
+        (varde_hash(varde), anv_id, t, t),
+    )
+    logg(conn, "ANVANDARE", "BETRODD_WEBBLASARE_NY", tabell="anvandare", rad_id=anv_id, kanal="webb", aktor_id=str(anv_id))
+    return varde
+
+
+def ar_betrodd_webblasare(conn, anv_id, kaka):
+    """Sant om kakan tillhör en sparad betrodd webbläsare för just den här användaren. Uppdaterar senast_anvand_at."""
+    if not kaka:
+        return False
+    h = varde_hash(kaka)
+    rad = conn.execute(
+        "SELECT 1 FROM betrodd_webblasare WHERE id_hash = ? AND anvandare_id = ?", (h, anv_id)
+    ).fetchone()
+    if not rad:
+        return False
+    with conn:
+        conn.execute("UPDATE betrodd_webblasare SET senast_anvand_at = ? WHERE id_hash = ?", (st_format(nu()), h))
+    return True
+
+
+def antal_betrodda_webblasare(conn, anv_id):
+    """Antal betrodda webbläsare sparade för kontot."""
+    try:
+        return int(conn.execute("SELECT COUNT(*) FROM betrodd_webblasare WHERE anvandare_id = ?", (anv_id,)).fetchone()[0])
+    except Exception:
+        return 0
 
 
 def vantande_inlogg(conn, webb):

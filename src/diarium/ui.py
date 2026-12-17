@@ -3347,16 +3347,28 @@ def register_ui_routes(app):
         })
         return Response(html, media_type="text/html")
 
-    def _inlogga_anvandare(conn, row, request):
+    def _inlogga_anvandare(conn, row, request, kom_ihag=False):
         """Gör inloggningen: avsluta gammal session, skapa ny, logga. Returnerar session-id."""
         from .auth import skapa, avsluta
         from .db import logg
         avsluta(conn, request.cookies.get("token"))
-        sid = skapa(conn, row["id"])
+        sid = skapa(conn, row["id"], kom_ihag=kom_ihag)
         with conn:
             logg(conn, "ANVANDARE", "INLOGG", tabell="anvandare", rad_id=row["id"], kanal="webb",
                  aktor_id=str(row["id"]))
         return sid
+
+    def _satt_sessionskakor(resp, sid, saker, kom_ihag=False):
+        import secrets
+        from .auth import LANG_DAGAR
+        k = {"max_age": LANG_DAGAR * 86400} if kom_ihag else {}
+        resp.set_cookie("token", sid, httponly=True, samesite="strict", secure=saker, **k)
+        resp.set_cookie("csrf", secrets.token_urlsafe(), httponly=False, samesite="strict", secure=saker, **k)
+
+    def _satt_betrodd_kaka(resp, varde, saker):
+        from . import konto
+        resp.set_cookie("betrodd_webb", varde, httponly=True, samesite="lax", secure=saker, path="/inlogg",
+                        max_age=konto.BETRODD_WEBB_DAGAR * 86400)
 
     def _steg2_svar(request, webb, kod):
         """Till kodsidan, med webbläsarens värde i en kaka. Utan e-postserver (demo) visas koden direkt."""
@@ -3386,22 +3398,29 @@ def register_ui_routes(app):
         return Response(html, status_code=status, media_type="text/html",
                         headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
 
-    def _inloggad_svar(conn, rad, request):
+    def _inloggad_svar(conn, rad, request, kom_ihag=None, lita_pa=False, befintlig_betrodd=None):
         """Steg två är klart: skapa sessionen och gå vidare. Kontot som inte är aktiverat fortsätter till
         reservadressen."""
-        import secrets
+        from . import konto
         anv = conn.execute("SELECT id, aktiverad_at FROM anvandare WHERE id = ?", (rad["anvandare_id"],)).fetchone()
+        lang = bool(rad["kom_ihag"]) if kom_ihag is None and "kom_ihag" in rad.keys() else bool(kom_ihag)
+        ny_betrodd = None
         # En avslutad inloggning stänger genvägen, även när koden användes.
         with conn:
             conn.execute("UPDATE anvandare SET forsta_inlogg_utan_kod_till = NULL, forsta_inlogg_hash = NULL WHERE id = ?",
                          (anv["id"],))
-        sid = _inlogga_anvandare(conn, anv, request)
+            if lita_pa and not befintlig_betrodd:
+                ny_betrodd = konto.skapa_betrodd_webblasare(conn, anv["id"])
+        sid = _inlogga_anvandare(conn, anv, request, kom_ihag=lang)
         saker = os.environ.get("DIARIUM_HTTPS", "") == "1"
         resp = Response(status_code=303, headers={"Location": _efter_inlogg(request) if anv["aktiverad_at"] else "/epost-verifiera"})
         if anv["aktiverad_at"]:
             resp.delete_cookie("efter_inlogg", path="/")
-        resp.set_cookie("token", sid, httponly=True, samesite="strict", secure=saker)
-        resp.set_cookie("csrf", secrets.token_urlsafe(), httponly=False, samesite="strict", secure=saker)
+        _satt_sessionskakor(resp, sid, saker, kom_ihag=lang)
+        if befintlig_betrodd:
+            _satt_betrodd_kaka(resp, befintlig_betrodd, saker)
+        elif ny_betrodd:
+            _satt_betrodd_kaka(resp, ny_betrodd, saker)
         resp.delete_cookie("inlogg2", path="/inlogg")
         resp.delete_cookie("forsta_inlogg", path="/inlogg")
         return resp
@@ -3421,7 +3440,8 @@ def register_ui_routes(app):
         if kvar:
             return _steg2_sida(request, webb, fel=f"För många felaktiga försök. Vänta {max(1, kvar // 60)} minuter.",
                                status=429)
-        kod = "".join(c for c in str((await request.form()).get("kod", "")) if c.isdigit())
+        form = await request.form()
+        kod = "".join(c for c in str(form.get("kod", "")) if c.isdigit())
         conn = get_db()
         try:
             rad = konto.vantande_inlogg(conn, webb)
@@ -3433,7 +3453,8 @@ def register_ui_routes(app):
                 SPARR.misslyckad(adress)
                 return _steg2_sida(request, webb, fel="Koden stämmer inte. Kontrollera siffrorna och försök igen.",
                                    status=401)
-            return _inloggad_svar(conn, rad, request)
+            lita_pa = bool(form.get("lita_pa")) if "lita_pa_synlig" in form else bool(rad["lita_pa"])
+            return _inloggad_svar(conn, rad, request, kom_ihag=bool(rad["kom_ihag"]), lita_pa=lita_pa)
         finally:
             conn.close()
 
@@ -3457,7 +3478,7 @@ def register_ui_routes(app):
                                    status=429)
             anv = conn.execute("SELECT id, namn, epost FROM anvandare WHERE id = ?", (rad["anvandare_id"],)).fetchone()
             with konto.utkorg() as ut, conn:
-                ny_webb, kod = konto.starta_inlogg(conn, anv)
+                ny_webb, kod = konto.starta_inlogg(conn, anv, kom_ihag=bool(rad["kom_ihag"]), lita_pa=bool(rad["lita_pa"]))
         finally:
             conn.close()
         if not await ut.skicka():
@@ -3475,6 +3496,7 @@ def register_ui_routes(app):
         mejlet logga in utan lösenordet."""
         from . import konto
         webb = request.cookies.get("inlogg2")
+        form = await request.form()
         conn = get_db()
         try:
             rad = konto.vantande_inlogg(conn, webb)
@@ -3482,7 +3504,8 @@ def register_ui_routes(app):
                 with conn:
                     ratt = konto.prova_inlogg(conn, rad, lank=varde)
                 if ratt:
-                    return _inloggad_svar(conn, rad, request)
+                    lita_pa = bool(form.get("lita_pa")) if "lita_pa_synlig" in form else bool(rad["lita_pa"])
+                    return _inloggad_svar(conn, rad, request, kom_ihag=bool(rad["kom_ihag"]), lita_pa=lita_pa)
         finally:
             conn.close()
         return _steg2_sida(request, None, status=410, lank=varde)
@@ -3491,10 +3514,15 @@ def register_ui_routes(app):
     async def inlogg_post(request: Request):
         form = await request.form()
         token = form.get("token", "")
+        kom_ihag = bool(form.get("kom_ihag"))
+        lita_pa = bool(form.get("lita_pa"))
 
         def fel(text, status):
-            html = render_template("inlogg.html", {"fel": text, "skola": _skola(),
-                                                   "epost": str(form.get("epost", "")).strip()[:200]})
+            html = render_template("inlogg.html", {
+                "fel": text, "skola": _skola(),
+                "epost": str(form.get("epost", "")).strip()[:200],
+                "kom_ihag": kom_ihag, "lita_pa": lita_pa,
+            })
             return Response(html, status_code=status, media_type="text/html")
 
         from . import konto as konto_mod
@@ -3517,6 +3545,16 @@ def register_ui_routes(app):
                         with conn:
                             logg(conn, "SYSTEM", "INLOGG_SPARRAD", kanal="webb", efter=json.dumps({"adress": adress}))
                     return fel("E-postadressen eller lösenordet stämmer inte.", 401)
+                # Betrodd webbläsare för just det här kontot (beslut av användaren 2026-12-17): hoppa över steg 2 och
+                # förnya 400-dagarskakan. Rätt lösenord krävs fortfarande.
+                betrodd = request.cookies.get("betrodd_webb")
+                if konto_mod.ar_betrodd_webblasare(conn, rad["id"], betrodd):
+                    from .db import logg
+                    with conn:
+                        logg(conn, "ANVANDARE", "INLOGG_BETRODD_WEBBLASARE", tabell="anvandare", rad_id=rad["id"],
+                             kanal="webb", aktor_id=str(rad["id"]))
+                    return _inloggad_svar(conn, {"anvandare_id": rad["id"]}, request, kom_ihag=kom_ihag,
+                                          befintlig_betrodd=betrodd)
                 # Första inloggningen strax efter aktiveringslänken: adressen är redan visad, så koden till samma
                 # adress behövs inte (användaren 2026-11-16, alternativ A). Bara en gång, se konto.ta_forsta_inlogg.
                 if konto_mod.ta_forsta_inlogg(conn, rad["id"], request.cookies.get("forsta_inlogg")):
@@ -3524,7 +3562,7 @@ def register_ui_routes(app):
                     with conn:
                         logg(conn, "ANVANDARE", "INLOGG_UTAN_KOD", tabell="anvandare", rad_id=rad["id"],
                              kanal="webb", aktor_id=str(rad["id"]))
-                    return _inloggad_svar(conn, {"anvandare_id": rad["id"]}, request)
+                    return _inloggad_svar(conn, {"anvandare_id": rad["id"]}, request, kom_ihag=kom_ihag, lita_pa=lita_pa)
                 # Rätt lösenord räcker inte: steg två är en kod eller länk i mejlet (IMY, användaren 2026-10-15).
                 from . import epost as epost_mod
                 if not epost_mod.installd() and not demolage():
@@ -3533,7 +3571,7 @@ def register_ui_routes(app):
                 if konto_mod.for_manga_fel_koder(conn, rad["id"]):
                     return fel("För många fel koder den senaste timmen. Vänta en stund och försök igen.", 429)
                 with konto_mod.utkorg() as ut, conn:
-                    webb, kod = konto_mod.starta_inlogg(conn, rad)
+                    webb, kod = konto_mod.starta_inlogg(conn, rad, kom_ihag=kom_ihag, lita_pa=lita_pa)
                     from .db import logg
                     logg(conn, "ANVANDARE", "INLOGG_STEG2", tabell="anvandare", rad_id=rad["id"], kanal="webb",
                          aktor_id=str(rad["id"]))
@@ -3913,9 +3951,11 @@ def register_ui_routes(app):
             valt_datumformat = row["datumformat"] or df.STANDARD
             dag1_dold = bool(row["dag1_dold"])
             from . import semesterlage as _semesterlage
+            from . import konto as _konto
             semester = _semesterlage.status_for(conn, user["id"])
             semester_visas = user.get("rollkod", user["roll"]) in _semesterlage.FRANVARO_ROLLER
             semester_kandidater = _semesterlage.kandidater(conn, user["id"]) if semester_visas else []
+            betrodda_webblasare = _konto.antal_betrodda_webblasare(conn, user["id"])
             idag_iso = datetime.now(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d")
         finally:
             conn.close()
@@ -3935,6 +3975,7 @@ def register_ui_routes(app):
             "valt_datumformat": valt_datumformat,
             "datumformater": df.FORMAT,
             "har_losen": bool(row["har_losen"]),
+            "betrodda_webblasare": betrodda_webblasare,
             "semester": semester,
             "semester_visas": semester_visas,
             "semester_kandidater": semester_kandidater,

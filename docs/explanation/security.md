@@ -7,14 +7,20 @@ How Autodiarium protects the register, and why each measure is there.
 - **Login codes.** Each person has their own code. It is stored only as a hash: an HMAC with the server secret
   `DIARIUM_KOD_NYCKEL` when it is set, so a stolen database or backup is not enough to guess weak codes.
 - **E-mail and password.** An account can log in with its e-mail address and a password instead. Every password login
-  also needs a code or a link from a mail to that address (two-factor). One exception: the first login within 30
+  also needs a code or a link from a mail to that address (two-factor). Two exceptions: (1) the first login within 30
   minutes after the activation link, on an account that is not active yet, skips the code — the click on the link
   already proved the address (2026-11-16). The skip is one-shot and works only in the browser that clicked the link
-  (an httponly cookie `forsta_inlogg`; the database keeps only its hash, 2026-11-18). A new link, a reset or a deactivation ends every older
-  link and the skip (review 2026-11-18). The password is stored only as a hash.
+  (an httponly cookie `forsta_inlogg`; the database keeps only its hash, 2026-11-18). (2) A user may explicitly check
+  *Kom ihåg den här webbläsaren* (unchecked by default, decision 2026-12-17) after passing two-factor verification to
+  receive an httponly cookie `betrodd_webb` (`path=/inlogg`, 400-day `Max-Age` refreshed on each login; only its SHA-256
+  hash is stored in `betrodd_webblasare`, bound to that account and never exported). Password is still required on every
+  new login, and all trusted browsers are revoked on *Logga ut på alla enheter*, password change, password reset,
+  account reset or deactivation. A new link, a reset or a deactivation ends every older link and the skip (review 2026-11-18). The password is stored only as a hash.
 - **Lockout.** Ten wrong tries within 15 minutes lock the login for 15 minutes.
-- **Sessions.** The cookie holds only a random session id; the database stores only its hash. A session ends after two
-  hours without activity and after twelve hours at most, and when the person logs out or is deactivated.
+- **Sessions.** The cookie holds only a random session id; the database stores only its hash. By default, a session
+  ends after two hours without activity and after twelve hours at most (session cookie). If the user checks *Håll mig
+  inloggad i 7 dagar* (unchecked by default, decision 2026-12-17), the session and its cookies remain valid for 7 days
+  (`session.utgar_at`), and always end when the person logs out or is deactivated.
 - **Step-up.** A decision to mask, attach conditions (*förbehåll*) or refuse is confirmed in the web with a browser
   confirmation popup before it is saved; API and MCP clients confirm with their login code.
 

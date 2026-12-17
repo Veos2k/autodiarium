@@ -231,9 +231,19 @@ CREATE TABLE IF NOT EXISTS session (
     skapad_at TEXT NOT NULL,
     senast_at TEXT NOT NULL,
     visa_som INTEGER REFERENCES anvandare(id),
-    aktiv_roll TEXT
+    aktiv_roll TEXT,
+    utgar_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_session_anvandare ON session(anvandare_id);
+
+-- Betrodda webbläsare för 2FA (bara hash av kakan betrodd_webb; beslut av användaren 2026-12-17).
+CREATE TABLE IF NOT EXISTS betrodd_webblasare (
+    id_hash TEXT PRIMARY KEY,
+    anvandare_id INTEGER NOT NULL REFERENCES anvandare(id),
+    skapad_at TEXT NOT NULL,
+    senast_anvand_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_betrodd_webblasare_anv ON betrodd_webblasare(anvandare_id);
 
 -- Engångslänkar och engångskoder för inloggning och återställning (användaren 2026-10-12).
 -- Värdet (länk eller kod) sparas bara som hash, aldrig rakt.
@@ -261,7 +271,9 @@ CREATE TABLE IF NOT EXISTS inlogg_steg2 (
     lank_hash TEXT NOT NULL,
     skapad_at TEXT NOT NULL,
     forbrukad_at TEXT,
-    forsoek INTEGER NOT NULL DEFAULT 0
+    forsoek INTEGER NOT NULL DEFAULT 0,
+    kom_ihag INTEGER NOT NULL DEFAULT 0,
+    lita_pa INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_inlogg_steg2_webb ON inlogg_steg2(webblasare_hash);
 
@@ -1314,7 +1326,8 @@ def _nya_kolumner(conn):
                                          "anonym_godkand_at TEXT", "anonym_godkand_av INTEGER")),
                              ("person", ("fornamn TEXT", "efternamn TEXT", "telefon TEXT",
                                          "skydd INTEGER NOT NULL DEFAULT 0", "kon TEXT", "enhet TEXT")),
-                             ("session", ("visa_som INTEGER REFERENCES anvandare(id)", "aktiv_roll TEXT")),
+                             ("session", ("visa_som INTEGER REFERENCES anvandare(id)", "aktiv_roll TEXT", "utgar_at TEXT")),
+                             ("inlogg_steg2", ("kom_ihag INTEGER NOT NULL DEFAULT 0", "lita_pa INTEGER NOT NULL DEFAULT 0")),
                              # Styrelsens uppföljning är klar (huvudman_ansvar.py, 2026-11-15).
                              ("huvudman_anmalan", ("avslutad_at TEXT", "avslutad_av INTEGER REFERENCES anvandare(id)")),
                              # Uppföljning med anmälaren (eht_komplettera.py, användaren 2026-10-26).

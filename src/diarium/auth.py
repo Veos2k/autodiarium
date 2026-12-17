@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 
 INAKTIV_MINUTER = 120          # utloggning efter två timmar utan aktivitet
 MAX_TIMMAR = 12                # ny inloggning varje arbetsdag
+LANG_DAGAR = 7                 # "Håll mig inloggad i 7 dagar" (beslut av användaren 2026-12-17)
 FORSOK = 10                    # misslyckade försök … (flera på skolans nät delar ofta samma adress)
 FONSTER_S = 15 * 60            # … inom 15 minuter ger spärr
 SPARR_S = 15 * 60
@@ -55,14 +56,23 @@ def _iso(dt):
     return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def skapa(conn, anvandare_id):
-    """Ny session. Returnerar sessions-id till cookien (sparas bara som hash)."""
+def skapa(conn, anvandare_id, kom_ihag=False):
+    """Ny session. Returnerar sessions-id till cookien (sparas bara som hash).
+    Med kom_ihag=True gäller sessionen i LANG_DAGAR (7 dygn) utan inaktivitetsutloggning."""
     sid = secrets.token_urlsafe(32)
-    nu = _iso(_nu())
+    nu_dt = _nu()
+    nu = _iso(nu_dt)
+    utgar = _iso(nu_dt + timedelta(days=LANG_DAGAR)) if kom_ihag else None
     with conn:
-        conn.execute("DELETE FROM session WHERE skapad_at < ?", (_iso(_nu() - timedelta(hours=MAX_TIMMAR)),))
-        conn.execute("INSERT INTO session (id_hash, anvandare_id, skapad_at, senast_at) VALUES (?, ?, ?, ?)",
-                     (_h(sid), anvandare_id, nu, nu))
+        conn.execute(
+            "DELETE FROM session WHERE (utgar_at IS NULL AND skapad_at < ?) "
+            "OR (utgar_at IS NOT NULL AND utgar_at < ?)",
+            (_iso(nu_dt - timedelta(hours=MAX_TIMMAR)), nu),
+        )
+        conn.execute(
+            "INSERT INTO session (id_hash, anvandare_id, skapad_at, senast_at, utgar_at) VALUES (?, ?, ?, ?, ?)",
+            (_h(sid), anvandare_id, nu, nu, utgar),
+        )
     return sid
 
 
@@ -74,9 +84,14 @@ def avsluta(conn, sid):
 
 
 def avsluta_alla(conn, anvandare_id, utom=None):
-    """Logga ut användaren överallt (vid inaktivering eller ny kod), utom sessionen `utom`. Ingen commit."""
+    """Logga ut användaren överallt (vid inaktivering, nytt lösenord eller Logga ut överallt), utom sessionen `utom`.
+    Rensar också sparade betrodda webbläsare för 2FA så att en borttappad enhet aldrig kan hoppa över kod. Ingen commit."""
     conn.execute("DELETE FROM session WHERE anvandare_id = ? AND id_hash IS NOT ?",
                  (anvandare_id, _h(utom) if utom else None))
+    try:
+        conn.execute("DELETE FROM betrodd_webblasare WHERE anvandare_id = ?", (anvandare_id,))
+    except Exception:
+        pass
 
 
 _ROLL_ORDNING = ("SYSADMIN", "ADMIN", "BESLUTSFATTARE", "REVISOR", "EHT", "HUVUDMAN")
@@ -124,7 +139,7 @@ def fran_session(conn, sid):
         return None
     try:
         rad = conn.execute(
-            "SELECT s.id_hash, s.skapad_at, s.senast_at, s.visa_som, s.aktiv_roll, a.id, a.namn, a.roll, a.aktiv, "
+            "SELECT s.id_hash, s.skapad_at, s.senast_at, s.utgar_at, s.visa_som, s.aktiv_roll, a.id, a.namn, a.roll, a.aktiv, "
             "a.far_besluta, a.delegation_ref FROM session s "
             "JOIN anvandare a ON a.id = s.anvandare_id WHERE s.id_hash = ? AND a.aktiv = 1",
             (_h(sid),)).fetchone()
@@ -135,7 +150,12 @@ def fran_session(conn, sid):
     nu = _nu()
     skapad = datetime.strptime(rad["skapad_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
     senast = datetime.strptime(rad["senast_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
-    if nu - senast > timedelta(minutes=INAKTIV_MINUTER) or nu - skapad > timedelta(hours=MAX_TIMMAR):
+    if rad["utgar_at"]:
+        utgar = datetime.strptime(rad["utgar_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+        utgangen = nu > utgar
+    else:
+        utgangen = nu - senast > timedelta(minutes=INAKTIV_MINUTER) or nu - skapad > timedelta(hours=MAX_TIMMAR)
+    if utgangen:
         with conn:
             conn.execute("DELETE FROM session WHERE id_hash = ?", (rad["id_hash"],))
         return None
