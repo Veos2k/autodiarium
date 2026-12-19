@@ -131,7 +131,7 @@ det, och alltid när Larm har markerats vid registreringen.
   - R4 e-posten verifieras efter Skicka (tabellen `anmal_utkast`, `eht_utkast.py`): utkastet sparas högst 24 timmar
     som arbetsmaterial (användaren bekräftade: inte en handling), bara kodens SHA-256. Länken öppnar formuläret ifyllt
     med "Din e-postadress är verifierad"; anmälaren skickar som det är eller ändrar. Först då blir det en handling.
-    Inställningen `eht_anmal_doman` (demon: birkaskolan.se) godtar bara adresser på domänen.
+    Inställningen `eht_anmal_doman` (demon: exempelskolan.se) godtar bara adresser på domänen.
   - R5 efter verifieringen kan anmälaren välja elever och personal ur registret (samma sökning som Nytt elevärende);
     de blir deltagare. Utan verifierad länk går registret inte att söka.
   - R6 planen mot kränkande behandling (6 kap. 8 §) är ett styrdokument (`plan_krankande`, ses över varje år). Den

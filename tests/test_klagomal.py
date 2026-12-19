@@ -57,7 +57,7 @@ def test_kvitto_jav_yttrande_underlag_beslut_och_besked(env):
     aid = _klagomal(client)
     hdr = _h(client)
     r = client.post(f"/api/klagomal/{aid}/falt", data={"vad": "Undervisning i hem- och konsumentkunskap",
-                                                       "enhet": "Birkaskolan", "arskurs": "8",
+                                                       "enhet": "Exempelskolan", "arskurs": "8",
                                                        "kanal": "E-post", "kontakt": "vardnadshavare@example.se"},
                     headers=hdr)
     assert r.status_code == 200, r.text

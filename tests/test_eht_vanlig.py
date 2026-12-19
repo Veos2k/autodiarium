@@ -116,17 +116,17 @@ def test_utkast_verifierad_lank_utgang_personval_och_doman(env, mejl, monkeypatc
     logga_in(client, "ADMIN")
     r_d = client.post("/api/installningar/skolregister", data={"eht_anmal_doman": "inte en domän"}, headers=cid(client))
     assert r_d.status_code == 400 and r_d.headers.get("X-Fel-Falt") == "eht_anmal_doman"
-    assert client.post("/api/installningar/skolregister", data={"eht_anmal_doman": "birkaskolan.se"}, headers=cid(client)).status_code in (200, 204)
-    assert BeautifulSoup(client.get("/installningar").text, "html.parser").find("input", id="eht_anmal_doman")["value"] == "birkaskolan.se"
+    assert client.post("/api/installningar/skolregister", data={"eht_anmal_doman": "exempelskolan.se"}, headers=cid(client)).status_code in (200, 204)
+    assert BeautifulSoup(client.get("/installningar").text, "html.parser").find("input", id="eht_anmal_doman")["value"] == "exempelskolan.se"
     r_g2 = client.post("/anmal", data=ANMALAN)
     assert r_g2.status_code == 400 and BeautifulSoup(r_g2.text, "html.parser").find(id="fel-epost")
     client.cookies.clear()
-    assert "@birkaskolan.se" in BeautifulSoup(client.get("/anmal").text, "html.parser").find(id="porten-epost")["placeholder"]
-    for fel in (ANMALAN["epost"], "ola@birkaskolan.se.example.com"):
+    assert "@exempelskolan.se" in BeautifulSoup(client.get("/anmal").text, "html.parser").find(id="porten-epost")["placeholder"]
+    for fel in (ANMALAN["epost"], "ola@exempelskolan.se.example.com"):
         r_f = client.post("/lamna-in/porten", data={"epost": fel, "val": "elev"})
         assert r_f.status_code == 400 and BeautifulSoup(r_f.text, "html.parser").find(id="porten-fel")
     assert not mejl
-    porten(client, "ola.idrott@BIRKASKOLAN.se")
+    porten(client, "ola.idrott@EXEMPELSKOLAN.se")
     assert _till_sidan(client)
 
 

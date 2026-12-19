@@ -18,7 +18,7 @@ SAMTIDIGA = int(os.environ.get("AIPROV_SAMTIDIGA", "2"))
 
 def eml(f, nar):
     m = email.message.EmailMessage()
-    m["From"], m["To"], m["Subject"] = f["fran"], "diarium@birkaskolan.se", f["amne"]
+    m["From"], m["To"], m["Subject"] = f["fran"], "diarium@exempelskolan.se", f["amne"]
     m["Date"] = email.utils.format_datetime(nar)
     m["Message-ID"] = f"<prov-{f['nr']}@aiprov>"
     m.set_content(f["text"])

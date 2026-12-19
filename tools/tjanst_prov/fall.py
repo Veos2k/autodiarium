@@ -12,7 +12,7 @@ Facit skrevs om 2026-12-15 för demons seed från 2026-12-14: klagomålen om Jul
 beslutet om Elsa i 4B finns inte längre, och nya handlingar finns (omhändertagande av föremål för Vera och Adam i 7A,
 händelserapporten om Elsa i 4B).
 """
-V = "villjam.edstrom@birkaskolan.se"            # finns inte i skolregistret
+V = "viktor.exempel@exempelskolan.se"            # finns inte i skolregistret
 MAJA = "maja.mentorsson@demo.skola.se"           # mentor 7A: Vera Vaskadotter, Gustav Gran, Adam Ahlberg (7A)
 LENA = "lena.lund@demo.skola.se"                 # mentor 8A: Wilma Wall, Selma Sjö, Rasmus Rask, Adam Ahlberg (8A)
 NILS = "nils.nordin@demo.skola.se"               # mentor 7B: Liv Lindqvist, Kevin Kask, Julia Jansson, Hanna Holm

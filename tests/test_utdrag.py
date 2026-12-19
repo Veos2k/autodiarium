@@ -1,5 +1,5 @@
 """Utdrag för en period, med eller utan maskning, och inläsning av en hel export på sidan Säkerhetskopia
-(användaren 2026-11-02: "export and import that is system-wide ... in a commonly used format that Ekerö kommun can
+(användaren 2026-11-02: "export and import that is system-wide ... in a commonly used format that Exempelkommun can
 import ... choose a time period and export with or without maskings"). Via HTTP (AGENTS.md T1), med fel roll (T3)."""
 import csv
 import hashlib

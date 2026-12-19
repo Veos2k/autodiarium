@@ -107,7 +107,7 @@ def test_brister_kan_accepteras_uttryckligen(env, monkeypatch):
     from diarium import ihp
     monkeypatch.setattr(ihp, "LLM", lambda s, p, sch: {"foljer_lagen": False, "fragor": [],
                         "brister": [{"avsnitt": "3.5 Ekonomi", "problem": "Tre år är kortare än sju.", "lagrum": "29 kap. 16 f § SL"}]})
-    client.post("/api/ihp/utkast", data={"p_3.5_bevarandetid": "3", "p_3.5_gallringsbeslut_ref": "Ekerö kommuns gallringsbeslut"},
+    client.post("/api/ihp/utkast", data={"p_3.5_bevarandetid": "3", "p_3.5_gallringsbeslut_ref": "Exempel kommuns gallringsbeslut"},
                 headers=_h(client))
     s = BeautifulSoup(client.get("/installningar/ihp").text, "html.parser")
     assert "Tre år är kortare än sju." in s.select_one("#granskning").get_text()
@@ -164,7 +164,7 @@ def test_ihp_kort_tid_och_juridiska_texter_2026_12_19():
     assert ihp.kort_tid(3, "Inte enligt kommunens beslut") is not None
     assert ihp.kort_tid(3, "Stockholms stads gallringsbeslut 2026") is None
     assert ihp.kort_tid(3, "Göteborgs stad – informationshanteringsplan") is None
-    assert ihp.kort_tid(3, "Ekerö kommuns gallringsbeslut") is None
+    assert ihp.kort_tid(3, "Exempel kommuns gallringsbeslut") is None
 
     rutiner = dict((k, t) for k, _, t in ihp.RUTINER)
     assert "kallelser till interna möten" not in rutiner["ringa"]

@@ -30,11 +30,11 @@ def _csrf(client):
 def test_porten_chatt_anteckning_lathund_och_min_sida(env, monkeypatch):
     client, db = env
     c = sqlite3.connect(db)
-    c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('eht_anmal_doman', 'birkaskolan.se')")
+    c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('eht_anmal_doman', 'exempelskolan.se')")
     c.commit()
     c.close()
     falsk_post(monkeypatch)
-    porten(client, "lisa.larare@birkaskolan.se")
+    porten(client, "lisa.larare@exempelskolan.se")
 
     modell = FalskModell(
         anrop("visa_sida", lank="/lamna-in?val=anteckning"),

@@ -505,7 +505,7 @@ def test_ha8_hemkommunsteg_for_franvaro_och_inte_forskola(env):
     from test_elevarende_p0 import id_for_roll
     client, db = env
     with sqlite3.connect(db) as c:
-        c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('huvudman_kommun', 'Ekerö kommun')")
+        c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('huvudman_kommun', 'Exempelkommun')")
     def uppg(aid_, mall_):
         c = sqlite3.connect(db)
         try:
@@ -519,7 +519,7 @@ def test_ha8_hemkommunsteg_for_franvaro_och_inte_forskola(env):
     assert client.post(f"/api/arenden/{aid}/deltagare", data={"roll": "ELEV", "namn": "Oskar Frånvarosson", "enhet": "7A"}, headers=cid(client)).status_code == 200
     uid = uppg(aid, "UNDERRATTA_HEMKOMMUN")
     assert uid and rader(db, "SELECT ansvarig FROM arende_uppgift WHERE id = ?", (uid,)) == id_for_roll(db, "BESLUTSFATTARE")
-    assert client.post(f"/api/eht/arenden/{aid}/uppgifter/{uid}", data={"hemkommun": "Ekerö kommun", "datum": "2026-11-30", "satt": "E-tjänst"}, headers=cid(client)).status_code == 403
+    assert client.post(f"/api/eht/arenden/{aid}/uppgifter/{uid}", data={"hemkommun": "Exempelkommun", "datum": "2026-11-30", "satt": "E-tjänst"}, headers=cid(client)).status_code == 403
 
     # Förskolebarn i frånvaroärende får INTE steget UNDERRATTA_HEMKOMMUN.
     assert client.post("/api/eht/personer", data={"typ": "ELEV", "namn": "Lille Förskolebarn", "klass": "Avdelning Solen", "enhet": "Förskolan"}, headers=cid(client)).status_code in (200, 204)
@@ -537,11 +537,11 @@ def test_ha8_hemkommunsteg_for_franvaro_och_inte_forskola(env):
     assert "inte underrättad" in s_fore.find(id="hemkommun-status").get_text(" ", strip=True).lower() and "Underrätta hemkommunen" in s_fore.find(id="huvudman-steg").get_text(" ", strip=True)
     for roll in ("HUVUDMAN", "REVISOR"):
         logga_in(client, roll)
-        assert client.post(f"/api/eht/arenden/{aid}/uppgifter/{uid}", data={"hemkommun": "Ekerö kommun", "datum": "2026-11-30", "satt": "E-tjänst"}, headers=cid(client)).status_code in (403, 404)
+        assert client.post(f"/api/eht/arenden/{aid}/uppgifter/{uid}", data={"hemkommun": "Exempelkommun", "datum": "2026-11-30", "satt": "E-tjänst"}, headers=cid(client)).status_code in (403, 404)
 
     logga_in(client, "BESLUTSFATTARE")
     assert "hemkommun" in BeautifulSoup(client.get("/").text, "html.parser").find(id="att-gora").get_text(" ", strip=True).lower()
-    assert BeautifulSoup(client.get(f"/eht/arenden/{aid}/uppgifter/{uid}").text, "html.parser").find("input", attrs={"name": "hemkommun"}).get("value") == "Ekerö kommun"
+    assert BeautifulSoup(client.get(f"/eht/arenden/{aid}/uppgifter/{uid}").text, "html.parser").find("input", attrs={"name": "hemkommun"}).get("value") == "Exempelkommun"
     r_fel = client.post(f"/api/eht/arenden/{aid}/uppgifter/{uid}", data={"hemkommun": "", "datum": "2026-11-30", "satt": "E-tjänst"}, headers=cid(client))
     assert r_fel.status_code == 400 and r_fel.headers.get("X-Fel-Falt") == "hemkommun"
     assert client.post(f"/api/eht/arenden/{aid}/uppgifter/{uid}", data={

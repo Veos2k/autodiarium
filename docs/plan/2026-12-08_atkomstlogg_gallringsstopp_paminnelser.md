@@ -50,7 +50,7 @@
 - **PM2 — PUB-avtal (`personuppgiftsbitradesavtal`):** Fortsätter ligga under *Vid behov* i `styrdokument.py` (bryter inte slimmad vy), men `kalendarium._system()` lägger till en riktad påminnelse (`Teckna personuppgiftsbiträdesavtal (PUB)`) **endast när** `personuppgiftsbitradesavtal` är `SAKNAS` **och** externt biträde är konfigurerat (extern e-post via SMTP/IMAP eller molnkopia via `backup_moln`). Försvinner automatiskt när PUB registrerats som gällande.
 - **PM3 — Samråd med kommunens arkivmyndighet inför 2029:**
   - `kalendarium._system()` lägger till en påminnelse (`Samråd med kommunens arkivmyndighet inför 2029`, med konfigurerad kommun ur `huvudman_kommuner`, länk `/kalendarium#arkivmyndighet`) när `idag <= 2029-01-01` och `installning.arkivmyndighet_kontaktad` inte är markerad som klar.
-  - Ny rutt `POST /api/kalendarium/arkivmyndighet` (`ADMIN`/`SYSADMIN`, i `delegation_rutter.py` + `KLART_API` + `http-api.md`) och kompakt kort `#arkivmyndighet` på `/kalendarium` där man med ett klick kan markera samrådet som klart (med valfri kort notering, t.ex. *"Svar från Ekerö kommun sparat i e-post"*) eller ångra.
+  - Ny rutt `POST /api/kalendarium/arkivmyndighet` (`ADMIN`/`SYSADMIN`, i `delegation_rutter.py` + `KLART_API` + `http-api.md`) och kompakt kort `#arkivmyndighet` på `/kalendarium` där man med ett klick kan markera samrådet som klart (med valfri kort notering, t.ex. *"Svar från Exempelkommun sparat i e-post"*) eller ångra.
 
 ## Status
 

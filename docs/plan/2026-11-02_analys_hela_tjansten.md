@@ -37,9 +37,9 @@ Förslagen står i ordning, det viktigaste först. Varje förslag säger vad, va
 
 ## 2. Export, import och arkiv
 
-1. **Fråga Ekerö kommun vilket format de vill ha (inget att bygga ännu).** Jag kunde inte se vilket e-arkiv eller
+1. **Fråga Exempelkommun vilket format de vill ha (inget att bygga ännu).** Jag kunde inte se vilket e-arkiv eller
    diariesystem kommunen har. Utdraget (Excel, CSV och JSON) går att läsa in i de flesta system. Arkivpaketet följer
-   Riksarkivets FGS, som e-arkiven tar emot. Skicka en fråga till kommunarkivet (kommunarkivet@ekero.se). Fråga om
+   Riksarkivets FGS, som e-arkiven tar emot. Skicka en fråga till kommunarkivet (kommunarkivet@exempelkommun.se). Fråga om
    FGS-version, om de vill ha PDF/A och hur de vill få paketet. Ett provpaket med en period kan följa med.
 2. **Ladda upp en export på sidan (M).** I dag måste en export ligga i exportmappen på servern för att den ska gå att
    läsa in. Om man kan ladda upp den på sidan blir en flytt till en ny server lättare. Den ska ha samma kontroll

@@ -15,14 +15,14 @@ from anmal_hjalp import falsk_post, porten  # noqa: E402
 from test_eht_anmal import ANMALAN  # noqa: E402
 from test_ui_flows import env, logga_in  # noqa: E402,F401
 
-LISA = "lisa.larare@birkaskolan.se"
+LISA = "lisa.larare@exempelskolan.se"
 
 
 @pytest.fixture
 def mejl(monkeypatch, env):
     from diarium import eht
     eht._ANMAL_SENASTE.clear()
-    _satt(env[1], "eht_anmal_doman", "birkaskolan.se")
+    _satt(env[1], "eht_anmal_doman", "exempelskolan.se")
     return falsk_post(monkeypatch)
 
 
@@ -106,8 +106,8 @@ def test_porten_sparr_elever_doman_lank_utgang_byt_grans_och_namn(env, mejl):
     assert not mejl and client.get("/lamna-in/lathund.pdf").status_code == 200
 
     # 2. Elevernas adresser får ingen länk.
-    for adress in ("anna.berg.elev@birkaskolan.se", "Anna.Berg.ELEV@Birkaskolan.se", "elev@birkaskolan.se",
-                   "elev.anna@birkaskolan.se", "anna@elev.birkaskolan.se", "ali.khan.elev@gmail.com"):
+    for adress in ("anna.berg.elev@exempelskolan.se", "Anna.Berg.ELEV@Exempelskolan.se", "elev@exempelskolan.se",
+                   "elev.anna@exempelskolan.se", "anna@elev.exempelskolan.se", "ali.khan.elev@gmail.com"):
         r = _begar(client, adress)
         assert r.status_code == 400 and r.headers.get("X-Fel-Falt") == "epost", adress
         s = _soup(r)
@@ -115,21 +115,21 @@ def test_porten_sparr_elever_doman_lank_utgang_byt_grans_och_namn(env, mejl):
     assert not mejl
 
     # 3. Domänkrav + icke-elevadresser med "elev" + privat e-post utan domän.
-    for adress in ("lisa@gmail.com", "lisa.larare@birkaskolan.se.example.com", "inte en adress"):
+    for adress in ("lisa@gmail.com", "lisa.larare@exempelskolan.se.example.com", "inte en adress"):
         r = _begar(client, adress)
         assert r.status_code == 400 and r.headers.get("X-Fel-Falt") == "epost", adress
-    assert "@birkaskolan.se" in _soup(_begar(client, "lisa@gmail.com")).select_one("#porten-fel").get_text()
-    assert _begar(client, "elevhalsan@birkaskolan.se").status_code == 200
-    assert _begar(client, "anna.brelev@birkaskolan.se").status_code == 200
-    assert not [m for m in mejl if m[0] not in ("elevhalsan@birkaskolan.se", "anna.brelev@birkaskolan.se")]
+    assert "@exempelskolan.se" in _soup(_begar(client, "lisa@gmail.com")).select_one("#porten-fel").get_text()
+    assert _begar(client, "elevhalsan@exempelskolan.se").status_code == 200
+    assert _begar(client, "anna.brelev@exempelskolan.se").status_code == 200
+    assert not [m for m in mejl if m[0] not in ("elevhalsan@exempelskolan.se", "anna.brelev@exempelskolan.se")]
     _satt(db, "eht_anmal_doman", "")
     r_priv = _begar(client, "larare@gmail.com")
     assert r_priv.status_code == 400 and "privat" in r_priv.text.lower()
-    _satt(db, "eht_anmal_doman", "birkaskolan.se")
+    _satt(db, "eht_anmal_doman", "exempelskolan.se")
 
     # 4. Engångslänk öppnar sidan en gång, HttpOnly-kaka, hash i DB, annan webbläsare nekas, nya sidnamnet Personalingång.
     mejl.clear()
-    r = _begar(client, "Lisa.Larare@Birkaskolan.se")
+    r = _begar(client, "Lisa.Larare@Exempelskolan.se")
     assert r.status_code == 200 and LISA in _soup(r).select_one("#porten-skickat").get_text()
     (till, amne, text), = mejl
     assert till == LISA and amne == "Din länk till Personalingång" and "30 minuter" in text and "AI" not in text
@@ -181,7 +181,7 @@ def test_porten_sparr_elever_doman_lank_utgang_byt_grans_och_namn(env, mejl):
 
     # 6. Högst tre länkar i timmen per adress.
     mejl.clear()
-    ny_adr = "erik.larare@birkaskolan.se"
+    ny_adr = "erik.larare@exempelskolan.se"
     for _ in range(3):
         assert _begar(client, ny_adr).status_code == 200
     r4 = _begar(client, ny_adr)
@@ -195,7 +195,7 @@ def test_bakom_porten_last_adress_och_inloggad_chatt(env, mejl):
     antal = len(mejl)
     s = _soup(client.get("/lamna-in?val=fil"))
     assert not s.select_one("input[name=epost]") and LISA in s.select_one("#li-porten").get_text() and s.select_one('form[action="/lamna-in/byt"] button')
-    r = client.post("/lamna-in", data={"epost": "nagon.annan@birkaskolan.se", "vad": "Ett klagomål från en förälder",
+    r = client.post("/lamna-in", data={"epost": "nagon.annan@exempelskolan.se", "vad": "Ett klagomål från en förälder",
                                        "riktning": "INKOMMEN", "kanal": "MEJL"},
                     files=[("filer", ("klagomal.txt", b"Jag vill klaga formellt pa betygen.", "text/plain"))], follow_redirects=False)
     assert r.status_code == 303 and re.fullmatch(r"/lamna-in/bekrafta/[\w%-]+", r.headers["location"])
@@ -206,7 +206,7 @@ def test_bakom_porten_last_adress_och_inloggad_chatt(env, mejl):
 
     s_el = _soup(client.get("/lamna-in?val=elev"))
     assert not s_el.select_one('[data-steg="epost"]') and not s_el.select_one("input[name=epost]") and LISA in s_el.select_one("#li-porten").get_text()
-    r_el = client.post("/anmal", data={**ANMALAN, "epost": "nagon.annan@birkaskolan.se"}, follow_redirects=False)
+    r_el = client.post("/anmal", data={**ANMALAN, "epost": "nagon.annan@exempelskolan.se"}, follow_redirects=False)
     assert r_el.status_code == 303 and r_el.headers["location"].startswith("/anmal/bekrafta/")
     assert {x["epost"] for x in _sql(db, "SELECT epost FROM anmal_utkast")} == {LISA}
     assert [m[1] for m in mejl[antal:]] == ["Kvitto: det du lämnade in har kommit"]

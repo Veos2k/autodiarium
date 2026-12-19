@@ -3,7 +3,7 @@
 Beslut av användaren 2026-12-07:
 1. När en lärare registrerar **Omhändertaget föremål** med *"Återlämnas vid skoldagens slut"* (`SKOLDAGENS_SLUT`) ska det **inte** tagga/flytta till Bo Beslutsfattare — uppgiften och påminnelsen ska ligga på den rapporterande läraren (påminnelse kl. 16.00 samma dag; eskalering till rektor kl. 08.00 nästa arbetsdag om fortfarande ej återlämnat).
 2. För `VARDNADSHAVARE` (max 4 dagar) äger den rapporterande läraren uppgifterna som standard, men kan kryssa i *"Lämna över till rektor"* på formuläret (och rektor eskaleras automatiskt dag 3–4 om inte återlämnat). `POLIS` går alltid direkt till rektor.
-3. Lärare och annan personal med enbart `@birkaskolan.se`-konto bakom Porten ska kunna ingå i ärenden (Kränkning, Olycksfall, Skador, Omhändertaget föremål m.fl.) och få **uppgifter** (`arende_uppgift`) med mejlnotis och påminnelser.
+3. Lärare och annan personal med enbart `@exempelskolan.se`-konto bakom Porten ska kunna ingå i ärenden (Kränkning, Olycksfall, Skador, Omhändertaget föremål m.fl.) och få **uppgifter** (`arende_uppgift`) med mejlnotis och påminnelser.
 4. Personalens permanenta yta `/lamna-in/mina` uppgraderas med **Att göra** och **Historik** i en strikt OSL-säker uppgiftsvy (ärendenummer, ärendetyp, uppgiftstext + valfri kort instruktion från handläggaren, tidsmål, egna svar/noteringar och 1-klicks klarmarkering — aldrig övriga ärendehandlingar utan prövning via *Uppgifter ur diariet för ditt arbete*).
 5. Porten behåller **12 timmar** som standard + valfri kryssruta *"Kom ihåg den här webbläsaren i 7 dagar"*.
 

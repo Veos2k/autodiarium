@@ -28,7 +28,7 @@ finns i sin helhet i `docs/juridik/intern_atkomst.md` (källor och ordagranna ci
    lärare med uppdrag kring eleven får det som behövs. Beslut om åtgärdsprogram är inte sekretessbelagt.
 5. **Bara den som behöver uppgiften för sitt arbete får den, och varje åtkomst loggas** (GDPR art. 5.1 c, 5.1 f och 32;
    IMY DI-2019-7024 Stockholms stad, 4 000 000 kr för för vida behörigheter; IMY-2022-9092 Vklass om loggning).
-6. **Friskolan:** OSL gäller hos Birkaskolan från 2027-01-01 (2 kap. 3 a § OSL, lag 2026:714). Handlingar från före
+6. **Friskolan:** OSL gäller hos Exempelskolan från 2027-01-01 (2 kap. 3 a § OSL, lag 2026:714). Handlingar från före
    2027 blir aldrig allmänna (övergångsbestämmelse p. 2). Före 2027 gäller tystnadsplikten i 29 kap. 14 § skollagen
    ("obehörigen röja"), som tolkas med OSL. För intern åtkomst blir reglerna desamma före och efter 2027.
 7. **Rättelser av sammanställningen som låg till grund:** (a) 23 kap. 2 § första stycket gäller också specialpedagogens

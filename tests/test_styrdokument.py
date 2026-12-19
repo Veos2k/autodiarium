@@ -85,8 +85,8 @@ def test_oversikt_utkast_ta_bort_underskrift_redigerare_och_roller(env):
     assert "## Underskrift" not in text
     r_bad = client.post("/api/styrdokument/beslut_gallring/utkast", data={"text": text}, headers=_h(client))
     assert r_bad.status_code == 400 and "gallringsbeslut kommun" in r_bad.text
-    text = text.replace("{{gallringsbeslut_kommun}}", "Ekerö kommuns gallringsbeslut KS 2024/12")
-    text = text.replace("{{kommun}}", "Ekerö").replace("{{huvudman}}", "Skolan AB")
+    text = text.replace("{{gallringsbeslut_kommun}}", "Exempel kommuns gallringsbeslut KS 2024/12")
+    text = text.replace("{{kommun}}", "Exempelkommun").replace("{{huvudman}}", "Skolan AB")
     sid = client.post("/api/styrdokument/beslut_gallring/utkast", data={"text": text}, headers=_h(client)).json()["id"]
     assert _lage(client)["Beslut om gallring"] == "UNDERSKRIFT"
     assert BeautifulSoup(client.get("/installningar/styrdokument/beslut_gallring").text, "html.parser").select_one(
@@ -186,7 +186,7 @@ def test_ihp_rader_sju_ar_och_utkast_rensas(env):
     form[f"t_3.4_{n - 1}_bevarande"] = "2"
     r_bad = client.post("/api/ihp/utkast", data=form, headers=_h(client))
     assert r_bad.status_code == 400 and "sju år" in r_bad.text
-    form[f"t_3.4_{n - 1}_stod"] = "Ekerö kommuns gallringsbeslut"
+    form[f"t_3.4_{n - 1}_stod"] = "Exempel kommuns gallringsbeslut"
     assert client.post("/api/ihp/utkast", data=form, headers=_h(client)).status_code == 200
     plan = json.loads(rader(db, "SELECT plan_json FROM ihp_version WHERE status = 'UTKAST'"))
     p34 = [p for p in plan["processer"] if p["kod"] == "3.4"][0]

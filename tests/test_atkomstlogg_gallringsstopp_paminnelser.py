@@ -371,12 +371,12 @@ def test_pm1_pub_paminnelse_bara_nar_externt_bitrade_finns_och_arkivmyndighet_ka
         # Stäng av extern e-post & molnkopia -> ingen PUB-påminnelse ska skapas.
         with c:
             c.execute("DELETE FROM installning WHERE nyckel IN ('smtp_host', 'backup_moln', 'arkivmyndighet_kontaktad')")
-            c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('huvudman_kommuner', 'Ekerö')")
+            c.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('huvudman_kommuner', 'Exempelkommun')")
         titlar_utan = [h["titel"] for h in kalendarium.handelser(c, idag=date(2026, 12, 8))]
         assert not any("personuppgiftsbiträdesavtal" in t.lower() or "pub" in t.lower() for t in titlar_utan), titlar_utan
-        # Samråd med kommunens arkivmyndighet finns med och nämner Ekerö i beskrivningen.
+        # Samråd med kommunens arkivmyndighet finns med och nämner Exempelkommun i beskrivningen.
         ark = [h for h in kalendarium.handelser(c, idag=date(2026, 12, 8)) if "arkivmyndighet" in h["titel"].lower()]
-        assert len(ark) == 1 and "Ekerö" in ark[0]["text"], ark
+        assert len(ark) == 1 and "Exempelkommun" in ark[0]["text"], ark
 
         # Konfigurera molnkopia -> nu dyker PUB-påminnelsen upp!
         with c:
@@ -390,7 +390,7 @@ def test_pm1_pub_paminnelse_bara_nar_externt_bitrade_finns_och_arkivmyndighet_ka
     logga_in(client, "ADMIN")
     s1 = BeautifulSoup(client.get("/kalendarium").text, "html.parser")
     kort = s1.select_one("#arkivmyndighet")
-    assert kort is not None and "Ekerö" in kort.get_text()
+    assert kort is not None and "Exempelkommun" in kort.get_text()
     assert kort.select_one("form[hx-post='/api/kalendarium/arkivmyndighet']") is not None
 
     # Negativt (T3): BESLUTSFATTARE och REVISOR får 403 på POST /api/kalendarium/arkivmyndighet.

@@ -10,15 +10,15 @@ from datetime import timedelta
 
 # Uppgifter som demon saknar under Inställningar. Allt är påhittat.
 DEMO = {"dataskyddsombud": "Dataskyddsbyrån Exempel AB, dso@exempelskolan.se", "organisationsnummer": "556000-0000",
-        "adress": "Skolvägen 1, 178 00 Ekerö", "kontakt_epost": "registrator@exempelskolan.se",
+        "adress": "Skolvägen 1, 123 45 Exempelkommun", "kontakt_epost": "registrator@exempelskolan.se",
         "telefon": "08-000 00 00", "ordforande": "Anna Ordförande", "leverantor": "Exempel Drift AB",
         "rektor": "Bo Beslutsfattare", "ai_modell": "Lokal språkmodell på skolans server (ingen molntjänst)",
         "beslutsfattare_namn": "Bo Beslutsfattare", "ersattare_namn": "Anna Ordförande", "registrator_namn": "Rita Registrator",
         "delegationsbeslut_ref": "styrelsens delegationsbeslut (se diariet)", "mal_med": "3", "mal_utan": "1",
-        "kommun": "Ekerö kommun", "gallringsbeslut_kommun": "Ekerö kommuns dokumenthanteringsplan för utbildning",
+        "kommun": "Exempelkommun", "gallringsbeslut_kommun": "Exempel kommuns dokumenthanteringsplan för utbildning",
         "dso_yttrande": "Dataskyddsombudet har inga invändningar om åtgärderna genomförs.",
         "nodvandighet": "Diariet behövs för att skolan ska kunna registrera och lämna ut allmänna handlingar.",
-        "slutsats": "Riskerna är låga efter åtgärderna. Behandlingen kan börja.", "ort": "Ekerö"}
+        "slutsats": "Riskerna är låga efter åtgärderna. Behandlingen kan börja.", "ort": "Exempelkommun"}
 
 # (nyckel, hur, dagar sedan det registrerades). PAPPER: skannad kopia. DIGITAL: signerad PDF med kontrollkoden.
 # UNDERSKRIFT: utkastet väntar på styrelsen. Över 365 dagar: dags att se över.

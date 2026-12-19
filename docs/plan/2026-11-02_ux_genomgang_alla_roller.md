@@ -35,7 +35,7 @@ Bilderna finns i `/tmp/natt/v3/ux2/` (`ROLL_dator_sida.png`, `ROLL_mobil_sida.pn
 
    *Förslag:* varje handling i ett elevärende får minst OSL 23:2 st. 2 som grund. AI-stödet får lägga till, men bara
    en människa får ta bort. Det följer regeln att AI:n aldrig tar bort en sekretessmarkering.
-2. **Diariet registrerar sina egna mejl.** Jag testade med diarium@birkaskolan.se som anmälare. Då hämtade diariet
+2. **Diariet registrerar sina egna mejl.** Jag testade med diarium@exempelskolan.se som anmälare. Då hämtade diariet
    tre av sina egna utskick (bekräftelsen, kvittot och frågan) och registrerade dem som inkomna handlingar 70–72.
    Ingen slinga uppstod, men risken finns.
 

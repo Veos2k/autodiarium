@@ -1,11 +1,11 @@
 # Intern åtkomst och sekretess hos en enskild skolhuvudman – juridisk kontroll
 
-Skriven: 2026-11 (nattarbete v3). Gäller Birkaskolan (enskild huvudman, juridisk person, > 450 elever → inte "mindre huvudman", se `docs/lagkallor/README.md` p. 2).
+Skriven: 2026-11 (nattarbete v3). Gäller Exempelskolan (enskild huvudman, juridisk person, > 450 elever → inte "mindre huvudman", se `docs/lagkallor/README.md` p. 2).
 Metod: varje påstående prövat mot lagtext (lokala filer i `docs/lagkallor/` = konsoliderad text från data.riksdagen.se, hämtad 2026-09-23) och mot förarbeten, JO, IMY och Socialstyrelsen/Skolverket (hämtade i dag). Citat är ordagranna. Där bara en sekundärkälla finns står det.
 
 Förkortningar: OSL = offentlighets- och sekretesslagen (2009:400). SL = skollagen (2010:800). TF = tryckfrihetsförordningen. PDL = patientdatalagen (2008:355). PSL = patientsäkerhetslagen (2010:659). HSL = hälso- och sjukvårdslagen (2017:30). SoL = socialtjänstlagen (2025:400). EMI/EPI = elevhälsans medicinska/psykologiska insats. "Vägledningen" = Socialstyrelsen och Skolverket, *Vägledning för elevhälsan*, 3:e uppl. 2016 (art.nr 2016-11-4), PDF: https://www.uppdragpsykiskhalsa.se/stockholmslan/wp-content/uploads/2019/04/vagledning_for_elevhalsan.pdf. "Kunskapsguiden" = samma vägledning i webbform: https://kunskapsguiden.se/omraden-och-teman/barn-och-unga/vagledning-for-elevhalsa/dokumentation-journalforing-och-sekretess/sekretess-och-tystnadsplikt/
 
-> **Viktigast först.** Före 2027-01-01 gäller OSL inte alls hos Birkaskolan. Då finns bara personlig tystnadsplikt (SL 29 kap. 14 §, PSL 6 kap. 12 §) och dataskyddsreglerna. Från 2027-01-01 är huvudmannen (hela den juridiska personen) "myndighet" i OSL:s mening. Men handlingar som kom in eller upprättades före 2027-01-01 omfattas inte av 2 kap. 3 a § OSL (övergångsbest. 2026:714 p. 2). Diariet måste alltså veta vilken regim varje handling hör till.
+> **Viktigast först.** Före 2027-01-01 gäller OSL inte alls hos Exempelskolan. Då finns bara personlig tystnadsplikt (SL 29 kap. 14 §, PSL 6 kap. 12 §) och dataskyddsreglerna. Från 2027-01-01 är huvudmannen (hela den juridiska personen) "myndighet" i OSL:s mening. Men handlingar som kom in eller upprättades före 2027-01-01 omfattas inte av 2 kap. 3 a § OSL (övergångsbest. 2026:714 p. 2). Diariet måste alltså veta vilken regim varje handling hör till.
 > **Största korrigeringen:** Psykologens journal är inte en egen verksamhetsgren enligt OSL, men PDL 4 kap. 1–3 §§ (inre sekretess, behörighet, loggkontroll) gäller för den del av psykologens arbete som är hälso- och sjukvård. Där finns alltså en LAGSTADGAD inre spärr mot lärare, oberoende av OSL.
 
 ---
@@ -113,7 +113,7 @@ Begränsning: "ingen spärr" gäller OSL. Läraren får det som är "normalt och
 | b) Kuratorns kontakter → 1 st. | **STÄMMER** | OSL 23:2 1 st. | Uppgiften finns "i sådan elevhälsa som avser […] psykosocial […] insats". |
 | c) Skolsköterskans/läkarens kontakt med BUP | **25 kap. 1 §, inte 23:2** | Vägledningen s. 76 (remiss via EMI följer med journalen) | "Ur patientsäkerhetssynpunkt är det en fördel om remittering sker av skolläkare eller skolsköterska eftersom remissvaren då följer med eleven i dennes journal för den medicinska insatsen." |
 | d) Pedagogiska åtgärder i SIP → 2 st. | **STÄMMER** | OSL 23:2 2 st.; prop. 2009/10:165 s. 948 | Särskilt stöd "som går utöver det stöd som varje elev ska få". |
-| e) Uppgifter ut till BUP | (komplettering) | OSL 10 kap. 27 §; prop. 2025/26:191 | Generalklausulen gäller för 23 kap. men "inte på hälso- och sjukvårdssekretessen". Huvudvägen är samtycke (12 kap. 2 § OSL enligt prop. 2025/26:191). Före 2027 hos Birkaskolan: tystnadsplikt "obehörigen" + samtycke. |
+| e) Uppgifter ut till BUP | (komplettering) | OSL 10 kap. 27 §; prop. 2025/26:191 | Generalklausulen gäller för 23 kap. men "inte på hälso- och sjukvårdssekretessen". Huvudvägen är samtycke (12 kap. 2 § OSL enligt prop. 2025/26:191). Före 2027 hos Exempelskolan: tystnadsplikt "obehörigen" + samtycke. |
 
 ---
 
@@ -158,7 +158,7 @@ Jag hittade ingen JO- eller SKR-källa som ordagrant säger "intern åtkomst ino
 Gäller ett diarium där personal utan konto kan be om handlingar för sitt arbete. "MÅSTE" = lagkrav med källa ovan. "BÖR" = förarbeten/praxis/god sed.
 
 **A. Två regimer per handling**
-1. MÅSTE spara datum för inkom/upprättad. Handlingar före 2027-01-01 är aldrig allmänna handlingar hos Birkaskolan (2026:714 p. 2). För dem gäller bara SL 29:14 (äldre lydelse), PSL 6:12 och GDPR.
+1. MÅSTE spara datum för inkom/upprättad. Handlingar före 2027-01-01 är aldrig allmänna handlingar hos Exempelskolan (2026:714 p. 2). För dem gäller bara SL 29:14 (äldre lydelse), PSL 6:12 och GDPR.
 2. MÅSTE för handlingar från 2027-01-01 tillämpa OSL fullt (inkl. 8 kap. 2 §, 23 kap. 2 §, 25 kap.) och TF 2 kap. med lättnadsreglerna i SL 29:16–16 e under 2027–2028.
 
 **B. Tjänstebegäran är inte en TF-begäran**
