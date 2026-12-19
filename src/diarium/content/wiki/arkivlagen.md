@@ -42,5 +42,5 @@ Från 2029 får regeringen, eller den kommun som regeringen bestämmer, ge före
 
 ## Hur systemet hjälper till
 - Varje handling får ett datum då den tidigast får gallras (`bevaras_till`), från informationshanteringsplanen.
-- Systemet stoppar gallring före det datumet och före sju år.
+- Systemet stoppar gallring före det datumet (och före sju år om inte planen har dokumenterat stöd i kommunens gallringsbeslut enligt 29 kap. 16 f § skollagen).
 - Loggen är skyddad mot ändringar, och revisorn kan kontrollera den.

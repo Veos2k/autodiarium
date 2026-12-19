@@ -1,7 +1,7 @@
 id: osl-6
 titel: Utlämnande och överklagande – 6 kap. OSL och förvaltningslagen
 grupp: Allmänna handlingar
-lagrum: ["OSL 6:1 b", "OSL 6:3", "OSL 6:4", "OSL 6:7", "OSL 6:8", "OSL 6:11", "FL 43", "FL 44", "FL 45", "FL 46"]
+lagrum: ["OSL 6:1 b", "OSL 6:3", "OSL 6:4", "OSL 6:7", "OSL 6:8", "OSL 6:11", "FL 43", "FL 44", "FL 45", "FL 46", "FL 47"]
 kalla_fil: ["docs/lagkallor/utdrag/osl-6-kap.md", "docs/lagkallor/utdrag/fl-overklagande.md", "docs/lagkallor/utdrag/tf-2-kap.md"]
 kalla_url: https://data.riksdagen.se/dokument/sfs-2009-400.text
 senast_granskad: 
@@ -32,7 +32,7 @@ Vi ska på begäran lämna en uppgift ur en allmän handling, om den inte är se
 Sökanden får överklaga ett beslut att inte lämna ut en handling, eller att lämna ut den med förbehåll. Ett beslut att lämna ut en handling kan sökanden inte överklaga.
 
 ## 6 kap. 8 § – till kammarrätten {#p8}
-Besluten i 7 § överklagas till kammarrätten. Vilken av Sveriges fyra kammarrätter som gäller beror på vilken förvaltningsrätts domkrets skolan ligger i (förordningen (1977:937) om allmänna förvaltningsdomstolars behörighet m.m.), med **Kammarrätten i Stockholm** som standard. Namnet är en inställning (Kammarrätt för överklaganden) och står i besvärshänvisningarna, i avvisningsbeslutet och i följebrevet.
+Besluten i 7 § överklagas till kammarrätten. Vilken av Sveriges fyra kammarrätter som gäller beror på inom vilken förvaltningsrätts domkrets det beslutande organet (huvudmannen) har sitt säte / verksamheten bedrivs (förordningen (1977:937) om allmänna förvaltningsdomstolars behörighet m.m.), med **Kammarrätten i Stockholm** som standard. Kontrollera och ställ in rätt domstol under Inställningar (Kammarrätt för överklaganden); namnet står i besvärshänvisningarna, i avvisningsbeslutet och i följebrevet.
 
 ## 6 kap. 11 § – förvaltningslagen gäller {#p11}
 När ett beslut av en huvudman enligt 2 kap. 3 a § överklagas, gäller 43–47 §§ förvaltningslagen. Så här går det till:
@@ -41,6 +41,7 @@ När ett beslut av en huvudman enligt 2 kap. 3 a § överklagas, gäller 43–47
 - **44 § FL:** överklagandet ska ha kommit in till oss inom tre veckor från den dag sökanden fick del av beslutet. Är sista dagen en lördag, söndag, allmän helgdag, midsommarafton, julafton eller nyårsafton flyttas den till nästa vardag som inte är en sådan dag (lagen (1930:173) om beräkning av lagstadgad tid, 2 §). Aftnarna är inga allmänna helgdagar enligt lagen (1989:253), men lagen om tidsberäkning behandlar dem på samma sätt.
 - **45 § FL:** vi prövar om överklagandet kom in i tid. Kom det in för sent, avvisar vi det. Enligt andra stycket avvisar vi inte om (1) förseningen beror på att vår besvärshänvisning var fel eller saknades, eller (2) överklagandet kom in till kammarrätten inom överklagandetiden.
 - **46 § FL:** om vi inte avvisar, skickar vi skyndsamt överklagandet och handlingarna i ärendet till kammarrätten. Ändrar vi beslutet efter överklagandet ska vi också skicka det nya beslutet, och överklagandet anses omfatta det nya beslutet (46 § andra stycket).
+- **47 § FL:** skickades överklagandet av misstag direkt till kammarrätten i stället för till oss, lämnar kammarrätten över det till oss och anger vilken dag det kom in. Kom det in till domstolen inom treveckorsfristen räknas det som inkommet i tid.
 
 **I systemet (45 §):** registratorn registrerar överklagandet. Det blir ett nytt ärende som hör ihop med ärendet med beslutet. Diariet räknar sista dag: tre veckor efter dagen då sökanden fick del av beslutet, och nästa arbetsdag om dagen är en helg eller helgdag. Kom överklagandet in för sent, var besvärshänvisningen rätt och kom det inte in till kammarrätten i tid, avvisar den som får besluta det med ett beslut från mallen `beslut_avvisning_overklagande`. Gäller något av de två undantagen kryssar hen i det (**Besvärshänvisningen var fel eller saknades** eller **Överklagandet kom in till kammarrätten inom tre veckor**, med en valfri dag). Då erbjuder Diariet ingen avvisning, servern vägrar avvisa, och sidan säger vilket undantag som gäller (45 § andra stycket FL). Ändringarna loggas. Ett beslut om avvisning kan själv överklagas på samma sätt: till kammarrätten, inom tre veckor från att sökanden fick avvisningen, genom en skrivelse till skolan. Domstolen prövar då bara om överklagandet kom in i tid. Det står i avvisningsbeslutets besvärshänvisning.
 

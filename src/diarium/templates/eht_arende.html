@@ -100,7 +100,7 @@ Larmet skickades {{ (l.skickad_at | datum).split(" ")[0] }}: {{ l.skal }}. Rekto
 {% elif lagkrav is none %}
 <p id="huvudman-oklart">Det står inte än vad kränkningen gäller. Fyll i Vad gäller det? i steget Dokumentera vad som hände. Är kränkningen allvarlig, upprepad eller gjord av någon i personalen anmäler rektorn den till huvudman.</p>
 {% elif user.roll == "BESLUTSFATTARE" and oppet %}
-<p>Granska förhandsgranskningen nedan innan du skickar. Det är exakt det här som huvudman ser — inga namn och ingen fritext.</p>
+<p>Kontrollera förhandsgranskningen nedan innan du skickar. Det är exakt det här som huvudmannen ser — inga namn och ingen fritext.</p>
 {% if not huvudman_adress %}<p class="notis varning" id="huvudman-ingen-adress">Huvudman har ingen e-postadress än. Anmälan sparas ändå, och huvudman ser den med ett eget konto. Registrator eller systemadmin lägger in adressen under Inställningar, Anmälningar till huvudman.</p>{% endif %}
 {% if hm_forhand %}
 <div class="huvudman-forhand" id="huvudman-forhand">

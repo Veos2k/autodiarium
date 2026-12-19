@@ -767,16 +767,20 @@ def _handling_ogiltig_orsak(rad, nyckel=None, *, krav_allman=True, krav_sekretes
         except (KeyError, IndexError):
             return None
 
+    from .service import ELEVARENDE_TYPER
     if v("gallrad_at") or v("makulerad_at"):
         return "borttagen"
     if krav_sekretess and nyckel not in VALBAR_PUBLICERING and sekretessmarkerad(rad):
         return "sekretess"
-    if str(v("process_kod") or "").startswith("3."):
+    if (str(v("process_kod") or "").startswith("3.")
+            or str(v("arende_process_kod") or "").startswith("3.")
+            or v("arende_typ") in ELEVARENDE_TYPER):
         return "elevhandling"
     if krav_allman:
         # FORE_2027-handlingar (t.ex. styrdokument och protokoll antagna före 2027-01-01) får sökas, väljas och
-        # kopplas som öppna styrdokument redan före 2027 (beslut av användaren 2026-12-17). EJ_ALLMAN nekas alltid.
-        if (v("allman_status") or "ALLMAN") not in ("ALLMAN", "FORE_2027"):
+        # kopplas som öppna styrdokument redan före 2027 (beslut av användaren 2026-12-17). EJ_ALLMAN och tom/NULL
+        # allman_status nekas alltid (fail-closed, säkerhetsgranskning 2026-12-19).
+        if (v("allman_status") or "") not in ("ALLMAN", "FORE_2027"):
             return "ej_allman"
         if not v("granskad_av"):
             return "ogranskad"
@@ -796,12 +800,13 @@ def kandidat_handlingar(conn, nyckel, limit=40):
         "SELECT h.id, h.lopnr, h.arende_id, h.beskrivning, h.process_kod, h.handlingstyp, h.sekretess_lagrum, "
         "h.sekretess_falt, h.allman_status, h.granskad_av, h.gallrad_at, h.makulerad_at, "
         "COALESCE(h.upprattad_at, h.inkom_at) AS datum, "
-        "(SELECT a.arende_nr FROM arende a WHERE a.id = h.arende_id) AS arende_nr, "
+        "a.arende_nr AS arende_nr, a.process_kod AS arende_process_kod, a.typ AS arende_typ, "
         "(SELECT f.ursprungsnamn FROM fil f WHERE f.handling_id = h.id AND f.roll = 'ORIGINAL' ORDER BY f.id LIMIT 1) AS filnamn, "
-        "(SELECT COALESCE(f.extraherad_text, '') FROM fil f WHERE f.handling_id = h.id AND f.roll IN ('ORIGINAL', 'OCR') "
+        "(SELECT SUBSTR(COALESCE(f.extraherad_text, ''), 1, 500) FROM fil f WHERE f.handling_id = h.id AND f.roll IN ('ORIGINAL', 'OCR') "
         " ORDER BY CASE WHEN f.roll = 'ORIGINAL' AND COALESCE(f.extraherad_text, '') != '' THEN 0 ELSE 1 END, f.id LIMIT 1) AS text "
-        "FROM handling h "
+        "FROM handling h LEFT JOIN arende a ON a.id = h.arende_id "
         "WHERE h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+        "AND COALESCE(h.process_kod, '') NOT LIKE '3.%' AND COALESCE(a.process_kod, '') NOT LIKE '3.%' "
         "AND EXISTS (SELECT 1 FROM fil f WHERE f.handling_id = h.id AND f.roll = 'ORIGINAL') "
         "ORDER BY CASE WHEN h.process_kod IN ('1.1', '1.2') THEN 0 WHEN h.process_kod IS NULL THEN 1 ELSE 2 END, "
         "COALESCE(h.upprattad_at, h.inkom_at) DESC, h.id DESC LIMIT ?",
@@ -841,8 +846,9 @@ def _tolka_beslut_ref(conn, beslut_ref, beslut_paragraf=None):
     obj_id = int(raw_id)
     if kind == "h":
         h = conn.execute(
-            "SELECT id, gallrad_at, makulerad_at, sekretess_lagrum, sekretess_falt, process_kod, allman_status, "
-            "granskad_av FROM handling WHERE id = ?",
+            "SELECT h.id, h.gallrad_at, h.makulerad_at, h.sekretess_lagrum, h.sekretess_falt, h.process_kod, "
+            "h.allman_status, h.granskad_av, a.process_kod AS arende_process_kod, a.typ AS arende_typ "
+            "FROM handling h LEFT JOIN arende a ON a.id = h.arende_id WHERE h.id = ?",
             (obj_id,),
         ).fetchone()
         if not h or h["gallrad_at"] or h["makulerad_at"]:
@@ -913,45 +919,49 @@ def sok_beslut_kandidater(conn, q="", endast_protokoll=False, limit=30):
             "SELECT h.id, h.lopnr, h.beskrivning, h.process_kod, h.handlingstyp, h.avsandare, h.mottagare, "
             "h.sekretess_lagrum, h.sekretess_falt, h.allman_status, h.granskad_av, h.gallrad_at, h.makulerad_at, "
             "COALESCE(h.upprattad_at, h.inkom_at) AS datum, "
-            "(SELECT a.arende_nr FROM arende a WHERE a.id = h.arende_id) AS arende_nr, "
+            "a.arende_nr AS arende_nr, a.process_kod AS arende_process_kod, a.typ AS arende_typ, "
             "(SELECT f.ursprungsnamn FROM fil f WHERE f.handling_id = h.id AND f.roll = 'ORIGINAL' ORDER BY f.id LIMIT 1) AS filnamn, "
             "'' AS text "
             "FROM handling h JOIN styrelse_protokoll p ON p.handling_id = h.id "
+            "LEFT JOIN arende a ON a.id = h.arende_id "
             "WHERE h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
-            "ORDER BY p.sammantrade DESC, h.id DESC"
+            "AND COALESCE(h.process_kod, '') NOT LIKE '3.%' AND COALESCE(a.process_kod, '') NOT LIKE '3.%' "
+            "ORDER BY p.sammantrade DESC, h.id DESC LIMIT 200"
         ).fetchall()
     else:
         h_rader = conn.execute(
             "SELECT h.id, h.lopnr, h.beskrivning, h.process_kod, h.handlingstyp, h.avsandare, h.mottagare, "
             "h.sekretess_lagrum, h.sekretess_falt, h.allman_status, h.granskad_av, h.gallrad_at, h.makulerad_at, "
             "COALESCE(h.upprattad_at, h.inkom_at) AS datum, "
-            "(SELECT a.arende_nr FROM arende a WHERE a.id = h.arende_id) AS arende_nr, "
+            "a.arende_nr AS arende_nr, a.process_kod AS arende_process_kod, a.typ AS arende_typ, "
             "(SELECT f.ursprungsnamn FROM fil f WHERE f.handling_id = h.id AND f.roll = 'ORIGINAL' ORDER BY f.id LIMIT 1) AS filnamn, "
-            "(SELECT COALESCE(f.extraherad_text, '') FROM fil f WHERE f.handling_id = h.id AND f.roll IN ('ORIGINAL', 'OCR') "
+            "(SELECT SUBSTR(COALESCE(f.extraherad_text, ''), 1, 4000) FROM fil f WHERE f.handling_id = h.id AND f.roll IN ('ORIGINAL', 'OCR') "
             " ORDER BY CASE WHEN f.roll = 'ORIGINAL' AND COALESCE(f.extraherad_text, '') != '' THEN 0 ELSE 1 END, f.id LIMIT 1) AS text "
-            "FROM handling h "
+            "FROM handling h LEFT JOIN arende a ON a.id = h.arende_id "
             "WHERE h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+            "AND COALESCE(h.process_kod, '') NOT LIKE '3.%' AND COALESCE(a.process_kod, '') NOT LIKE '3.%' "
             "ORDER BY CASE "
             "  WHEN EXISTS (SELECT 1 FROM styrelse_protokoll p WHERE p.handling_id = h.id) THEN 0 "
             "  WHEN lower(COALESCE(h.beskrivning, '') || ' ' || COALESCE(h.handlingstyp, '')) LIKE '%protokoll%' THEN 1 "
             "  WHEN lower(COALESCE(h.beskrivning, '') || ' ' || COALESCE(h.handlingstyp, '')) LIKE '%styrelse%' THEN 2 "
             "  WHEN h.process_kod IN ('1.1', '1.2') THEN 3 "
-            "  ELSE 4 END, COALESCE(h.upprattad_at, h.inkom_at) DESC, h.id DESC"
+            "  ELSE 4 END, COALESCE(h.upprattad_at, h.inkom_at) DESC, h.id DESC LIMIT 500"
         ).fetchall()
 
     valbara = []
     ej_valbara = []
     for r in h_rader:
-        if str(r["process_kod"] or "").startswith("3."):
+        orsak = _handling_ogiltig_orsak(r)
+        # Sekretessmarkerade och elevhandlingar (inkl. parent 3.x) får aldrig sökas i fritext eller läckas i ej_valbara
+        # (säkerhetsgranskning 2026-12-19: förhindrar fulltext-sökorakel och omaskerade beskrivningar).
+        if orsak in ("borttagen", "sekretess", "elevhandling"):
             continue
         dnr = diarienummer(r["lopnr"], r["arende_nr"]) or f"#{r['id']}"
         namn = (r["beskrivning"] or r["filnamn"] or f"Handling {r['id']}").strip()
         samm = prot_map.get(r["id"]) or ""
-        if q_ren and not _matchar_sok(q_ren, dnr, namn, r["filnamn"], r["handlingstyp"], r["avsandare"],
-                                      r["mottagare"], r["process_kod"], samm, (r["text"] or "")[:4000]):
-            continue
-        orsak = _handling_ogiltig_orsak(r)
         if orsak:
+            if q_ren and not _matchar_sok(q_ren, dnr, namn, r["filnamn"], r["handlingstyp"], r["process_kod"], samm):
+                continue
             if not endast_protokoll and orsak in _EJ_VALBAR_TEXT and len(ej_valbara) < 10:
                 ej_valbara.append({
                     "id": r["id"],
@@ -961,6 +971,9 @@ def sok_beslut_kandidater(conn, q="", endast_protokoll=False, limit=30):
                     "orsak_text": _EJ_VALBAR_TEXT[orsak],
                     "url": f"/handlingar/{r['id']}",
                 })
+            continue
+        if q_ren and not _matchar_sok(q_ren, dnr, namn, r["filnamn"], r["handlingstyp"], r["avsandare"],
+                                      r["mottagare"], r["process_kod"], samm, (r["text"] or "")[:4000]):
             continue
         if len(valbara) < limit:
             prefix = f"Styrelseprotokoll {samm} · " if samm else ""
@@ -1019,30 +1032,30 @@ def sok_handling_kandidater(conn, nyckel, q="", limit=30):
         "SELECT h.id, h.lopnr, h.arende_id, h.beskrivning, h.process_kod, h.handlingstyp, h.sekretess_lagrum, "
         "h.sekretess_falt, h.allman_status, h.granskad_av, h.gallrad_at, h.makulerad_at, "
         "COALESCE(h.upprattad_at, h.inkom_at) AS datum, "
-        "(SELECT a.arende_nr FROM arende a WHERE a.id = h.arende_id) AS arende_nr, "
+        "a.arende_nr AS arende_nr, a.process_kod AS arende_process_kod, a.typ AS arende_typ, "
         "(SELECT f.ursprungsnamn FROM fil f WHERE f.handling_id = h.id AND f.roll = 'ORIGINAL' ORDER BY f.id LIMIT 1) AS filnamn, "
         "EXISTS (SELECT 1 FROM fil f WHERE f.handling_id = h.id AND f.roll = 'ORIGINAL') AS har_fil, "
-        "(SELECT COALESCE(f.extraherad_text, '') FROM fil f WHERE f.handling_id = h.id AND f.roll IN ('ORIGINAL', 'OCR') "
+        "(SELECT SUBSTR(COALESCE(f.extraherad_text, ''), 1, 4000) FROM fil f WHERE f.handling_id = h.id AND f.roll IN ('ORIGINAL', 'OCR') "
         " ORDER BY CASE WHEN f.roll = 'ORIGINAL' AND COALESCE(f.extraherad_text, '') != '' THEN 0 ELSE 1 END, f.id LIMIT 1) AS text "
-        "FROM handling h "
+        "FROM handling h LEFT JOIN arende a ON a.id = h.arende_id "
         "WHERE h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+        "AND COALESCE(h.process_kod, '') NOT LIKE '3.%' AND COALESCE(a.process_kod, '') NOT LIKE '3.%' "
         "ORDER BY CASE WHEN h.process_kod IN ('1.1', '1.2') THEN 0 WHEN h.process_kod IS NULL THEN 1 ELSE 2 END, "
-        "COALESCE(h.upprattad_at, h.inkom_at) DESC, h.id DESC"
+        "COALESCE(h.upprattad_at, h.inkom_at) DESC, h.id DESC LIMIT 500"
     ).fetchall()
     valbara = []
     ej_valbara = []
     for r in rader:
-        if str(r["process_kod"] or "").startswith("3."):
-            continue
-        dnr = diarienummer(r["lopnr"], r["arende_nr"]) or f"#{r['id']}"
-        namn = (r["beskrivning"] or r["filnamn"] or f"Handling {r['id']}").strip()
-        if q_ren and not _matchar_sok(q_ren, dnr, namn, r["filnamn"], r["handlingstyp"], r["process_kod"],
-                                      (r["text"] or "")[:4000]):
-            continue
         orsak = _handling_ogiltig_orsak(r, nyckel)
+        if orsak in ("borttagen", "sekretess", "elevhandling"):
+            continue
         if not orsak and not r["har_fil"]:
             orsak = "saknar_fil"
+        dnr = diarienummer(r["lopnr"], r["arende_nr"]) or f"#{r['id']}"
+        namn = (r["beskrivning"] or r["filnamn"] or f"Handling {r['id']}").strip()
         if orsak:
+            if q_ren and not _matchar_sok(q_ren, dnr, namn, r["filnamn"], r["handlingstyp"], r["process_kod"]):
+                continue
             orsak_txt = _EJ_VALBAR_TEXT.get(orsak) or ("Saknar uppladdad originalfil" if orsak == "saknar_fil" else None)
             if orsak_txt and (q_ren or orsak != "saknar_fil") and len(ej_valbara) < 10:
                 ej_valbara.append({
@@ -1053,6 +1066,9 @@ def sok_handling_kandidater(conn, nyckel, q="", limit=30):
                     "orsak_text": orsak_txt,
                     "url": f"/handlingar/{r['id']}",
                 })
+            continue
+        if q_ren and not _matchar_sok(q_ren, dnr, namn, r["filnamn"], r["handlingstyp"], r["process_kod"],
+                                      (r["text"] or "")[:4000]):
             continue
         if len(valbara) < limit:
             k_nyckel = kopplade.get(r["id"])
@@ -1086,10 +1102,11 @@ def beslut_kandidater(conn):
     h_rader = conn.execute(
         "SELECT h.id, h.lopnr, h.beskrivning, h.process_kod, h.handlingstyp, h.sekretess_lagrum, h.sekretess_falt, "
         "h.allman_status, h.granskad_av, h.gallrad_at, h.makulerad_at, "
-        "(SELECT a.arende_nr FROM arende a WHERE a.id = h.arende_id) AS arende_nr, "
+        "a.arende_nr AS arende_nr, a.process_kod AS arende_process_kod, a.typ AS arende_typ, "
         "(SELECT f.ursprungsnamn FROM fil f WHERE f.handling_id = h.id AND f.roll = 'ORIGINAL' ORDER BY f.id LIMIT 1) AS filnamn "
-        "FROM handling h "
+        "FROM handling h LEFT JOIN arende a ON a.id = h.arende_id "
         "WHERE h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+        "AND COALESCE(h.process_kod, '') NOT LIKE '3.%' AND COALESCE(a.process_kod, '') NOT LIKE '3.%' "
         "ORDER BY CASE "
         "  WHEN EXISTS (SELECT 1 FROM styrelse_protokoll p WHERE p.handling_id = h.id) THEN 0 "
         "  WHEN lower(COALESCE(h.beskrivning, '') || ' ' || COALESCE(h.handlingstyp, '')) LIKE '%protokoll%' THEN 1 "
@@ -1175,8 +1192,10 @@ def koppla_befintlig_handling(conn, store, nyckel, handling_id, user, bekraftar,
     _kontrollera_val(nyckel, val)
     beslut_hid, beslut_aid, paragraf = _tolka_beslut_ref(conn, beslut_ref, beslut_paragraf)
     h = conn.execute(
-        "SELECT id, beskrivning, process_kod, handlingstyp, upprattad_at, inkom_at, granskad_av, "
-        "gallrad_at, makulerad_at, sekretess_lagrum, sekretess_falt, allman_status FROM handling WHERE id = ?",
+        "SELECT h.id, h.beskrivning, h.process_kod, h.handlingstyp, h.upprattad_at, h.inkom_at, h.granskad_av, "
+        "h.gallrad_at, h.makulerad_at, h.sekretess_lagrum, h.sekretess_falt, h.allman_status, "
+        "a.process_kod AS arende_process_kod, a.typ AS arende_typ "
+        "FROM handling h LEFT JOIN arende a ON a.id = h.arende_id WHERE h.id = ?",
         (int(handling_id),),
     ).fetchone()
     if not h:
@@ -1289,8 +1308,12 @@ def sok_passande_handlingar(conn, nyckel, max_traffar=5):
         _, namn, _, _, av, lagstod = dok
     kandidater = kandidat_handlingar(conn, nyckel, limit=200)
     ogranskade_antal = conn.execute(
-        "SELECT COUNT(*) FROM handling h WHERE h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
-        "AND COALESCE(h.process_kod, '') NOT LIKE '3.%' AND h.granskad_av IS NULL "
+        "SELECT COUNT(*) FROM handling h LEFT JOIN arende a ON a.id = h.arende_id "
+        "WHERE h.gallrad_at IS NULL AND h.makulerad_at IS NULL "
+        "AND COALESCE(h.process_kod, '') NOT LIKE '3.%' AND COALESCE(a.process_kod, '') NOT LIKE '3.%' "
+        "AND COALESCE(h.allman_status, '') IN ('ALLMAN', 'FORE_2027') "
+        "AND COALESCE(h.sekretess_lagrum, '[]') IN ('[]', '') AND COALESCE(h.sekretess_falt, '[]') IN ('[]', '') "
+        "AND h.granskad_av IS NULL "
         "AND EXISTS (SELECT 1 FROM fil f WHERE f.handling_id = h.id AND f.roll = 'ORIGINAL')"
     ).fetchone()[0]
     tips = (f" ({ogranskade_antal} uppladdad{'e handlingar' if ogranskade_antal != 1 else ' handling'} väntar på granskning under Att granska — godkänn först om filen finns där.)"
@@ -1406,8 +1429,9 @@ def gallande_alla(conn, alla=False):
         if d["kod"] not in ("GALLER", "SASES_OVER") or not d.get("handling_id"):
             continue
         h = conn.execute(
-            "SELECT lopnr, gallrad_at, makulerad_at, allman_status, sekretess_lagrum, sekretess_falt, process_kod, "
-            "granskad_av FROM handling WHERE id = ?", (d["handling_id"],)).fetchone()
+            "SELECT h.lopnr, h.gallrad_at, h.makulerad_at, h.allman_status, h.sekretess_lagrum, h.sekretess_falt, "
+            "h.process_kod, h.granskad_av, a.process_kod AS arende_process_kod, a.typ AS arende_typ "
+            "FROM handling h LEFT JOIN arende a ON a.id = h.arende_id WHERE h.id = ?", (d["handling_id"],)).fetchone()
         # Sidorna är öppna för alla: inget som registratorn har markerat som sekretess eller inte allmänt, inga
         # elevhandlingar och bara granskade handlingar (säkerhetsgranskningen pass 03, granskningen 2026-12-17).
         # Diariemappen (alla=True) får däremot in även sekretessmarkerade och icke-allmänna dokument.

@@ -2339,7 +2339,7 @@ async def ihp_utkast(request: Request):
         conn.close()
     # SK6 (beslut av användaren 2026-12-16): när skolan har en egen redan fastställd plan tvingas ingen AI-granskning.
     if plan.get("egen_plan"):
-        svar = "Klart. Utkastet för er egna plan är sparat. Välj den uppladdade planen och protokoll/underskrift nedan för att ta den i bruk."
+        svar = "Klart. Utkastet för er egen plan är sparat. Välj den uppladdade planen och protokoll/underskrift nedan för att ta den i bruk."
         return Response(content=json.dumps({"ok": True}), media_type="application/json",
                         headers=kvitto(svar, **{"HX-Refresh": "true"}))
     # Nästa steg börjar av sig självt: AI-stödet granskar det sparade utkastet (fel hittat av användaren 2026-09-28:

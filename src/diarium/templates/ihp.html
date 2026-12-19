@@ -34,7 +34,7 @@
         {% elif plan.egen_plan %}Koppla den uppladdade planen och ert signerade protokoll nedan för att ta bevarandetiderna i bruk direkt (ingen ny underskrift eller AI-granskning krävs).
         {% elif granskning %}{{ "AI-stödet hittade inga brister." if granskning.res.foljer_lagen else "Läs AI-stödets synpunkter." }} Gör dokumentet för styrelsens underskrift.
         {% else %}Spara utkastet. Sedan granskar AI-stödet planen.{% endif %}</p>
-        <a class="knapp{{ '' if not (jobb and jobb.status == 'KOR') else ' sekundar' }}" href="{{ '#ai-forslag' if forslag else '#fastsla' }}">{{ "Till förslaget" if forslag else ("Till underskriften" if sd else ("Koppla och aktivera" if plan.egen_plan and u.status != "GALLER" else ("Till granskningen" if (jobb and jobb.status == "KOR") or not granskning else "Till nästa steg"))) }}</a>
+        <a class="knapp{{ '' if not (jobb and jobb.status == 'KOR') else ' sekundar' }}" href="{{ '#ai-forslag' if forslag else ('#ihp-val' if u.status == 'GALLER' and not sd and not (jobb and jobb.status == 'KOR') else '#fastsla') }}">{{ "Till förslaget" if forslag else ("Till underskriften" if sd else ("Koppla och aktivera" if plan.egen_plan and u.status != "GALLER" else ("Till granskningen" if (jobb and jobb.status == "KOR") or (not granskning and u.status != "GALLER") else ("Ändra planen" if u.status == "GALLER" else "Till nästa steg")))) }}</a>
     </div>
 </div>
 

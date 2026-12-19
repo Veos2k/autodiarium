@@ -151,3 +151,27 @@ def test_bara_registratorn(env):
     logga_in(client, "BESLUTSFATTARE")
     assert client.get("/installningar/ihp").status_code == 403
     assert client.post("/api/ihp/granska", headers=_h(client)).status_code == 403
+
+
+def test_ihp_kort_tid_och_juridiska_texter_2026_12_19():
+    """Granskningen 2026-12-19: kort_tid ska inte luras av nekande kommun-fraser och ska godkänna 'stad',
+    samt IHP-rutiner och lagwiki ska sakna verifierade lagfel och läckta spec-taggar."""
+    from pathlib import Path
+    from diarium import ihp
+
+    # Negation får inte passera som kommunalt stöd; 'Stockholms stad' / 'Göteborgs stad' ska godkännas.
+    assert ihp.kort_tid(3, "Ej godkänt av kommunen") is not None
+    assert ihp.kort_tid(3, "Inte enligt kommunens beslut") is not None
+    assert ihp.kort_tid(3, "Stockholms stads gallringsbeslut 2026") is None
+    assert ihp.kort_tid(3, "Göteborgs stad – informationshanteringsplan") is None
+    assert ihp.kort_tid(3, "Ekerö kommuns gallringsbeslut") is None
+
+    rutiner = dict((k, t) for k, _, t in ihp.RUTINER)
+    assert "kallelser till interna möten" not in rutiner["ringa"]
+    assert "aldrig före sju år" not in rutiner["gallring"]
+    assert "rimlig tid" in rutiner["sekretess"]
+
+    wiki = Path("src/diarium/content/wiki")
+    assert "(R2, R3)" not in (wiki / "skollagen-29.md").read_text(encoding="utf-8")
+    assert "47 § FL" in (wiki / "osl-6.md").read_text(encoding="utf-8")
+    assert "aldrig före sju år" not in (wiki / "arkivlagen.md").read_text(encoding="utf-8")

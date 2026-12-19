@@ -8,7 +8,7 @@
 {# Styrelsens protokoll (styrelsens rum S9, docs/plan/2026-12-14_styrelsens_rum.md). #}
 <section class="kort" id="ladda-upp-protokoll" aria-labelledby="ladda-upp-rubrik">
 <h2 id="ladda-upp-rubrik"><span class="del-ikon">{{ ikon("ladda_upp") }}</span>Ladda upp ett protokoll</h2>
-<p>Ladda upp protokollet när det är justerat och underskrivet. Det blir en handling i ärendet Styrelseprotokoll för året, och registratorn granskar det. Besluten om styrdokument som styrelsen skrev under i diariet med samma sammanträde kopplas till protokollet av sig själva.</p>
+<p>Ladda upp protokollet när det är justerat och underskrivet. Det blir en handling i ärendet Styrelseprotokoll för året, och registratorn granskar det. Besluten om styrdokument som styrelsen skrev under i diariet vid samma sammanträde kopplas till protokollet automatiskt.</p>
 <form hx-post="/api/styrelsen/protokoll" hx-encoding="multipart/form-data" hx-disabled-elt="find button">
     <div class="form-row"><label for="protokoll-datum">Sammanträdets datum</label>
         <input type="date" id="protokoll-datum" name="sammantrade" max="{{ idag }}" required></div>

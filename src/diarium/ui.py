@@ -3905,7 +3905,7 @@ def register_ui_routes(app):
                      else f"Saknas: {', '.join(n for _, n in steg1_saknas)}.",
              "lank": steg1_lank, "klar": steg1_klar},
             {"nr": 2, "nyckel": "intag", "titel": "E-post och Personalingång",
-             "text": "E-postdomän för Personalingång och e-post eller inlämningsmapp är inställt." if steg2_klar
+             "text": "E-postdomän för Personalingång och e-post eller inlämningsmapp är inställda." if steg2_klar
                      else f"Saknas: {', '.join(steg2_saknas)}. (Inlämningsmappar behövs inte om ni använder e-post eller registrerar manuellt.)",
              "lank": steg2_lank, "klar": steg2_klar},
             {"nr": 3, "nyckel": "anvandare", "titel": "Användare och beslutsrätt",
@@ -3913,7 +3913,7 @@ def register_ui_routes(app):
                      else f"Saknas: {', '.join(steg3_saknas)}.",
              "lank": steg3_lank, "klar": steg3_klar},
             {"nr": 4, "nyckel": "ihp", "titel": "Informationshanteringsplan (IHP)",
-             "text": "Gå igenom bevarandetiderna och låt styrelsen fastställa planen (eller aktivera er egna fastställda plan).",
+             "text": "Gå igenom bevarandetiderna och låt styrelsen fastställa planen (eller aktivera er egen fastställda plan).",
              "lank": "/installningar/ihp", "klar": steg4_klar},
             {"nr": 5, "nyckel": "styrdokument", "titel": "Grundläggande styrdokument",
              "text": "Alla obligatoriska 2027-dokument är registrerade." if steg5_klar

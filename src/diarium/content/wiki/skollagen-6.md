@@ -19,7 +19,7 @@ Skollagen kräver att skolan förebygger, anmäler och utreder kränkande behand
 Huvudman ska se till att det görs åtgärder för att förebygga och förhindra att barn och elever utsätts för kränkande behandling.
 
 ## 6 kap. 8 § – plan mot kränkande behandling {#p8}
-Varje år ska det finnas en plan med de åtgärder som behövs. Planen ska också redovisa hur förra årets åtgärder har genomförts.
+Varje år ska det finnas en plan för varje enskild verksamhet med de åtgärder som behövs. Planen ska också redovisa hur förra årets åtgärder har genomförts.
 
 ## 6 kap. 9 § – förbud {#p9}
 Huvudman och personalen får inte utsätta ett barn eller en elev för kränkande behandling.
@@ -40,6 +40,6 @@ Huvudman och personalen får inte utsätta ett barn eller en elev för kränkand
 - För trakasserier och sexuella trakasserier (som har samband med en diskrimineringsgrund) gäller i stället utbildningsanordnarens utrednings- och åtgärdsskyldighet i **2 kap. 7 § diskrimineringslagen (2008:567)**.
 
 ## Vad det betyder för diariet
-- En anmälan kommer in och blir en allmän handling. AI:n sätter larmet `krankning`, och en beslutsfattare får en notis direkt.
+- En extern anmälan (till exempel från en vårdnadshavare) som kommer in från 2027-01-01 blir en allmän handling direkt; interna anmälningar och utredningar inom huvudmannen blir allmänna handlingar när de expedieras eller när ärendet slutbehandlas (2 kap. 9–10 §§ TF). AI:n sätter larmet `krankning`, och en beslutsfattare får en notis direkt.
 - Beskrivningen i diariet får inte innehålla elevens namn.
-- Sekretess prövas enligt 23 kap. 2 § andra stycket OSL. Se [Sekretess i skolan](/wiki/osl-23#p2).
+- Sekretess prövas efter verksamhet: i grundskola och gymnasieskola enligt **23 kap. 2 § andra stycket OSL** (eller första stycket för elevhälsans psykologiska, psykosociala eller specialpedagogiska insatser), i förskola enligt **23 kap. 1 § OSL** och i fritidshem enligt **23 kap. 3 § OSL**. Se [Sekretess i skolan](/wiki/osl-23).

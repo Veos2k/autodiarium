@@ -176,13 +176,15 @@ def registrera_rutter(app):
     async def styrdokument_sok_handling(request: Request, nyckel: str = "", q: str = ""):
         """Sök bland alla uppladdade handlingar (med originalfil) för att koppla styrdokument eller egen IHP (2026-12-17)."""
         user = require_role(request, "ADMIN", "BESLUTSFATTARE")
-        if nyckel == "ihp":
-            if user["roll"] != "ADMIN":
-                raise HTTPException(403, "Bara registratorn söker handlingar till informationshanteringsplanen.")
-        elif not sd.far_koppla(user, nyckel):
-            raise HTTPException(403, "Bara registratorn söker handlingar till det här styrdokumentet.")
         conn = get_db()
         try:
+            if nyckel == "delegation" or (nyckel != "ihp" and not sd.titel(conn, nyckel)):
+                raise HTTPException(404, "Dokumentet finns inte.")
+            if nyckel == "ihp":
+                if user["roll"] != "ADMIN":
+                    raise HTTPException(403, "Bara registratorn söker handlingar till informationshanteringsplanen.")
+            elif not sd.far_koppla(user, nyckel):
+                raise HTTPException(403, "Bara registratorn söker handlingar till det här styrdokumentet.")
             res = sd.sok_handling_kandidater(conn, nyckel, q=q)
         finally:
             conn.close()

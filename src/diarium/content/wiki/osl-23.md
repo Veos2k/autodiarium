@@ -2,7 +2,7 @@ id: osl-23
 titel: Sekretess i skolan – 23 kap. OSL
 grupp: Sekretess
 lagrum: ["OSL 23:1", "OSL 23:2", "OSL 23:2 st.2", "OSL 23:3", "OSL 23:8"]
-kalla_fil: ["docs/lagkallor/utdrag/osl-23-kap.md", "docs/lagkallor/utdrag/osl-21-kap.md", "docs/lagkallor/utdrag/osl-25-kap.md"]
+kalla_fil: ["docs/lagkallor/utdrag/osl-23-kap.md", "docs/lagkallor/utdrag/osl-21-kap.md", "docs/lagkallor/utdrag/osl-25-kap.md", "docs/lagkallor/utdrag/osl-12-kap.md", "docs/lagkallor/osl.txt"]
 kalla_url: https://data.riksdagen.se/dokument/sfs-2009-400.text
 senast_granskad: 
 relaterade: ["osl-25", "osl-21", "osl-13", "osl-12", "begrepp"]
@@ -43,19 +43,19 @@ Tystnadsplikten enligt 23 kap. 1 § och 2–5 a §§ går före meddelarfriheten
 
 ## Vanliga frågor
 **Är betyg, provresultat och nationella prov sekretess?**
-Nej, i grundskolan och gymnasieskolan är betyg, provresultat (även nationella prov), omdömen och vanliga samtal med vårdnadshavare om betyg eller provresultat i regel offentliga. De omfattas inte av 23 kap. 1 § (som bara gäller förskolan) och inte heller av 23 kap. 2 § första eller andra stycket. Sekretess enligt `OSL 23:2 st.2` kan däremot gälla om handlingen handlar om särskilt stöd, extra anpassningar, åtgärdsprogram eller utredning av en elevs svårigheter, och `OSL 23:2` (första stycket) om det gäller elevhälsans psykologiska, psykosociala eller specialpedagogiska insatser.
+Nej, i grundskolan och gymnasieskolan är betyg, provresultat (även nationella prov), omdömen och vanliga samtal med vårdnadshavare om betyg eller provresultat i regel offentliga. De omfattas inte av 23 kap. 1 § (som bara gäller förskolan) och inte heller av 23 kap. 2 § första eller andra stycket. Observera dock att själva **provuppgifterna** i ett nationellt prov kan omfattas av sekretess enligt **17 kap. 3 c § OSL** (så länge syftet med provet motverkas om de röjs, t.ex. före provtillfället eller om provet ska återanvändas). Sekretess enligt `OSL 23:2 st.2` kan däremot gälla om handlingen handlar om särskilt stöd, extra anpassningar, åtgärdsprogram eller utredning av en elevs svårigheter, och `OSL 23:2` (första stycket) om det gäller elevhälsans psykologiska, psykosociala eller specialpedagogiska insatser.
 
 **Får vi lämna ut namnet på en elev?**
 I regel ja. Enligt 23 kap. 2 § tredje stycket är en elevs identitet, till exempel namnet, bara sekretess om det *av särskild anledning* kan antas att eleven eller en närstående lider men om uppgiften lämnas ut. En särskild anledning kan vara att eleven har skyddade personuppgifter eller är hotad. Se också 21 kap. 3 § om adress och telefonnummer. Men om namnet står i en handling om elevhälsa, särskilt elevstöd eller ett disciplinärende, kan första eller andra stycket gälla. Då avslöjar namnet något om eleven. En beslutsfattare prövar varje begäran.
 
 **Får vi lämna ut en elevs adress till en förälder som inte är vårdnadshavare?**
-En förälder som inte är vårdnadshavare har i sekretesshänseende samma ställning som en utomstående (Skolverket). En elevs adress bedöms därför på samma sätt som namnet: enligt 23 kap. 2 § tredje stycket OSL är adressen som huvudregel offentlig, och sekretess gäller bara om det *av särskild anledning* kan antas att eleven eller någon närstående lider men. Pröva också 21 kap. 3 § OSL: sekretess gäller för adressen om det av särskild anledning kan antas att eleven eller någon närstående kan utsättas för hot eller våld eller lida annat allvarligt men. En särskild anledning kan vara skyddade personuppgifter, en hotbild eller en vårdnadskonflikt. Finns ingen sådan anledning är adressen offentlig och får lämnas ut till den som begär den, också till den här föräldern. Han får den då som vem som helst, inte för att han är förälder. En beslutsfattare prövar varje begäran.
+En förälder som inte är vårdnadshavare har i sekretesshänseende samma ställning som en utomstående (Skolverket). En elevs adress bedöms därför på samma sätt som namnet: enligt 23 kap. 2 § tredje stycket OSL är adressen som huvudregel offentlig, och sekretess gäller bara om det *av särskild anledning* kan antas att eleven eller någon närstående lider men. Pröva också 21 kap. 3 § OSL: sekretess gäller för adressen om det av särskild anledning kan antas att eleven eller någon närstående kan utsättas för hot eller våld eller lida annat allvarligt men. En särskild anledning kan vara skyddade personuppgifter, en hotbild eller en vårdnadskonflikt. Finns ingen sådan anledning är adressen i grundskolan offentlig och får lämnas ut till den som begär den, också till den här föräldern (i förskolan gäller däremot 23 kap. 1 § med omvänt skaderekvisit). Hen får den då som vem som helst, inte för att hen är förälder. En beslutsfattare prövar varje begäran.
 
 **Är en utredning om kränkande behandling sekretess enligt andra stycket?**
-Vi behandlar den som särskild elevstödjande verksamhet och använder `OSL 23:2 st.2`. Det betyder rakt skaderekvisit: vi maskar bara uppgifter som kan antas skada eleven.
+I grundskola och gymnasieskola behandlas den som särskild elevstödjande verksamhet enligt `OSL 23:2 st.2` (rakt skaderekvisit: vi maskar uppgifter som kan antas skada den enskilde eller någon närstående). I förskolan gäller i stället `OSL 23:1` (omvänt skaderekvisit), i fritidshem `OSL 23:3`, och för elevhälsans psykologiska, psykosociala eller specialpedagogiska insatser `OSL 23:2` första stycket.
 
-**En förälder begär utredningen om sitt eget barn. Ska barnets namn maskas?**
-I regel inte. Sekretessen för barnet gäller i regel inte mot vårdnadshavaren. Maska andra elevers namn. Se [Vårdnadshavare](/wiki/osl-12#p3).
+**En vårdnadshavare begär utredningen om sitt eget barn. Ska barnets namn maskas?**
+I regel inte mot en **vårdnadshavare**, eftersom sekretessen för barnet normalt inte gäller mot vårdnadshavaren (men undantag finns enligt 12 kap. 3 § OSL vid risk för *betydande men* för barnet, och i takt med barnets ålder och mognad; för en 18-åring gäller sekretessen även mot vårdnadshavaren). En förälder som inte är vårdnadshavare prövas som en utomstående. Maska alltid andra elevers namn. Se [Vårdnadshavare](/wiki/osl-12#p3).
 
 **Får vi lämna ut ett beslut i ett disciplinärende?**
 Ja, i regel. Enligt 23 kap. 2 § andra stycket gäller sekretessen inte beslut i ärendet. Uppgifter i beslutet kan ändå skyddas av andra regler, till exempel 21 kap. 3 § om skyddade adresser.

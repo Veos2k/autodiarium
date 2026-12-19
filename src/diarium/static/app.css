@@ -1128,7 +1128,10 @@ details.ihp-process > summary { cursor: pointer; font-weight: 600; }
 
 /* Långa ord i rubriker (Informationshanteringsplan) bryts på en mobil i stället för att göra sidan bredare. */
 h1, h2, h3, .sum-rubrik { overflow-wrap: break-word; }
-@media (max-width: 640px) { h1, h2, h3, .sum-rubrik { hyphens: auto; } }
+@media (max-width: 640px) {
+  h1, h2, h3, .sum-rubrik { hyphens: auto; }
+  main > h1 { font-size: clamp(1.15rem, 4.5vw, 1.55rem); }
+}
 
 /* Ärendesidan: Lägg till i ärendet har tre delar, var och en med en tydlig rubrik. Ändra rubrik är hopfälld. */
 details.lagg-till-del { border-top: 1px solid var(--border); padding: .6rem 0; }
@@ -1388,7 +1391,8 @@ details.hjalp[open] > summary, details.hjalp > summary:hover { color: var(--prim
 details.hjalp:not(.chatt):not(.installning) > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
 :is(h2, h3) > details.hjalp > summary { width: 1.4rem; height: 1.4rem; }
 :is(h2, h3) > details.hjalp > summary .ikon-svg { width: 1.05rem; height: 1.05rem; }
-.kort-hjalp-rad { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; margin: 0 0 .65rem; font-size: .92rem; color: var(--muted); }
+.kort-hjalp-rad { display: block; margin: 0 0 .65rem; font-size: .92rem; color: var(--muted); line-height: 1.45; }
+.kort-hjalp-rad details.hjalp { display: inline-block; vertical-align: middle; margin-left: .25rem; }
 details.sjalv-jav-rad { padding: .6rem 1.15rem; }
 details.sjalv-jav-rad > summary { cursor: pointer; font-size: .92rem; color: var(--muted); list-style: none; display: flex; align-items: center; gap: .45rem; }
 details.sjalv-jav-rad > summary::-webkit-details-marker { display: none; }
@@ -2330,7 +2334,7 @@ details.eht-ny { border-top: none; border-bottom: 1px solid var(--border); paddi
    fälten bryts på mobil (max-width 640px) så att varje fält får en egen rad. */
 .eht-sok { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: flex-end; margin: 0 0 1rem;
            padding: .9rem 1rem; border: 1px solid var(--border); border-radius: var(--radie); background: var(--surface); }
-.eht-sok-falt { display: flex; flex-direction: column; gap: .25rem; flex: 1 1 11rem; min-width: 0; }
+.eht-sok-falt { display: flex; flex-direction: column; gap: .25rem; flex: 1 1 13.5rem; min-width: 0; }
 .eht-sok-falt label { font-weight: 600; font-size: .9rem; }
 .eht-sok-falt input, .eht-sok-falt select { width: 100%; }
 .eht-sok-text { flex: 2 1 18rem; }
@@ -2629,7 +2633,8 @@ ul.sd-sok-lista li:hover { border-color: color-mix(in srgb, var(--primary) 45%, 
 .massa-alla-val { display: inline-flex; align-items: center; gap: .4rem; margin: 0; cursor: pointer;
   font-size: .9rem; font-weight: 600; white-space: nowrap; }
 .massa-alla-val input[type=checkbox] { margin: 0; vertical-align: middle; }
-.massa-antal { font-size: .92rem; font-weight: 600; color: var(--text); margin-right: auto; }
+.massa-antal { font-size: .88rem; font-weight: 400; color: var(--muted); margin-right: auto; padding-left: .75rem; border-left: 1px solid var(--border); }
+.massa-rad.har-val .massa-antal { font-weight: 600; color: var(--text); }
 .massa-atgarder { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: .6rem 1rem; align-items: center; }
 .massa-grupp { display: flex; flex-wrap: nowrap; align-items: stretch; gap: .45rem; min-width: 0; }
 .massa-grupp select { flex: 1 1 auto; width: auto; min-width: 0; max-width: none; height: 2.3rem;
@@ -3309,10 +3314,11 @@ dl.uppgifter.fakta-rad { display: grid; grid-template-columns: repeat(auto-fit, 
   padding: 0; background: none; border: 0; box-shadow: none; margin: 0 0 .75rem; }
 dl.fakta-rad > div.fakta-ruta { display: flex; flex-direction: column; gap: .2rem; align-items: flex-start;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radie, 12px); padding: .7rem 1rem; }
-dl.fakta-rad dt { font-size: .75rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin: 0; }
+dl.fakta-rad dt { font-size: .75rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin: 0; display: inline-flex; align-items: center; gap: .3rem; }
 dl.fakta-rad dt::after { content: none; }
 dl.fakta-rad dd { margin: 0; display: flex; flex-direction: column; align-items: flex-start; gap: .3rem; }
-dl.fakta-rad .fakta-varde { font-size: 1.1rem; font-weight: 700; color: var(--text); }
+dl.fakta-rad .fakta-varde { font-size: 1.1rem; font-weight: 700; color: var(--text); white-space: nowrap; display: inline-flex; align-items: center; gap: .35rem; }
+dl.fakta-rad .fakta-varde details.hjalp { font-size: .9rem; font-weight: 400; white-space: normal; }
 dl.fakta-rad .fakta-mer { display: inline-flex; align-items: center; gap: .4rem; flex-wrap: wrap; font-size: .85rem; color: var(--muted); margin: 0; }
 .fakta-extra { margin: -.25rem 0 1rem; }
 details.fakta-extra > summary { cursor: pointer; color: var(--primary); font-weight: 600; font-size: .9rem; }
@@ -4219,7 +4225,7 @@ details.kort > summary:has(> .del-ikon) > .fas { margin: 0 0 .1rem; }
 .sok-panel .etikett-rad label { font-family: var(--font-rubrik); font-size: 1.15rem; }
 .sok-panel > .form-row > .knapprad { flex-wrap: nowrap; }
 .sok-panel > .form-row > .knapprad input[type=search] { flex: 1 1 auto; width: 100%; max-width: none; min-width: 0; padding: .85rem 1rem .85rem 2.6rem; font-size: 1.05rem; border-radius: 999px; }
-.sok-panel > .form-row > .knapprad button[type=submit] { padding: .75rem 1.6rem; }
+.sok-panel > .form-row > .knapprad button[type=submit] { padding: .75rem 1.4rem; white-space: nowrap; flex: 0 0 auto; }
 .sok-panel .flikar a { display: inline-flex; align-items: center; gap: .4rem; }
 .sok-panel .flikar .ikon-svg, .sok-panel .chip .ikon-svg { width: 1rem; height: 1rem; flex: none; }
 .sok-panel .chip { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .8rem; }
@@ -4241,6 +4247,9 @@ table.traffar > tbody > tr:not(.fler-rad):hover { background: color-mix(in srgb,
 .arende-chip:hover { background: color-mix(in srgb, var(--fas-samla) 18%, var(--surface)); }
 @media (max-width: 640px) {
   .sokform.sok-panel { padding: 1rem; }
+  .sok-panel .flikar { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; gap: .15rem; }
+  .sok-panel .flikar::-webkit-scrollbar { display: none; }
+  .sok-panel .flikar a { white-space: nowrap; padding: .45rem .5rem; gap: .3rem; font-size: .88rem; margin-bottom: 0; }
   .sok-panel > .form-row > .knapprad button[type=submit] { padding: .75rem 1rem; }
   table.traffar td.datumcell .tid { display: inline; }
 }

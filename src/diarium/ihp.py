@@ -11,6 +11,7 @@ papper eller digitalt och registreras i diariet. Först då gäller planen och s
 import hashlib
 import json
 import os
+import re
 import threading
 
 from .db import logg
@@ -52,8 +53,9 @@ RUTINER = [
      "handlingarna och föreslår ändringar. Rektor och chefer ser till att personalen följer planen. Var och en lämnar "
      "handlingar som ska registreras till registratorn samma dag."),
     ("ringa", "Handlingar av ringa betydelse",
-     "Handlingar som uppenbart är av ringa betydelse behöver inte registreras eller hållas ordnade, till exempel reklam, "
-     "kopior och kallelser till interna möten. De är ändå allmänna handlingar. De gallras bara enligt planen."),
+     "Handlingar som uppenbart är av ringa betydelse behöver inte registreras eller hållas ordnade, till exempel "
+     "oombedd reklam och massutskick (internt arbetsmaterial och interna möteskallelser är normalt inte allmänna "
+     "handlingar). Allmänna handlingar av ringa betydelse gallras enligt gällande gallringsbeslut."),
     ("personuppgifter", "Personuppgifter",
      "Skriv inte fler personuppgifter än som behövs, varken i handlingar eller i diariets beskrivningar. Känsliga "
      "uppgifter skrivs aldrig i beskrivningen. Arkivlagen och offentlighetsprincipen går före rätten att få uppgifter "
@@ -62,11 +64,14 @@ RUTINER = [
      "Digitala handlingar finns i diariet. Säkerhetskopior tas varje natt och provläses varje vecka. Pappershandlingar "
      "förvaras i ett låst skåp på expeditionen. Arkivet skyddas mot förstörelse, skada, stöld och obehörig åtkomst."),
     ("gallring", "Gallring",
-     "En handling gallras tidigast när bevarandetiden har gått ut, och aldrig före sju år. Gallring beslutas av den "
-     "som har delegation och verkställs i diariet, som loggar vad som gallrades och varför."),
+     "En handling gallras tidigast när bevarandetiden har gått ut. Enligt 29 kap. 16 f § skollagen gäller minst sju "
+     "år om inte kommunens gallringsbeslut tillåter kortare tid för motsvarande kommunal verksamhet (från 2029 gäller "
+     "arkivföreskrifter enligt arkivlagen för större huvudmän). Gallring beslutas av den som har delegation och "
+     "verkställs i diariet, som loggar vad som gallrades och varför."),
     ("sekretess", "Sekretess och utlämnande",
-     "En begäran om allmän handling prövas skyndsamt. Den som har delegation beslutar om maskning och avslag. Vem som "
-     "begär och varför frågas inte."),
+     "Under 2027–2028 prövas en begäran om allmän handling inom rimlig tid (29 kap. 16 a § skollagen), och från 2029 "
+     "skyndsamt (2 kap. 16 § TF). Den som har delegation beslutar om maskning och avslag. Vi frågar inte vem som "
+     "begär eller varför, mer än vad som behövs för att pröva sekretess eller kunna skicka handlingen."),
     ("forteckning", "Arkivbeskrivning och arkivförteckning",
      "Arkivbeskrivningen beskriver organisationen och handlingarna. Arkivförteckningen tas fram ur diariet, sorterad på "
      "process."),
@@ -133,9 +138,22 @@ def _typer_mall():
         return json.load(fh)
 
 
+_KOMMUN_STOD_RE = re.compile(r"\b(?:kommun\w*|stad(?:s|en|ens)?)\b", re.IGNORECASE)
+_KOMMUN_NEK_RE = re.compile(r"\b(?:ej|inte|utan|saknar|saknas|inget|ingen)\b", re.IGNORECASE)
+
+
+def _har_kommun_beslut(stod):
+    """True när fältet stod positivt anger kommunalt gallringsbeslut (inkl. t.ex. 'Stockholms stads gallringsbeslut'),
+    och inte en nekande fras som 'Ej godkänt av kommunen' (granskningen 2026-12-19)."""
+    txt = (stod or "").strip()
+    if not txt or not _KOMMUN_STOD_RE.search(txt):
+        return False
+    return not _KOMMUN_NEK_RE.search(txt)
+
+
 def kort_tid(ar, stod):
     """Fel om tiden är kortare än sju år utan stöd i kommunens gallringsbeslut, annars None."""
-    if ar is not None and ar < MIN_AR and "kommun" not in (stod or "").lower():
+    if ar is not None and ar < MIN_AR and not _har_kommun_beslut(stod):
         return (f"{ar} år är kortare än sju år. Det är tillåtet bara om kommunens gallringsbeslut tillåter det för "
                 "motsvarande verksamhet (29 kap. 16 f § skollagen). Skriv vilket beslut det är.")
     return None
@@ -154,7 +172,7 @@ def har_kommun_stod(conn, kod, typ=None):
             for t in p.get("typer") or []:
                 if t.get("namn") == typ:
                     bev = t.get("bevarande")
-                    return isinstance(bev, int) and bev < MIN_AR and "kommun" in (t.get("stod") or "").lower()
+                    return isinstance(bev, int) and bev < MIN_AR and _har_kommun_beslut(t.get("stod"))
     return False
 
 GRANSKA_SYSTEM = """Du granskar en skolas informationshanteringsplan mot lagarna. Skolan är en enskild huvudman som
@@ -168,6 +186,8 @@ omfattas av offentlighetsprincipen från 2027. Svara med JSON enligt schemat. Gr
   går att se om de har kommit in eller upprättats.
 - Arkivlagen (från 2029, 2 a §): 3 § arkivets ändamål, 4 § ansvar, 6 § arkivbeskrivning, systematisk arkivförteckning,
   skydd, bestämma arkivhandlingar och gallra enligt föreskrifterna, 8 § kommunens arkivmyndighet, 10 § gallring.
+- Särskilda lagkrav på bevarande: 3 kap. 17 § patientdatalagen (minst 10 år för elevhälsans medicinska insats),
+  7 kap. 2 § bokföringslagen (7 år från utgången av kalenderåret då räkenskapsåret avslutades) samt betygskataloger (bevaras).
 Regler:
 - Påstå bara det som följer av lagrummen ovan. Är du osäker, skriv det i problemet.
 - Skriv på enkel svenska. Varje brist: vilket avsnitt, vad problemet är, och vilket lagrum.
@@ -465,10 +485,10 @@ def aktivera_egen_plan(conn, store, user, handling_id, bekraftar=False, beslut_r
 
     beslut_hid, beslut_aid, paragraf = styrdokument._tolka_beslut_ref(conn, beslut_ref, beslut_paragraf)
     h = conn.execute(
-        "SELECT id, lopnr, beskrivning, process_kod, handlingstyp, upprattad_at, inkom_at, granskad_av, "
-        "gallrad_at, makulerad_at, sekretess_lagrum, sekretess_falt, allman_status, "
-        "(SELECT a.arende_nr FROM arende a WHERE a.id = handling.arende_id) AS arende_nr "
-        "FROM handling WHERE id = ?",
+        "SELECT h.id, h.lopnr, h.beskrivning, h.process_kod, h.handlingstyp, h.upprattad_at, h.inkom_at, h.granskad_av, "
+        "h.gallrad_at, h.makulerad_at, h.sekretess_lagrum, h.sekretess_falt, h.allman_status, "
+        "a.arende_nr AS arende_nr, a.process_kod AS arende_process_kod, a.typ AS arende_typ "
+        "FROM handling h LEFT JOIN arende a ON a.id = h.arende_id WHERE h.id = ?",
         (int(handling_id),),
     ).fetchone()
     if not h:

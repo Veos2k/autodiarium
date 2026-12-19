@@ -278,3 +278,88 @@ def test_fore_2027_styrdokument_och_protokoll_valbara_och_publika(env, monkeypat
     assert "ihp" in nycklar
     assert client.get("/styrdokument/policy_offentlighet/fil").status_code == 200
     assert client.get("/styrdokument/ihp/fil").status_code == 200
+
+
+def test_sok_sekretess_orakel_och_elevarende_null_process_sparras(env):
+    """T3 (säkerhetsgranskning 2026-12-19):
+    - sok-beslut och sok-handling får inte läcka sekretessmarkerad filtext/omaskerad beskrivning som sökorakel.
+    - En handling med process_kod IS NULL inne i ett 3.x-elevärende får inte läcka in i styrdokumentsök.
+    - Ogiltig nyckel eller 'delegation' på sok-handling ger 404.
+    - Tom/NULL allman_status nekas (fail-closed) i _handling_ogiltig_orsak."""
+    from diarium import styrdokument as sd
+    from diarium.db import connect
+
+    client, db = env
+    logga_in(client, "ADMIN")
+
+    hr_hid = _skapa_policy_handling(
+        client,
+        namn="HR_rehab_2027.txt",
+        text="Konfidentiell rehabilitering hemligt-lonetillagg-xyz99 för medarbetare.",
+    )
+    elev_null_hid = _skapa_policy_handling(
+        client,
+        namn="Bilaga_elev_nullproc.txt",
+        text="Känslig bilaga elevhemlighet-nullproc-q77 i elevärende utan processkod på handlingen.",
+    )
+
+    conn = connect(db)
+    try:
+        from diarium.service import ELEVARENDE_TYPER
+        plats = ",".join("?" * len(ELEVARENDE_TYPER))
+        rad_elev = conn.execute(
+            f"SELECT id FROM arende WHERE process_kod LIKE '3.%' OR typ IN ({plats}) LIMIT 1",
+            tuple(ELEVARENDE_TYPER),
+        ).fetchone()
+        if rad_elev:
+            elev_aid = rad_elev["id"]
+        else:
+            with conn:
+                elev_aid = conn.execute(
+                    "INSERT INTO arende (arende_nr, rubrik, typ, process_kod, status, oppnad_at) "
+                    "VALUES ('2026-9901', 'Elevärende test', 'KRANKNING', '3.3', 'OPPEN', '2026-12-16T10:00:00+01:00')"
+                ).lastrowid
+        with conn:
+            conn.execute(
+                "UPDATE handling SET beskrivning = 'Hemlig HR-handling rehab', process_kod = '2.1', "
+                "allman_status = 'ALLMAN', sekretess_lagrum = '[\"OSL 39:1\"]', sekretess_falt = '[\"beskrivning\"]', "
+                "granskad_av = 'Rita Registrator', granskad_at = '2026-12-16T10:00:00+01:00' WHERE id = ?",
+                (hr_hid,),
+            )
+            conn.execute(
+                "UPDATE handling SET arende_id = ?, process_kod = NULL, beskrivning = 'Bilaga i elevärende', "
+                "allman_status = 'ALLMAN', granskad_av = 'Rita Registrator', granskad_at = '2026-12-16T10:00:00+01:00' "
+                "WHERE id = ?",
+                (elev_aid, elev_null_hid),
+            )
+    finally:
+        conn.close()
+
+    # 1. Fail-closed på tom/NULL allman_status.
+    assert sd._handling_ogiltig_orsak({"allman_status": None, "granskad_av": "Rita"}) == "ej_allman"
+    assert sd._handling_ogiltig_orsak({"allman_status": "", "granskad_av": "Rita"}) == "ej_allman"
+
+    # 2. BESLUTSFATTARE och ADMIN får inget fulltext-sökorakel på sekretessmarkerad text och ingen läcka av 3.x-bilaga med NULL process_kod.
+    for roll, nyckel in (("BESLUTSFATTARE", "plan_krankande"), ("ADMIN", "policy_offentlighet")):
+        logga_in(client, roll)
+        r_b = client.get("/api/styrdokument/sok-beslut", params={"q": "hemligt-lonetillagg-xyz99"})
+        assert r_b.status_code == 200
+        d_b = r_b.json()
+        assert not any(x.get("ref") == f"h:{hr_hid}" for x in d_b["valbara"])
+        assert not any(x.get("id") == hr_hid for x in d_b["ej_valbara"]), "Sekretessmarkerad filtext får inte fungera som sökorakel"
+
+        r_e = client.get("/api/styrdokument/sok-handling", params={"nyckel": nyckel, "q": "elevhemlighet-nullproc-q77"})
+        assert r_e.status_code == 200
+        d_e = r_e.json()
+        assert not any(x.get("id") == elev_null_hid for x in d_e["valbara"])
+        assert not any(x.get("id") == elev_null_hid for x in d_e["ej_valbara"]), "Handling med NULL process_kod i 3.x-elevärende får aldrig läcka"
+
+        r_eb = client.get("/api/styrdokument/sok-beslut", params={"q": "elevhemlighet-nullproc-q77"})
+        assert r_eb.status_code == 200
+        assert not any(x.get("id") == elev_null_hid for x in r_eb.json()["ej_valbara"])
+        assert not any(x.get("ref") == f"h:{elev_null_hid}" for x in r_eb.json()["valbara"])
+
+    # 3. Ogiltig nyckel / delegation på sok-handling ger 404.
+    logga_in(client, "ADMIN")
+    assert client.get("/api/styrdokument/sok-handling", params={"nyckel": "delegation", "q": "a"}).status_code == 404
+    assert client.get("/api/styrdokument/sok-handling", params={"nyckel": "finns_inte", "q": "a"}).status_code == 404

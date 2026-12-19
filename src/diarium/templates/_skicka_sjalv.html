@@ -1,10 +1,10 @@
 {# Svaret att skicka själv. Länken sparas inte i klartext (pass 03, punkt 95), så den visas bara i svaret på
    "Visa svaret med länken", som gör en ny länk. Renderas också ensam av POST /api/begaran/{id}/ny-lank. #}
 <section id="skicka-sjalv" class="svarsmall">
-<h3>{{ "Skicka brevet" if lev and lev.steg == "REKOMMENDERAT" else ("Meddela personen" if lev and lev.steg == "LEGITIMATION" else "Skicka svaret nu") }}</h3>
+<h3>{{ "Skicka brevet" if lev and lev.steg == "REKOMMENDERAT" else ("Meddela personen" if lev and lev.steg == "LEGITIMATION" else ("Svaret att skicka själv" if b.kod == "EXPEDIERAD" else "Skicka svaret nu")) }}</h3>
 {% if lev and lev.steg == "REKOMMENDERAT" %}<p>Brevet är sparat i ärendet. Skriv ut det och skicka det tillsammans med beslutet och handlingarna med rekommenderat brev. Begär mottagningsbevis.</p>
 {% elif lev and lev.steg == "LEGITIMATION" %}<p>Meddelandet är sparat i ärendet. Skicka det till personen, så att hen vet var och när hen kan hämta handlingarna.</p>
-{% else %}<p>Svaret är sparat i ärendet{% if lankar %} och länken fungerar{% endif %}. Skicka det till personen själv{% if skicka_sjalv.papper %}. Personen vill ha brev: skriv ut svaret och lägg det i kuvertet med kopiorna{% endif %}.{% if b.kod == "EXPEDIERAD" %} Diariet har inte skickat det med e-post. Har du redan skickat det på ett annat sätt, behöver du inte göra något mer.{% endif %}</p>{% endif %}
+{% else %}<p>{% if b.kod == "EXPEDIERAD" %}Svaret är sparat i ärendet. Skicka det till personen själv{% if skicka_sjalv.papper %} (skriv ut svaret och lägg det i kuvertet med kopiorna){% endif %}. Har du redan skickat det på ett annat sätt behöver du inte göra något mer.{% else %}Svaret är sparat i ärendet{% if lankar and skicka_sjalv.lank %} och länken fungerar{% endif %}. Skicka det till personen själv{% if skicka_sjalv.papper %}. Personen vill ha brev: skriv ut svaret och lägg det i kuvertet med kopiorna{% endif %}.{% endif %}</p>{% endif %}
 {% if skicka_sjalv.behover_lank and not skicka_sjalv.lank %}
 <p>Länken visas bara en gång, när den görs. Klicka <strong>Visa svaret med länken</strong> när du ska skicka svaret. Då görs en ny länk, och den förra slutar gälla.</p>
 <form hx-post="/api/begaran/{{ b.id }}/ny-lank" hx-target="#skicka-sjalv" hx-swap="outerHTML" hx-disabled-elt="button">

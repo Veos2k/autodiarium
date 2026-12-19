@@ -33,13 +33,12 @@
 {% set oppnat = (arende.oppnad_at | datum).split(" ") %}
 <dl class="uppgifter fakta-rad" id="a-fakta">
     <div class="fakta-ruta"><dt>Typ</dt><dd><span class="fakta-varde">{{ arende.typ }}</span></dd></div>
-    <div class="fakta-ruta"><dt>Status</dt><dd><span class="fakta-varde">{{ arende.status }}</span>{% if arende.avslutad_at %}
+    <div class="fakta-ruta"><dt>Status</dt><dd><span class="fakta-varde">{{ "Öppet" if arende.status == "Öppen" else arende.status }}</span>{% if arende.avslutad_at %}
         <span class="fakta-mer">Avslutat {{ arende.avslutad_at | datum }}</span>{% endif %}</dd></div>
     <div class="fakta-ruta"><dt>Öppnat</dt><dd><span class="fakta-varde">{{ oppnat[0] }}</span>{% if oppnat | length > 1 %}
         <span class="fakta-mer">kl. {{ oppnat[1] }}</span>{% endif %}</dd></div>
     {# Ärendets bevarandetid hör hemma i huvudet, tillsammans med typ, status och öppnat (användaren 2026-11-10). #}
-    <div class="fakta-ruta"><dt>Bevaras till</dt><dd id="a-bevaras"><span class="fakta-varde">{{ arende.bevaras_till | dag if arende.bevaras_till else "för alltid" }}</span>
-        <span class="fakta-mer">{% call hjalp("bevaras-tid", "Hur räknas bevarandetiden?") %}{% if arende_gallring == "handlingar" %}Den längsta
+    <div class="fakta-ruta"><dt>Bevaras till</dt><dd id="a-bevaras"><span class="fakta-varde">{{ arende.bevaras_till | dag if arende.bevaras_till else "för alltid" }} {% call hjalp("bevaras-tid", "Hur räknas bevarandetiden?") %}{% if arende_gallring == "handlingar" %}Den längsta
         tiden bland handlingarna i ärendet, så att ärendet finns kvar så länge någon av dem finns. En handling som
         bevaras, eller som saknar process, gör att ärendet bevaras för alltid.{% elif arende_gallring == "golv" %}Ett
         ärende av den här sorten sparas minst så länge som dess process i informationshanteringsplanen säger. Handlingar

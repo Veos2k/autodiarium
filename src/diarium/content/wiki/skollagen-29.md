@@ -28,7 +28,7 @@ En begäran ska behandlas inom rimlig tid, med hänsyn till vad begäran omfatta
 
 ## 29 kap. 16 b § – läsa på plats utan avgift, kopia mot avgift {#p16b}
 - Den som begär en allmän handling som får lämnas ut har rätt att läsa den på plats utan avgift.
-- Om en del av handlingen är hemlig, ska resten lämnas ut som avskrift eller kopia.
+- Om en del av handlingen är hemlig, ska resten lämnas ut som avskrift eller kopia (utan avgift om den läses på plats).
 - Vi behöver inte visa handlingen på plats om det möter svårigheter.
 - Den som vill har rätt att få en kopia mot en fastställd avgift, eller få den elektroniskt när det är lämpligt.
 
@@ -49,7 +49,7 @@ Vi ska ha en beskrivning av:
 - vilka sekretessregler vi vanligen använder, och
 - vilka uppgifter vi regelbundet hämtar från eller lämnar till andra, och hur och när.
 
-Registreringsreglerna i 5 kap. 1 och 2 §§ OSL gäller inte. I stället ska allmänna handlingar hållas ordnade, så att det utan svårighet går att se om de har kommit in eller upprättats. Handlingar av uppenbart ringa betydelse behöver inte hållas ordnade (R2, R3).
+Registreringsreglerna i 5 kap. 1 och 2 §§ OSL gäller inte. I stället ska allmänna handlingar hållas ordnade, så att det utan svårighet går att se om de har kommit in eller upprättats. Handlingar av uppenbart ringa betydelse behöver inte hållas ordnade.
 
 ## 29 kap. 16 f § – bevara i minst sju år {#p16f}
 Allmänna handlingar ska bevaras och vårdas i minst sju år. De får gallras tidigare i samma utsträckning som för motsvarande kommunal verksamhet i kommunen där verksamheten bedrivs.
