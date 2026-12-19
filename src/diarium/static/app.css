@@ -3317,7 +3317,8 @@ dl.fakta-rad > div.fakta-ruta { display: flex; flex-direction: column; gap: .2re
 dl.fakta-rad dt { font-size: .75rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin: 0; display: inline-flex; align-items: center; gap: .3rem; }
 dl.fakta-rad dt::after { content: none; }
 dl.fakta-rad dd { margin: 0; display: flex; flex-direction: column; align-items: flex-start; gap: .3rem; }
-dl.fakta-rad .fakta-varde { font-size: 1.1rem; font-weight: 700; color: var(--text); white-space: nowrap; display: inline-flex; align-items: center; gap: .35rem; }
+dl.fakta-rad .fakta-varde { font-size: 1.1rem; font-weight: 700; color: var(--text); display: inline-flex; align-items: center; flex-wrap: wrap; gap: .35rem; }
+dl.fakta-rad .fakta-tid .fakta-varde, dl.fakta-rad #a-bevaras .fakta-varde { white-space: nowrap; flex-wrap: nowrap; }
 dl.fakta-rad .fakta-varde details.hjalp { font-size: .9rem; font-weight: 400; white-space: normal; }
 dl.fakta-rad .fakta-mer { display: inline-flex; align-items: center; gap: .4rem; flex-wrap: wrap; font-size: .85rem; color: var(--muted); margin: 0; }
 .fakta-extra { margin: -.25rem 0 1rem; }
