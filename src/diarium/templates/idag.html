@@ -5,16 +5,7 @@
 {% block title %}Idag{% endblock %}
 {% block heading %}Idag{% endblock %}
 {% block content %}
-{% if semester and (semester.franvarande or semester.ersatter) %}
-<div class="notis info" id="semesterlage-banner" role="status">
-    {% if semester.franvarande %}
-    <p><strong>Semesterläge är aktivt</strong> till och med {{ semester.till | dag }}.{% if semester.ersattare %} Dina uppgifter och e-postnotiser styrs till <strong>{{ semester.ersattare.namn }}</strong>.{% endif %} <a href="/mitt-konto#franvaro">Ändra under Mitt konto</a>.</p>
-    {% endif %}
-    {% if semester.ersatter %}
-    <p><strong>Du är ställföreträdare</strong> för {% for e in semester.ersatter %}<strong>{{ e.namn }}</strong> (t.o.m. {{ e.franvarande_till | dag }}){% if not loop.last %}, {% endif %}{% endfor %}. Hens uppgifter visas nedan inom din egen behörighet.</p>
-    {% endif %}
-</div>
-{% endif %}
+{% set semester_ersatter_mer = true %}{% include "_semester_banner.html" %}
 {% if dag1 and not dag1.dold %}
 {# P4-EXT-01: 5-stegs 'Dag 1 — Kom igång'-checklista för ADMIN/SYSADMIN härledd ur verkligt läge. Ihopfälld när allt är klart (2026-12-15). #}
 <details class="kort fallbar dag1-kort" id="dag1-checklista"{% if not dag1.alla_klara %} open{% endif %}>

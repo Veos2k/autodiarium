@@ -13,7 +13,7 @@
 </head>
 <body>
     <main class="inlogg">
-        <p class="marke"><img class="marke-logga{% if vm.har_logga %} egen-logga{% endif %}" src="{{ vm.logga_url }}" alt="" width="28" height="28">{{ vm.namn }}</p>
+        {% include "_konto_marke.html" %}
         <h1>{{ rubrik }}</h1>
         <p>{{ text }}</p>
         <p><a class="knapp" href="/">Till startsidan</a></p>

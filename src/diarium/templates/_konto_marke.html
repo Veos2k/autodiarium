@@ -1,0 +1,2 @@
+{# Varumärkesraden på kontosidorna: logga, namn och eventuell skola. #}
+<p class="marke"><img class="marke-logga{% if vm.har_logga %} egen-logga{% endif %}" src="{{ vm.logga_url }}" alt="" width="28" height="28">{{ vm.namn }}{% if skola and skola != vm.namn %}<span class="marke-skola">{{ skola }}</span>{% endif %}</p>

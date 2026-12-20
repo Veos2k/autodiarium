@@ -1,0 +1,10 @@
+{% if semester and (semester.franvarande or semester.ersatter) %}
+<div class="notis info" id="semesterlage-banner" role="status">
+    {% if semester.franvarande %}
+    <p><strong>Semesterläge är aktivt</strong> till och med {{ semester.till | dag }}.{% if semester.ersattare %} Dina uppgifter och e-postnotiser styrs till <strong>{{ semester.ersattare.namn }}</strong>.{% endif %} <a href="/mitt-konto#franvaro">Ändra under Mitt konto</a>.</p>
+    {% endif %}
+    {% if semester.ersatter %}
+    <p><strong>Du är ställföreträdare</strong> för {% for e in semester.ersatter %}<strong>{{ e.namn }}</strong> (t.o.m. {{ e.franvarande_till | dag }}){% if not loop.last %}, {% endif %}{% endfor %}.{% if semester_ersatter_mer %} Hens uppgifter visas nedan inom din egen behörighet.{% endif %}</p>
+    {% endif %}
+</div>
+{% endif %}

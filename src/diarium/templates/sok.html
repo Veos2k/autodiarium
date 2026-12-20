@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_taggval.html" import taggval %}
-{% from "_sokfilter.html" import sokfilter %}
+{% from "_sokfilter.html" import sokfilter, sok_hjalp %}
 {% from "_hjalp.html" import hjalp %}
 {% from "_ikoner.html" import ikon %}
 {% block title %}Sök{% if q %}: {{ q }}{% endif %}{% endblock %}
@@ -9,11 +9,7 @@
 {% macro th(kol, text) %}<th scope="col"{% if res.sort == kol %} aria-sort="{{ 'ascending' if res.ordning == 'stigande' else 'descending' }}"{% endif %}><a class="sortera" href="{{ sortlank(kol) }}">{{ text }}{% if res.sort == kol %} <span aria-hidden="true">{{ "▲" if res.ordning == "stigande" else "▼" }}</span>{% endif %}</a></th>{% endmacro %}
 <form method="get" action="/sok" role="search" class="sokform sok-panel">
     <div class="form-row">
-        <div class="etikett-rad"><label for="sok-q">Sök på vad som helst</label>{% call hjalp("sok-tips", "Hur söker jag?") %}
-            Söker i beskrivning, dokumenttext (även skannade papper), avsändare, diarienummer (2026-0004-00017 eller 00017), ärendenummer (2026-0004), datum (2027-02-11), tagg, lagrum (23:2) och process.
-            <br><kbd>ord1 ord2</kbd> = något av orden, flest träffar först. <kbd>+ord</kbd> = måste finnas. <kbd>-ord</kbd> = får inte finnas. <kbd>"exakt fras"</kbd> = hela frasen.
-            <br><kbd>OCH</kbd>, <kbd>ELLER</kbd> och <kbd>( ... )</kbd> kan kombineras: <kbd>kränkning OCH (4B ELLER 5A) -utkast</kbd>.
-        {% endcall %}</div>
+        <div class="etikett-rad"><label for="sok-q">Sök på vad som helst</label>{% call hjalp("sok-tips", "Hur söker jag?") %}{{ sok_hjalp() }}{% endcall %}</div>
         <div class="knapprad">
             <input type="search" id="sok-q" name="q" value="{{ q or '' }}" autofocus placeholder="Sök på ord, namn, diarienummer eller ärendenummer" aria-describedby="sok-tips">
             <button type="submit">Sök</button>

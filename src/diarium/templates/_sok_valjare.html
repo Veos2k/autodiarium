@@ -1,0 +1,14 @@
+{# Gemensam del för de sökbara väljarna (handling och beslut): sökrad, träffar, select och vald-rad.
+   Anropas med {% call %} och option-elementen i selecten. #}
+{% macro sok_valjare_del(select_id, select_name, etikett, required=False) %}
+        <label for="{{ select_id }}-sok">{{ etikett }}</label>
+        <div class="sd-sok-rad">
+            <input type="search" id="{{ select_id }}-sok" class="sd-sok-input" placeholder="Sök i alla handlingar (diarienummer, titel, filnamn eller text) …" autocomplete="off">
+            <button type="button" class="sekundar liten sd-sok-knapp">Sök</button>
+        </div>
+        <div class="sd-sok-traffar" role="region" aria-live="polite" hidden></div>
+        <select id="{{ select_id }}" name="{{ select_name }}" class="sd-sok-select"{% if required %} required{% endif %} aria-label="{{ etikett }}">
+            {{ caller() }}
+        </select>
+        <div class="sd-vald-rad" hidden></div>
+{% endmacro %}

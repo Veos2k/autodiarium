@@ -1,0 +1,15 @@
+{% from "_hjalp.html" import hjalp %}
+{# Raden "Hur kom de in?" och datumet i filformuläret, delad av Skapa och ärendet. #}
+<div class="tvakol">
+        <div class="form-row" id="skapa-kanal-rad">
+            <label for="skapa-kanal">Hur kom de in?</label>
+            <select id="skapa-kanal" name="kanal" required>
+                <option value="" disabled selected>Klicka för att välja</option>
+                {% for k, t in kanaler_in.items() %}<option value="{{ k }}">{{ t }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-row">
+            <div class="etikett-rad"><label for="skapa-datum">Datum (tomt = i dag)</label>{% call hjalp(etikett="Om datumet") %}Det datum då handlingen kom in till skolan, eller då den skrevs. Ett brev som kom i fredags ska ha fredagens datum.{% endcall %}</div>
+            <input type="date" id="skapa-datum" name="datum" max="{{ idag }}">
+        </div>
+    </div>

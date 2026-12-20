@@ -71,13 +71,7 @@
 <summary><span class="del-ikon">{{ ikon("ladda_upp") }}</span><span class="sum-rubrik">Filer</span><span class="kort-om">Brev, mejl eller papper som har kommit in, eller något som skolan har skrivit.</span></summary>
 {{ stegrad(["Lägg till", "Granska"], 1, "Steg") }}
 <form hx-post="/api/skapa/filer" hx-encoding="multipart/form-data" hx-disabled-elt="button" data-kraver-inmatning>
-    <label class="slapp" for="skapa-filer" id="slapp">
-        <span class="slapp-ikon">{{ ikon("ladda_upp") }}</span>
-        <strong>Dra filerna hit</strong> eller klicka och välj dem.<br>
-        <small>Du kan välja många filer på en gång (högst {{ max_filer }}). Alla filtyper sparas.</small>
-        <input type="file" id="skapa-filer" name="filer" multiple required>
-    </label>
-    <ul id="skapa-fillista" class="fillista" aria-live="polite"></ul>
+    {% include "_slapp_filer.html" %}
     {# Frågorna om filerna syns när filerna är valda (stilmallen, :has). Utan stöd för :has syns de direkt. #}
     <div class="efter-filer">
 
@@ -87,19 +81,7 @@
         <label class="val"><input type="radio" name="riktning" value="{{ k }}"{% if loop.first %} checked{% endif %}> {{ t }}</label>
         {% endfor %}
     </fieldset>
-    <div class="tvakol">
-        <div class="form-row" id="skapa-kanal-rad">
-            <label for="skapa-kanal">Hur kom de in?</label>
-            <select id="skapa-kanal" name="kanal" required>
-                <option value="" disabled selected>Klicka för att välja</option>
-                {% for k, t in kanaler_in.items() %}<option value="{{ k }}">{{ t }}</option>{% endfor %}
-            </select>
-        </div>
-        <div class="form-row">
-            <div class="etikett-rad"><label for="skapa-datum">Datum (tomt = i dag)</label>{% call hjalp(etikett="Om datumet") %}Det datum då handlingen kom in till skolan, eller då den skrevs. Ett brev som kom i fredags ska ha fredagens datum.{% endcall %}</div>
-            <input type="date" id="skapa-datum" name="datum" max="{{ idag }}">
-        </div>
-    </div>
+    {% include "_skapa_kanal_datum.html" %}
     <button type="submit">Registrera filerna</button>
     </div>
 </form>

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_ikoner.html" import ikon %}
 {% from "_hjalp.html" import hjalp %}
+{% from "_temakort.html" import temakort %}
 {% block title %}Mitt konto{% endblock %}
 {% block heading %}Mitt konto{% endblock %}
 {% block content %}
@@ -82,29 +83,14 @@
         <input type="radio" name="tema" value="" {% if not valt_tema %}checked{% endif %}>
         <strong>Samma som för alla (standard)</strong>
     </label>
-    {% macro _temakort(tema) %}
-    <label class="temakort">
-        <input type="radio" name="tema" value="{{ tema.id }}"
-        {% if valt_tema == tema.id %}checked{% endif %}>
-        <strong>{{ tema.namn }}</strong>
-        <p>{{ tema.beskrivning }}</p>
-        <div class="temaprov{% if tema.bild %} med-bild{% endif %}"{% if tema.bild %} style="background-color:{{ tema.farger.bg }};background-image:url({{ statisk('teman/' ~ tema.bild) }})"{% endif %}>
-            <span style="background:{{ tema.farger.bg }}"></span>
-            <span style="background:{{ tema.farger.surface }}"></span>
-            <span style="background:{{ tema.farger.surface_2 }}"></span>
-            <span style="background:{{ tema.farger.primary }}"></span>
-            <span style="background:{{ tema.farger.text }}"></span>
-        </div>
-    </label>
-    {% endmacro %}
     <div class="temagrid">
-    {% for tema in teman %}{{ _temakort(tema) }}{% endfor %}
+    {% for tema in teman %}{{ temakort(tema, valt_tema == tema.id) }}{% endfor %}
     </div>
     {% if fler_teman %}
     <details class="fler-teman"{% if fler_teman_oppen %} open{% endif %}>
         <summary>Fler teman ({{ fler_teman | length }} till)</summary>
         <div class="temagrid">
-        {% for tema in fler_teman %}{{ _temakort(tema) }}{% endfor %}
+        {% for tema in fler_teman %}{{ temakort(tema, valt_tema == tema.id) }}{% endfor %}
         </div>
     </details>
     {% endif %}

@@ -1,19 +1,13 @@
+{% from "_sok_valjare.html" import sok_valjare_del %}
 {# Sökbar väljare för att koppla en befintlig uppladdad handling till styrdokument eller egen IHP (2026-12-17).
    Fungerar utan JavaScript (vanlig select) och utökas med direktsökning i hela diariet av app.js. #}
 <div class="sd-sok-valjare" data-sok-valjare="handling" data-sok-url="/api/styrdokument/sok-handling?nyckel={{ handling_nyckel }}" data-select-id="{{ handling_select_id }}">
     <div class="form-row">
-        <label for="{{ handling_select_id }}-sok">{{ handling_etikett }}</label>
-        <div class="sd-sok-rad">
-            <input type="search" id="{{ handling_select_id }}-sok" class="sd-sok-input" placeholder="Sök i alla handlingar (diarienummer, titel, filnamn eller text) …" autocomplete="off">
-            <button type="button" class="sekundar liten sd-sok-knapp">Sök</button>
-        </div>
-        <div class="sd-sok-traffar" role="region" aria-live="polite" hidden></div>
-        <select id="{{ handling_select_id }}" name="handling_id" class="sd-sok-select" required aria-label="{{ handling_etikett }}">
+        {% call sok_valjare_del(handling_select_id, "handling_id", handling_etikett, true) %}
             <option value="">Välj handling ur listan eller sök ovan …</option>
             {% for k in handling_kandidater %}
             <option value="{{ k.id }}"{% if handling_forvald_id and k.id == handling_forvald_id %} selected{% endif %}>{{ k.diarienr }} – {{ k.beskrivning or k.filnamn or ("Handling " ~ k.id) }}{% if k.process_kod %} ({{ k.process_kod }}){% endif %}{% if k.fore_2027 %} [Från före 2027]{% endif %}{% if k.kopplad_till %} [redan kopplad]{% endif %}</option>
             {% endfor %}
-        </select>
-        <div class="sd-vald-rad" hidden></div>
+        {% endcall %}
     </div>
 </div>

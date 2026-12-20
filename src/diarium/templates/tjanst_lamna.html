@@ -5,7 +5,7 @@
    Ingen AI i flödet (TJ10); hjälpen på sidan är samma Fråga {namn} (AI) som på Lämna in. #}
 {% from "_ikoner.html" import ikon %}
 {% from "_hjalp.html" import hjalp as hjalp_ikon %}
-{% macro fel_vid(namn) %}{% if falt == namn %}<p class="fel" id="fel-{{ namn }}" role="alert">{{ fel }}</p>{% endif %}{% endmacro %}
+{% from "_fel.html" import fel_vid with context %}
 {% macro visa_etikett(etikett) %}{% if etikett.startswith("Din ") or etikett.startswith("Ditt ") or etikett.startswith("Återlämnings") %}Visa {{ etikett[0] | lower }}{{ etikett[1:] }}{% else %}Visa {{ etikett }}{% endif %}{% endmacro %}
 {% block content %}
 {% if lage == "mina" %}

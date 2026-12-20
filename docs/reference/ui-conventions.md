@@ -23,6 +23,7 @@ and several are checked by tests. Follow them when you change or add a page. The
 | `_styr_topp.html` | `styr_topp(rubrik, rad, ikon_namn, tal=[])` | Board ("Styrelsens rum") page header with KPI tiles |
 | `_skydd.html` | `skydd_notis(typ)` | Protected personal data warning banner |
 | `_chatt.html` / `_li_fraga.html` | `{% include %}` | Fråga AI drawer (logged-in pages vs. Personalingången) |
+| `_konto_marke.html` / `_konto_fot.html` | `{% include %}` | Brand row and lock/footer text on the account pages (activation, forgotten password, login step 2, e-mail verification, error) |
 
 **Search, pickers & filters**
 
@@ -33,7 +34,9 @@ and several are checked by tests. Follow them when you change or add a page. The
 | `_eht_personval.html` / `_eht_elevval.html` | `{% include %}` | Live-searchable student/staff picker from school register (`.eht-personval` row layout) |
 | `_klassval.html` | `klass_knappar(klasser, url, mal=None, vald=None, ...)` | Browse-by-class quick filter buttons |
 | `_taggval.html` | `taggval(grupper, valda, namn, id, rubrik="Taggar")` | Grouped tag picker with live filter |
-| `_sokfilter.html` | `sokfilter(...)` | Full search filter panel (shared by `/sok` and Begäran document collection) |
+| `_sokfilter.html` | `sokfilter(...)`, `sok_hjalp()` | Full search filter panel and the shared "Hur söker jag?" help text (shared by `/sok` and Begäran document collection) |
+| `_sok_valjare.html` | `sok_valjare_del(select_id, select_name, etikett, required=False)` | Shared search row, results, select and selected row inside the searchable pickers (`_handling_valjare.html`, `_beslut_valjare.html`); the caller supplies the `<option>`s |
+| `_fler_rader.html` | `{% include %}` | "Visa fler"-row and list footer in the long result tables (`_sok_rader.html`, `_arende_rader.html`) |
 | `_mappvaljare.html` | `{% include %}` | Server folder picker dialog (`data-valj-mapp`, SYSADMIN only) |
 
 **Domain panels & specialized flows**
@@ -50,6 +53,12 @@ and several are checked by tests. Follow them when you change or add a page. The
 | `_tjanst_kort.html` | `tjanst_kort(tjanst, kort_id, rubrik_id)` | Staff internal-access request card (shared on `/eht` and Idag) |
 | `_underskrift.html` | `{% include %}` | Policy signing workflow (download, paper/digital signature, or link signed board protocol) |
 | `_zoom.html` | `zoom_bar(ruta)` | Document preview zoom toolbar |
+| `_deltagare_form.html` | `{% include %}` | "Lägg till en deltagare" form (shared by the case page and the EHT case page) |
+| `_semester_banner.html` | `{% include %}` | Semester/stand-in banner (Idag, EHT); set `semester_ersatter_mer` before including if the extra sentence should show |
+| `_diariemapp_knappar.html` | `{% include %}` | Diariemapp button row: "Uppdatera nu" and "Full kontroll nu" (Diariemapp page, Inställningar) |
+| `_skapa_kanal_datum.html` / `_slapp_filer.html` | `{% include %}` | Shared parts of the file upload form: channel/date row and the drag-and-drop file box with list (Skapa, case page) |
+| `_temakort.html` | `temakort(tema, vald=False)` | Theme card in the theme grid (Inställningar, Mitt konto) |
+| `_fel.html` | `fel_vid(namn)` (import with context) | Field error line under a field (`X-Fel-Falt`; needs `fel` and `falt` in the context) |
 
 ### Canonical CSS classes & design tokens (`src/diarium/static/app.css`)
 

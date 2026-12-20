@@ -1,0 +1,5 @@
+{# Knapparna för Diariemapp: uppdatera och full kontroll. Samma rad på Diariemapp-sidan och i Inställningar. #}
+<div class="knapprad">
+{% if dm.lage == "pa" %}<form hx-post="/api/diariemapp/uppdatera" hx-disabled-elt="button"><button type="submit" class="sekundar">Uppdatera nu</button></form>{% endif %}
+<form hx-post="/api/diariemapp/kontroll" hx-disabled-elt="button"><button type="submit" class="sekundar">Full kontroll nu</button></form>
+</div>

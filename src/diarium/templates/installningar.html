@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_hjalp.html" import hjalp %}
 {% from "_ikoner.html" import ikon %}
+{% from "_temakort.html" import temakort %}
 {% block title %}Inställningar{% endblock %}
 {% block heading %}Inställningar{% endblock %}
 {% block content %}
@@ -1011,10 +1012,7 @@ Siv Sandberg;Fritidspedagog;siv@exempelskolan.se;Fritidshem;Fritidshemmet</code>
     <div id="diariemapp-testa-svar" aria-live="polite"></div>
 </form>
 {% if dm.lage != "av" %}
-<div class="knapprad">
-{% if dm.lage == "pa" %}<form hx-post="/api/diariemapp/uppdatera" hx-disabled-elt="button"><button type="submit" class="sekundar">Uppdatera nu</button></form>{% endif %}
-<form hx-post="/api/diariemapp/kontroll" hx-disabled-elt="button"><button type="submit" class="sekundar">Full kontroll nu</button></form>
-</div>
+{% include "_diariemapp_knappar.html" %}
 {% endif %}
 {% endif %}
 </section>
@@ -1092,29 +1090,14 @@ Siv Sandberg;Fritidspedagog;siv@exempelskolan.se;Fritidshem;Fritidshemmet</code>
     <p>Välj hur systemet ska se ut för alla användare. Temat byts direkt när du klickar. Alla teman uppfyller WCAG 2.1 AA för kontrast.</p>
     {% if eget_tema %}<p class="notis" role="note">Du har valt ett eget tema ({{ eget_tema_namn }}) under Mitt konto. Därför ser du inte
     systemtemat själv. Alla som följer systemtemat ser ändringen direkt.</p>{% endif %}
-    {% macro _temakort(tema) %}
-    <label class="temakort">
-        <input type="radio" name="tema" value="{{ tema.id }}"
-        {% if tema_forhand and tema_forhand == tema.id %}checked{% elif not tema_forhand and tema.id == sparad_tema %}checked{% elif not tema_forhand and not sparad_tema and tema.id == standard_id %}checked{% endif %}>
-        <strong>{{ tema.namn }}</strong>
-        <p>{{ tema.beskrivning }}</p>
-        <div class="temaprov{% if tema.bild %} med-bild{% endif %}"{% if tema.bild %} style="background-color:{{ tema.farger.bg }};background-image:url({{ statisk('teman/' ~ tema.bild) }})"{% endif %}>
-            <span style="background:{{ tema.farger.bg }}"></span>
-            <span style="background:{{ tema.farger.surface }}"></span>
-            <span style="background:{{ tema.farger.surface_2 }}"></span>
-            <span style="background:{{ tema.farger.primary }}"></span>
-            <span style="background:{{ tema.farger.text }}"></span>
-        </div>
-    </label>
-    {% endmacro %}
     <div class="temagrid">
-    {% for tema in teman %}{{ _temakort(tema) }}{% endfor %}
+    {% for tema in teman %}{{ temakort(tema, (tema_forhand and tema_forhand == tema.id) or (not tema_forhand and tema.id == sparad_tema) or (not tema_forhand and not sparad_tema and tema.id == standard_id)) }}{% endfor %}
     </div>
     {% if fler_teman %}
     <details class="fler-teman"{% if fler_teman_oppen %} open{% endif %}>
         <summary>Fler teman ({{ fler_teman | length }} till)</summary>
         <div class="temagrid">
-        {% for tema in fler_teman %}{{ _temakort(tema) }}{% endfor %}
+        {% for tema in fler_teman %}{{ temakort(tema, (tema_forhand and tema_forhand == tema.id) or (not tema_forhand and tema.id == sparad_tema) or (not tema_forhand and not sparad_tema and tema.id == standard_id)) }}{% endfor %}
         </div>
     </details>
     {% endif %}

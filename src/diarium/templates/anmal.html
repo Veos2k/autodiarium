@@ -8,7 +8,7 @@
 {% from "_klassval.html" import klass_knappar %}
 {% from "_ikoner.html" import ikon %}
 {% from "_hjalp.html" import hjalp as hjalp_ikon %}
-{% macro fel_vid(namn) %}{% if falt == namn %}<p class="fel" id="fel-{{ namn }}" role="alert">{{ fel }}</p>{% endif %}{% endmacro %}
+{% from "_fel.html" import fel_vid with context %}
 {% macro avbryt_knapp(id_attr="") %}{% if utkast %}<button type="submit" class="sekundar anmal-avbryt" form="anmal-avbryt-form" formaction="/anmal/avbryt/{{ token_url }}" formnovalidate data-bekrafta="Vill du avbryta och ta bort det du har skrivit?"{% if id_attr %} id="{{ id_attr }}"{% endif %}>Avbryt</button>{% else %}<a class="knapp sekundar anmal-avbryt" href="/lamna-in"{% if id_attr %} id="{{ id_attr }}"{% endif %}>Avbryt</a>{% endif %}{% endmacro %}
 {% macro knappar(forsta=False, klar=False, avbryt_id="") %}<div class="stegvis-knappar" data-bara-js hidden>
     {{ avbryt_knapp(avbryt_id) }}

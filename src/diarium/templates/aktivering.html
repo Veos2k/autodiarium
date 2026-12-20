@@ -16,7 +16,7 @@
 </head>
 <body>
     <main class="inlogg konto-kort">
-        <p class="marke"><img class="marke-logga{% if vm.har_logga %} egen-logga{% endif %}" src="{{ vm.logga_url }}" alt="" width="28" height="28">{{ vm.namn }}{% if skola and skola != vm.namn %}<span class="marke-skola">{{ skola }}</span>{% endif %}</p>
+        {% include "_konto_marke.html" %}
         {% if fel %}
         <div class="konto-ikon varning" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg></div>
         <h1>Länken fungerar inte längre</h1>
@@ -64,8 +64,7 @@
         </form>
         <p><small>Väntade du dig inte det här mejlet? Tryck inte på knappen. Stäng sidan och radera mejlet.</small></p>
         {% endif %}
-        <p class="konto-fot"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-        Krypterad anslutning. Autodiarium frågar aldrig efter ditt lösenord i e-post eller telefon.</p>
+        {% include "_konto_fot.html" %}
     </main>
 </body>
 </html>

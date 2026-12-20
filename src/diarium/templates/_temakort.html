@@ -1,0 +1,16 @@
+{# Ett temakort i temaväljaren (Inställningar och Mitt konto). vald = true för det valda temat. #}
+{% macro temakort(tema, vald=False) %}
+    <label class="temakort">
+        <input type="radio" name="tema" value="{{ tema.id }}"
+        {% if vald %}checked{% endif %}>
+        <strong>{{ tema.namn }}</strong>
+        <p>{{ tema.beskrivning }}</p>
+        <div class="temaprov{% if tema.bild %} med-bild{% endif %}"{% if tema.bild %} style="background-color:{{ tema.farger.bg }};background-image:url({{ statisk('teman/' ~ tema.bild) }})"{% endif %}>
+            <span style="background:{{ tema.farger.bg }}"></span>
+            <span style="background:{{ tema.farger.surface }}"></span>
+            <span style="background:{{ tema.farger.surface_2 }}"></span>
+            <span style="background:{{ tema.farger.primary }}"></span>
+            <span style="background:{{ tema.farger.text }}"></span>
+        </div>
+    </label>
+{% endmacro %}

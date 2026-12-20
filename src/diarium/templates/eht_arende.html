@@ -478,20 +478,7 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
 </details>
 <details class="lagg-till-del">
 <summary><span class="rad-ikon">{{ ikon("personer") }}</span>Lägg till en deltagare för hand (vårdnadshavare, någon utanför skolan)</summary>
-<form hx-post="/api/arenden/{{ arende.id }}/deltagare" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" data-kraver-inmatning>
-    <div class="tvakol">
-        <div class="form-row"><label for="del-roll">Vem är det?</label>
-            <select id="del-roll" name="roll" required>
-                <option value="" disabled selected>Klicka för att välja</option>
-                {% for k, t in deltagar_roller.items() %}<option value="{{ k }}">{{ t }}</option>{% endfor %}
-            </select></div>
-        <div class="form-row"><label for="del-namn">Namn</label>
-            <input type="text" id="del-namn" name="namn" maxlength="100" autocomplete="off" required></div>
-    </div>
-    <div class="form-row"><label for="del-enhet">Enhet eller klass (tomt om ingen)</label>
-        <input type="text" id="del-enhet" name="enhet" maxlength="100" autocomplete="off"></div>
-    <button type="submit">Lägg till deltagaren</button>
-</form>
+{% include "_deltagare_form.html" %}
 </details>
 {% endif %}
 </details>

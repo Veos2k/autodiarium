@@ -1,0 +1,9 @@
+{% from "_ikoner.html" import ikon %}
+{# Filuppladdningsrutan (dra hit eller välj filer) med fillistan. Samma i Skapa och i ärendet. #}
+<label class="slapp" for="skapa-filer" id="slapp">
+        <span class="slapp-ikon">{{ ikon("ladda_upp") }}</span>
+        <strong>Dra filerna hit</strong> eller klicka och välj dem.<br>
+        <small>Du kan välja många filer på en gång (högst {{ max_filer }}). Alla filtyper sparas.</small>
+        <input type="file" id="skapa-filer" name="filer" multiple required>
+    </label>
+    <ul id="skapa-fillista" class="fillista" aria-live="polite"></ul>

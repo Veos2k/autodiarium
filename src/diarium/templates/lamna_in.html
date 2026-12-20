@@ -6,7 +6,7 @@
    docs/plan/2026-11-19_en_sida_samtal_notiser.md): först väljer personen väg. Ingen fast text här nämner AI (E3). Porten
    först (P1–P5, docs/plan/2026-11-19_porten.md); hjälpen är tydligt en AI (P6, _li_fraga.html). #}
 {% from "_ikoner.html" import ikon %}
-{% macro fel_vid(namn) %}{% if falt == namn %}<p class="fel" id="fel-{{ namn }}" role="alert">{{ fel }}</p>{% endif %}{% endmacro %}
+{% from "_fel.html" import fel_vid with context %}
 {% macro kb(n) %}{% if n < 1000 %}under 1 kB{% else %}{{ (n / 1000) | round(0) | int }} kB{% endif %}{% endmacro %}
 {% macro lathund_del(oppen=False) %}
 {# Samma text som PDF:en och AI-stödets instruktion: content/lathund_lamna_in.md, delad vid rubrikerna (LH1–LH7 i
