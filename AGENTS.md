@@ -60,6 +60,7 @@ The local model (Strata on port 8080) belongs to the autodiarium app (AI-stödet
 | Schema and migrations | `src/diarium/db.py` → `SCHEMA` and `_nya_kolumner()` |
 | Route list (docs gate) | `docs/reference/http-api.md` — `tests/test_docs.py` fails if a route is missing |
 | Data model docs | `docs/reference/data-model.md` |
+| UI conventions & component catalog | `docs/reference/ui-conventions.md` — canonical Jinja macros/partials, CSS classes, `data-*` JS hooks, filters |
 | Law texts | `docs/lagkallor/*.txt` (quote these, not memory) |
 | Demo seed and users | `tests/seed_demo.py` — Rita Registrator (ADMIN), Bo Beslutsfattare (BESLUTSFATTARE, may decide), Rut Revisor (REVISOR), Sam Systemadmin (SYSADMIN), Eva Elevhälsa (EHT), Hugo Huvudman (HUVUDMAN) |
 
@@ -113,6 +114,7 @@ Idag assertions: `soup.find(id="att-gora")` (Väntar på dig) and `soup.find(id=
 - [ ] A row in `docs/reference/http-api.md` for every route.
 - [ ] An audit row via `logg(...)` for every change. **No personal names in the audit row.**
 - [ ] No inline JavaScript. Forms use `hx-post` + `hx-disabled-elt`.
+- [ ] Reused canonical partials, CSS classes and `data-*` hooks from `docs/reference/ui-conventions.md` (and added any new shared component there).
 - [ ] Swedish UI text: short sentences, common words, no names in examples. Jinja has no `str()`: use `| string`.
 - [ ] Dates in templates: `x | dag` for a day, `x | datum` for a day and a time.
 - [ ] New modules: a row in `docs/reference/code-map.md`. New tables or columns: `db.SCHEMA`, the migration in `db.py` and `docs/reference/data-model.md`. New settings: `docs/reference/configuration.md`. Role changes: `docs/reference/roles.md`.

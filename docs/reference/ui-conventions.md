@@ -1,7 +1,95 @@
-# User interface conventions
+# User interface conventions & component catalog
 
-The rules that every page in Autodiarium follows. They come from the school staff's reviews, and several are checked by
-tests. Follow them when you change or add a page. The user interface is in Swedish.
+The rules and reusable building blocks that every page in Autodiarium follows. They come from the school staff's reviews,
+and several are checked by tests. Follow them when you change or add a page. The user interface is in Swedish.
+
+> **Reuse rule:** Before writing new HTML, CSS, or JavaScript, check the **Component catalog** below. Reuse the canonical
+> partial, macro, CSS class, or `data-*` hook instead of creating a look-alike. Only add a new component if nothing here
+> fits — and add it to this catalog in the same commit.
+
+## Component catalog
+
+### Shared Jinja macros & partials (`src/diarium/templates/`)
+
+**Navigation, page chrome & help**
+
+| File | Macro / include | Use |
+|---|---|---|
+| `_tillbaka.html` | `tillbaka_lank(url, text)` | Top back-link above `<h1>`, always in the same place and style |
+| `_hjalp.html` | `hjalp(id=None, etikett="Förklaring")` | Standard `?`-icon popover (closes on click anywhere via `static/hjalp.js`; never build custom `?` tooltips) |
+| `_ikoner.html` | `ikon(namn, klass="")`, `tabort_knapp(etikett, typ="submit")` | Inline `currentColor` SVG icons (`anteckning`, `arkiv`, `begaran`, `bock`, `brev`, `chatt`, `dokument`, `glob`, `gnista`, `hjalp`, `inkorg`, `installningar`, `kalender`, `klocka`, `klubba`, `kryss`, `ladda_ner`, `ladda_upp`, `lagbok`, `lank`, `las`, `las-upp`, `lista`, `lista_bock`, `loggut`, `mapp`, `mynt`, `oga`, `palett`, `papperskorg`, `penna`, `person`, `person_bock`, `person_fraga`, `personer`, `plus`, `puls`, `ringklocka`, `skicka`, `skola`, `skold`, `sok`, `spela`, `stapel`, `tabell`, `tagg`, `tillbaka`, `timglas`, `vag`) and muted row-delete button |
+| `_steg.html` | `stegrad(namn_lista, nu, etikett=..., fas="")` | Process progress bar at the top of multi-step flows (`nu = len + 1` when all steps are done) |
+| `_lage.html` | `lage_ruta(klar, datum="", text="")` | Compact open/closed status pill on case pages |
+| `_styr_topp.html` | `styr_topp(rubrik, rad, ikon_namn, tal=[])` | Board ("Styrelsens rum") page header with KPI tiles |
+| `_skydd.html` | `skydd_notis(typ)` | Protected personal data warning banner |
+| `_chatt.html` / `_li_fraga.html` | `{% include %}` | Fråga AI drawer (logged-in pages vs. Personalingången) |
+
+**Search, pickers & filters**
+
+| File | Macro / include | Use |
+|---|---|---|
+| `_handling_valjare.html` | `{% include %}` | Live-searchable document picker (handlingar, including `FORE_2027` badge) with `Välj` buttons |
+| `_beslut_valjare.html` | `{% include %}` | Live-searchable board protocol / decision picker + paragraph (`§`) input |
+| `_eht_personval.html` / `_eht_elevval.html` | `{% include %}` | Live-searchable student/staff picker from school register (`.eht-personval` row layout) |
+| `_klassval.html` | `klass_knappar(klasser, url, mal=None, vald=None, ...)` | Browse-by-class quick filter buttons |
+| `_taggval.html` | `taggval(grupper, valda, namn, id, rubrik="Taggar")` | Grouped tag picker with live filter |
+| `_sokfilter.html` | `sokfilter(...)` | Full search filter panel (shared by `/sok` and Begäran document collection) |
+| `_mappvaljare.html` | `{% include %}` | Server folder picker dialog (`data-valj-mapp`, SYSADMIN only) |
+
+**Domain panels & specialized flows**
+
+| File | Macro / include | Use |
+|---|---|---|
+| `_ai_lage.html` | `{% include %}` | AI processing status badge/banner for a document, IHP, or wiki page |
+| `_lagrumsguide.html` | `lagrum_alternativ`, `lagrum_forklaring`, `lagrumsguide(...)` | Secrecy statute selector and inline guide on Beslut |
+| `_fullmakt.html` | `kontrollruta`, `varning`, `ombudsrad` | Power-of-attorney check for representatives on Begäran |
+| `_hor_ihop.html` | `{% include %}` | Bidirectional linked-cases panel on case pages |
+| `_overklagande.html` / `_overklagande_begaran.html` | `omprovning_ruta`, `nytt_beslut_ruta`, `kr_paminnelse` | Appeals panel and status on case and request pages |
+| `_skicka_sjalv.html` | `{% include %}` | Copy/email/print response box when the registrar sends the reply manually |
+| `_tjansteanteckning_form.html` | `tjansteanteckning_form(...)` | Shared two-step official note form (with optional AI drafting) |
+| `_tjanst_kort.html` | `tjanst_kort(tjanst, kort_id, rubrik_id)` | Staff internal-access request card (shared on `/eht` and Idag) |
+| `_underskrift.html` | `{% include %}` | Policy signing workflow (download, paper/digital signature, or link signed board protocol) |
+| `_zoom.html` | `zoom_bar(ruta)` | Document preview zoom toolbar |
+
+### Canonical CSS classes & design tokens (`src/diarium/static/app.css`)
+
+- **Theme tokens (`:root`):** `--bg`, `--surface`, `--surface-2`, `--text`, `--muted`, `--primary`, `--on-primary`, `--accent`, `--border`, `--border-strong`, `--danger`, `--warn`, `--ok`, `--idag`, `--focus`, `--radie`, `--skugga`, `--mellan`, `--max`. Never hardcode colors.
+- **Cards & collapsible sections:**
+  - `.kort` for standalone cards; `details.kort` with `<summary><span class="del-ikon">{{ ikon("...") }}</span><h2>...</h2><span class="kort-om">short summary</span></summary>` for collapsible sections.
+  - `.kort-hjalp-rad` for a short visible description with an inline `?`-icon (`{% call hjalp() %}`) directly beside it.
+  - `.fas-yta` (with `--fas-farg`) for phase-tinted surfaces.
+- **Metadata tiles (`dl.uppgifter.fakta-rad`):**
+  - Each tile is `<div class="fakta-ruta"><dt>Label</dt><dd><span class="fakta-varde">Value</span><span class="fakta-mer">secondary info</span></dd></div>`.
+  - Keep `<dt>` text plain (no `<details>` inside `<dt>`); put any `?`-icon inside `<dd>` next to `.fakta-varde`. Date tiles (`.fakta-tid` and `#a-bevaras`) keep dates on one line while text tiles wrap cleanly.
+- **Notices & status pills:**
+  - `.notis` with modifier `info`, `klar`, `varning`, or `fel` (always include `role="note"` or `role="status"`).
+  - `.badge` / `.bricka` with `badge-ok`, `badge-varning`, `badge-fel`, `fore-2027`.
+- **Buttons & form spacing:**
+  - `.knapprad` for horizontal button/action rows with consistent spacing and wrapping.
+  - `.form-row` for stacked label + field groups; `.ant-datum-rad` for input + inline helper button with flex gap. Never place a submit button directly adjacent to an input/date field without `.knapprad` or flex gap.
+
+### Canonical JavaScript hooks (`static/app.js`, `hjalp.js`, `skicka.js`)
+
+Use these `data-*` attributes instead of writing new JS handlers (CSP forbids inline scripts):
+
+| Attribute | Behaviour |
+|---|---|
+| `data-autospara` | Autosaves settings forms and shows *Sparat kl. HH.MM.* |
+| `data-spara-vid-andring` | Highlights unsaved changes on forms with an explicit save button |
+| `data-kraver-inmatning` | Marks forms that require user input (accepted `400` in click-through tests) |
+| `data-last` | Keeps a prerequisite-blocked button `disabled` after htmx swaps |
+| `data-kopiera="<id>"` + `data-kopierat="..."` | Copies element text and shows a receipt without mutating the button label |
+| `data-bekrafta="..."` | Confirmation prompt before destructive actions |
+| `data-ai-knapp` | Opens Fråga AI with a working notice while an AI htmx request runs (pair with response header `X-Ingen-Omladdning: 1` when swapping HTML) |
+| `data-sok-valjare` + `data-valj-handling` | Wires live-searchable document/protocol picker results to fill target fields |
+| `data-valj-mapp` | Opens the server folder picker dialog (`_mappvaljare.html`) |
+| `data-zoom-bar` | Controls document preview zoom (`_zoom.html`) |
+| `data-taggval` / `data-tidvaljare` | Interactive tag filter (`_taggval.html`) / time selector |
+| `data-skickar` (`skicka.js`) | Shows submitting state on plain POST forms |
+
+### Template filters (`src/diarium/ui.py`)
+
+`dag` (date `YYYY-MM-DD`), `datum` (date + time), `tid_kvar` (remaining working days), `diarienr`, `kort_adress`, `roll_text`, `lagrum_lank`, `lagrum_info`, `markdown`, `fran_json`, `utan_sokord`. (Note: Jinja has no `str()` — use `| string`.)
 
 ## Writing
 
