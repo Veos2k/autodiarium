@@ -1,6 +1,7 @@
 {% from "_ikoner.html" import ikon %}
 {% from "_hjalp.html" import hjalp %}
 {% from "_alias.html" import alias_lankar %}
+{% from "_klagomal_form.html" import kvittera_form, begar_yttrande_form, muntligt_yttrande_details, underlag_knapp, nytt_underlag_form, beslut_form, atgard_bedomd_form, jav_form, kronologi_form %}
 {# Beslutsfokuserad klagomålsvy för styrelsen/huvudman (beslut av användaren 2026-12-16, docs/plan/2026-12-16_klagomal_huvudman_vy.md).
    Ordning efter beslutsfattarens behov: (0) Vad väntar nu, (1) Själva klagomålet utan namn, (2) Vad skolan gjort/svarat,
    (3) Styrelsens beslut och skriftligt besked till klaganden, (4) Beredning, jäv och handlingar hopfällt. #}
@@ -127,10 +128,7 @@
 {% endif %}
 </div>
 {% if kan_redigera and not k.bekraftad_at %}
-<div class="knapprad klagomal-knappar" id="klagomal-knappar">
-<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button" class="inline">
-    <input type="hidden" name="steg" value="kvittera"><button type="submit"{% if nu_steg != "kvittera" %} class="sekundar"{% endif %}>Klaganden har fått kvittot</button></form>
-</div>
+{{ kvittera_form(arende_id, nu_steg) }}
 {% endif %}
 </section>
 
@@ -151,17 +149,7 @@
 {% elif k.yttrande_begart_at %}
 <p class="notis info" role="status">Väntar på rektorns yttrande{% if k.yttrande_senast %} senast {{ k.yttrande_senast | dag }}{% endif %}. Rektorn svarar i sitt ärende och texten visas här när den är kontrollerad.</p>
 {% if kan_redigera and not far_rektor %}
-<details class="installning" id="klagomal-muntligt-yttrande">
-<summary><span class="del-ikon">{{ ikon("chatt") }}</span><h3>Kom yttrandet muntligt? Anteckna det här</h3></summary>
-<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" class="klagomal-yttrande-form" data-kraver-inmatning>
-    <input type="hidden" name="steg" value="yttrande">
-    <input type="hidden" name="muntligt" value="1">
-    <div class="form-row"><label for="yt-muntligt">Sammanfattning av rektorns muntliga yttrande</label>
-        <textarea id="yt-muntligt" name="yttrande_text" rows="4" maxlength="5000" required></textarea>
-        <small>Skriv vad rektorn redovisade muntligt (till exempel på styrelsemöte eller i samtal). Skriv inga personnamn.</small></div>
-    <p class="knapprad"><button type="submit" class="sekundar">Spara muntligt yttrande</button></p>
-</form>
-</details>
+{{ muntligt_yttrande_details(arende_id) }}
 {% elif kan_redigera and far_rektor %}
 <form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button" class="klagomal-yttrande-form" data-kraver-inmatning>
     <input type="hidden" name="steg" value="yttrande">
@@ -173,12 +161,7 @@
 {% endif %}
 {% elif kan_redigera and far_styrelse %}
 <p class="ledtext">Yttrande har inte begärts från rektorn än. Ställ eventuella frågor nedan och begär yttrande.</p>
-<div class="knapprad klagomal-knappar" id="klagomal-begar-knapp">
-<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button" class="inline klagomal-begar">
-    <input type="hidden" name="steg" value="begar_yttrande">
-    <div class="form-row"><label for="yt-senast">Yttrandet senast</label><input type="date" id="yt-senast" name="yttrande_senast"></div>
-    <button type="submit"{% if nu_steg != "yttrande" %} class="sekundar"{% endif %}>Begär yttrande från rektor</button></form>
-</div>
+{{ begar_yttrande_form(arende_id, nu_steg) }}
 {% endif %}
 
 {# Frågor till rektor och rektorns svar #}
@@ -215,17 +198,7 @@
 </div>
 {% endif %}
 {% if kan_redigera and k.beslut_typ == "BRIST" and k.atgardad_at and not k.atgard_bedomd_at and far_styrelse %}
-<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" id="klagomal-atgard-bedomd" data-kraver-inmatning>
-    <input type="hidden" name="steg" value="atgard_bedomd">
-    <fieldset class="form-row"><legend>Räcker åtgärden?</legend>
-        {% for kod, namn in klagomal.atgard_bedomningar.items() %}
-        <label class="kryss"><input type="radio" name="bedomning" value="{{ kod }}" required> {{ namn }}</label>
-        {% endfor %}</fieldset>
-    <div class="form-row"><label for="at-kom">Vad saknas?</label>
-        <textarea id="at-kom" name="atgard_kommentar" rows="3" maxlength="2000"></textarea>
-        <small>Krävs när åtgärden inte räcker. Rektorn läser texten. Skriv inga namn.</small></div>
-    <p class="knapprad"><button type="submit"{% if nu_steg != "atgard_bedomd" %} class="sekundar"{% endif %}>Spara bedömningen</button></p>
-</form>
+{{ atgard_bedomd_form(arende_id, klagomal.atgard_bedomningar, nu_steg) }}
 {% endif %}
 </section>
 
@@ -235,10 +208,7 @@
 
 {# Underlag till styrelsen #}
 {% if kan_redigera and far_styrelse and k.yttrande_at and not k.underlag_handling_id %}
-<div class="knapprad klagomal-knappar" id="klagomal-underlag-knapp">
-<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button" class="inline">
-    <input type="hidden" name="steg" value="underlag"><button type="submit"{% if nu_steg != "underlag" %} class="sekundar"{% endif %}>Skapa underlag till styrelsen (PDF)</button></form>
-</div>
+{{ underlag_knapp(arende_id, nu_steg, "Skapa underlag till styrelsen (PDF)") }}
 {% elif k.underlag_handling_id %}
 <div class="klagomal-underlag-rad">
     <span><strong>Underlag till styrelsen:</strong>
@@ -246,9 +216,7 @@
     {% elif k.underlag_fil_id %}<a href="/klagomal/{{ arende_id }}/fil/{{ k.underlag_fil_id }}">Öppna underlaget (PDF, utan namn)</a>
     {% else %}Äldre underlag från innan texten tvättades — skapa ett nytt för att öppna det.{% endif %}</span>
     {% if kan_redigera and far_styrelse %}
-    <form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button" class="inline"
-          hx-confirm="Skapa ett nytt underlag? Det gamla ligger kvar som handling i ärendet.">
-        <input type="hidden" name="steg" value="underlag"><button type="submit" class="sekundar liten">Skapa ett nytt underlag</button></form>
+    {{ nytt_underlag_form(arende_id) }}
     {% endif %}
 </div>
 {% endif %}
@@ -269,27 +237,7 @@
 {% else %}
 <details class="installning" id="klagomal-beslut-steg"{% if nu_steg == "beslut" %} open{% endif %}><summary><span class="del-ikon">{{ ikon("klubba") }}</span><h3>Fatta styrelsens beslut</h3><span class="kort-om">{% if nu_steg == "beslut" %}Redo att besluta{% else %}Efter steg {{ steg_nr.beslut - 1 }}{% endif %}</span></summary>
 {% if nu_steg != "beslut" %}<p class="steg-efter">Efter steg {{ steg_nr.beslut - 1 }}, underlaget till styrelsen. Har styrelsen redan beslutat kan du registrera beslutet här.</p>{% endif %}{% endif %}
-<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" class="klagomal-beslut"
-      hx-confirm="Spara styrelsens beslut i klagomålet?" data-kraver-inmatning>
-    <input type="hidden" name="steg" value="beslut">
-    <fieldset class="form-row"><legend>Styrelsens beslut i klagomålet</legend>
-        {% for kod, namn in beslut_typer.items() %}
-        <label class="kryss"><input type="radio" name="beslut_typ" value="{{ kod }}" required{% if k.beslut_typ == kod %} checked{% endif %}> {{ namn }}</label>
-        {% endfor %}</fieldset>
-    <div class="form-row"><label for="bs-mot">Motivering</label>
-        <textarea id="bs-mot" name="beslut_motivering" rows="3" maxlength="2000">{{ "" if (huvudman and vantar) else (k.beslut_motivering or "") }}</textarea>
-        <small>Krävs när styrelsen konstaterar en brist (skollagen 4 kap. 7 §). Skriv inga namn.</small></div>
-    <div class="form-row"><label for="bs-senast">Återrapport senast</label>
-        <input type="date" id="bs-senast" name="atgard_senast" min="{{ idag }}" value="{{ k.atgard_senast or '' }}">
-        <small>Krävs när styrelsen konstaterar en brist.</small></div>
-    <fieldset class="form-row"><legend>Hur fattades beslutet?</legend>
-        {% for kod, namn in klagomal.beslutsformer.items() %}
-        <label class="kryss"><input type="radio" name="beslutsform" value="{{ kod }}" required{% if k.beslutsform == kod %} checked{% endif %}> {{ namn }}</label>
-        {% endfor %}</fieldset>
-    <div class="form-row"><label for="bs-prot">Protokoll (valfritt)</label>
-        <input type="text" id="bs-prot" name="protokoll" maxlength="100" value="{{ k.beslut_protokoll or '' }}" placeholder="Till exempel: protokoll 2026:4, § 7"></div>
-    <p class="knapprad"><button type="submit"{% if nu_steg != "beslut" %} class="sekundar"{% endif %}>Spara beslutet</button></p>
-</form>
+{{ beslut_form(arende_id, k, beslut_typer, klagomal.beslutsformer, idag, nu_steg, huvudman, vantar) }}
 </details>
 {% endif %}
 
@@ -387,18 +335,7 @@
 </ul>
 {% endif %}
 {% if kan_redigera and far_styrelse %}
-<form hx-post="/api/klagomal/{{ arende_id }}/jav" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" class="klagomal-jav-form" data-kraver-inmatning>
-    <div class="form-row"><label for="jv-namn">Ledamot</label><input type="text" id="jv-namn" name="namn" maxlength="120" required></div>
-    <div class="form-row"><label for="jv-skal">Varför deltar hen inte?</label>
-        <input type="text" id="jv-skal" name="skal" maxlength="300" placeholder="Till exempel barn i årskurs 8"></div>
-    <p class="knapprad"><button type="submit">Anteckna jäv</button></p>
-</form>
-{% if not k.jav_kontrollerat_at %}
-<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button" class="inline">
-    <input type="hidden" name="steg" value="jav_kontrollera">
-    <button type="submit" class="sekundar">Ingen ledamot har jäv</button>
-</form>
-{% endif %}
+{{ jav_form(arende_id, k) }}
 {% endif %}
 </details>
 
@@ -430,11 +367,7 @@
 </table>
 {% endif %}
 {% if kan_redigera %}
-<form hx-post="/api/klagomal/{{ arende_id }}/handelse" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" class="klagomal-jav-form" data-kraver-inmatning>
-    <div class="form-row"><label for="hd-datum">Datum</label><input type="date" id="hd-datum" name="datum" value="{{ idag }}"></div>
-    <div class="form-row"><label for="hd-text">Vad hände?</label><input type="text" id="hd-text" name="text" maxlength="500" required></div>
-    <p class="knapprad"><button type="submit" class="sekundar">Lägg till i kronologin</button></p>
-</form>
+{{ kronologi_form(arende_id, idag, true) }}
 {% endif %}
 </details>
 </section>

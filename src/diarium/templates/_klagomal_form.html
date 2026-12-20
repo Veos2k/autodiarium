@@ -1,0 +1,107 @@
+{% from "_ikoner.html" import ikon %}
+{# Delade formulär och åtgärder för klagomålsprocessen (används av både _klagomal.html och _klagomal_huvudman.html). #}
+
+{% macro kvittera_form(arende_id, nu_steg) %}
+<div class="knapprad klagomal-knappar" id="klagomal-knappar">
+<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button" class="inline">
+    <input type="hidden" name="steg" value="kvittera"><button type="submit"{% if nu_steg != "kvittera" %} class="sekundar"{% endif %}>Klaganden har fått kvittot</button></form>
+</div>
+{% endmacro %}
+
+{% macro begar_yttrande_form(arende_id, nu_steg) %}
+<div class="knapprad klagomal-knappar" id="klagomal-begar-knapp">
+<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button" class="inline klagomal-begar">
+    <input type="hidden" name="steg" value="begar_yttrande">
+    <div class="form-row"><label for="yt-senast">Yttrandet senast</label><input type="date" id="yt-senast" name="yttrande_senast"></div>
+    <button type="submit"{% if nu_steg != "yttrande" %} class="sekundar"{% endif %}>Begär yttrande från rektor</button></form>
+</div>
+{% endmacro %}
+
+{% macro muntligt_yttrande_details(arende_id) %}
+<details class="installning" id="klagomal-muntligt-yttrande">
+<summary><span class="del-ikon">{{ ikon("chatt") }}</span><h3>Kom yttrandet muntligt? Anteckna det här</h3></summary>
+<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" class="klagomal-yttrande-form" data-kraver-inmatning>
+    <input type="hidden" name="steg" value="yttrande">
+    <input type="hidden" name="muntligt" value="1">
+    <div class="form-row"><label for="yt-muntligt">Sammanfattning av rektorns muntliga yttrande</label>
+        <textarea id="yt-muntligt" name="yttrande_text" rows="4" maxlength="5000" required></textarea>
+        <small>Skriv vad rektorn redovisade muntligt (till exempel på styrelsemöte eller i samtal). Skriv inga personnamn. Det märks som muntligt yttrande i underlaget och loggen.</small></div>
+    <p class="knapprad"><button type="submit" class="sekundar">Spara muntligt yttrande</button></p>
+</form>
+</details>
+{% endmacro %}
+
+{% macro underlag_knapp(arende_id, nu_steg, etikett="Skapa underlag till styrelsen") %}
+<div class="knapprad klagomal-knappar" id="klagomal-underlag-knapp">
+<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button" class="inline">
+    <input type="hidden" name="steg" value="underlag"><button type="submit"{% if nu_steg != "underlag" %} class="sekundar"{% endif %}>{{ etikett }}</button></form>
+</div>
+{% endmacro %}
+
+{% macro nytt_underlag_form(arende_id) %}
+<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button" class="inline"
+      hx-confirm="Skapa ett nytt underlag? Det gamla ligger kvar som handling i ärendet.">
+    <input type="hidden" name="steg" value="underlag"><button type="submit" class="sekundar liten">Skapa ett nytt underlag</button></form>
+{% endmacro %}
+
+{% macro beslut_form(arende_id, k, beslut_typer, beslutsformer, idag, nu_steg, huvudman, vantar) %}
+<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" class="klagomal-beslut"
+      hx-confirm="Spara styrelsens beslut i klagomålet?" data-kraver-inmatning>
+    <input type="hidden" name="steg" value="beslut">
+    <fieldset class="form-row"><legend>Styrelsens beslut i klagomålet</legend>
+        {% for kod, namn in beslut_typer.items() %}
+        <label class="kryss"><input type="radio" name="beslut_typ" value="{{ kod }}" required{% if k.beslut_typ == kod %} checked{% endif %}> {{ namn }}</label>
+        {% endfor %}</fieldset>
+    <div class="form-row"><label for="bs-mot">Motivering</label>
+        {# För huvudmannen är texten tvättad. Väntar den på kontroll står inget här: annars sparades väntetexten som motivering. #}
+        <textarea id="bs-mot" name="beslut_motivering" rows="3" maxlength="2000">{{ "" if (huvudman and vantar) else (k.beslut_motivering or "") }}</textarea>
+        <small>Krävs när styrelsen konstaterar en brist: skriv vad bristen består i (skollagen 4 kap. 7 §). Skriv inga namn.</small></div>
+    <div class="form-row"><label for="bs-senast">Återrapport senast</label>
+        <input type="date" id="bs-senast" name="atgard_senast" min="{{ idag }}" value="{{ k.atgard_senast or '' }}">
+        <small>Krävs när styrelsen konstaterar en brist.</small></div>
+    <fieldset class="form-row"><legend>Hur fattades beslutet?</legend>
+        {% for kod, namn in beslutsformer.items() %}
+        <label class="kryss"><input type="radio" name="beslutsform" value="{{ kod }}" required{% if k.beslutsform == kod %} checked{% endif %}> {{ namn }}</label>
+        {% endfor %}</fieldset>
+    <div class="form-row"><label for="bs-prot">Protokoll (valfritt)</label>
+        <input type="text" id="bs-prot" name="protokoll" maxlength="100" value="{{ k.beslut_protokoll or '' }}" placeholder="Till exempel: protokoll 2026:4, § 7"></div>
+    <p class="knapprad"><button type="submit"{% if nu_steg != "beslut" %} class="sekundar"{% endif %}>Spara beslutet</button></p>
+</form>
+{% endmacro %}
+
+{% macro atgard_bedomd_form(arende_id, atgard_bedomningar, nu_steg) %}
+<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" id="klagomal-atgard-bedomd" data-kraver-inmatning>
+    <input type="hidden" name="steg" value="atgard_bedomd">
+    <fieldset class="form-row"><legend>Räcker åtgärden?</legend>
+        {% for kod, namn in atgard_bedomningar.items() %}
+        <label class="kryss"><input type="radio" name="bedomning" value="{{ kod }}" required> {{ namn }}</label>
+        {% endfor %}</fieldset>
+    <div class="form-row"><label for="at-kom">Vad saknas?</label>
+        <textarea id="at-kom" name="atgard_kommentar" rows="3" maxlength="2000"></textarea>
+        <small>Krävs när åtgärden inte räcker. Rektorn läser texten. Skriv inga namn.</small></div>
+    <p class="knapprad"><button type="submit"{% if nu_steg != "atgard_bedomd" %} class="sekundar"{% endif %}>Spara bedömningen</button></p>
+</form>
+{% endmacro %}
+
+{% macro jav_form(arende_id, k) %}
+<form hx-post="/api/klagomal/{{ arende_id }}/jav" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" class="klagomal-jav-form" data-kraver-inmatning>
+    <div class="form-row"><label for="jv-namn">Ledamot</label><input type="text" id="jv-namn" name="namn" maxlength="120" required></div>
+    <div class="form-row"><label for="jv-skal">Varför deltar hen inte?</label>
+        <input type="text" id="jv-skal" name="skal" maxlength="300" placeholder="Till exempel barn i årskurs 8"></div>
+    <p class="knapprad"><button type="submit">Anteckna jäv</button></p>
+</form>
+{% if not k.jav_kontrollerat_at %}
+<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button" class="inline">
+    <input type="hidden" name="steg" value="jav_kontrollera">
+    <button type="submit" class="sekundar">Ingen ledamot har jäv</button>
+</form>
+{% endif %}
+{% endmacro %}
+
+{% macro kronologi_form(arende_id, idag, sekundar=False) %}
+<form hx-post="/api/klagomal/{{ arende_id }}/handelse" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" class="klagomal-jav-form" data-kraver-inmatning>
+    <div class="form-row"><label for="hd-datum">Datum</label><input type="date" id="hd-datum" name="datum" value="{{ idag }}"></div>
+    <div class="form-row"><label for="hd-text">Vad hände?</label><input type="text" id="hd-text" name="text" maxlength="500" required></div>
+    <p class="knapprad"><button type="submit"{% if sekundar %} class="sekundar"{% endif %}>Lägg till i kronologin</button></p>
+</form>
+{% endmacro %}

@@ -1,0 +1,18 @@
+{# Gemensam <head> för fristående konto- och felsidor (inlogg, inlogg_steg2, aktivering, glomt, verifiera_epost, fel). #}
+{% macro konto_head(titel, tema_mork=False, noindex=True, skript=()) %}
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="{{ 'dark' if tema_mork else 'light' }}">
+    {% if noindex %}<meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="no-referrer">{% endif %}
+    <title>Autodiarium - {{ titel }}</title>
+    <link rel="icon" href="{{ statisk('favicon.svg') }}" type="image/svg+xml">
+    <link rel="icon" href="{{ statisk('favicon-32.png') }}" sizes="32x32" type="image/png">
+    <link rel="apple-touch-icon" href="{{ statisk('apple-touch-icon.png') }}">
+    <link rel="stylesheet" href="{{ statisk('app.css') }}">
+    <link rel="stylesheet" href="/tema.css">
+    {% for s in skript %}
+    <script src="{{ statisk(s) }}" defer></script>{% endfor %}
+</head>
+{% endmacro %}

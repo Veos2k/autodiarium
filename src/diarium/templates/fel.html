@@ -1,16 +1,6 @@
-{% set vm = varumarke() %}<!DOCTYPE html>
+{% set vm = varumarke() %}{% from "_konto_head.html" import konto_head %}<!DOCTYPE html>
 <html lang="sv">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="color-scheme" content="{{ 'dark' if tema_mork else 'light' }}">
-    <title>Autodiarium - {{ rubrik }}</title>
-    <link rel="icon" href="{{ statisk('favicon.svg') }}" type="image/svg+xml">
-    <link rel="icon" href="{{ statisk('favicon-32.png') }}" sizes="32x32" type="image/png">
-    <link rel="apple-touch-icon" href="{{ statisk('apple-touch-icon.png') }}">
-    <link rel="stylesheet" href="{{ statisk('app.css') }}">
-    <link rel="stylesheet" href="/tema.css">
-</head>
+{{ konto_head(rubrik, tema_mork, false) }}
 <body>
     <main class="inlogg">
         {% include "_konto_marke.html" %}

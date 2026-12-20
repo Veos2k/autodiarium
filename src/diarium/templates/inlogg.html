@@ -1,19 +1,6 @@
-{% set vm = varumarke() %}{% from "_hjalp.html" import hjalp %}<!DOCTYPE html>
+{% set vm = varumarke() %}{% from "_hjalp.html" import hjalp %}{% from "_konto_head.html" import konto_head %}<!DOCTYPE html>
 <html lang="sv">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="color-scheme" content="{{ 'dark' if tema_mork else 'light' }}">
-    <title>Autodiarium - Logga in</title>
-    <link rel="icon" href="{{ statisk('favicon.svg') }}" type="image/svg+xml">
-    <link rel="icon" href="{{ statisk('favicon-32.png') }}" sizes="32x32" type="image/png">
-    <link rel="apple-touch-icon" href="{{ statisk('apple-touch-icon.png') }}">
-    <link rel="stylesheet" href="{{ statisk('app.css') }}">
-    <link rel="stylesheet" href="/tema.css">
-    <script src="{{ statisk('hjalp.js') }}" defer></script>
-    <script src="{{ statisk('skicka.js') }}" defer></script>
-    <script src="{{ statisk('visa-kod.js') }}" defer></script>
-</head>
+{{ konto_head("Logga in", tema_mork, false, ["hjalp.js", "skicka.js", "visa-kod.js"]) }}
 <body class="inlogg-sida">
     <main class="inlogg-scen">
         <div class="inlogg-ram">

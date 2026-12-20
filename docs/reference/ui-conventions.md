@@ -23,6 +23,7 @@ and several are checked by tests. Follow them when you change or add a page. The
 | `_styr_topp.html` | `styr_topp(rubrik, rad, ikon_namn, tal=[])` | Board ("Styrelsens rum") page header with KPI tiles |
 | `_skydd.html` | `skydd_notis(typ)` | Protected personal data warning banner |
 | `_chatt.html` / `_li_fraga.html` | `{% include %}` | Fråga AI drawer (logged-in pages vs. Personalingången) |
+| `_konto_head.html` | `konto_head(titel, tema_mork=False, noindex=True, skript=())` | Shared `<head>` (meta, icons, CSS, scripts) for standalone account and error pages |
 | `_konto_marke.html` / `_konto_fot.html` | `{% include %}` | Brand row and lock/footer text on the account pages (activation, forgotten password, login step 2, e-mail verification, error) |
 
 **Search, pickers & filters**
@@ -53,6 +54,8 @@ and several are checked by tests. Follow them when you change or add a page. The
 | `_tjanst_kort.html` | `tjanst_kort(tjanst, kort_id, rubrik_id)` | Staff internal-access request card (shared on `/eht` and Idag) |
 | `_underskrift.html` | `{% include %}` | Policy signing workflow (download, paper/digital signature, or link signed board protocol) |
 | `_zoom.html` | `zoom_bar(ruta)` | Document preview zoom toolbar |
+| `_klagomal_form.html` | `kvittera_form`, `begar_yttrande_form`, `muntligt_yttrande_details`, `underlag_knapp`, `nytt_underlag_form`, `beslut_form`, `atgard_bedomd_form`, `jav_form`, `kronologi_form` | Shared complaint workflow forms reused by both `_klagomal.html` and `_klagomal_huvudman.html` |
+| `_klagomal_vy.html` | `{% include %}` | Shared context-unpacking wrapper for `_klagomal.html` and `_klagomal_huvudman.html` (`set klagomal_mall` before include) |
 | `_deltagare_form.html` | `{% include %}` | "Lägg till en deltagare" form (shared by the case page and the EHT case page) |
 | `_semester_banner.html` | `{% include %}` | Semester/stand-in banner (Idag, EHT); set `semester_ersatter_mer` before including if the extra sentence should show |
 | `_diariemapp_knappar.html` | `{% include %}` | Diariemapp button row: "Uppdatera nu" and "Full kontroll nu" (Diariemapp page, Inställningar) |
