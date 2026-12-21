@@ -59,11 +59,10 @@ def test_dubbelroll_sysadmin_ser_systemet_och_fyra_steg_pa_idag(env):
     s = BeautifulSoup(client.get("/").text, "html.parser")
     ag = s.select_one("#att-gora")
     assert ag.select_one("#fas-system") is not None
-    assert len(ag.select(".fasflode li")) == 4
-    # Ändrat medvetet (genomgång 2026-12-05, bo-V1/G32): tomma steg står bara i överblicken, inte som en egen lista
-    # till. Varje steg i överblicken som har något att göra leder till sin lista.
+    # Ändrat medvetet (beslut av användaren 2026-12-21, docs/plan/2026-12-21_idag_flikar.md): 4 steg + 5:e flik Elevärenden & personal.
+    assert len(ag.select(".fasflode li")) == 5
     for li in ag.select(".fasflode li.har"):
-        assert ag.select_one(li.a["href"]) is not None
+        assert ag.find(id=li.a["aria-controls"]) is not None
 
 
 def test_sexton_utvalda_teman_med_fler_teman_och_ingen_rorelse_i_ui(env):

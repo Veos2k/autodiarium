@@ -1016,6 +1016,7 @@ KLART_API = [
     ("POST", r"/api/installningar/ovningslage$", "Klart. Inställningen för övningsläge är sparad."),
     ("POST", r"/api/installningar/ovningslage/nollstall$", "Klart. All övningsdata är nollställd inför skarpt bruk."),
     ("POST", r"/api/konto/dag1$", "Klart. Inställningen för kom-igång-checklistan är sparad."),
+    ("POST", r"/api/konto/idag-visa-alla$", "Klart. Inställningen för Väntar på dig är sparad."),
     ("POST", r"/api/konto/franvaro$", "Klart. Semesterläget är sparat."),
     ("POST", r"/api/anvandare/franvaro$", "Klart. Semesterläget för användaren är sparat."),
     ("POST", r"/api/anvandare/\d+/franvaro$", "Klart. Semesterläget för användaren är sparat."),

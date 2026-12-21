@@ -193,6 +193,7 @@ CREATE TABLE IF NOT EXISTS anvandare (
     datumformat TEXT,
     tur_klar_at TEXT,
     dag1_dold INTEGER NOT NULL DEFAULT 0,
+    idag_visa_alla INTEGER NOT NULL DEFAULT 0,
     epost_ny INTEGER NOT NULL DEFAULT 0,
     epost_paminn INTEGER NOT NULL DEFAULT 0,
     epost_paminn_at TEXT,
@@ -1417,6 +1418,8 @@ def _nya_kolumner(conn):
         conn.execute("ALTER TABLE anvandare ADD COLUMN tur_klar_at TEXT")  # rundturen klar eller avslutad (NULL: starta)
     if anv_cols and "dag1_dold" not in anv_cols:
         conn.execute("ALTER TABLE anvandare ADD COLUMN dag1_dold INTEGER NOT NULL DEFAULT 0")  # Dag 1-checklistan dold (P4-EXT-01)
+    if anv_cols and "idag_visa_alla" not in anv_cols:
+        conn.execute("ALTER TABLE anvandare ADD COLUMN idag_visa_alla INTEGER NOT NULL DEFAULT 0")  # Visa alla steg samtidigt på Idag (2026-12-21)
     if anv_cols and "rorelse" not in anv_cols:
         conn.execute("ALTER TABLE anvandare ADD COLUMN rorelse TEXT")  # PA, AV eller NULL (som temat säger)
     if anv_cols and "datumformat" not in anv_cols:

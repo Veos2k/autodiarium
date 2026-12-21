@@ -34,10 +34,11 @@ def test_g31_g32_visuella_kontroller_alla_roller(env):
     assert "Ej satt" not in stat_text and "Ej kanal" not in stat_text and "Utanprocess" not in stat_text
 
     # BESLUTSFATTARE: Idag visar inte tomma steg två gånger (G32).
+    # Ändrat medvetet (beslut av användaren 2026-12-21, docs/plan/2026-12-21_idag_flikar.md): 4 steg + 5:e flik Elevärenden & personal.
     logga_in(client, "BESLUTSFATTARE")
     s = _soup(client.get("/"))
     assert "Inget just nu" not in s.get_text()
-    assert len(s.select("#att-gora ol.fasflode li")) == 4
+    assert len(s.select("#att-gora ol.fasflode li")) == 5
 
     # REVISOR: verifiering förklarar raden, har instruktioner och inget Bläddra (G32).
     logga_in(client, "REVISOR")

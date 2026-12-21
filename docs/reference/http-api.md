@@ -416,6 +416,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/konto/oppna-delar` | logged in | Remember if a collapsible part (`details[data-minns="key"]`) is open: `nyckel` (`[a-z0-9-]`, at most 60 characters) and `oppen` `1` or `0`. Saved per person in `ui_minne` (at most 200 keys), so the choice follows the person across logins and devices. Not audit-logged (a display choice). 204 |
 | `POST` | `/api/konto/rorelse` | logged in | Should the theme picture move on every page: `PA` (all themes), `AV` (never) or empty (as the theme says: only Enhörning) |
 | `POST` | `/api/konto/dag1` | ADMIN | `dold=1\|0`: dismiss or restore the 5-step "Dag 1 – Kom igång" checklist card on Idag for the logged-in user |
+| `POST` | `/api/konto/idag-visa-alla` | ADMIN, BESLUTSFATTARE, SYSADMIN | `visa_alla=1\|0`: save whether all non-empty tabs in "Väntar på dig" on Idag are unfolded simultaneously |
 | `POST` | `/api/konto/tema` | logged in | Save my theme |
 | `POST` | `/api/notiser/lasta` | logged in | Mark my notices as read |
 

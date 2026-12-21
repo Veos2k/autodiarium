@@ -1332,12 +1332,25 @@ def register_ui_routes(app):
             from . import semesterlage as _semesterlage, styrdokument as _sd, epost_filter as _epost_filter
             sd_akt = _sd.aktuella(conn)[0] if user["roll"] == "ADMIN" else None
             dag1 = _dag1_checklista(conn, user, sd_akt=sd_akt) if user["roll"] == "ADMIN" else None
+            ag_lista = att_gora(conn, user)
+            tj_lista = tjanst_att_gora(conn, user["roll"])
+            _visa_row = conn.execute("SELECT idag_visa_alla FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
+            idag_visa_alla = bool(_visa_row and _visa_row["idag_visa_alla"])
+            _q_fas = request.query_params.get("fas", "").strip()
+            if _q_fas in ("in", "samla", "prova", "skicka", "ovrigt"):
+                idag_aktiv_fas = _q_fas
+            else:
+                _ovrigt_har = any(p.get("fas") == "eht" for p in ag_lista) or bool(tj_lista)
+                idag_aktiv_fas = next(
+                    (f for f in ("in", "samla", "prova", "skicka") if any(p.get("fas") == f for p in ag_lista)),
+                    "ovrigt" if _ovrigt_har else None,
+                )
             html = render_template("idag.html", {
                 "active": "idag",
                 "user": user,
                 "dag1": dag1,
                 "semester": _semesterlage.status_for(conn, user["id"]),
-                "tjanst": tjanst_att_gora(conn, user["roll"]),
+                "tjanst": tj_lista,
                 "pagaende": pagaende_processer(conn, user=user),
                 "epost_karantan": _epost_filter.hamta_karantan(conn) if user["roll"] == "ADMIN" else [],
                 "epost_regler": _epost_filter.regler(conn) if user["roll"] == "ADMIN" else [],
@@ -1360,7 +1373,9 @@ def register_ui_routes(app):
                 "ai_aktivitet": ai_aktivitet(conn),
                 "taggforslag": tagg_forslag(conn) if user["roll"] == "ADMIN" else [],
                 "sedan_sist": notiser_sedan_sist(conn, user),
-                "att_gora": att_gora(conn, user),
+                "att_gora": ag_lista,
+                "idag_visa_alla": idag_visa_alla,
+                "idag_aktiv_fas": idag_aktiv_fas,
                 "huvudman_lista": att_anmala_huvudman(conn) if user["roll"] == "BESLUTSFATTARE" else None,
                 "styrdok": _styrdok_att_gora(conn, sd_akt=sd_akt) if user["roll"] == "ADMIN" else None,
                 "kalender": _kalender_snart(conn, user.get("rollkod") or user["roll"]) if user["roll"] in ("ADMIN", "BESLUTSFATTARE") else None,

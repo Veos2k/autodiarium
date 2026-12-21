@@ -3766,6 +3766,24 @@ async def konto_dag1(request: Request):
     return JSONResponse({"dag1_dold": bool(dold)}, headers={"HX-Refresh": "true"})
 
 
+@app.post("/api/konto/idag-visa-alla")
+async def konto_idag_visa_alla(request: Request):
+    """Spara om användaren vill fälla ut alla steg samtidigt i 'Väntar på dig' på Idag (beslut av användaren 2026-12-21)."""
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE", "SYSADMIN")
+    form = await request.form()
+    visa_alla = 1 if str(form.get("visa_alla", "0")).strip().lower() in ("1", "true", "on", "pa") else 0
+    conn = get_db()
+    try:
+        with conn:
+            conn.execute("UPDATE anvandare SET idag_visa_alla = ? WHERE id = ?", (visa_alla, user["id"]))
+            logg(conn, "ANVANDARE", "UPDATE", "anvandare", user["id"],
+                 kanal="konto/idag-visa-alla", aktor_id=str(user["id"]), efter=json.dumps({"idag_visa_alla": visa_alla}))
+    finally:
+        conn.close()
+    # Inget kvitto/klart-kaka: kryssrutan sparas tyst via bakgrunds-fetch (som tur_klar).
+    return JSONResponse({"idag_visa_alla": bool(visa_alla)}, headers=kvitto(""))
+
+
 @app.post("/api/konto/franvaro")
 async def konto_franvaro(request: Request):
     """Semesterläge och ställföreträdare på Mitt konto (P2-EXT-01)."""

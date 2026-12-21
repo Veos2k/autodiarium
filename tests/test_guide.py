@@ -88,19 +88,20 @@ def test_att_gora_per_roll_och_i_arbetets_ordning(env):
     # Idag visar faserna numrerade i samma ordning som stegen på Begäran.
     logga_in(client, "ADMIN")
     soup = BeautifulSoup(client.get("/", follow_redirects=False).text, "html.parser")
-    # Överblicken visar alla fyra stegen utan antal (siffrorna tog fokus, 2026-10-11); listorna under visar bara steg där något väntar (2026-10-11).
+    # Ändrat medvetet (beslut av användaren 2026-12-21, docs/plan/2026-12-21_idag_flikar.md):
+    # Stegen fungerar nu som 5 flikar (4 steg + Elevärenden & personal) med kompakt antalsräknare (.fasflode-raknare)
+    # och bara ett synligt steg åt gången som standard.
     steg = [li.select_one(".fasflode-namn").get_text(strip=True) for li in soup.select("#att-gora ol.fasflode li")]
-    assert steg == ["Ta emot", "Samla handlingar", "Pröva och besluta", "Skicka"]
+    assert steg[:4] == ["Ta emot", "Samla handlingar", "Pröva och besluta", "Skicka"]
+    assert len(steg) == 5 and "Elevärenden" in steg[4]
     assert not soup.select("#att-gora ol.fasflode .fasflode-antal"), "inga stora antal i överblicken"
-    # Ändrat medvetet (genomgång 2026-12-05, bo-V1/G32): förut stod alla fyra listorna under överblicken, de tomma
-    # med "Inget just nu", så att stegen syntes två gånger. Nu står bara listorna där något väntar, i stegens ordning.
-    rubriker = [h.select_one(".fas").get_text(strip=True) for h in soup.select("#att-gora .att-gora-fas h3")]
+    rubriker = [h.select_one(".fas").get_text(strip=True) for h in soup.select("#att-gora .att-gora-fas h3") if h.select_one(".fas")]
     har = [li.select_one(".fasflode-namn").get_text(strip=True) for li in soup.select("#att-gora ol.fasflode li.har")]
     assert rubriker == har
     for d in soup.select("#att-gora .att-gora-fas"):
-        assert d.select_one("ul.att-gora") is not None
+        assert d.select_one("ul.att-gora") is not None or d.select_one("#fas-tjanst") is not None
     for li in soup.select("#att-gora ol.fasflode li.har"):
-        assert soup.select_one(li.a["href"]) is not None, "steget leder till sin lista"
+        assert soup.find(id=li.a["aria-controls"]) is not None, "fliken leder till sin panel"
 
 
 def test_forsenat_forst_inom_fasen(env):

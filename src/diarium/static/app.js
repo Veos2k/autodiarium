@@ -4112,6 +4112,93 @@ window._vikStang = d => vik(d, false);
     });
 })();
 
+// Idag: flikar i Väntar på dig (beslut av användaren 2026-12-21) och sparad 'Visa alla'-kryssruta.
+document.querySelectorAll('[data-idag-flikar]').forEach(rad => {
+    const sektion = rad.closest('#att-gora');
+    if (!sektion) return;
+    const flikar = [...rad.querySelectorAll('a[role="tab"][data-fas]')];
+    const paneler = [...sektion.querySelectorAll('[data-fas-panel]')];
+    const tom = sektion.querySelector('#fas-tom-flik');
+    const visaAllaCb = sektion.querySelector('[data-idag-visa-alla]');
+
+    const aktivFlik = () => flikar.find(f => f.getAttribute('aria-selected') === 'true')
+        || flikar.find(f => f.parentElement && f.parentElement.classList.contains('har'))
+        || flikar[0];
+
+    const aktivera = (fas, uppdateraUrl) => {
+        if (sektion.classList.contains('visa-alla')) {
+            const mal = paneler.find(p => p.dataset.fasPanel === fas);
+            if (mal) rulla(mal, 'nearest');
+            return;
+        }
+        let hittad = false;
+        flikar.forEach(f => {
+            const ar = f.dataset.fas === fas;
+            f.setAttribute('aria-selected', String(ar));
+            if (f.parentElement) f.parentElement.classList.toggle('aktiv', ar);
+        });
+        paneler.forEach(p => {
+            const ar = p.dataset.fasPanel === fas;
+            p.hidden = !ar;
+            if (ar) hittad = true;
+        });
+        if (tom) tom.hidden = hittad || paneler.length === 0;
+        if (uppdateraUrl && history.replaceState) {
+            try {
+                const u = new URL(location.href);
+                u.searchParams.set('fas', fas);
+                history.replaceState(null, '', u.pathname + u.search);
+            } catch (_) {}
+        }
+    };
+
+    flikar.forEach((f, idx) => {
+        f.addEventListener('click', e => {
+            e.preventDefault();
+            aktivera(f.dataset.fas, true);
+        });
+        f.addEventListener('keydown', e => {
+            let n = null;
+            if (e.key === 'ArrowRight') n = (idx + 1) % flikar.length;
+            else if (e.key === 'ArrowLeft') n = (idx - 1 + flikar.length) % flikar.length;
+            else if (e.key === 'Home') n = 0;
+            else if (e.key === 'End') n = flikar.length - 1;
+            if (n !== null) {
+                e.preventDefault();
+                flikar[n].focus();
+                aktivera(flikar[n].dataset.fas, true);
+            }
+        });
+    });
+
+    if (visaAllaCb) {
+        visaAllaCb.addEventListener('change', () => {
+            const alla = visaAllaCb.checked;
+            sektion.classList.toggle('visa-alla', alla);
+            if (alla) {
+                flikar.forEach(f => {
+                    f.setAttribute('aria-selected', 'false');
+                    if (f.parentElement) f.parentElement.classList.remove('aktiv');
+                });
+                paneler.forEach(p => { p.hidden = false; });
+                if (tom) tom.hidden = true;
+            } else {
+                const f = aktivFlik();
+                if (f) aktivera(f.dataset.fas, false);
+            }
+            const fd = new FormData();
+            fd.append('visa_alla', alla ? '1' : '0');
+            const csrf = (document.cookie.match(/(?:^|;\s*)csrf=([^;]+)/) || [])[1] || '';
+            fetch('/api/konto/idag-visa-alla', {
+                method: 'POST',
+                headers: {'X-CSRF': decodeURIComponent(csrf)},
+                body: fd,
+                credentials: 'same-origin',
+            }).catch(() => {});
+        });
+    }
+});
+
 // Flikar (handlingens Ärende, Begäran, Makulera): knapparna står still, en panel i taget fälls ut under raden.
 document.querySelectorAll('[data-flikar]').forEach(rad => {
     const knappar = [...rad.querySelectorAll('[aria-controls]')];

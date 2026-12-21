@@ -97,6 +97,7 @@ Use these `data-*` attributes instead of writing new JS handlers (CSP forbids in
 | `data-valj-mapp` | Opens the server folder picker dialog (`_mappvaljare.html`) |
 | `data-zoom-bar` | Controls document preview zoom (`_zoom.html`) |
 | `data-taggval` / `data-tidvaljare` | Interactive tag filter (`_taggval.html`) / time selector |
+| `data-idag-flikar` / `data-idag-visa-alla` | Tabbed "Väntar på dig" step switcher on Idag (`?fas=...` + keyboard nav) and persisted "Visa alla" checkbox |
 | `data-skickar` (`skicka.js`) | Shows submitting state on plain POST forms |
 
 ### Template filters (`src/diarium/ui.py`)

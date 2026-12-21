@@ -25,10 +25,19 @@
 </form>
 </details>
 {% endif %}
-<section class="kort" id="att-gora" aria-labelledby="att-gora-rubrik">
-<h2 id="att-gora-rubrik"><span class="del-ikon">{{ ikon("inkorg") }}</span>Väntar på dig {% call hjalp("att-gora-hjalp", "Om Väntar på dig") %}Det som du ska göra, efter din roll och det som är tilldelat dig. Det som är mest bråttom står först. Allt annat som pågår på skolan står längre ned.{% endcall %}</h2>
+{% set FASLISTA = [("in", "Ta emot"), ("samla", "Samla handlingar"), ("prova", "Pröva och besluta"), ("skicka", "Skicka")] %}
+{% set eht_punkter = att_gora | selectattr("fas", "equalto", "eht") | list %}
+{% set ovrigt_antal = (eht_punkter | length) + (tjanst | length if tjanst else 0) %}
+{% set ns_ov = namespace(sen=false) %}{% for p in eht_punkter %}{% if p.tid and (p.tid.startswith('Försenad') or p.tid == 'Senast i dag') %}{% set ns_ov.sen = true %}{% endif %}{% endfor %}
+{% set steg_har = (att_gora | selectattr("fas", "in", ["in", "samla", "prova", "skicka"]) | list | length) > 0 %}
+{% set har_nagot = steg_har or (ovrigt_antal > 0) %}
+<section class="kort{% if idag_visa_alla %} visa-alla{% endif %}" id="att-gora" aria-labelledby="att-gora-rubrik">
+<div class="att-gora-huvud">
+    <h2 id="att-gora-rubrik"><span class="del-ikon">{{ ikon("inkorg") }}</span>Väntar på dig {% call hjalp("att-gora-hjalp", "Om Väntar på dig") %}Det som du ska göra, efter din roll och det som är tilldelat dig. Det som är mest bråttom står först. Klicka på ett steg för att växla flik, eller kryssa i <strong>Visa alla</strong> för att fälla ut alla steg samtidigt. Varje steg har sin färg på alla sidor — läs mer i <a href="/sa-arbetar-vi">Så arbetar vi</a>. Allt annat som pågår på skolan står längre ned.{% endcall %}</h2>
+    <label class="att-gora-alla" for="idag-visa-alla"><input type="checkbox" id="idag-visa-alla" data-idag-visa-alla{% if idag_visa_alla %} checked{% endif %}> Visa alla</label>
+</div>
 {% if user.sysadmin %}
-{# Dual-hat systemadmin (P2-IMP-03): visar både Systemet och arbetets fyra steg (1-2-3-4) för skolor där systemadmin också är registrator. #}
+{# Dual-hat systemadmin (P2-IMP-03): visar både Systemet och arbetets steg för skolor där systemadmin också är registrator. #}
 {% set sys_punkter = att_gora | selectattr("fas", "equalto", "system") | list %}
 <div class="att-gora-fas fas-yta att-gora-system" id="fas-system">
     <h3>Systemet</h3>
@@ -39,49 +48,59 @@
     {% else %}<p class="tom-text">Systemet är i ordning: e-posten, säkerhetskopian, kontona och AI-stödet.</p>{% endif %}
 </div>
 {% endif %}
-{% set FASLISTA = [("in", "Ta emot"), ("samla", "Samla handlingar"), ("prova", "Pröva och besluta"), ("skicka", "Skicka")] %}
-{# Överblick först (2026-10-11): arbetets fyra steg i samma färger som på Begäran och Beslut.
-   P4-IMP-03: tomma steg fälls ihop till en kompakt rad så att sidan blir lugnare, särskilt på mobil. #}
-<ol class="fasflode" aria-label="Arbetets steg och hur mycket som väntar">
-{% for k, namn in FASLISTA %}{% set n = att_gora | selectattr("fas", "equalto", k) | list | length %}
-    <li class="fas-{{ k }}{% if n %} har{% endif %}">{% if n %}<a href="#fas-{{ k }}">{% else %}<span>{% endif %}
+{# Flikrad (beslut av användaren 2026-12-21, docs/plan/2026-12-21_idag_flikar.md): ett steg synligt åt gången som standard,
+   plus en femte flik för Elevärenden & personal och en sparad 'Visa alla'-kryssruta. #}
+<ol class="fasflode idag-flikar" role="tablist" aria-label="Arbetets steg i Väntar på dig" data-idag-flikar>
+{% for k, namn in FASLISTA %}
+{% set punkter = att_gora | selectattr("fas", "equalto", k) | list %}
+{% set n = punkter | length %}
+{% set ns = namespace(sen=false) %}{% for p in punkter %}{% if p.tid and (p.tid.startswith('Försenad') or p.tid == 'Senast i dag') %}{% set ns.sen = true %}{% endif %}{% endfor %}
+{% set ar_aktiv = (not idag_visa_alla) and (idag_aktiv_fas == k) %}
+    <li class="fas-{{ k }}{% if n %} har{% endif %}{% if ar_aktiv %} aktiv{% endif %}" role="presentation"><a role="tab" href="/?fas={{ k }}#att-gora" data-fas="{{ k }}" id="flik-{{ k }}" aria-controls="{{ 'fas-' ~ k if n else 'fas-tom-flik' }}" aria-selected="{{ 'true' if ar_aktiv else 'false' }}">
         <span class="fas-nr" aria-hidden="true">{{ loop.index }}</span>
         <span class="fasflode-namn">{{ namn }}</span>
-        <span class="visually-hidden">{% if n %}har något att göra{% else %}inget att göra{% endif %}</span>
-    {% if n %}</a>{% else %}</span>{% endif %}</li>
+        {% if n %}<span class="fasflode-raknare{% if ns.sen %} sen{% endif %}">{{ n }}{% if ns.sen %}<span class="visually-hidden"> (brådskande)</span>{% endif %}</span>{% else %}<span class="visually-hidden">inget att göra</span>{% endif %}
+    </a></li>
 {% endfor %}
+{% set ov_aktiv = (not idag_visa_alla) and (idag_aktiv_fas == "ovrigt") %}
+    <li class="fas-ovrigt{% if ovrigt_antal %} har{% endif %}{% if ov_aktiv %} aktiv{% endif %}" role="presentation"><a role="tab" href="/?fas=ovrigt#att-gora" data-fas="ovrigt" id="flik-ovrigt" aria-controls="{{ 'fas-ovrigt' if ovrigt_antal else 'fas-tom-flik' }}" aria-selected="{{ 'true' if ov_aktiv else 'false' }}">
+        <span class="fas-nr" aria-hidden="true">{{ ikon("personer") }}</span>
+        <span class="fasflode-namn">Elevärenden &amp; personal</span>
+        {% if ovrigt_antal %}<span class="fasflode-raknare{% if ns_ov.sen %} sen{% endif %}">{{ ovrigt_antal }}{% if ns_ov.sen %}<span class="visually-hidden"> (brådskande)</span>{% endif %}</span>{% else %}<span class="visually-hidden">inget att göra</span>{% endif %}
+    </a></li>
 </ol>
+{% set ns_vald_tom = namespace(tom=false) %}
 {% for k, namn in FASLISTA %}
 {% set punkter = att_gora | selectattr("fas", "equalto", k) | list %}
 {% if punkter %}
-<div class="att-gora-fas fas-yta fas-{{ k }}" id="fas-{{ k }}">
-    <h3><span class="fas-nr" aria-hidden="true">{{ loop.index }}</span> <span class="fas fas-{{ k }}">{{ namn }}</span></h3>
+<div class="att-gora-fas fas-yta fas-{{ k }}" id="fas-{{ k }}" role="tabpanel" aria-labelledby="flik-{{ k }}" data-fas-panel="{{ k }}"{% if not idag_visa_alla and idag_aktiv_fas != k %} hidden{% endif %}>
+    <h3 class="att-gora-fas-rubrik"><span class="fas-nr" aria-hidden="true">{{ loop.index }}</span> <span class="fas fas-{{ k }}">{{ namn }}</span></h3>
     <ul class="att-gora">
     {% for p in punkter %}
         <li><a href="{{ p.url }}">{{ p.text }}</a>{% if p.tid %} <span class="bricka {{ 'fel' if p.tid.startswith('Försenad') else ('varning' if p.tid == 'Senast i dag' else 'ok') }}">{{ p.tid }}</span>{% endif %}</li>
     {% endfor %}
     </ul>
 </div>
-{% endif %}
+{% elif not idag_visa_alla and idag_aktiv_fas == k %}{% set ns_vald_tom.tom = true %}{% endif %}
 {% endfor %}
-{# Tomma steg syns bara i överblicken ovanför. Förut stod de en gång till som rader med "Inget just nu" (bo-V1, G32 i
-   genomgången 2026-12-05). #}
-{% if not att_gora | selectattr("fas", "in", ["in", "samla", "prova", "skicka"]) | list %}<p class="tom-text" id="fas-tomma">Inget väntar i diariets fyra steg just nu.</p>{% endif %}
-{# Personal som ber om uppgifter för sitt arbete: inte en TF-begäran, står i en egen tydlig ruta (användaren 2026-11-21). #}
-{{ tjanst_kort(tjanst, "fas-tjanst", "fas-tjanst-rubrik") }}
-{# Elevärendena är inte diariets fyra steg (användaren 2026-10-24 kväll). De står för sig och leder till EHT. #}
-{% set eht_punkter = att_gora | selectattr("fas", "equalto", "eht") | list %}
-{% if eht_punkter %}
-<div class="att-gora-fas fas-yta att-gora-eht" id="fas-eht">
-    <h3>Elevärenden</h3>
-    <ul class="att-gora">
-    {% for p in eht_punkter %}
-        <li><a href="{{ p.url }}">{{ p.text }}</a>{% if p.tid %} <span class="bricka {{ 'fel' if p.tid.startswith('Försenad') else ('varning' if p.tid == 'Senast i dag' else 'ok') }}">{{ p.tid }}</span>{% endif %}</li>
-    {% endfor %}
-    </ul>
+{% if ovrigt_antal %}
+<div class="att-gora-fas fas-yta att-gora-ovrigt att-gora-eht" id="fas-ovrigt" role="tabpanel" aria-labelledby="flik-ovrigt" data-fas-panel="ovrigt"{% if not idag_visa_alla and idag_aktiv_fas != "ovrigt" %} hidden{% endif %}>
+    <h3 class="att-gora-fas-rubrik"><span class="fas-nr" aria-hidden="true">{{ ikon("personer") }}</span> <span class="fas">Elevärenden &amp; personal</span></h3>
+    {{ tjanst_kort(tjanst, "fas-tjanst", "fas-tjanst-rubrik") }}
+    {% if eht_punkter %}
+    <div class="att-gora-eht" id="fas-eht">
+        <h4>Elevärenden</h4>
+        <ul class="att-gora">
+        {% for p in eht_punkter %}
+            <li><a href="{{ p.url }}">{{ p.text }}</a>{% if p.tid %} <span class="bricka {{ 'fel' if p.tid.startswith('Försenad') else ('varning' if p.tid == 'Senast i dag' else 'ok') }}">{{ p.tid }}</span>{% endif %}</li>
+        {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
 </div>
-{% endif %}
-<p class="knapprad"><small>Varje steg har sin färg, på alla sidor. Läs mer i <a href="/sa-arbetar-vi">Så arbetar vi</a>.</small></p>
+{% elif not idag_visa_alla and idag_aktiv_fas == "ovrigt" %}{% set ns_vald_tom.tom = true %}{% endif %}
+<div class="att-gora-tom-flik" id="fas-tom-flik" role="tabpanel"{% if not ns_vald_tom.tom %} hidden{% endif %}><p class="tom-text">Inget väntar i det här steget just nu.</p></div>
+{% if not har_nagot %}<p class="tom-text" id="fas-tomma">Inget väntar på dig just nu.</p>{% endif %}
 </section>
 {% if user.roll in ("ADMIN", "BESLUTSFATTARE") %}
 <nav class="idag-genvag-rad" aria-label="Genvägar">
