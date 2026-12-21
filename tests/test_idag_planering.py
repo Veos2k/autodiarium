@@ -57,7 +57,9 @@ def test_idag_planering_rattelser_och_handling_sekretessrad(env):
     saknas = [tr for tr in rader_k if "styrdokument ska finnas" in tr.get_text()]
     assert saknas and saknas[0].select("ul.planering-namn li")
     assert "saknas" in kort.select_one("#styrdokument-att-gora").get_text()
-    ratt_sec = s.select_one("section[aria-labelledby=rattelser]")
+    # Ändrat medvetet (beslut av användaren 2026-12-21, docs/plan/2026-12-21_idag_flikar.md, IF6):
+    # Rättelser att godkänna ligger nu som underkort (#rattelser-kort) direkt i flik 1 Ta emot (#fas-in).
+    ratt_sec = s.select_one("#fas-in details#rattelser-kort")
     assert ratt_sec is not None
     ratt_text = ratt_sec.get_text(" ", strip=True)
     assert "OSL 23:2 st.2, OSL 25:1" in ratt_text and '["' not in ratt_text
@@ -67,7 +69,7 @@ def test_idag_planering_rattelser_och_handling_sekretessrad(env):
     s_b = BeautifulSoup(client.get("/").text, "html.parser")
     assert s_b.select("#planering #kalender-snart tbody tr") and not s_b.select_one("#styrdokument-att-gora")
     assert not s_b.select("#planering a[href^='/installningar']")
-    assert not s_b.select_one("section[aria-labelledby=rattelser]") and "Rättelser att godkänna" not in s_b.get_text()
+    assert not s_b.select_one("#rattelser-kort") and "Rättelser att godkänna" not in s_b.get_text()
 
 
 def test_arende_typer_overvaganden_och_avslut_anteckning(env, monkeypatch):

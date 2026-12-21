@@ -70,8 +70,10 @@ def test_rektorn_anmaler_med_ett_klick_och_mejlet_har_bara_lanken(env, mejl):
     idag = html(client, "/")
     assert "1 kränkning att anmäla" in idag.select_one("#huvudman-kort").get_text()
     assert idag.select_one("#huvudman-att-anmala a")["href"] == f"/eht/arenden/{aid}#huvudman-ruta"
-    # Ändrat medvetet (användaren 2026-11-18): "It should be 'Anmäl till huvudman' not ...mannen".
-    assert "Anmäl 1 kränkning till huvudman" in idag.select_one("#fas-eht").get_text()
+    # Ändrat medvetet (beslut av användaren 2026-12-21, docs/plan/2026-12-21_idag_flikar.md, IF6):
+    # #huvudman-kort ligger nu direkt i fliken Elevärenden & personal (#fas-eht) utan duplicerad hopplänk.
+    assert idag.select_one("#fas-eht #huvudman-kort") is not None
+    assert "1 kränkning att anmäla" in idag.select_one("#fas-eht").get_text()
     # Ändrat medvetet (genomgång 2026-12-05, bo-V1/G32): ett tomt steg har ingen egen lista längre, så kontrollen
     # gäller hela diariets fyra steg (inget av dem nämner huvudman).
     assert not any("huvudman" in d.get_text().lower() for d in idag.select("#att-gora .att-gora-fas:not(.att-gora-eht)"))
@@ -258,7 +260,7 @@ def test_knappen_anmal_skickar_direkt_och_heter_huvudman_aven_i_gamla_steg(env, 
     assert "Anmälan till huvudman" in sida_fore.select_one("#huvudman-ruta-rubrik").get_text(" ")
     idag = html(client, "/")
     assert "Att anmäla till huvudman" in idag.select_one("#huvudman-kort-rubrik").get_text(" ") and "till huvudmannen" not in idag.select_one("#huvudman-kort").get_text(" ")
-    assert "Anmäl 1 kränkning till huvudman" in idag.select_one("#fas-eht").get_text(" ") and "Anmäl till huvudmannen" not in idag.get_text(" ")
+    assert "1 kränkning att anmäla" in idag.select_one("#fas-eht").get_text(" ") and "Anmäl till huvudmannen" not in idag.get_text(" ")
 
     # Beslut av användaren 2026-12-16: uppgiftstabellen länkar till granskningsrutan (#huvudman-ruta) i stället för att
     # skicka blint utan att rektorn granskat förhandsgranskningen och bekräftat utskicket.

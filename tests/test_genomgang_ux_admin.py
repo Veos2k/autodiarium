@@ -49,8 +49,10 @@ def test_g33_g34_g35_g40_admin_js_taggar_och_epost(env, monkeypatch):
     assert "Ingen handling" not in tab.get_text()
     lankar = tab.select("td.tagg-kallor a")
     assert lankar and all(re.search(r"\d{4}-\d{4}", a.get_text()) for a in lankar), [a.get_text() for a in lankar]
-    att_gora = s_idag.find(id="att-gora").get_text(" ", strip=True)
-    assert f"Godkänn eller avslå {len(tab.select('tbody tr'))} nya taggar" in att_gora
+    # Ändrat medvetet (beslut av användaren 2026-12-21, docs/plan/2026-12-21_idag_flikar.md, IF6):
+    # Taggförslagen ligger nu direkt i fliken 1 Ta emot (#att-gora #fas-in) utan duplicerad hopplänk.
+    assert s_idag.select_one("#att-gora #fas-in table#taggforslag") is not None
+    assert f"{len(tab.select('tbody tr'))} förslag" in s_idag.select_one("#att-gora #taggar-kort").get_text(" ", strip=True)
 
     # G33 + G34: service-kontroll + båda app.js-IIFE:erna i ett enda Node-anrop.
     ikryssade = [i["value"] for i in s_idag.select("#granska-form input.granska-check[checked]")]

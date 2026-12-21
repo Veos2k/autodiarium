@@ -4127,7 +4127,7 @@ document.querySelectorAll('[data-idag-flikar]').forEach(rad => {
 
     const aktivera = (fas, uppdateraUrl) => {
         if (sektion.classList.contains('visa-alla')) {
-            const mal = paneler.find(p => p.dataset.fasPanel === fas);
+            const mal = paneler.find(p => p.dataset.fasPanel === fas && p.dataset.tom !== '1');
             if (mal) rulla(mal, 'nearest');
             return;
         }
@@ -4151,6 +4151,21 @@ document.querySelectorAll('[data-idag-flikar]').forEach(rad => {
             } catch (_) {}
         }
     };
+
+    const oppnaAnkare = () => {
+        const h = (location.hash || '').slice(1);
+        if (!h) return;
+        const mal = document.getElementById(h);
+        if (!mal || !sektion.contains(mal)) return;
+        const panel = mal.closest('[data-fas-panel]');
+        if (panel && !sektion.classList.contains('visa-alla')) {
+            aktivera(panel.dataset.fasPanel, false);
+        }
+        const det = mal.tagName === 'DETAILS' ? mal : mal.closest('details.underkort');
+        if (det) det.open = true;
+    };
+    oppnaAnkare();
+    window.addEventListener('hashchange', oppnaAnkare);
 
     flikar.forEach((f, idx) => {
         f.addEventListener('click', e => {
@@ -4180,7 +4195,7 @@ document.querySelectorAll('[data-idag-flikar]').forEach(rad => {
                     f.setAttribute('aria-selected', 'false');
                     if (f.parentElement) f.parentElement.classList.remove('aktiv');
                 });
-                paneler.forEach(p => { p.hidden = false; });
+                paneler.forEach(p => { p.hidden = p.dataset.tom === '1'; });
                 if (tom) tom.hidden = true;
             } else {
                 const f = aktivFlik();

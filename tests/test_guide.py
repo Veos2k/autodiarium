@@ -99,7 +99,8 @@ def test_att_gora_per_roll_och_i_arbetets_ordning(env):
     har = [li.select_one(".fasflode-namn").get_text(strip=True) for li in soup.select("#att-gora ol.fasflode li.har")]
     assert rubriker == har
     for d in soup.select("#att-gora .att-gora-fas"):
-        assert d.select_one("ul.att-gora") is not None or d.select_one("#fas-tjanst") is not None
+        assert (d.select_one("ul.att-gora") is not None or d.select_one("#fas-tjanst") is not None
+                or d.select_one("#granska-kort") is not None or d.select_one("#huvudman-kort") is not None)
     for li in soup.select("#att-gora ol.fasflode li.har"):
         assert soup.find(id=li.a["aria-controls"]) is not None, "fliken leder till sin panel"
 

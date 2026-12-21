@@ -109,7 +109,9 @@ def test_ikoner_kort_sok_wiki_chatt_favicon_och_statisk_cache(env):
     assert s.select_one("#planering > summary > .del-ikon svg") is not None
     kal, gr = s.find(id="planering"), s.find(id="granska-kort")
     assert kal.name == "details" and not kal.has_attr("open") and gr.name == "details" and not gr.has_attr("open")
-    assert "fas-in" in gr["class"] and gr.select_one("summary > .fas.fas-in").get_text(strip=True) == "Ta emot"
+    # Ändrat medvetet (beslut av användaren 2026-12-21, docs/plan/2026-12-21_idag_flikar.md, IF6):
+    # #granska-kort ligger nu inuti #fas-in (fliken Ta emot) utan duplicerad fas-etikett.
+    assert gr.find_parent(id="fas-in") is not None and "fas-in" in gr.find_parent(id="fas-in")["class"]
     rader_k = kal.select("#kalender-snart tbody tr")
     sena = len([tr for tr in rader_k if "sen" in tr.get("class", [])])
     lage_k = kal.select_one("#planering-lage").get_text(" ", strip=True)

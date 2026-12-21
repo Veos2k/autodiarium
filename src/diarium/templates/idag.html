@@ -72,29 +72,230 @@
 {% set ns_vald_tom = namespace(tom=false) %}
 {% for k, namn in FASLISTA %}
 {% set punkter = att_gora | selectattr("fas", "equalto", k) | list %}
-{% if punkter %}
-<div class="att-gora-fas fas-yta fas-{{ k }}" id="fas-{{ k }}" role="tabpanel" aria-labelledby="flik-{{ k }}" data-fas-panel="{{ k }}"{% if not idag_visa_alla and idag_aktiv_fas != k %} hidden{% endif %}>
+{% set ar_admin_in = (k == "in" and user.roll == "ADMIN") %}
+{% if punkter or ar_admin_in %}
+{% set rader_k = punkter | rejectattr("url", "in", ["/#granska-kort", "/#epost-karantan", "/#rattelser", "/#taggar"]) | list if ar_admin_in else punkter %}
+<div class="{{ 'att-gora-fas' if punkter else 'att-gora-fas-tom' }} fas-yta fas-{{ k }}" id="fas-{{ k }}" role="tabpanel" aria-labelledby="flik-{{ k }}" data-fas-panel="{{ k }}"{% if not punkter %} data-tom="1"{% endif %}{% if (idag_visa_alla and not punkter) or (not idag_visa_alla and idag_aktiv_fas != k) %} hidden{% endif %}>
     <h3 class="att-gora-fas-rubrik"><span class="fas-nr" aria-hidden="true">{{ loop.index }}</span> <span class="fas fas-{{ k }}">{{ namn }}</span></h3>
+    {% if rader_k %}
     <ul class="att-gora">
-    {% for p in punkter %}
+    {% for p in rader_k %}
         <li><a href="{{ p.url }}">{{ p.text }}</a>{% if p.tid %} <span class="bricka {{ 'fel' if p.tid.startswith('Försenad') else ('varning' if p.tid == 'Senast i dag' else 'ok') }}">{{ p.tid }}</span>{% endif %}</li>
     {% endfor %}
     </ul>
+    {% endif %}
+    {% if ar_admin_in %}
+    <div class="att-gora-underkort">
+    {# Att granska (beslut av användaren 2026-12-21, IF6): direkt i flik 1 Ta emot i stället för separat kort längre ned. #}
+    {% set g_antal = {} %}{% for h in ogranskade %}{% set _ = g_antal.update({(h.ai_sakerhet or "INGEN"): g_antal.get(h.ai_sakerhet or "INGEN", 0) + 1}) %}{% endfor %}
+    {% set utan_ai = (g_antal.get("INGEN", 0)) - (ai_ko.antal if ai_ko else 0) %}
+    <details class="kort fallbar underkort{% if not ogranskade %} tom{% endif %}" id="granska-kort">
+    <summary><span class="del-ikon">{{ ikon("oga") }}</span><h4 id="att-granska-rubrik">Att granska</h4><span class="kort-om lage-rad" id="granska-lage">{% if ogranskade %}{% for gk, en, fler in (("GRON", "grön", "gröna"), ("GUL", "gul", "gula"), ("ROD", "röd", "röda")) %}{% if g_antal[gk] %}<span class="sakerhet sakerhet-{{ gk }}">{{ g_antal[gk] }} {{ en if g_antal[gk] == 1 else fler }}</span> {% endif %}{% endfor %}{% if utan_ai > 0 %}<span class="badge">{{ utan_ai }} utan AI-förslag</span>{% endif %}{% else %}Inget att granska just nu{% endif %}{% if ai_ko %} <span class="badge">{{ ai_ko.antal }} väntar på AI-stödet</span>{% endif %}</span></summary>
+    {% if ogranskade %}<div class="sektion-om"><span class="sektion-om-text">Hur granskar jag?</span> {% call hjalp("granska-tips", "Hur granskar jag?") %}{% if not ogranskade|selectattr("ai_sakerhet")|list %}Öppna handlingarna en och en, kontrollera uppgifterna och godkänn. AI-stödet har inte föreslagit något för dem.{% else %}AI-stödet har föreslagit uppgifter för de här handlingarna. Färgen visar hur noga du behöver granska: <span class="sakerhet sakerhet-GRON">Grön</span> AI-stödet var säkert, <span class="sakerhet sakerhet-GUL">Gul</span> kontrollera det som står på handlingen, <span class="sakerhet sakerhet-ROD">Röd</span> granska noga. De gröna är redan markerade. Titta igenom dem och klicka <strong>Godkänn markerade</strong>. Gula och röda öppnar du och kontrollerar en och en.{% endif %}{% endcall %}</div>{% endif %}
+    {% if auto_godkann_antal is not none %}<p class="ledtext" id="auto-godkann-rad">Automatiskt godkännande är på: AI-stödets förslag godkänns direkt. {% if auto_godkann_antal %}<a href="/sok?granskning=auto">{{ auto_godkann_antal }} {{ "handling" if auto_godkann_antal == 1 else "handlingar" }}</a> har ingen människa granskat än. De syns inte i det öppna diariet förrän du har granskat dem.{% endif %} <a href="/installningar#auto-godkann">Ändra</a></p>{% endif %}
+    {% if ai_ko %}
+    {% if ai_puls_min is none or ai_puls_min > 10 %}
+    <p class="notis varning" role="status" id="ai-ko">
+    {% if ai_puls_min is none %}AI-stödet har inte hört av sig än.{% else %}AI-stödet hördes senast för {{ ai_puls_min }} minuter sedan.{% endif %}
+    {{ ai_ko.antal }} {{ "handling väntar" if ai_ko.antal == 1 else "handlingar väntar" }} på AI-stödets förslag{% if ai_ko.aldsta_min is not none %} (den äldsta i {{ ai_ko.aldsta_min }} minuter){% endif %}.{% if ai_aktivitet %} Just nu arbetar AI-stödet med en sak i taget ({{ ai_aktivitet.steg }}).{% endif %}
+    Du kan fylla i uppgifterna själv genom att öppna handlingen.</p>
+    {% else %}
+    <div class="ai-jobb-krok" hidden data-ai-jobb='{{ ai_jobb_json({"id": "ai-ko:1", "status": "pagar", "tid": "lang", "passiv": true, "text": "Jag jobbar igenom kön: " ~ ai_ko.antal ~ (" handling väntar" if ai_ko.antal == 1 else " handlingar väntar") ~ " på förslag." ~ ((" Just nu arbetar jag med: " ~ ai_aktivitet.steg ~ ".") if ai_aktivitet else "") ~ " Du kan arbeta med annat under tiden — jag säger till här när kön är klar.", "url": "/#granska-kort", "lank_text": "Att granska"}) }}'></div>
+    {% endif %}
+    {% endif %}
+    {% if granska_rader %}
+    <form id="granska-form" hx-post="/api/granska" hx-disabled-elt="button">
+    <table id="att-granska" class="kortlista" aria-labelledby="att-granska-rubrik">
+        <thead>
+            <tr>
+                <th scope="col"><span class="visually-hidden">Välj</span></th>
+                <th scope="col">Datum</th>
+                <th scope="col">Från</th>
+                <th scope="col">Granska</th>
+                <th scope="col">Beskrivning (AI-förslag)</th>
+                <th scope="col">Sekretess</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for h in granska_rader %}
+        {% if h.nyss_godkand %}
+        <tr class="nyss-godkand" data-nyss-godkand>
+            <td><div class="krymp"><span class="nyss-bock">{{ ikon("bock") }}</span></div></td>
+            <td class="nowrap k-datum"><div class="krymp">{{ (h.inkom_at or h.upprattad_at or "") | datum }}</div></td>
+            <td class="k-fran"><div class="krymp">{% if h.riktning == "UPPRATTAD" %}{{ h.upprattad_av or "–" }}{% else %}{{ (h.avsandare | kort_adress) or "–" }}{% endif %}</div></td>
+            <td class="k-sakerhet"><div class="krymp"><span class="badge badge-ok">Godkänd nu</span></div></td>
+            <td class="k-rubrik"><div class="krymp"><a href="/handlingar/{{ h.id }}">{{ h.beskrivning or h.filnamn or ("Handling " ~ h.id) }}</a></div></td>
+            <td class="k-sekr"><div class="krymp">{% for l in h.sekretess_lagrum | fran_json %}<span class="badge badge-varning">{{ l }}</span> {% else %}–{% endfor %}</div></td>
+        </tr>
+        {% else %}
+        <tr{% if h.nasta %} class="nasta-att-granska" data-nasta{% endif %}>
+            {% set enkel = h.beskrivning and not h.hinder and h.ai_sakerhet == "GRON" %}
+            <td>{% if h.beskrivning and not h.hinder %}<input type="checkbox" name="handling_ids" value="{{ h.id }}" class="granska-check"{% if enkel %} checked{% endif %} aria-label="Välj {{ h.beskrivning }}">{% endif %}</td>
+            <td class="nowrap k-datum">{{ (h.inkom_at or h.upprattad_at or "") | datum }}</td>
+            <td class="k-fran">{% if h.riktning == "UPPRATTAD" %}{% if h.upprattad_av %}{{ h.upprattad_av }} <small class="eht-meta">upprättad</small>{% else %}–{% endif %}{% else %}{{ (h.avsandare | kort_adress) or "–" }}{% endif %}</td>
+            <td class="k-sakerhet">{% if h.ai_sakerhet %}<span class="sakerhet sakerhet-{{ h.ai_sakerhet }}" title="{{ (h.ai_sakerhet_skal | fran_json) | join(' ') }}">{{ sakerhet_text[h.ai_sakerhet] }}</span>{% else %}–{% endif %}</td>
+            <td class="k-rubrik"><a href="/handlingar/{{ h.id }}">{% if h.beskrivning %}{{ h.beskrivning }}{% else %}{{ h.filnamn or ("Handling " ~ h.id) }} <span class="badge">inget AI-förslag än</span>{% endif %}</a>{% if h.beskrivning and h.hinder == "larm" %} <span class="badge badge-varning">larm: öppna och pröva sekretessen</span>{% elif h.beskrivning and h.hinder == "begaran" %} <span class="badge badge-varning">begäran? öppna och bestäm</span>{% elif h.beskrivning and h.hinder == "process" %} <span class="badge badge-varning">saknar process: öppna</span>{% endif %}</td>
+            <td class="k-sekr">{% for l in h.sekretess_lagrum | fran_json %}<span class="badge badge-varning" title="AI:ns förslag – inte ett beslut">{{ l }}</span> {% else %}–{% endfor %}</td>
+        </tr>
+        {% endif %}
+        {% endfor %}
+        </tbody>
+    </table>
+        {% if ogranskade %}<button type="submit" id="btn-godkann-markerade">Godkänn markerade</button>{% endif %}
+    </form>
+    {% if not ogranskade %}<p class="tom-text tom-ruta">Inget att granska just nu.</p>{% endif %}
+    {% else %}
+    <p class="tom-text tom-ruta">Inget att granska just nu.</p>
+    {% endif %}
+    </details>
+
+    {# Bortsorterad e-post direkt i flik 1 Ta emot (IF6). #}
+    <details class="kort fallbar underkort{% if not epost_karantan %} tom{% endif %}" id="epost-karantan"{% if epost_karantan %} open{% endif %}>
+    <summary><span class="del-ikon">{{ ikon("brev") }}</span><h4 id="epost-karantan-rubrik">Bortsorterad e-post</h4><span class="kort-om lage-rad">{% if epost_karantan %}<span class="badge badge-varning">{{ epost_karantan | length }} {{ "bortsorterat mejl" if epost_karantan | length == 1 else "bortsorterade mejl" }} att kontrollera</span>{% else %}Inget att kontrollera{% endif %}{% if epost_regler %} <span class="badge">{{ epost_regler | length }} {{ "regel" if epost_regler | length == 1 else "regler" }}</span>{% endif %}</span></summary>
+    <div class="kort-hjalp-rad"><span>Systemmejl och massutskick hamnar här i stället för att få diarienummer.</span> {% call hjalp("epost-karantan-hjalp", "Om Bortsorterad e-post") %}Automatiska mejl (t.ex. från Nextcloud, <code>noreply@</code> eller e-postlistor) läggs här utan diarienummer. Släng det som inte hör till diariet — eller klicka <strong>Släng och ignorera avsändaren</strong> så hoppas den avsändaren över automatiskt framöver. Om ett viktigt mejl råkat hamna här tar du in det i diariet med ursprunglig inkomsttid bevarad (29 kap. 16 e § skollagen).{% endcall %}</div>
+    {% if epost_karantan %}
+    <table class="kortlista" id="epost-karantan-lista" aria-labelledby="epost-karantan-rubrik">
+        <thead>
+            <tr>
+                <th scope="col">Inkom</th>
+                <th scope="col">Från och ämne</th>
+                <th scope="col">Orsak</th>
+                <th scope="col">Åtgärd</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for m in epost_karantan %}
+            <tr>
+                <td class="nowrap">{{ m.inkom_at | datum }}</td>
+                <td><strong>{{ m.avsandare }}</strong><br>{{ m.amne }}{% if m.mottagare %}<br><small>Till: {{ m.mottagare }}</small>{% endif %}{% if m.utdrag %}<br><small>{{ m.utdrag }}</small>{% endif %}</td>
+                <td><span class="badge">{{ m.orsak }}</span></td>
+                <td class="knapprad">
+                    <form hx-post="/api/epost-filter/karantan/{{ m.id }}/slang" hx-disabled-elt="button" class="inline"><button type="submit" class="sekundar liten">Släng</button></form>
+                    <form hx-post="/api/epost-filter/karantan/{{ m.id }}/slang-ignorera" hx-disabled-elt="button" class="inline"><button type="submit" class="sekundar liten">Släng &amp; ignorera avsändaren</button></form>
+                    <form hx-post="/api/epost-filter/karantan/{{ m.id }}/ta-in" hx-disabled-elt="button" class="inline"><button type="submit" class="liten">Ta in i diariet</button></form>
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% if epost_karantan | length >= 2 %}
+    <div class="knapprad">
+        <form hx-post="/api/epost-filter/karantan/slang-alla" hx-disabled-elt="button" class="inline"><button type="submit" class="sekundar liten">Släng alla {{ epost_karantan | length }} bortsorterade</button></form>
+    </div>
+    {% endif %}
+    {% else %}
+    <p class="tom-text tom-ruta">Inga bortsorterade mejl väntar just nu.{% if epost_filter_stat.antal %} {{ epost_filter_stat.antal }} mejl har hoppats över automatiskt av dina regler.{% endif %}</p>
+    {% endif %}
+    <details id="epost-regler" class="sektion-under">
+        <summary><strong>Ignorerade avsändare och regler</strong> <small>({{ epost_regler | length }} {{ "aktiv regel" if epost_regler | length == 1 else "aktiva regler" }}{% if epost_filter_stat.antal %} · {{ epost_filter_stat.antal }} överhoppade mejl{% endif %})</small></summary>
+        <p><small>Mejl som matchar en regel nedan hoppas över helt innan diarieföring och utan att hamna i listan ovan.</small></p>
+        {% if epost_regler %}
+        <table class="kortlista" id="epost-regler-tabell">
+            <thead><tr><th scope="col">Typ</th><th scope="col">Värde</th><th scope="col"><span class="visually-hidden">Ta bort</span></th></tr></thead>
+            <tbody>
+            {% for r in epost_regler %}
+                <tr>
+                    <td>{{ r.typ_namn }}</td>
+                    <td><code>{{ r.varde }}</code>{% if r.notering %} <small>{{ r.notering }}</small>{% endif %}</td>
+                    <td class="knapprad"><form hx-post="/api/epost-filter/regler/ta-bort" hx-disabled-elt="button" class="inline"><input type="hidden" name="typ" value="{{ r.typ }}"><input type="hidden" name="varde" value="{{ r.varde }}"><button type="submit" class="sekundar liten">Ta bort</button></form></td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p class="tom-text">Inga ignoreringsregler tillagda än.</p>
+        {% endif %}
+        <form hx-post="/api/epost-filter/regler" hx-disabled-elt="button" class="knapprad" id="epost-regel-form" data-kraver-inmatning>
+            <label for="epost-regel-typ" class="visually-hidden">Regeltyp</label>
+            <select id="epost-regel-typ" name="typ">
+                {% for kod, namn in epost_regel_typer.items() %}<option value="{{ kod }}">{{ namn }}</option>{% endfor %}
+            </select>
+            <label for="epost-regel-varde" class="visually-hidden">Adress, domän eller ord</label>
+            <input type="text" id="epost-regel-varde" name="varde" required placeholder="t.ex. nextcloud@skolan.se eller alla@skolan.se" autocomplete="off">
+            <button type="submit" class="liten">Lägg till regel</button>
+        </form>
+    </details>
+    </details>
+
+    {# Rättelser att godkänna direkt i flik 1 Ta emot (IF6). #}
+    {% if rattelser %}
+    <details class="kort fallbar underkort" id="rattelser-kort" open>
+    <summary><span class="del-ikon">{{ ikon("penna") }}</span><h4 id="rattelser">Rättelser att godkänna</h4><span class="kort-om"><span class="badge badge-varning">{{ rattelser | length }} att granska</span></span></summary>
+    <ul class="lista">
+    {% for r in rattelser %}
+        <li><a href="/handlingar/{{ r.handling_id }}#rattelser">{{ r.beskrivning or ("Handling " ~ r.handling_id) }}</a>:
+            {{ falt_namn.get(r.falt, r.falt) }} → <strong>{% if (r.nytt_varde or "").startswith("[") %}{{ (r.nytt_varde | fran_json) | join(", ") or "ingen" }}{% else %}{{ r.nytt_varde }}{% endif %}</strong></li>
+    {% endfor %}
+    </ul>
+    </details>
+    {% endif %}
+
+    {# Nya taggar att godkänna direkt i flik 1 Ta emot (IF6). #}
+    {% if taggforslag %}
+    <details class="kort fallbar underkort" id="taggar-kort">
+    <summary><span class="del-ikon">{{ ikon("tagg") }}</span><h4 id="taggar">Nya taggar att godkänna</h4><span class="kort-om"><span class="badge">{{ taggforslag | length }} förslag</span></span></summary>
+    <div class="kort-hjalp-rad"><span>Godkänn bara allmänna ord som inte pekar ut en person.</span> {% call hjalp("taggar-hjalp", "Om taggförslag") %}Liknar förslaget en tagg som redan finns: avslå det. När du godkänner en tagg får handlingarna under <strong>Får taggen</strong> den.{% endcall %}</div>
+    <table id="taggforslag" class="staplad" aria-labelledby="taggar">
+        <thead><tr><th scope="col">Tagg</th><th scope="col">AI:ns motivering</th><th scope="col">Får taggen</th><th scope="col">Åtgärd</th></tr></thead>
+        <tbody>
+        {% for t in taggforslag %}
+        <tr>
+            <td><strong>{{ t.namn }}</strong></td>
+            <td data-etikett="AI:ns motivering">{{ t.beskrivning or "" }}</td>
+            <td class="tagg-kallor" data-etikett="Får taggen">{% for tk in t.kallor[:3] %}<a href="/handlingar/{{ tk.id }}"><span class="nowrap">{{ tk | diarienr }}</span> {{ tk.beskrivning or "" }}</a>{% if not loop.last %}<br>{% endif %}{% endfor %}{% if t.kallor | length > 3 %}<br><small>och {{ t.kallor | length - 3 }} till</small>{% endif %}</td>
+            <td class="knapprad">
+                <div class="tagg-knappar">
+                    <button type="button" hx-post="/api/taggar/{{ t.id }}/godkann" hx-disabled-elt="this">Godkänn</button>
+                    <button type="button" class="sekundar" hx-post="/api/taggar/{{ t.id }}/avsla" hx-disabled-elt="this" hx-confirm="Avslå taggen {{ t.namn }}?">Avslå</button>
+                </div>
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </details>
+    {% endif %}
+    </div>
+    {% endif %}
 </div>
 {% elif not idag_visa_alla and idag_aktiv_fas == k %}{% set ns_vald_tom.tom = true %}{% endif %}
 {% endfor %}
-{% if ovrigt_antal %}
-<div class="att-gora-fas fas-yta att-gora-ovrigt att-gora-eht" id="fas-ovrigt" role="tabpanel" aria-labelledby="flik-ovrigt" data-fas-panel="ovrigt"{% if not idag_visa_alla and idag_aktiv_fas != "ovrigt" %} hidden{% endif %}>
+{% if ovrigt_antal or huvudman_lista is not none %}
+{% set eht_rader = eht_punkter | rejectattr("url", "equalto", "/#huvudman-kort") | list if huvudman_lista is not none else eht_punkter %}
+<div class="{{ 'att-gora-fas' if ovrigt_antal else 'att-gora-fas-tom' }} fas-yta att-gora-ovrigt att-gora-eht" id="fas-ovrigt" role="tabpanel" aria-labelledby="flik-ovrigt" data-fas-panel="ovrigt"{% if not ovrigt_antal %} data-tom="1"{% endif %}{% if (idag_visa_alla and not ovrigt_antal) or (not idag_visa_alla and idag_aktiv_fas != "ovrigt") %} hidden{% endif %}>
     <h3 class="att-gora-fas-rubrik"><span class="fas-nr" aria-hidden="true">{{ ikon("personer") }}</span> <span class="fas">Elevärenden &amp; personal</span></h3>
     {{ tjanst_kort(tjanst, "fas-tjanst", "fas-tjanst-rubrik") }}
-    {% if eht_punkter %}
+    {% if eht_rader or huvudman_lista is not none %}
     <div class="att-gora-eht" id="fas-eht">
+        {% if eht_rader %}
         <h4>Elevärenden</h4>
         <ul class="att-gora">
-        {% for p in eht_punkter %}
+        {% for p in eht_rader %}
             <li><a href="{{ p.url }}">{{ p.text }}</a>{% if p.tid %} <span class="bricka {{ 'fel' if p.tid.startswith('Försenad') else ('varning' if p.tid == 'Senast i dag' else 'ok') }}">{{ p.tid }}</span>{% endif %}</li>
         {% endfor %}
         </ul>
+        {% endif %}
+        {% if huvudman_lista is not none %}
+        <div class="att-gora-underkort">
+        <details class="kort fallbar underkort{% if not huvudman_lista %} tom{% endif %}" id="huvudman-kort"{% if huvudman_lista %} open{% endif %}>
+        <summary><span class="del-ikon">{{ ikon("skicka") }}</span><h4 id="huvudman-kort-rubrik">Att anmäla till huvudman</h4><span class="kort-om">{% if huvudman_lista %}<span class="antal">{{ huvudman_lista | length }} {{ "anmälan" if huvudman_lista | length == 1 else "anmälningar" }}</span>{% else %}Inget att anmäla just nu{% endif %}</span></summary>
+        {% if huvudman_lista %}
+        <div class="kort-hjalp-rad"><span>Huvudman får bara en länk, inga namn.</span> {% call hjalp("huvudman-kort-hjalp", "Om anmälan till huvudman") %}{% set n = huvudman_lista | selectattr("sort", "equalto", "Kränkning") | list | length %}{% set m = huvudman_lista | length %}{% if n and n < m %}{{ n }} av dem {{ "är en kränkning" if n == 1 else "är kränkningar" }}. Klicka Anmäl på varje rad, läs igenom och skicka anmälan till huvudman.{% elif n %}Det finns {{ n }} {{ "kränkning" if n == 1 else "kränkningar" }} att anmäla till huvudman. Öppna ärendet, läs och klicka Skicka till huvudman.{% else %}Klicka Anmäl, granska sammanfattningen och skicka anmälan till huvudman.{% endif %}{% endcall %}</div>
+        <table class="kortlista" id="huvudman-att-anmala" aria-labelledby="huvudman-kort-rubrik">
+        <thead><tr><th scope="col">Ärende</th><th scope="col">Vad</th><th scope="col">Sedan</th><th scope="col"><span class="visually-hidden">Öppna</span></th></tr></thead>
+        <tbody>
+        {% for h in huvudman_lista %}
+        <tr><td>{{ h.arende_nr }}</td><td>{{ h.sort }}</td><td class="nowrap">{{ (h.sedan | datum).split(" ")[0] }}</td>
+        <td><a class="knapp sekundar" href="{{ h.lank }}">Anmäl</a></td></tr>
+        {% endfor %}
+        </tbody>
+        </table>
+        {% else %}
+        <p class="tom-text tom-ruta">Inget att anmäla just nu.</p>
+        {% endif %}
+        </details>
+        </div>
+        {% endif %}
     </div>
     {% endif %}
 </div>
@@ -109,26 +310,6 @@
     <a class="knapp sekundar liten" href="/kalendarium">{{ ikon("kalender") }}Kalendarium</a>
     {% if user.roll == "ADMIN" %}<a class="knapp sekundar liten" href="/gallring">{{ ikon("arkiv") }}Gallring</a>{% endif %}
 </nav>
-{% endif %}
-{% if huvudman_lista is not none %}
-{# Rektorn (användaren 2026-10-24 kväll, som Att granska): kränkningar att anmäla till huvudmannen. Ihopfälld när tom (2026-12-15). #}
-<details class="kort fallbar{% if not huvudman_lista %} tom{% endif %}" id="huvudman-kort"{% if huvudman_lista %} open{% endif %}>
-<summary><span class="del-ikon">{{ ikon("skicka") }}</span><h2 id="huvudman-kort-rubrik">Att anmäla till huvudman</h2><span class="kort-om">{% if huvudman_lista %}<span class="antal">{{ huvudman_lista | length }} {{ "anmälan" if huvudman_lista | length == 1 else "anmälningar" }}</span>{% else %}Inget att anmäla just nu{% endif %}</span></summary>
-{% if huvudman_lista %}
-<div class="kort-hjalp-rad"><span>Huvudman får bara en länk, inga namn.</span> {% call hjalp("huvudman-kort-hjalp", "Om anmälan till huvudman") %}{% set n = huvudman_lista | selectattr("sort", "equalto", "Kränkning") | list | length %}{% set m = huvudman_lista | length %}{% if n and n < m %}{{ n }} av dem {{ "är en kränkning" if n == 1 else "är kränkningar" }}. Klicka Anmäl på varje rad, läs igenom och skicka anmälan till huvudman.{% elif n %}Det finns {{ n }} {{ "kränkning" if n == 1 else "kränkningar" }} att anmäla till huvudman. Öppna ärendet, läs och klicka Skicka till huvudman.{% else %}Klicka Anmäl, granska sammanfattningen och skicka anmälan till huvudman.{% endif %}{% endcall %}</div>
-<table class="kortlista" id="huvudman-att-anmala" aria-labelledby="huvudman-kort-rubrik">
-<thead><tr><th scope="col">Ärende</th><th scope="col">Vad</th><th scope="col">Sedan</th><th scope="col"><span class="visually-hidden">Öppna</span></th></tr></thead>
-<tbody>
-{% for h in huvudman_lista %}
-<tr><td>{{ h.arende_nr }}</td><td>{{ h.sort }}</td><td class="nowrap">{{ (h.sedan | datum).split(" ")[0] }}</td>
-<td><a class="knapp sekundar" href="{{ h.lank }}">Anmäl</a></td></tr>
-{% endfor %}
-</tbody>
-</table>
-{% else %}
-<p class="tom-text tom-ruta">Inget att anmäla just nu.</p>
-{% endif %}
-</details>
 {% endif %}
 {% if kalender or styrdok %}
 {# Planering: vad som ska göras, när, och var man gör det. En rad per sak (användaren 2026-10-22: förut svårt att
@@ -163,186 +344,6 @@
 {% endif %}
 </details>
 {% endif %}
-{% if user.roll == "ADMIN" %}
-{# Hopfällt från början (användaren 2026-11-14). Rubrikraden visar hur många som är gröna, gula och röda, så att man
-   ser hur mycket som väntar (U6). Färgen är stegets (Ta emot); de små rutorna är AI-stödets säkerhet (status, F4). #}
-{% set g_antal = {} %}{% for h in ogranskade %}{% set _ = g_antal.update({(h.ai_sakerhet or "INGEN"): g_antal.get(h.ai_sakerhet or "INGEN", 0) + 1}) %}{% endfor %}
-{% set utan_ai = (g_antal.get("INGEN", 0)) - (ai_ko.antal if ai_ko else 0) %}
-<details class="kort fallbar fas-yta fas-in{% if not ogranskade %} tom{% endif %}" id="granska-kort">
-<summary><span class="del-ikon">{{ ikon("oga") }}</span><span class="fas fas-in">Ta emot</span><h2 id="att-granska-rubrik">Att granska</h2><span class="kort-om lage-rad" id="granska-lage">{% if ogranskade %}{% for k, en, fler in (("GRON", "grön", "gröna"), ("GUL", "gul", "gula"), ("ROD", "röd", "röda")) %}{% if g_antal[k] %}<span class="sakerhet sakerhet-{{ k }}">{{ g_antal[k] }} {{ en if g_antal[k] == 1 else fler }}</span> {% endif %}{% endfor %}{% if utan_ai > 0 %}<span class="badge">{{ utan_ai }} utan AI-förslag</span>{% endif %}{% else %}Inget att granska just nu{% endif %}{% if ai_ko %} <span class="badge">{{ ai_ko.antal }} väntar på AI-stödet</span>{% endif %}</span></summary>
-{% if ogranskade %}<div class="sektion-om"><span class="sektion-om-text">Hur granskar jag?</span> {% call hjalp("granska-tips", "Hur granskar jag?") %}{% if not ogranskade|selectattr("ai_sakerhet")|list %}Öppna handlingarna en och en, kontrollera uppgifterna och godkänn. AI-stödet har inte föreslagit något för dem.{% else %}AI-stödet har föreslagit uppgifter för de här handlingarna. Färgen visar hur noga du behöver granska: <span class="sakerhet sakerhet-GRON">Grön</span> AI-stödet var säkert, <span class="sakerhet sakerhet-GUL">Gul</span> kontrollera det som står på handlingen, <span class="sakerhet sakerhet-ROD">Röd</span> granska noga. De gröna är redan markerade. Titta igenom dem och klicka <strong>Godkänn markerade</strong>. Gula och röda öppnar du och kontrollerar en och en.{% endif %}{% endcall %}</div>{% endif %}
-{% if auto_godkann_antal is not none %}<p class="ledtext" id="auto-godkann-rad">Automatiskt godkännande är på: AI-stödets förslag godkänns direkt. {% if auto_godkann_antal %}<a href="/sok?granskning=auto">{{ auto_godkann_antal }} {{ "handling" if auto_godkann_antal == 1 else "handlingar" }}</a> har ingen människa granskat än. De syns inte i det öppna diariet förrän du har granskat dem.{% endif %} <a href="/installningar#auto-godkann">Ändra</a></p>{% endif %}
-{% if ai_ko %}
-{% if ai_puls_min is none or ai_puls_min > 10 %}
-{# Stopp i AI-stödet ska synas direkt på Idag som varning (användaren 2026-11-09). #}
-<p class="notis varning" role="status" id="ai-ko">
-{% if ai_puls_min is none %}AI-stödet har inte hört av sig än.{% else %}AI-stödet hördes senast för {{ ai_puls_min }} minuter sedan.{% endif %}
-{{ ai_ko.antal }} {{ "handling väntar" if ai_ko.antal == 1 else "handlingar väntar" }} på AI-stödets förslag{% if ai_ko.aldsta_min is not none %} (den äldsta i {{ ai_ko.aldsta_min }} minuter){% endif %}.{% if ai_aktivitet %} Just nu arbetar AI-stödet med en sak i taget ({{ ai_aktivitet.steg }}).{% endif %}
-Du kan fylla i uppgifterna själv genom att öppna handlingen.</p>
-{% else %}
-{# När AI-stödet arbetar aktivt genom kön rapporteras det lugnt i Fråga AI i stället för en extra ruta (beslut 2026-12-02). #}
-<div class="ai-jobb-krok" hidden data-ai-jobb='{{ ai_jobb_json({"id": "ai-ko:1", "status": "pagar", "tid": "lang", "passiv": true, "text": "Jag jobbar igenom kön: " ~ ai_ko.antal ~ (" handling väntar" if ai_ko.antal == 1 else " handlingar väntar") ~ " på förslag." ~ ((" Just nu arbetar jag med: " ~ ai_aktivitet.steg ~ ".") if ai_aktivitet else "") ~ " Du kan arbeta med annat under tiden — jag säger till här när kön är klar.", "url": "/#granska-kort", "lank_text": "Att granska"}) }}'></div>
-{% endif %}
-{% endif %}
-{% if granska_rader %}
-
-<form id="granska-form" hx-post="/api/granska" hx-disabled-elt="button">
-<table id="att-granska" class="kortlista" aria-labelledby="att-granska-rubrik">
-    <thead>
-        <tr>
-            <th scope="col"><span class="visually-hidden">Välj</span></th>
-            <th scope="col">Datum</th>
-            <th scope="col">Från</th>
-            <th scope="col">Granska</th>
-            <th scope="col">Beskrivning (AI-förslag)</th>
-            <th scope="col">Sekretess</th>
-        </tr>
-    </thead>
-    <tbody>
-    {% for h in granska_rader %}
-    {% if h.nyss_godkand %}
-    {# U10 (användaren 2026-11-14): handlingen som nyss godkändes står kvar en stund med en bock och försvinner sedan,
-       så att man ser att en sak är avbockad och var nästa står. app.js tar bort raden; utan skript står den kvar. #}
-    <tr class="nyss-godkand" data-nyss-godkand>
-        <td><div class="krymp"><span class="nyss-bock">{{ ikon("bock") }}</span></div></td>
-        <td class="nowrap k-datum"><div class="krymp">{{ (h.inkom_at or h.upprattad_at or "") | datum }}</div></td>
-        <td class="k-fran"><div class="krymp">{% if h.riktning == "UPPRATTAD" %}{{ h.upprattad_av or "–" }}{% else %}{{ (h.avsandare | kort_adress) or "–" }}{% endif %}</div></td>
-        <td class="k-sakerhet"><div class="krymp"><span class="badge badge-ok">Godkänd nu</span></div></td>
-        <td class="k-rubrik"><div class="krymp"><a href="/handlingar/{{ h.id }}">{{ h.beskrivning or h.filnamn or ("Handling " ~ h.id) }}</a></div></td>
-        <td class="k-sekr"><div class="krymp">{% for l in h.sekretess_lagrum | fran_json %}<span class="badge badge-varning">{{ l }}</span> {% else %}–{% endfor %}</div></td>
-    </tr>
-    {% else %}
-    <tr{% if h.nasta %} class="nasta-att-granska" data-nasta{% endif %}>
-        {# En handling med larm utan prövad sekretess, eller utan process, öppnas och godkänns på sin sida
-           (användaren 2026-11-09; granskningen 2026-11-11: Godkänn markerade gick förbi kravet). #}
-        {% set enkel = h.beskrivning and not h.hinder and h.ai_sakerhet == "GRON" %}
-        <td>{% if h.beskrivning and not h.hinder %}<input type="checkbox" name="handling_ids" value="{{ h.id }}" class="granska-check"{% if enkel %} checked{% endif %} aria-label="Välj {{ h.beskrivning }}">{% endif %}</td>
-        <td class="nowrap k-datum">{{ (h.inkom_at or h.upprattad_at or "") | datum }}</td>
-        <td class="k-fran">{% if h.riktning == "UPPRATTAD" %}{% if h.upprattad_av %}{{ h.upprattad_av }} <small class="eht-meta">upprättad</small>{% else %}–{% endif %}{% else %}{{ (h.avsandare | kort_adress) or "–" }}{% endif %}</td>
-        <td class="k-sakerhet">{% if h.ai_sakerhet %}<span class="sakerhet sakerhet-{{ h.ai_sakerhet }}" title="{{ (h.ai_sakerhet_skal | fran_json) | join(' ') }}">{{ sakerhet_text[h.ai_sakerhet] }}</span>{% else %}–{% endif %}</td>
-        <td class="k-rubrik"><a href="/handlingar/{{ h.id }}">{% if h.beskrivning %}{{ h.beskrivning }}{% else %}{{ h.filnamn or ("Handling " ~ h.id) }} <span class="badge">inget AI-förslag än</span>{% endif %}</a>{% if h.beskrivning and h.hinder == "larm" %} <span class="badge badge-varning">larm: öppna och pröva sekretessen</span>{% elif h.beskrivning and h.hinder == "begaran" %} <span class="badge badge-varning">begäran? öppna och bestäm</span>{% elif h.beskrivning and h.hinder == "process" %} <span class="badge badge-varning">saknar process: öppna</span>{% endif %}</td>
-        <td class="k-sekr">{% for l in h.sekretess_lagrum | fran_json %}<span class="badge badge-varning" title="AI:ns förslag – inte ett beslut">{{ l }}</span> {% else %}–{% endfor %}</td>
-    </tr>
-    {% endif %}
-    {% endfor %}
-    </tbody>
-</table>
-    {% if ogranskade %}<button type="submit" id="btn-godkann-markerade">Godkänn markerade</button>{% endif %}
-</form>
-{% if not ogranskade %}<p class="tom-text tom-ruta">Inget att granska just nu.</p>{% endif %}
-{% else %}
-<p class="tom-text tom-ruta">Inget att granska just nu.</p>
-{% endif %}
-</details>
-{# Bortsorterad e-post (karantän + ignoreringsregler före diariet, beslut av användaren 2026-12-16). Syns för både registrator och systemadmin. #}
-<details class="kort fallbar fas-yta fas-in{% if not epost_karantan %} tom{% endif %}" id="epost-karantan"{% if epost_karantan %} open{% endif %}>
-<summary><span class="del-ikon">{{ ikon("brev") }}</span><span class="fas fas-in">Ta emot</span><h2 id="epost-karantan-rubrik">Bortsorterad e-post</h2><span class="kort-om lage-rad">{% if epost_karantan %}<span class="badge badge-varning">{{ epost_karantan | length }} att kontrollera</span>{% else %}Inget att kontrollera{% endif %}{% if epost_regler %} <span class="badge">{{ epost_regler | length }} {{ "regel" if epost_regler | length == 1 else "regler" }}</span>{% endif %}</span></summary>
-<div class="kort-hjalp-rad"><span>Systemmejl och massutskick hamnar här i stället för att få diarienummer.</span> {% call hjalp("epost-karantan-hjalp", "Om Bortsorterad e-post") %}Automatiska mejl (t.ex. från Nextcloud, <code>noreply@</code> eller e-postlistor) läggs här utan diarienummer. Släng det som inte hör till diariet — eller klicka <strong>Släng och ignorera avsändaren</strong> så hoppas den avsändaren över automatiskt framöver. Om ett viktigt mejl råkat hamna här tar du in det i diariet med ursprunglig inkomsttid bevarad (29 kap. 16 e § skollagen).{% endcall %}</div>
-{% if epost_karantan %}
-<table class="kortlista" id="epost-karantan-lista" aria-labelledby="epost-karantan-rubrik">
-    <thead>
-        <tr>
-            <th scope="col">Inkom</th>
-            <th scope="col">Från och ämne</th>
-            <th scope="col">Orsak</th>
-            <th scope="col">Åtgärd</th>
-        </tr>
-    </thead>
-    <tbody>
-    {% for m in epost_karantan %}
-        <tr>
-            <td class="nowrap">{{ m.inkom_at | datum }}</td>
-            <td><strong>{{ m.avsandare }}</strong><br>{{ m.amne }}{% if m.mottagare %}<br><small>Till: {{ m.mottagare }}</small>{% endif %}{% if m.utdrag %}<br><small>{{ m.utdrag }}</small>{% endif %}</td>
-            <td><span class="badge">{{ m.orsak }}</span></td>
-            <td class="knapprad">
-                <form hx-post="/api/epost-filter/karantan/{{ m.id }}/slang" hx-disabled-elt="button" class="inline"><button type="submit" class="sekundar liten">Släng</button></form>
-                <form hx-post="/api/epost-filter/karantan/{{ m.id }}/slang-ignorera" hx-disabled-elt="button" class="inline"><button type="submit" class="sekundar liten">Släng &amp; ignorera avsändaren</button></form>
-                <form hx-post="/api/epost-filter/karantan/{{ m.id }}/ta-in" hx-disabled-elt="button" class="inline"><button type="submit" class="liten">Ta in i diariet</button></form>
-            </td>
-        </tr>
-    {% endfor %}
-    </tbody>
-</table>
-{% if epost_karantan | length >= 2 %}
-<div class="knapprad">
-    <form hx-post="/api/epost-filter/karantan/slang-alla" hx-disabled-elt="button" class="inline"><button type="submit" class="sekundar liten">Släng alla {{ epost_karantan | length }} bortsorterade</button></form>
-</div>
-{% endif %}
-{% else %}
-<p class="tom-text tom-ruta">Inga bortsorterade mejl väntar just nu.{% if epost_filter_stat.antal %} {{ epost_filter_stat.antal }} mejl har hoppats över automatiskt av dina regler.{% endif %}</p>
-{% endif %}
-<details id="epost-regler" class="sektion-under">
-    <summary><strong>Ignorerade avsändare och regler</strong> <small>({{ epost_regler | length }} {{ "aktiv regel" if epost_regler | length == 1 else "aktiva regler" }}{% if epost_filter_stat.antal %} · {{ epost_filter_stat.antal }} överhoppade mejl{% endif %})</small></summary>
-    <p><small>Mejl som matchar en regel nedan hoppas över helt innan diarieföring och utan att hamna i listan ovan.</small></p>
-    {% if epost_regler %}
-    <table class="kortlista" id="epost-regler-tabell">
-        <thead><tr><th scope="col">Typ</th><th scope="col">Värde</th><th scope="col"><span class="visually-hidden">Ta bort</span></th></tr></thead>
-        <tbody>
-        {% for r in epost_regler %}
-            <tr>
-                <td>{{ r.typ_namn }}</td>
-                <td><code>{{ r.varde }}</code>{% if r.notering %} <small>{{ r.notering }}</small>{% endif %}</td>
-                <td class="knapprad"><form hx-post="/api/epost-filter/regler/ta-bort" hx-disabled-elt="button" class="inline"><input type="hidden" name="typ" value="{{ r.typ }}"><input type="hidden" name="varde" value="{{ r.varde }}"><button type="submit" class="sekundar liten">Ta bort</button></form></td>
-            </tr>
-        {% endfor %}
-        </tbody>
-    </table>
-    {% else %}
-    <p class="tom-text">Inga ignoreringsregler tillagda än.</p>
-    {% endif %}
-    <form hx-post="/api/epost-filter/regler" hx-disabled-elt="button" class="knapprad" id="epost-regel-form" data-kraver-inmatning>
-        <label for="epost-regel-typ" class="visually-hidden">Regeltyp</label>
-        <select id="epost-regel-typ" name="typ">
-            {% for kod, namn in epost_regel_typer.items() %}<option value="{{ kod }}">{{ namn }}</option>{% endfor %}
-        </select>
-        <label for="epost-regel-varde" class="visually-hidden">Adress, domän eller ord</label>
-        <input type="text" id="epost-regel-varde" name="varde" required placeholder="t.ex. nextcloud@skolan.se eller alla@skolan.se" autocomplete="off">
-        <button type="submit" class="liten">Lägg till regel</button>
-    </form>
-</details>
-</details>
-{% endif %}
 {% include "_idag_pagaende.html" %}
 {% include "_idag_sedan_sist.html" %}
-
-{# Rättelser godkänns bara av registratorn (/api/rattelser/{id}/godkann kräver ADMIN). Användaren 2026-11-12:
-   beslutsfattaren ska inte se dem. #}
-{% if rattelser and user.roll == "ADMIN" %}
-<section class="kort fas-yta fas-in" aria-labelledby="rattelser">
-<p class="fas fas-in">Ta emot</p>
-<h2 id="rattelser"><span class="del-ikon">{{ ikon("penna") }}</span>Rättelser att godkänna</h2>
-<ul class="lista">
-{% for r in rattelser %}
-    <li><a href="/handlingar/{{ r.handling_id }}#rattelser">{{ r.beskrivning or ("Handling " ~ r.handling_id) }}</a>:
-        {{ falt_namn.get(r.falt, r.falt) }} → <strong>{% if (r.nytt_varde or "").startswith("[") %}{{ (r.nytt_varde | fran_json) | join(", ") or "ingen" }}{% else %}{{ r.nytt_varde }}{% endif %}</strong></li>
-{% endfor %}
-</ul>
-</section>
-{% endif %}
-
-{% if taggforslag and user.roll == "ADMIN" %}
-<section class="kort fas-yta fas-in" aria-labelledby="taggar">
-<p class="fas fas-in">Ta emot</p>
-<h2 id="taggar"><span class="del-ikon">{{ ikon("tagg") }}</span>Nya taggar att godkänna {% call hjalp("taggar-hjalp", "Om taggförslag") %}Godkänn bara allmänna ord som inte pekar ut en person. Liknar förslaget en tagg som redan finns: avslå det. När du godkänner en tagg får handlingarna under <strong>Får taggen</strong> den.{% endcall %}</h2>
-<table id="taggforslag" class="staplad" aria-labelledby="taggar">
-    <thead><tr><th scope="col">Tagg</th><th scope="col">AI:ns motivering</th><th scope="col">Får taggen</th><th scope="col">Åtgärd</th></tr></thead>
-    <tbody>
-    {% for t in taggforslag %}
-    <tr>
-        <td><strong>{{ t.namn }}</strong></td>
-        <td data-etikett="AI:ns motivering">{{ t.beskrivning or "" }}</td>
-        <td class="tagg-kallor" data-etikett="Får taggen">{% for k in t.kallor[:3] %}<a href="/handlingar/{{ k.id }}"><span class="nowrap">{{ k | diarienr }}</span> {{ k.beskrivning or "" }}</a>{% if not loop.last %}<br>{% endif %}{% endfor %}{% if t.kallor | length > 3 %}<br><small>och {{ t.kallor | length - 3 }} till</small>{% endif %}</td>
-        <td class="knapprad">
-            <div class="tagg-knappar">
-                <button type="button" hx-post="/api/taggar/{{ t.id }}/godkann" hx-disabled-elt="this">Godkänn</button>
-                <button type="button" class="sekundar" hx-post="/api/taggar/{{ t.id }}/avsla" hx-disabled-elt="this" hx-confirm="Avslå taggen {{ t.namn }}?">Avslå</button>
-            </div>
-        </td>
-    </tr>
-    {% endfor %}
-    </tbody>
-</table>
-</section>
-{% endif %}
-
 {% endblock %}

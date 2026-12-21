@@ -6,7 +6,7 @@
 ## Syfte
 Göra **Väntar på dig** (`#att-gora`) på Idag lugnare och mindre överväldigande genom att låta stegen i rubrikraden fungera som flikar där bara **ett steg i taget** visas, med en diskret sparad kryssruta för den som vill fälla ut alla steg samtidigt.
 
-## Beslutade regler (IF1–IF5)
+## Beslutade regler (IF1–IF6)
 
 | ID | Regel |
 |---|---|
@@ -15,6 +15,7 @@ Göra **Väntar på dig** (`#att-gora`) på Idag lugnare och mindre överväldig
 | **IF3** | **Extra flik för Elevärenden & personal:** `tjanst_kort` (`#fas-tjanst`) och `Elevärenden` (`#fas-eht`) samlas i panelen `#fas-ovrigt` under den femte fliken i samma flikrad. (`#fas-system` visas fortfarande bara för `SYSADMIN`.) |
 | **IF4** | **Diskret sparad kryssruta "Visa alla":** En diskret kryssruta `#idag-visa-alla` i huvudet på `#att-gora` fäller ut alla icke-tomma paneler samtidigt när den är ikryssad och fäller ihop till en flik igen när den bockas ur. Läget sparas per användare i databasen (`anvandare.idag_visa_alla`, `POST /api/konto/idag-visa-alla`, roller `ADMIN`, `BESLUTSFATTARE`, `SYSADMIN`) tills användaren bockar ur den. |
 | **IF5** | **Progressiv förbättring & tillgänglighet:** Klick på flik växlar omedelbart via `app.js` (`data-idag-flikar`, uppdaterar `?fas=` med `history.replaceState` och stöder piltangenter), men fungerar även utan JavaScript via vanliga `/?fas=...`-länkar. Tomma flikar är klickbara och visar en lugn tomtext (`#fas-tom-flik`) utan att duplicera tomma lådor i sidans HTML. |
+| **IF6** | **Arbetsytorna direkt i sin flik (beslut av användaren 2026-12-21):** För `ADMIN` flyttas `Att granska` (`#granska-kort`), `Bortsorterad e-post` (`#epost-karantan`), `Rättelser att godkänna` (`#rattelser`) och `Nya taggar att godkänna` (`#taggforslag`) direkt in i fliken **`1 Ta emot`** (`#fas-in`), utan duplicerade hopplänkar. För `BESLUTSFATTARE` flyttas `Att anmäla till huvudman` (`#huvudman-kort`) direkt in i femte fliken **`Elevärenden & personal`** (`#fas-ovrigt` / `#fas-eht`), utan duplicerad hopplänk. Ankarlänkar som `/#granska-kort` och `/#huvudman-kort` aktiverar automatiskt rätt flik i `app.js`. |
 
 ## Filer som berörs
 - Schema & migration: `src/diarium/db.py`, `docs/reference/data-model.md`
@@ -29,3 +30,4 @@ Göra **Väntar på dig** (`#att-gora`) på Idag lugnare och mindre överväldig
 | Plan & misslyckade tester | Klart | `tests/test_idag_flikar.py` |
 | DB, API, UI, CSS & JS | Klart | `db.py`, `api.py`, `guide.py`, `ui.py`, `idag.html`, `app.css`, `app.js`, referensdocs |
 | Visuell kontroll (Chrome + `gemini-helium`), full testsvit & demo | Klart | 5/5 visuella kontroller OK (desktop + mobil 390 px), full testsvit grön, driftsatt på demo |
+| IF6: `Ta emot`-korten och `Att anmäla till huvudman` i sina flikar | Klart | `#granska-kort`, `#epost-karantan`, `#rattelser`, `#taggforslag` i `#fas-in`; `#huvudman-kort` i `#fas-ovrigt`; ankaröppning i `app.js`; visuellt verifierat med Chrome + `gemini-helium` |

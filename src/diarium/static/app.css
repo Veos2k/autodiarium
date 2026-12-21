@@ -1820,6 +1820,18 @@ ol.fasflode.idag-flikar li > a[aria-selected="true"] .fas-nr { background: var(-
 .att-gora-ovrigt .att-gora-eht > h4 { margin: 0 0 .35rem; font-size: .95rem; color: var(--text); }
 .att-gora-ovrigt > #fas-tjanst { margin: 0 0 .65rem; }
 .att-gora-ovrigt > #fas-tjanst:last-child { margin-bottom: 0; }
+.att-gora-underkort { display: flex; flex-direction: column; gap: .6rem; margin-top: .65rem; }
+.att-gora-underkort:first-child, .att-gora-fas-rubrik + .att-gora-underkort { margin-top: 0; }
+.att-gora-underkort > details.kort.underkort { margin: 0; background: var(--surface); border: 1px solid var(--border); box-shadow: none; }
+.att-gora-underkort > details.kort.underkort.tom { background: color-mix(in srgb, var(--surface) 78%, var(--surface-2)); }
+.att-gora-underkort > details.kort.underkort > summary:has(> .del-ikon) { --px: 1rem; --py: .7rem; --ik: 2.25rem; }
+.att-gora-underkort > details.kort.underkort > summary:has(> .del-ikon) > .del-ikon .ikon-svg { width: 1.2rem; height: 1.2rem; }
+.att-gora-underkort > details.kort.underkort > summary h4 { font-size: 1rem; font-weight: 700; color: var(--text); }
+.att-gora-underkort > details.kort.underkort.tom > summary h4 { color: var(--muted); }
+.att-gora-underkort > details.kort.underkort[open] > summary:has(> .del-ikon) { margin-bottom: .75rem; }
+.att-gora-underkort > details.kort.underkort[open] { padding-bottom: .9rem; }
+.att-gora-underkort > details.kort.underkort > :not(summary) { margin-left: 1rem; margin-right: 1rem; }
+.att-gora-underkort > details.kort.underkort > table { width: calc(100% - 2rem); }
 .att-gora-tom-flik { padding: .75rem 1rem; border-radius: var(--radie); background: var(--surface-2); border: 1px dashed var(--border); }
 #att-gora > .tom-text { color: var(--muted); }
 @media (max-width: 960px) {
@@ -4199,7 +4211,7 @@ details:is(.kort, .installning) > summary:has(> .del-ikon)::after { content: "";
   rotate: -45deg; transition: rotate .15s; }
 details:is(.kort, .installning)[open] > summary:has(> .del-ikon)::after { rotate: 45deg; }
 details:is(.kort, .installning) > summary:has(> .del-ikon) > * { flex: none; max-width: 100%; }
-details:is(.kort, .installning) > summary:has(> .del-ikon) :is(h2, h3, .sum-rubrik) { display: block; margin: 0; flex: none; }
+details:is(.kort, .installning) > summary:has(> .del-ikon) :is(h2, h3, h4, .sum-rubrik) { display: block; margin: 0; flex: none; }
 details:is(.kort, .installning) > summary:has(> .del-ikon) > :is(.kort-om, .begaran-meta, .del-status, .eht-fall-tal) {
   display: block; margin: .15rem 0 0; font-size: .9rem; color: var(--muted); font-weight: 400; }
 details:is(.kort, .installning) > summary:has(> .del-ikon) > .eht-fall-tal { display: flex; width: auto; margin-left: 0; }

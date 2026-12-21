@@ -169,10 +169,10 @@ def test_granska_leder_till_nasta_handling(env):
     logga_in(client, "ADMIN")
     kvar = _ogranskade(db)
     assert len(kvar) >= 2
-    # Ändrat medvetet (användaren 2026-11-14): punkten Granska leder till listan Att granska på Idag, som fälls ut.
-    # Förut ledde den direkt till den första handlingen.
+    # Ändrat medvetet (beslut av användaren 2026-12-21, docs/plan/2026-12-21_idag_flikar.md, IF6):
+    # Att granska (#granska-kort) ligger nu direkt inne i fliken 1 Ta emot (#fas-in) utan duplicerad hopplänk.
     idag = _soup(client, "/")
-    assert idag.select_one('#att-gora #fas-in a[href="/#granska-kort"]')
+    assert idag.select_one('#att-gora #fas-in details#granska-kort')
     assert idag.select_one(f'details#granska-kort #att-granska a[href="/handlingar/{kvar[0]}"]')
     s = _soup(client, f"/handlingar/{kvar[0]}")
     assert s.find("a", href="/") and "Fortsätt senare" in s.get_text()

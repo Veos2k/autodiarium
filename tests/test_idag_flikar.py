@@ -98,3 +98,34 @@ def test_idag_visa_alla_kryssruta_sparas_och_behorighet(env):
     for roll in ("REVISOR", "EHT", "HUVUDMAN"):
         logga_in(client, roll)
         assert client.post("/api/konto/idag-visa-alla", data={"visa_alla": "1"}, headers=_h(client)).status_code == 403
+
+
+def test_ta_emot_kort_och_huvudman_kort_ligger_i_sina_flikar(env):
+    """IF6: Att granska, Bortsorterad e-post, Rättelser och Taggförslag ligger i flik 1 (#fas-in),
+    och Att anmäla till huvudman ligger i flik 5 (#fas-ovrigt) — inga lösa Ta emot-kort utanför #att-gora."""
+    client, _ = env
+    logga_in(client, "ADMIN")
+    s = _soup(client.get("/"))
+    fas_in = s.select_one("#att-gora #fas-in")
+    assert fas_in is not None
+    assert fas_in.select_one("#granska-kort") is not None
+    assert fas_in.select_one("#epost-karantan") is not None
+    # Inga duplicerade hopplänkar till kort som redan ligger i samma flik.
+    assert fas_in.select_one('a[href="/#granska-kort"]') is None
+    assert fas_in.select_one('a[href="/#epost-karantan"]') is None
+    assert fas_in.select_one('a[href="/#rattelser"]') is None
+    assert fas_in.select_one('a[href="/#taggar"]') is None
+    # Inga lösa fas-in-kort utanför #att-gora.
+    utanfor = [el for el in s.select(".fas-in") if not el.find_parent(id="att-gora")]
+    assert utanfor == [], [el.get("id") for el in utanfor]
+
+    # BESLUTSFATTARE: #huvudman-kort ligger inne i #att-gora #fas-ovrigt (flik 5), utan duplicerad hopplänk.
+    logga_in(client, "BESLUTSFATTARE")
+    s_bo = _soup(client.get("/"))
+    fas_ov = s_bo.select_one("#att-gora #fas-ovrigt")
+    assert fas_ov is not None
+    assert fas_ov.select_one("#huvudman-kort") is not None
+    assert fas_ov.select_one('a[href="/#huvudman-kort"]') is None
+    # Negativt: BESLUTSFATTARE ser fortfarande inte ADMIN:s Ta emot-kort.
+    assert s_bo.select_one("#granska-kort") is None
+    assert s_bo.select_one("#epost-karantan") is None
