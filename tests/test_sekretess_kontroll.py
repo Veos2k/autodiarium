@@ -80,7 +80,7 @@ def test_radens_text_forklarar_ordningen(env):
     client, db = env
     logga_in(client, "ADMIN")
     sida = client.get(f"/handlingar/{_hid(db)}").text
-    assert "Först: låt AI-stödet kontrollera anledningen" in sida
+    assert "Låt AI-stödet kontrollera anledningen" in sida
     assert "Först den här. Därefter kan du spara." not in sida, "texten ovanför räcker (användaren 2026-10-20)"
 
 

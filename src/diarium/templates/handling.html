@@ -148,7 +148,7 @@
 </table>
 <div id="sekretess-kontroll-rad" hidden class="notis info">
     <h3>Varför ändrar du sekretessen?</h3>
-    <p>Först: låt AI-stödet kontrollera anledningen. Därefter kan du spara. Du bestämmer – och om AI-stödet inte svarar får du ändå knappen för att spara manuellt.</p>
+    <p>Låt AI-stödet kontrollera anledningen. Sedan sparar du. Du bestämmer, och kan spara också om AI-stödet inte svarar.</p>
     <div class="form-row">
         <label for="f-sekretess-skal">Anledning</label>
         {# Fältet låses lugnt medan AI:n kontrollerar; Fråga AI berättar vad som pågår (beslut 2026-12-02). #}
@@ -307,7 +307,7 @@ klicka <strong>Godkänn utan process</strong>. Det sparas i loggen.</p>
 </form>
 </div>{% endif %}
 {% if kan_begaran %}<div class="flikpanel" id="starta-begaran" hidden>
-<div class="statusrad"><small>Om handlingen är en begäran och AI-stödet inte har upptäckt det. Gäller det en begäran om radering enligt GDPR? Välj fliken <strong>Starta nytt ärende</strong> → <em>Begäran om radering (GDPR)</em>.</small> {% call hjalp() %}Använd det här om handlingen är en begäran om allmän handling eller ett registerutdrag, och AI-stödet inte har upptäckt det. Handlingen visas i sin helhet på begäransidan.{% endcall %}</div>
+<div class="statusrad"><small>Är handlingen en begäran? Gäller den radering enligt GDPR: välj fliken <strong>Starta nytt ärende</strong> → <em>Begäran om radering (GDPR)</em>.</small> {% call hjalp() %}Använd det här om handlingen är en begäran om allmän handling eller ett registerutdrag, och AI-stödet inte har upptäckt det. Handlingen visas i sin helhet på begäransidan.{% endcall %}</div>
 <form hx-post="/api/begaran" hx-disabled-elt="button">
     <input type="hidden" name="kalla_handling_id" value="{{ handling.id }}">
     <div class="form-row">

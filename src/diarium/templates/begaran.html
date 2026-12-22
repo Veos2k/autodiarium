@@ -84,7 +84,6 @@
 </form>
 <details class="svarsmall">
 <summary>Kvitto till personen</summary>
-<p><small>Kopiera texten om personen vill ha ett kvitto.</small></p>
 <textarea id="kvitto-hamtat" readonly rows="9" aria-label="Kvitto till personen">{{ lev.kvitto }}</textarea>
 <p><button type="button" class="sekundar" data-kopiera="kvitto-hamtat" data-kopierat="Texten är kopierad. Klistra in den i ditt kvitto.">Kopiera</button></p>
 </details>
@@ -99,7 +98,7 @@
 <div class="notis klar din-del-klar" id="din-del-klar" role="status"{% if registrator_skickar.just_klar %} data-kvitto="sida"{% endif %}>
     <div class="din-del-text">
         <p class="din-del-rubrik"><strong>Beslutet är fattat – du är klar med din del.</strong></p>
-        <p>Registratorn skickar nu beslutet och svaret till personen. Begäran är borta från <em>Väntar på dig</em> på Idag – men du kan ändå skicka svaret själv under <em>Nästa steg</em> nedan om du vill. {% if registrator_skickar.idag_kvar == 0 %}Du har inget mer som väntar på dig på Idag.{% elif registrator_skickar.idag_kvar == 1 %}Du har 1 sak kvar under Väntar på dig på Idag.{% else %}Du har {{ registrator_skickar.idag_kvar }} saker kvar under Väntar på dig på Idag.{% endif %}</p>
+        <p>Registratorn skickar beslutet och svaret till personen. Begäran är borta från <em>Väntar på dig</em>. Du kan också skicka svaret själv under <em>Nästa steg</em>. {% if registrator_skickar.idag_kvar == 0 %}Du har inget mer som väntar på dig på Idag.{% elif registrator_skickar.idag_kvar == 1 %}Du har 1 sak kvar under Väntar på dig på Idag.{% else %}Du har {{ registrator_skickar.idag_kvar }} saker kvar under Väntar på dig på Idag.{% endif %}</p>
     </div>
     <p class="din-del-knappar"><a class="knapp" href="/">Tillbaka till Idag</a></p>
 </div>
@@ -356,7 +355,7 @@ Var AI-stödet sökte står i svaret till personen. Sökorden står inte där.</
     {% endfor %}
     </tbody>
 </table></div>
-{% if antal > traffar | length + valda | length %}<p><small>Visar de första 30 träffarna. Hittar du inte det du söker? Gör sökningen smalare.</small></p>{% endif %}
+{% if antal > traffar | length + valda | length %}<p><small>Visar de första 30 träffarna. Gör sökningen smalare för att se fler.</small></p>{% endif %}
 {% else %}
 <p>Inga fler träffar.</p>
 {% endif %}
@@ -670,7 +669,7 @@ begäran blir klar och ärendet avslutas.{% if not svar_skicka.epost %} Sedan sk
 </details>
 {% else %}
 <details class="kort fallbar" id="registrering">
-<summary><span class="del-ikon">{{ ikon("penna") }}</span><h2>Ändra registreringen</h2><span class="kort-om">Vad som begärs, hur och när begäran kom in, och vilken typ den är.</span></summary>
+<summary><span class="del-ikon">{{ ikon("penna") }}</span><h2>Ändra registreringen</h2><span class="kort-om">Vad som begärs, datum och typ</span></summary>
 <form hx-post="/api/begaran/{{ b.id }}/registrering" hx-disabled-elt="button" data-kraver-inmatning>
     <div class="form-row">
         <label for="reg-text">Vad begärs?</label>

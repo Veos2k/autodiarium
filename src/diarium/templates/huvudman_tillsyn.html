@@ -16,7 +16,7 @@
 </section>
 <section class="kort" id="arsrapport" aria-labelledby="arsrapport-rubrik">
 <h2 id="arsrapport-rubrik"><span class="del-ikon">{{ ikon("ladda_ner") }}</span>Årsrapport</h2>
-<p>En PDF för ett år: statistiken, tillsynen, styrdokumentens läge och incidenterna. Bara antal, inga namn. Till exempel till styrelsens sista sammanträde för året eller till årsstämman.</p>
+<p>En PDF för ett år: statistiken, tillsynen, styrdokumentens läge och incidenterna. Bara antal, inga namn.</p>
 <form method="get" action="/huvudman/arsrapport.pdf" class="knapprad">
     <label for="arsrapport-ar">År</label>
     <select id="arsrapport-ar" name="ar">{% for a in ar_lista %}<option value="{{ a }}">{{ a }}</option>{% endfor %}</select>
@@ -25,7 +25,7 @@
 </section>
 <section class="kort amne-incident" id="incidenter" aria-labelledby="incidenter-rubrik">
 <h2 id="incidenter-rubrik"><span class="del-ikon">{{ ikon("las") }}</span>Personuppgiftsincidenter</h2>
-<p class="ledtext">En incident ska anmälas till IMY inom 72 timmar, eller så skrivs det ner varför det inte behövs (dataskyddsförordningen artikel 33). Registratorn gör det. Rubrikerna står inte här: de kan ha namn.</p>
+<p class="ledtext">En incident ska anmälas till IMY inom 72 timmar, eller så skrivs det ner varför det inte behövs (dataskyddsförordningen artikel 33). Registratorn gör det.</p>
 {% include "_incidenter.html" %}
 </section>
 {% endblock %}

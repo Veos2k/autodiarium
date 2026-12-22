@@ -91,5 +91,5 @@
 {% else %}<p>Inga kopior sparas på filservern. Systemadministratören väljer mappen under {% if styrelsen %}Inställningar, Styrdokument{% else %}<a href="/installningar#styrdokument">Inställningar, Styrdokument</a>{% endif %}.</p>{% endif %}
 {% if mapp_fel and not styrelsen %}<p class="notis varning" role="status" id="mapp-fel">{{ mapp_fel }} Kontrollera mappen under Inställningar.</p>{% endif %}
 </details>
-<p><small>Datumen för översyn står i {% if styrelsen %}kalendariet{% else %}<a href="/kalendarium">kalendariet</a>{% endif %}, med påminnelser. Styrdokumenten ses över minst en gång om året. Ett dokument som fastställdes för mer än ett år sedan står under Dags att se över. Det gäller ändå tills ett nytt är registrerat.</small></p>
+<p><small>Datumen för översyn står i {% if styrelsen %}kalendariet{% else %}<a href="/kalendarium">kalendariet</a>{% endif %}, med påminnelser. Ett dokument ses över varje år, och gäller tills ett nytt är registrerat.</small></p>
 {% endblock %}

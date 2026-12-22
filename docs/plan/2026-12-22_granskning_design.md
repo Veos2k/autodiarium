@@ -20,22 +20,22 @@ som står under GD1–GD4. Allt annat i tabellen är granskningens förslag i de
 | Del | Vad | Status |
 |---|---|---|
 | P0 | Den öppna demon | Klart, driftsatt |
-| P1 | Samma diarienummer överallt i det öppna diariet, och sökningen hittar det | |
-| P2 | Översta knappen på en begäran går till bekräftelsen | |
-| P3 | Anmälan: en stegrad, och vilka det gäller en gång | |
-| P4 | Huvudmannens klagomål: ett besked medan texten kontrolleras | |
-| P5 | Elevkortet och styrdokumentsidan på mobilen | |
-| P6 | Så arbetar vi för huvudmannen | |
-| P7 | Huvudmannens sökning, och andra långsamma ställen | |
-| P8 | Ett besked efter beslutet, inte två | |
+| P1 | Samma diarienummer överallt i det öppna diariet, och sökningen hittar det | Klart. Ett sekretessmarkerat ärendes nummer syntes också i portalen: rättat |
+| P2 | Översta knappen på en begäran går till bekräftelsen | Klart |
+| P3 | Anmälan: en stegrad, och vilka det gäller en gång | Klart |
+| P4 | Huvudmannens klagomål: ett besked medan texten kontrolleras | Klart. Ordningen: kvitto, jäv, beredare |
+| P5 | Elevkortet och styrdokumentsidan på mobilen | Klart |
+| P6 | Så arbetar vi för huvudmannen | Klart |
+| P7 | Huvudmannens sökning, och andra långsamma ställen | Klart: 3,6 s till 0,16 s med 3 000 ärenden, samma text |
+| P8 | Ett besked efter beslutet, inte två | Klart |
 | P9 | Dela de längsta funktionerna | Efter lanseringen |
-| D1 | Enstaka kränkning | |
-| D2 | Elevhälsan: nästa uppgift per ärende | |
-| D3 | Idag: arbetet först | |
-| D4 | Förhandsgranskningen (GD1) | |
-| D5 | Sekretessvalen med vanliga ord | |
-| D6 | Hjälpen: ? i chatten (GD2), mindre text (GD3), färre ställen | |
-| D7 | Beslut: en stegrad, en handling i taget | |
-| D8 | Personalingång: det som väntar först | |
-| D9 | Styrelsen: en lista inför nästa möte | |
-| D10 | Temats bild (GD4) | |
+| D1 | Enstaka kränkning | Klart |
+| D2 | Elevhälsan: nästa uppgift per ärende | Klart |
+| D3 | Idag: arbetet först | Klart |
+| D4 | Förhandsgranskningen (GD1) | Klart |
+| D5 | Sekretessvalen med vanliga ord | Klart |
+| D6 | Hjälpen: ? i chatten (GD2), mindre text (GD3), färre ställen | Klart. GD3: de dagliga sidorna och styrelsens sidor |
+| D7 | Beslut: en stegrad, en handling i taget | Klart |
+| D8 | Personalingång: det som väntar först | Klart. Olycksfall står kvar bland de vanliga valen |
+| D9 | Styrelsen: en lista inför nästa möte | Klart. Rubriken heter Att göra |
+| D10 | Temats bild (GD4) | Klart |

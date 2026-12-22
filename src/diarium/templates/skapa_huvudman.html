@@ -6,12 +6,12 @@
 {% block content %}
 <section class="kort fas-ram fas-in" id="nytt-klagomal" aria-labelledby="nytt-klagomal-rubrik">
 <h2 id="nytt-klagomal-rubrik"><span class="del-ikon">{{ ikon("chatt") }}</span>Nytt klagomål till huvudman</h2>
-<p class="ledtext">Har någon vänt sig direkt till dig eller styrelsen med ett klagomål mot utbildningen? Dra in mejlet eller dokumentet nedan så läser AI-stödet innehållet och fyller i fälten som förslag, eller fyll i själv (skollagen 4 kap. 8 §).</p>
+<p class="ledtext">Lägg in mejlet eller dokumentet, så föreslår AI-stödet det som ska stå i fälten. Du kan också fylla i själv.</p>
 <form hx-post="/api/klagomal" hx-encoding="multipart/form-data" hx-disabled-elt="button" data-kraver-inmatning data-klagomal-ai="/api/klagomal/analysera">
     <label class="slapp" for="skapa-filer" id="slapp">
         <span class="slapp-ikon">{{ ikon("ladda_upp") }}</span>
         <strong>Dra mejlet eller filerna hit</strong> eller klicka och välj dem.<br>
-        <small>Frivilligt (högst {{ max_filer }} filer, till exempel .eml, .msg, .pdf eller bild). AI-stödet läser innehållet och fyller i fälten nedan som förslag. Filerna registreras i diariet när du sparar.</small>
+        <small>Frivilligt (högst {{ max_filer }} filer, till exempel .eml, .msg, .pdf eller bild). Filerna registreras i diariet när du sparar.</small>
         <input type="file" id="skapa-filer" name="filer" multiple>
     </label>
     <ul id="skapa-fillista" class="fillista" aria-live="polite"></ul>
