@@ -1,0 +1,63 @@
+{# Korten för elevärenden som väntar (eht_vantar.py). Samma på /eht och i fliken Elevärenden & personal på Idag
+   (beslut av användaren 2026-12-22, NS9 i docs/plan/2026-12-22_granskning_design.md). #}
+{% macro elevarende_kort(g, ta=false) -%}
+<article class="vantar-grupp{{ " vantar-klar" if g.avsluta }}{{ " ta-kort" if ta }}" id="kort-{{ g.id }}" aria-labelledby="vg-{{ g.id }}">
+    <header class="vantar-grupp-topp">
+        <span class="vantar-typ">{{ arende_typer.get(g.typ, g.typ) }}</span>
+        <h3 id="vg-{{ g.id }}"><a class="eht-titel" href="/eht/arenden/{{ g.id }}">{{ g.arende_nr }} · {{ g.rubrik }}</a></h3>
+        <p class="vantar-grupp-meta">
+            {% if g.elever %}<span class="visually-hidden">Elever: </span>{% for e in g.elever %}<span class="elev-chip">{{ e.namn }}{% if e.klass %} <small>{{ e.klass }}</small>{% endif %}</span>{% endfor %}{% endif %}
+            <span class="vantar-steg">{% if ta %}Inkom {{ g.oppnad_at | dag }}{% else %}{{ g.klara }} av {{ g.alla }} uppgifter klara{% endif %}</span>
+        </p>
+    </header>
+    {% if g.avsluta %}
+    <div class="vantar-avsluta">
+        <p class="vantar-avsluta-text"><span class="bricka ok">Klar att avsluta</span> <strong>Alla uppgifter är gjorda.</strong> Kvar är att avsluta ärendet. Läs förslaget och ändra om något saknas.</p>
+        <form hx-post="/api/arenden/{{ g.id }}/avsluta?stanna=1" hx-disabled-elt="find button" hx-confirm="Ärende {{ g.arende_nr }} avslutas. Fortsätt?">
+            <div class="form-row">
+                <label for="avsluta-{{ g.id }}">Vad utreddes, och vad gjordes? (inga namn)</label>
+                <textarea id="avsluta-{{ g.id }}" name="anteckning" maxlength="500" minlength="10" rows="3" required data-formulera="anteckning" data-renskriv>{{ g.forslag or "" }}</textarea>
+            </div>
+            <button type="submit" class="vantar-avsluta-knapp">Avsluta ärendet</button>
+        </form>
+    </div>
+    {% elif g.uppgifter %}
+    <ul class="vantar-uppgifter">
+    {% for v in g.uppgifter %}
+        <li class="vantar-uppgift">
+            <span class="sort-markering sort-{{ v.sort }}">{{ v.sort_text }}</span>
+            <div class="vantar-uppgift-text">
+                <a class="eht-titel" href="{{ v.lank }}">{{ v.titel }}</a>
+                {% if v.forklaring %}<span class="eht-meta">{{ v.forklaring }}</span>{% endif %}
+                {% if v.ersatter %}<span class="eht-meta">Du ersätter {{ v.ersatter }}</span>{% endif %}
+            </div>
+            {% if v.kvar %}<span class="bricka {{ v.kvar.niva }}">{{ v.kvar.text }}</span>{% endif %}
+        </li>
+    {% endfor %}
+    </ul>
+    {% if g.kvar_efter %}<p class="steg-kvar">{{ g.kvar_efter }} steg kvar efter {{ "detta" if g.uppgifter | length == 1 else "dem" }}</p>{% endif %}
+    {% elif not ta %}<p class="vantar-inga">Inga uppgifter för dig i ärendet just nu. <a href="/eht/arenden/{{ g.id }}#uppgifter">Lägg till en uppgift</a>, eller avsluta ärendet när det är klart.</p>{% endif %}
+    {% if ta %}
+    <form hx-post="/api/eht/arenden/{{ g.id }}/ta?stanna=1" hx-disabled-elt="find button" class="ta-form" data-ta-kort="{{ g.id }}">
+        <button type="submit" class="sekundar">Jag tar ärendet</button>{% if g.ta %} <span class="eht-meta">Ingen ansvarar för ärendet än.</span>{% endif %}{% if g.tid %} <span class="bricka {{ "fel" if g.tid.startswith("Försenad") else "idag" if g.tid == "Senast i dag" else "ok" }}">{{ g.tid }}</span>{% endif %}</form>
+    {% endif %}
+</article>
+{%- endmacro %}
+
+{# Det som inte hör till ett öppet elevärende (den anonyma kopian, planen), som rader i ett kort: [{id, url, text, tid}]. #}
+{% macro rad_kort(rader) -%}
+<div class="vantar-grupp">
+    <ul class="vantar-uppgifter">
+    {% for p in rader %}{% set delar = p.text.split(". ", 1) %}
+        <li class="vantar-uppgift">
+            <span class="sort-markering sort-besluta">{{ "Läsa" if p.id.startswith("anonym-") else "Planen" if p.id == "plan-krankande" else "Uppgift" }}</span>
+            <div class="vantar-uppgift-text">
+                <a class="eht-titel" href="{{ p.url }}">{{ delar[0] }}</a>
+                {% if delar[1] %}<span class="eht-meta">{{ delar[1] }}</span>{% endif %}
+            </div>
+            {% if p.tid %}<span class="bricka {{ "fel" if p.tid.startswith("Försenad") else "idag" if p.tid == "Senast i dag" else "ok" }}">{{ p.tid }}</span>{% endif %}
+        </li>
+    {% endfor %}
+    </ul>
+</div>
+{%- endmacro %}

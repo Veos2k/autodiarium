@@ -6448,8 +6448,8 @@ def _chatt_html(svar_text, effekt):
     return f'<div class="chatt-svar-inre"{visa}><p class="ai-markering">AI-svar – kontrollera källan</p>' + html + '</div>'
 
 
-TIMEOUT_TEXT = "AI-handläggaren tog för lång tid på sig. Försök med en kortare fråga, eller läs i hjälpen."
-NERE_TEXT = "AI-handläggaren svarar inte just nu. Försök igen senare eller läs i hjälpen."
+TIMEOUT_TEXT = "AI-stödet tog för lång tid på sig. Försök med en kortare fråga, eller läs i hjälpen."
+NERE_TEXT = "AI-stödet svarar inte just nu. Försök igen senare eller läs i hjälpen."
 
 
 def _chatt_strom(user, fraga, historik, sida, steg=None, svar_html=None):

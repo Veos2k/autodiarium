@@ -50,7 +50,7 @@ def test_idag_flikar_visar_ett_steg_i_taget_och_extra_flik(env):
 
 
 def test_beslutsfattare_har_elevarenden_i_femte_fliken(env):
-    """IF3: Elevärenden (#fas-eht) och personaluppgifter (#fas-tjanst) ligger i femte flikens panel (#fas-ovrigt)."""
+    """IF3: Elevärenden och personaluppgifter ligger som kort (NS9) i femte flikens panel (#fas-ovrigt)."""
     client, _ = env
     logga_in(client, "BESLUTSFATTARE")
     s = _soup(client.get("/"))
@@ -58,7 +58,7 @@ def test_beslutsfattare_har_elevarenden_i_femte_fliken(env):
     ovrigt_panel = ag.select_one("#fas-ovrigt[data-fas-panel='ovrigt']")
     assert ovrigt_panel is not None
     # Elevärenden ligger inuti #fas-ovrigt, inte som lös låda utanför.
-    assert ovrigt_panel.select_one("#fas-eht") is not None or ovrigt_panel.select_one("#fas-tjanst") is not None
+    assert ovrigt_panel.select(".vantar-grupper .vantar-grupp") and not ovrigt_panel.select("table, ul.att-gora"), "en sorts lista"
     # Femte fliken är markerad med .har och leder till #fas-ovrigt.
     tab5 = ag.select_one("a[role='tab'][data-fas='ovrigt']")
     assert tab5 is not None and tab5.get("aria-controls") == "fas-ovrigt"
@@ -102,7 +102,7 @@ def test_idag_visa_alla_kryssruta_sparas_och_behorighet(env):
 
 def test_ta_emot_kort_och_huvudman_kort_ligger_i_sina_flikar(env):
     """IF6: Att granska, Bortsorterad e-post, Rättelser och Taggförslag ligger i flik 1 (#fas-in),
-    och Att anmäla till huvudman ligger i flik 5 (#fas-ovrigt) — inga lösa Ta emot-kort utanför #att-gora."""
+    och rektorns elevärenden i flik 5 (#fas-ovrigt) — inga lösa Ta emot-kort utanför #att-gora."""
     client, _ = env
     logga_in(client, "ADMIN")
     s = _soup(client.get("/"))
@@ -119,13 +119,12 @@ def test_ta_emot_kort_och_huvudman_kort_ligger_i_sina_flikar(env):
     utanfor = [el for el in s.select(".fas-in") if not el.find_parent(id="att-gora")]
     assert utanfor == [], [el.get("id") for el in utanfor]
 
-    # BESLUTSFATTARE: #huvudman-kort ligger inne i #att-gora #fas-ovrigt (flik 5), utan duplicerad hopplänk.
+    # BESLUTSFATTARE: korten ligger inne i #att-gora #fas-ovrigt (flik 5), ett per sak (NS9, beslut av användaren 2026-12-22).
     logga_in(client, "BESLUTSFATTARE")
     s_bo = _soup(client.get("/"))
     fas_ov = s_bo.select_one("#att-gora #fas-ovrigt")
     assert fas_ov is not None
-    assert fas_ov.select_one("#huvudman-kort") is not None
-    assert fas_ov.select_one('a[href="/#huvudman-kort"]') is None
+    assert fas_ov.select(".vantar-grupp") and not s_bo.select('a[href*="huvudman-kort"]')
     # Negativt: BESLUTSFATTARE ser fortfarande inte ADMIN:s Ta emot-kort.
     assert s_bo.select_one("#granska-kort") is None
     assert s_bo.select_one("#epost-karantan") is None

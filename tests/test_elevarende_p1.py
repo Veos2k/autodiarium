@@ -334,8 +334,8 @@ def test_p1_4_krankning_utan_ansvarig_blir_forsenad_efter_en_arbetsdag(env):
     _byt(client, "BESLUTSFATTARE")
     att = BeautifulSoup(client.get("/").text, "html.parser").find(id="att-gora")
     assert att is not None
-    rad = next((li.get_text(" ", strip=True) for li in att.select("li") if "Anmälan om kränkning utan ansvarig" in li.get_text()), "")
-    assert "Försenad" in rad, rad
+    rad = next((li.get_text(" ", strip=True) for li in att.select("article") if "Anmälan om kränkning utan ansvarig" in li.get_text()), "")  # ett kort (NS9, beslut av användaren 2026-12-22)
+    assert "Försenad" in rad and "Ingen ansvarar" in rad and "Jag tar ärendet" in rad, rad
 
 
 # --- P1.5: AI-uppdrag elevarende.md + krok i agent.py & eht_ai.py -------------------------------------------------

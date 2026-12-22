@@ -1,6 +1,6 @@
 # Säkerhetskopia – så fungerar den
 
-Den här sidan förklarar säkerhetskopian för dig som är systemadmin. Allt sköts på sidan **Säkerhetskopia** (Inställningar → Öppna Säkerhetskopia). Bara systemadminen kan öppna sidan. Du kan också fråga AI-handläggaren, till exempel "Är diariet säkerhetskopierat?" eller "Ta en kopia nu".
+Den här sidan förklarar säkerhetskopian för dig som är systemadmin. Allt sköts på sidan **Säkerhetskopia** (Inställningar → Öppna Säkerhetskopia). Bara systemadminen kan öppna sidan. Du kan också fråga i **Fråga AI**, till exempel "Är diariet säkerhetskopierat?" eller "Ta en kopia nu".
 
 ## Kort sagt
 - Varje natt tar servern en **kopia** av hela diariet: databasen och alla filer.
@@ -12,7 +12,7 @@ Den här sidan förklarar säkerhetskopian för dig som är systemadmin. Allt sk
 ## Sidan Säkerhetskopia
 Sidan har fem delar:
 1. **Läget just nu.** Grönt betyder att allt är i ordning. Annars står det vad som saknas, till exempel att ingen kopia har tagits det senaste dygnet. Här ser du också när nästa kopia och nästa provläsning görs.
-2. **Gör nu.** Knappar för att ta en kopia, provläsa, göra en export, göra ett arkivpaket, testa molntjänsten och ta bort gamla kopior. Medan ett jobb pågår ser du vad det gör. Bara ett jobb körs åt gången.
+2. **Gör nu.** Knappar för att ta en kopia, provläsa, testa molntjänsten och ta bort gamla kopior. Export och arkivpaket ligger hopfällda under **2029 / Export**. Medan ett jobb pågår ser du vad det gör. Bara ett jobb körs åt gången.
 3. **Kopior.** Alla kopior, med datum, storlek och om kopian är hel. Här kan du provläsa en viss kopia eller återställa diariet från den.
 4. **Exporter och arkivpaket.** Det du har exporterat. Här laddar du ner eller tar bort.
 5. **Inställningar.** Var kopiorna sparas, när de tas, hur länge de sparas, vilken molntjänst och vilken nyckel som används. Ändringar sparas direkt.
@@ -32,7 +32,7 @@ Sidan har fem delar:
 
 ## Provläsning
 - En provläsning läser tillbaka kopian på en tillfällig plats, kontrollerar databasen, loggen och varje fil, och tar sedan bort den tillfälliga platsen. Diariet ändras inte.
-- Servern kan bara provläsa kopian **i huset**. Den krypterade kopian kan bara läsas på en dator som har den hemliga nyckeln. En gång per termin ska någon göra det och sedan registrera det under Inställningar → Säkerhetskopia → "Registrera provläsning".
+- Servern kan bara provläsa kopian **i huset**. Den krypterade kopian kan bara läsas på en dator som har den hemliga nyckeln. En gång per termin ska någon göra det och sedan registrera det på sidan Säkerhetskopia, under **Kopior** → **Provläsning gjord för hand**.
 
 ## Återställ diariet från en kopia
 Gör så här om diariet har gått sönder eller om något stort blev fel:
@@ -57,8 +57,8 @@ Varje gallring skrivs också i en fil utanför databasen, gallringsjournalen. De
 - Från 2029 bestämmer arkivmyndigheten i kommunen hur leveransen ska se ut. Samråd med kommunen i god tid — på [Kalendarium](/kalendarium#arkivmyndighet) finns en påminnelse med 1-klicks klarmarkering när samrådet är genomfört.
 - En export och ett arkivpaket innehåller personuppgifter och uppgifter som omfattas av sekretess. Ladda bara ner dem till en skyddad dator, och ta bort dem när de inte behövs.
 
-## Fråga AI-handläggaren
-AI-handläggaren kan:
+## Fråga AI
+AI-stödet i chatten kan:
 - säga hur läget är: när den senaste kopian togs, om något behöver åtgärdas och när nästa kopia tas
 - ta en kopia, provläsa, göra en export eller ett arkivpaket, testa molntjänsten och ta bort gamla kopior
 - ändra en inställning, till exempel klockslaget eller hur många dagar kopiorna sparas

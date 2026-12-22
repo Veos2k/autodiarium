@@ -107,10 +107,8 @@ def test_etapp1_idag_handling_arende_begaran_beslut(env):
         assert valda is not None and valda.has_attr("open")
         assert komm is not None and not komm.has_attr("open")
 
-    # Beslut + Idag (som BESLUTSFATTARE): #huvudman-kort är fällbart; #steg1 är fällbart kort.
+    # Beslut (som BESLUTSFATTARE): #steg1 är fällbart kort.
     logga_in(client, "BESLUTSFATTARE")
-    s_rektor_idag = _soup(client, "/")
-    assert s_rektor_idag.select_one("details#huvudman-kort.fallbar") is not None
     bid_beslut = rader(db, "SELECT b.id FROM begaran b WHERE b.status = 'NY' "
                            "AND EXISTS (SELECT 1 FROM begaran_handling bh WHERE bh.begaran_id = b.id) LIMIT 1")
     if bid_beslut:

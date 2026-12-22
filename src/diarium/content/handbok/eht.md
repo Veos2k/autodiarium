@@ -4,11 +4,11 @@ Den här handboken är för dig som har rollen EHT: du arbetar i elevhälsoteame
 
 ## Din startsida: Elevärenden
 
-När du loggar in kommer du till **Elevärenden**. Överst står **Väntar på dig**: dina uppgifter, med det som är mest bråttom först. Klicka på en uppgift för att öppna den.
+När du loggar in kommer du till **Elevärenden**. Överst står **Väntar på dig**: dina uppgifter, med det som är mest bråttom först. Varje ärende är ett kort med det du kan göra nu. Står det till exempel "2 steg kvar efter detta" kommer de stegen när du är klar med det första. Klicka på en uppgift för att öppna den. Är du ställföreträdare för någon ser du också hens uppgifter, med texten "Du ersätter" och namnet.
 
 ![Startsidan Elevärenden med listan Väntar på dig](/static/hjalp/eht_start.png)
 
-Under står de ärenden som pågår. Där kan du också se:
+Under **Öppna elevärenden** står alla ärenden som pågår. Där kan du söka och välja klass. Du kan också se:
 - **Ingen har tagit de här ärendena:** ärenden som har kommit in som en anmälan på webben, eller som registratorn har lagt upp. Klicka **Jag tar ärendet**. Då blir du ansvarig och får ärendetypens uppgifter, med datum räknade från i dag.
 - **Anmälaren hanterar själv:** enstaka kränkningar som läraren hanterar själv. AI-stödet frågar anmälaren efter det som saknas. Blir det allvarligt eller upprepat kommer ärendet till dig.
 - **Du är inbjuden till:** ärenden i diariet som rektorn har bjudit in dig till, till exempel ett klagomål. Du läser och lägger till anteckningar och filer.
@@ -35,7 +35,7 @@ Skolsköterskans och psykologens journaler finns inte i Autodiarium. De hör til
 
 ## Anmälan till huvudman och hemkommun
 
-- **Kränkande behandling (6 kap. 10 § skollagen):** En allvarlig eller upprepad kränkning ska anmälas. Det gäller också en kränkning från någon i personalen. Rektorn anmäler till huvudman, skyndsamt. Rektorn gör det i ärendet med knappen **Anmäl** i stegen eller **Skicka till huvudman**. När rektorn har skickat anmälan är rektorn klar med det steget, och EHT driver utredningen vidare. Huvudman ser vad det gäller, när det hände och hur långt skolan har kommit. Namn och detaljer stannar i elevärendet.
+- **Kränkande behandling (6 kap. 10 § skollagen):** En allvarlig eller upprepad kränkning ska anmälas. Det gäller också en kränkning från någon i personalen. Rektorn anmäler till huvudman, skyndsamt. Rektorn gör det i ärendet, under **Anmälan till huvudman**, med knappen **Skicka till huvudman**. När rektorn har skickat anmälan är rektorn klar med det steget, och EHT driver utredningen vidare. Huvudman ser vad det gäller, när det hände och hur långt skolan har kommit. Namn och detaljer stannar i elevärendet.
 - **Underrättelse till hemkommunen vid frånvaro (7 kap. 22 § skollagen):** En frånvaroutredning kan inledas för en skolpliktig elev. Då ska huvudmannen snarast lämna uppgift om det till elevens hemkommun. Det gäller inte förskola. Rektorn lämnar uppgiften via kommunens säkra väg, utanför diariet. I sitt steg i frånvaroärendet registrerar rektorn när och hur det gjordes.
 
 ## Avsluta ärendet

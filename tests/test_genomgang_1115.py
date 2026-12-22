@@ -114,8 +114,9 @@ def test_huvudman_avslut_bedomning_och_mobiltabeller(env, klagomal_ai):
 
     # Rektorn ser uppgiften i Väntar på dig.
     byt(client, "BESLUTSFATTARE")
-    att = html(client, "/").find(id="att-gora").get_text(" ", strip=True)
-    assert f"Uppgift i ärende {_nr(db, aid1)}: Svara huvudman: åtgärda och återrapportera" in att, att
+    # Ett kort per ärende i stället för en rad (NS9, beslut av användaren 2026-12-22).
+    att = html(client, "/").select_one(f"#att-gora #kort-{aid1}").get_text(" ", strip=True)
+    assert _nr(db, aid1) in att and "Svara huvudman" in att and "åtgärda och återrapportera" in att.lower(), att
 
     # Räcker i ett avslutat ärende öppnar det inte.
     aid2, rid2 = anmalt_arende(client, db)

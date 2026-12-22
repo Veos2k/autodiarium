@@ -8,7 +8,7 @@ Du kan också bläddra och söka i diariet, läsa [informationshanteringsplanen]
 
 På din startsida **Idag** (`/`) finns översikten **Regelefterlevnad och tillsyn**. Den samlar läget i ett ögonkast. Där ser du hashkedjans status och antal AI-anrop, och att AI-stödet har noll beslut. Du ser försenade TF/GDPR-begäranden och öppna personuppgiftsincidenter. Du ser handlingar redo för gallring och ogranskade handlingar äldre än två arbetsdagar. Där står också status för obligatoriska styrdokument och inaktiva användarkonton (mer än 90 dagar). Du ser också hur många stickprov du har genomfört i år.
 
-På enskilda handlingar i Sök och Granskning finns dessutom fliken **Loggen för handlingen** (`#handlingslogg`). Där ser du när, vem och vilka fält som ändrades på handlingen. Sekretesskyddade värden visas inte.
+På enskilda handlingar i Sök och Granskning finns dessutom rutan **Loggen för handlingen** (`#handlingslogg`). Där ser du när, vem och vilka fält som ändrades på handlingen. Sekretesskyddade värden visas inte.
 
 ## Vad loggen innehåller
 

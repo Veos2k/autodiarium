@@ -1350,7 +1350,7 @@ def register_ui_routes(app):
             """).fetchall()
 
             from .guide import ai_aktivitet, ai_ko, ai_puls_minuter, att_gora
-            from .eht import att_anmala_huvudman
+            from . import eht_vantar as _eht_vantar
             from .tjanst import att_gora as tjanst_att_gora
             from .service import notiser_sedan_sist, auto_godkann_pa as _auto_godkann_pa, godkann_hinder as _godkann_hinder, tagg_forslag
             from .idag import pagaende_processer
@@ -1359,13 +1359,14 @@ def register_ui_routes(app):
             dag1 = _dag1_checklista(conn, user, sd_akt=sd_akt) if user["roll"] == "ADMIN" else None
             ag_lista = att_gora(conn, user)
             tj_lista = tjanst_att_gora(conn, user["roll"])
+            elev_kort, elev_rader = _eht_vantar.for_idag(conn, user, [p for p in ag_lista if p["fas"] == "eht"], _dag_kvar)
             _visa_row = conn.execute("SELECT idag_visa_alla FROM anvandare WHERE id = ?", (user["id"],)).fetchone()
             idag_visa_alla = bool(_visa_row and _visa_row["idag_visa_alla"])
             _q_fas = request.query_params.get("fas", "").strip()
             if _q_fas in ("in", "samla", "prova", "skicka", "ovrigt"):
                 idag_aktiv_fas = _q_fas
             else:
-                _ovrigt_har = any(p.get("fas") == "eht" for p in ag_lista) or bool(tj_lista)
+                _ovrigt_har = bool(elev_kort or elev_rader or tj_lista)
                 idag_aktiv_fas = next(
                     (f for f in ("in", "samla", "prova", "skicka") if any(p.get("fas") == f for p in ag_lista)),
                     "ovrigt" if _ovrigt_har else None,
@@ -1401,7 +1402,8 @@ def register_ui_routes(app):
                 "att_gora": ag_lista,
                 "idag_visa_alla": idag_visa_alla,
                 "idag_aktiv_fas": idag_aktiv_fas,
-                "huvudman_lista": att_anmala_huvudman(conn) if user["roll"] == "BESLUTSFATTARE" else None,
+                "elev_kort": elev_kort, "elev_rader": elev_rader,
+                "elev_antal": _eht_vantar.antal(elev_kort, elev_rader),
                 "styrdok": _styrdok_att_gora(conn, sd_akt=sd_akt) if user["roll"] == "ADMIN" else None,
                 "kalender": _kalender_snart(conn, user.get("rollkod") or user["roll"]) if user["roll"] in ("ADMIN", "BESLUTSFATTARE") else None,
                 "falt_namn": FALT_NAMN,
@@ -2435,59 +2437,10 @@ def register_ui_routes(app):
         try:
             _forbered_sok(conn)  # ulower: LIKE som också hittar å, ä och ö
             typer = ",".join("?" * len(ELEVARENDE_TYPER))
-            vantar = [dict(r) for r in conn.execute(
-                f"SELECT u.id, u.text, u.tidsmal_at, u.mall, a.id AS arende_id, a.arende_nr, a.rubrik, a.typ, "
-                f"(SELECT COUNT(*) FROM arende_uppgift x WHERE x.arende_id = a.id) AS alla, "
-                f"(SELECT COUNT(*) FROM arende_uppgift x WHERE x.arende_id = a.id AND x.klar_at IS NOT NULL) AS klara "
-                f"FROM arende_uppgift u "
-                f"JOIN arende a ON a.id = u.arende_id WHERE u.ansvarig = ? AND u.klar_at IS NULL "
-                f"AND a.status = 'OPPEN' AND a.typ IN ({typer}) ORDER BY u.tidsmal_at, u.id",
-                (user["id"], *ELEVARENDE_TYPER))]
-            # Grupperade per elevärende (användaren 2026-10-24): ärendet med det som är mest bråttom först. Varje rad
-            # säger vilken sorts uppgift det är, och leder direkt till uppgiftens formulär.
-            from .eht_mallar import uppgift_rad as _uppgift_rad
-            vantar_grupper = {}
-            for v in vantar:
-                v["kvar"] = _dag_kvar(v["tidsmal_at"])
-                v["sort"], v["sort_text"], v["titel"], v["forklaring"] = _uppgift_rad(huvudman_ord(v["text"]), v["mall"])
-                g = vantar_grupper.setdefault(v["arende_id"], {
-                    "id": v["arende_id"], "arende_nr": v["arende_nr"], "rubrik": v["rubrik"], "typ": v["typ"],
-                    "alla": v["alla"], "klara": v["klara"], "uppgifter": [], "elever": []})
-                g["uppgifter"].append(v)
-            # Bara det som går att göra nu (D2, docs/plan/2026-12-22_granskning_design.md): ett steg som väntar på ett
-            # tidigare steg räknas som "kvar efter detta". Det som är försenat eller ska göras i dag visas alltid.
-            from .service import uppgift_vantar_pa as _vantar_pa
-            for g in vantar_grupper.values():
-                nu_ = [v for v in g["uppgifter"] if (v["kvar"] and v["kvar"]["niva"] in ("fel", "idag"))
-                       or not _vantar_pa(conn, g["id"], v["id"])] or g["uppgifter"][:1]
-                g["kvar_efter"] = len(g["uppgifter"]) - len(nu_)
-                g["uppgifter"] = nu_
-            vantar = [v for g in vantar_grupper.values() for v in g["uppgifter"]]
-            # Ett ärende personen ansvarar för står här också när hen inte har någon uppgift i det (användaren
-            # 2026-11-02: när man tar ett ärende flyttar det upp till ens egen lista, också om typen saknar fasta steg).
-            for r in conn.execute(
-                    f"SELECT a.id, a.arende_nr, a.rubrik, a.typ, "
-                    f"(SELECT COUNT(*) FROM arende_uppgift x WHERE x.arende_id = a.id) AS alla, "
-                    f"(SELECT COUNT(*) FROM arende_uppgift x WHERE x.arende_id = a.id AND x.klar_at IS NOT NULL) AS klara "
-                    f"FROM arende a WHERE a.tilldelad_id = ? AND a.status = 'OPPEN' AND a.typ IN ({typer}) ORDER BY a.id",
-                    (user["id"], *ELEVARENDE_TYPER)):
-                if r["id"] not in vantar_grupper:
-                    vantar_grupper[r["id"]] = {**dict(r), "uppgifter": [], "elever": []}
-            # Alla uppgifter är gjorda: kvar är att avsluta ärendet (användaren 2026-11-02: "7 av 7 uppgifter klara" stod
-            # längst ner med "Inga uppgifter för dig"). Det står först, med knappen och ett förslag till texten.
-            from .eht_mallar import sammanfattning as _sammanf
-            for g in vantar_grupper.values():
-                if not g["uppgifter"] and g["alla"] and g["klara"] == g["alla"]:
-                    g["avsluta"] = True
-                    g["forslag"] = _sammanf([dict(r) for r in conn.execute(
-                        "SELECT mall, data FROM arende_uppgift WHERE arende_id = ? ORDER BY id", (g["id"],))])[:500]
-            vantar_grupper = sorted(vantar_grupper.values(), key=lambda g: not g.get("avsluta"))
-            if vantar_grupper:
-                for r in conn.execute(
-                        "SELECT d.arende_id, d.namn, COALESCE(pe.klass, d.enhet) AS klass FROM arende_deltagare d "
-                        "LEFT JOIN person pe ON pe.id = d.person_id WHERE d.roll = 'ELEV' AND COALESCE(d.del_roll, 'UTSATT') IN ('UTSATT', 'MED') AND d.arende_id IN "
-                        f"({','.join('?' * len(vantar_grupper))}) ORDER BY d.id", [g["id"] for g in vantar_grupper]):
-                    next(g for g in vantar_grupper if g["id"] == r["arende_id"])["elever"].append(dict(r))
+            # Ett kort per elevärende, med det som är mest bråttom först (användaren 2026-10-24).
+            from . import eht_vantar as _eht_vantar
+            vantar_grupper = _eht_vantar.grupper(conn, user, _dag_kvar)
+            vantar = [v for g in vantar_grupper for v in g["uppgifter"]]
             # En enstaka kränkning hanterar anmälaren själv (eht_vanlig, användaren 2026-11-01): den står inte bland
             # ärendena som ingen har tagit, utan för sig, så att elevhälsan ser den utan att behöva göra något.
             utan = [dict(r) for r in conn.execute(
@@ -2504,11 +2457,7 @@ def register_ui_routes(app):
             # Ärendena som ingen har tagit ser ut som de egna, utan uppgifter (användaren 2026-11-02): eleven syns, och
             # när någon tar ärendet flyttar kortet upp till Väntar på dig.
             if utan:
-                for r in conn.execute(
-                        "SELECT d.arende_id, d.namn, COALESCE(pe.klass, d.enhet) AS klass FROM arende_deltagare d "
-                        "LEFT JOIN person pe ON pe.id = d.person_id WHERE d.roll = 'ELEV' AND COALESCE(d.del_roll, 'UTSATT') IN ('UTSATT', 'MED') "
-                        f"AND d.arende_id IN ({','.join('?' * len(utan))}) ORDER BY d.id", [a["id"] for a in utan]):
-                    next(a for a in utan if a["id"] == r["arende_id"]).setdefault("elever", []).append(dict(r))
+                _eht_vantar.lagg_till_elever(conn, utan)
                 from .service import stockholm_now as _nu
                 idag = _nu().date()
                 for a in utan:
@@ -2543,7 +2492,10 @@ def register_ui_routes(app):
             from .eht_anonym import att_granska as _anonym_att_granska
             html = render_template("eht.html", {
                 "tjanst": tjanst_att_gora(conn, "EHT"),
-                "anonym_granska": _anonym_att_granska(conn, user),  # pass 03, punkt 34
+                "anonym_granska": [{"id": f"anonym-{a['id']}", "url": f"/eht/arenden/{a['id']}/anonym-kopia", "tid": "",
+                                    "text": f"Ärende {a['arende_nr']}: läs den anonyma kopian och godkänn den. "
+                                            "Huvudmannen och revisorn ser den först då."}
+                                   for a in _anonym_att_granska(conn, user)],  # pass 03, punkt 34
                 "semester": _semesterlage.status_for(conn, user["id"]),
                 "active": "eht", "user": user, "vantar": vantar, "vantar_grupper": vantar_grupper, "utan": utan,
                 "arenden": arenden, "vanliga": vanliga, "plan": _plan_lage(conn), "tal": tal,

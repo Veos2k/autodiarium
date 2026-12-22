@@ -98,7 +98,7 @@ def test_registreringen_och_notis_efter_lagkrav(env, mejl):
     assert _ruta(client, aid).select_one("#huvudman-vantar")
     logga_in(client, "BESLUTSFATTARE")
     assert _ruta(client, aid).select_one("#huvudman-skicka")
-    assert "1 kränkning att anmäla" in BeautifulSoup(client.get("/").text, "html.parser").select_one("#huvudman-kort").get_text()
+    assert "Anmäl till huvudman" in BeautifulSoup(client.get("/").text, "html.parser").select_one(f"#fas-ovrigt #kort-{aid}").get_text()  # NS9, beslut av användaren 2026-12-22
 
     # Kränkning av personal ger alltid notis och anmälningssteg.
     mejl.clear()
@@ -164,8 +164,7 @@ def test_steget_forsvinner_eller_star_kvar_vid_utkast(env, mejl):
     assert s.select_one("#huvudman-behovs-inte")
     assert rader(db, "SELECT COUNT(*) FROM audit_logg WHERE tabell = 'arende_uppgift' AND atgard = 'DELETE'") == 1
     logga_in(client, "BESLUTSFATTARE")
-    kort = BeautifulSoup(client.get("/").text, "html.parser").select_one("#huvudman-kort")
-    assert kort is None or "Inget att anmäla just nu" in kort.get_text()
+    assert "Anmäl till huvudman" not in BeautifulSoup(client.get("/").text, "html.parser").select_one("#att-gora").get_text()
 
     # Om rektorn har påbörjat ett äldre mänskligt utkast tas steget inte bort.
     logga_in(client, "EHT")

@@ -31,6 +31,18 @@ Klickade du fel? Klicka **Ångra** i rutan. Du kan också klicka **Ångra** på 
 
 Öppnar du handlingen i ett sådant ärende behöver du inte göra något där. Klicka **Tillbaka till det du ska göra**.
 
+### Elevärenden: anmäl, underrätta och avsluta
+
+På Idag finns fliken **Elevärenden & personal** i **Väntar på dig**. Samma kort står under **EHT** i menyn.
+
+![Fliken Elevärenden & personal med ett kort per ärende: vad du ska göra, och hur bråttom det är](/static/hjalp/bf_elevarenden.png)
+
+- Varje elevärende är ett kort. Överst står vad ärendet gäller och vilken elev det är.
+- Under står det du ska göra, till exempel **Anmäl till huvudman**. Brickan till höger säger hur bråttom det är. Det som är försenat står först.
+- Klicka på uppgiften. Vid **Anmäl till huvudman** läser du förhandsgranskningen. Är något fel öppnar du **Ändra uppgifterna innan du skickar**. Kryssa i att du har granskat, och klicka **Skicka till huvudman**. Mejlet har bara en länk, inga namn.
+- Har ingen tagit ärendet står knappen **Jag tar ärendet** på kortet. Klickar du på den blir du ansvarig.
+- När alla uppgifter är gjorda kan du avsluta ärendet direkt på kortet, om du är ansvarig.
+
 ## Pröva uppgift för uppgift
 Sekretess gäller uppgifter, inte hela handlingar. Gå igenom handlingen och fråga för varje uppgift:
 1. Finns det en sekretessbestämmelse som kan gälla? Använd sekretesskatalogen i systemet.
@@ -40,7 +52,7 @@ Sekretess gäller uppgifter, inte hela handlingar. Gå igenom handlingen och fr�
 Det som inte omfattas av sekretess ska lämnas ut. Maska hellre en rad än en hel sida.
 
 ### Uppgifter till personalen för deras arbete
-En lärare, kurator eller annan i personalen kan be om uppgifter ur diariet för sitt arbete, på Personalingång under **Hämta uppgifter**. Det är ingen begäran om allmänna handlingar. Du, registratorn eller elevhälsan prövar om personen behöver uppgifterna, och lämnar ut i ett steg. Punkten står under **Väntar på dig** och under **Allt som pågår**.
+En lärare, kurator eller annan i personalen kan be om uppgifter ur diariet för sitt arbete, på Personalingång under **Hämta uppgifter**. Det är ingen begäran om allmänna handlingar. Du, registratorn eller elevhälsan prövar om personen behöver uppgifterna, och lämnar ut i ett steg. Den står på Idag, i fliken **Elevärenden & personal**, och under **Allt som pågår**.
 1. AI-stödet har redan sökt i diariet. Gäller begäran en elev, letar det bara bland handlingarna om just den eleven. Under **Det här lämnas ut** är det ikryssat som AI-stödet föreslår, och vid varje handling står varför. Står det en notering överst, läs den. Den säger till exempel att flera elever har samma namn, eller att inga handlingar gäller eleven. Säger begäran bara ett förnamn, gäller förslaget alla med det namnet. En handling om en annan elev med samma förnamn och en annan klass står okryssad. Skälet står bredvid. AI-stödet kan också skriva en kort kommentar, till exempel att begäran är oklar. Är begäran för allmän, som "ge mig allt", föreslår AI-stödet att du säger nej. Du avgör. Klicka **Läs** för att läsa en fil.
 2. Kryssa ur det som inte behövs. Saknas något: sök under **Sök i diariet**, med sökord eller ärendenummer, kryssa i träffarna och klicka **Lägg till de valda i urvalet**. Allt du ändrar sparas direkt.
 3. Varje handling har en nivå:
@@ -83,10 +95,10 @@ Du får fråga efter sökandens identitet eller syfte bara om det behövs för a
 ## Checklistan
 
 ![Rutan Fatta beslut med val av beslut, skolans överväganden, checklistan och knappen Fatta beslut](/static/hjalp/bf_checklista.png)
-Knappen **Fatta beslut** går inte att trycka på förrän alla tre punkter är bockade:
-- **Andra system kontrollerade:** handlingarna kan finnas även i lärplattformen, elevhälsans journal eller ekonomisystemet.
-- **Varje ruta har lagrum:** ingen maskning utan stöd i lag.
-- **Resten lämnas ut:** allt som inte är maskat lämnas ut.
+Knappen **Fatta beslut** går inte att trycka på förrän alla punkter är bockade:
+- **Jag har sökt i andra system:** handlingarna kan finnas även i e-posten, i lärplattformen eller på papper.
+- **Varje maskning har rätt lagrum:** ingen maskning utan stöd i lag. Punkten finns bara när något är maskat.
+- **Allt som inte maskas kan lämnas ut.** Är inget maskat står det i stället att du har läst handlingarna och prövat dem.
 
 ## Bekräftelse
 Innan beslutet sparas frågar sidan om du vill fatta beslutet. Klicka OK. Du har redan loggat in med e-post och lösenord, så du skriver ingen kod. Ett program (API eller MCP) har ingen sådan fråga och bekräftar med sin egen inloggningskod.
@@ -169,7 +181,7 @@ Du kan inte göra styrelsens steg: utse beredare, anteckna jäv, ställa frågor
 
 - **Redovisning till huvudman:** Styrelsen kan begära en redovisning i ett ärende som du har anmält till huvudman. Då får du uppgiften **Svara huvudman** under Väntar på dig, med ett datum. Öppna uppgiften, skriv svaret och klicka **Skicka svaret till huvudman**. Svaret blir en handling i ärendet, och huvudman läser det utan namn. Ärendet kan inte avslutas förrän du har svarat. Bara du som rektor kan svara.
 - **Underrättelse till hemkommunen vid frånvaro (7 kap. 22 § skollagen):** I EHT får du som rektor ett eget steg när en frånvaroutredning har inletts. Det gäller skolpliktiga elever, inte förskola. Huvudmannen ska då snarast lämna uppgift om det till elevens hemkommun. Själva underrättelsen lämnar du via kommunens säkra väg, utanför diariet. I steget registrerar du när och hur det gjordes.
-- **Plan mot kränkande behandling (6 kap. 8 § skollagen):** Huvudmannen ansvarar för att planen upprättas varje år. Du som rektor skriver och fastställer den, oftast på delegation. Det gör du på `/plan-mot-krankande-behandling`. Sidan syns även under *Väntar på dig* på Idag när det är dags för ny plan.
+- **Plan mot kränkande behandling (6 kap. 8 § skollagen):** Huvudmannen ansvarar för att planen upprättas varje år. Du som rektor skriver och fastställer den, oftast på delegation. Öppna `/plan-mot-krankande-behandling` och klicka **Gör en ny version av planen**. När det är dags för en ny plan står det också under *Väntar på dig* på Idag.
 
 ## Fastställa dokument
 Det gäller beskrivningen enligt 29 kap. 16 e § skollagen, informationshanteringsplanen och nya versioner av AI-manualen. Läs ändringarna. Fatta sedan beslutet i diariet, så att det blir en egen handling.

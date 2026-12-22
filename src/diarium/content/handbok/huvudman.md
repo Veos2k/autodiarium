@@ -4,7 +4,7 @@ Den här handboken är för dig som har rollen HUVUDMAN: du sitter i styrelsen. 
 
 ## Idag och Sök
 
-Din startsida är **Idag**. Överst står **Att göra**: det som väntar på dig. Sedan kommer **Anmälningar och larm**, **Klagomål till huvudman** och personuppgiftsincidenterna.
+Din startsida är **Idag**. Överst står **Att göra**: allt som väntar på dig, i en enda lista. Där står anmälningar, klagomål och styrdokument. Under listan finns **Anmälningar och larm**, **Klagomål till huvudman**, **Personuppgiftsincidenter** och **Styrdokument**. De är hopfällda. Öppna dem när du vill slå upp något.
 
 ![Styrelsens Idag med siffrorna överst och listan Att göra](/static/hjalp/huvudman_idag.png)
 
@@ -42,7 +42,7 @@ En person som inte finns i skolans register har inget alias. Den står med en bo
 
 ## Klagomål till huvudman
 
-Huvudman ska ta emot klagomål mot utbildningen, bekräfta dem, utreda skyndsamt och återkoppla till den som har klagat (skollagen 4 kap. 8 §). Under **Klagomål** på **Idag** står klagomålen till huvudman, med nästa steg och vem som gör det.
+Huvudman ska ta emot klagomål mot utbildningen, bekräfta dem, utreda skyndsamt och återkoppla till den som har klagat (skollagen 4 kap. 8 §). Under **Klagomål till huvudman** på **Idag** står klagomålen, med nästa steg och vem som gör det.
 
 Ett klagomål som rektorn kan ta hand om direkt, till exempel om maten, schemat eller parkeringen, registreras som **Klagomål till skolan**. Det kommer inte till dig. Rektorn bekräftar, utreder och svarar. Under **Statistik** ser du hur många det är och vad de gäller. Är den som klagade inte nöjd med skolans svar, eller gäller det en allvarlig brist, blir det ett klagomål till huvudman.
 
@@ -78,13 +78,13 @@ Ibland mejlar eller ringer någon ett klagomål direkt till dig, till exempel ti
 
 **Eller vidarebefordra till diariet:**
 1. **Vidarebefordra mejlet samma dag** till diariets adress utan att ändra texten, eller lämna papperet till registratorn och säg vilken dag det kom.
-2. **Registratorn registrerar det** som ett klagomål till huvudman. När det syns under **Klagomål** kan du radera ditt eget exemplar.
+2. **Registratorn registrerar det** som ett klagomål till huvudman. När det syns under **Klagomål till huvudman** kan du radera ditt eget exemplar.
 
 ## Styrdokumenten: att besluta, skriva och skriva under
 
 Styrelsen fastställer skolans planer, rutiner och beslut. I diariet arbetar ordföranden och ledamoten med dem själva, tillsammans med registratorn.
 
-- **Att besluta** på Idag visar det som väntar: dokument att skriva under, dokument att se över eller som saknas, delegationsbeslutet när det är mer än ett år gammalt, och nya kommentarer. **Alla styrdokument** under rubriken Styrdokument öppnar översikten.
+- **Att göra** på Idag visar det som väntar: dokument att skriva under, dokument att se över eller som saknas, delegationsbeslutet när det är mer än ett år gammalt, och nya kommentarer. **Alla styrdokument** under rubriken Styrdokument öppnar översikten.
 - **Läsa och kommentera:** Öppna ett dokument. Texten står på sidan. Under **Kommentarer** skriver du en fråga eller ett förslag. Kommentaren hör till den senaste versionen. Den som har svarat klickar **Markera som klar**.
 - **Ändra texten:** Klicka **Checka ut och redigera**. Då har du dokumentet, och ingen annan kan ändra det samtidigt. Skriv, fyll i raden *Vad ändrade du?* och klicka **Checka in**. Då blir ändringarna en ny version. **Släpp utan att spara** lämnar dokumentet utan ändringar. Låset gäller 30 minuter och förlängs medan sidan är öppen, som längst 8 timmar.
 - **Ladda upp en ny version:** Har ni skrivit i Word? På redigeringssidan laddar du upp filen (DOCX, ODT, PDF, MD eller TXT). Texten blir en ny version, och filen sparas med den.
@@ -126,7 +126,7 @@ Statistiken har bara antal, andelar och dagar. Inga namn, och ingen fördelning 
 
 ## Personuppgiftsincidenter
 
-Huvudman är personuppgiftsansvarig. När skolan registrerar en personuppgiftsincident får du ett mejl med en länk. Längst ner på startsidan står incidenterna. Där ser du när de registrerades och när 72 timmar har gått. Där ser du också om steget till IMY är gjort, det vill säga anmälan eller varför den inte behövs. Registratorn gör steget. Vad incidenten gäller står inte här, av hänsyn till sekretessen.
+Huvudman är personuppgiftsansvarig. När skolan registrerar en personuppgiftsincident får du ett mejl med en länk. På **Idag**, under **Personuppgiftsincidenter**, står incidenterna. Där ser du när de registrerades och när 72 timmar har gått. Där ser du också om steget till IMY är gjort, det vill säga anmälan eller varför den inte behövs. Registratorn gör steget. Vad incidenten gäller står inte här, av hänsyn till sekretessen.
 
 ## Elevärenden
 

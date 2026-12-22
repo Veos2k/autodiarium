@@ -411,9 +411,8 @@ def test_larm_primarknapp_och_franvaro_huvudman_ruta(env):
     s_fr = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser")
     assert s_fr.select_one("#huvudman-ruta #huvudman-franvaro-lank") is not None
     s_idag = BeautifulSoup(client.get("/").text, "html.parser")
-    kort_txt = s_idag.select_one("#huvudman-kort").get_text(" ", strip=True)
-    assert "till huvudmannen" not in kort_txt
-    assert "granska sammanfattningen" in kort_txt.lower() or "klicka anmäl" in kort_txt.lower()
+    kort_txt = s_idag.select_one(f"#fas-ovrigt #kort-{aid}").get_text(" ", strip=True)  # ett kort (NS9, beslut av användaren 2026-12-22)
+    assert "till huvudmannen" not in kort_txt and "Anmäl" in kort_txt
 
 
 def test_sekundara_vyer_tillbaka_beslut_och_ai_terminologi(env):

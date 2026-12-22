@@ -15,7 +15,7 @@ Inställningssidan (`/installningar`) är ordnad i fem grupper för det som beh�
 3. **E-post och vägar in:** Personalingångens status och tillåtna e-postdomän, e-postserver (SMTP/IMAP) samt inlämningsmappar (registratorn ser status och dagens inläsningar även utan systemadmin-roll).
 4. **Begäran, styrdokument och elevhälsa:** Här finns tidsmål, avgifter, styrdokument, IHP, öppet diarium och huvudmans e-postadress för anmälningar. Här finns också **Skolregister**. Det stöder Google-synk, **CSV/Excel-import utan Google** för förskola/fritidshem/skola och manuell hantering. Det stöder också InfoMentor-import av vårdnadshavare.
 5. **Säkerhetskopia, diariemapp och övningsläge:** Översikt över säkerhetskopian, diariemappen på filservern och övningsläge inför skarpt bruk 2027.
-6. **Avancerat (hopfälld):** Här finns utseende och skolans logotyp. 16 utvalda WCAG AA-teman visas direkt i väljaren, och övriga 30 finns under *Fler teman*. Alla 46 teman, bland annat *Jul*, kan även väljas via *Fråga AI*. Här finns också AI-stödets inställningar och lagwikins uppdateringar.
+6. **Avancerat (hopfälld):** Här finns utseende och skolans logotyp. 16 utvalda WCAG AA-teman visas direkt i väljaren, och övriga 30 finns under *Fler teman*. Alla 46 teman, bland annat *Jul*, kan även väljas via *Fråga AI*. Med **Visa temats bild bara på startsidorna** syns bilden inte på de andra sidorna. Här finns också AI-stödets inställningar och lagwikins uppdateringar.
 
 ## Användare, roller och ersättare
 
@@ -55,7 +55,7 @@ Autodiarium kan hålla en kopia av hela diariet i en mapp på skolans filserver 
 
 ## Felsökning, åtkomstlogg och AI-stödets gränser
 
-- **Mejl kommer inte fram eller hoppades över:** Kontrollera *Inställningar → E-post (SMTP/IMAP)* och skicka ett provmejl. Överhoppade inkommande mejl och saknad krypteringsnyckel (`DIARIUM_KOD_NYCKEL`) visas som systempunkter direkt på *Idag* för systemadministratören.
+- **Mejl kommer inte fram eller hoppades över:** Kontrollera *Inställningar → E-post (SMTP)* och skicka ett provmejl. Mejlen in står under *Vägar in i diariet*. Överhoppade inkommande mejl och saknad krypteringsnyckel (`DIARIUM_KOD_NYCKEL`) visas som systempunkter direkt på *Idag* för systemadministratören.
 - **Inlämningsmapp läser inte in filer:** Kontrollera statusraden under *Inlämningsmappar* (fel visas direkt i rubriken).
 - **Fullständig åtkomstloggning (READ):** Varje visning av handlingar, ärenden, begäranden, elevärenden, elevkort och dokumentförhandsvisningar sparas i åtkomstloggen. Det gäller även visningar via Fråga AI. Åtkomstloggen är kryptografiskt kedjad och har inga personnamn.
 - **Fråga AI och AI-stödets gränser:** En notis på *Idag* visar om AI-stödet inte svarar; du kan alltid fylla i och godkänna själv. Panelen **Fråga AI** nere till höger har låsknapp, i-knapp och ?-knapp. Den visar pågående AI-arbete och öppnas under arbetet. Den stängs efter svaret om den inte är låst. AI-stödet föreslår bara texter, metadata och maskningar. Det fattar aldrig beslut och ändrar aldrig något i diariet utan att en människa godkänner det.

@@ -66,17 +66,18 @@ def test_rektorn_anmaler_med_ett_klick_och_mejlet_har_bara_lanken(env, mejl):
     assert "Rektorn anmäler" in html(client, f"/eht/arenden/{aid}").select_one("#huvudman-ruta").get_text()
     assert client.post(f"/api/eht/arenden/{aid}/huvudman", data={"granskad": "1"}, headers=cid(client)).status_code == 403
     byt(client, "BESLUTSFATTARE")
-    # Idag: som Att granska, en lista med det som ska anmälas, och en rad i Väntar på dig.
+    # Ändrat medvetet (NS9, beslut av användaren 2026-12-22): anmälan är en rad i ärendets kort, samma kort på Idag och /eht,
+    # i stället för en egen tabell. Raden leder till rutan där rektorn läser anmälan före utskicket.
+    for vag, plats in (("/", "#fas-ovrigt"), ("/eht", "#vantar")):
+        rad = html(client, vag).select(f"{plats} #kort-{aid} li.vantar-uppgift")
+        assert len(rad) == 1 and rad[0].a.get_text() == "Anmäl till huvudman" and "arbetsdag" in rad[0].select_one(".bricka").get_text()
+        assert rad[0].a["href"] == f"/eht/arenden/{aid}#huvudman-ruta"
     idag = html(client, "/")
-    assert "1 kränkning att anmäla" in idag.select_one("#huvudman-kort").get_text()
-    assert idag.select_one("#huvudman-att-anmala a")["href"] == f"/eht/arenden/{aid}#huvudman-ruta"
-    # Ändrat medvetet (beslut av användaren 2026-12-21, docs/plan/2026-12-21_idag_flikar.md, IF6):
-    # #huvudman-kort ligger nu direkt i fliken Elevärenden & personal (#fas-eht) utan duplicerad hopplänk.
-    assert idag.select_one("#fas-eht #huvudman-kort") is not None
-    assert "1 kränkning att anmäla" in idag.select_one("#fas-eht").get_text()
+    assert idag.select_one("#flik-ovrigt .fasflode-raknare").get_text(strip=True) == str(
+        len(idag.select("#fas-ovrigt li.vantar-uppgift"))), "siffran på fliken är antalet rader"
     # Ändrat medvetet (genomgång 2026-12-05, bo-V1/G32): ett tomt steg har ingen egen lista längre, så kontrollen
     # gäller hela diariets fyra steg (inget av dem nämner huvudman).
-    assert not any("huvudman" in d.get_text().lower() for d in idag.select("#att-gora .att-gora-fas:not(.att-gora-eht)"))
+    assert not any("huvudman" in d.get_text().lower() for d in idag.select("#att-gora .att-gora-fas:not(#fas-ovrigt)"))
     mejl.clear()
     r = client.post(f"/api/eht/arenden/{aid}/huvudman", data={"granskad": "1"}, headers=cid(client))
     assert r.status_code == 200 and "Huvudman har fått ett mejl" in r.json()["text"]
@@ -86,7 +87,7 @@ def test_rektorn_anmaler_med_ett_klick_och_mejlet_har_bara_lanken(env, mejl):
     assert f"/huvudman/{rid}" in text
     for hemligt in ("Vera", "Vaskadotter", INFORMERA["vad"][:20], rader(db, "SELECT arende_nr FROM arende WHERE id = ?", (aid,))):
         assert hemligt not in text, "mejlet har bara länken"
-    assert "inget att anmäla" in html(client, "/").select_one("#huvudman-kort").get_text().lower()
+    assert "Anmäl till huvudman" not in html(client, "/").select_one("#att-gora").get_text()
 
 
 def test_huvudmannen_ser_bara_anmalan_och_lage(env, mejl):
@@ -201,6 +202,8 @@ def test_rektorns_lankar_leder_till_eht(env):
     logga_in(client, "EHT")
     aid = nytt_krankningsarende(client)
     uid = uppgift(db, aid, "UTRED")
+    # Bara det som går att göra nu står i kortet, som på /eht (D2), så stegen före är gjorda (NS9, beslut av användaren 2026-12-22).
+    stegen_fore_gjorda(db, aid, "UTRED")
     rektor = id_for_roll(db, "BESLUTSFATTARE")
     from test_elevarende_p0 import exekvera
     exekvera(db, "UPDATE arende_uppgift SET ansvarig = ? WHERE id = ?", (rektor, uid))
@@ -259,8 +262,8 @@ def test_knappen_anmal_skickar_direkt_och_heter_huvudman_aven_i_gamla_steg(env, 
     assert "Anmäl till huvudman (skollagen 6 kap. 10 §, rektorn gör det)" in rad.get_text(" ") and "huvudmannen" not in rad.get_text(" ")
     assert "Anmälan till huvudman" in sida_fore.select_one("#huvudman-ruta-rubrik").get_text(" ")
     idag = html(client, "/")
-    assert "Att anmäla till huvudman" in idag.select_one("#huvudman-kort-rubrik").get_text(" ") and "till huvudmannen" not in idag.select_one("#huvudman-kort").get_text(" ")
-    assert "1 kränkning att anmäla" in idag.select_one("#fas-eht").get_text(" ") and "Anmäl till huvudmannen" not in idag.get_text(" ")
+    kort = idag.select_one(f"#fas-ovrigt #kort-{aid}").get_text(" ")
+    assert "Anmäl till huvudman" in kort and "huvudmannen" not in kort and "Anmäl till huvudmannen" not in idag.get_text(" ")
 
     # Beslut av användaren 2026-12-16: uppgiftstabellen länkar till granskningsrutan (#huvudman-ruta) i stället för att
     # skicka blint utan att rektorn granskat förhandsgranskningen och bekräftat utskicket.

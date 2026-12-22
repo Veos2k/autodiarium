@@ -18,7 +18,8 @@ Gör så här varje morgon:
 - Öppna **Idag** (`/`) och börja med det som har röd eller gul tidsbricka.
 - Gå igenom **Att granska** för nya handlingar som AI-stödet har föreslagit uppgifter för.
 - Kontrollera **Inlämningar från personal** (`/inlamningar`) och **Uppgifter för arbetet** (`/tjanst`).
-- Kontrollera **Kalendarium** om styrdokument, avtal eller samråd med kommunens arkivmyndighet närmar sig, och bocka av **Dag 1-checklistan** tills den döljs.
+- Kontrollera **Kalendarium** om styrdokument, avtal eller samråd med kommunens arkivmyndighet närmar sig.
+- Är checklistan **Dag 1 – Kom igång** kvar: gör nästa steg i den. Stegen bockas av av sig själva.
 
 ## Ärenden och klagomål
 

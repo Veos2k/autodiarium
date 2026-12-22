@@ -11,13 +11,13 @@ Diariet arbetar i fyra tydliga steg som har samma färg och ordning överallt:
 3. **Pröva och besluta** – bedöm sekretess, maska och fatta beslut (kräver delegation vid maskning eller avslag).
 4. **Skicka** – expediera svaret och avsluta ärendet.
 
-Allt som ska göras hamnar på **Idag** (`/`). Tomma steg visas som en kompakt rad så att sidan förblir överskådlig även på mobil.
+Allt som ska göras hamnar på **Idag** (`/`), under **Väntar på dig**. Varje steg är en flik, och siffran på fliken säger hur många saker som väntar. Är siffran röd är något bråttom. Klicka på en flik för att se stegets saker, eller kryssa i **Visa alla** för att se alla steg samtidigt. Den femte fliken, **Elevärenden & personal**, har begäranden från personal som behöver uppgifter för sitt arbete.
 
 ## Vägarna in i diariet
 
 - **E-post (IMAP):** Mejl till diariets adress registreras automatiskt med bilagor.
 - **Inlämningsmappar:** Skannade papper och filer som läggs i övervakade mappar läses in utan dubbletter.
-- **Personalingång (`/lamna-in`):** Personal utan konto kan skicka in **Handling**, även med *Skanna med kamera*. De kan också skicka in **Tjänsteanteckning** (2-stegs AI med 6 basuppgifter och elevsök). Andra typer är **Kränkning**, **Oro för barn eller elev** och **Olycksfall**. De kan också skicka in **Klagomål** och **Omhändertaget föremål** (5 kap. 22–24 §§ skollagen). Där kan de också hämta uppgifter för arbetet och följa tilldelade uppgifter och ärenden på **Min sida** (`/lamna-in/mina`). Osäkra filer hamnar under **Inlämningar från personal** (`/inlamningar`) för registratorns bedömning.
+- **Personalingång (`/lamna-in`):** Personal utan konto kan skicka in **Handling**, även med *Skanna med kamera*. De kan också skicka in **Tjänsteanteckning** (2-stegs AI med 6 basuppgifter och elevsök). Andra typer är **Kränkning**, **Oro för barn eller elev** och **Olycksfall**. En enstaka kränkning som läraren löste på plats sparas utan att någon får ett meddelande. De kan också skicka in **Klagomål** och **Omhändertaget föremål** (5 kap. 22–24 §§ skollagen). Där kan de också hämta uppgifter för arbetet och följa tilldelade uppgifter och ärenden på **Min sida** (`/lamna-in/mina`). Osäkra filer hamnar under **Inlämningar från personal** (`/inlamningar`) för registratorns bedömning.
 - **Skapa (`/skapa`):** Här registrerar du pappersbrev och **Skanna med kamera** direkt i webbläsaren. Bilden fångas bara i arbetsminnet och sparas aldrig i telefonens bildbibliotek. Här finns också **tjänsteanteckningar** (2-stegs AI-formulär med elevsök och 6 basuppgifter), nya begäranden och nya ärenden.
 
 ## Granska AI-stödets förslag

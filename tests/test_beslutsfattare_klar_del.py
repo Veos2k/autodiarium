@@ -44,8 +44,8 @@ def test_bk1_bk2_krankning_anmal_huvudman_visar_din_del_klar_och_skuffar_inte_in
     assert skicka(client, aid, uppgift(db, aid, "INFORMERA_REKTOR"), INFORMERA).status_code == 200
 
     _byt(client, "BESLUTSFATTARE")
-    # Före anmälan: syns i Bo:s Idag under Att anmäla till huvudman.
-    assert f"/eht/arenden/{aid}" in _soup(client, "/").select_one("#huvudman-kort").decode()
+    # Före anmälan: syns i Bo:s Idag, i ärendets kort (NS9, beslut av användaren 2026-12-22).
+    assert "Anmäl till huvudman" in _soup(client, "/").select_one(f"#fas-ovrigt #kort-{aid}").get_text()
 
     r = client.post(f"/api/eht/arenden/{aid}/huvudman", data={"granskad": "1"}, headers=cid(client))
     assert r.status_code == 200, r.text[:200]
@@ -69,9 +69,8 @@ def test_bk1_bk2_krankning_anmal_huvudman_visar_din_del_klar_och_skuffar_inte_in
     utred_uid = _uppgift_id(db, aid, "UTRED")
     utred_lank = s.select_one(f'#eht-uppgifter a.knapp[href="/eht/arenden/{aid}/uppgifter/{utred_uid}"]')
     assert utred_lank is not None and "sekundar" in (utred_lank.get("class") or [])
-    # Borta från Bo:s Väntar på dig och Att anmäla till huvudman på Idag.
+    # Borta från Bo:s Väntar på dig på Idag.
     idag = _soup(client, "/")
-    assert f"/eht/arenden/{aid}" not in idag.select_one("#huvudman-kort").decode()
     assert f"/eht/arenden/{aid}" not in idag.select_one("#att-gora").decode()
 
     # T3/rollkontroll: för EHT visas inget #din-del-klar och EHT ser sitt eget Nästa-steg.
@@ -295,14 +294,12 @@ def test_bk6_otilldelat_krankningsarende_forsvinner_fran_bo_idag_efter_anmalan_t
     assert r.status_code == 200, r.text[:200]
     assert r.headers.get("HX-Redirect") == f"/eht/arenden/{aid}?klart=huvudman"
 
-    # Efter Bo anmält: BORTA från Bo:s Väntar på dig och Att anmäla till huvudman, men kvar i Allt som pågår.
+    # Efter Bo anmält: BORTA från Bo:s Väntar på dig, men kvar i Allt som pågår.
     idag_efter = _soup(client, "/")
     att_gora = idag_efter.select_one("#att-gora")
     assert att_gora is None or f"/eht/arenden/{aid}" not in att_gora.decode(), (
         "Ärendet ska försvinna från Bo:s Väntar på dig när Bo anmält till huvudmannen"
     )
-    hm_kort = idag_efter.select_one("#huvudman-kort")
-    assert hm_kort is None or f"/eht/arenden/{aid}" not in hm_kort.decode()
     assert nr in idag_efter.select_one("#pagaende").get_text()
 
     # Vid återbesök visar den gröna rutan fortsatt att anmälan till huvudman är skickad.

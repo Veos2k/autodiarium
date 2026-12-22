@@ -540,16 +540,17 @@ def anmal_krankning(conn, user, aid, andringar=None):
 
 
 def att_anmala_huvudman(conn):
-    """Rektorns lista på Idag (användaren 2026-10-24 kväll, som Att granska): öppna kränkningar som inte är anmälda till
+    """Rektorns anmälningar som är kvar (användaren 2026-10-24 kväll): öppna kränkningar som inte är anmälda till
     huvudmannen, och öppna steg Anmäl till huvudmannen om frånvaro."""
-    ut = [{"arende_id": r["id"], "arende_nr": r["arende_nr"], "sort": "Kränkning", "sedan": r["skapad"],
+    ut = [{"arende_id": r["id"], "arende_nr": r["arende_nr"], "sort": "Kränkning", "tidsmal_at": r["tidsmal_at"],
            "lank": f"/eht/arenden/{r['id']}#huvudman-ruta"} for r in conn.execute(
-        "SELECT a.id, a.arende_nr, a.oppnad_at AS skapad FROM arende a WHERE a.typ = 'KRANKNING' "
+        "SELECT a.id, a.arende_nr, (SELECT MIN(u.tidsmal_at) FROM arende_uppgift u WHERE u.arende_id = a.id AND u.klar_at IS NULL "
+        "AND u.mall = 'ANMAL_HUVUDMAN') AS tidsmal_at FROM arende a WHERE a.typ = 'KRANKNING' "
         "AND a.status = 'OPPEN' AND NOT EXISTS (SELECT 1 FROM huvudman_anmalan h WHERE h.arende_id = a.id "
         "AND h.sort = 'KRANKNING') ORDER BY a.id") if lagen_kraver(conn, r["id"])]  # bara när lagen kräver (2026-10-25)
-    ut += [{"arende_id": r["arende_id"], "arende_nr": r["arende_nr"], "sort": "Frånvaro", "sedan": r["skapad_at"],
+    ut += [{"arende_id": r["arende_id"], "arende_nr": r["arende_nr"], "sort": "Frånvaro", "tidsmal_at": r["tidsmal_at"],
             "lank": f"/eht/arenden/{r['arende_id']}/uppgifter/{r['id']}"} for r in conn.execute(
-        "SELECT u.id, u.arende_id, u.skapad_at, a.arende_nr FROM arende_uppgift u JOIN arende a ON a.id = u.arende_id "
+        "SELECT u.id, u.arende_id, u.tidsmal_at, a.arende_nr FROM arende_uppgift u JOIN arende a ON a.id = u.arende_id "
         "WHERE u.mall = 'ANMAL_HUVUDMAN_FRANVARO' AND u.klar_at IS NULL AND a.status = 'OPPEN' ORDER BY u.id")]
     return ut
 

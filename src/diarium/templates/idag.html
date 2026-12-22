@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_ikoner.html" import ikon %}
 {% from "_tjanst_kort.html" import tjanst_kort %}
+{% from "_elevarende_kort.html" import elevarende_kort, rad_kort %}
 {% from "_hjalp.html" import hjalp %}
 {% block title %}Idag{% endblock %}
 {% block heading %}Idag{% endblock %}
@@ -32,9 +33,8 @@
 {% set sena = (kalender or []) | selectattr("sen") | list %}
 {% if sena %}<p class="notis varning idag-forsenat" id="idag-forsenat"><strong>Försenat:</strong> {% for h in sena[:2] %}{% if h.fil or h.lank %}<a href="{{ h.lank or h.fil }}">{{ h.titel }}</a>{% else %}{{ h.titel }}{% endif %} ({{ -h.dagar }} {{ "dag" if h.dagar == -1 else "dagar" }}){% if not loop.last %}, {% endif %}{% endfor %}{% if sena | length > 2 %} och <a href="/kalendarium">{{ sena | length - 2 }} till</a>{% endif %}</p>{% endif %}
 {% set FASLISTA = [("in", "Ta emot"), ("samla", "Samla handlingar"), ("prova", "Pröva och besluta"), ("skicka", "Skicka")] %}
-{% set eht_punkter = att_gora | selectattr("fas", "equalto", "eht") | list %}
-{% set ovrigt_antal = (eht_punkter | length) + (tjanst | length if tjanst else 0) %}
-{% set ns_ov = namespace(sen=false) %}{% for p in eht_punkter %}{% if p.tid and (p.tid.startswith('Försenad') or p.tid == 'Senast i dag') %}{% set ns_ov.sen = true %}{% endif %}{% endfor %}
+{% set ovrigt_antal = elev_antal + (tjanst | length if tjanst else 0) %}
+{% set ovrigt_sen = (elev_kort | selectattr("sen") | list | length) > 0 %}
 {% set steg_har = (att_gora | selectattr("fas", "in", ["in", "samla", "prova", "skicka"]) | list | length) > 0 %}
 {% set har_nagot = steg_har or (ovrigt_antal > 0) %}
 <section class="kort{% if idag_visa_alla %} visa-alla{% endif %}" id="att-gora" aria-labelledby="att-gora-rubrik">
@@ -72,7 +72,7 @@
     <li class="fas-ovrigt{% if ovrigt_antal %} har{% endif %}{% if ov_aktiv %} aktiv{% endif %}" role="presentation"><a role="tab" href="/?fas=ovrigt#att-gora" data-fas="ovrigt" id="flik-ovrigt" aria-controls="{{ 'fas-ovrigt' if ovrigt_antal else 'fas-tom-flik' }}" aria-selected="{{ 'true' if ov_aktiv else 'false' }}">
         <span class="fas-nr" aria-hidden="true">{{ ikon("personer") }}</span>
         <span class="fasflode-namn">Elevärenden &amp; personal</span>
-        {% if ovrigt_antal %}<span class="fasflode-raknare{% if ns_ov.sen %} sen{% endif %}">{{ ovrigt_antal }}{% if ns_ov.sen %}<span class="visually-hidden"> (brådskande)</span>{% endif %}</span>{% else %}<span class="visually-hidden">inget att göra</span>{% endif %}
+        {% if ovrigt_antal %}<span class="fasflode-raknare{% if ovrigt_sen %} sen{% endif %}">{{ ovrigt_antal }}{% if ovrigt_sen %}<span class="visually-hidden"> (brådskande)</span>{% endif %}</span>{% else %}<span class="visually-hidden">inget att göra</span>{% endif %}
     </a></li>
 </ol>
 {% set ns_vald_tom = namespace(tom=false) %}
@@ -266,44 +266,16 @@
 </div>
 {% elif not idag_visa_alla and idag_aktiv_fas == k %}{% set ns_vald_tom.tom = true %}{% endif %}
 {% endfor %}
-{% if ovrigt_antal or huvudman_lista is not none %}
-{% set eht_rader = eht_punkter | rejectattr("url", "equalto", "/#huvudman-kort") | list if huvudman_lista is not none else eht_punkter %}
-<div class="{{ 'att-gora-fas' if ovrigt_antal else 'att-gora-fas-tom' }} fas-yta att-gora-ovrigt att-gora-eht" id="fas-ovrigt" role="tabpanel" aria-labelledby="flik-ovrigt" data-fas-panel="ovrigt"{% if not ovrigt_antal %} data-tom="1"{% endif %}{% if (idag_visa_alla and not ovrigt_antal) or (not idag_visa_alla and idag_aktiv_fas != "ovrigt") %} hidden{% endif %}>
+{% if ovrigt_antal %}
+<div class="att-gora-fas fas-yta att-gora-ovrigt" id="fas-ovrigt" role="tabpanel" aria-labelledby="flik-ovrigt" data-fas-panel="ovrigt"{% if not idag_visa_alla and idag_aktiv_fas != "ovrigt" %} hidden{% endif %}>
     <h3 class="att-gora-fas-rubrik"><span class="fas-nr" aria-hidden="true">{{ ikon("personer") }}</span> <span class="fas">Elevärenden &amp; personal</span></h3>
+    {# Samma kort som på /eht (beslut av användaren 2026-12-22, NS9): förut en länk och en tabell om varandra. #}
+    <div class="vantar-grupper">
+    {% for g in elev_kort %}{{ elevarende_kort(g, ta=g.ta) }}
+    {% endfor %}
     {{ tjanst_kort(tjanst, "fas-tjanst", "fas-tjanst-rubrik") }}
-    {% if eht_rader or huvudman_lista is not none %}
-    <div class="att-gora-eht" id="fas-eht">
-        {% if eht_rader %}
-        <h4>Elevärenden</h4>
-        <ul class="att-gora">
-        {% for p in eht_rader %}
-            <li><a href="{{ p.url }}">{{ p.text }}</a>{% if p.tid %} <span class="bricka {{ 'fel' if p.tid.startswith('Försenad') else ('varning' if p.tid == 'Senast i dag' else 'ok') }}">{{ p.tid }}</span>{% endif %}</li>
-        {% endfor %}
-        </ul>
-        {% endif %}
-        {% if huvudman_lista is not none %}
-        <div class="att-gora-underkort">
-        <details class="kort fallbar underkort{% if not huvudman_lista %} tom{% endif %}" id="huvudman-kort"{% if huvudman_lista %} open{% endif %}>
-        <summary><span class="del-ikon">{{ ikon("skicka") }}</span><h4 id="huvudman-kort-rubrik">Att anmäla till huvudman</h4><span class="kort-om">{% if huvudman_lista %}<span class="antal">{{ huvudman_lista | length }} {{ "anmälan" if huvudman_lista | length == 1 else "anmälningar" }}</span>{% else %}Inget att anmäla just nu{% endif %}</span></summary>
-        {% if huvudman_lista %}
-        <div class="kort-hjalp-rad"><span>Huvudman får bara en länk, inga namn.</span> {% call hjalp("huvudman-kort-hjalp", "Om anmälan till huvudman") %}{% set n = huvudman_lista | selectattr("sort", "equalto", "Kränkning") | list | length %}{% set m = huvudman_lista | length %}{% if n and n < m %}{{ n }} av dem {{ "är en kränkning" if n == 1 else "är kränkningar" }}. Klicka Anmäl på varje rad, läs igenom och skicka anmälan till huvudman.{% elif n %}Det finns {{ n }} {{ "kränkning" if n == 1 else "kränkningar" }} att anmäla till huvudman. Öppna ärendet, läs och klicka Skicka till huvudman.{% else %}Klicka Anmäl, granska sammanfattningen och skicka anmälan till huvudman.{% endif %}{% endcall %}</div>
-        <table class="kortlista" id="huvudman-att-anmala" aria-labelledby="huvudman-kort-rubrik">
-        <thead><tr><th scope="col">Ärende</th><th scope="col">Vad</th><th scope="col">Sedan</th><th scope="col"><span class="visually-hidden">Öppna</span></th></tr></thead>
-        <tbody>
-        {% for h in huvudman_lista %}
-        <tr><td>{{ h.arende_nr }}</td><td>{{ h.sort }}</td><td class="nowrap">{{ (h.sedan | datum).split(" ")[0] }}</td>
-        <td><a class="knapp sekundar" href="{{ h.lank }}">Anmäl</a></td></tr>
-        {% endfor %}
-        </tbody>
-        </table>
-        {% else %}
-        <p class="tom-text tom-ruta">Inget att anmäla just nu.</p>
-        {% endif %}
-        </details>
-        </div>
-        {% endif %}
+    {% if elev_rader %}{{ rad_kort(elev_rader) }}{% endif %}
     </div>
-    {% endif %}
 </div>
 {% elif not idag_visa_alla and idag_aktiv_fas == "ovrigt" %}{% set ns_vald_tom.tom = true %}{% endif %}
 <div class="att-gora-tom-flik" id="fas-tom-flik" role="tabpanel"{% if not ns_vald_tom.tom %} hidden{% endif %}><p class="tom-text">Inget väntar i det här steget just nu.</p></div>

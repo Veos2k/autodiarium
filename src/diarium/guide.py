@@ -236,8 +236,8 @@ def att_gora(conn, user, now=None):
         if a["tilldelad_id"] is not None:
             if a["tilldelad_id"] not in mina_ids:
                 continue
-        elif not (beslutar and a["typ"] in ELEVARENDE_TYPER):
-            continue
+        elif not (beslutar and roll == "BESLUTSFATTARE" and a["typ"] in ELEVARENDE_TYPER):
+            continue  # registratorn kan inte öppna elevärendet (NS9)
         elif roll == "BESLUTSFATTARE" and har_eht and conn.execute(
                 "SELECT 1 FROM huvudman_anmalan WHERE arende_id = ? LIMIT 1", (a["id"],)).fetchone():
             continue  # BK6 (beslut av användaren 2026-12-04): rektorn har anmält till huvudmannen; EHT tar över.
@@ -303,7 +303,7 @@ def att_gora(conn, user, now=None):
         # En uppgift i ett elevärende leder till sitt formulär, eller till ärendets uppgifter (användaren 2026-10-24 kväll).
         if u["typ"] in ELEVARENDE_TYPER:
             if u["mall"] in M.REKTORNS and u["mall"].startswith("ANMAL_HUVUDMAN"):  # inte Svara huvudmannen
-                huvudman.append(u["id"])  # en rad: "N kränkningar att anmäla till huvudmannen", nedan
+                huvudman.append(u)  # en rad: "N kränkningar att anmäla till huvudmannen", nedan
                 huvudman_typer.add(u["typ"])
                 continue
             from .service import huvudman_ord
@@ -376,13 +376,15 @@ def att_gora(conn, user, now=None):
         if text:
             ut.append(("eht", text, "/installningar/styrdokument/plan_krankande", "", 5, "plan-krankande"))
     if huvudman:
-        # Som Att granska (användaren 2026-10-24 kväll): hur många som väntar, och en länk till listan på Idag. Id:t
+        # Hur många som väntar, med tiden för den som är mest bråttom (användaren 2026-10-24 kväll och 2026-12-22). Id:t
         # har den senaste uppgiften, så att en ny anmälan mejlas (epostnotis) men samma lista inte mejlas igen.
         n = len(huvudman)
         # "kränkning" bara när alla är kränkningar: listan kan också ha frånvaro (UX-svepet 2026-11-13).
         ord_ = ("kränkning", "kränkningar") if huvudman_typer <= {"KRANKNING"} else ("ärende", "ärenden")
         ut.append(("eht", f"Anmäl {n} {ord_[0] if n == 1 else ord_[1]} till huvudman",
-                   "/#huvudman-kort", "", 0, f"huvudman{max(huvudman)}"))
+                   f"/eht/arenden/{huvudman[0]['arende_id']}#huvudman-ruta" if n == 1 else
+                   "/eht" if roll == "EHT" else "/?fas=ovrigt#fas-ovrigt",
+                   _tid(huvudman[0], now)[0], 0, f"huvudman{max(u['id'] for u in huvudman)}"))
     # Beslutsfattare utan delegation: begärandena syns under Allt som pågår men är inte hens att pröva.
     # Säg varför, så att listan inte bara är tom (användaren 2026-10-15).
     if roll == "BESLUTSFATTARE" and not beslutar:

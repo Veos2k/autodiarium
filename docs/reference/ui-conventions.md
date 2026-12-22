@@ -51,6 +51,7 @@ and several are checked by tests. Follow them when you change or add a page. The
 | `_overklagande.html` / `_overklagande_begaran.html` | `omprovning_ruta`, `nytt_beslut_ruta`, `kr_paminnelse` | Appeals panel and status on case and request pages |
 | `_skicka_sjalv.html` | `{% include %}` | Copy/email/print response box when the registrar sends the reply manually |
 | `_tjansteanteckning_form.html` | `tjansteanteckning_form(...)` | Shared two-step official note form (with optional AI drafting) |
+| `_elevarende_kort.html` | `elevarende_kort(g, ta=false)`, `rad_kort(rader)` | A student case waiting for a person, with its tasks; and single rows without a case. The same cards on `/eht` and in the fifth tab on Idag. Data from `eht_vantar.py`. Never show the same kind of work as a link in one place and a table in another |
 | `_tjanst_kort.html` | `tjanst_kort(tjanst, kort_id, rubrik_id)` | Staff internal-access request card (shared on `/eht` and Idag) |
 | `_underskrift.html` | `{% include %}` | Policy signing workflow (download, paper/digital signature, or link signed board protocol) |
 | `_zoom.html` | `zoom_bar(ruta, sidor=1, bredvid=None)` | Document reader toolbar: zoom, whole page, page numbers, large window, beside/below. The bar and the `.zoom-yta` box must be siblings in one `.lasram` |

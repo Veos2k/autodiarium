@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_ikoner.html" import ikon %}
 {% from "_tjanst_kort.html" import tjanst_kort %}
+{% from "_elevarende_kort.html" import elevarende_kort, rad_kort %}
 {% from "_hjalp.html" import hjalp %}
 {% from "_klassval.html" import klass_knappar %}
 {% from "_eht_registrering.html" import allvar_och_larm %}
@@ -71,48 +72,14 @@
    2026-11-20). Samma formspråk som ärendena under (användaren 2026-11-21). #}
 {{ tjanst_kort(tjanst, "eht-tjanst", "eht-tjanst-rubrik") }}
 {% endif %}
-{% if anonym_granska %}<ul class="lankar" id="anonym-granska-lista">{% for a in anonym_granska %}<li><a href="/eht/arenden/{{ a.id }}/anonym-kopia">Ärende {{ a.arende_nr }}: läs den anonyma kopian och godkänn den. Huvudmannen och revisorn ser den först då.</a></li>{% endfor %}</ul>{% endif %}
+{% if anonym_granska %}<div id="anonym-granska-lista">{{ rad_kort(anonym_granska) }}</div>{% endif %}
 {% if vantar_grupper %}
 {# Grupperat per elevärende, det mest brådskande först (användaren 2026-10-24). Varje rad har ett märke för sorten
    (Utreda, Följa upp …) och leder direkt till uppgiftens formulär. #}
-<p class="ledtext vantar-antal">{% set med = vantar_grupper | selectattr("uppgifter") | list | length %}{{ vantar | length }} {{ "uppgift" if vantar | length == 1 else "uppgifter" }} i {{ med }} {{ "elevärende" if med == 1 else "elevärenden" }}.{% if vantar_grupper | length > med %} Du ansvarar för {{ vantar_grupper | length }}.{% endif %}{% if tal.vantar_avsluta %} {{ tal.vantar_avsluta }} {{ "är klart" if tal.vantar_avsluta == 1 else "är klara" }} att avsluta.{% endif %}</p>
+<p class="ledtext vantar-antal">{% set med = vantar_grupper | selectattr("uppgifter") | list | length %}{{ vantar | length }} {{ "uppgift" if vantar | length == 1 else "uppgifter" }} i {{ med }} {{ "elevärende" if med == 1 else "elevärenden" }}.{% if tal.vantar_avsluta %} {{ tal.vantar_avsluta }} {{ "är klart" if tal.vantar_avsluta == 1 else "är klara" }} att avsluta.{% endif %}</p>
 <div class="vantar-grupper">
 {% for g in vantar_grupper %}
-<article class="vantar-grupp{{ " vantar-klar" if g.avsluta }}" id="kort-{{ g.id }}" aria-labelledby="vg-{{ g.id }}">
-    <header class="vantar-grupp-topp">
-        <span class="vantar-typ">{{ typer.get(g.typ, g.typ) }}</span>
-        <h3 id="vg-{{ g.id }}"><a href="/eht/arenden/{{ g.id }}">{{ g.arende_nr }} · {{ g.rubrik }}</a></h3>
-        <p class="vantar-grupp-meta">
-            {% if g.elever %}<span class="visually-hidden">Elever: </span>{% for e in g.elever %}<span class="elev-chip">{{ e.namn }}{% if e.klass %} <small>{{ e.klass }}</small>{% endif %}</span>{% endfor %}{% endif %}
-            <span class="vantar-steg">{{ g.klara }} av {{ g.alla }} uppgifter klara</span>
-        </p>
-    </header>
-    {% if g.avsluta %}
-    <div class="vantar-avsluta">
-        <p class="vantar-avsluta-text"><span class="bricka ok">Klar att avsluta</span> <strong>Alla uppgifter är gjorda.</strong> Kvar är att avsluta ärendet. Läs förslaget och ändra om något saknas.</p>
-        <form hx-post="/api/arenden/{{ g.id }}/avsluta?stanna=1" hx-disabled-elt="find button" hx-confirm="Ärende {{ g.arende_nr }} avslutas. Fortsätt?">
-            <div class="form-row">
-                <label for="avsluta-{{ g.id }}">Vad utreddes, och vad gjordes? (inga namn)</label>
-                <textarea id="avsluta-{{ g.id }}" name="anteckning" maxlength="500" minlength="10" rows="3" required data-formulera="anteckning" data-renskriv>{{ g.forslag or "" }}</textarea>
-            </div>
-            <button type="submit" class="vantar-avsluta-knapp">Avsluta ärendet</button>
-        </form>
-    </div>
-    {% elif not g.uppgifter %}<p class="vantar-inga">Inga uppgifter för dig i ärendet just nu. <a href="/eht/arenden/{{ g.id }}#uppgifter">Lägg till en uppgift</a>, eller avsluta ärendet när det är klart.</p>{% else %}
-    <ul class="vantar-uppgifter">
-    {% for v in g.uppgifter %}
-        <li class="vantar-uppgift">
-            <span class="sort-markering sort-{{ v.sort }}">{{ v.sort_text }}</span>
-            <div class="vantar-uppgift-text">
-                <a class="eht-titel" href="{{ '/eht/arenden/%d/uppgifter/%d' % (g.id, v.id) if v.mall else '/eht/arenden/%d#uppgifter' % g.id }}">{{ v.titel }}</a>
-                {% if v.forklaring %}<span class="eht-meta">{{ v.forklaring }}</span>{% endif %}
-            </div>
-            {% if v.kvar %}<span class="bricka {{ v.kvar.niva }}">{{ v.kvar.text }}</span>{% endif %}
-        </li>
-    {% endfor %}
-    </ul>
-    {% if g.kvar_efter %}<p class="steg-kvar">{{ g.kvar_efter }} steg kvar efter {{ "detta" if g.uppgifter | length == 1 else "dem" }}</p>{% endif %}{% endif %}
-</article>
+{{ elevarende_kort(g) }}
 {% endfor %}
 </div>
 {% else %}
@@ -130,18 +97,7 @@
 <p class="ledtext">Den som tar ett ärende blir ansvarig och får ärendetypens uppgifter.</p>
 <div class="vantar-grupper" id="utan">
 {% for a in utan %}
-<article class="vantar-grupp ta-kort" id="kort-{{ a.id }}" aria-labelledby="ut-{{ a.id }}">
-    <header class="vantar-grupp-topp">
-        <span class="vantar-typ">{{ typer.get(a.typ, a.typ) }}</span>
-        <h3 id="ut-{{ a.id }}"><a class="eht-titel" href="/eht/arenden/{{ a.id }}">{{ a.arende_nr }} · {{ a.rubrik }}</a></h3>
-        <p class="vantar-grupp-meta">
-            {% if a.elever %}<span class="visually-hidden">Elever: </span>{% for e in a.elever %}<span class="elev-chip">{{ e.namn }}{% if e.klass %} <small>{{ e.klass }}</small>{% endif %}</span>{% endfor %}{% endif %}
-            <span class="vantar-steg">Inkom {{ (a.oppnad_at | datum).split(" ")[0] }}</span>
-        </p>
-    </header>
-    <form hx-post="/api/eht/arenden/{{ a.id }}/ta?stanna=1" hx-disabled-elt="find button" class="ta-form" data-ta-kort="{{ a.id }}">
-        <button type="submit" class="sekundar">Jag tar ärendet</button></form>
-</article>
+{{ elevarende_kort(a, ta=true) }}
 {% endfor %}
 </div>
 </div>

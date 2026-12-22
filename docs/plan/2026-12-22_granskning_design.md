@@ -30,6 +30,8 @@ eller vilken knapp som gällde. Beslut av användaren: sidan ska förklara sig s
 | NS6 | Uppgiftslistan: knappen **Markera som gjord** på samma rad (ordet Gjord lästes som ett märke, användaren 2026-12-22). Raden för det som ska göras nu är markerad, och dess knapp är fylld och lyser till när man rullar till den. Försenad i rött, och formuläret för en ny uppgift hopfällt under listan. |
 | NS7 | **Ångra** (beslut av användaren 2026-12-22): i rutan för det man själv nyss svarade, och på raden för en gjord uppgift. Bara i ett öppet ärende och för det som klickades i diariet. Ett avslutat ärende öppnas av registratorn, som förut. |
 | NS8 | Bilderna i handböckerna tas av `tools/hjalpbilder.py` ur demon, så att de går att ta om när sidorna ändras (användaren 2026-12-22). |
+| NS9 | **Fliken Elevärenden & personal på Idag visar samma kort som /eht** (beslut av användaren 2026-12-22): ett kort per ärende med det som ska göras, brickan med tiden och Jag tar ärendet. Förut stod en länk och en tabell om varandra, och anmälan till huvudman visade inte att den var försenad. En källa: `eht_vantar.py`. Siffran på fliken är antalet rader. |
+| NS10 | Ställföreträdaren ser den frånvarandes elevärenden på /eht (förut bara i mejlet). Registratorn får inga elevärenden på Idag: hen kan inte öppna dem. |
 
 ## Status
 
@@ -56,3 +58,4 @@ eller vilken knapp som gällde. Beslut av användaren: sidan ska förklara sig s
 | D9 | Styrelsen: en lista inför nästa möte | Klart. Rubriken heter Att göra |
 | D10 | Temats bild (GD4) | Klart |
 | NS1–NS8 | Gör det här nu, Ångra, bilderna i handböckerna | Klart |
+| NS9–NS10 | Samma kort för elevärenden på Idag och /eht. Alla handböcker lästa mot sidorna och rättade | Klart |

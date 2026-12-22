@@ -67,6 +67,11 @@ def gor_nu(g, fil):
     fran(g, fil, "#gor-nu", 420)
 
 
+def elevarenden(g, fil):
+    g.goto(BAS + "/?fas=ovrigt")
+    fran(g, fil, "#att-gora", 620)
+
+
 def beslut(g):
     g.goto(BAS + "/")
     g.goto(BAS + lank(g, r"^/beslut/\d+"))
@@ -122,7 +127,7 @@ def klagomal(g, fil):
 BILDER = {
     "admin_idag": ("admin", sida("/", 860)), "admin_handling": ("admin", granska),
     "admin_installningar": ("sys", sida("/installningar", 860)),
-    "bf_gor_nu": ("bf", gor_nu), "bf_beslut": ("bf", beslut_handling), "bf_checklista": ("bf", checklista),
+    "bf_gor_nu": ("bf", gor_nu), "bf_elevarenden": ("bf", elevarenden), "bf_beslut": ("bf", beslut_handling), "bf_checklista": ("bf", checklista),
     "revisor_start": ("rev", sida("/", 860)), "wiki_sida": ("rev", sida("/wiki/osl-23", 760)), "chatt": ("admin", chatt),
     "eht_start": ("eht", sida("/eht", 860)), "huvudman_idag": ("huv", sida("/huvudman", 860)),
     "huvudman_klagomal": ("huv", klagomal), "personalingang": (None, personal),

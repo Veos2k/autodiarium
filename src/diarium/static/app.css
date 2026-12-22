@@ -1833,11 +1833,8 @@ ol.fasflode.idag-flikar li > a[aria-selected="true"] .fas-nr { background: var(-
 .att-gora-fas.fas-yta .fas-nr { background: color-mix(in srgb, var(--fas-farg) 25%, var(--surface)); color: var(--text); box-shadow: inset 0 0 0 2px var(--fas-farg); }
 .att-gora-fas:target { box-shadow: 0 0 0 3px color-mix(in srgb, var(--fas-farg) 35%, transparent); }
 #att-gora:not(.visa-alla) .att-gora-fas-rubrik { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-.att-gora-ovrigt > .att-gora-eht { margin-top: .5rem; }
-.att-gora-ovrigt > .att-gora-eht:first-of-type { margin-top: 0; }
-.att-gora-ovrigt .att-gora-eht > h4 { margin: 0 0 .35rem; font-size: .95rem; color: var(--text); }
-.att-gora-ovrigt > #fas-tjanst { margin: 0 0 .65rem; }
-.att-gora-ovrigt > #fas-tjanst:last-child { margin-bottom: 0; }
+.att-gora-ovrigt .vantar-grupp-topp { background: color-mix(in srgb, var(--fas-farg) 7%, var(--surface)); }
+.att-gora-ovrigt .vantar-tjanst { margin: 0; }
 .att-gora-underkort { display: flex; flex-direction: column; gap: .6rem; margin-top: .65rem; }
 .att-gora-underkort:first-child, .att-gora-fas-rubrik + .att-gora-underkort { margin-top: 0; }
 .att-gora-underkort > details.kort.underkort { margin: 0; background: var(--surface); border: 1px solid var(--border); box-shadow: none; }
@@ -3157,18 +3154,15 @@ details.anmal-hjalp-allvar ul { margin: .2rem 0 .5rem 1.2rem; }
 .plan-text h2 { font-size: 1.15rem; margin-top: 1.2rem; }
 
 /* Mobil (UX-genomgång 2026-11-02): långa filnamn bryts i stället för att göra sidan bredare än skärmen, och
-   kalendariets och huvudmannens listor på Idag får inte rader som skriver över varandra. */
+   kalendariets lista på Idag får inte rader som skriver över varandra. */
 main a { overflow-wrap: break-word; }
 table.kortlista .k-rubrik a, .tagg-kallor a { overflow-wrap: anywhere; }
 @media (max-width: 640px) {
-  table.planering-tabell tr, table#huvudman-att-anmala tr { grid-template-columns: minmax(0, 1fr) auto; row-gap: .3rem; }
+  table.planering-tabell tr { grid-template-columns: minmax(0, 1fr) auto; row-gap: .3rem; }
   table.planering-tabell td.planering-vad { grid-column: 1; grid-row: 1; }
   table.planering-tabell td.planering-nar { grid-column: 1 / span 2; grid-row: 2; white-space: normal; width: auto; padding-top: 0; }
   table.planering-tabell td.planering-nar small { display: inline-block; margin-left: .4rem; white-space: nowrap; }
   table.planering-tabell td.planering-knapp { grid-column: 2; grid-row: 1; }
-  table#huvudman-att-anmala td { grid-column: 1; grid-row: auto; padding-top: 0; }
-  table#huvudman-att-anmala td:first-child { font-weight: 600; }
-  table#huvudman-att-anmala td:last-child { grid-column: 2; grid-row: 1 / span 3; }
 }
 
 
