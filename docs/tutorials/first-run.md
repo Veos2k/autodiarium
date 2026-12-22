@@ -59,6 +59,7 @@ The demo is a diarium with invented documents, cases and requests. It is the qui
 
    ```bash
    DIARIUM_DB=/tmp/diarium-demo/d.db DIARIUM_STORE=/tmp/diarium-demo/obj DIARIUM_DEMO=1 \
+     DIARIUM_DEMO_SYSADMIN=1 \
      uv run uvicorn diarium.api:app --host 127.0.0.1 --port 8000
    ```
 

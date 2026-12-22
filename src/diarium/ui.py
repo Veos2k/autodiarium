@@ -3346,13 +3346,15 @@ def register_ui_routes(app):
     @app.get("/inlogg")
     async def inlogg(request: Request):
         from . import bladdra
+        from .auth import anvandarens_roller, demo_sparrad
         demo_anvandare = []
         conn = get_db()
         try:
             portal_pa = bladdra.portal_pa(conn)
             if os.environ.get("DIARIUM_DEMO") == "1":
                 demo_anvandare = [dict(r) for r in conn.execute(
-                    "SELECT id, namn, roll FROM anvandare WHERE aktiv = 1 AND epost IS NULL ORDER BY id")]
+                    "SELECT id, namn, roll FROM anvandare WHERE aktiv = 1 AND epost IS NULL ORDER BY id")
+                    if not demo_sparrad(None, anvandarens_roller(conn, r["id"], r["roll"]))]
         finally:
             conn.close()
         # Efter lösenordssidan: adressen är redan ifylld, markören står i lösenordsrutan (2026-10-15).
@@ -3644,6 +3646,9 @@ def register_ui_routes(app):
             row = dict(rad) if rad else None
             if not row or not row.get("aktiv"):
                 raise HTTPException(400, "Demokontot finns inte eller är inaktivt.")
+            from .auth import anvandarens_roller, demo_sparrad
+            if demo_sparrad(None, anvandarens_roller(conn, row["id"], row["roll"])):
+                raise HTTPException(403, "Systemadministratören går inte att prova i den öppna demon.")
             sid = _inlogga_anvandare(conn, row, request)
         finally:
             conn.close()

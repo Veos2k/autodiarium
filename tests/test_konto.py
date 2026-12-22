@@ -133,6 +133,7 @@ def _webb(tmp_path, monkeypatch):
     monkeypatch.delenv("DIARIUM_SMTP_HOST", raising=False)
     # Koden visas i sidan bara i demon utan e-postserver (säkerhetsgranskningen pass 03); testerna läser den där.
     monkeypatch.setenv("DIARIUM_DEMO", "1")
+    monkeypatch.setenv("DIARIUM_DEMO_SYSADMIN", "1")  # demo på den egna datorn
     sys.path.insert(0, os.path.dirname(__file__))
     from seed_demo import seed, seed_kopia
     db = seed_kopia(str(tmp_path), _SEEDMALL[0]) if _SEEDMALL[0] else seed(str(tmp_path))
@@ -195,6 +196,7 @@ def test_webb_hela_resan_tio_fel_koder_smtp_och_demoknapp(tmp_path, monkeypatch)
     client.post("/loggut")
     assert _kodsidan(client.post("/inlogg", data={"epost": "vera@skola.se", "losenord": losen}, follow_redirects=False))
     monkeypatch.setenv("DIARIUM_DEMO", "1")
+    monkeypatch.setenv("DIARIUM_DEMO_SYSADMIN", "1")  # demo på den egna datorn
     assert "Vera" not in client.get("/inlogg").text
     assert client.post("/inlogg/demo", data={"anvandare_id": str(aid)}, follow_redirects=False).status_code == 400
 

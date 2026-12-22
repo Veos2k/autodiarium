@@ -356,6 +356,7 @@ def test_glomt_sparrar_inte_inloggningen_och_koden_visas_bara_i_demon(tmp_path, 
     r = TestClient(app).post("/inlogg", data={"epost": "vera@skola.se", "losenord": losen}, follow_redirects=False)
     assert r.status_code == 503 and "Koden är" not in r.text and "ingen e-postserver" in r.text
     monkeypatch.setenv("DIARIUM_DEMO", "1")
+    monkeypatch.setenv("DIARIUM_DEMO_SYSADMIN", "1")  # demo på den egna datorn
     assert client.post("/inlogg", data={"epost": "vera@skola.se", "losenord": losen},
                        follow_redirects=False).headers["location"] == "/epost-verifiera"
     monkeypatch.delenv("DIARIUM_DEMO")

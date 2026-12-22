@@ -697,6 +697,7 @@ async def installningar_epost_post(request: Request):
     """Spara e-postinställningarna (användaren 2026-10-14). Ett miljövariabel på servern vinner alltid.
     Tomt lösenordsfält betyder att det sparade behålls – det visas aldrig igen."""
     user = require_role(request, "ADMIN", "SYSADMIN")
+    _inte_i_demon()
     body = dict(await request.form())
     for nyckel in EPOST_NYCKLAR:  # validera alla först: ett feligt fält sparar ingenting
         if nyckel not in body:
@@ -746,6 +747,7 @@ async def installningar_epost_prov_post(request: Request):
     """Prova e-postinställningarna: skicka ett mejl till den inloggades egen adress (användaren 2026-10-14)."""
     from . import epost
     user = require_role(request, "ADMIN", "SYSADMIN")
+    _inte_i_demon()
     if not epost.installd():
         raise HTTPException(409, "Ingen e-postserver inställd. Fyll i E-postserver ovan och klicka Bekräfta ändringarna först.")
     conn = get_db()
@@ -921,6 +923,7 @@ async def installningar_skolregister_post(request: Request):
     Nyckeln visas aldrig igen och skrivs aldrig i loggen. Tomt nyckelfält betyder att den sparade behålls.
     """
     user = require_role(request, "ADMIN", "SYSADMIN")
+    _inte_i_demon()
     from . import skolregister
     body = dict(await request.form())
     # Validera allt först: ett feligt fält sparar ingenting.
@@ -963,6 +966,7 @@ async def installningar_skolregister_hamta_post(request: Request):
     Hämtningen sker i en egen tråd med en egen databasanslutning, så att en långsam server inte låser webben.
     """
     require_role(request, "ADMIN", "SYSADMIN")
+    _inte_i_demon()
     import asyncio
     from . import skolregister
 
@@ -1217,6 +1221,12 @@ def behorighet_text(user, roles):
     lista = ", ".join(vem[:-1]) + (" och " if len(vem) > 1 else "") + vem[-1] if vem else "en annan roll"
     du = ROLLNAMN.get(user.get("rollkod") or user.get("roll"), "")
     return f"Det här gör {lista}. Du är inloggad som {du}." if du else f"Det här gör {lista}."
+
+
+def _inte_i_demon():
+    from .auth import demo_last
+    if demo_last():
+        raise HTTPException(403, "Det här går inte att ändra i den öppna demon.")
 
 
 def require_sysadmin(request):

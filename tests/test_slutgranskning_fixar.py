@@ -40,8 +40,8 @@ def test_slutgranskning_diagram_och_kod_nyckel(monkeypatch):
     c = sqlite3.connect(":memory:")
     c.row_factory = sqlite3.Row
     c.execute("CREATE TABLE anvandare (id INTEGER PRIMARY KEY, namn TEXT, roll TEXT, aktiv INT, far_besluta INT,"
-              " delegation_ref TEXT, token_hash TEXT)")
-    c.execute("INSERT INTO anvandare VALUES (1, 'Rita', 'ADMIN', 1, 0, NULL, ?)", (hashlib.sha256(b"hemlig-kod").hexdigest(),))
+              " delegation_ref TEXT, token_hash TEXT, epost TEXT)")
+    c.execute("INSERT INTO anvandare VALUES (1, 'Rita', 'ADMIN', 1, 0, NULL, ?, NULL)", (hashlib.sha256(b"hemlig-kod").hexdigest(),))
     monkeypatch.setenv("DIARIUM_KOD_NYCKEL", "nyckel-1")
     ny = auth.kod_hash("hemlig-kod")
     assert ny != hashlib.sha256(b"hemlig-kod").hexdigest()

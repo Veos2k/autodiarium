@@ -71,8 +71,10 @@ def test_demolage_snabbinloggning(env, monkeypatch):
     html = client.get("/inlogg").text
     assert not BeautifulSoup(html, "html.parser").select("form.demo-inlogg")
     assert KOD["ADMIN"][1] not in html
-    # Med DIARIUM_DEMO=1: en knapp per aktiv användare, med namn och roll. Ett klick loggar in.
+    # Med DIARIUM_DEMO=1: en knapp per aktiv användare, med namn och roll. Ett klick loggar in. Systemadministratören
+    # finns bara i en demo på den egna datorn (DIARIUM_DEMO_SYSADMIN, 2026-12-22; den öppna demon: test_demo_oppen.py).
     monkeypatch.setenv("DIARIUM_DEMO", "1")
+    monkeypatch.setenv("DIARIUM_DEMO_SYSADMIN", "1")
     soup = BeautifulSoup(client.get("/inlogg").text, "html.parser")
     former = soup.select("form.demo-inlogg")
     # också systemadminen (2026-10-03), elevhälsoteamet (2026-10-21), huvudmannen (2026-10-24) och styrelsens andra

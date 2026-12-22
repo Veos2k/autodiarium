@@ -4,6 +4,7 @@ Cookien innehåller aldrig användarens kod, bara ett slumpat sessions-id. Datab
 sessions-id:ts hash. En session upphör efter en tid utan aktivitet och efter en arbetsdag, och när
 användaren loggar ut eller inaktiveras. API-klienter (MCP, skript) använder fortfarande Bearer-kod.
 """
+import os
 import re
 import hashlib
 import secrets
@@ -28,7 +29,6 @@ def kod_hash(kod):
     en läckt databas eller säkerhetskopia inte räcker för att gissa svaga koder (slutgranskningen M15, 2026-10-17).
     Nyckeln ligger utanför databasen. Utan nyckel: SHA-256 som förut."""
     import hmac
-    import os
     nyckel = os.environ.get("DIARIUM_KOD_NYCKEL", "")
     if not nyckel:
         return _h(kod)
@@ -133,6 +133,18 @@ def roller_villkor(alias, roller):
     return sql, tuple(roller) + tuple(roller)
 
 
+def demo_last():
+    """Demon med inloggning utan kod kan ligga öppet på internet. Där finns ingen systemadministratör, och ingen byter
+    e-postserver eller skolregister: de vägarna når datorn och nätet bakom demon (granskningen 2026-12-22).
+    DIARIUM_DEMO_SYSADMIN=1 öppnar dem i en demo som bara nås från den egna datorn."""
+    return os.environ.get("DIARIUM_DEMO") == "1" and os.environ.get("DIARIUM_DEMO_SYSADMIN") != "1"
+
+
+def demo_sparrad(epost, roller):
+    """Ett demokonto (utan e-postadress) med rollen systemadmin, i en demo som är låst."""
+    return demo_last() and not epost and "SYSADMIN" in roller
+
+
 def fran_session(conn, sid):
     """Användaren för ett sessions-id, eller None om sessionen saknas eller har gått ut."""
     if not sid:
@@ -140,7 +152,7 @@ def fran_session(conn, sid):
     try:
         rad = conn.execute(
             "SELECT s.id_hash, s.skapad_at, s.senast_at, s.utgar_at, s.visa_som, s.aktiv_roll, a.id, a.namn, a.roll, a.aktiv, "
-            "a.far_besluta, a.delegation_ref FROM session s "
+            "a.far_besluta, a.delegation_ref, a.epost FROM session s "
             "JOIN anvandare a ON a.id = s.anvandare_id WHERE s.id_hash = ? AND a.aktiv = 1",
             (_h(sid),)).fetchone()
     except Exception:
@@ -163,6 +175,8 @@ def fran_session(conn, sid):
         with conn:
             conn.execute("UPDATE session SET senast_at = ? WHERE id_hash = ?", (_iso(nu), rad["id_hash"]))
     roller = anvandarens_roller(conn, rad["id"], rad["roll"])
+    if demo_sparrad(rad["epost"], roller):
+        return None
     aktiv_roll = rad["aktiv_roll"] if rad["aktiv_roll"] in roller else rad["roll"]
     user = _med_roll({"id": rad["id"], "namn": rad["namn"], "roll": aktiv_roll, "primar_roll": rad["roll"],
                       "roller": roller, "aktiv": rad["aktiv"],
@@ -215,11 +229,14 @@ def fran_kod(conn, kod):
     exempel ansvarig och ställföreträdare (granskningen 2026-12-17, L3)."""
     if not kod:
         return None
-    rad = rad_for_kod(conn, kod, "id, namn, roll, aktiv, far_besluta, delegation_ref")
+    rad = rad_for_kod(conn, kod, "id, namn, roll, aktiv, far_besluta, delegation_ref, epost")
     if not rad:
         return None
     roller = anvandarens_roller(conn, rad["id"], rad["roll"])
-    return _med_roll({**dict(rad), "primar_roll": rad["roll"], "roller": roller})
+    if demo_sparrad(rad["epost"], roller):
+        return None
+    rad = {k: rad[k] for k in rad.keys() if k != "epost"}
+    return _med_roll({**rad, "primar_roll": rad["roll"], "roller": roller})
 
 
 def _med_roll(user):

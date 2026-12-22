@@ -28,6 +28,8 @@ def test_varumarke_standard_och_inloggningssidan(env, monkeypatch):
     assert client.get("/varumarke/logga").status_code == 404
 
     monkeypatch.setenv("DIARIUM_DEMO", "1")
+
+    monkeypatch.setenv("DIARIUM_DEMO_SYSADMIN", "1")  # demo på den egna datorn
     r = client.get("/inlogg")
     assert r.status_code == 200
     soup = BeautifulSoup(r.text, "html.parser")

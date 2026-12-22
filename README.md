@@ -22,7 +22,7 @@ git clone https://github.com/Veos2k/autodiarium.git
 cd autodiarium
 uv sync --no-dev
 uv run python tests/seed_demo.py /tmp/diarium-demo
-DIARIUM_DB=/tmp/diarium-demo/d.db DIARIUM_STORE=/tmp/diarium-demo/obj DIARIUM_DEMO=1 \
+DIARIUM_DB=/tmp/diarium-demo/d.db DIARIUM_STORE=/tmp/diarium-demo/obj DIARIUM_DEMO=1 DIARIUM_DEMO_SYSADMIN=1 \
   uv run uvicorn diarium.api:app --host 127.0.0.1 --port 8000
 ```
 
