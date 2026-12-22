@@ -10,7 +10,7 @@ Den här handboken är uppdelad i en 1-sidig snabbguide för dag 1 och fyra kort
 - **[Kapitel 3: Styrdokument, IHP och gallring](/hjalp/handbok/admin_styrdokument)** – styrelsepaket, underskrifter, informationshanteringsplan och kalendarium.
 - **[Kapitel 4: Inställningar, säkerhetskopia och drift](/hjalp/handbok/admin_drift)** – inställningar i fem steg, användare, säkerhetskopia, övningsläge och felsökning.
 
-![Startsidan Idag med arbetets fyra steg, kalendarium och listan Att granska](/static/hjalp/admin_idag.png)
+![Startsidan Idag med det försenade överst, arbetets fyra steg och kortet Att granska](/static/hjalp/admin_idag.png)
 
 ## Daglig rutin
 
@@ -34,7 +34,7 @@ Det finns sex roller: **Systemadmin**, **Registrator**, **Beslutsfattare** (rekt
 
 ## Styrdokument, inställningar och säkerhetskopia
 
-Under **Inställningar** (`/installningar`) är allt som behövs från dag 1 samlat i fem grupper. De heter *Skola och kontakt*, *Användare och beslutsrätt*, *E-post och vägar in*, *Begäran, styrdokument och elevhälsa* samt *Säkerhetskopia och övningsläge*. Övriga inställningar ligger samlade under **Avancerat**. Läs mer i [Kapitel 3](/hjalp/handbok/admin_styrdokument) och [Kapitel 4](/hjalp/handbok/admin_drift).
+Under **Inställningar** (`/installningar`) är allt som behövs från dag 1 samlat i fem grupper. De heter *Skola och kontakt*, *Användare och beslutsrätt*, *E-post och vägar in*, *Begäran, styrdokument och elevhälsa* samt *Säkerhetskopia, diariemapp och övningsläge*. Övriga inställningar ligger samlade under **Avancerat**. Läs mer i [Kapitel 3](/hjalp/handbok/admin_styrdokument) och [Kapitel 4](/hjalp/handbok/admin_drift).
 
 ## Vad AI-stödet får och inte får göra
 

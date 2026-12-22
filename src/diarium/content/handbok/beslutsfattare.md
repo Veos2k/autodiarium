@@ -17,6 +17,20 @@ Vill styrelsen att du ska ha ännu mindre att göra kan den ge registratorn rät
 
 Du får bara besluta inom din delegation. Du får besluta om maskning, avslag och förbehåll först när du finns med i styrelsens underskrivna delegationsbeslut. Registratorn har registrerat beslutet i diariet. Hänvisningen till delegationsbeslutet sparas med varje beslut. När du har fattat beslut i en begäran som har aktiv registrator visas **Beslutet är fattat – du är klar med din del**. Begäran försvinner då från din *Väntar på dig*, medan registratorn sköter steg 4 (**Skicka**). Behöver du ändå skicka svaret själv, eller är begäran tilldelad dig, finns utskicket under den hopfällda delen *Vill du skicka svaret själv…*. Samma tydliga "Din del är klar"-mönster gäller efter yttrande i klagomål och efter rektorssteg i EHT. Fattade beslut hittar du i **Sök**, med filtret **Beslut**.
 
+### Gör det här nu: följ rutan överst
+
+Klicka på en rad under **Väntar på dig** på Idag. Har du något att göra i ett ärende står rutan **Gör det här nu** överst på sidan.
+
+![Rutan Gör det här nu med en fråga och knappen Ja, vårdnadshavaren vet](/static/hjalp/bf_gor_nu.png)
+
+1. Läs frågan och raden under. Där står vem du kan fråga, vad du gör om svaret är nej, och när det ska vara klart.
+2. Klicka på den stora knappen när det stämmer.
+3. Rutan visar nästa sak. När allt är gjort klickar du **Avsluta ärendet**, och rutan säger **Du är klar här**.
+
+Klickade du fel? Klicka **Ångra** i rutan. Du kan också klicka **Ångra** på raden under **Uppgifter i ärendet**, längre ner. Är ärendet avslutat öppnar registratorn det igen.
+
+Öppnar du handlingen i ett sådant ärende behöver du inte göra något där. Klicka **Tillbaka till det du ska göra**.
+
 ## Pröva uppgift för uppgift
 Sekretess gäller uppgifter, inte hela handlingar. Gå igenom handlingen och fråga för varje uppgift:
 1. Finns det en sekretessbestämmelse som kan gälla? Använd sekretesskatalogen i systemet.
@@ -49,7 +63,7 @@ Du får fråga efter sökandens identitet eller syfte bara om det behövs för a
 
 ## Maskning i Beslut-vyn
 
-![Beslut-vyn med en begäran, AI:ns bedömning och en föreslagen maskningsruta på sidan](/static/hjalp/bf_beslut.png)
+![Sidan Beslut med en handling öppen: bedömningen, listan Maskningsrutor och handlingen med knapparna för att zooma](/static/hjalp/bf_beslut.png)
 1. En begäran står i **Väntar på dig** när listan är klar och behöver ditt beslut. Det gäller sekretess, maskning eller avslag. Den står också där när någon har bett dig ta hand om den. Medan registratorn samlar handlingarna, och när allt är offentligt, står den bara hos registratorn. Klicka på en begäran under **Pröva och besluta** i **Väntar på dig** på Idag. Då kommer du till sidan **Beslut** för just den begäran. Där finns bara det ärendet: fatta beslut, eller gå tillbaka till Idag med **Till Idag** överst. Överst ser du hela begäran, sökorden och de senaste kommentarerna. Klicka på ärendenumret för att se begäransidan med bakgrunden.
 2. Under varje handling ser du AI-stödets bedömning och maskningsförslag. AI-stödet har tittat på sidorna med sina rutor och rättat dem innan du ser dem. Ett förslag är ändå inte ett beslut.
 3. Ta bort en ruta som inte behövs i listan **Maskningsrutor**: klicka på papperskorgen på raden.
@@ -68,7 +82,7 @@ Du får fråga efter sökandens identitet eller syfte bara om det behövs för a
 
 ## Checklistan
 
-![Beslutsformuläret med val av beslut, maskningar, checklistan och motivering](/static/hjalp/bf_checklista.png)
+![Rutan Fatta beslut med val av beslut, skolans överväganden, checklistan och knappen Fatta beslut](/static/hjalp/bf_checklista.png)
 Knappen **Fatta beslut** går inte att trycka på förrän alla tre punkter är bockade:
 - **Andra system kontrollerade:** handlingarna kan finnas även i lärplattformen, elevhälsans journal eller ekonomisystemet.
 - **Varje ruta har lagrum:** ingen maskning utan stöd i lag.
@@ -135,7 +149,7 @@ Du gallrar på sidan **Gallring** (`/gallring`, länken finns i Kalendariet). Si
 
 ### Klagomål till skolan
 
-Ett klagomål som du kan ta hand om direkt, till exempel om maten, schemat, lokalerna eller parkeringen, registreras som **Klagomål till skolan**. Det kommer inte till styrelsen. Du blir ansvarig. Du får två uppgifter under Väntar på dig. Först ska du bekräfta att klagomålet har kommit in (inom 2 arbetsdagar). Sedan ska du utreda och svara (inom 10 arbetsdagar). Markera uppgiften som gjord när den är klar. Bara du kan markera dem: registratorn kan inte.
+Ett klagomål som du kan ta hand om direkt, till exempel om maten, schemat, lokalerna eller parkeringen, registreras som **Klagomål till skolan**. Det kommer inte till styrelsen. Du blir ansvarig. Du får två uppgifter under Väntar på dig. Först ska du bekräfta att klagomålet har kommit in (inom 2 arbetsdagar). Sedan ska du utreda och svara (inom 10 arbetsdagar). Rutan **Gör det här nu** överst på ärendet säger vad du gör först. Klicka på knappen när det är gjort. Bara du kan markera dem: registratorn kan inte.
 
 Gäller klagomålet dig eller ledningen? Är det en allvarlig brist? Är den som klagade inte nöjd med ditt svar? Byt då typen till **Klagomål till huvudman** under *Ändra rubrik och typ*. Då får styrelsen klagomålet.
 
@@ -164,13 +178,15 @@ Det gäller beskrivningen enligt 29 kap. 16 e § skollagen, informationshanterin
 Fatta inte beslut på en gissning. Begär mer tid genom att meddela sökanden, eller fråga en kollega med samma delegation. Tidsmålet är viktigt, men ett felaktigt utlämnande går inte att ta tillbaka.
 
 ## Lagwikin och hjälpchatten
-I menyn finns **Lagwiki**. Där finns korta förklaringar av de lagar vi arbetar efter, med länk till lagtexten. Du kan söka i wikin. Varje lagrum i diariet är en länk till rätt paragraf i wikin.
+Under **Hjälp** (?-ikonen uppe till höger) finns **Lagwiki**. Där finns korta förklaringar av de lagar vi arbetar efter, med länk till lagtexten. Du kan söka i wikin. Varje lagrum i diariet är en länk till rätt paragraf i wikin.
 
-![Wikisidan om sekretess i skolan, med förklaring av 23 kap. 2 § OSL](/static/hjalp/wiki_sida.png)
+![Lagwikins sida om sekretess i skolan, 23 kap. OSL](/static/hjalp/wiki_sida.png)
 
 Nere till höger finns **Fråga AI**. Panelen har en **låsknapp**, som håller chatten öppen över sidbyten och inte stänger den automatiskt. Den har också en **i-knapp** (integritetsinfo) och en **?-knapp** (*Hjälp med den här sidan*, fast text utan AI). Panelen öppnas också automatiskt när AI:n arbetar med ett dokument eller utkast. Den stängs först en stund efter svaret, om den inte var öppen innan eller är låst. Där kan du ställa frågor om reglerna, dina egna inställningar (tema, notiser, semesterläge) och om hur Diariet fungerar. AI:n kan också söka bland diariets uppgifter, till exempel diarienummer och beskrivning, men inte i filerna. När du har en handling, ett ärende eller en begäran/beslutssida öppen ser AI:n aktuella uppgifter. På handlingssidan ser den också filtexten, men en mycket lång fil blir avkortad. Den kan också läsa andra handlingar, ärenden och begäranden för att svara. Läsningen loggas i åtkomstloggen. Revisorn får inte texten ur filen.
 
-![Hjälpchatten med en fråga och ett svar med länk till lagwikin](/static/hjalp/chatt.png)
+![Fråga AI med sidans hjälp som svar, och rutan där du skriver en egen fråga](/static/hjalp/chatt.png)
+
+Klickar du på en **?**-ikon på en sida står förklaringen i chatten med detsamma. Det är en fast text, inte ett AI-svar. Sedan kan du fråga vidare. På mobilen öppnas förklaringen i en liten ruta i stället.
 
 Tänk på det här:
 - Svaret kommer från en AI och kan vara fel. Läs alltid källan som svaret länkar till.

@@ -6,7 +6,7 @@ Den här sidan sammanfattar det viktigaste för dig som är registrator i en lit
 
 1. Öppna **Idag** (`/`). Överst ser du arbetets fyra steg: **1 Ta emot**, **2 Samla handlingar**, **3 Pröva och besluta**, **4 Skicka**.
 2. Kolla **Att granska** (steg 1). Gröna förslag från AI-stödet kan godkännas i klump efter en snabb kontroll. Gula och röda öppnar du och kontrollerar mot filen.
-3. Kolla **Inlämningar från personal** (`/inlamningar`) och **Uppgifter för arbetet** (`/tjanst`) i genvägsraden på Idag.
+3. Kolla **Inlämningar från personal** (`/inlamningar`) och **Uppgifter för arbetet** (`/tjanst`) med knapparna under **Väntar på dig** på Idag.
 4. Svara på nya begäranden om allmän handling så snabbt som möjligt (skolans tidsmål visas som en bricka bredvid varje begäran).
 
 ## När en handling kommer in

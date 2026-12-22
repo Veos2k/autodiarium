@@ -76,10 +76,56 @@ def test_rektorn_leds_fran_idag_till_avslutat_arende(env, mejl, monkeypatch):  #
     ruta = _sida(client, f"/arenden/{aid}").find(id="gor-nu")
     assert ruta.h2.get_text() == "Allt är gjort. Avsluta ärendet"
     assert "Avsluta ärendet" in ruta.button.get_text()
-    _klicka(client, ruta)
+    _klicka(client, ruta.select_one("form[hx-post$='/avsluta']").parent)
     ruta = _sida(client, f"/arenden/{aid}").find(id="gor-nu")
     assert "Du är klar här" in ruta.get_text() and ruta.a["href"] == "/"
     assert not [a for a in _sida(client, "/").find(id="att-gora").select("li > a") if nr in a.get_text()]
+
+
+def test_ett_felklick_gar_att_angra(env, mejl, monkeypatch):  # noqa: F811
+    """NS7: Ångra i rutan för det man nyss svarade, och på raden i listan. Rektorns egen uppgift öppnas också igen."""
+    client, db = env
+    aid, _ = _foremal(client, db, monkeypatch)
+    logga_in(client, "BESLUTSFATTARE")
+    fraga = lambda: _sida(client, f"/arenden/{aid}").find(id="gor-nu")  # noqa: E731
+    h = {"X-CSRF": client.cookies.get("csrf", "")}
+
+    assert fraga().select_one(".gor-nu-nyss") is None
+    _klicka(client, fraga())
+    _klicka(client, fraga())
+    nyss = fraga().select_one(".gor-nu-nyss")
+    assert "Ja, det är tillbaka" in nyss.get_text() and nyss.button.get_text() == "Ångra"
+    vag = nyss["hx-post"]
+    assert client.post(vag, headers=h).status_code == 200
+    assert fraga().h2.get_text() == "Har föremålet lämnats tillbaka?"
+    c = _db(db)
+    oppna = {r[0] for r in c.execute("SELECT mall FROM arende_uppgift WHERE arende_id = ? AND klar_at IS NULL", (aid,))}
+    c.close()
+    assert oppna == {"FOREMAL_ATERLAMNA", "FOREMAL_ESKALERAD"}
+    assert client.post(vag, headers=h).status_code == 409, "inget kvar att ångra"
+
+    # På raden: den gjorda har Ångra, den som ska göras nu är markerad och har en knapp med ett verb.
+    s = _sida(client, f"/arenden/{aid}")
+    rader = s.select("#uppgifter-lista tbody tr")
+    assert [r.button.get_text().split(":")[0] for r in rader if "Klar" in r.select("td")[3].get_text()] == ["Ångra"]
+    assert [r.button.get_text().split(":")[0] for r in s.select("tr.nu-rad")] == ["Markera som gjord"]
+
+    logga_in(client, "REVISOR")
+    assert client.post(vag, headers={"X-CSRF": client.cookies.get("csrf", "")}).status_code == 403
+
+
+def test_det_gar_inte_att_angra_i_ett_avslutat_arende(env, mejl, monkeypatch):  # noqa: F811
+    client, db = env
+    aid, _ = _foremal(client, db, monkeypatch)
+    logga_in(client, "BESLUTSFATTARE")
+    for _i in range(2):
+        _klicka(client, _sida(client, f"/arenden/{aid}").find(id="gor-nu"))
+    ruta = _sida(client, f"/arenden/{aid}").find(id="gor-nu")
+    vag = ruta.select_one(".gor-nu-nyss")["hx-post"]
+    _klicka(client, ruta.select_one("form[hx-post$='/avsluta']").parent)
+    r = client.post(vag, headers={"X-CSRF": client.cookies.get("csrf", "")})
+    assert r.status_code == 409
+    assert "Be registratorn öppna ärendet igen" in _sida(client, f"/arenden/{aid}").find(id="gor-nu").get_text()
 
 
 def test_rutan_visas_bara_for_den_som_har_nagot_att_gora(env, mejl, monkeypatch):  # noqa: F811

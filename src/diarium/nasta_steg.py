@@ -15,7 +15,7 @@ _TEXTER = {
                           "Om nej: se till att det lämnas tillbaka {i_tid}.", "Ja, det är tillbaka"),
     "FOREMAL_POLIS": ("Ska föremålet anmälas till polisen?",
                       "Misstänkt narkotika, kniv eller vapen ska du skyndsamt anmäla (5 kap. 23 § skollagen).",
-                      "Klart, jag har prövat det"),
+                      "Ja, jag har prövat det"),
 }
 # Bara hur man gör: frågan är uppgiftens egen text.
 _HUR = {
@@ -53,7 +53,29 @@ def tid_text(varde, idag):
     return (f"Det skulle ha varit klart {dag}.", True) if d < idag else (f"Det ska vara klart senast {dag}.", False)
 
 
+def _nyss(uppgifter, mina, idag):
+    """Det användaren själv senast markerade som gjort i dag, så att ett felklick går att ångra i rutan (NS7)."""
+    from .service import uppgift_kan_angras
+    # Den lyfta uppgiften blir klar i samma klick som återlämnandet: ångra det senare ångrar båda.
+    val = [u for u in uppgifter if uppgift_kan_angras(u) and u["klar_av"] in mina and _dag(u["klar_at"]) == idag
+           and u["mall"] != "FOREMAL_ESKALERAD"]
+    if not val:
+        return None
+    u = max(val, key=lambda x: x["klar_at"])
+    svar = _TEXTER[u["mall"]][2] if u["mall"] in _TEXTER else None
+    return {"id": u["id"], "etikett": "Du svarade nyss" if svar else "Du markerade nyss som gjort", "text": svar or u["text"]}
+
+
 def nasta_steg(conn, user, arende_id, now=None):
+    """Som _nasta, med det användaren nyss gjorde (nyss) så att det går att ångra."""
+    ut = _nasta(conn, user, arende_id, now)
+    if ut and ut["lage"] != "klar":
+        from .service import stockholm_now, uppgift_lista
+        ut["nyss"] = _nyss(uppgift_lista(conn, arende_id), {user["id"]}, (now or stockholm_now()).date())
+    return ut
+
+
+def _nasta(conn, user, arende_id, now=None):
     """Det användaren ska göra nu i ärendet, eller None. Elevärenden, begäranden, radering och klagomål till huvudmannen
     har egna steg på sina sidor."""
     from . import klagomal, semesterlage
@@ -106,7 +128,9 @@ def nasta_steg(conn, user, arende_id, now=None):
     elif annan:
         fraga, gor, knapp = u["text"], f"{annan} skulle göra det. Fråga om det är gjort.", "Ja, det är gjort"
     else:
-        fraga, gor, knapp = u["text"], u["instruktion"] or _HUR.get(u["mall"]) or "Klicka på knappen när du har gjort det.", "Det är gjort"
+        fraga, gor, knapp = u["text"], u["instruktion"] or _HUR.get(u["mall"]) or "", "Markera som gjord"
+        if u["mall"] != "IMY_72H":
+            gor = (gor.rstrip(". ") + ". " if gor else "") + "Klicka på knappen när du har gjort det."
     kvar = len([x for x in oppna if x["id"] != u["id"] and not (lyft and x["mall"] == "FOREMAL_ESKALERAD")])
     return {"lage": "uppgift", "uppgift": u["id"], "mall": u["mall"], "fraga": fraga, "gor": gor, "knapp": knapp,
             "tid": tid, "sen": sen, "kvar": kvar, "ansvarar": ansvarar}

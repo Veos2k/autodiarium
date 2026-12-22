@@ -6,6 +6,8 @@ Den här handboken är för dig som har rollen HUVUDMAN: du sitter i styrelsen. 
 
 Din startsida är **Idag**. Överst står **Att göra**: det som väntar på dig. Sedan kommer **Anmälningar och larm**, **Klagomål till huvudman** och personuppgiftsincidenterna.
 
+![Styrelsens Idag med siffrorna överst och listan Att göra](/static/hjalp/huvudman_idag.png)
+
 Under **Sök** söker du i allt som du ser på Idag, under Elevärenden och i klagomålen. Du kan söka på ett ärendenummer, ett alias som Elev 17 eller ett ord ur rubriken. Välj *Visa* för en sort, till exempel bara klagomål. Välj *År* eller *Läge* för att göra sökningen smalare. Du hittar inga namn och inga handlingar.
 
 ### Anmälningar och larm
@@ -44,15 +46,20 @@ Huvudman ska ta emot klagomål mot utbildningen, bekräfta dem, utreda skyndsamt
 
 Ett klagomål som rektorn kan ta hand om direkt, till exempel om maten, schemat eller parkeringen, registreras som **Klagomål till skolan**. Det kommer inte till dig. Rektorn bekräftar, utreder och svarar. Under **Statistik** ser du hur många det är och vad de gäller. Är den som klagade inte nöjd med skolans svar, eller gäller det en allvarlig brist, blir det ett klagomål till huvudman.
 
-Öppna ett klagomål. Överst står stegen. Det steg som är nu har den fyllda knappen. Styrelsens steg:
-1. **Utse den som bereder ärendet.**
+Öppna ett klagomål. Där står **Stegen** i ordning, och steget som är nu är märkt **Nu**. Formuläret för steget ligger i steget.
+
+![Klagomålets steg i ordning, med Kvittera klaganden märkt Nu](/static/hjalp/huvudman_klagomal.png)
+
+Medan texten i klagomålet kontrolleras, så att inga namn står i den, kan du inte göra något. Du får ett meddelande när du kan läsa den. Styrelsens steg:
+1. **Kvittera klaganden:** den som klagade ska få veta att klagomålet har kommit in. Registratorn kan göra det.
 2. **Kontrollera jäv.** En ledamot som har koppling till saken deltar inte. En ledamot kan själv anmäla eget jäv via **Anmäl eget jäv (dölj ärendet för mig)**. Då döljs klagomålet direkt för den personen. Klicka sedan **Anteckna jäv**, eller **Ingen ledamot har jäv**.
-3. **Frågor till rektor.** Skriv frågorna, en i taget, och klicka **Lägg till frågan**. Klicka sedan **Begär yttrande från rektor** och välj ett datum.
-4. När rektorn har svarat: läs svaren och **Rektorns yttrande**, och klicka **Skapa underlag till styrelsen**. Underlaget är en handling i ärendet, och yttrandet står i det.
-5. **Styrelsens beslut:** välj Inga brister eller Brist konstaterad, och skriv motiveringen. Huvudman ska se till att en brist åtgärdas (skollagen 4 kap. 7 §). Därför skriver du vad bristen består i, så att rektorn vet vad som ska göras, och väljer ett datum för återrapporten. Välj också hur beslutet fattades: på ett sammanträde eller enligt delegation. Skriv protokollet om det finns.
-6. När klaganden har fått det skriftliga beskedet: klicka **Klaganden har fått beskedet**. Sedan går beslutet inte att ändra. Beslutet sparas då som en handling i ärendet.
-7. Har styrelsen konstaterat en brist: när rektorn har åtgärdat och återrapporterat får du ett mejl. Läs återrapporten och välj **Räcker** eller **Räcker inte**. Räcker den inte: skriv vad som saknas. Rektorn får steget tillbaka och återrapporterar igen. Klagomålet kan inte avslutas förrän åtgärden räcker.
-8. **Avsluta klagomålet.** När allt är gjort klickar du **Avsluta klagomålet**. Det är styrelsen som säger att klagomålet är klart, inte rektorn.
+3. **Utse den som bereder ärendet.**
+4. **Frågor till rektor.** Skriv frågorna, en i taget, och klicka **Lägg till frågan**. Klicka sedan **Begär yttrande från rektor** och välj ett datum.
+5. När rektorn har svarat: läs svaren och **Rektorns yttrande**, och klicka **Skapa underlag till styrelsen**. Underlaget är en handling i ärendet, och yttrandet står i det.
+6. **Styrelsens beslut:** välj Inga brister eller Brist konstaterad, och skriv motiveringen. Huvudman ska se till att en brist åtgärdas (skollagen 4 kap. 7 §). Därför skriver du vad bristen består i, så att rektorn vet vad som ska göras, och väljer ett datum för återrapporten. Välj också hur beslutet fattades: på ett sammanträde eller enligt delegation. Skriv protokollet om det finns.
+7. När klaganden har fått det skriftliga beskedet: klicka **Klaganden har fått beskedet**. Sedan går beslutet inte att ändra. Beslutet sparas då som en handling i ärendet.
+8. Har styrelsen konstaterat en brist: när rektorn har åtgärdat och återrapporterat får du ett mejl. Läs återrapporten och välj **Räcker** eller **Räcker inte**. Räcker den inte: skriv vad som saknas. Rektorn får steget tillbaka och återrapporterar igen. Klagomålet kan inte avslutas förrän åtgärden räcker.
+9. **Avsluta klagomålet.** När allt är gjort klickar du **Avsluta klagomålet**. Det är styrelsen som säger att klagomålet är klart, inte rektorn.
 
 Du får ett mejl med en länk när ett nytt klagomål kommer in. Du får också mejl när rektorns yttrande har kommit in och när rektorn har återrapporterat en åtgärd.
 

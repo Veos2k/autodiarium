@@ -6,6 +6,8 @@ Den här handboken är för dig som har rollen EHT: du arbetar i elevhälsoteame
 
 När du loggar in kommer du till **Elevärenden**. Överst står **Väntar på dig**: dina uppgifter, med det som är mest bråttom först. Klicka på en uppgift för att öppna den.
 
+![Startsidan Elevärenden med listan Väntar på dig](/static/hjalp/eht_start.png)
+
 Under står de ärenden som pågår. Där kan du också se:
 - **Ingen har tagit de här ärendena:** ärenden som har kommit in som en anmälan på webben, eller som registratorn har lagt upp. Klicka **Jag tar ärendet**. Då blir du ansvarig och får ärendetypens uppgifter, med datum räknade från i dag.
 - **Anmälaren hanterar själv:** enstaka kränkningar som läraren hanterar själv. AI-stödet frågar anmälaren efter det som saknas. Blir det allvarligt eller upprepat kommer ärendet till dig.

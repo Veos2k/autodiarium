@@ -2255,11 +2255,13 @@ def register_ui_routes(app):
             )
             from .personal_uppgift import personal_kandidater as _personal_kandidater
             from .nasta_steg import nasta_steg as _nasta_steg
+            from .service import uppgift_kan_angras as _uppgift_kan_angras
             html = render_template("arende.html", {
                 "active": aktiv, "mal": svc_mal_dagar(conn), "oprovade": oprovade,
                 "namnvakt_varning": namnvakt_varning, "gor_nu": _nasta_steg(conn, user, id),
                 "deltagare": deltagar_lista(conn, id), "uppgifter": uppgift_lista(conn, id),
                 "bara_rektorn": bara_rektorn,  # rektorns uppgifter har ingen knapp för andra (KR1)
+                "uppgift_kan_angras": _uppgift_kan_angras,
                 "deltagar_roller": DELTAGAR_ROLLER, "elevarende_typer": ELEVARENDE_TYPER, "a_nu": arende_fas(conn, id, arende_dict["status_kod"]),
                 "ansvariga": ansvariga, "ansvarig_namn": {r[0]: r[1] for r in conn.execute("SELECT id, namn FROM anvandare")},  # även avstängda
                 "personal_kandidater": _personal_kandidater(conn),

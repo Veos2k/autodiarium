@@ -8,6 +8,8 @@ Du når **Inställningar** (`/installningar`) via ikonen med **tre horisontella 
 
 Inställningssidan (`/installningar`) är ordnad i fem grupper för det som behövs från dag 1, plus en hopfälld del längst ned för **Avancerat**:
 
+![Inställningar med de första grupperna: Skola och kontakt, och Användare och beslutsrätt](/static/hjalp/admin_installningar.png)
+
 1. **Skola och kontakt:** Huvudmans uppgifter (kan hämtas med organisationsnummer via Skolverkets register) och val av kammarrätt.
 2. **Användare och beslutsrätt:** Lägg till och hantera konton, byt roller och registrera styrelsens delegationsbeslut under *Vem får besluta?*.
 3. **E-post och vägar in:** Personalingångens status och tillåtna e-postdomän, e-postserver (SMTP/IMAP) samt inlämningsmappar (registratorn ser status och dagens inläsningar även utan systemadmin-roll).

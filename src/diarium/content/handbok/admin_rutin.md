@@ -29,6 +29,8 @@ Under **Att granska** på **Idag** visar varje ny handling en säkerhetsfärg:
 - **Röd:** Granska extra noga, särskilt sekretessmarkering och eventuella larm.
 - **Pröva om:** Behöver du köra AI-bedömningen igen på en handling finns knappen **Pröva om** — den föreslår nya uppgifter men behåller alltid befintlig sekretessmarkering.
 
+![En ny handling med stegen Lägg till och Granska, AI-stödets bedömning och fälten att kontrollera](/static/hjalp/admin_handling.png)
+
 Kontrollera alltid innan du godkänner:
 
 - **Beskrivning:** Högst 80 tecken, inga namn eller känsliga uppgifter.

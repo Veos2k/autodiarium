@@ -22,6 +22,8 @@ Formatet spelar ingen roll. Ett sms kan vara en allmän handling, lika väl som 
 7. **Kränkning, oro eller olycksfall:** välj **Kränkning**, **Oro för barn eller elev** eller **Olycksfall** på [Personalingång](/lamna-in). Du kan bifoga skärmbilder och mejl (`.eml` eller PDF).
 8. **Klagomål eller omhändertaget föremål:** på [Personalingång](/lamna-in) väljer du **Klagomål** eller **Omhändertaget föremål**. **Klagomål** gäller från verifierad personal till rektorn eller huvudmannen. **Omhändertaget föremål** är skriftlig dokumentation enligt 5 kap. 22–24 §§ skollagen, när ett föremål inte återlämnas efter lektionens slut.
 
+![Personalingången med dina uppgifter att göra och valen Kränkning, Oro för barn eller elev, Olycksfall och Handling](/static/hjalp/personalingang.png)
+
 Diariet gör resten: AI-stödet föreslår en beskrivning och klassning, och en registrator granskar förslaget.
 
 ## Om någon ber att få ta del av en handling

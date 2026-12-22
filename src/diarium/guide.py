@@ -821,6 +821,7 @@ KLART_API = [
     ("POST", r"/api/arenden/\d+/deltagare/\d+/ta-bort", "Klart. Deltagaren är borttagen ur ärendet."),
     ("POST", r"/api/arenden/\d+/deltagare", "Klart. Deltagaren är tillagd i ärendet."),
     ("POST", r"/api/arenden/\d+/uppgift/\d+/klar", "Klart. Uppgiften är markerad som gjord."),
+    ("POST", r"/api/arenden/\d+/uppgift/\d+/angra", "Klart. Det är ångrat. Uppgiften är inte gjord."),
     ("POST", r"/api/arenden/\d+/uppgift", "Klart. Uppgiften är tillagd i ärendet."),
     ("POST", r"/api/arenden/\d+/tilldela", "Klart. Ansvarig och tidsmål är sparade."),
     ("POST", r"/api/arenden/\d+/eht-inbjudan/\d+/ta-bort", "Klart. Inbjudan är borttagen."),

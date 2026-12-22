@@ -2900,6 +2900,29 @@ async def markera_uppgift_klar(request: Request, id: int, uppgift_id: int):
         conn.close()
 
 
+@app.post("/api/arenden/{id}/uppgift/{uppgift_id}/angra")
+async def angra_uppgift_klar(request: Request, id: int, uppgift_id: int):
+    """Ångra att en uppgift markerades som gjord (NS7). Samma behörighet som att markera den; elevärenden har formulär."""
+    from . import eht_mallar
+    from .service import uppgift_angra
+    user = require_role(request, "ADMIN", "BESLUTSFATTARE")
+    _far_arbeta_forst(user, id)
+    conn = get_db()
+    try:
+        rad = conn.execute("SELECT mall FROM arende_uppgift WHERE id = ? AND arende_id = ?", (uppgift_id, id)).fetchone()
+        if rad and eht_mallar.bara_rektorn(rad["mall"], user):
+            raise HTTPException(403, "Bara rektorn kan göra det här steget.")
+        try:
+            uppgift_angra(conn, id, uppgift_id, aktor=("ANVANDARE", str(user["id"])))
+        except LookupError:
+            raise HTTPException(404, "Uppgiften finns inte i ärendet.")
+        except ValueError as e:
+            raise HTTPException(409, str(e))
+        return Response(content=json.dumps({"ok": True}), media_type="application/json", headers={"HX-Refresh": "true"})
+    finally:
+        conn.close()
+
+
 @app.post("/api/arenden/{id}/ta-bort")
 async def arende_ta_bort_endpoint(request: Request, id: int):
     """Ta bort ärendet. Handlingarna i det ligger kvar i diariet, utan ärende (användaren 2026-11-10)."""

@@ -5879,7 +5879,7 @@ def uppgift_lista(conn, arende_id):
     """Uppgifterna i ärendet: de öppna först, i den ordningen de ska göras, sedan de klarade."""
     return [{**dict(r), "text": uppgift_text(r["text"])} for r in conn.execute(
         "SELECT id, text, ansvarig, tidsmal_at, klar_at, skapad_at, mall, data, "
-        "ansvarig_epost, ansvarig_person_id, ansvarig_namn, instruktion, klar_av_epost, "
+        "ansvarig_epost, ansvarig_person_id, ansvarig_namn, instruktion, klar_av, klar_av_epost, "
         "svar_text, svar_handling_id, paminnelse_at, eskalerad_at "
         "FROM arende_uppgift WHERE arende_id = ? "
         "ORDER BY klar_at IS NOT NULL, tidsmal_at, id", (arende_id,))]
@@ -6012,6 +6012,39 @@ def uppgift_klar(conn, arende_id, uppgift_id, aktor=("SYSTEM", None), klar_at=No
                      efter=json.dumps({"klar_at": nu, "klar_av": klar_av, "via": "FOREMAL_ATERLAMNA"}, ensure_ascii=False),
                      kanal="arende_uppgift", aktor_id=aktor[1])
     return {"id": uppgift_id, "klar_at": nu, "klar_av": klar_av}
+
+
+def uppgift_kan_angras(u):
+    """Går det att ångra att uppgiften markerades som gjord? Bara det som en användare klickade i diariet: ett svar från
+    personalen är en handling, och de andra mallarna har formulär eller beslut bakom sig (NS7)."""
+    mall = u["mall"] or ""
+    return bool(u["klar_at"] and u["klar_av"] and not u["svar_handling_id"]
+                and (not mall or mall == "IMY_72H" or mall.startswith(("FOREMAL_", "SKOLA_"))))
+
+
+def uppgift_angra(conn, arende_id, uppgift_id, aktor):
+    """Uppgiften står som inte gjord igen (NS7 i docs/plan/2026-12-22_granskning_design.md). Bara i ett öppet ärende."""
+    u = conn.execute("SELECT id, mall, klar_at, klar_av, svar_handling_id FROM arende_uppgift WHERE id = ? AND arende_id = ?",
+                     (uppgift_id, arende_id)).fetchone()
+    if not u:
+        raise LookupError("uppgift")
+    if not u["klar_at"]:
+        raise ValueError("Uppgiften är inte markerad som gjord.")
+    if not uppgift_kan_angras(u):
+        raise ValueError("Det här går inte att ångra här.")
+    _oppet_arende(conn, arende_id)
+    rader = [u["id"]]
+    if u["mall"] == "FOREMAL_ATERLAMNA":  # rektorns uppföljning blev klar i samma klick (uppgift_klar)
+        rader += [r["id"] for r in conn.execute("SELECT id FROM arende_uppgift WHERE arende_id = ? "
+                                                "AND mall = 'FOREMAL_ESKALERAD' AND klar_at = ?", (arende_id, u["klar_at"]))]
+    with conn:
+        for rid in rader:
+            conn.execute("UPDATE arende_uppgift SET klar_at = NULL, klar_av = NULL"
+                         + (", data = NULL" if u["mall"] == "IMY_72H" else "") + " WHERE id = ?", (rid,))
+            logg(conn, aktor[0], "UPDATE", "arende_uppgift", rid,
+                 fore=json.dumps({"klar_at": u["klar_at"], "klar_av": u["klar_av"]}, ensure_ascii=False),
+                 efter=json.dumps({"klar_at": None, "angrad": True}, ensure_ascii=False),
+                 kanal="arende_uppgift", aktor_id=aktor[1])
 
 
 def _begaran_falt(b, namn, standard=None):

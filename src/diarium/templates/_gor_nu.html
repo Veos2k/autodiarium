@@ -1,15 +1,17 @@
 {# Gör det här nu: en sak i taget, med knappen här och inte längre ner på sidan (nasta_steg.py, NS1). #}
-{% from "_ikoner.html" import ikon %}
+{% macro nyss() %}{% if gor_nu.nyss %}<form class="gor-nu-nyss" hx-post="/api/arenden/{{ arende.id }}/uppgift/{{ gor_nu.nyss.id }}/angra" hx-disabled-elt="find button">
+        <span>{{ gor_nu.nyss.etikett }}: <strong>{{ gor_nu.nyss.text }}</strong></span> <button type="submit" class="sekundar">Ångra</button></form>{% endif %}{% endmacro %}
 {% if gor_nu.lage == "klar" %}
 <section class="gor-nu klar" id="gor-nu" aria-labelledby="gor-nu-rubrik">
     <h2 id="gor-nu-rubrik">Du är klar här</h2>
-    <p>Ärendet är avslutat. Du behöver inte göra något mer.</p>
+    <p>Ärendet är avslutat. Du behöver inte göra något mer.{% if user.roll != "ADMIN" %} Blev det fel? Be registratorn öppna ärendet igen.{% endif %}</p>
     <p class="knapprad"><a class="knapp" href="/">Till Idag</a></p>
 </section>
 {% elif gor_nu.lage == "vanta" %}
 <section class="gor-nu vanta" id="gor-nu" aria-labelledby="gor-nu-rubrik">
     <h2 id="gor-nu-rubrik">Du behöver inte göra något just nu</h2>
     <p>{{ gor_nu.vem }} har en uppgift kvar: {{ gor_nu.text }}. {{ gor_nu.tid }}</p>
+    {{ nyss() }}
 </section>
 {% else %}
 <section class="gor-nu{% if gor_nu.sen %} sen{% endif %}" id="gor-nu" aria-labelledby="gor-nu-rubrik">
@@ -22,15 +24,16 @@
         {% if gor_nu.mall == "IMY_72H" %}
         <button type="submit" name="imy" value="ANMALD">Anmäld till IMY</button>
         <button type="submit" class="sekundar" name="imy" value="INTE_ANMALD">Anmäls inte, skälet står i ärendet</button>
-        {% else %}<button type="submit" class="gor-nu-knapp">{{ ikon("bock") }}{{ gor_nu.knapp }}</button>{% endif %}
+        {% else %}<button type="submit" class="gor-nu-knapp" data-lys>{{ gor_nu.knapp }}</button>{% endif %}
     </form>
     {% elif gor_nu.lage == "avsluta" %}
     <form hx-post="/api/arenden/{{ arende.id }}/avsluta" hx-disabled-elt="find button" hx-confirm="Ärende {{ arende.arende_nr }} är klart och avslutas. Fortsätt?">
-        <button type="submit" class="gor-nu-knapp">{{ ikon("bock") }}Avsluta ärendet</button>
+        <button type="submit" class="gor-nu-knapp" data-lys>Avsluta ärendet</button>
     </form>
-    {% else %}<a class="knapp gor-nu-knapp" href="#lagg-till">Lägg till</a>{% endif %}
+    {% else %}<a class="knapp gor-nu-knapp" data-lys href="#lagg-till">Lägg till</a>{% endif %}
     {% if handlings | length == 1 %}<a href="/handlingar/{{ handlings[0].id }}?arende={{ arende.id }}">Läs handlingen först</a>{% endif %}
     </div>
     {% if gor_nu.lage == "uppgift" and gor_nu.ansvarar %}<p class="gor-nu-sedan">Sedan: {% if gor_nu.kvar %}{{ gor_nu.kvar }} {{ "sak" if gor_nu.kvar == 1 else "saker" }} till, och så avslutar du ärendet.{% else %}avsluta ärendet.{% endif %}</p>{% endif %}
+    {{ nyss() }}
 </section>
 {% endif %}

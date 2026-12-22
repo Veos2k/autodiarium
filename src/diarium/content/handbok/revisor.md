@@ -12,7 +12,7 @@ På enskilda handlingar i Sök och Granskning finns dessutom fliken **Loggen fö
 
 ## Vad loggen innehåller
 
-![Startsidan för revisorn med knapparna Verifiera loggen nu och Ladda ner loggen](/static/hjalp/revisor_start.png)
+![Startsidan för revisorn med översikten Regelefterlevnad och tillsyn](/static/hjalp/revisor_start.png)
 Varje händelse i systemet loggas: vem eller vad som gjorde något (människa, AI-stödet eller systemet), vad som ändrades, före och efter, och när. Det gäller också varje anrop som AI-stödet gör till systemet. Det gäller också **fullständig åtkomstloggning (`READ`)**. Den omfattar elevärenden, uppgiftsformulär, Elevkort och PDF-sidförhandsvisningar (med 60 sekunders dedubblering). Den omfattar också handlingar, ärenden, begäranden och API-läsningar. Loggraden har alltid personnamnen borta.
 
 Loggen går inte att ändra eller radera. Varje rad innehåller en kontrollsumma (hash) som bygger på föregående rad. Om någon ändrar en gammal rad går kedjan sönder, och det syns vid verifiering.
@@ -58,13 +58,15 @@ Observera också att beslut om **registerutdrag (GDPR art. 15)** hos en enskild 
 Skriv en kort rapport efter varje granskning: vad du kontrollerade, vad du hittade och vad som behöver åtgärdas. Rapporten diarieförs.
 
 ## Lagwikin och hjälpchatten
-I menyn finns **Lagwiki**. Där finns korta förklaringar av de lagar vi arbetar efter, med länk till lagtexten. Du kan söka i wikin. Varje lagrum i diariet är en länk till rätt paragraf i wikin.
+Under **Hjälp** (?-ikonen uppe till höger) finns **Lagwiki**. Där finns korta förklaringar av de lagar vi arbetar efter, med länk till lagtexten. Du kan söka i wikin. Varje lagrum i diariet är en länk till rätt paragraf i wikin.
 
-![Wikisidan om sekretess i skolan, med förklaring av 23 kap. 2 § OSL](/static/hjalp/wiki_sida.png)
+![Lagwikins sida om sekretess i skolan, 23 kap. OSL](/static/hjalp/wiki_sida.png)
 
 Nere till höger finns **Fråga AI**. Panelen har **låsknapp**, som håller chatten öppen över sidor. Den har **i-knapp** (integritetsinfo) och **?-knapp** (*Hjälp med den här sidan*, fast text utan AI). Där kan du ställa frågor om reglerna, dina egna inställningar på Mitt konto och om hur Diariet fungerar. AI:n kan inte söka i eller öppna diariets handlingar åt dig. Använd i stället dina läsvyer i toppmenyn.
 
-![Hjälpchatten med en fråga och ett svar med länk till lagwikin](/static/hjalp/chatt.png)
+![Fråga AI med sidans hjälp som svar, och rutan där du skriver en egen fråga](/static/hjalp/chatt.png)
+
+Klickar du på en **?**-ikon på en sida står förklaringen i chatten med detsamma. Det är en fast text, inte ett AI-svar. Sedan kan du fråga vidare. På mobilen öppnas förklaringen i en liten ruta i stället.
 
 Tänk på det här:
 - Svaret kommer från en AI och kan vara fel. Läs alltid källan som svaret länkar till.

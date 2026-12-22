@@ -27,7 +27,9 @@ eller vilken knapp som gällde. Beslut av användaren: sidan ska förklara sig s
 | NS3 | Ett omhändertaget föremål som lyfts till rektorn: rektorn får lärarens två frågor. När föremålet är tillbaka blir också rektorns egen uppgift klar, som när läraren själv markerar det. |
 | NS4 | På en granskad handling i ett sådant ärende står att man inte behöver göra något där, och en knapp tillbaka. ?-hjälpen på båda sidorna säger samma sak som rutan. |
 | NS5 | Idag visar ett ärende en gång, med det som ska göras i klartext. |
-| NS6 | Uppgiftslistan: en liten knapp **Gjord** på samma rad, Försenad i rött, och formuläret för en ny uppgift hopfällt under listan. |
+| NS6 | Uppgiftslistan: knappen **Markera som gjord** på samma rad (ordet Gjord lästes som ett märke, användaren 2026-12-22). Raden för det som ska göras nu är markerad, och dess knapp är fylld och lyser till när man rullar till den. Försenad i rött, och formuläret för en ny uppgift hopfällt under listan. |
+| NS7 | **Ångra** (beslut av användaren 2026-12-22): i rutan för det man själv nyss svarade, och på raden för en gjord uppgift. Bara i ett öppet ärende och för det som klickades i diariet. Ett avslutat ärende öppnas av registratorn, som förut. |
+| NS8 | Bilderna i handböckerna tas av `tools/hjalpbilder.py` ur demon, så att de går att ta om när sidorna ändras (användaren 2026-12-22). |
 
 ## Status
 
@@ -53,4 +55,4 @@ eller vilken knapp som gällde. Beslut av användaren: sidan ska förklara sig s
 | D8 | Personalingång: det som väntar först | Klart. Olycksfall står kvar bland de vanliga valen |
 | D9 | Styrelsen: en lista inför nästa möte | Klart. Rubriken heter Att göra |
 | D10 | Temats bild (GD4) | Klart |
-| NS1–NS6 | Gör det här nu | Klart |
+| NS1–NS8 | Gör det här nu, Ångra, bilderna i handböckerna | Klart |

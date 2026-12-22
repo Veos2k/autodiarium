@@ -241,7 +241,7 @@
 {% endif %}
 {# Deltagare och uppgifter syns också när ärendet är avslutat, så att man i efterhand ser vem som hörde till ärendet och
    vad som gjordes. Bara registratorn och beslutsfattaren ser dem, aldrig revisorn (namnen är personuppgifter om elever).
-   Formulären och knappen Gjord finns bara medan ärendet är öppet (kan_lagga_till). #}
+   Formulären och knappen "Markera som gjord" finns bara medan ärendet är öppet (kan_lagga_till). #}
 {% if elev and user.roll in ("ADMIN", "BESLUTSFATTARE") %}
 <section class="kort" id="eht">
 <h2><span class="del-ikon">{{ ikon("personer") }}</span>Elevhälsoteamet</h2>
@@ -292,24 +292,25 @@
 <details class="lagg-till-del" id="uppgifter-lista"{% if oppna_uppgifter %} open{% endif %}>
 <summary><span class="rad-ikon">{{ ikon("lista_bock") }}</span>Uppgifter i ärendet{% if oppna_uppgifter %} <span class="badge badge-varning">{{ oppna_uppgifter | length }} öppna</span>{% elif uppgifter %} <span class="badge badge-ok">{{ uppgifter | length }} klara</span>{% endif %}</summary>
 {% if uppgifter %}
-<div class="tabellram"><table class="traffar">
+<div class="tabellram"><table class="traffar uppgift-tabell">
     <thead><tr><th scope="col">Uppgift</th><th scope="col">Ansvarig</th><th scope="col">Klar senast</th><th scope="col">Status</th>{% if kan_lagga_till %}<th scope="col"><span class="visually-hidden">Markera som gjord</span></th>{% endif %}</tr></thead>
     <tbody>
     {% for u in uppgifter %}
-    <tr><td>{{ u.text }}
+    {% set ar_nu = gor_nu and gor_nu.uppgift == u.id %}
+    <tr{% if ar_nu %} class="nu-rad"{% endif %}><td class="beskrcell">{{ u.text }}
         {% if u.instruktion %}<br><small class="hjalp">Instruktion: {{ u.instruktion }}</small>{% endif %}
         {% if u.svar_text %}<br><small class="hjalp">Återkoppling: {{ u.svar_text }}{% if u.svar_handling_id %} (<a href="/handlingar/{{ u.svar_handling_id }}">handling</a>){% endif %}</small>{% endif %}
         {% if u.eskalerad_at and not u.klar_at %}<br><span class="badge badge-varning">Eskalerad till rektor</span>{% endif %}</td>
         <td class="nowrap">{% if u.ansvarig_epost %}{{ u.ansvarig_namn or u.ansvarig_epost }} <span class="badge">Personal</span>{% else %}{{ ansvarig_namn.get(u.ansvarig, "–") }}{% if u.ansvarig == user.id %} <span class="badge">Du</span>{% endif %}{% endif %}</td>
         <td class="datumcell nowrap">{{ (u.tidsmal_at | datum).split(" ")[0] }}</td>
         <td class="nowrap">{% if u.klar_at %}<span class="badge badge-ok">Klar</span>{% elif u.tidsmal_at and u.tidsmal_at[:10] < idag %}<span class="badge badge-fel">Försenad</span>{% else %}<span class="badge badge-varning">Öppen</span>{% endif %}</td>
-        {% if kan_lagga_till %}<td class="klarcell">{% if not u.klar_at and not bara_rektorn(u.mall, user) %}
+        {% if kan_lagga_till %}<td class="klarcell">{% if uppgift_kan_angras(u) and not bara_rektorn(u.mall, user) %}<form hx-post="/api/arenden/{{ arende.id }}/uppgift/{{ u.id }}/angra" hx-disabled-elt="find button" class="inline"><button type="submit" class="lankknapp">Ångra<span class="visually-hidden">: {{ u.text }}</span></button></form>{% elif not u.klar_at and not bara_rektorn(u.mall, user) %}
             {# Knappen gör uppgiften klar, så att den inte längre står som väntande (plan: docs/plan/2026-10-21_elevarende.md, P0.6). #}
             <form hx-post="/api/arenden/{{ arende.id }}/uppgift/{{ u.id }}/klar" hx-disabled-elt="find button" class="inline">
                 {% if u.mall == "IMY_72H" %}{# Styrelsen ser om IMY fick en anmälan (styrelsens rum S8). #}
                 <button type="submit" class="sekundar" name="imy" value="ANMALD">Anmäld till IMY</button>
                 <button type="submit" class="sekundar" name="imy" value="INTE_ANMALD">Anmäls inte, skälet står i ärendet</button>
-                {% else %}<button type="submit" class="klar-knapp" aria-label="Markera som gjord: {{ u.text }}">{{ ikon("bock") }}Gjord</button>{% endif %}</form>{% endif %}</td>{% endif %}</tr>
+                {% else %}<button type="submit" class="klar-knapp{% if not ar_nu %} sekundar{% endif %}"{% if ar_nu %} data-lys{% endif %}>Markera som gjord<span class="visually-hidden">: {{ u.text }}</span></button>{% endif %}</form>{% endif %}</td>{% endif %}</tr>
     {% endfor %}
     </tbody>
 </table></div>

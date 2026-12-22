@@ -7547,3 +7547,11 @@ document.addEventListener('click', (e) => {
     mal.focus({ preventScroll: true });
     try { history.replaceState(null, '', '#' + id); } catch (_) { /* äldre webbläsare */ }
 });
+
+// Knappen för det som ska göras nu lyser till när man rullar till den (användaren 2026-12-22, NS6).
+(function () {
+    const knappar = document.querySelectorAll('[data-lys]');
+    if (!knappar.length || !window.IntersectionObserver) return;
+    const vakt = new IntersectionObserver(poster => poster.forEach(p => p.target.classList.toggle('lys', p.isIntersecting)), {threshold: 1});
+    knappar.forEach(k => vakt.observe(k));
+})();

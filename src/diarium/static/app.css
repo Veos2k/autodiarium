@@ -687,7 +687,7 @@ input[type=time]:focus-visible, .datum-ram .datum-text:focus-visible { outline: 
 .din-del-klar .din-del-knappar { margin: 0; flex: none; }
 .skicka-sjalv-val { margin-top: .75rem; }
 
-/* Gör det här nu: en sak i taget, överst på ärendet (NS1). Knappen lyser till tre gånger när sidan öppnas. */
+/* Gör det här nu: en sak i taget, överst på ärendet (NS1). */
 main section.gor-nu { margin: 1rem 0 1.25rem; padding: 1.1rem 1.3rem 1.2rem; border: 2px solid var(--primary); border-radius: var(--radie, 12px);
     background: var(--surface); scroll-margin-top: 6rem; }
 main section.gor-nu.sen { border-color: var(--danger); }
@@ -699,16 +699,18 @@ main section.gor-nu .gor-nu-etikett { margin-bottom: .3rem; font-size: 1rem; fon
 main section.gor-nu .knapprad { margin-top: .9rem; gap: .75rem 1.25rem; }
 main section.gor-nu .gor-nu-sedan { margin-top: .8rem; font-size: .95rem; color: var(--muted); }
 .gor-nu-knapp { font-size: 1.12rem; padding: .7rem 1.4rem; }
-.gor-nu-knapp .ikon-svg { width: 1.25rem; height: 1.25rem; margin-right: .45rem; }
-@keyframes gor-nu-lys { 50% { box-shadow: 0 0 0 .55rem color-mix(in srgb, var(--primary) 35%, transparent); } }
-@media (prefers-reduced-motion: no-preference) { .gor-nu-knapp { animation: gor-nu-lys 1.1s ease-in-out .7s 3; } }
+/* Knappen lyser till tre gånger varje gång den kommer in i bild (data-lys, app.js). */
+@keyframes gor-nu-lys { 50% { box-shadow: 0 0 0 .55rem color-mix(in srgb, var(--primary) 38%, transparent); } }
+@media (prefers-reduced-motion: no-preference) { .lys { animation: gor-nu-lys 1.1s ease-in-out .3s 3; } }
+@media (prefers-reduced-motion: reduce) { .lys { outline: 3px solid var(--primary); outline-offset: 3px; } }
+main section.gor-nu .gor-nu-nyss { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; margin-top: 1rem; padding-top: .8rem;
+    border-top: 1px solid var(--border); font-size: 1rem; }
 
-/* Gjord på uppgiftens rad: en liten knapp på samma rad som resten. */
+/* Uppgiftens rad: en liten knapp som säger vad man gör, inte ett märke. Raden för det som ska göras nu är markerad. */
 table.traffar td.klarcell { text-align: right; white-space: nowrap; }
-button.klar-knapp { display: inline-flex; align-items: center; gap: .3rem; min-height: 0; margin: 0; padding: .2rem .7rem; font-size: .88rem; font-weight: 600;
-    color: var(--primary); background: transparent; border: 1px solid var(--border); border-radius: 999px; box-shadow: none; }
-button.klar-knapp:hover { background: var(--surface-2); border-color: var(--primary); color: var(--primary); }
-button.klar-knapp .ikon-svg { width: .95rem; height: .95rem; }
+table.traffar tr.nu-rad > td { background: color-mix(in srgb, var(--primary) 7%, var(--surface)); }
+table.traffar tr.nu-rad > td:first-child { box-shadow: inset 4px 0 0 var(--primary); }
+button.klar-knapp { min-height: 0; margin: 0; padding: .4rem .8rem; font-size: .92rem; white-space: nowrap; }
 
 /* Nästa steg-kort */
 section.nu h2 {
@@ -1045,6 +1047,12 @@ label.slapp:has([aria-invalid="true"]) { border-color: var(--danger); background
   table.traffar td.statuscell small { display: inline; margin: 0; }
   .tabellram:has(table.traffar) { overflow: visible; }
   table.traffar td.sekrcell .tom { display: none; }
+  table.traffar td.klarcell { align-self: center; }
+  table.uppgift-tabell tr { grid-template-columns: minmax(0, 1fr) auto; }
+  table.uppgift-tabell td:nth-child(-n+3) { grid-column: 1 / -1; min-width: 0; text-align: left; white-space: normal; }
+  table.uppgift-tabell td.datumcell::before { content: "Klar senast "; color: var(--muted); }
+  table.traffar tr.nu-rad { background: color-mix(in srgb, var(--primary) 7%, var(--surface)); box-shadow: inset 4px 0 0 var(--primary); }
+  table.traffar tr.nu-rad > td, table.traffar tr.nu-rad > td:first-child { background: none; box-shadow: none; }
 }
 
 /* Sidhuvudet står kvar överst. Det som sidan rullar fram (ett #ankare, ett fel, ett fält) ska hamna under det. */
@@ -1780,7 +1788,9 @@ details.senaste > summary h2 { display: inline; margin: 0; }
 .att-gora-alla:hover { color: var(--text); background: var(--surface-2); }
 .att-gora-alla input[type="checkbox"] { width: 1rem; height: 1rem; margin: 0; accent-color: var(--primary); cursor: pointer; }
 ol.fasflode { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; padding: 0; margin: 0 0 1rem; }
-ol.fasflode.idag-flikar { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.15fr); gap: .75rem; margin: 0 0 .9rem; }
+/* minst så brett som det längsta ordet: "handlingar" delades mitt i på smalare skärmar */
+ol.fasflode.idag-flikar { grid-template-columns: repeat(4, minmax(min-content, 1fr)) minmax(min-content, 1.15fr); gap: .75rem; margin: 0 0 .9rem; }
+ol.fasflode.idag-flikar .fasflode-namn { min-width: min-content; }
 ol.fasflode li { position: relative; }
 ol.fasflode li > a, ol.fasflode li > span { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .45rem;
   height: 100%; box-sizing: border-box; padding: .6rem .75rem; border-radius: var(--radie); text-decoration: none; color: var(--muted);
@@ -1842,7 +1852,7 @@ ol.fasflode.idag-flikar li > a[aria-selected="true"] .fas-nr { background: var(-
 .att-gora-underkort > details.kort.underkort > table { width: calc(100% - 2rem); }
 .att-gora-tom-flik { padding: .75rem 1rem; border-radius: var(--radie); background: var(--surface-2); border: 1px dashed var(--border); }
 #att-gora > .tom-text { color: var(--muted); }
-@media (max-width: 960px) {
+@media (max-width: 1080px) {
   ol.fasflode.idag-flikar { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
   ol.fasflode.idag-flikar li + li::before { display: none; }
   ol.fasflode.idag-flikar li.fas-ovrigt { grid-column: 1 / -1; margin-left: 0; }
