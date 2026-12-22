@@ -190,7 +190,8 @@
         {% if h.status == "DELVIS" and not h.rutor and not h.utdrag %}<p class="notis varning inget-maskat" role="status"><strong>Inget är maskat.</strong> Bedömningen är delvis sekretess, men handlingen har inga maskningsrutor. Lämnas den ut så här syns allt. Lägg till rutor över det som ska döljas, eller ändra bedömningen.</p>{% endif %}
         <details class="sidvisning"{% if h.rutor or h.status == "DELVIS" %} open{% endif %}>
             <summary>{% if h.rutor %}Föreslagen maskning ({{ h.rutor | length }} {{ "ruta" if h.rutor | length == 1 else "rutor" }}){% else %}Visa handlingen ({{ h.sidor | length }} {{ "sida" if h.sidor | length == 1 else "sidor" }}){% endif %}</summary>
-        {{ zoom_bar("zoom-b" ~ b.id ~ "-h" ~ h.id) }}
+        <div class="lasram">
+        {{ zoom_bar("zoom-b" ~ b.id ~ "-h" ~ h.id, h.sidor | length) }}
         <div class="zoom-yta" id="zoom-b{{ b.id }}-h{{ h.id }}" data-zoom tabindex="0" aria-label="Handlingens sidor">
         <div class="sidor">
             {% for s in h.sidor %}
@@ -202,6 +203,7 @@
                 {% endfor %}
             </figure>
             {% endfor %}
+        </div>
         </div>
         </div>
         </details>

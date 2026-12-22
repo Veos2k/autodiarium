@@ -54,8 +54,38 @@
         t.style.top = (vy - bas.top) + 'px';
     }
 
+    // Finns chatten på sidan svarar ikonen där, så att det går att fråga vidare (GD2). Rutan vid ikonen används när
+    // chatten inte finns eller skulle täcka det man läser: små skärmar, dialoger och i chatten själv.
+    const chattKan = d => window.diariumForklara && !d.closest('#chatt, dialog, [popover]')
+        && !d.querySelector('.hjalp-text :is(form, input, select, textarea)');
+
+    function amne(d) {
+        const ram = d.closest('th, dt, label, legend, h1, h2, h3, h4, .rubrik-med-hjalp') || d.parentElement;
+        const kopia = ram.cloneNode(true);
+        kopia.querySelectorAll('details, .visually-hidden, .badge, input, select, textarea, button').forEach(e => e.remove());
+        const text = kopia.textContent.replace(/\s+/g, ' ').replace(/[*:]\s*$/, '').trim();
+        return text && text.length <= 80 ? text : d.querySelector('summary').getAttribute('aria-label');
+    }
+
+    document.addEventListener('click', e => {
+        const s = e.target.closest?.('details.hjalp > summary');
+        if (!s || window.innerWidth < 700 || !chattKan(s.parentElement)) return;
+        e.preventDefault(); e.stopPropagation();
+        window.diariumForklara(s, amne(s.parentElement), s.parentElement.querySelector('.hjalp-text'));
+    }, true);
+
     document.addEventListener('toggle', e => {
         if (!e.target.matches || !e.target.matches('details.hjalp') || !e.target.open) return;
+        const text = e.target.querySelector('.hjalp-text');
+        if (text && chattKan(e.target) && !text.querySelector('.hjalp-fraga')) {
+            const k = document.createElement('button');
+            k.type = 'button'; k.className = 'lankknapp hjalp-fraga'; k.textContent = 'Fråga vidare i chatten';
+            k.addEventListener('click', () => {
+                const d = e.target; stang(d);
+                window.diariumForklara(d.querySelector('summary'), amne(d), text);
+            });
+            text.append(k);
+        }
         document.querySelectorAll('details.hjalp[open]').forEach(d => { if (d !== e.target) stang(d); });
         hjalpPlacera(e.target);
     }, true);

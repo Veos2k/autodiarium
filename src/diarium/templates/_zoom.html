@@ -1,24 +1,27 @@
-{# Zoomknappar till ett dokument (uppdrag B4, användaren 2026-10-22).
+{# Läsaren: knapparna till ett dokument (B4, användaren 2026-10-22; GD1 i docs/plan/2026-12-22_granskning_design.md).
 
    Användaren: "lägg till en funktion för att zooma in i ett dokument ... Nu blir det väldigt smått och svårt att se."
+   och 2026-12-22: "make it much easier to read/zoom/view even for older people".
 
-   Makroet används av handlingssidan och av beslutsvyn. Parametern `ruta` är id:t på den ruta som visar
-   dokumentet: den får CSS-variabeln --zoom (sidornas bredd) och kan scrollas. JS:et i static/app.js
-   hittar den via data-zoom-for.
-
-   Knapparna är type="button" (de skickar inget), har svenska aria-label och procentsiffran har
-   aria-live="polite", så att en skärmläsare hör den nya nivån. Ingen inline-JS och ingen inline-CSS.
-
-   "Hela sidan" sätter zoomen så att hela sidan (bildens höjd) får plats i det synliga området, aldrig mer än
-   100 % och aldrig mindre än 50 % (beräknas i app.js:et, inte här – därför ingen inline-JS). Tangenten 0
-   återställer till 100 % och tangenten h gör detsamma som den knappen. #}
-{% macro zoom_bar(ruta) -%}
+   ruta: id:t på rutan som visar dokumentet. Den får CSS-variabeln --zoom (sidornas bredd). Raden och rutan ligger i samma
+   .lasram, som Stort fönster lägger över hela skärmen. Knapparna har ord, inte bara tecken. sidor: antalet sidor.
+   bredvid: None (finns inget val), True eller False (om dokumentet står bredvid uppgifterna nu). Allt sköts av app.js. #}
+{% macro zoom_bar(ruta, sidor=1, bredvid=None) -%}
 <div class="zoom-bar" data-zoom-bar data-zoom-for="{{ ruta }}">
-<button type="button" class="ikonknapp zoom-knapp" data-zoom-ut aria-label="Zooma ut" title="Zooma ut">&minus;</button>
-<button type="button" class="zoom-knapp zoom-procent" data-zoom-niva aria-live="polite"
+<span class="zoom-grupp">
+<button type="button" class="sekundar zoom-knapp" data-zoom-ut aria-label="Zooma ut"><span aria-hidden="true">&minus;</span><span class="zoom-ord">Zooma ut</span></button>
+<button type="button" class="sekundar zoom-knapp zoom-procent" data-zoom-niva aria-live="polite"
         aria-label="Zoomnivå 100 procent, klicka för att återställa" title="Klicka för att återställa till 100 procent">100 %</button>
-<button type="button" class="ikonknapp zoom-knapp" data-zoom-in aria-label="Zooma in" title="Zooma in">+</button>
-<button type="button" class="zoom-knapp zoom-hela" data-zoom-hela aria-label="Hela sidan"
-        title="Zooma så att hela sidan får plats i höjdled">Hela sidan</button>
+<button type="button" class="sekundar zoom-knapp" data-zoom-in aria-label="Zooma in"><span aria-hidden="true">+</span><span class="zoom-ord">Zooma in</span></button>
+</span>
+<button type="button" class="sekundar zoom-knapp zoom-hela" data-zoom-hela aria-label="Hela sidan"
+        title="Visa hela sidan på en gång">Hela sidan</button>
+{% if sidor > 1 %}<span class="zoom-grupp zoom-sidor">
+<button type="button" class="sekundar zoom-knapp" data-sida-bak aria-label="Föregående sida" title="Föregående sida">&lsaquo;</button>
+<span data-sida-nu aria-live="polite">Sida 1 av {{ sidor }}</span>
+<button type="button" class="sekundar zoom-knapp" data-sida-fram aria-label="Nästa sida" title="Nästa sida">&rsaquo;</button>
+</span>{% endif %}
+<button type="button" class="zoom-knapp zoom-stor" data-stor aria-label="Stort fönster" aria-pressed="false">Stort fönster</button>
+{% if bredvid is not none %}<button type="button" class="sekundar zoom-knapp zoom-plats" data-forhand-plats aria-label="{{ 'Visa under' if bredvid else 'Visa bredvid' }}">{{ "Visa under" if bredvid else "Visa bredvid" }}</button>{% endif %}
 </div>
 {%- endmacro %}

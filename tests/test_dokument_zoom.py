@@ -266,3 +266,19 @@ def test_forhandsvisning_ligger_i_full_bredd_under_uppgifterna(env):
     typ_rad = next(r for r in form_rows if r.find(id="f-typ") is not None)
     assert "fakta-span-2" in typ_rad.get("class", [])
     assert ":has(> tr.bara-upprattad[hidden]) > tr.fakta-beskrivning" in css
+
+
+def test_dokumentet_bredvid_eller_under_ar_personens_val(env):
+    """GD1 (docs/plan/2026-12-22_granskning_design.md): bredvid uppgifterna från början, och valet sparas."""
+    client, db = env
+    logga_in(client, "ADMIN")
+    _fid, hid = pdf_fil(db)
+    soup = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser")
+    assert soup.select_one(".handling-vy.bredvid .lasram .zoom-bar")
+    assert soup.select_one("[data-forhand-plats]").get_text(strip=True) == "Visa under"
+    r = client.post("/api/konto/oppna-delar", data={"nyckel": "forhand-under", "oppen": "1"},
+                    headers={"X-CSRF": client.cookies.get("csrf", "")})
+    assert r.status_code == 204
+    soup = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser")
+    assert soup.select_one(".handling-vy.med-fil") and not soup.select_one(".handling-vy.bredvid")
+    assert soup.select_one("[data-forhand-plats]").get_text(strip=True) == "Visa bredvid"

@@ -16,7 +16,7 @@ and several are checked by tests. Follow them when you change or add a page. The
 | File | Macro / include | Use |
 |---|---|---|
 | `_tillbaka.html` | `tillbaka_lank(url, text)` | Top back-link above `<h1>`, always in the same place and style |
-| `_hjalp.html` | `hjalp(id=None, etikett="Förklaring")` | Standard `?`-icon popover (closes on click anywhere via `static/hjalp.js`; never build custom `?` tooltips) |
+| `_hjalp.html` | `hjalp(id=None, etikett="Förklaring")` | Standard `?` icon. With a chat on the page the fixed text appears in the chat (no AI call) so the user can ask on; otherwise a popover next to the icon (`static/hjalp.js`; never build custom `?` tooltips) |
 | `_ikoner.html` | `ikon(namn, klass="")`, `tabort_knapp(etikett, typ="submit")` | Inline `currentColor` SVG icons (`anteckning`, `arkiv`, `begaran`, `bock`, `brev`, `chatt`, `dokument`, `glob`, `gnista`, `hjalp`, `inkorg`, `installningar`, `kalender`, `klocka`, `klubba`, `kryss`, `ladda_ner`, `ladda_upp`, `lagbok`, `lank`, `las`, `las-upp`, `lista`, `lista_bock`, `loggut`, `mapp`, `mynt`, `oga`, `palett`, `papperskorg`, `penna`, `person`, `person_bock`, `person_fraga`, `personer`, `plus`, `puls`, `ringklocka`, `skicka`, `skola`, `skold`, `sok`, `spela`, `stapel`, `tabell`, `tagg`, `tillbaka`, `timglas`, `vag`) and muted row-delete button |
 | `_steg.html` | `stegrad(namn_lista, nu, etikett=..., fas="")` | Process progress bar at the top of multi-step flows (`nu = len + 1` when all steps are done) |
 | `_lage.html` | `lage_ruta(klar, datum="", text="")` | Compact open/closed status pill on case pages |
@@ -53,7 +53,7 @@ and several are checked by tests. Follow them when you change or add a page. The
 | `_tjansteanteckning_form.html` | `tjansteanteckning_form(...)` | Shared two-step official note form (with optional AI drafting) |
 | `_tjanst_kort.html` | `tjanst_kort(tjanst, kort_id, rubrik_id)` | Staff internal-access request card (shared on `/eht` and Idag) |
 | `_underskrift.html` | `{% include %}` | Policy signing workflow (download, paper/digital signature, or link signed board protocol) |
-| `_zoom.html` | `zoom_bar(ruta)` | Document preview zoom toolbar |
+| `_zoom.html` | `zoom_bar(ruta, sidor=1, bredvid=None)` | Document reader toolbar: zoom, whole page, page numbers, large window, beside/below. The bar and the `.zoom-yta` box must be siblings in one `.lasram` |
 | `_klagomal_form.html` | `kvittera_form`, `begar_yttrande_form`, `muntligt_yttrande_details`, `underlag_knapp`, `nytt_underlag_form`, `beslut_form`, `atgard_bedomd_form`, `jav_form`, `kronologi_form` | Shared complaint workflow forms reused by both `_klagomal.html` and `_klagomal_huvudman.html` |
 | `_klagomal_vy.html` | `{% include %}` | Shared context-unpacking wrapper for `_klagomal.html` and `_klagomal_huvudman.html` (`set klagomal_mall` before include) |
 | `_deltagare_form.html` | `{% include %}` | "Lägg till en deltagare" form (shared by the case page and the EHT case page) |

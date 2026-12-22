@@ -2877,6 +2877,26 @@ document.body.addEventListener('htmx:afterRequest', e => {
         klar();
         visa();
     });
+    // En ?-ikon svarar här (GD2, användarens idé 2026-12-22): den färdiga texten visas direkt, utan AI. Den följer med som
+    // historik, så att AI:n vet vad personen läste när hen frågar vidare. Samma ikon en gång till stänger chatten igen
+    // om det var ikonen som öppnade den. Anropas av hjalp.js.
+    if (form) {
+        let oppnadAv = null;
+        window.diariumForklara = (ikonen, namn, kropp) => {
+            if (chattEl.open && oppnadAv === ikonen && !arLast()) { oppnadAv = null; chattEl.open = false; return; }
+            const div = kropp.cloneNode(true), hist = las(), fraga = '? ' + namn;
+            div.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+            div.querySelectorAll('.hjalp-fraga').forEach(e => e.remove());
+            if (hist.length < 2 || hist[hist.length - 2].text !== fraga || hist[hist.length - 2].roll !== 'user') {
+                hist.push({roll: 'user', text: fraga});
+                hist.push({roll: 'assistant', text: div.textContent.replace(/\s+/g, ' ').trim(), html: div.innerHTML});
+                skriv(hist); visa();
+            }
+            if (!chattEl.open) { oppnadAv = ikonen; chattEl.open = true; }
+            behallOppen();
+            document.getElementById('chatt-fraga').placeholder = 'Undrar du något mer om det här?';
+        };
+    }
     // Hjälp med den här sidan: fast text från servern, ingen AI. Följer inte med som historik till AI:n.
     document.getElementById('chatt-sidhjalp')?.addEventListener('click', async () => {
         const r = await fetch('/api/sidhjalp?' + new URLSearchParams({sida: location.pathname + location.search}));
@@ -2942,6 +2962,7 @@ document.body.addEventListener('htmx:afterRequest', e => {
             ritad.querySelector('.maska-sida').textContent = parseInt(fig.dataset.sida, 10) + 1;
             ritad.hidden = false;
             const mer = form.closest('details.maska-mer'); if (mer) mer.open = true;  // Maska mer är hopfälld
+            fig.dispatchEvent(new Event('ruta-ritad', {bubbles: true}));
             rulla(form, 'nearest');
             f.lagrum.focus({preventScroll: true});
         });
@@ -4871,110 +4892,219 @@ document.addEventListener('change', e => {
     });
 })();
 
-// ===== B4: zoom i dokument (användaren 2026-10-22) =====
-// "lägg till en funktion för att zooma in i ett dokument ... Nu blir det väldigt smått och svårt att se."
+// ===== Läsaren: läsa och zooma ett dokument (B4, användaren 2026-10-22; GD1 2026-12-22) =====
+// "Nu blir det väldigt smått och svårt att se." och "make it much easier to read/zoom/view even for older people".
 // Zoomen ändrar sidornas BREDD (variabeln --zoom på dokumentrutan), inte en transform: scale.
 // Då stämmer getBoundingClientRect() fortfarande, så maskningsrutorna (i procent av sidan) ligger kvar
 // där de låg, och muskoordinaterna när man ritar en ny maskningsruta stämmer.
 (() => {
     const MIN = 0.5, MAX = 3, STEG = 0.25;   // 50–300 procent, i steg om 25
-    const SKARP_OVER = 1.5;                    // över 150 procent hämtas sidan i dubbel upplösning (?skala=2)
-
+    const SMAL = 900;                          // en smalare ruta börjar utan sidans tomma marginaler
     const avrunda = z => Math.round(z * 100) / 100;
 
-    // Sidbilderna hämtas om i högre upplösning när zoomen blir stor: annars blir de suddiga.
-    function skarp_bilder(yta, z) {
+    // Sidbilden hämtas i högre upplösning när den visas större än den är: annars blir den suddig.
+    function skarp_bilder(yta) {
         yta.querySelectorAll('img').forEach(img => {
             const grund = img.dataset.zoomSrc || (img.dataset.zoomSrc = img.getAttribute('src') || '');
-            if (!/\/sida\/\d+\.png$/.test(grund.split('?')[0])) return;   // bara PDF-sidor
-            const har = grund.indexOf('?') >= 0;
-            const ny = z > SKARP_OVER ? grund + (har ? '&' : '?') + 'skala=2' : grund;
-            if (img.getAttribute('src') !== ny) img.setAttribute('src', ny);
+            if (!img.naturalWidth || !/\/sida\/\d+\.png$/.test(grund.split('?')[0])) return;   // bara PDF-sidor
+            const bredd1 = Number(img.dataset.bredd1) || (img.dataset.bredd1 = img.naturalWidth);
+            const skala = Math.min(4, Math.ceil(img.clientWidth * window.devicePixelRatio / bredd1 - 0.15));
+            if (skala <= (Number(img.dataset.skala) || 1)) return;
+            img.dataset.skala = skala;
+            const ny = new Image();             // byts först när den är hämtad, så att sidan inte blinkar
+            ny.onload = () => { if (Number(img.dataset.skala) === skala) img.src = ny.src; };
+            ny.src = grund + (grund.includes('?') ? '&' : '?') + 'skala=' + skala;
         });
     }
 
-    // "Hela sidan": hela sidan (bildens höjd) ska få plats i det synliga området. Allt som ligger ovanför
-    // bilden – sidhuvudet och zoomraden – ingår redan i bildens överkant, så det synliga är fönstrets höjd
-    // minus den överkanten. Mätningen görs med getBoundingClientRect, utan att flytta på något.
-    // Aldrig mer än 100 procent: på 100 procent är sidan redan lika bred som rutan. Aldrig mindre än 50.
-    // Returvärdet behöver inte ligga på ett av stegen: nästa +/− rundar till närmaste steg (se satt nedan).
-    function hela_sidan(yta) {
-        const z0 = Number(yta.dataset.zoom) || 1;
-        const sida = yta.querySelector('figure') || yta.querySelector('img');
-        if (!sida || !z0) return z0;
-        const m = sida.getBoundingClientRect();
-        if (!m.height) return z0;                       // sidbilden är inte inläst ännu: oförändrad zoom
-        const hojd100 = m.height / z0;                  // bildens höjd på 100 procent
-        const cs = getComputedStyle(yta);
-        const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
-        const ytaH = yta.clientHeight - padY;
-        const topp = Math.max(m.top, yta.getBoundingClientRect().top, 0);
-        const synlig = ytaH > 40 ? ytaH - 4 : (window.innerHeight - topp);
-        if (synlig <= 0) return z0;
-        return Math.min(1, Math.max(MIN, synlig / hojd100));
+    // Var texten börjar och slutar i sidled, som delar av sidans bredd (0–1). Läses ur en liten kopia av bilden.
+    function textkanter(img) {
+        const c = document.createElement('canvas');
+        c.width = 200; c.height = Math.round(200 * img.naturalHeight / img.naturalWidth);
+        const x = c.getContext('2d', {willReadFrequently: true});
+        x.drawImage(img, 0, 0, c.width, c.height);
+        const p = x.getImageData(0, 0, c.width, c.height).data;
+        let v = c.width, h = 0;
+        for (let i = 0; i < p.length; i += 4) {
+            if (p[i] + p[i + 1] + p[i + 2] > 600) continue;
+            const kol = (i / 4) % c.width;
+            v = Math.min(v, kol); h = Math.max(h, kol + 1);
+        }
+        return h > v ? [v / c.width, h / c.width] : [0, 1];
     }
 
     document.querySelectorAll('[data-zoom-bar]').forEach(bar => {
         const yta = document.getElementById(bar.dataset.zoomFor);
         if (!yta || yta.dataset.zoomKlar) return;
         yta.dataset.zoomKlar = '1';
-        const procent = bar.querySelector('[data-zoom-niva]');
+        const ram = bar.parentElement, procent = bar.querySelector('[data-zoom-niva]');
+        const sidor = () => [...yta.querySelectorAll('figure.sidram, :scope > img')];
         yta.dataset.zoom = '1';
-
         const nuvarande = () => Number(yta.dataset.zoom) || 1;
+        const ar_stor = () => ram.classList.contains('stor');
+        // Storleken som personen valde gäller också nästa dokument. Det stora fönstret har sin egen.
+        const nyckel = () => 'diarium-lasare-' + (ar_stor() ? 'stor' : yta.clientWidth < SMAL ? 'smal' : 'bred');
+
+        // Radernas början ska synas: är texten bredare än rutan ställs sidan där raderna börjar.
+        let kant = [0, 1];
+        function i_sidled() {
+            const bild = yta.querySelector('img');
+            if (!bild) return;
+            const marg = 14, vanster = kant[0] * bild.clientWidth, bredd = (kant[1] - kant[0]) * bild.clientWidth;
+            const luft = parseFloat(getComputedStyle(yta).paddingLeft) + bild.offsetLeft - (sidor()[0]?.offsetLeft || 0);
+            yta.scrollLeft = luft + vanster - Math.max(marg, (yta.clientWidth - bredd) / 2);
+        }
 
         // satt(z) rundar till närmaste steg (50, 75, 100 ...) och klampar till 50–300 procent.
-        // satt(z, true) sätter ett exakt värde utan stegrundning – "Hela sidan" kan räknas ut till t.ex. 73 procent.
-        // Knapparna +/− anropar satt utan andra parametern, så nästa +/− hamnar på närmaste steg ändå.
+        // satt(z, true) sätter ett exakt värde utan stegrundning.
         function satt(z, exakt) {
             if (!exakt) z = Math.round(z / STEG) * STEG;
             z = Math.min(MAX, Math.max(MIN, avrunda(z)));
             const gammalt = nuvarande();
-            if (z === gammalt) return;
-            // Samma punkt i dokumentet ska ligga mitt i vyn efteråt (om man redan skrollat).
-            const cx = yta.scrollLeft + yta.clientWidth / 2;
-            const cy = yta.scrollTop + yta.clientHeight / 2;
-            const skrolladX = yta.scrollLeft > 0, skrolladY = yta.scrollTop > 0;
-            const faktor = z / gammalt;
-            yta.style.setProperty('--zoom', z);
-            yta.dataset.zoom = z;
-            yta.scrollLeft = skrolladX ? cx * faktor - yta.clientWidth / 2 : 0;
-            yta.scrollTop = skrolladY ? cy * faktor - yta.clientHeight / 2 : 0;
-            if (procent) {
+            if (z !== gammalt) {
+                // Samma punkt i dokumentet ska ligga mitt i vyn efteråt (om man redan skrollat).
+                const cy = yta.scrollTop + yta.clientHeight / 2, rorY = yta.scrollTop > 0, faktor = z / gammalt;
+                yta.style.setProperty('--zoom', z);
+                yta.dataset.zoom = z;
+                i_sidled();
+                yta.scrollTop = rorY ? cy * faktor - yta.clientHeight / 2 : 0;
                 const text = Math.round(z * 100) + ' %';
                 procent.textContent = text;
                 procent.setAttribute('aria-label', 'Zoomnivå ' + text + ', klicka för att återställa');
             }
-            skarp_bilder(yta, z);
+            yta.classList.toggle('kan-dras', yta.scrollWidth > yta.clientWidth + 1 || yta.scrollHeight > yta.clientHeight + 1);
+            skarp_bilder(yta);
+        }
+        const valj = (z, exakt) => { satt(z, exakt); try { localStorage.setItem(nyckel(), nuvarande()); } catch (_) {} };
+
+        // "Hela sidan": hela sidans höjd får plats i rutan. Aldrig mer än 100 procent, aldrig mindre än 50.
+        function hela_sidan() {
+            const sida = sidor()[0];
+            const m = sida && sida.getBoundingClientRect();
+            if (!m || !m.height) return nuvarande();
+            const cs = getComputedStyle(yta);
+            const plats = yta.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+            return Math.min(1, Math.max(MIN, (plats - 4) / (m.height / nuvarande())));
         }
 
-        bar.querySelector('[data-zoom-in]')?.addEventListener('click', () => satt(nuvarande() + STEG));
-        bar.querySelector('[data-zoom-ut]')?.addEventListener('click', () => satt(nuvarande() - STEG));
-        procent?.addEventListener('click', () => satt(1));
-        bar.querySelector('[data-zoom-hela]')?.addEventListener('click', () => satt(hela_sidan(yta), true));
+        // Från början: storleken personen valde förut, annars så att texten (inte marginalerna) fyller en smal ruta.
+        function borja() {
+            if (!yta.clientWidth) return;
+            const sparad = Number((() => { try { return localStorage.getItem(nyckel()); } catch (_) { return 0; } })());
+            const bild = yta.querySelector('img');
+            if (bild && bild.naturalWidth) kant = textkanter(bild);
+            satt(sparad || (yta.clientWidth < SMAL ? Math.min(1.6, 1 / Math.min(1, kant[1] - kant[0] + 0.05)) : 1), true);
+            i_sidled();
+        }
+        const forsta = yta.querySelector('img');
+        if (forsta && !forsta.complete) forsta.addEventListener('load', borja, {once: true}); else borja();
+        yta.addEventListener('load', () => skarp_bilder(yta), true);
+        yta.closest('details')?.addEventListener('toggle', e => { if (e.target.open) borja(); });
+
+        bar.querySelector('[data-zoom-in]').addEventListener('click', () => valj(nuvarande() + STEG));
+        bar.querySelector('[data-zoom-ut]').addEventListener('click', () => valj(nuvarande() - STEG));
+        procent.addEventListener('click', () => valj(1));
+        bar.querySelector('[data-zoom-hela]').addEventListener('click', () => {
+            const s = sida_nu(); valj(hela_sidan(), true); till_sida(s);
+        });
+
+        // Vilken sida syns, och hoppa mellan sidorna.
+        const siffra = bar.querySelector('[data-sida-nu]');
+        const topp = el => el.getBoundingClientRect().top - yta.getBoundingClientRect().top;
+        const sida_nu = () => Math.max(0, sidor().findLastIndex(s => topp(s) < yta.clientHeight * 0.4));
+        function till_sida(n) {
+            const s = sidor()[Math.min(sidor().length - 1, Math.max(0, n))];
+            if (s) yta.scrollTop += topp(s) - parseFloat(getComputedStyle(yta).paddingTop);
+        }
+        if (siffra) {
+            const antal = sidor().length;
+            const visa = () => {
+                const text = 'Sida ' + (sida_nu() + 1) + ' av ' + antal;
+                if (siffra.textContent !== text) siffra.textContent = text;
+            };
+            yta.addEventListener('scroll', visa, {passive: true});
+            bar.querySelector('[data-sida-bak]').addEventListener('click', () => till_sida(sida_nu() - 1));
+            bar.querySelector('[data-sida-fram]').addEventListener('click', () => till_sida(sida_nu() + 1));
+        }
+
+        // Stort fönster: ramen läggs över hela skärmen där den står (popover = överst), så att maskningen fungerar som förut.
+        const stor_knapp = bar.querySelector('[data-stor]');
+        function stor(pa) {
+            if (pa === ar_stor()) return;
+            const s = sida_nu(), y = window.scrollY;
+            ram.parentElement.style.minHeight = pa ? ram.parentElement.offsetHeight + 'px' : '';
+            ram.classList.toggle('stor', pa);
+            document.documentElement.classList.toggle('lasare-oppen', pa);
+            if (pa) {
+                ram.setAttribute('popover', 'manual'); ram.setAttribute('role', 'dialog');
+                ram.setAttribute('aria-modal', 'true'); ram.setAttribute('aria-label', 'Dokumentet i stort fönster');
+                ram.showPopover();
+            } else {
+                ram.hidePopover();
+                ['popover', 'role', 'aria-modal', 'aria-label'].forEach(a => ram.removeAttribute(a));
+            }
+            stor_knapp.textContent = pa ? 'Stäng fönstret' : 'Stort fönster';
+            stor_knapp.setAttribute('aria-label', stor_knapp.textContent);
+            stor_knapp.setAttribute('aria-pressed', pa);
+            borja(); till_sida(s);
+            if (pa) yta.focus({preventScroll: true});
+            else { window.scrollTo(0, y); stor_knapp.focus({preventScroll: true}); }
+        }
+        stor_knapp.addEventListener('click', () => stor(!ar_stor()));
+        ram.addEventListener('ruta-ritad', () => stor(false));  // lagrummet väljs i formuläret, som ligger på sidan
+        ram.addEventListener('keydown', e => {
+            if (!ar_stor()) return;
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); stor(false); return; }
+            if (e.key !== 'Tab') return;
+            const nabara = [...ram.querySelectorAll('button, a[href], [tabindex="0"]')].filter(k => k.getClientRects().length);
+            const kant = e.shiftKey ? nabara[0] : nabara[nabara.length - 1];
+            if (document.activeElement === kant) { e.preventDefault(); (e.shiftKey ? nabara[nabara.length - 1] : nabara[0]).focus(); }
+        });
+
+        // Bredvid uppgifterna eller under dem. Valet sparas för personen, så att nästa handling ser likadan ut.
+        const plats = bar.querySelector('[data-forhand-plats]');
+        plats?.addEventListener('click', () => {
+            const vy = ram.closest('.handling-vy'), bredvid = vy.classList.toggle('bredvid');
+            plats.textContent = bredvid ? 'Visa under' : 'Visa bredvid';
+            plats.setAttribute('aria-label', plats.textContent);
+            fetch('/api/konto/oppna-delar', {method: 'POST', 
+                headers: {'X-CSRF': (document.cookie.match(/(?:^|; )csrf=([^;]+)/) || [])[1] || ''},
+                body: new URLSearchParams({nyckel: 'forhand-under', oppen: bredvid ? '0' : '1'})}).catch(() => {});
+            borja();
+            ram.scrollIntoView({block: 'nearest'});
+        });
+
+        // Dra med musen för att flytta sidan, som på en karta. Inte där man ritar maskningsrutor, och inte i ren text.
+        let drag = null;
+        yta.addEventListener('dragstart', e => { if (e.target.tagName === 'IMG') e.preventDefault(); });
+        yta.addEventListener('pointerdown', e => {
+            if (e.button !== 0 || e.pointerType !== 'mouse' || e.target.tagName !== 'IMG' || e.target.closest('.ritbar')) return;
+            drag = {x: e.clientX, y: e.clientY, l: yta.scrollLeft, t: yta.scrollTop};
+            yta.setPointerCapture(e.pointerId); yta.classList.add('dras');
+        });
+        yta.addEventListener('pointermove', e => {
+            if (!drag) return;
+            yta.scrollLeft = drag.l - (e.clientX - drag.x); yta.scrollTop = drag.t - (e.clientY - drag.y);
+        });
+        ['pointerup', 'pointercancel'].forEach(t => yta.addEventListener(t, () => { drag = null; yta.classList.remove('dras'); }));
 
         // Ctrl/⌘ + mushjul över dokumentet zoomar (annars scrollar man som vanligt).
         yta.addEventListener('wheel', e => {
             if (!e.ctrlKey && !e.metaKey) return;
             e.preventDefault();
-            satt(nuvarande() + (e.deltaY < 0 ? STEG : -STEG));
+            valj(nuvarande() + (e.deltaY < 0 ? STEG : -STEG));
         }, {passive: false});
 
         // Kortkommandon när dokumentytan (eller en knapp i zoommenyn) har fokus: plus, minus, noll och h.
         const tangent = e => {
-            if (e.ctrlKey || e.metaKey || e.altKey) return;
+            if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select, [contenteditable]')) return;
             const k = e.key;
-            if (k === '+' || k === '=') { satt(nuvarande() + STEG); e.preventDefault(); }
-            else if (k === '-' || k === '_') { satt(nuvarande() - STEG); e.preventDefault(); }
-            else if (k === '0') { satt(1); e.preventDefault(); }
-            else if (k === 'h' || k === 'H') {
-                // Skriver man i ett textfält ska h betyda bokstav, inte zoom (uppdraget).
-                const iTextfalt = e.target && e.target.closest &&
-                    e.target.closest('input, textarea, select, [contenteditable]');
-                if (iTextfalt) return;
-                satt(hela_sidan(yta), true);
-                e.preventDefault();
-            }
+            if (k === '+' || k === '=') valj(nuvarande() + STEG);
+            else if (k === '-' || k === '_') valj(nuvarande() - STEG);
+            else if (k === '0') valj(1);
+            else if (k === 'h' || k === 'H') valj(hela_sidan(), true);
+            else return;
+            e.preventDefault();
         };
         yta.addEventListener('keydown', tangent);
         bar.addEventListener('keydown', tangent);
