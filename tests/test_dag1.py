@@ -52,7 +52,8 @@ def test_idag_tomma_faser_och_genvag_rad(env):
     logga_in(client, "ADMIN")
     s = BeautifulSoup(client.get("/").text, "html.parser")
     assert s.select_one("nav.idag-genvag-rad a[href='/inlamningar']") is not None
-    assert s.select_one("nav.idag-genvag-rad a[href='/kalendarium']") is not None
+    # Ändrat medvetet (D3, docs/plan/2026-12-22_granskning_design.md): genvägen visas bara när kortet Kalendarium inte gör det.
+    assert bool(s.select_one("nav.idag-genvag-rad a[href='/kalendarium']")) != bool(s.find(id="planering"))
     # Ändrat medvetet (genomgång 2026-12-05, bo-V1/G32): tomma steg syns bara i överblicken (ol.fasflode), inte en
     # gång till som rader med "Inget just nu".
     assert not s.select(".att-gora-fas.kompakt-tom") and "Inget just nu" not in s.get_text()

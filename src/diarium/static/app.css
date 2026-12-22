@@ -17,7 +17,7 @@ h1, h2, h3 { font-family: var(--font-rubrik); line-height: 1.2; letter-spacing: 
 /* Jämna radbrytningar: rubriker utan en ensam sista rad, och brödtext utan ett ensamt sista ord (typography). Webbläsare
    utan stöd bryter som förut. */
 thead th { text-wrap: balance; }
-.prosa :is(p, li, blockquote), .instruktion-text p, .ledtext { text-wrap: pretty; }
+.prosa :is(p, li, blockquote), .ledtext { text-wrap: pretty; }
 h1 { font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem); margin: 0 0 1rem; }
 h2 { font-size: 1.25rem; margin: 2rem 0 .75rem; }
 h3 { font-size: 1.05rem; margin: 1.5rem 0 .5rem; }
@@ -808,20 +808,7 @@ details.filtyper { margin-top: 1rem; }
 details.filtyper > summary { font-weight: 600; color: var(--primary); }
 details.filtyper[open] > summary { margin-bottom: .5rem; }
 
-/* Instruktioner under rubriken: en lätt, genomskinlig platta */
-details.instruktion { width: fit-content; max-width: min(100%, 72ch); margin: -.35rem 0 1.25rem;
-  padding: .45rem .9rem; border-radius: var(--radie);
-  background: color-mix(in srgb, var(--surface) 75%, transparent);
-  border: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
-details.instruktion > summary { font-weight: 600; color: var(--primary); }
-.instruktion-text { margin-top: .5rem; }
-.instruktion-text > p, .instruktion-text > ol { margin: 0 0 .55rem; }
-.instruktion-text > ol { padding-left: 1.4rem; }
-.instruktion-text li + li { margin-top: .25rem; }
 .instruktion-mer { font-size: .9rem; margin-bottom: .1rem !important; }
-@media (prefers-reduced-transparency: reduce) {
-  details.instruktion { background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
-}
 
 /* Chatten: Skicka, hjälpikonen med förklaring och Rensa */
 .chatt-knappar { position: relative; align-items: center; }
@@ -899,8 +886,6 @@ details.annan-provar { margin-top: 1rem; }
 .topp-inre.tva-rader > .nav.ikoner { order: 2; margin-left: auto; }
 .topp-inre.tva-rader > .anvandare { order: 2; margin-left: 0; }
 
-/* Instruktioner: lika bred som korten under */
-details.instruktion { width: auto; max-width: none; }
 
 /* Egna ikoner (linjer i textens färg) */
 .ikon-svg { width: 1.2em; height: 1.2em; flex: none; vertical-align: -.22em; }
@@ -1367,7 +1352,7 @@ dl.uppgifter dd, dl.nyckeltal dd { min-width: 0; overflow-wrap: anywhere; }
 .chatt-svar.chatt-status-klar { background: color-mix(in srgb, var(--ok) 7%, var(--surface)); }
 .chatt-svar.chatt-status-fel, .chatt-svar.chatt-status-av { background: color-mix(in srgb, var(--warn, #b45309) 8%, var(--surface)); }
 .chatt-status-lage #chatt-logg:empty + .chatt-knappar { display: none; }
-/* EHT: sidans instruktion bakom ?-ikonen bredvid rubriken (användaren 2026-10-22), inte som en rad. */
+/* Sidans instruktion bakom ?-ikonen bredvid rubriken (användaren 2026-10-22), inte som en rad. */
 .rubrik-med-hjalp { display: flex; align-items: center; gap: .35rem; margin-bottom: .75rem; }
 .rubrik-med-hjalp h1 { margin-bottom: 0; }
 .rubrik-med-hjalp details.hjalp > summary .ikon-svg { width: 1.5rem; height: 1.5rem; }
@@ -4688,3 +4673,4 @@ details.huvudman-andra > summary { cursor: pointer; font-weight: 600; color: var
 /* GD2 (2026-12-22): en ?-förklaring i chatten, eller i rutan med en väg vidare till chatten på små skärmar. */
 .hjalp-fraga { display: block; margin-top: .5rem; padding: .4rem 0; min-height: 2.5rem; }
 .chatt-svar ul, .chatt-svar ol { margin: .35rem 0; padding-left: 1.2rem; }
+.styr-topp .rubrik-med-hjalp details.hjalp > summary { color: #fff; }

@@ -166,7 +166,7 @@ def test_begaran_samla_nivaer_ux_kollegans_meddelande_och_beslut_utan_handlingar
     logga_in(client, "ADMIN")
     s0 = sida(nya[0])
     assert s0.find(id="instruktion") is None and s0.select_one(".rubrik-med-hjalp details.hjalp a[href='/hjalp/dokument/rutin_begaran']")
-    assert BeautifulSoup(client.get("/skapa").text, "html.parser").select_one("#instruktion")
+    assert BeautifulSoup(client.get("/skapa").text, "html.parser").select_one("#sidans-hjalp")
     rutor = s0.select("dl#fakta > div.fakta-ruta")
     assert [r.select_one("dt").get_text(strip=True) for r in rutor] == ["Kom in", "Klart senast", "Ansvarig"]
     under = s0.select_one("p.under-rubrik#typ-rad")

@@ -7,7 +7,6 @@
 {% block title %}Begäran {{ b.arende_nr or b.id }}{% endblock %}
 {% block heading %}Begäran {{ b.arende_nr or b.id }}{% endblock %}
 {# Instruktionerna bakom ?-ikonen vid rubriken, inte som en rad över sidan (regel N1, docs/plan/2026-11-12_begaran_i_niva.md). #}
-{% set instruktion_ikon = true %}
 {% macro rad_handling(t) -%}
 <a href="/handlingar/{{ t.id }}">{{ t.beskrivning or ("Handling " ~ t.id) }}</a>
 {%- if t.riktning == "UPPRATTAD" %}{% if t.mottagare %}<br><small>Till {{ t.mottagare | kort_adress }}</small>{% endif %}

@@ -44,7 +44,7 @@ def test_g31_g32_visuella_kontroller_alla_roller(env):
     logga_in(client, "REVISOR")
     s = _soup(client.get("/logg/verifiera"))
     assert "som fanns när du verifierade" in s.get_text()
-    assert s.find(id="instruktion") is not None
+    assert s.find(id="sidans-hjalp") is not None
     tur = client.get("/api/tur").json()["steg"]
     assert not any("Bläddra" in st["text"] for st in tur), "revisorn har inget Bläddra i menyn"
     assert not s.select('.nav a[href="/bladdra"]')

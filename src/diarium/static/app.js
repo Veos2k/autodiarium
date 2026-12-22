@@ -5071,7 +5071,7 @@ document.addEventListener('change', e => {
                 headers: {'X-CSRF': (document.cookie.match(/(?:^|; )csrf=([^;]+)/) || [])[1] || ''},
                 body: new URLSearchParams({nyckel: 'forhand-under', oppen: bredvid ? '0' : '1'})}).catch(() => {});
             borja();
-            ram.scrollIntoView({block: 'nearest'});
+            rulla(ram, 'nearest');
         });
 
         // Dra med musen för att flytta sidan, som på en karta. Inte där man ritar maskningsrutor, och inte i ren text.

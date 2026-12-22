@@ -1,4 +1,4 @@
-{% from "_ikoner.html" import ikon %}{% from "_hjalp.html" import hjalp as hjalp_ikon %}{% set vm = varumarke() %}<!DOCTYPE html>
+{% from "_ikoner.html" import ikon %}{% set vm = varumarke() %}<!DOCTYPE html>
 <html lang="sv" data-datumformat="{{ (user.datumformat if user else "") or "ISO" }}">
 <head>
     <meta charset="utf-8">
@@ -79,8 +79,11 @@
                 {% endif %}
             </nav>
             <nav class="nav ikoner" aria-label="Hjälp och konto">
-                <a href="/wiki" class="ikonlank forsta-ikon{% if active == 'wiki' %} active{% endif %}"{% if active == 'wiki' %} aria-current="page"{% endif %} title="Lagwiki">{{ ikon("lagbok") }}<span class="dold">Lagwiki</span></a>
-                <a href="/hjalp" class="ikonlank{% if active == 'hjalp' %} active{% endif %}"{% if active == 'hjalp' %} aria-current="page"{% endif %} title="Hjälp">{{ ikon("hjalp") }}<span class="dold">Hjälp</span></a>
+                {# Lagwikin nås från Hjälp när man är inloggad (D6, docs/plan/2026-12-22_granskning_design.md). De öppna sidorna
+                   har den i menyn (användaren 2026-10-10), och EHT och huvudman, vars hjälpsida är deras handbok. #}
+                {% if not user or user.roll in ("EHT", "HUVUDMAN") %}<a href="/wiki" class="ikonlank forsta-ikon{% if active == 'wiki' %} active{% endif %}"{% if active == 'wiki' %} aria-current="page"{% endif %} title="Lagwiki">{{ ikon("lagbok") }}<span class="dold">Lagwiki</span></a>{% endif %}
+                {% set wiki_i_hjalp = user and user.roll not in ("EHT", "HUVUDMAN") %}{% set i_hjalp = active == 'hjalp' or (wiki_i_hjalp and active == 'wiki') %}
+                <a href="/hjalp" class="ikonlank{% if wiki_i_hjalp %} forsta-ikon{% endif %}{% if i_hjalp %} active{% endif %}"{% if i_hjalp %} aria-current="page"{% endif %} title="{{ 'Hjälp och lagwiki' if wiki_i_hjalp else 'Hjälp' }}">{{ ikon("hjalp") }}<span class="dold">Hjälp</span></a>
                 {% if user and user.roll == "ADMIN" %}
                 <a href="/installningar" class="ikonlank{% if active == 'installningar' %} active{% endif %}"{% if active == 'installningar' %} aria-current="page"{% endif %} title="Inställningar">{{ ikon("installningar") }}<span class="dold">Inställningar</span></a>
                 {% endif %}
@@ -145,16 +148,8 @@
         {% endif %}
         {% if klart_text %}<div class="notis klar" role="status" data-kvitto>{{ klart_text }}</div>{% endif %}
         {% block tillbaka %}{% endblock %}
-        {% set eht_sida = eht_anv or (active or "").startswith("eht") %}
-        {% if visar_rubrik|default(true) %}{% if (eht_sida or instruktion_ikon|default(false)) and instruktion %}<div class="rubrik-med-hjalp"><h1>{{ self.heading() }}</h1>{% call hjalp_ikon(etikett="Så gör du på den här sidan") %}{% if instruktion.text %}<p>{{ instruktion.text }}</p>{% endif %}{% if instruktion.steg %}<ol>{% for s in instruktion.steg %}<li>{{ s }}</li>{% endfor %}</ol>{% endif %}{% if not eht_anv %}<p class="instruktion-mer"><a href="/hjalp">Mer i hjälpen</a>{% if instruktion.rutin %} · <a href="/hjalp/dokument/rutin_begaran">Läs rutinen för begäran</a>{% endif %}</p>{% endif %}{% endcall %}</div>{% else %}<h1>{% block heading %}Autodiarium{% endblock %}</h1>{% endif %}{% endif %}
-        {% if instruktion and not eht_sida and not instruktion_ikon|default(false) %}<details class="instruktion" id="instruktion">
-            <summary>Instruktioner</summary>
-            <div class="instruktion-text">
-            {% if instruktion.text %}<p>{{ instruktion.text }}</p>{% endif %}
-            {% if instruktion.steg %}<ol>{% for s in instruktion.steg %}<li>{{ s }}</li>{% endfor %}</ol>{% endif %}
-            {% if not eht_anv %}<p class="instruktion-mer"><a href="/hjalp">Mer i hjälpen</a> · <a href="/sa-arbetar-vi">Så arbetar vi</a>{% if instruktion.rutin %} · <a href="/hjalp/dokument/rutin_begaran">Läs rutinen för begäran</a>{% endif %}</p>{% endif %}
-            </div>
-        </details>{% endif %}
+        {# Sidans hjälp bakom ?-ikonen vid rubriken (användaren 2026-10-22 för EHT, D6 2026-12-22 för alla sidor). #}
+        {% if visar_rubrik|default(true) %}{% if instruktion %}<div class="rubrik-med-hjalp"><h1>{% block heading %}Autodiarium{% endblock %}</h1>{% include "_sidans_hjalp.html" %}</div>{% else %}<h1>{{ self.heading() }}</h1>{% endif %}{% endif %}
         {% block content %}{% endblock %}
     </main>
     {# Huvudmannen får chattrutan i bara-status-läge (beslut av användaren 2026-12-02): inga fria frågor, bara besked om vad AI:n gör. #}

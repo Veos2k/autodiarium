@@ -4,7 +4,7 @@
 {% block title %}Idag{% endblock %}
 {% block heading %}{{ "Idag" if user.roll == "HUVUDMAN" else "Idag för styrelsen" }}{% endblock %}
 {% from "_alias.html" import alias_lankar %}
-{% from "_styr_topp.html" import styr_topp %}
+{% from "_styr_topp.html" import styr_topp with context %}
 {% set visar_rubrik = false %}
 {% block content %}
 {% set styrelsen = user.roll == "HUVUDMAN" %}

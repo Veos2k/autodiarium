@@ -53,18 +53,18 @@ def test_ux_svep_las_fel_och_instruktioner(env):
     for a in _soup(client, "/gallring").select("main a[href]"):
         if a["href"].startswith("/"):
             assert client.get(a["href"], follow_redirects=False).status_code != 403, a["href"]
-    ins_b = _soup(client, "/").find(id="instruktion")
+    ins_b = _soup(client, "/").find(id="sidans-hjalp")
     if ins_b:
         assert "Att granska" not in ins_b.get_text(" ", strip=True)
 
     # X17 + X24 (REVISOR): instruktion på Idag och ärende, 403-sidan med ett "Fråga ".
     logga_in(client, "REVISOR")
-    ins_r = _soup(client, "/").find(id="instruktion")
+    ins_r = _soup(client, "/").find(id="sidans-hjalp")
     if ins_r:
         t_r = ins_r.get_text(" ", strip=True)
         assert "Att granska" not in t_r and "Väntar på dig" not in t_r
     aid = sqlite3.connect(db).execute("SELECT id FROM arende WHERE typ = 'ARENDE' ORDER BY id").fetchone()[0]
-    t_ar = _soup(client, f"/arenden/{aid}").find(id="instruktion").get_text(" ", strip=True)
+    t_ar = _soup(client, f"/arenden/{aid}").find(id="sidans-hjalp").get_text(" ", strip=True)
     assert "Godkänn och avsluta" not in t_ar and "Lägg till fler handlingar" not in t_ar and "läsa" in t_ar
     t_rev403 = BeautifulSoup(client.get("/begaran/1", headers={"accept": "text/html"}).text, "html.parser").get_text(" ", strip=True)
     assert t_rev403.count("Fråga ") == 1

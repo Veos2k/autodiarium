@@ -6,9 +6,11 @@
 {% block heading %}Idag{% endblock %}
 {% block content %}
 {% set semester_ersatter_mer = true %}{% include "_semester_banner.html" %}
-{% if dag1 and not dag1.dold %}
-{# P4-EXT-01: 5-stegs 'Dag 1 — Kom igång'-checklista för ADMIN/SYSADMIN härledd ur verkligt läge. Ihopfälld när allt är klart (2026-12-15). #}
-<details class="kort fallbar dag1-kort" id="dag1-checklista"{% if not dag1.alla_klara %} open{% endif %}>
+{% set dag1_visas = dag1 and not dag1.dold %}{% set dag1_forst = dag1_visas and dag1.klara < 3 %}
+{% macro dag1_kort() %}
+{# P4-EXT-01: 5-stegs 'Dag 1 — Kom igång'-checklista för ADMIN/SYSADMIN härledd ur verkligt läge. Först på sidan och öppen tills tre steg är klara. Sedan
+   ligger den hopfälld under arbetet (D3, docs/plan/2026-12-22_granskning_design.md). #}
+<details class="kort fallbar dag1-kort" id="dag1-checklista"{% if dag1_forst %} open{% endif %}>
 <summary><span class="del-ikon">{{ ikon("lista_bock") }}</span><h2 id="dag1-rubrik">Dag 1 – Kom igång</h2><span class="kort-om"><span class="badge{% if dag1.alla_klara %} badge-ok{% endif %}">{{ dag1.klara }} av {{ dag1.totalt }} klara</span></span></summary>
 <div class="kort-hjalp-rad"><span>{% if dag1.alla_klara %}Alla grundsteg är klara. Du kan dölja checklistan nedan.{% else %}Fem grundsteg inför 2027.{% endif %}</span> {% call hjalp("dag1-hjalp", "Om Dag 1-checklistan") %}Varje steg bockas av automatiskt när det är klart i inställningarna eller diariet.{% endcall %}</div>
 <ol class="dag1-lista">
@@ -24,7 +26,11 @@
     <button type="submit" class="sekundar liten">Dölj checklistan</button>
 </form>
 </details>
-{% endif %}
+{% endmacro %}
+{% if dag1_forst %}{{ dag1_kort() }}{% endif %}
+{# Det försenade i kalendariet på en rad överst: kortet längre ned är hopfällt (D3). #}
+{% set sena = (kalender or []) | selectattr("sen") | list %}
+{% if sena %}<p class="notis varning idag-forsenat" id="idag-forsenat"><strong>Försenat:</strong> {% for h in sena[:2] %}{% if h.fil or h.lank %}<a href="{{ h.lank or h.fil }}">{{ h.titel }}</a>{% else %}{{ h.titel }}{% endif %} ({{ -h.dagar }} {{ "dag" if h.dagar == -1 else "dagar" }}){% if not loop.last %}, {% endif %}{% endfor %}{% if sena | length > 2 %} och <a href="/kalendarium">{{ sena | length - 2 }} till</a>{% endif %}</p>{% endif %}
 {% set FASLISTA = [("in", "Ta emot"), ("samla", "Samla handlingar"), ("prova", "Pröva och besluta"), ("skicka", "Skicka")] %}
 {% set eht_punkter = att_gora | selectattr("fas", "equalto", "eht") | list %}
 {% set ovrigt_antal = (eht_punkter | length) + (tjanst | length if tjanst else 0) %}
@@ -307,7 +313,7 @@
 <nav class="idag-genvag-rad" aria-label="Genvägar">
     {% if user.roll == "ADMIN" %}<a class="knapp sekundar liten" href="/inlamningar">{{ ikon("inkorg") }}Inlämningar från personal</a>{% endif %}
     <a class="knapp sekundar liten" href="/tjanst">{{ ikon("personer") }}Uppgifter för arbetet</a>
-    <a class="knapp sekundar liten" href="/kalendarium">{{ ikon("kalender") }}Kalendarium</a>
+    {% if not (kalender or styrdok) %}<a class="knapp sekundar liten" href="/kalendarium">{{ ikon("kalender") }}Kalendarium</a>{% endif %}
     {% if user.roll == "ADMIN" %}<a class="knapp sekundar liten" href="/gallring">{{ ikon("arkiv") }}Gallring</a>{% endif %}
 </nav>
 {% endif %}
@@ -344,6 +350,7 @@
 {% endif %}
 </details>
 {% endif %}
+{% if dag1_visas and not dag1_forst %}{{ dag1_kort() }}{% endif %}
 {% include "_idag_pagaende.html" %}
 {% include "_idag_sedan_sist.html" %}
 {% endblock %}

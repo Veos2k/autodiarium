@@ -4,7 +4,7 @@
 {% from "_alias.html" import alias_lankar %}
 {% block title %}Elevärenden{% endblock %}
 {% block heading %}Elevärenden{% endblock %}
-{% from "_styr_topp.html" import styr_topp %}
+{% from "_styr_topp.html" import styr_topp with context %}
 {% set styr_ = user.roll == "HUVUDMAN" %}
 {% set visar_rubrik = not styr_ %}
 {% block content %}

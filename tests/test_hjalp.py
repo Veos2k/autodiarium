@@ -159,5 +159,5 @@ def test_hjalp_design_kontakt_styrdokument_och_lassidor(env):
     assert "mallen" in s_gal.select_one(".notis").get_text()
     assert s_gal.select_one(".notis a[href='/installningar/styrdokument/beslut_gallring']")
     for sida in ("/hjalp/dokument/rutin_begaran", "/hjalp/handbok/admin", "/wiki", "/ihp", "/sa-arbetar-vi"):
-        assert not BeautifulSoup(client.get(sida).text, "html.parser").select_one("#instruktion"), sida
-    assert BeautifulSoup(client.get("/skapa").text, "html.parser").select_one("#instruktion")
+        assert not BeautifulSoup(client.get(sida).text, "html.parser").select_one("#sidans-hjalp"), sida
+    assert BeautifulSoup(client.get("/skapa").text, "html.parser").select_one("#sidans-hjalp")

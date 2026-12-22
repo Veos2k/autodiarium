@@ -5,7 +5,7 @@
 <div class="styr-topp">
 <span class="styr-topp-bild" aria-hidden="true">{{ ikon(ikon_namn) }}</span>
 <p class="styr-topp-ovan">Styrelsen</p>
-<h1>{{ rubrik }}</h1>
+<div class="rubrik-med-hjalp"><h1>{{ rubrik }}</h1>{% include "_sidans_hjalp.html" %}</div>
 <p class="styr-topp-rad">{{ rad }}</p>
 {% if caller is defined %}{{ caller() }}{% endif %}
 {% if tal %}<ul class="styr-tal">

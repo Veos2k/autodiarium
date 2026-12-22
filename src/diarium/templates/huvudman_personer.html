@@ -3,7 +3,7 @@
 {% from "_alias.html" import alias_lankar %}
 {% block title %}Personer{% endblock %}
 {% block heading %}Personer{% endblock %}
-{% from "_styr_topp.html" import styr_topp %}
+{% from "_styr_topp.html" import styr_topp with context %}
 {% set visar_rubrik = false %}
 {% block content %}
 {# Granskningen 2026-11-18: #personer-lista finns bara när listan inte är tom. Annars ingen länk. #}

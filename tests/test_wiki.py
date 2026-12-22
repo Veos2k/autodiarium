@@ -41,8 +41,9 @@ def test_varje_lagrum_i_katalogen_far_en_lank():
 def test_alla_roller_ser_wikin(env, roll):
     client, _ = env
     logga_in(client, roll)
+    # Ändrat medvetet (D6, docs/plan/2026-12-22_granskning_design.md): lagwikin nås från Hjälp när man är inloggad.
+    assert sida(client, "/hjalp").select_one("main a[href='/wiki']") is not None, "Lagwiki på hjälpsidan"
     s = sida(client, "/wiki")
-    assert s.select_one("nav a[href='/wiki']") is not None, "Lagwiki i menyn"
     from diarium.katalog import ladda_wiki
     w = ladda_wiki()
     grupper = {h.get_text(strip=True) for h in s.select("main h2")}
