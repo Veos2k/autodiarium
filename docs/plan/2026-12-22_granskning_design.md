@@ -1,0 +1,41 @@
+# Plan: produktgranskningens förslag
+
+**Datum:** 2026-12-22
+**Beslut:** Användaren sa 2026-12-22 ja till alla förslag i produktgranskningen ("do all that you suggest"), med de ändringar
+som står under GD1–GD4. Allt annat i tabellen är granskningens förslag i den form det beskrivs här.
+
+## Regler
+
+| ID | Regel |
+|---|---|
+| **GD1** | **Förhandsgranskningen bredvid uppgifterna** (beslut av användaren): bara om den blir mycket lättare att läsa, också för äldre. Den låg förut till höger och var för liten, och zoom och rullning var svåra att förstå (2026-11-22). Därför: knappar med ord, sidnummer, dra med musen för att flytta, och ett stort läsläge över hela fönstret. Bredvid bara när dokumentet får minst 700 px. Annars under, som nu. |
+| **GD2** | **?-ikonen svarar i chatten** (användarens idé): den färdiga texten visas direkt i chatten, utan AI. Personen kan sedan fråga vidare, och AI-stödet vet vilken förklaring som visades. Utan JavaScript, utan chatt på sidan, eller på en liten skärm öppnas rutan vid ikonen som förut. |
+| **GD3** | **Mindre förklarande text** (beslut av användaren): texter som bara säger det som redan syns tas bort. Texter som behövs ibland flyttas till ?. Det som skyddar mot ett fel som inte går att ångra, och det lagen kräver, står kvar. Detta görs före sammanslagningen av hjälpen (D6). |
+| **GD4** | **Temats bild** (beslut av användaren): som nu, med en inställning som visar den bara på startsidorna. |
+| **D1** | **En enstaka kränkning som löses på plats** kan sparas tyst igen: valet ENSTAKA i anmälan. Ingen får ett meddelande. Upprepas det säger systemet till (eht_vanlig finns kvar sedan 2026-11-01). Ersätter det borttagna valet från 2026-11-23. |
+| **P0** | Den öppna demon har ingen systemadministratör och byter inte e-postserver (`auth.demo_last`). |
+
+## Status
+
+| Del | Vad | Status |
+|---|---|---|
+| P0 | Den öppna demon | Klart, driftsatt |
+| P1 | Samma diarienummer överallt i det öppna diariet, och sökningen hittar det | |
+| P2 | Översta knappen på en begäran går till bekräftelsen | |
+| P3 | Anmälan: en stegrad, och vilka det gäller en gång | |
+| P4 | Huvudmannens klagomål: ett besked medan texten kontrolleras | |
+| P5 | Elevkortet och styrdokumentsidan på mobilen | |
+| P6 | Så arbetar vi för huvudmannen | |
+| P7 | Huvudmannens sökning, och andra långsamma ställen | |
+| P8 | Ett besked efter beslutet, inte två | |
+| P9 | Dela de längsta funktionerna | Efter lanseringen |
+| D1 | Enstaka kränkning | |
+| D2 | Elevhälsan: nästa uppgift per ärende | |
+| D3 | Idag: arbetet först | |
+| D4 | Förhandsgranskningen (GD1) | |
+| D5 | Sekretessvalen med vanliga ord | |
+| D6 | Hjälpen: ? i chatten (GD2), mindre text (GD3), färre ställen | |
+| D7 | Beslut: en stegrad, en handling i taget | |
+| D8 | Personalingång: det som väntar först | |
+| D9 | Styrelsen: en lista inför nästa möte | |
+| D10 | Temats bild (GD4) | |
