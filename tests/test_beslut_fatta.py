@@ -139,9 +139,16 @@ def test_beslutssidan_layout_lagrumsguide_ritverktyg_och_omdirigering(env):
     b = kort[0]
     assert s0.select_one("main .tillbaka-lank[href='/']") and "Beslut i ärende" in s0.select_one("h1").get_text()
     assert "Klart senast" in b.select_one(".beslut-huvud").get_text()
-    assert [a.get_text(strip=True)[:5] for a in b.select(".beslut-nasta .stegrad a")] == ["Vad b", "Pröva", "Fatta"]
+    # Ändrat medvetet (D7, docs/plan/2026-12-22_granskning_design.md): bara en stegrad på sidan; prövningens delar är rubriker.
+    assert len(s0.select("main ol.fasflode")) == 1 and not b.select(".steg-nr")
+    assert [h.get_text(" ", strip=True)[:5] for h in b.select(".steg-1 > summary h3, .steg-2 > .rubrik-hjalp h3, .steg-3 > h3")] == ["Vad p", "Pröva", "Fatta"]
     form0 = b.select_one("form.beslut")
-    assert form0 and b.select_one(".stegrad a[href='#" + form0["id"] + "']")
+    assert form0 and b.select_one(".beslut-nasta a[href='#" + form0["id"] + "']")
+    # En handling öppen i taget, med vägen vidare till nästa och sist till beslutet.
+    handl = b.select("details.handling")
+    assert len({d["name"] for d in handl}) == 1 and sum(d.has_attr("open") for d in handl) == 1
+    if len(handl) > 1:
+        assert [d.select_one(".handling-nasta a")["href"] for d in handl] == [f"#{d['id']}" for d in handl[1:]] + ["#" + form0["id"]]
     for sel in ("details.mer-om", "details.maska-mer", "details.maskningar-i-beslut"):
         for d in b.select(sel):
             assert not d.has_attr("open") or sel == "details.maska-mer", sel

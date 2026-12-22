@@ -1860,9 +1860,6 @@ details.begaran-hel.steg-yta, form.beslut.kort.steg-yta, .behover-ratt.steg-yta 
 details.begaran-hel.steg-yta > summary h3 { display: inline-flex !important; }
 .steg-nr { display: inline-grid; place-items: center; flex: none; width: 1.75rem; height: 1.75rem; border-radius: 50%;
   font-size: .95rem; font-weight: 700; }
-.steg-1 .steg-nr { background: color-mix(in srgb, var(--fas-prova) 14%, var(--surface)); color: var(--fas-prova-mork); box-shadow: inset 0 0 0 2px var(--fas-prova-1); }
-.steg-2 .steg-nr { background: color-mix(in srgb, var(--fas-prova) 32%, var(--surface)); color: var(--fas-prova-mork); box-shadow: inset 0 0 0 2px var(--fas-prova-2); }
-.steg-3 .steg-nr { background: var(--fas-prova); color: var(--on-fas, #fff); }
 section.steg-2 details.handling { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radie); padding: .6rem .9rem; margin: .6rem 0; }
 section.steg-2 > .rubrik-hjalp { margin-bottom: .25rem; }
 ul.pagaende-lista li[class*="fas-"] { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .6rem; }
@@ -2010,11 +2007,10 @@ ul.bladdra-handlingar a:hover, ul.bladdra-handlingar a:focus-visible { backgroun
 
 /* ===== En stegrad, samma överallt (användaren 2026-10-11: "de ser olika ut på alla sidor") =====
    Idag, Skapa, handling, ärende, begäran och Beslut använder samma rutor: nummer i en cirkel, namn, en kant i
-   fasens färg. På Idag står antalet i rutan. På en sida: klart = bock, pågår = fylld ruta med "Nu", senare = tonad.
-   Beslutets tre steg inne i Pröva är samma rutor i Pröva-färgens tre nyanser. */
-ol.fasflode-sida, ol.fasflode-under { counter-reset: steg; }
-ol.fasflode-sida li, ol.fasflode-under li { counter-increment: steg; }
-ol.fasflode-sida .fas-nr::before, ol.fasflode-under .fas-nr::before { content: counter(steg); }
+   fasens färg. På Idag står antalet i rutan. På en sida: klart = bock, pågår = fylld ruta med "Nu", senare = tonad. */
+ol.fasflode-sida { counter-reset: steg; }
+ol.fasflode-sida li { counter-increment: steg; }
+ol.fasflode-sida .fas-nr::before { content: counter(steg); }
 ol.fasflode-sida { margin: 0 0 1.25rem; }
 ol.fasflode-sida .fas-nr { display: inline-grid; place-items: center; border-radius: 50%; font-weight: 700; }
 ol.fasflode-sida li.klar > span { color: var(--text); border-bottom-color: color-mix(in srgb, var(--fas-farg) 60%, var(--surface)); }
@@ -2026,21 +2022,6 @@ ol.fasflode-sida li.aktiv > span { color: var(--text); background: color-mix(in 
 ol.fasflode-sida li.aktiv > span::after { content: "Nu"; font-size: .75rem; font-weight: 700; letter-spacing: .05em;
   text-transform: uppercase; color: var(--fas-farg); }
 ol.fasflode-sida li.aktiv .fas-nr { background: color-mix(in srgb, var(--fas-farg) 30%, var(--surface)); color: var(--text); box-shadow: inset 0 0 0 2px var(--fas-farg); }
-ol.fasflode-under { grid-template-columns: repeat(3, 1fr); margin: .4rem 0 .6rem; }
-ol.fasflode-under li > a { color: var(--text); background: var(--surface); min-height: 2.9rem;
-  border-color: color-mix(in srgb, var(--fas-prova) 30%, var(--border)); border-bottom: 4px solid var(--fas-prova-1);
-  transition: transform .12s ease, box-shadow .12s ease; }
-ol.fasflode-under li > a:hover { transform: translateY(-2px); box-shadow: 0 6px 16px color-mix(in srgb, var(--fas-prova) 22%, transparent); }
-ol.fasflode-under .fas-nr { display: inline-grid; place-items: center; border-radius: 50%; font-weight: 700; }
-ol.fasflode-under li:nth-child(1) .fas-nr { background: var(--fas-prova-1); color: var(--fas-prova-mork); }
-ol.fasflode-under li:nth-child(2) > a { border-bottom-color: var(--fas-prova-2); }
-ol.fasflode-under li:nth-child(2) .fas-nr { background: var(--fas-prova-2); color: var(--on-fas, #fff); }
-ol.fasflode-under li:nth-child(3) > a { border-bottom-color: var(--fas-prova-3); }
-ol.fasflode-under li:nth-child(3) .fas-nr { background: var(--fas-prova-3); color: var(--on-fas, #fff); }
-@media (max-width: 640px) {
-  ol.fasflode-under { grid-template-columns: 1fr; }
-  ol.fasflode-under li::before { display: none; }
-}
 /* Bläddra: ett valt ämne är fyllt, också utan mus (användaren 2026-10-11: "blir bara vit"). */
 .bladdra-taggar .chip.aktiv, .bladdra-taggar .chip.aktiv:hover { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
 /* Hämtlänkar (2026-10-11): en lista med hopfällbara rader, aktiva först, inaktiva tonade (inte med opacity) */
@@ -4702,3 +4683,7 @@ ol.steg-tidslinje .steg-inne { flex: 1 0 100%; min-width: 0; padding: .25rem 0 .
   border-radius: var(--radie); background: var(--surface-2); color: inherit; }
 .li-vantar strong { text-decoration: underline; text-underline-offset: .2em; }
 .li-fler > summary { cursor: pointer; padding: .5rem 0; font-weight: 600; }
+
+/* D7 (2026-12-22): en handling i taget på beslutssidan. */
+.handling-av { color: var(--muted); font-weight: 600; font-size: .85em; margin-right: .35rem; }
+.handling-nasta { justify-content: flex-end; }

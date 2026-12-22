@@ -23,20 +23,14 @@
         · Ansvarig: {% if b.tilldelad_id == user.id %}<strong>du</strong>{% else %}{{ b.tilldelad_namn or "ingen än" }}{% endif %}
         · <a href="/begaran/{{ b.id }}?fran_sida=beslut">Begärans sida</a></p>
     </header>
-    {# Vad ska jag göra? En rad med stegen och AI-förslaget, och en genväg till beslutet (2026-10-10). #}
+    {# Vad ska jag göra? En stegrad på sidan (D7, docs/plan/2026-12-22_granskning_design.md): prövningens delar är vanliga
+       rubriker, så att "steg 3" bara betyder en sak. #}
     <div class="beslut-nasta fas-prova" role="note">
-        <p class="fas fas-prova">Pröva och besluta</p>
-        {# Samma rutor som stegraden, i Pröva-färgens tre nyanser: stegen inne i Pröva och besluta. #}
-        <ol class="stegrad fasflode fasflode-under n3" aria-label="Stegen i prövningen">
-            <li class="fas-prova"><a href="#steg1-{{ b.id }}"><span class="fas-nr" aria-hidden="true"></span><span class="fasflode-namn">Vad begärs</span></a></li>
-            <li class="fas-prova"><a href="#steg2-{{ b.id }}"><span class="fas-nr" aria-hidden="true"></span><span class="fasflode-namn">Pröva {{ b.handlingar | length }} {{ "handling" if b.handlingar | length == 1 else "handlingar" }}</span></a></li>
-            <li class="fas-prova"><a href="#beslut-form-{{ b.id }}"><span class="fas-nr" aria-hidden="true"></span><span class="fasflode-namn">Fatta beslut</span></a></li>
-        </ol>
-        <p>{% if b.forslag %}{% if dold_ai %}Förslag från registratorn: <strong>{{ dict(TYPER)[b.forslag] | lower }}</strong>{% else %}AI-stödet föreslår <strong>{{ dict(TYPER)[b.forslag] | lower }}</strong>{% endif %}{% if b.rutor %} med {{ b.rutor | length }} {{ "maskning" if b.rutor | length == 1 else "maskningar" }}{% endif %}. {% endif %}{% if dold_ai %}Granska varje handling och fatta sedan beslutet.{% else %}Kontrollera förslaget vid varje handling och fatta sedan beslutet.{% endif %}</p>
+        <p>{% if b.forslag %}{% if dold_ai %}Förslag från registratorn: <strong>{{ dict(TYPER)[b.forslag] | lower }}</strong>{% else %}AI-stödet föreslår <strong>{{ dict(TYPER)[b.forslag] | lower }}</strong>{% endif %}{% if b.rutor %} med {{ b.rutor | length }} {{ "maskning" if b.rutor | length == 1 else "maskningar" }}{% endif %}. {% endif %}{% if dold_ai %}Granska varje handling och fatta sedan beslutet.{% elif b.forslag %}Kontrollera förslaget vid varje handling och fatta sedan beslutet.{% else %}Granska varje handling och fatta sedan beslutet.{% endif %} <a href="#beslut-form-{{ b.id }}">Till beslutet</a></p>
     </div>
     {# Tre steg, tydligt markerade: vad som begärs, handlingarna, beslutet (användaren 2026-10-09). Öppet vid enstaka handling, fällbart med utdrag vid flera (2026-12-15). #}
     <details class="kort fallbar begaran-hel steg-yta steg-1" id="steg1-{{ b.id }}"{% if b.handlingar | length <= 1 %} open{% endif %}>
-        <summary><h3><span class="steg-nr" aria-hidden="true">1</span> Vad personen begär</h3>{% if b.begaran_text %} <span class="kort-om">{{ b.begaran_text | truncate(120, true, " …") }}</span>{% endif %}</summary>
+        <summary><h3>Vad personen begär</h3>{% if b.begaran_text %} <span class="kort-om">{{ b.begaran_text | truncate(120, true, " …") }}</span>{% endif %}</summary>
         {% set k = b.kalla %}
         {% if k and k.epost %}
         <p><small>Från {{ k.epost.fran or "–" }}, {{ k.epost.datum }}. Ämne: {{ k.epost.amne or "–" }}</small></p>
@@ -97,14 +91,15 @@
     </div>
     {% endif %}
 
-    <section class="steg-yta steg-2" id="steg2-{{ b.id }}" aria-label="Steg 2: pröva handlingarna">
-    <div class="rubrik-hjalp"><h3 class="beslut-steg"><span class="steg-nr" aria-hidden="true">2</span> Pröva handlingarna</h3>{% if b.status == "NY" %}{% call hjalp("andra-info-" ~ b.id, "Stämmer något inte i förslaget?") %}Stämmer något inte i förslaget? Vid varje handling kan du ändra maskningen eller ta bort handlingen från begäran. Du kan också lägga till fler handlingar, eller skicka tillbaka begäran till Samla handlingar (längst ned).{% endcall %}{% endif %}</div>
+    <section class="steg-yta steg-2" id="steg2-{{ b.id }}" aria-label="Pröva handlingarna">
+    <div class="rubrik-hjalp"><h3 class="beslut-steg">Pröva {{ b.handlingar | length ~ " handlingar" if b.handlingar | length > 1 else "handlingen" }}</h3>{% if b.status == "NY" %}{% call hjalp("andra-info-" ~ b.id, "Stämmer något inte i förslaget?") %}Stämmer något inte i förslaget? Vid varje handling kan du ändra maskningen eller ta bort handlingen från begäran. Du kan också lägga till fler handlingar, eller skicka tillbaka begäran till Samla handlingar (längst ned).{% endcall %}{% endif %}</div>
     {% set forsta_omaskad = (b.handlingar | selectattr("status", "equalto", "DELVIS") | rejectattr("rutor") | rejectattr("utdrag") | list) %}
     {% for h in b.handlingar %}
     {% set oppna_h = (loop.first and loop.last) or (forsta_omaskad and h.id == forsta_omaskad[0].id) or (not forsta_omaskad and loop.first) %}
-    <details class="handling" id="h{{ b.id }}-{{ h.id }}"{% if oppna_h %} open{% endif %}>
+    {# name: webbläsaren har bara en handling öppen i taget. Nästa handling öppnar nästa. #}
+    <details class="handling" id="h{{ b.id }}-{{ h.id }}" name="handlingar-{{ b.id }}"{% if oppna_h %} open{% endif %}>
         <summary>
-            <h3>Handling {{ h | diarienr }} – {{ h.beskrivning }}</h3>
+            <h3>{% if not (loop.first and loop.last) %}<span class="handling-av">{{ loop.index }} av {{ loop.length }}</span> {% endif %}Handling {{ h | diarienr }} – {{ h.beskrivning }}</h3>
             <span class="handling-meta">{% if h.allman_status == "FORE_2027" %}<span class="badge badge-varning">Från före 2027 (inte allmän)</span> · {% endif %}{{ h.provning }}{% if h.rutor %} · {{ h.rutor | length }} masknings{{ "ruta" if h.rutor | length == 1 else "rutor" }}{% elif h.status == "DELVIS" and not h.utdrag %} · <span class="badge badge-varning">Inget maskat än</span>{% endif %}</span>
         </summary>
         <p class="handling-oppna"><small><a href="/handlingar/{{ h.id }}">Öppna handlingen {{ h | diarienr }} i diariet</a></small></p>
@@ -212,6 +207,7 @@
         {% endif %}
         </div>
         </div>
+        {% if not (loop.first and loop.last) %}<p class="knapprad handling-nasta">{% if loop.last %}<a class="knapp sekundar" href="#beslut-form-{{ b.id }}">Till beslutet</a>{% else %}<a class="knapp sekundar" href="#h{{ b.id }}-{{ loop.nextitem.id }}">Nästa handling</a>{% endif %}</p>{% endif %}
     </details>
     {% endfor %}
     {% if b.status == "NY" %}
@@ -256,7 +252,7 @@
     {% set ai_fraga = (ai_kontroll | trim ~ " Besluta ändå?") if (not dold_ai and (b.invandningar or b.ogranskade)) else "" %}
     <form class="beslut kort steg-yta steg-3" id="beslut-form-{{ b.id }}" hx-post="/api/begaran/{{ b.id }}/beslut" hx-disabled-elt="button"
           hx-confirm="{% if ai_fraga %}{{ ai_fraga }}{% else %}Fatta beslutet? Det går inte att ångra.{% endif %}">
-        <h3><span class="steg-nr" aria-hidden="true">3</span> Fatta beslut</h3>
+        <h3>Fatta beslut</h3>
         {% if b.invandningar and not dold_ai %}
         {# G24 (genomgång 2026-12-05): en handling om en annan elev lämnades ut fast AI-stödet sa att den inte hörde dit. #}
         <div class="notis varning ai-invandning" role="alert">
