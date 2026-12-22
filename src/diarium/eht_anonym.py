@@ -111,6 +111,36 @@ def utan_klassnamn(conn, varde):
     return byt(varde)
 
 
+_ORD = re.compile(r"\w+")
+_BOKSTAVER = re.compile(r"[^\W\d]+")
+
+
+def _ord_i(text):
+    """Orden i texten med små bokstäver, också utan genitivens s ("Lindas" ger lindas och linda), och utan siffror som
+    sitter ihop med ordet (tvatta() tar bort ett telefonnummer före namnen)."""
+    t = str(text or "")
+    ut = {o.lower() for o in _ORD.findall(t) + _BOKSTAVER.findall(t)}
+    return ut | {o[:-1] for o in ut if o.endswith("s")}
+
+
+def namnindex(karta):
+    """{första ordet i namnet: [(plats i kartan, namn)]}, för _kan_finnas."""
+    ut = {}
+    for plats, namn in enumerate(karta):
+        m = _ORD.match(namn)
+        ut.setdefault(m.group().lower() if m else None, []).append((plats, namn))
+    return ut
+
+
+def _kan_finnas(ord_, karta, index):
+    """De namn ur kartan som kan stå i en text med orden ord_, i kartans ordning. tvatta() byter bara hela ord, så ett
+    namn vars första ord inte finns i texten kan inte ge någon träff. En lista med tusentals rubriker och ett helt
+    skolregister gick annars igenom varje namn för varje rubrik (P7, 2026-12-22)."""
+    # Orden som bytena själva sätter in räknas med, så att resultatet är exakt som med hela kartan.
+    ord_ = ord_ | {n.lower() for n in _ROLL_NAMN.values()} | {"namn", "klass", "borttaget", None}
+    return {namn: karta[namn] for _, namn in sorted(x for o in ord_ for x in index.get(o, ()))}
+
+
 def tvatta(text, karta):
     """Steg 1: koden byter namn, klasser, e-post, telefon och personnummer."""
     t = str(text or "")
@@ -297,9 +327,19 @@ def alias_karta(conn, aid):
     """Som pseudonymer(), men deltagarna som finns i skolregistret får sitt alias för huvudmannen (Elev 17) i stället
     för bokstaven som bara gäller i ärendet. De andra deltagarna behåller bokstaven, och övriga namn i registret blir
     [namn]."""
-    alias = {r["person_id"]: _alias(r["typ"], r["nr"])["text"] for r in conn.execute("SELECT * FROM huvudman_alias")}
-    byt = {pseudo: alias[d["person_id"]] for d, pseudo in _med_pseudo(conn, aid) if d.get("person_id") in alias}
+    byt = _pseudo_till_alias(conn, aid)
     return {namn: byt.get(p, p) for namn, p in pseudonymer(conn, aid).items()}
+
+
+def egna_alias(conn, aid):
+    """Ärendets egna deltagare ur alias_karta(), utan resten av skolregistret."""
+    byt = _pseudo_till_alias(conn, aid)
+    return {namn: byt.get(p, p) for namn, p in _deltagar_karta(conn, aid).items()}
+
+
+def _pseudo_till_alias(conn, aid):
+    alias = {r["person_id"]: _alias(r["typ"], r["nr"])["text"] for r in conn.execute("SELECT * FROM huvudman_alias")}
+    return {pseudo: alias[d["person_id"]] for d, pseudo in _med_pseudo(conn, aid) if d.get("person_id") in alias}
 
 
 async def anonymisera(conn, aid, llm=None):
@@ -492,23 +532,33 @@ def lista(conn, alias=False):
     from .service import ARENDE_TYPER, ELEVARENDE_TYPER
     karta = pseudonymer(conn, 0)  # utan ärende: bara [namn] och [klass] (K13)
     rader = conn.execute(f"SELECT id, arende_nr, rubrik, typ, status, oppnad_at, avslutad_at, anonymiserad_at, anonym, "
-                         f"anonym_godkand_at "
+                         f"anonym_godkand_at, COALESCE(handelse_id, id) AS handelse "
                          f"FROM arende WHERE typ IN ({','.join('?' * len(ELEVARENDE_TYPER))}) ORDER BY id DESC",
                          ELEVARENDE_TYPER).fetchall()
     klara, ovriga = [], []
+    index = namnindex(karta)
+    # Orden i deltagarnas namn för varje händelse: bara en rubrik som har något av dem behöver ärendets egen karta.
+    namnord = {}
+    for d in conn.execute("SELECT COALESCE(a.handelse_id, a.id) AS h, d.namn, p.fornamn, p.efternamn FROM arende_deltagare d "
+                          "JOIN arende a ON a.id = d.arende_id LEFT JOIN person p ON p.id = d.person_id"):
+        namnord.setdefault(d["h"], set()).update(*(_ord_i(x) for x in (d["namn"], d["fornamn"], d["efternamn"])))
     personer_i = arende_alias(conn, [r["id"] for r in rader]) if alias else {}
     for r in rader:
         rad = {"id": r["id"], "arende_nr": r["arende_nr"], "typ": ARENDE_TYPER.get(r["typ"], r["typ"]), "typ_kod": r["typ"],
                "inkom": (r["oppnad_at"] or "")[:10], "avslutad": (r["avslutad_at"] or "")[:10],
                "oppet": r["status"] == "OPPEN", "personer": personer_i.get(r["id"], [])}
         if godkand(r):
-            kopia = utan_klassnamn(conn, json.loads(r["anonym"]) or {})
-            klara.append({**rad, "rubrik": (med_alias(conn, r["id"], {"rubrik": kopia.get("rubrik", "")})["rubrik"]
-                                            if alias else kopia.get("rubrik", ""))})
+            klara.append({**rad, "rubrik": (json.loads(r["anonym"]) or {}).get("rubrik", "")})
         else:
             # Också mot ärendets egna deltagare, som i anonymisera (säkerhetsgranskningen pass 03).
             rad["granskas"] = bool(r["anonymiserad_at"])  # kopian finns men väntar på en person (pass 03, punkt 34)
-            ovriga.append({**rad, "rubrik": tvatta(r["rubrik"], _langst_forst({**karta, **_deltagar_karta(conn, r["id"])}))})
+            ord_ = _ord_i(r["rubrik"])
+            egna = _deltagar_karta(conn, r["id"]) if ord_ & namnord.get(r["handelse"], set()) else {}
+            ovriga.append({**rad, "rubrik": tvatta(r["rubrik"], _langst_forst({**_kan_finnas(ord_, karta, index), **egna}))})
+    for rad, rubrik in zip(klara, utan_klassnamn(conn, [k["rubrik"] for k in klara])):
+        # Bara en rubrik med en bokstav ur ärendet ("Elev A") har något att byta mot ett alias.
+        rad["rubrik"] = (med_alias(conn, rad["id"], {"rubrik": rubrik})["rubrik"]
+                         if alias and any(n in (rubrik or "") for n in _ROLL_NAMN.values()) else rubrik)
     for rad in klara + ovriga:
         rad["rubrik"] = visa_rubrik(rad["rubrik"])
     return klara, ovriga

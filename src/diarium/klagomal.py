@@ -693,7 +693,7 @@ def beslut_handling(conn, store, arende_id, user):
         kopia = json.loads(rad_an["anonym"]) if rad_an and rad_an["anonym"] else {}
     except ValueError:
         kopia = {}
-    _, ks = _karta(conn, arende_id)
+    ks = _karta_summa(conn, arende_id)
     kopia[f"d{hid}"] = {"h": _summa(beskr, ks), "t": beskr, "g": user["id"]}
     with conn:
         conn.execute("UPDATE klagomal SET beslut_handling_id = ?, anonym = ? WHERE arende_id = ?",
@@ -924,13 +924,18 @@ def _karta(conn, arende_id):
     """Namnkartan för ärendet och dess kontrollsumma. Summan gäller ärendets egna deltagare: en ny deltagare, eller ett
     nytt alias, gör att texterna tvättas om. Ett nytt namn i skolregistret gör det inte (då skulle varje synkning av
     registret dölja all text i alla klagomål tills den var tvättad igen); sådana namn tar AI-stödets steg."""
+    from . import eht_anonym
+    return eht_anonym.alias_karta(conn, arende_id), _karta_summa(conn, arende_id)
+
+
+def _karta_summa(conn, arende_id):
+    """Kontrollsumman i _karta(), utan att läsa hela skolregistret (P7: listorna gör det för varje klagomål)."""
     import hashlib
     from . import eht_anonym
-    karta = eht_anonym.alias_karta(conn, arende_id)
     # Klassnamnen ur registret ([klass], K13) räknas inte heller: de byts i tvattad() utan AI-stödet, så att en ändring
     # i registret inte döljer texterna tills de är tvättade igen (granskningen 2026-11-18).
-    egna = sorted((n, p) for n, p in karta.items() if p not in ("[namn]", "[klass]"))
-    return karta, hashlib.sha256(json.dumps(egna, ensure_ascii=False).encode("utf-8")).hexdigest()
+    egna = sorted(eht_anonym.egna_alias(conn, arende_id).items())
+    return hashlib.sha256(json.dumps(egna, ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
 def tvattad(conn, arende_id, godkand=True):
@@ -943,7 +948,7 @@ def tvattad(conn, arende_id, godkand=True):
     except ValueError:
         kopia = {}
     from .eht_anonym import utan_klassnamn
-    _, ks = _karta(conn, arende_id)
+    ks = _karta_summa(conn, arende_id)
     ut = {}
     for nyckel, _e, text in _kallor(conn, arende_id):
         rad = kopia.get(nyckel) or {}
@@ -975,7 +980,7 @@ async def anonymisera(conn, arende_id, llm=None):
             conn.execute("BEGIN IMMEDIATE")  # ingen annan skriver mellan läsningen och skrivningen
         rad = conn.execute("SELECT anonym FROM klagomal WHERE arende_id = ?", (arende_id,)).fetchone()
         sparad = json.loads((rad[0] if rad else None) or "{}")
-        _k, ks_nu = _karta(conn, arende_id)
+        ks_nu = _karta_summa(conn, arende_id)
         kopia = {}
         for n, _e, text in _kallor(conn, arende_id):
             h = _summa(text, ks_nu)
@@ -1007,7 +1012,7 @@ def att_godkanna(conn, arende_id):
     tvattad}]. Styrelsen ser dem först när de är godkända (säkerhetsgranskningen pass 03, punkt 39)."""
     r = conn.execute("SELECT anonym FROM klagomal WHERE arende_id = ?", (arende_id,)).fetchone()
     kopia = json.loads(r["anonym"]) if r and r["anonym"] else {}
-    _, ks = _karta(conn, arende_id)
+    ks = _karta_summa(conn, arende_id)
     ut = []
     for nyckel, etikett, text in _kallor(conn, arende_id):
         rad = kopia.get(nyckel) or {}
@@ -1350,7 +1355,7 @@ def skapa_underlag(conn, store, arende_id, user):
         kopia = json.loads(rad_an["anonym"]) if rad_an and rad_an["anonym"] else {}
     except ValueError:
         kopia = {}
-    _, ks = _karta(conn, arende_id)
+    ks = _karta_summa(conn, arende_id)
     kopia[f"d{hid}"] = {"h": _summa(beskr, ks), "t": beskr, "g": user["id"]}
     with conn:
         conn.execute("UPDATE klagomal SET underlag_handling_id = ?, underlag_anonymt = 1, anonym = ? WHERE arende_id = ?",
