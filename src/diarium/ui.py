@@ -2750,6 +2750,7 @@ def register_ui_routes(app):
                 # om lagen kräver en anmälan (True), inte (False) eller om det inte står vad kränkningen gäller (None).
                 "huvudman_anm": huvudman_anm, "larm": _eht.larm_rader(conn, id),
                 "lagkrav": _eht.lagen_kraver(conn, id), "huvudman_adress": bool(_eht.huvudman_mottagare(conn)),
+                "former_val": _M.FORMER,
                 "hm_forhand": (_eht.huvudman_forhand(conn, a) if a["typ"] == "KRANKNING" and not huvudman_anm else None),
                 "har_personal_utovare": bool(conn.execute(
                     "SELECT 1 FROM arende_deltagare WHERE arende_id = ? AND roll = 'PERSONAL' AND del_roll = 'UTOVARE'",

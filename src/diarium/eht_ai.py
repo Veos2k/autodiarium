@@ -12,8 +12,16 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from . import eht_mallar as M
+from .eht_anonym import utan_kon_ai
 
 VANTA = 240  # sekunder: ett formulär med samtal och frågor är en lång text för den lokala modellen
+
+# Kön pekar ut en elev i en liten klass (beslut av användaren 2026-12-22). I det som huvudmannen läser byter koden dessutom
+# orden (eht_anonym.utan_kon). Be inte om datum i stället för "i går": modellen räknade då fel på år och dag.
+HEN = ("Visa aldrig om någon är pojke eller flicka, man eller kvinna, inte heller när underlaget gör det. Rätt: \"Eleven säger "
+       "att hen har ont i magen\", \"Sam berättar att hens mössa försvann\". Fel: \"att han har\", \"att hon har\", \"att den "
+       "har\", \"hennes mössa\", \"sonen\", \"mamman\". Är flera elever med skriver du deras namn, så att det syns vem som "
+       "gjorde vad. ")
 
 SYSTEM = ("Du hjälper elevhälsoteamet på en svensk skola att dokumentera ett elevärende enligt skollagen 6 kap. "
           "(kränkande behandling) eller 7 kap. 19 a § (frånvaro). Du fyller i ett formulär "
@@ -23,7 +31,7 @@ SYSTEM = ("Du hjälper elevhälsoteamet på en svensk skola att dokumentera ett 
           "hände och prata med dem på plats är ett samtal, en första utredning och en åtgärd. De flesta händelser löses "
           "så, direkt. Skriv det som gjort, inte som något som ska göras. "
           + "Innan du svarar: kontrollera varje uppgift om vem som sa, gjorde, kände eller tyckte något mot underlaget, "
-          "så att det är rätt person och rätt sak. Blanda aldrig ihop personerna. "
+          "så att det är rätt person och rätt sak. Blanda aldrig ihop personerna. " + HEN +
           "Svara bara med JSON enligt schemat.")
 
 
@@ -325,7 +333,7 @@ async def fyll_uppgift(uppgift_id, llm=None, conn=None, ifyllt=None, steg=None):
                 svar = json.loads(svar)
             except ValueError:
                 return False
-        forslag = stada(mall, svar, deltagar_id, forskola=forskola)
+        forslag = utan_kon_ai(stada(mall, svar, deltagar_id, forskola=forskola), text)
         if isinstance(forslag.get("atgarder"), list):
             forslag["atgarder"] = _atgarder_utan_elever(conn, u["arende_id"], forslag["atgarder"])
         if steg != "fragor" and forslag.get("motivering"):
@@ -355,7 +363,7 @@ async def fyll_uppgift(uppgift_id, llm=None, conn=None, ifyllt=None, steg=None):
             if ratt is None:
                 kontroll = {"gjord": False}
             else:
-                utkast.update(ratt)
+                utkast.update(utan_kon_ai(ratt, text))
                 if utkast.get("motivering") and "motivering" in ratt:
                     utkast["motivering"] = rubriker_pa_egen_rad(utkast["motivering"])
                 kontroll = {"gjord": True, "andringar": andringar}
@@ -400,7 +408,9 @@ async def fyll_uppgift(uppgift_id, llm=None, conn=None, ifyllt=None, steg=None):
 # Ett andra anrop läser texten som AI-stödet skrev, påstående för påstående, och letar upp var i underlaget det står.
 # Påståendena med citat kommer först i svaret, så att modellen jämför innan den skriver den rättade texten.
 KONTROLL_SYSTEM = ("Du granskar en text som ett AI-stöd har skrivit i ett elevärende på en svensk skola. Du jämför "
-                   "texten med underlaget och rättar fel. Du är noggrann: fel person är ett allvarligt fel. Svara bara "
+                   "texten med underlaget och rättar fel. Du är noggrann: fel person är ett allvarligt fel. Texten ska "
+                   "inte visa kön: \"hen\" och \"eleven\" är rätt också när underlaget skriver han, hon, son eller "
+                   "dotter. Svara bara "
                    "med JSON enligt schemat.")
 
 
@@ -449,6 +459,7 @@ async def kontrollera(kalla, texter, llm=None):
         return None, None
     ratt = {k: (str(svar.get(k) or "").strip() or v) for k, v in texter.items()}
     andringar = [" ".join(str(x).split())[:300] for x in (svar.get("andringar") or []) if str(x).strip()][:15]
+    andringar = utan_kon_ai(andringar, kalla)
     if not andringar:
         ratt = texter  # inget att rätta: texten står som den var (modellen skriver ibland om den ändå)
     return ratt, andringar
@@ -461,7 +472,8 @@ async def kontrollera(kalla, texter, llm=None):
 # Anmälarens egna ord står kvar ordagrant (anmalan_data.original och handlingen).
 SORT_SYSTEM = ("Du tar emot anmälningar till elevhälsan på en svensk skola och sorterar dem, så att elevhälsoteamet "
                "snabbt ser vad det gäller. Hitta aldrig på fakta: det som inte står i anmälan lämnar du tomt. Kontrollera "
-               "att varje uppgift om vem som gjorde eller sa något gäller rätt person. Svara bara med JSON enligt schemat.")
+               "att varje uppgift om vem som gjorde eller sa något gäller rätt person. " + HEN +
+               "Svara bara med JSON enligt schemat.")
 
 
 def _forsta_mall(typ):
@@ -631,6 +643,7 @@ async def sortera_anmalan(arende_id, llm=None, conn=None, igen=False, fraga=Fals
         ratt, andringar = await kontrollera(kalla, texter, llm)
         if ratt:
             falt.update(ratt)
+        falt.update(utan_kon_ai({k: falt[k] for k in texter}, kalla))
         kontroll = {"gjord": False} if ratt is None else {"gjord": True, "andringar": andringar}
         eht.anmal_sortering_spara(conn, arende_id, nyckel, falt, kontroll)
         # Saknas något viktigt får anmälaren (personal) frågorna med en säker länk, en gång per anmälan.
@@ -745,8 +758,8 @@ async def fyll_alla(llm=None, max_antal=20):
 # (eht_mallar.MALLTEXTER) gäller om AI-stödet inte svarar.
 TEXT_SYSTEM = ("Du hjälper elevhälsoteamet på en svensk skola att skriva dokumentationen i ett elevärende. Dokumentet är "
                "internt och omfattas av sekretess, så namn får stå kvar. Hitta aldrig på fakta. Kontrollera innan du "
-               "svarar att varje uppgift om vem som sa, gjorde, kände eller tyckte något gäller rätt person. Svara bara "
-               "med JSON enligt schemat.")
+               "svarar att varje uppgift om vem som sa, gjorde, kände eller tyckte något gäller rätt person. " + HEN +
+               "Svara bara med JSON enligt schemat.")
 TEXT_VANTA = 90
 
 
@@ -822,7 +835,7 @@ async def formulera_falt(conn, arende_id, uppgift_id, mall, namn, text, ifyllt=N
     ratt, _andringar = await kontrollera(f"Texten som personen skrev (det enda underlaget för fakta):\n{text[:4000]}\n\n"
                                          f"Ärendet (bara sammanhang, till exempel vem ett förnamn syftar på):\n"
                                          f"{underlag(conn, arende_id, uppgift_id)[:6000]}", {"text": ny}, llm)
-    ny = (ratt or {}).get("text") or ny
+    ny = utan_kon_ai((ratt or {}).get("text") or ny, text)
     return ny[:8000]
 
 
@@ -876,9 +889,9 @@ async def mall_for_falt(conn, arende_id, uppgift_id, mall, namn, ifyllt=None, ll
         fraga = " ".join(str((svar or {}).get("fraga") or "").split()).rstrip(".:?")
         if not fraga.lower().startswith("att ") or len(fraga.split()) > 14:
             return vanlig, False
-        return fragemall.format(fraga=fraga), True
+        return fragemall.format(fraga=utan_kon_ai(fraga)), True
     svar = await _fraga(prompt, schema, llm)
     rubriker = [x for x in (_rubrik(r) for r in ((svar or {}).get("rubriker") or [])[:6]) if x]
     if len(rubriker) >= 2:
-        return "\n\n".join(rubriker) + "\n", True
+        return "\n\n".join(utan_kon_ai(rubriker)) + "\n", True
     return vanlig, False

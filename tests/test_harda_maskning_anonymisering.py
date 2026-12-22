@@ -133,7 +133,8 @@ def test_eht_anonym_genitiv_versaler_bindestreck_och_chunking(env):
         assert "Elev A:s" in tv
         assert "Anna-Karin" not in tv and "Lind-Berg" not in tv
         # Vanliga gemena svenska ord som råkar heta som namn får inte förstöras
-        assert "bo kvar" in tv and "hans klass" in tv
+        # "hans" är inget namn här, men blir "hens": kön ska inte synas (beslut av användaren 2026-12-22, AH6)
+        assert "bo kvar" in tv and "hens klass" in tv
 
         # Rubriken ska vara med i _texter så att AI får granska den
         a = conn.execute("SELECT * FROM arende WHERE id = ?", (aid,)).fetchone()

@@ -7512,7 +7512,9 @@ document.addEventListener('change', e => {
             if (!nyckel) return;
             const mal = box.querySelector('[data-hm-forhand="' + nyckel + '"]');
             if (!mal) return;
-            const v = (el.value || '').trim();
+            const v = el.type === 'checkbox'
+                ? [...form.querySelectorAll('[data-hm-kalla="' + nyckel + '"]:checked')].map(k => k.value).join(', ')
+                : (el.value || '').trim();
             mal.replaceChildren();
             if (v) {
                 mal.textContent = v;

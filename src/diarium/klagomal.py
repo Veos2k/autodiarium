@@ -947,14 +947,14 @@ def tvattad(conn, arende_id, godkand=True):
         kopia = json.loads(r["anonym"]) if r and r["anonym"] else {}
     except ValueError:
         kopia = {}
-    from .eht_anonym import utan_klassnamn
+    from .eht_anonym import utan_klass_och_kon
     ks = _karta_summa(conn, arende_id)
     ut = {}
     for nyckel, _e, text in _kallor(conn, arende_id):
         rad = kopia.get(nyckel) or {}
         ut[nyckel] = rad.get("t") if rad.get("h") == _summa(text, ks) and (rad.get("g") or not godkand) else None
     # Ett klassnamn ur registret byts här, också i en tvätt från före K13 (granskningen 2026-11-18).
-    return utan_klassnamn(conn, ut), any(v is None for v in ut.values())
+    return utan_klass_och_kon(conn, ut), any(v is None for v in ut.values())
 
 
 async def anonymisera(conn, arende_id, llm=None):
@@ -1546,7 +1546,8 @@ async def analysera_filer(bilagor, huvudman=False):
                            if har_meta else "AI-stödet svarar inte just nu. Fyll i fälten själv, eller försök igen om en stund."),
         }
 
-    rubrik = " ".join(str(svar.get("rubrik") or "").split())[:80]
+    from .eht_anonym import utan_kon_ai
+    rubrik = utan_kon_ai(" ".join(str(svar.get("rubrik") or "").split()))[:80]
     omrade = str(svar.get("omrade") or "").strip()
     if omrade not in OMRADEN:
         omrade = ""
@@ -1564,7 +1565,7 @@ async def analysera_filer(bilagor, huvudman=False):
                     inkom = giltig
             except Fel:
                 pass
-    vad = " ".join(str(svar.get("vad") or "").split())[:200]
+    vad = utan_kon_ai(" ".join(str(svar.get("vad") or "").split()))[:200]
     ra_k = " ".join(str(svar.get("kontakt") or "").split())[:200]
     if "<" in ra_k and "@" in ra_k:
         ra_k = _bara_epost(ra_k) or ra_k

@@ -88,21 +88,19 @@ def _langst_forst(karta):
     return dict(sorted(karta.items(), key=lambda kv: -len(kv[0])))
 
 
-def utan_klassnamn(conn, varde):
+def utan_klass_och_kon(conn, varde):
     """En sparad kopia (anonymiserat elevärende, tvättad klagomålstext) från före K13 kan ha kvar ett klassnamn ur
-    registret. Det byts mot [klass] när kopian visas: inget sparat skrivs om och AI-stödet behövs inte (granskningen
+    registret, och en från före 2026-12-22 ord som visar kön. De byts när kopian visas: inget sparat skrivs om och AI-stödet behövs inte (granskningen
     2026-11-18). Strängar, listor och dict, som json.loads ger dem."""
     klasser = sorted({k.strip() for (k,) in conn.execute("SELECT DISTINCT klass FROM person WHERE klass IS NOT NULL")
                       if k and len(k.strip()) >= 2}, key=len, reverse=True)
-    if not klasser:
-        return varde
     # Bara hela ord: klassen "FA" gjorde "knuffade" till "knuf[klass]de" (genomgången 2026-12-05, G9).
     monster = re.compile(r"(?<![\wÅÄÖåäö])(?:" + "|".join(re.escape(k) for k in klasser) + r")(?![\wÅÄÖåäö])",
-                         re.IGNORECASE)
+                         re.IGNORECASE) if klasser else None
 
     def byt(v):
         if isinstance(v, str):
-            return monster.sub(KLASS, v)
+            return utan_kon(monster.sub(KLASS, v) if monster else v)
         if isinstance(v, list):
             return [byt(x) for x in v]
         if isinstance(v, dict):
@@ -141,8 +139,69 @@ def _kan_finnas(ord_, karta, index):
     return {namn: karta[namn] for _, namn in sorted(x for o in ord_ for x in index.get(o, ()))}
 
 
+# Kön pekar ut en elev i en liten klass (beslut av användaren 2026-12-22, AH6 i docs/plan/2026-12-16_huvudman_forhand.md).
+# Orden byts så att meningen fortfarande går att läsa. "modern", "mor", "far" och "man" betyder också annat och står inte
+# med. "barn" och "syskon" är ett-ord: "min son" blir "mitt barn".
+_ETT = {"min": "mitt", "din": "ditt", "sin": "sitt", "en": "ett", "vår": "vårt", "er": "ert"}
+_KON_ORD = {
+    "han": "hen", "hon": "hen", "honom": "hen", "henne": "hen", "hans": "hens", "hennes": "hens",
+    **{f"{o}{a}": f"elev{b}" for o in ("pojk", "flick", "kill", "tjej")
+       for a, b in (("ar", "er"), ("or", "er"), ("arna", "erna"), ("orna", "erna"), ("er", "er"), ("erna", "erna"))},
+    "pojke": "elev", "pojken": "eleven", "flicka": "elev", "flickan": "eleven", "kille": "elev", "killen": "eleven",
+    "tjej": "elev", "tjejen": "eleven",
+    "son": "barn", "sonen": "barnet", "söner": "barn", "sönerna": "barnen",
+    "dotter": "barn", "dottern": "barnet", "döttrar": "barn", "döttrarna": "barnen",
+    **{f"{p}{o}": "syskon" for p in ("", "lille", "stor", "små", "tvilling") for o in ("bror", "bröder")},
+    **{f"{p}{o}": "syskon" for p in ("", "lilla", "stora", "små", "tvilling") for o in ("syster", "systrar")},
+    "storebror": "syskon", "brodern": "syskonet", "systern": "syskonet", "lillebrodern": "syskonet", "storebrodern": "syskonet",
+    "lillasystern": "syskonet", "storasystern": "syskonet", "bröderna": "syskonen", "systrarna": "syskonen",
+    "mamma": "förälder", "mamman": "föräldern", "pappa": "förälder", "pappan": "föräldern", "fadern": "föräldern",
+    "pojkvän": "partner", "pojkvännen": "partnern", "flickvän": "partner", "flickvännen": "partnern",
+    "kvinna": "person", "kvinnan": "personen", "mannen": "personen",
+}
+_KON = re.compile(r"\b(?:(min|din|sin|en|vår|er) (?=(?:son|dotter|\w*bror|\w*syster)\b))?(?:(han|hon)(?: ?/ ?| eller )(?:han|hon)|"
+                  r"(honom|henne)(?: ?/ ?| eller )(?:honom|henne)|(hans|hennes)(?: ?/ ?| eller )(?:hans|hennes)|("
+                  + "|".join(sorted(_KON_ORD, key=len, reverse=True)) + r")(s?))\b", re.IGNORECASE)
+
+
+def utan_kon(text):
+    """Texten utan ord som visar någons kön: han och hon blir hen, pojken och flickan blir eleven."""
+    def byt(m):
+        ett, *par, ord_, s = m.groups()
+        bas = ord_ or next(p for p in par if p)
+        ny = _KON_ORD[bas.lower()] + (s or "")
+        if ett:
+            ny = f"{_ETT[ett.lower()]} {ny}"
+        return ny[0].upper() + ny[1:] if m.group()[0].isupper() else ny
+    return _KON.sub(byt, text)
+
+
+# "Hans" mitt i en mening, eller följt av ett efternamn, är ett namn.
+_HANS_NAMN = re.compile(r"(?<=[\w,:] )Hans\b|\bHans (?=[A-ZÅÄÖ])")
+
+
+def utan_kon_ai(varde, kalla=""):
+    """Det AI-stödet har skrivit (text, lista eller dict) utan ord som visar kön, innan det sparas eller föreslås. Kön
+    avslöjar vem det gäller och är svårt att maska i en begäran (användaren 2026-12-22). Till skillnad från tvatta() står
+    namnen kvar här, så heter någon i texten eller kalla Hans byts inte Hans."""
+    if isinstance(varde, dict):
+        return {k: utan_kon_ai(v, kalla) for k, v in varde.items()}
+    if isinstance(varde, list):
+        return [utan_kon_ai(v, kalla) for v in varde]
+    if not isinstance(varde, str):
+        return varde
+    if _HANS_NAMN.search(varde) or _HANS_NAMN.search(kalla or ""):
+        return "Hans".join(utan_kon(d) for d in re.split(r"\bHans\b", varde))
+    return utan_kon(varde)
+
+
+def kon_kvar(text):
+    """Orden i texten som visar någons kön, varje ord en gång."""
+    return list(dict.fromkeys(m.group() for m in _KON.finditer(str(text or ""))))
+
+
 def tvatta(text, karta):
-    """Steg 1: koden byter namn, klasser, e-post, telefon och personnummer."""
+    """Steg 1: koden byter namn, klasser, e-post, telefon och personnummer, och ord som visar kön."""
     t = str(text or "")
     t = _EPOST.sub(BORTTAGET, t)
     t = _PNR.sub(BORTTAGET, t)
@@ -156,7 +215,7 @@ def tvatta(text, karta):
                + r")(?![\wÅÄÖåäö])", "[namn]", t) if egna else t
     # Förnamn och efternamn som bytts var för sig blir ett [namn], inte "[namn] [namn]" (genomgången 2026-11-15, K1).
     t = re.sub(r"\[namn\](?: \[namn\])+", "[namn]", t)
-    return _KLASS.sub("[klass]", t)
+    return utan_kon(_KLASS.sub("[klass]", t))
 
 
 def tvatta_rubrik(conn, rubrik):
@@ -587,7 +646,7 @@ def lista(conn, alias=False):
             ord_ = _ord_i(r["rubrik"])
             egna = _deltagar_karta(conn, r["id"]) if ord_ & namnord.get(r["handelse"], set()) else {}
             ovriga.append({**rad, "rubrik": tvatta(r["rubrik"], _langst_forst({**_kan_finnas(ord_, karta, index), **egna}))})
-    for rad, rubrik in zip(klara, utan_klassnamn(conn, [k["rubrik"] for k in klara])):
+    for rad, rubrik in zip(klara, utan_klass_och_kon(conn, [k["rubrik"] for k in klara])):
         # Bara en rubrik med en bokstav ur ärendet ("Elev A") har något att byta mot ett alias.
         rad["rubrik"] = (med_alias(conn, rad["id"], {"rubrik": rubrik})["rubrik"]
                          if alias and any(n in (rubrik or "") for n in _ROLL_NAMN.values()) else rubrik)

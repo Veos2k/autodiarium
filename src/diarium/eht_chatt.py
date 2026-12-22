@@ -439,6 +439,8 @@ def bekrafta(conn, user, sida, namn, args):
         typ = args.get("typ") if args.get("typ") in ("MOTE", "TELEFON", "BESOK", "ANNAT") else "MOTE"
         if not rubrik or not text:
             return {"fel": "Skriv en rubrik och en text."}, None
+        from .eht_anonym import utan_kon_ai
+        rubrik, text = utan_kon_ai([rubrik, text])
         return {}, {"action": f"/api/eht/arenden/{a['id']}/anteckning", "falt": {"rubrik": rubrik, "text": text, "typ": typ},
                     "fraga": f"Vill du spara anteckningen ”{rubrik}” i ärende {a['arende_nr']}? Den blir en handling "
                              "i ärendet."}

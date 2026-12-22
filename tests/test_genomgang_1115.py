@@ -37,7 +37,7 @@ def test_enhetskontroller_avslut_tvatt_och_behorighet():
     assert "Vera" in t
     karta = {"Vera Vaskadotter": "Elev 2", "Vera": "Elev 2", "Vaskadotter": "Elev 2", "Rask": "Elev 3", "Lena": "[namn]"}
     assert "Vera" not in tvatta(t, karta) and "Elev 2" in tvatta(t, karta)
-    assert tvatta("Vi följer upp med mamma Lena Rask.", karta) == "Vi följer upp med mamma [namn]."
+    assert tvatta("Vi följer upp med mamma Lena Rask.", karta) == "Vi följer upp med förälder [namn]."  # utan kön (AH6, 2026-12-22)
     assert tvatta("Elev 3 och Rask.", karta) == "Elev 3 och Elev 3."
 
     t1 = behorighet_text({"roll": "BESLUTSFATTARE"}, ("ADMIN", "HUVUDMAN"))

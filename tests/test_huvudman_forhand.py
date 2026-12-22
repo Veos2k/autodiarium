@@ -185,3 +185,79 @@ def test_forslaget_skickas_aldrig_osett(env):
     d = json.loads(conn.execute("SELECT data FROM huvudman_anmalan WHERE arende_id = ?", (aid,)).fetchone()[0])
     conn.close()
     assert "sammanfattning" not in d and "atgarder" not in d
+
+
+def test_huvudmannen_far_inte_se_kon_och_rektorn_kan_andra_hur(env):
+    """AH6 (användaren 2026-12-22): han, hon, son och flicka pekar ut en elev i en liten klass. Förslaget har dem inte,
+    en text med dem stoppas, och rektorn kan ta bort ett fel val under Hur?."""
+    from test_eht import byt
+    from test_eht_huvudman import INFORMERA, nytt_krankningsarende, skicka, uppgift
+    client, db = env
+    logga_in(client, "EHT")
+    aid = nytt_krankningsarende(client)
+    varden = {**INFORMERA, "vad": "Pojken grät. Hon slog honom och tog hans mössa. Min son vill inte gå till skolan.",
+              "former": ["Ord (verbalt)", "Hot"]}
+    assert skicka(client, aid, uppgift(db, aid, "INFORMERA_REKTOR"), varden).status_code == 200
+    byt(client, "BESLUTSFATTARE")
+    s = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser")
+    forslag = "Eleven grät. Hen slog hen och tog hens mössa. Mitt barn vill inte gå till skolan."
+    assert s.select_one('[data-hm-forhand="sammanfattning"]').get_text(strip=True) == forslag
+    assert [x["value"] for x in s.select('#hm-former input[type="checkbox"][checked]')] == ["Ord (verbalt)", "Hot"]
+
+    url = f"/api/eht/arenden/{aid}/huvudman"
+    r = client.post(url, data={"granskad": "1", "sammanfattning": "Eleven grät när hon blev slagen."}, headers=_csrf(client))
+    assert r.status_code == 400 and r.headers["X-Fel-Falt"] == "sammanfattning" and "hon" in r.text
+    r = client.post(url, data={"granskad": "1", "sammanfattning": forslag, "former": ["", "Ord (verbalt)"]}, headers=_csrf(client))
+    assert r.status_code == 200, r.text
+    byt(client, "HUVUDMAN")
+    from diarium.db import connect
+    conn = connect(db)
+    rid = conn.execute("SELECT id FROM huvudman_anmalan WHERE arende_id = ?", (aid,)).fetchone()[0]
+    conn.close()
+    sida = BeautifulSoup(client.get(f"/huvudman/{rid}").text, "html.parser").select_one("main").get_text(" ", strip=True)
+    assert forslag in sida and "Ord (verbalt)" in sida and "Hot" not in sida
+
+
+def test_utan_kon_later_andra_ord_sta():
+    from diarium.eht_anonym import utan_kon
+    assert utan_kon("Hon och hans bror. Han/hon. Sin lillasyster. Flickornas omklädningsrum.") == \
+        "Hen och hens syskon. Hen. Sitt syskon. Elevernas omklädningsrum."
+    orord = "Barnet far illa. Man vet att huvudmannen har en modern skola. Handen, hänt, person."
+    assert utan_kon(orord) == orord
+
+
+def test_ai_text_i_arendet_visar_inte_kon(env):
+    """AH8 (användaren 2026-12-22): kön avslöjar vem det gäller och är svårt att maska i en begäran. Det AI-stödet
+    skriver sparas utan det, också när modellen inte följer instruktionen. Namnen står kvar i elevhälsans egna texter."""
+    import asyncio
+    from diarium import eht_ai, formulera
+    from diarium.db import connect
+    from test_eht_huvudman import nytt_krankningsarende, uppgift
+    client, db = env
+    logga_in(client, "EHT")
+    aid = nytt_krankningsarende(client)
+    uid = uppgift(db, aid, "INFORMERA_REKTOR")
+
+    async def llm(prompt, system, schema):
+        if "pastaenden" in schema["properties"]:
+            return {"pastaenden": [], "andringar": ["x"], "vad": "Nils sa att hon retat honom. Hennes mamma ringde Hans Ek."}
+        return {"vad": "Hon retade honom."}
+    conn = connect(db)
+    try:
+        conn.execute("UPDATE arende_uppgift SET data = NULL WHERE id = ?", (uid,))
+        conn.commit()
+        assert asyncio.run(eht_ai.fyll_uppgift(uid, llm=llm, conn=conn))
+        utkast = json.loads(conn.execute("SELECT data FROM arende_uppgift WHERE id = ?", (uid,)).fetchone()[0])["utkast"]
+    finally:
+        conn.close()
+    assert utkast["vad"] == "Nils sa att hen retat hen. Hens förälder ringde Hans Ek."
+
+    async def svar(*a, **k):
+        return {"text": "Pojken sa att han var ledsen."}
+    gammal, formulera._llm = formulera._llm, svar
+    try:
+        assert asyncio.run(formulera.formulera("anteckning", "pojken ledsen")) == "Eleven sa att hen var ledsen."
+        # En begäran är den sökandes egna ord.
+        assert asyncio.run(formulera.formulera("begaran", "allt om pojken")) == "Pojken sa att han var ledsen."
+    finally:
+        formulera._llm = gammal

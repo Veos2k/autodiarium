@@ -22,6 +22,11 @@ utreda (6 kap. 10 a §) och behöver veta vad som hände (`2026-11-12_huvudmanne
 | AH3 | Allt i rutan är det huvudmannen ser. Rektorns egna länkar står under rutan. I löpande text står "huvudmannen" i hela appen; knappar, rubriker och namn heter "huvudman" (beslut av användaren 2026-12-22, `docs/reference/ui-conventions.md`) |
 | AH4 | Deltagare som inte finns i skolregistret står med bokstav (Elev A) i stället för att saknas (regel H4) |
 | AH5 | Frånvaro: *Kort om läget*, som rektorn redan måste skriva, visas nu för huvudmannen, med samma kontroll |
+| AH6 | Huvudmannen och revisorn får inte se elevens kön (användaren 2026-12-22: "any mention of gender should be avoided"). Koden byter orden i allt de läser (`eht_anonym.utan_kon`, i `tvatta`): han och hon blir hen, pojken blir eleven, son blir barn. Kopior från före beslutet byts när de visas. Skriver rektorn ett sådant ord i anmälan stoppas den. AI-stödet skriver så från början (`eht_ai.HEN`), också i elevhälsans egna formulär |
+| AH7 | Rektorn kan ändra *Hur?* före utskicket. AI-stödet ombeds inte att skriva datum i stället för "i går": provat 2026-12-22, det räknade fel på år och dag. *När hände det?* räcker |
+| AH8 | Samma sak i allt AI-stödet skriver i ett elevärende, i tjänsteanteckningar, anmälningar, klagomål och beskrivningar, inte bara det huvudmannen läser (användaren 2026-12-22: "for the entire description as it could reveal or be hard to mask in a begäran"). Koden byter orden innan texten sparas eller föreslås (`eht_anonym.utan_kon_ai`), också i citat. Namnen står kvar i skolans egna texter. Det en människa skriver själv ändras inte, och inte heller den ursprungliga anmälan eller texten i en begäran |
+
+Kvar för rektorn att se: ord som också betyder annat ("mor", "far", "modern", "man") byts inte.
 
 ## Status
 
@@ -30,4 +35,4 @@ utreda (6 kap. 10 a §) och behöver veta vad som hände (`2026-11-12_huvudmanne
 | `huvudman_forhand`, overrides i `anmal_krankning`, nedåt-omprövning i `omprova_allvar` (`eht.py`) | Klar |
 | Förhandsgranskning, ändringsdel, omprövning och kryssruta i `eht_arende.html` + `ui.py` + `app.css` + `app.js` | Klar |
 | Tester (1866 passed) + visuell verifiering i Chrome på `https://alien.1-up.se/eht/arenden/23` | Klar |
-| AH1–AH5 (2026-12-22) | Klar |
+| AH1–AH8 (2026-12-22) | Klar |

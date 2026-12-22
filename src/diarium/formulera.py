@@ -6,6 +6,8 @@ Det sker i formuläret, före sparandet: en sparad tjänsteanteckning är en PDF
 """
 import re
 
+from .eht_anonym import utan_kon_ai
+
 KORT = 80  # rubriker och beskrivningar i diariet
 
 _DIARIET = ("Texten står i diariet, som vem som helst kan läsa. Skriv den kort och neutral, i diariets stil, till "
@@ -94,6 +96,8 @@ async def formulera(falt, text, sammanhang=""):
     ny = " ".join(str(svar.get("text") or "").split()) if maxlangd == KORT else str(svar.get("text") or "").strip()
     if maxlangd == KORT:
         ny = ny.rstrip(".")
+    if falt != "begaran":  # begäran är den sökandes egna ord
+        ny = utan_kon_ai(ny, text)
     if not ny or _lika(ny, text) or len(ny) > maxlangd:
         return None
     if maxlangd == KORT and validate_beskrivning(ny):
@@ -330,7 +334,7 @@ async def anmalan_granska(text, sort="KRANKNING", samtal="", valda_namn=()):
         ai_svarade = True
         ai_ok = svar.get("bedomning") == "OK"
         kommentar = str(svar.get("kommentar") or "").strip()
-        forslag = str(svar.get("forslag") or "").strip()
+        forslag = utan_kon_ai(str(svar.get("forslag") or "").strip(), text)
         if _lika(forslag, text):
             forslag = ""
         for v in svar.get("varningar") or []:
@@ -507,7 +511,7 @@ async def foremal_utkast(beskrivning, foremal="", klass="", elev_namn="", vanta=
         rubrik = _saker_foremal_rubrik(svar.get("rubrik"), klass_ren, elev_ren)
         if not foremal_ut:
             foremal_ut = _saker_foremal_etikett(svar.get("foremal"), beskrivning, elev_ren)
-        ai_txt = str(svar.get("text") or "").strip()
+        ai_txt = utan_kon_ai(str(svar.get("text") or "").strip(), beskrivning)
         if ai_txt and len(ai_txt) >= 10:
             text_ut = ai_txt
         if svar.get("grund") in ("STORANDE", "KRANKANDE", "FARA"):
@@ -851,6 +855,7 @@ async def anteckning_utkast(text, idag=None, processer=(), valda_elever=(), pers
 
     try:
         svar = await _llm(prompt, _ANTECKNING_SYSTEM, schema, vanta=vanta)
+        svar.update(utan_kon_ai({k: svar.get(k) for k in ("text", "med_vem", "nasta_steg", "rubrik")}, text))
         ai_svarade = True
         ai_typ = str(svar.get("typ") or "").strip().upper()
         typ = ai_typ if ai_typ in ("TELEFON", "MOTE", "BESOK", "ANNAT") else det_typ

@@ -15,6 +15,8 @@ import httpx
 from mcp.client.streamable_http import streamable_http_client
 from mcp import ClientSession
 
+from .eht_anonym import utan_kon_ai
+
 
 @asynccontextmanager
 async def _mcp_klient(mcp_url, token):
@@ -2019,7 +2021,7 @@ async def process_inkorg_once(token, llm_func=None):
                     "datum": klassa_result.get("datum", ""),
                     "avsandare": klassa_result.get("avsandare") or "",
                     "mottagare": klassa_result.get("mottagare") or "",
-                    "beskrivning": klassa_result.get("beskrivning", ""),
+                    "beskrivning": utan_kon_ai(klassa_result.get("beskrivning", "")),
                     "motivering": klassa_result.get("motivering", ""),
                     "larm": klassa_result.get("larm"),
                     "handlingstyp": klassa_result.get("handlingstyp") or None,
@@ -2074,7 +2076,7 @@ async def process_inkorg_once(token, llm_func=None):
                             "datum": klassa_result.get("datum", ""),
                             "avsandare": klassa_result.get("avsandare") or "",
                             "mottagare": klassa_result.get("mottagare") or "",
-                            "beskrivning": klassa_result.get("beskrivning", ""),
+                            "beskrivning": utan_kon_ai(klassa_result.get("beskrivning", "")),
                             "larm": klassa_result.get("larm"),
                             "handlingstyp": klassa_result.get("handlingstyp") or None,
                             "upprattad_av": (klassa_result.get("upprattad_av") or None

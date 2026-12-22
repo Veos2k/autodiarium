@@ -394,19 +394,24 @@ HUVUDMAN_TEXTER = ("sammanfattning", "atgarder")
 
 def huvudman_falt(varden, sort="KRANKNING"):
     """[(etikett, text)] för det som är ifyllt."""
+    from .eht_anonym import utan_kon
     etikett = {"sammanfattning": "Kort om läget"} if sort == "FRANVARO" else {}
-    return [(etikett.get(k, e), ", ".join(varden[k]) if isinstance(varden[k], list) else varden[k])
+    return [(etikett.get(k, e), ", ".join(varden[k]) if isinstance(varden[k], list) else utan_kon(varden[k]))
             for k, e in HUVUDMAN_FALT if varden.get(k)]
 
 
 def huvudman_text(conn, aid, falt, text):
     """Texten som huvudman får läsa. 400 när den har något som pekar ut en person."""
-    from .eht_anonym import namn_kvar
+    from .eht_anonym import kon_kvar, namn_kvar
     text = str(text or "").strip()[:2000]
     kvar = namn_kvar(conn, aid, text)
     if kvar:
         raise HTTPException(400, f"Huvudmannen får inte se namn eller klass. Ändra det här i texten: {', '.join(kvar[:5])}. "
                                  "Skriv till exempel eleven eller en klasskamrat.", headers={"X-Fel-Falt": falt})
+    kon = kon_kvar(text)
+    if kon:
+        raise HTTPException(400, f"Huvudmannen får inte se om det gäller en pojke eller en flicka. Ändra: {', '.join(kon[:5])}. "
+                                 "Skriv till exempel hen eller eleven.", headers={"X-Fel-Falt": falt})
     return text
 
 
@@ -521,7 +526,7 @@ def huvudman_forhand(conn, arende):
 def anmal_krankning(conn, user, aid, andringar=None):
     """Rektorn anmäler kränkningen till huvudmannen (skollagen 6 kap. 10 §) efter förhandsgranskning: anmälan blir en
     handling i ärendet, huvudmannen får mejlet och rektorns uppgift Anmäl till huvudmannen blir gjord.
-    Om andringar ges (datum, allvar, utredning_startad) används de granskade värdena i både handlingen och anmälan."""
+    Om andringar ges (datum, allvar, utredning_startad, former) används de granskade värdena i både handlingen och anmälan."""
     from .service import uppgift_klar
     arende = _arende(conn, aid)
     if arende["typ"] != "KRANKNING":
@@ -557,6 +562,8 @@ def anmal_krankning(conn, user, aid, andringar=None):
                     raise HTTPException(400, "Välj Ja eller Nej för om utredningen har börjat.",
                                         headers={"X-Fel-Falt": "utredning_startad"})
                 data["utredning_startad"] = utr
+        if "former" in andringar:
+            data["former"] = [f for f in M.FORMER if f in andringar["former"]]
     hid = _spara_handling(conn, user, arende, "ANMAL_HUVUDMAN", data)
     rid, text = till_huvudmannen(conn, user, arende, "KRANKNING", data, handling_id=hid)
     for u in conn.execute("SELECT id, data FROM arende_uppgift WHERE arende_id = ? AND mall = 'ANMAL_HUVUDMAN' "
@@ -1694,6 +1701,8 @@ def register(app):
             raise HTTPException(400, "Kryssa i rutan att du har granskat förhandsgranskningen innan du skickar.",
                                 headers={"X-Fel-Falt": "granskad"})
         andringar = {k: str(form.get(k, "")) for k in ("datum", "allvar", "utredning_startad", *HUVUDMAN_TEXTER) if k in form}
+        if "former" in form:
+            andringar["former"] = form.getlist("former")
         conn = get_db()
         try:
             text = anmal_krankning(conn, user, id, andringar=andringar)
@@ -2063,7 +2072,7 @@ def register(app):
                 logg(conn, "ANVANDARE", "READ", "arende", id, efter=json.dumps({"anonym": True}), kanal="anonym",
                      aktor_id=str(user["id"]))
             from . import eht_anonym
-            kopia, personer = eht_anonym.utan_klassnamn(conn, json.loads(r["anonym"])), []
+            kopia, personer = eht_anonym.utan_klass_och_kon(conn, json.loads(r["anonym"])), []
             from .service import huvudman_ord  # stegens namn i en kopia från före 2026-11-18
             kopia["steg"] = [{**s, "titel": huvudman_ord(s.get("titel"))} for s in kopia.get("steg") or []]
             if user["roll"] == "HUVUDMAN":  # alias i stället för bokstäver, bara för huvudmannen (2026-11-12)
@@ -2092,7 +2101,7 @@ def register(app):
             if not eht_anonym.far_godkanna(conn, id, user):
                 raise HTTPException(403, "Kopian godkänns av den som ansvarar för ärendet, eller av rektorn när ingen "
                                          "aktiv ansvarig finns.")
-            kopia = eht_anonym.utan_klassnamn(conn, json.loads(a["anonym"]))
+            kopia = eht_anonym.utan_klass_och_kon(conn, json.loads(a["anonym"]))
             kopia["rubrik"] = eht_anonym.visa_rubrik(kopia.get("rubrik"))
             granska = {"id": id, "summa": eht_anonym.kopia_summa(a["anonym"]), "godkand_at": a["anonym_godkand_at"]}
             html = render_template("elevarende_anonymt.html", {"active": "eht", "user": user, "a": kopia,

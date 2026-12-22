@@ -105,7 +105,8 @@ def test_laset_syns_for_alla_och_stoppar_de_andra(env):
     logga_in_ledamot(client)
     s = _soup(client, SIDA)
     las = s.select_one("#las").get_text(" ", strip=True)
-    assert "Utcheckat av Hugo Huvudman till kl." in las
+    import re
+    assert re.search(r"Utcheckat av Hugo Huvudman till (\d+/\d+ )?kl\.", las)  # datumet står med när låset går över midnatt
     assert s.select_one("#las form[hx-post$='/checka-ut']") is None
     assert checka_ut(client).status_code == 409
     assert checka_in(client, "# Annan text", "Försök").status_code == 409

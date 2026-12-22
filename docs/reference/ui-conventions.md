@@ -115,6 +115,7 @@ Use these `data-*` attributes instead of writing new JS handlers (CSP forbids in
 ## Writing
 
 - The governing body: **huvudmannen** in sentences (*Huvudmannen har läst anmälan*, *huvudmannens namn*). **Huvudman** without the ending only on buttons, headings and labels (*Skicka till huvudman*), as the role name, in names of case types (*Klagomål till huvudman*) and when no particular one is meant (*en enskild huvudman*) (user decision 2026-12-22, replaces 2026-11-18).
+- Text that the AI writes, and all text that the board or the auditor reads, never shows a person's gender: *hen*, *eleven*, *barnet* (user decision 2026-12-22). New AI text goes through `eht_anonym.utan_kon_ai` before it is saved or suggested; text for the board goes through `tvatta`.
 - Plain Swedish: short sentences, common words, one action per sentence. The staff are not lawyers or IT people.
 - Say what the person should do, in the order they do it. Name buttons and fields exactly as they are written on the page.
 - Use the words of the law where they matter (*allmän handling*, *sekretess*, *gallra*), and explain them once.

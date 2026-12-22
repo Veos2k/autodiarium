@@ -100,7 +100,7 @@ Larmet skickades {{ (l.skickad_at | datum).split(" ")[0] }}: {{ l.skal }}. Rekto
 {% elif lagkrav is none %}
 <p id="huvudman-oklart">Det står inte än vad kränkningen gäller. Fyll i Vad gäller det? i steget Dokumentera vad som hände. Är kränkningen allvarlig, upprepad eller gjord av någon i personalen anmäler rektorn den till huvudmannen.</p>
 {% elif user.roll == "BESLUTSFATTARE" and oppet %}
-<p>Läs det som står i rutan nedan. Det är allt som huvudmannen får veta nu. Namnen är bytta, till exempel mot Elev A. När ärendet är avslutat kan huvudmannen läsa hela ärendet, utan namn.</p>
+<p>Läs det som står i rutan nedan. Det är allt som huvudmannen får veta nu. Namnen är bytta, till exempel mot Elev A, och det står hen i stället för han eller hon. När ärendet är avslutat kan huvudmannen läsa hela ärendet, utan namn.</p>
 {% if not huvudman_adress %}<p class="notis varning" id="huvudman-ingen-adress">Huvudmannen har ingen e-postadress än. Anmälan sparas ändå, och huvudmannen ser den med sitt eget konto. Registratorn eller systemadministratören lägger in adressen under Inställningar, Anmälningar till huvudman.</p>{% endif %}
 {% set v = hm_forhand.varden %}
 <div class="huvudman-forhand" id="huvudman-forhand">
@@ -110,7 +110,7 @@ Larmet skickades {{ (l.skickad_at | datum).split(" ")[0] }}: {{ l.skal }}. Rekto
     <dt>Vad har skolan gjort hittills?</dt><dd class="fritext" data-hm-forhand="atgarder">{% if v.atgarder %}{{ v.atgarder }}{% else %}<span class="varning-text">Saknas</span>{% endif %}</dd>
     <dt>När hände det?</dt><dd data-hm-forhand="datum">{% if v.datum %}{{ v.datum }}{% else %}<span class="varning-text">Saknas</span>{% endif %}</dd>
     {% if v.plats %}<dt>Var hände det?</dt><dd>{{ v.plats }}</dd>{% endif %}
-    {% if v.former %}<dt>Hur?</dt><dd>{{ v.former | join(", ") }}</dd>{% endif %}
+    <dt>Hur?</dt><dd data-hm-forhand="former">{% if v.former %}{{ v.former | join(", ") }}{% else %}<span class="varning-text">Saknas</span>{% endif %}</dd>
     <dt>Vad gäller det?</dt><dd data-hm-forhand="allvar">{{ v.allvar or "–" }}</dd>
     <dt>Personer</dt><dd>{% if hm_forhand.personer %}{{ alias_lankar(hm_forhand.personer, med_del=true, lankar=false) }}{% else %}<span class="varning-text">Inga deltagare i ärendet än.</span>{% endif %}</dd>
     <dt>Har utredningen börjat?</dt><dd data-hm-forhand="utredning_startad">{{ v.utredning_startad }}</dd>
@@ -133,7 +133,7 @@ Larmet skickades {{ (l.skickad_at | datum).split(" ")[0] }}: {{ l.skal }}. Rekto
 <details class="huvudman-andra" id="huvudman-andra"{% if not v.sammanfattning %} open{% endif %}>
 <summary>Ändra uppgifterna innan du skickar</summary>
 <div class="huvudman-andra-inre">
-    <div class="form-row"><label for="hm-sammanfattning">Vad har hänt? (inga namn och ingen klass)</label>
+    <div class="form-row"><label for="hm-sammanfattning">Vad har hänt? (inga namn, ingen klass, inte han eller hon)</label>
         <textarea id="hm-sammanfattning" name="sammanfattning" rows="6" maxlength="2000" data-hm-kalla="sammanfattning">{{ v.sammanfattning }}</textarea></div>
     <div class="form-row"><label for="hm-atgarder">Vad har skolan gjort hittills? (inga namn)</label>
         <textarea id="hm-atgarder" name="atgarder" rows="3" maxlength="2000" data-hm-kalla="atgarder">{{ v.atgarder }}</textarea></div>
@@ -146,6 +146,10 @@ Larmet skickades {{ (l.skickad_at | datum).split(" ")[0] }}: {{ l.skal }}. Rekto
                 <option value="Nej"{% if v.utredning_startad != "Ja" %} selected{% endif %}>Nej</option>
             </select></div>
     </div>
+    <fieldset class="eht-flerval" id="hm-former"><legend>Hur?</legend>
+        <input type="hidden" name="former" value="">
+        {% for x in former_val %}<label class="eht-kryss"><input type="checkbox" name="former" value="{{ x }}"{% if x in v.former %} checked{% endif %} data-hm-kalla="former"> {{ x }}</label>
+        {% endfor %}</fieldset>
     <div class="form-row"><label for="hm-allvar">Vad gäller det?</label>
         <select id="hm-allvar" name="allvar" data-hm-kalla="allvar">
             {% for a in lag_allvar %}<option value="{{ a }}"{% if v.allvar == a %} selected{% endif %}>{{ a }}</option>{% endfor %}

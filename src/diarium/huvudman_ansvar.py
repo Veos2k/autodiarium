@@ -302,8 +302,8 @@ def tvattat(conn, s):
     for n, _e, text in _kallor(conn, s):
         rad = kopia.get(n) or {}
         ut[n] = rad.get("t") if rad.get("h") == _summa(text, ks) else None
-    from .eht_anonym import utan_klassnamn  # en tvätt från före K13 (granskningen 2026-11-18)
-    return utan_klassnamn(conn, ut), any(v is None for v in ut.values())
+    from .eht_anonym import utan_klass_och_kon  # en tvätt från före K13 (granskningen 2026-11-18)
+    return utan_klass_och_kon(conn, ut), any(v is None for v in ut.values())
 
 
 def _vantar_svar(conn, rid):

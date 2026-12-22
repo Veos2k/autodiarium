@@ -153,11 +153,11 @@ def test_ai_sjalvkontroll_och_formulera_om(env, monkeypatch):
     data = {"steg": "svar", **SVAR, "fragor-1-fraga": "Vad sa Max?", "fragor-1-svar": "Max sa att han skojade."}
     assert _ai(client, aid, uid, data).status_code == 204 and len(kontroller) == 1
     s = sida(client, aid, uid)
-    assert s.find("textarea", attrs={"name": "vad"}).get_text() == "Max tog Veras mössa. Max sa att han skojade."
+    assert s.find("textarea", attrs={"name": "vad"}).get_text() == "Max tog Veras mössa. Max sa att hen skojade."  # utan kön (AH8, 2026-12-22)
     assert s.find("textarea", attrs={"name": "motivering"}).get_text().strip() == "Skolans slutsats:\noklart."
     assert not s.select_one("#ai-kontroll") and "rättade" not in s.get_text()
     assert json.loads(rader(db, "SELECT data FROM arende_uppgift WHERE id = ?", (uid,)))["kontroll"]["andringar"] == [
-        "Det var Max, inte Vera, som sa att han skojade."]
+        "Det var Max, inte Vera, som sa att hen skojade."]
 
     async def tyst(prompt, system, schema, tank=False):
         if "pastaenden" in schema["properties"]:
@@ -176,4 +176,4 @@ def test_ai_sjalvkontroll_och_formulera_om(env, monkeypatch):
     monkeypatch.setattr(agent, "ask_llm", ask_form)
     r = client.post(f"/api/eht/arenden/{aid}/uppgifter/{uid}/formulera", headers=cid(client),
                     data={"_falt": "vad", "_text": "max sa att han skojade"})
-    assert r.status_code == 200 and r.json()["text"] == "Max sa att han skojade."
+    assert r.status_code == 200 and r.json()["text"] == "Max sa att hen skojade."
