@@ -184,7 +184,7 @@
 <form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button" class="klagomal-yttrande-form" data-kraver-inmatning>
     <input type="hidden" name="steg" value="yttrande">
     <div class="form-row"><label for="yt-text">Rektorns yttrande</label>
-        <textarea id="yt-text" name="yttrande_text" rows="4" maxlength="5000"></textarea></div>
+        <textarea id="yt-text" data-hen name="yttrande_text" rows="4" maxlength="5000"></textarea></div>
     <div class="form-row"><label class="kryss"><input type="checkbox" name="muntligt" value="1"> Yttrandet lämnades muntligt</label></div>
     <p class="knapprad"><button type="submit">Rektorn har lämnat yttrandet</button></p>
 </form>

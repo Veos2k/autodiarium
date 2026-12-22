@@ -56,7 +56,7 @@
     <div class="form-row">
         <label for="foremal-beskrivning">2. Vad omhändertogs och vad hände? *</label>
         <span class="formulera-falt flera-rader">
-            <textarea id="foremal-beskrivning" name="beskrivning" rows="4" minlength="10" maxlength="2000" required
+            <textarea id="foremal-beskrivning" data-hen name="beskrivning" rows="4" minlength="10" maxlength="2000" required
                       placeholder="Skriv kort vilket föremål som omhändertogs, vad som hände, ungefär när och var, och var föremålet förvaras. T.ex. Efter lunchrasten använde eleven en vape i korridoren. Föremålet förvaras inlåst på expeditionen."
                       {% if fel_falt == 'beskrivning' %}aria-invalid="true"{% endif %}>{{ v.beskrivning or "" }}</textarea>
         </span>

@@ -143,7 +143,7 @@ def _kan_finnas(ord_, karta, index):
 # Orden byts så att meningen fortfarande går att läsa. "modern", "mor", "far" och "man" betyder också annat och står inte
 # med. "barn" och "syskon" är ett-ord: "min son" blir "mitt barn".
 _ETT = {"min": "mitt", "din": "ditt", "sin": "sitt", "en": "ett", "vår": "vårt", "er": "ert"}
-_KON_ORD = {
+KON_ORD = {
     "han": "hen", "hon": "hen", "honom": "hen", "henne": "hen", "hans": "hens", "hennes": "hens",
     **{f"{o}{a}": f"elev{b}" for o in ("pojk", "flick", "kill", "tjej")
        for a, b in (("ar", "er"), ("or", "er"), ("arna", "erna"), ("orna", "erna"), ("er", "er"), ("erna", "erna"))},
@@ -161,7 +161,7 @@ _KON_ORD = {
 }
 _KON = re.compile(r"\b(?:(min|din|sin|en|vår|er) (?=(?:son|dotter|\w*bror|\w*syster)\b))?(?:(han|hon)(?: ?/ ?| eller )(?:han|hon)|"
                   r"(honom|henne)(?: ?/ ?| eller )(?:honom|henne)|(hans|hennes)(?: ?/ ?| eller )(?:hans|hennes)|("
-                  + "|".join(sorted(_KON_ORD, key=len, reverse=True)) + r")(s?))\b", re.IGNORECASE)
+                  + "|".join(sorted(KON_ORD, key=len, reverse=True)) + r")(s?))\b", re.IGNORECASE)
 
 
 def utan_kon(text):
@@ -169,7 +169,7 @@ def utan_kon(text):
     def byt(m):
         ett, *par, ord_, s = m.groups()
         bas = ord_ or next(p for p in par if p)
-        ny = _KON_ORD[bas.lower()] + (s or "")
+        ny = KON_ORD[bas.lower()] + (s or "")
         if ett:
             ny = f"{_ETT[ett.lower()]} {ny}"
         return ny[0].upper() + ny[1:] if m.group()[0].isupper() else ny

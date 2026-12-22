@@ -106,6 +106,7 @@ Use these `data-*` attributes instead of writing new JS handlers (CSP forbids in
 | `data-zoom-bar` | Controls document preview zoom (`_zoom.html`) |
 | `data-taggval` / `data-tidvaljare` | Interactive tag filter (`_taggval.html`) / time selector |
 | `data-idag-flikar` / `data-idag-visa-alla` | Tabbed "Väntar på dig" step switcher on Idag (`?fas=...` + keyboard nav) and persisted "Visa alla" checkbox |
+| `data-hen` | Free-text field about a pupil: shows a short reminder under it when the text has *han*, *hon*, *son*, *flicka* (words from `eht_anonym.KON_ORD`). Never blocks or changes the text |
 | `data-skickar` (`skicka.js`) | Shows submitting state on plain POST forms |
 
 ### Template filters (`src/diarium/ui.py`)

@@ -45,7 +45,7 @@
         <label for="ant-text">Anteckning *</label>
         <small class="hjalp" id="ant-text-hjalp">Få gärna med datum, klockslag, vilka som deltog, vad som sades och vad ni kom överens om.</small>
         <span class="formulera-falt flera-rader">
-            <textarea id="ant-text" name="text" rows="6" required aria-describedby="ant-text-hjalp"
+            <textarea id="ant-text" data-hen name="text" rows="6" required aria-describedby="ant-text-hjalp"
                       placeholder="Skriv vad som sades eller hände – t.ex. telefonsamtal i dag kl. 13:30 med vårdnadshavare om anpassningar och vad ni kom överens om."
                       {% if med_formulera_attr %}data-formulera="anteckning"{% endif %}
                       {% if fel_falt == 'text' %}aria-invalid="true"{% endif %}>{{ vals.text or "" }}</textarea>
@@ -154,7 +154,7 @@
                 <label for="ant-nasta-steg">Överenskommelse / nästa steg *</label>
                 <button type="button" class="lankknapp liten" data-ant-ingen-overenskommelse>Ingen särskild överenskommelse</button>
             </div>
-            <textarea id="ant-nasta-steg" name="nasta_steg" rows="2" maxlength="2000" required
+            <textarea id="ant-nasta-steg" data-hen name="nasta_steg" rows="2" maxlength="2000" required
                       placeholder="Vad kom ni överens om, vem gör vad och när?"
                       {% if 'nasta_steg' in sak or fel_falt == 'nasta_steg' %}aria-invalid="true"{% endif %}>{{ vals.nasta_steg or '' }}</textarea>
             <small class="ant-falt-status" data-ant-status="nasta_steg">{% if 'nasta_steg' in sak %}Saknas — behöver fyllas i.{% endif %}</small>

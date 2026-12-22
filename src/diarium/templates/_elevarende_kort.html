@@ -16,7 +16,7 @@
         <form hx-post="/api/arenden/{{ g.id }}/avsluta?stanna=1" hx-disabled-elt="find button" hx-confirm="Ärende {{ g.arende_nr }} avslutas. Fortsätt?">
             <div class="form-row">
                 <label for="avsluta-{{ g.id }}">Vad utreddes, och vad gjordes? (inga namn)</label>
-                <textarea id="avsluta-{{ g.id }}" name="anteckning" maxlength="500" minlength="10" rows="3" required data-formulera="anteckning" data-renskriv>{{ g.forslag or "" }}</textarea>
+                <textarea id="avsluta-{{ g.id }}" data-hen name="anteckning" maxlength="500" minlength="10" rows="3" required data-formulera="anteckning" data-renskriv>{{ g.forslag or "" }}</textarea>
             </div>
             <button type="submit" class="vantar-avsluta-knapp">Avsluta ärendet</button>
         </form>

@@ -126,7 +126,7 @@
     {% endif %}
     <div class="form-row"><label for="anmal-vad">Berätta med egna ord *</label>
         <span class="formulera-falt flera-rader">
-        <textarea id="anmal-vad" name="vad" rows="7" minlength="10" maxlength="8000" required aria-describedby="anmal-vad-hjalp{% if falt == 'vad' %} fel-vad{% endif %}"
+        <textarea id="anmal-vad" data-hen name="vad" rows="7" minlength="10" maxlength="8000" required aria-describedby="anmal-vad-hjalp{% if falt == 'vad' %} fel-vad{% endif %}"
             {% if falt == 'vad' %}aria-invalid="true"{% endif %} placeholder="{{ 'Till exempel: På förmiddagen föll ett barn på Ekorren från klätterställningen (eller en elev i 8B stukade foten i trappan). Vårdnadshavare kontaktades.' if olycka else ('Till exempel: Barnet på Ekorren eller eleven i 8B har varit borta mycket den senaste månaden och verkar nedstämd.' if oro else 'Till exempel: I dag på lunchrasten knuffade två elever i 8B (eller på Ekorren/fritidshemmet) en annan elev mot ett skåp och kallade hen fula ord.') }}">{{ v.vad or "" }}</textarea></span>{{ fel_vid("vad") }}
         <div class="anmal-granska-del" data-anmal-granska-del data-bara-js hidden>
             <div class="knapprad anmal-granska-rad">
@@ -176,7 +176,7 @@
             {% for x in anmal_hur %}<label class="urval-chip"><input type="radio" name="hur" value="{{ x }}"{% if v.hur == x %} checked{% endif %}> <span>{{ x }}</span></label>{% endfor %}
             </div></fieldset>
         <div class="form-row"><label for="anmal-samtal">Pratade du eller någon annan vuxen med barnen eller eleverna? Vad sa de?</label>
-            <textarea id="anmal-samtal" name="samtal" rows="3" maxlength="4000" placeholder="Till exempel: Jag frågade vad som hände. Barnet eller eleven berättade att det hänt flera gånger under veckan.">{{ v.samtal or "" }}</textarea></div>
+            <textarea id="anmal-samtal" data-hen name="samtal" rows="3" maxlength="4000" placeholder="Till exempel: Jag frågade vad som hände. Barnet eller eleven berättade att det hänt flera gånger under veckan.">{{ v.samtal or "" }}</textarea></div>
     </details>
     {% endif %}
     {% if utkast %}{% if filer %}

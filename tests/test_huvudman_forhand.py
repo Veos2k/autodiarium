@@ -261,3 +261,16 @@ def test_ai_text_i_arendet_visar_inte_kon(env):
         assert asyncio.run(formulera.formulera("begaran", "allt om pojken")) == "Pojken sa att han var ledsen."
     finally:
         formulera._llm = gammal
+
+
+def test_paminnelsen_om_hen_finns_under_falten_och_far_orden_fran_servern(env):
+    """AH9: app.js visar en påminnelse under fält med data-hen när någon själv skriver han eller hon. Texten stoppas inte."""
+    from test_eht_huvudman import INFORMERA, nytt_krankningsarende, skicka, uppgift
+    client, db = env
+    logga_in(client, "EHT")
+    aid = nytt_krankningsarende(client)
+    uid = uppgift(db, aid, "INFORMERA_REKTOR")
+    s = BeautifulSoup(client.get(f"/eht/arenden/{aid}/uppgifter/{uid}").text, "html.parser")
+    assert s.select_one('textarea[name="vad"]').has_attr("data-hen")
+    assert {"han", "hennes", "flickan", "son"} <= set(s.select_one("script[data-kon-ord]")["data-kon-ord"].split("|"))
+    assert skicka(client, aid, uid, {**INFORMERA, "vad": "Hon grät."}).status_code == 200

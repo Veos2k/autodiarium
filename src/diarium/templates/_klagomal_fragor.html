@@ -15,7 +15,7 @@
         {% if far_rektor %}
         <form hx-post="/api/klagomal/{{ arende_id }}/fraga/{{ f.id }}/svar" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" class="klagomal-svar">
             <label for="sv-{{ f.id }}">{{ "Ditt svar" if user.roll == "BESLUTSFATTARE" else "Rektorns svar" }}</label>
-            <textarea id="sv-{{ f.id }}" name="svar" rows="2" maxlength="2000">{{ f.svar or "" }}</textarea>
+            <textarea id="sv-{{ f.id }}" data-hen name="svar" rows="2" maxlength="2000">{{ f.svar or "" }}</textarea>
             {# Spara och Ta bort på samma rad (skärmbilden 2026-11-13). #}
             <span class="knapprad"><button type="submit" class="sekundar liten">Spara svaret</button>
             {% if far_styrelse %}<button type="button" class="sekundar liten" hx-post="/api/klagomal/{{ arende_id }}/fraga/{{ f.id }}/ta-bort"
@@ -40,7 +40,7 @@
 <form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button" class="klagomal-yttrande-form">
     <input type="hidden" name="steg" value="yttrande">
     <div class="form-row"><label for="yt-text">Ditt yttrande</label>
-        <textarea id="yt-text" name="yttrande_text" rows="5" maxlength="5000">{{ k.yttrande_text or "" }}</textarea>
+        <textarea id="yt-text" data-hen name="yttrande_text" rows="5" maxlength="5000">{{ k.yttrande_text or "" }}</textarea>
         <small>Skriv vad du har utrett och vad skolan gör. Har du svarat på alla frågor kan du lämna rutan tom. Styrelsen läser texten utan namn.</small></div>
     <p class="knapprad"><button type="submit">Yttrandet är klart</button></p></form>
 {% endif %}

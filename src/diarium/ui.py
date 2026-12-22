@@ -371,6 +371,8 @@ from .service import ARENDE_TYPER, BEGARAN_TYPER  # noqa: E402
 KODER.update(ARENDE_TYPER)
 KODER.update(BEGARAN_TYPER)
 jinja_env.globals["arende_typer"] = ARENDE_TYPER
+from .eht_anonym import KON_ORD  # noqa: E402
+jinja_env.globals["kon_ord"] = "|".join(KON_ORD)  # påminnelsen under fält med data-hen (app.js)
 # Två sorters klagomål och vad de gäller (K7–K11, docs/plan/2026-11-16_styrelsens_sidor.md).
 from .service import KLAGOMAL_TYPER, OMRADEN, huvudman_ord  # noqa: E402
 from . import inlamning as _inlamning

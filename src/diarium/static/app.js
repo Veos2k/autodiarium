@@ -7557,3 +7557,35 @@ document.addEventListener('click', (e) => {
     const vakt = new IntersectionObserver(poster => poster.forEach(p => p.target.classList.toggle('lys', p.isIntersecting)), {threshold: 1});
     knappar.forEach(k => vakt.observe(k));
 })();
+
+// Påminnelsen om hen (användaren 2026-12-22): han, hon, son eller flicka i en text om en elev avslöjar vem det gäller och
+// är svårt att maska i en begäran. Texten ändras aldrig, och går att spara. Orden kommer från eht_anonym.KON_ORD.
+(() => {
+    const lista = document.querySelector('script[data-kon-ord]')?.dataset.konOrd;
+    if (!lista) return;
+    const monster = new RegExp('(?<![\\p{L}\\p{N}])(?:' + lista + ')s?(?![\\p{L}\\p{N}])', 'giu');
+    const tipsFor = f => {
+        const rad = f.closest('.form-row') || f.parentElement;
+        let p = rad.querySelector(':scope > .hen-tips');
+        if (!p) {
+            p = document.createElement('small');
+            p.className = 'hen-tips'; p.setAttribute('role', 'status');
+            rad.append(p);
+        }
+        return p;
+    };
+    const kolla = (f, skriver) => {
+        // Medan personen skriver räknas bara avslutade ord: annars blinkar tipset till vid "han" i "handen".
+        const text = skriver && f.selectionEnd === f.value.length ? f.value.replace(/\p{L}+$/u, '') : f.value;
+        const ord = [...new Set((text.match(monster) || []).filter(o => o !== 'Hans').map(o => o.toLowerCase()))].slice(0, 3);
+        const ny = ord.length ? 'Här står ' + ord.map(o => '”' + o + '”').join(', ')
+            + '. Skriv gärna hen eller eleven: annars kan det synas vem det gäller om texten lämnas ut.' : '';
+        const p = tipsFor(f);
+        if (p.textContent !== ny) p.textContent = ny;
+    };
+    document.addEventListener('input', e => { if (e.target.matches?.('[data-hen]')) kolla(e.target, true); });
+    document.addEventListener('focusout', e => { if (e.target.matches?.('[data-hen]')) kolla(e.target); });
+    const alla = () => document.querySelectorAll('[data-hen]').forEach(f => kolla(f));
+    document.addEventListener('htmx:afterSettle', alla);
+    alla();
+})();

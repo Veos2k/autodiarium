@@ -25,6 +25,7 @@ utreda (6 kap. 10 a §) och behöver veta vad som hände (`2026-11-12_huvudmanne
 | AH6 | Huvudmannen och revisorn får inte se elevens kön (användaren 2026-12-22: "any mention of gender should be avoided"). Koden byter orden i allt de läser (`eht_anonym.utan_kon`, i `tvatta`): han och hon blir hen, pojken blir eleven, son blir barn. Kopior från före beslutet byts när de visas. Skriver rektorn ett sådant ord i anmälan stoppas den. AI-stödet skriver så från början (`eht_ai.HEN`), också i elevhälsans egna formulär |
 | AH7 | Rektorn kan ändra *Hur?* före utskicket. AI-stödet ombeds inte att skriva datum i stället för "i går": provat 2026-12-22, det räknade fel på år och dag. *När hände det?* räcker |
 | AH8 | Samma sak i allt AI-stödet skriver i ett elevärende, i tjänsteanteckningar, anmälningar, klagomål och beskrivningar, inte bara det huvudmannen läser (användaren 2026-12-22: "for the entire description as it could reveal or be hard to mask in a begäran"). Koden byter orden innan texten sparas eller föreslås (`eht_anonym.utan_kon_ai`), också i citat. Namnen står kvar i skolans egna texter. Det en människa skriver själv ändras inte, och inte heller den ursprungliga anmälan eller texten i en begäran |
+| AH9 | Skriver någon själv han, hon, son eller flicka i ett fält om en elev står en kort påminnelse under fältet (användaren 2026-12-22). Den stoppar ingenting och ändrar ingen text (`data-hen` i `app.js`, orden från `eht_anonym.KON_ORD`) |
 
 Kvar för rektorn att se: ord som också betyder annat ("mor", "far", "modern", "man") byts inte.
 
@@ -35,4 +36,4 @@ Kvar för rektorn att se: ord som också betyder annat ("mor", "far", "modern", 
 | `huvudman_forhand`, overrides i `anmal_krankning`, nedåt-omprövning i `omprova_allvar` (`eht.py`) | Klar |
 | Förhandsgranskning, ändringsdel, omprövning och kryssruta i `eht_arende.html` + `ui.py` + `app.css` + `app.js` | Klar |
 | Tester (1866 passed) + visuell verifiering i Chrome på `https://alien.1-up.se/eht/arenden/23` | Klar |
-| AH1–AH8 (2026-12-22) | Klar |
+| AH1–AH9 (2026-12-22) | Klar |

@@ -92,7 +92,7 @@ Larmet skickades {{ (l.skickad_at | datum).split(" ")[0] }}: {{ l.skal }}. Rekto
 <label for="omprova-allvar">Vad gäller det?</label>
 <select id="omprova-allvar" name="allvar" required><option value="">Välj</option>{% for v in lag_allvar %}<option>{{ v }}</option>{% endfor %}</select>
 <label for="omprova-skal">Varför? Skriv kort, utan namn.</label>
-<textarea id="omprova-skal" name="skal" rows="2" maxlength="500" required></textarea>
+<textarea id="omprova-skal" data-hen name="skal" rows="2" maxlength="500" required></textarea>
 <button type="submit">Lägg till steget Anmäl till huvudman</button>
 </form>
 </details>
@@ -134,9 +134,9 @@ Larmet skickades {{ (l.skickad_at | datum).split(" ")[0] }}: {{ l.skal }}. Rekto
 <summary>Ändra uppgifterna innan du skickar</summary>
 <div class="huvudman-andra-inre">
     <div class="form-row"><label for="hm-sammanfattning">Vad har hänt? (inga namn, ingen klass, inte han eller hon)</label>
-        <textarea id="hm-sammanfattning" name="sammanfattning" rows="6" maxlength="2000" data-hm-kalla="sammanfattning">{{ v.sammanfattning }}</textarea></div>
+        <textarea id="hm-sammanfattning" data-hen name="sammanfattning" rows="6" maxlength="2000" data-hm-kalla="sammanfattning">{{ v.sammanfattning }}</textarea></div>
     <div class="form-row"><label for="hm-atgarder">Vad har skolan gjort hittills? (inga namn)</label>
-        <textarea id="hm-atgarder" name="atgarder" rows="3" maxlength="2000" data-hm-kalla="atgarder">{{ v.atgarder }}</textarea></div>
+        <textarea id="hm-atgarder" data-hen name="atgarder" rows="3" maxlength="2000" data-hm-kalla="atgarder">{{ v.atgarder }}</textarea></div>
     <div class="tvakol">
         <div class="form-row"><label for="hm-datum">När hände det?</label>
             <input type="date" id="hm-datum" name="datum" value="{{ v.datum or '' }}" data-hm-kalla="datum"></div>
@@ -172,7 +172,7 @@ Larmet skickades {{ (l.skickad_at | datum).split(" ")[0] }}: {{ l.skal }}. Rekto
         <div class="form-row"><label for="ej-anmala-allvar">Ny bedömning</label>
             <select id="ej-anmala-allvar" name="allvar" required>{% for v in ej_lag_allvar %}<option value="{{ v }}">{{ v }}</option>{% endfor %}</select></div>
         <div class="form-row"><label for="ej-anmala-skal">Varför ska det inte anmälas? Skriv kort, utan namn.</label>
-            <textarea id="ej-anmala-skal" name="skal" rows="2" maxlength="500" required></textarea></div>
+            <textarea id="ej-anmala-skal" data-hen name="skal" rows="2" maxlength="500" required></textarea></div>
         <div class="knapprad"><button type="submit" class="sekundar">Ändra bedömning — anmäl inte</button></div>
     </form>
 </div>
@@ -276,7 +276,7 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
 <form hx-post="/api/eht/arenden/{{ arende.id }}/komplettering" hx-disabled-elt="find button" novalidate>
     <div class="form-row"><label for="kompl-fragor">Frågor, en per rad</label>
     <small class="hjalp">Anmälaren svarar via en länk i ett mejl. Den gäller i 14 dagar. Sidan visas utan inloggning, så skriv inga namn.</small>
-    <textarea id="kompl-fragor" name="fragor" rows="3" maxlength="1200" placeholder="Vad sa eleverna när du pratade med dem?"></textarea></div>
+    <textarea id="kompl-fragor" data-hen name="fragor" rows="3" maxlength="1200" placeholder="Vad sa eleverna när du pratade med dem?"></textarea></div>
     <button type="submit" class="sekundar">Skicka frågorna</button>
 </form>
 </details>
@@ -505,7 +505,7 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
 <form hx-post="/api/arenden/{{ arende.id }}/avsluta" hx-disabled-elt="button" hx-confirm="Ärende {{ arende.arende_nr }} avslutas. Fortsätt?">
     <div class="form-row">
         <label for="avsluta-anteckning">Vad utreddes, och vad gjordes? (inga namn)</label>
-        <textarea id="avsluta-anteckning" name="anteckning" maxlength="500" minlength="10" rows="4" required data-formulera="anteckning" data-renskriv>{{ forslag_avslut or "" }}</textarea>
+        <textarea id="avsluta-anteckning" data-hen name="anteckning" maxlength="500" minlength="10" rows="4" required data-formulera="anteckning" data-renskriv>{{ forslag_avslut or "" }}</textarea>
         {% if forslag_avslut %}<small class="hjalp">Förslaget är hämtat ur formulären i ärendet. Läs det och ändra om något saknas.</small>{% endif %}
     </div>
     <button type="submit">Avsluta ärendet</button>

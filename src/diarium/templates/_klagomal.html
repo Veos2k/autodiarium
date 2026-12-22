@@ -192,7 +192,7 @@
 <form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button" class="klagomal-yttrande-form">
     <input type="hidden" name="steg" value="yttrande">
     <div class="form-row"><label for="yt-text">Rektorns yttrande</label>
-        <textarea id="yt-text" name="yttrande_text" rows="4" maxlength="5000"></textarea>
+        <textarea id="yt-text" data-hen name="yttrande_text" rows="4" maxlength="5000"></textarea>
         <small>Kom yttrandet på papper, muntligt eller i ett mejl? Skriv av det här, så att styrelsen kan läsa det. Har rektorn svarat på alla frågor kan rutan vara tom.</small></div>
     <div class="form-row"><label class="kryss"><input type="checkbox" name="muntligt" value="1"> Yttrandet lämnades muntligt</label></div>
     <p class="knapprad"><button type="submit"{% if nu_steg != "svar" %} class="sekundar"{% endif %}>Rektorn har lämnat yttrandet</button></p></form>
@@ -271,7 +271,7 @@
 <form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" class="klagomal-atgard-form" id="klagomal-atgard">
     <input type="hidden" name="steg" value="atgardad">
     <div class="form-row"><label for="at-text">{{ "Din återrapport" if user.roll == "BESLUTSFATTARE" else "Rektorns återrapport" }}</label>
-        <textarea id="at-text" name="atgard_text" rows="4" maxlength="5000" required>{{ k.atgard_text or "" }}</textarea>
+        <textarea id="at-text" data-hen name="atgard_text" rows="4" maxlength="5000" required>{{ k.atgard_text or "" }}</textarea>
         <small>Skriv vad skolan har gjort åt bristen{% if k.atgard_senast %}. Senast {{ k.atgard_senast | dag }}{% endif %}. Styrelsen läser texten utan namn.</small></div>
     <p class="knapprad"><button type="submit"{% if nu_steg != "atgard" %} class="sekundar"{% endif %}>Skicka återrapporten till styrelsen</button></p></form>
 {% endif %}
