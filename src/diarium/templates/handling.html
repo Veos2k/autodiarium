@@ -13,6 +13,13 @@
 {{ stegrad(["Lägg till", "Granska"], h_nu, "Var handlingen är i processen") }}
 {% if skydd_har(user, handling_id=handling.id) %}{% from "_skydd.html" import skydd_notis %}{{ skydd_notis("diariet") }}{% endif %}
 <h2>{{ handling.beskrivning or "Ingen beskrivning ännu" }}</h2>
+{% if gor_nu %}
+{# Den som kom hit från sitt ärende letade efter något att göra (användaren 2026-12-22, NS4). #}
+<section class="gor-nu vanta" id="inget-har">
+    <p><strong>Du behöver inte göra något på den här sidan.</strong> Här kan du läsa handlingen.</p>
+    <p class="knapprad"><a class="knapp" href="/arenden/{{ handling.arende_id }}#gor-nu">Tillbaka till det du ska göra</a></p>
+</section>
+{% endif %}
 <p class="filrad" id="filer">{% if handling.gallrad_at %}Filen är borttagen ({{ "makulerad" if handling.makulerad_at else "gallrad" }}).{% elif revisor_skyddad_ingen_maskad %}Maskerad version saknas (sekretessmarkerad handling).{% else %}{% for file in files %}{% if file.roll == "OCR" %}<a href="/filer/{{ file.id }}{% if revisor_skal %}?skal={{ revisor_skal | urlencode }}{% endif %}" target="_blank" rel="noopener">Text som AI-stödet har läst ur bilden</a> <small>(maskinläst, kan innehålla fel)</small>{% else %}Fil: <a href="/filer/{{ file.id }}{% if revisor_skal %}?skal={{ revisor_skal | urlencode }}{% endif %}" target="_blank" rel="noopener">{{ file.filename }}</a> <small>(öppnas i en ny flik)</small>{% endif %}{{ " · " if not loop.last }}{% else %}Inga filer.{% endfor %}{% endif %}</p>
 
 {% if dubbletter %}

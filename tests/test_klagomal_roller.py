@@ -341,7 +341,8 @@ def test_kr1_kr2_kr3_vem_markerar_aterrapporterar_och_avslutar(env):
     _byt(client, "EHT")
     assert client.post(f"/api/arenden/{aid_s}/uppgift/{upp['SKOLA_SVARA']}/klar", headers=_h(client)).status_code == 403
     _byt(client, "BESLUTSFATTARE")
-    assert len(BeautifulSoup(client.get(f"/arenden/{aid_s}").text, "html.parser").select("form[hx-post$='/klar']")) == 2
+    assert len(BeautifulSoup(client.get(f"/arenden/{aid_s}").text, "html.parser").select(
+        "#uppgifter-lista form[hx-post$='/klar']")) == 2  # listan; rutan Gör det här nu har en egen knapp (NS1)
     for mall in ("SKOLA_BEKRAFTA", "SKOLA_SVARA"):
         assert client.post(f"/api/arenden/{aid_s}/uppgift/{upp[mall]}/klar", headers=_h(client)).status_code == 200
     assert _q(db, "SELECT COUNT(*) AS n FROM arende_uppgift WHERE arende_id = ? AND klar_at IS NULL", (aid_s,))[0]["n"] == 0

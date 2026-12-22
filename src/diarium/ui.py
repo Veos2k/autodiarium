@@ -2254,9 +2254,10 @@ def register_ui_routes(app):
                 and _namnvakt(conn, id, arende_dict.get("rubrik"))
             )
             from .personal_uppgift import personal_kandidater as _personal_kandidater
+            from .nasta_steg import nasta_steg as _nasta_steg
             html = render_template("arende.html", {
                 "active": aktiv, "mal": svc_mal_dagar(conn), "oprovade": oprovade,
-                "namnvakt_varning": namnvakt_varning,
+                "namnvakt_varning": namnvakt_varning, "gor_nu": _nasta_steg(conn, user, id),
                 "deltagare": deltagar_lista(conn, id), "uppgifter": uppgift_lista(conn, id),
                 "bara_rektorn": bara_rektorn,  # rektorns uppgifter har ingen knapp för andra (KR1)
                 "deltagar_roller": DELTAGAR_ROLLER, "elevarende_typer": ELEVARENDE_TYPER, "a_nu": arende_fas(conn, id, arende_dict["status_kod"]),
@@ -4698,7 +4699,11 @@ def register_ui_routes(app):
             sekr_jobb = (_jobb_handling(conn, id, user["roll"])
                          if handling.get("granskad_av") and handling.get("sekretess_ai_begard_at") else None)
             from . import bladdra as _bladdra_g
+            from .nasta_steg import nasta_steg as _nasta_steg
+            gor_nu = (_nasta_steg(conn, user, handling["arende_id"])
+                      if handling.get("arende_id") and handling.get("granskad_av") else None)
             html = render_template("handling.html", {
+                "gor_nu": gor_nu if gor_nu and gor_nu["lage"] not in ("klar", "vanta") else None,
                 "active": aktiv,
                 "user": user,
                 "handling": handling,

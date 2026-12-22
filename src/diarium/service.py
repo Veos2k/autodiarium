@@ -6001,6 +6001,16 @@ def uppgift_klar(conn, arende_id, uppgift_id, aktor=("SYSTEM", None), klar_at=No
              fore=json.dumps({"klar_at": None}, ensure_ascii=False),
              efter=json.dumps({"klar_at": nu, "klar_av": klar_av}, ensure_ascii=False),
              kanal="arende_uppgift", aktor_id=aktor[1])
+        if u["mall"] == "FOREMAL_ATERLAMNA":
+            # Föremålet är tillbaka: rektorns uppgift att följa upp det är gjord. Samma regel som när läraren markerar
+            # återlämnandet på sin sida (personal_uppgift).
+            for r in conn.execute("SELECT id FROM arende_uppgift WHERE arende_id = ? AND mall = 'FOREMAL_ESKALERAD' "
+                                  "AND klar_at IS NULL", (arende_id,)).fetchall():
+                conn.execute("UPDATE arende_uppgift SET klar_at = ?, klar_av = ? WHERE id = ?", (nu, klar_av, r["id"]))
+                logg(conn, aktor[0], "UPDATE", "arende_uppgift", r["id"],
+                     fore=json.dumps({"klar_at": None}, ensure_ascii=False),
+                     efter=json.dumps({"klar_at": nu, "klar_av": klar_av, "via": "FOREMAL_ATERLAMNA"}, ensure_ascii=False),
+                     kanal="arende_uppgift", aktor_id=aktor[1])
     return {"id": uppgift_id, "klar_at": nu, "klar_av": klar_av}
 
 

@@ -15,6 +15,20 @@ som står under GD1–GD4. Allt annat i tabellen är granskningens förslag i de
 | **D1** | **En enstaka kränkning som löses på plats** kan sparas tyst igen: valet ENSTAKA i anmälan. Ingen får ett meddelande. Upprepas det säger systemet till (eht_vanlig finns kvar sedan 2026-11-01). Ersätter det borttagna valet från 2026-11-23. |
 | **P0** | Den öppna demon har ingen systemadministratör och byter inte e-postserver (`auth.demo_last`). |
 
+## Gör det här nu (användaren 2026-12-22)
+
+Rektorn, som inte är van vid datorer, öppnade ett försenat ärende och förstod inte vad som var försenat, var det stod
+eller vilken knapp som gällde. Beslut av användaren: sidan ska förklara sig själv. Detaljerna är förslag.
+
+| Id | Regel |
+|---|---|
+| NS1 | Överst på ett ärende (`/arenden/{id}`) står rutan **Gör det här nu** för den som har något att göra där: en fråga, vad man gör om svaret är nej, och knappen. En sak i taget: nästa visas när knappen är klickad, sist Avsluta ärendet och Du är klar här. Knappen lyser till när sidan öppnas (inte när datorn är inställd på mindre rörelse). |
+| NS2 | Tiden sägs med ett datum ("Det skulle ha varit klart 17 december"), inte bara "Försenad 2 arbetsdagar". |
+| NS3 | Ett omhändertaget föremål som lyfts till rektorn: rektorn får lärarens två frågor. När föremålet är tillbaka blir också rektorns egen uppgift klar, som när läraren själv markerar det. |
+| NS4 | På en granskad handling i ett sådant ärende står att man inte behöver göra något där, och en knapp tillbaka. ?-hjälpen på båda sidorna säger samma sak som rutan. |
+| NS5 | Idag visar ett ärende en gång, med det som ska göras i klartext. |
+| NS6 | Uppgiftslistan: en liten knapp **Gjord** på samma rad, Försenad i rött, och formuläret för en ny uppgift hopfällt under listan. |
+
 ## Status
 
 | Del | Vad | Status |
@@ -39,3 +53,4 @@ som står under GD1–GD4. Allt annat i tabellen är granskningens förslag i de
 | D8 | Personalingång: det som väntar först | Klart. Olycksfall står kvar bland de vanliga valen |
 | D9 | Styrelsen: en lista inför nästa möte | Klart. Rubriken heter Att göra |
 | D10 | Temats bild (GD4) | Klart |
+| NS1–NS6 | Gör det här nu | Klart |

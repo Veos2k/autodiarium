@@ -110,6 +110,7 @@ def att_gora(conn, user, now=None):
     försenade först. Varje punkt har ett id, en fas, en text och en länk."""
     from .service import stockholm_now, arende_fas
     from .delegation import kan_besluta
+    from .nasta_steg import IDAG, nasta_steg
     from . import semesterlage
     now = now or stockholm_now()
     roll, uid = user["roll"], user["id"]
@@ -246,10 +247,10 @@ def att_gora(conn, user, now=None):
                 continue
             if a["typ"] not in ELEVARENDE_TYPER and roll == "EHT":
                 continue
-        if a["typ"] == "KLAGOMAL_SKOLA" and conn.execute(
+        if a["typ"] not in ELEVARENDE_TYPER and conn.execute(
                 f"SELECT 1 FROM arende_uppgift WHERE arende_id = ? AND ansvarig IN ({ph_mina}) AND klar_at IS NULL",
                 (a["id"], *mina_ids)).fetchone():
-            continue  # uppgiften nedan är raden för klagomålet: en rad, inte tre (granskningen 2026-11-18, F3)
+            continue  # uppgiften nedan är raden för ärendet: en rad, inte två (F3 2026-11-18, alla typer sedan 2026-12-22, NS5)
         oppna_kand.append(a)
     faser = arende_faser(conn, [a["id"] for a in oppna_kand
                                 if a["typ"] not in ELEVARENDE_TYPER and a["typ"] != "GDPR_RADERING"])
@@ -281,11 +282,13 @@ def att_gora(conn, user, now=None):
             ut.append(("prova", f"{vad}. Allt är gjort: skriv resultatet och avsluta ärendet{via}", f"/arenden/{a['id']}#avsluta",
                        tid, prio, f"a{a['id']}"))
         else:
+            nu = nasta_steg(conn, user, a["id"], now) if a["tilldelad_id"] else None
             ut.append(("in" if fas_nr == 1 else "samla",
-                       vad + ("" if a["tilldelad_id"] else ". Ingen ansvarar för det än") + via,
+                       vad + (f". {nu['fraga']}" if nu and nu["lage"] == "uppgift" else "")
+                       + ("" if a["tilldelad_id"] else ". Ingen ansvarar för det än") + via,
                        f"/arenden/{a['id']}", tid, prio, f"a{a['id']}"))
     from . import eht_mallar as M
-    huvudman, huvudman_typer, skola_klagomal = [], set(), set()
+    huvudman, huvudman_typer, en_rad = [], set(), set()
     for u in conn.execute(f"SELECT u.id, u.arende_id, u.text, u.tidsmal_at, u.mall, u.ansvarig, a.arende_nr, a.typ FROM arende_uppgift u "
                           f"JOIN arende a ON a.id = u.arende_id WHERE u.ansvarig IN ({ph_mina}) AND u.klar_at IS NULL "
                           # Huvudmans begäran besvaras också i ett avslutat ärende (G46).
@@ -314,15 +317,15 @@ def att_gora(conn, user, now=None):
             tid, _niva = incident_tid_kvar(u["tidsmal_at"], now)
             ut.append(("in", f"Personuppgiftsincident i ärende {u['arende_nr']}: anmäl till IMY senast "
                              f"{u['tidsmal_at'][:16].replace('T', ' kl. ')}, eller skriv varför det inte behövs{via}",
-                       f"/arenden/{u['arende_id']}#uppgifter-lista", tid, -1, f"u{u['id']}"))
+                       f"/arenden/{u['arende_id']}#gor-nu", tid, -1, f"u{u['id']}"))
             continue
-        if u["typ"] == "KLAGOMAL_SKOLA" and (u["mall"] or "").startswith("SKOLA_"):
-            # Ett klagomål till skolan står en gång: som nästa uppgift (K9, granskningen 2026-11-18, F3).
-            if u["arende_id"] in skola_klagomal:
+        if (u["mall"] or "").startswith(("SKOLA_", "FOREMAL_")):
+            # Ett klagomål till skolan och ett omhändertaget föremål står en gång: som nästa uppgift (F3 2026-11-18).
+            if u["arende_id"] in en_rad:
                 continue
-            skola_klagomal.add(u["arende_id"])
-        ut.append(("samla", f"Uppgift i ärende {u['arende_nr']}: {u['text']}{via}",
-                   f"/arenden/{u['arende_id']}#uppgifter-lista", tid, prio, f"u{u['id']}"))
+            en_rad.add(u["arende_id"])
+        text = f"Ärende {u['arende_nr']}: {IDAG[u['mall']]}" if u["mall"] in IDAG else f"Uppgift i ärende {u['arende_nr']}: {u['text']}"
+        ut.append(("samla", text + via, f"/arenden/{u['arende_id']}#gor-nu", tid, prio, f"u{u['id']}"))
     # Klagomål där rektorn har något att göra (skollagen 4 kap. 8 §, användaren 2026-11-10): yttrandet till styrelsen,
     # eller att åtgärda det styrelsen har beslutat.
     from .klagomal import att_gora_rektor
@@ -515,6 +518,20 @@ _SIDOR = [
 ]
 
 
+def _nu_pa_sidan(conn, user, vag):
+    """Det användaren ska göra nu, på ärendets sida och på en granskad handling i ärendet (nasta_steg, NS4)."""
+    from .nasta_steg import nasta_steg
+    m = re.fullmatch(r"/(arenden|handlingar)/(\d+)", vag)
+    if not m:
+        return None
+    aid = int(m.group(2))
+    if m.group(1) == "handlingar":
+        h = conn.execute("SELECT arende_id FROM handling WHERE id = ? AND granskad_av IS NOT NULL", (aid,)).fetchone()
+        aid = h["arende_id"] if h else None
+    nu = nasta_steg(conn, user, aid) if aid else None
+    return nu if nu and nu["lage"] not in ("klar", "vanta") else None
+
+
 def sidtext(conn, user, sida):
     """Guidens kommentar till sidan: {fas, fas_namn, text}. Sidor med ett läge (handling, begäran) får en text för läget."""
     vag = (sida or "/").split("?")[0].split("#")[0] or "/"
@@ -531,6 +548,11 @@ def sidtext(conn, user, sida):
         elif h:
             fas, text = "samla", ("Handlingen är granskad." + ("" if h["arende_id"] else " Den hör inte till något ärende än. "
                                   "Hör den till en sak? Klicka Lägg i ett ärende."))
+    nu = _nu_pa_sidan(conn, user, vag)
+    if nu:
+        fas, text = "samla", (nu["fraga"].rstrip(".?!") + ("?" if nu["fraga"].endswith("?") else ".") + " " + nu["gor"]).strip()
+        if m:
+            text = "Du behöver inte göra något på den här sidan. Handlingen är redan granskad."
     # Revisorn öppnar inte begärandena: sidan kommer från webbläsaren och ger inget om en begäran (säkerhetsgranskningen pass 03).
     m = re.fullmatch(r"/begaran/(\d+)", vag) if (user or {}).get("roll") != "REVISOR" else None
     if m:
@@ -673,6 +695,13 @@ def instruktion(conn, user, sida):
     if re.fullmatch(r"/handlingar/\d+", vag) and (user or {}).get("roll") != "ADMIN":
         steg = ["Öppna filen och läs uppgifterna.", "Registratorn granskar och rättar uppgifterna.",
                 "Har du en fråga om handlingen? Klicka Fråga AI, eller fråga registratorn."]
+    nu = _nu_pa_sidan(conn, user, vag)
+    if nu and vag.startswith("/arenden/"):
+        knapp = nu.get("knapp") or ("Avsluta ärendet" if nu["lage"] == "avsluta" else "Lägg till")
+        steg = ["Läs rutan Gör det här nu, överst på sidan.", f"Klicka på knappen {knapp} när det stämmer.",
+                "Då visar rutan nästa sak. Resten av sidan behöver du inte läsa."]
+    elif nu:
+        steg = ["Läs handlingen om du vill veta mer.", "Klicka på Tillbaka till det du ska göra."]
     if vag == "/skapa" and (user or {}).get("roll") == "HUVUDMAN":
         steg = ["Dra in mejlet eller filerna du fick (eller klicka och välj) så fyller AI-stödet i fälten som förslag.",
                 "Kontrollera rubriken (utan personnamn), området, datumet och sammanfattningen, och ändra det som inte stämmer.",

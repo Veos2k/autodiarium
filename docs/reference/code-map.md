@@ -38,6 +38,7 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `handelser.py` | *Sedan sist*: what other users have done since your previous login, read from the log. Shows only some actions; never the AI's, logins, reads or chat. |
 | `idag.py` | *Allt som pågår* on Idag: open requests (phase from `service.begaran_fas`, time status) and open cases, at most 10 of each. |
 | `guide.py` | The fixed texts: the next step on each page, the *Väntar på dig* list, the phases and flows, receipts (`KLART`, `KLART_API`), the AI's state for a document. No AI. |
+| `nasta_steg.py` | The box *Gör det här nu* at the top of a case: one question at a time with its button, for the person who has something to do there. Also the row text on Idag for confiscated items. No AI. |
 | `datumformat.py` | Date formats per user |
 | `soklista.py` | Search and lists: free text over all details and the documents' text, filters, sorting, paging, CSV cells |
 | `statistik.py` | Aggregated statistics: bucket functions, series, and all metric queries (counts, medians, distributions) |

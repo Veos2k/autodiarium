@@ -148,7 +148,8 @@ def test_rektorn_ser_klagomalet_en_gang(env):
     _byt(client, "BESLUTSFATTARE")
     rader = _vantar(client, aid)
     assert len(rader) == 1, rader
-    assert BEKRAFTA in rader[0][1] and rader[0][0] == f"/arenden/{aid}#uppgifter-lista", rader
+    # Länken går till rutan Gör det här nu, överst (användaren 2026-12-22, NS1), inte till listan längre ner.
+    assert BEKRAFTA in rader[0][1] and rader[0][0] == f"/arenden/{aid}#gor-nu", rader
     uid = _q(db, "SELECT id FROM arende_uppgift WHERE arende_id = ? AND mall = 'SKOLA_BEKRAFTA'", (aid,))[0]["id"]
     assert client.post(f"/api/arenden/{aid}/uppgift/{uid}/klar", headers=_h(client)).status_code == 200
     rader = _vantar(client, aid)
