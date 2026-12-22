@@ -107,6 +107,11 @@ def test_bk1_bk2_franvaro_huvudman_och_hemkommun_visar_kvar_sedan_klar(env):
     nasta0 = s0.select_one("#eht-uppgifter tr.eht-nasta")
     assert nasta0 is not None and f"/uppgifter/{anm_uid}" in nasta0.decode()
 
+    # AH5: huvudmannen läser Kort om läget, så ett namn stoppas.
+    namn = client.post(f"/api/eht/arenden/{aid}/uppgifter/{anm_uid}", headers=cid(client),
+                       data={"omfattning": "Över 20 procent", "sammanfattning": "Kalle är sällan i skolan."})
+    assert namn.status_code == 400 and "Kalle" in namn.json()["detail"] and namn.headers["X-Fel-Falt"] == "sammanfattning"
+
     # Steg 1: Bo anmäler frånvaron till huvudman.
     r1 = client.post(
         f"/api/eht/arenden/{aid}/uppgifter/{anm_uid}",
@@ -140,6 +145,11 @@ def test_bk1_bk2_franvaro_huvudman_och_hemkommun_visar_kvar_sedan_klar(env):
     assert s2.select_one(f'a[href="/eht/arenden/{aid}/uppgifter/{folj_uid}"]') is not None
     # Borta från Bo:s Idag-lista.
     assert f"/eht/arenden/{aid}" not in _soup(client, "/").select_one("#att-gora").decode()
+
+    _byt(client, "HUVUDMAN")
+    rid = rader(db, "SELECT id FROM huvudman_anmalan WHERE arende_id = ?", (aid,))
+    text = _soup(client, f"/huvudman/{rid}").select_one("#huvudman-anmalan").get_text(" ")
+    assert "Kort om läget" in text and "Utredning om frånvaro inledd." in text and "Kalle" not in text
 
 
 def test_bk1_nar_bo_sjalv_ager_elevarendet_skuffas_han_som_vanligt(env):

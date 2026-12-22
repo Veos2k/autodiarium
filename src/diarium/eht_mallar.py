@@ -139,6 +139,8 @@ MALLAR = {
         "hjalp": "Anmälan sparas i ärendet och huvudman får ett mejl med länk (adressen står under Inställningar).",
         "falt": [
             {"namn": "datum", "typ": "datum", "etikett": "När hände det?", "krav": True},
+            {"namn": "plats", "typ": "val", "etikett": "Var hände det?", "val": PLATSER},
+            {"namn": "former", "typ": "flerval", "etikett": "Hur?", "val": FORMER},
             {"namn": "allvar", "typ": "val", "etikett": "Vad gäller det?", "val": ALLVAR, "krav": True},
             {"namn": "sammanfattning", "typ": "text", "etikett": "Kort om vad som hänt", "renskriv": True, "krav": True},
             {"namn": "atgarder", "typ": "text", "etikett": "Vad skolan har gjort hittills", "renskriv": True},
@@ -226,6 +228,7 @@ MALLAR = {
     "ANMAL_HUVUDMAN_FRANVARO": {
         "titel": "Anmäl till huvudman", "knapp": "Skicka anmälan till huvudman",
         "dokument": "Anmälan till huvudman om utredning av frånvaro",
+        "hjalp": "Huvudman läser det du skriver under Kort om läget. Skriv inga namn och ingen klass, skriv till exempel eleven.",
         "falt": [
             {"namn": "omfattning", "typ": "val", "etikett": "Hur stor är frånvaron?", "val": FRANVARO_OMFATTNING, "krav": True},
             {"namn": "sammanfattning", "typ": "text", "etikett": "Kort om läget", "renskriv": True, "krav": True},

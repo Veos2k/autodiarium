@@ -292,7 +292,7 @@ A report or an alarm to the governing body (user decision 2026-10-24). The princ
 | `arende_id` | The student case |
 | `sort` | `KRANKNING`, `FRANVARO` or `LARM` |
 | `skal` | For an alarm: the reason, one of `eht.LARM_SKAL` |
-| `data` | JSON: only the choices the governing body sees (`datum`, `allvar`, `utredning_startad`, `omfattning`), never free text or names |
+| `data` | JSON: what the governing body sees (`eht.HUVUDMAN_FALT`): choices (`datum`, `plats`, `former`, `allvar`, `utredning_startad`, `omfattning`) and two short texts that the principal has read and approved, without names (`sammanfattning`, `atgarder`, AH1). The texts are removed when the report's document is disposed of |
 | `skickad_at`, `skickad_av` | When and by whom it was sent |
 | `handling_id` | The report as a document in the case (an alarm has none) |
 | `sedd_at`, `sedd_av` | When the governing body marked it as read |

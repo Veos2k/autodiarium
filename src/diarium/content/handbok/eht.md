@@ -35,7 +35,7 @@ Skolsköterskans och psykologens journaler finns inte i Autodiarium. De hör til
 
 ## Anmälan till huvudman och hemkommun
 
-- **Kränkande behandling (6 kap. 10 § skollagen):** En allvarlig eller upprepad kränkning ska anmälas. Det gäller också en kränkning från någon i personalen. Rektorn anmäler till huvudman, skyndsamt. Rektorn gör det i ärendet, under **Anmälan till huvudman**, med knappen **Skicka till huvudman**. När rektorn har skickat anmälan är rektorn klar med det steget, och EHT driver utredningen vidare. Huvudman ser vad det gäller, när det hände och hur långt skolan har kommit. Namn och detaljer stannar i elevärendet.
+- **Kränkande behandling (6 kap. 10 § skollagen):** En allvarlig eller upprepad kränkning ska anmälas. Det gäller också en kränkning från någon i personalen. Rektorn anmäler till huvudman, skyndsamt. Rektorn gör det i ärendet, under **Anmälan till huvudman**, med knappen **Skicka till huvudman**. När rektorn har skickat anmälan är rektorn klar med det steget, och EHT driver utredningen vidare. Huvudman läser kort vad som har hänt, när och var, och hur långt skolan har kommit. Inga namn och ingen klass står där.
 - **Underrättelse till hemkommunen vid frånvaro (7 kap. 22 § skollagen):** En frånvaroutredning kan inledas för en skolpliktig elev. Då ska huvudmannen snarast lämna uppgift om det till elevens hemkommun. Det gäller inte förskola. Rektorn lämnar uppgiften via kommunens säkra väg, utanför diariet. I sitt steg i frånvaroärendet registrerar rektorn när och hur det gjordes.
 
 ## Avsluta ärendet

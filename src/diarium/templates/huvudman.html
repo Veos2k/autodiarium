@@ -43,11 +43,11 @@
 </section>
 {% endif %}
 {# Huvudmannens sida (användaren 2026-10-24 kväll). Bara det huvudmannen behöver för sitt ansvar (skollagen 6 kap.
-   10 §, 7 kap. 19 a §): vad, när och var utredningen står. Namn och vad som har hänt står bara i elevärendet. #}
+   10 §, 7 kap. 19 a §): vad, när och var utredningen står. Vad som har hänt står utan namn i anmälan (AH1). Namnen står bara i elevärendet. #}
 {% set anm_oppna = rader | selectattr("oppet") | list | length %}
 <details class="kort fallbar styr-del amne-blandat" id="anmalningar">
 <summary><span class="del-ikon">{{ ikon("inkorg") }}</span><h2 id="huvudman-rubrik">Anmälningar och larm</h2><span class="kort-om">{% if olasta_n %}{{ olasta_n }} olästa · {% endif %}{% if anm_oppna %}{{ anm_oppna }} pågår{% elif rader %}{{ rader | length }} avslutade{% else %}Inga ännu{% endif %}</span></summary>
-<div class="kort-hjalp-rad"><span>Rektorns anmälningar och larm — utan namn.</span> {% call hjalp("huvudman-anm-hjalp", "Om anmälningar och larm") %}Rektorn anmäler kränkningar och frånvaroutredningar hit, och elevhälsan eller rektorn larmar om ett allvarligt elevärende. Namn och vad som har hänt står inte här, av hänsyn till sekretessen. Personerna står med alias, till exempel Elev 17: samma person har samma alias i alla ärenden. Behöver {{ "du" if styrelsen else "styrelsen" }} veta mer: öppna anmälan och begär en redovisning av rektorn.{% endcall %}</div>
+<div class="kort-hjalp-rad"><span>Rektorns anmälningar och larm — utan namn.</span> {% call hjalp("huvudman-anm-hjalp", "Om anmälningar och larm") %}Rektorn anmäler kränkningar och frånvaroutredningar hit, och elevhälsan eller rektorn larmar om ett allvarligt elevärende. Öppna anmälan för att läsa vad som har hänt. Inga namn står där, av hänsyn till sekretessen. Personerna står med alias, till exempel Elev 17: samma person har samma alias i alla ärenden. Behöver {{ "du" if styrelsen else "styrelsen" }} veta mer: öppna anmälan och begär en redovisning av rektorn.{% endcall %}</div>
 {% set olasta = rader | selectattr("sedd_at", "none") | list %}
 {% if olasta %}<p class="notis varning" role="status" id="huvudman-olasta">{{ olasta | length }} {{ "ny" if olasta | length == 1 else "nya" }} som {{ "du" if styrelsen else "styrelsen" }} inte har läst.</p>{% endif %}
 {% if rader %}

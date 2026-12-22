@@ -66,14 +66,14 @@
 {% if user.roll == "BESLUTSFATTARE" %}<p><a href="/arenden/{{ arende.id }}">Visa ärendet i diariet</a></p>{% endif %}
 
 {# Anmälan till huvudmannen (användaren 2026-10-24 kväll): rektorn läser ärendet och skickar anmälan med ett klick.
-   Huvudmannen får bara ett mejl med länk och ser, när hen loggar in, valen i anmälan och ärendets läge, inga namn. #}
+   Huvudmannen får bara ett mejl med länk och ser, när hen loggar in, anmälan utan namn och ärendets läge. #}
 {% set franvaro_anm = (uppgifter | selectattr("mall", "equalto", "ANMAL_HUVUDMAN_FRANVARO") | list | first) if arende.typ == "FRANVARO" else none %}
 {% set franvaro_vantar = franvaro_anm and not franvaro_anm.klar_at and oppet and user.roll == "BESLUTSFATTARE" %}
 {% if arende.typ == "KRANKNING" or larm or franvaro_vantar %}
 {% set hm_behover_atgard = franvaro_vantar or (arende.typ == "KRANKNING" and not huvudman_anm and (lagkrav is sameas true or lagkrav is none)) or (larm and (larm | rejectattr("sedd_at") | list)) %}
 <details class="kort fallbar eht-sektion fas-ram fas-in" id="huvudman-ruta"{% if hm_behover_atgard %} open{% endif %}>
 <summary><span class="del-ikon">{{ ikon("skicka") }}</span><h2 id="huvudman-ruta-rubrik">{% if arende.typ == "KRANKNING" or franvaro_vantar %}Anmälan till huvudman{% else %}Larm till rektorn och huvudman{% endif %}</h2><span class="kort-om">{% if huvudman_anm %}Anmäld {{ (huvudman_anm.skickad_at | datum).split(" ")[0] }}{% elif lagkrav is sameas false %}Ingen anmälan krävs{% elif franvaro_vantar or (lagkrav is sameas true) %}Väntar på anmälan{% elif larm %}Larm skickat{% else %}Kontrollera allvarlighetsgrad{% endif %}</span></summary>
-<div class="kort-hjalp-rad"><span>Skollagen 6 kap. 10 § / 7 kap. 19 a §.</span> {% call hjalp(etikett="Om anmälan till huvudman") %}Rektorn anmäler till huvudman när lagen kräver det. Huvudman får ett mejl med bara en länk och ser ärendets uppgifter utan elevens namn. Ett larm väljs när ärendet registreras.{% endcall %}</div>
+<div class="kort-hjalp-rad"><span>Skollagen 6 kap. 10 § / 7 kap. 19 a §.</span> {% call hjalp(etikett="Om anmälan till huvudman") %}Rektorn anmäler till huvudman när lagen kräver det. Huvudmannen får ett mejl med bara en länk och läser vad som har hänt, utan namn. Ett larm väljs när ärendet registreras.{% endcall %}</div>
 {# Larmet väljs vid registreringen och syns här som en symbol (användaren 2026-10-25). #}
 {% for l in larm %}<p class="eht-larm-markering" id="larm-markering"><span class="badge badge-fel eht-larm-symbol"><span aria-hidden="true">🔔</span> Larm</span>
 Larmet skickades {{ (l.skickad_at | datum).split(" ")[0] }}: {{ l.skal }}. Rektorn och huvudman fick en notis.
@@ -100,59 +100,64 @@ Larmet skickades {{ (l.skickad_at | datum).split(" ")[0] }}: {{ l.skal }}. Rekto
 {% elif lagkrav is none %}
 <p id="huvudman-oklart">Det står inte än vad kränkningen gäller. Fyll i Vad gäller det? i steget Dokumentera vad som hände. Är kränkningen allvarlig, upprepad eller gjord av någon i personalen anmäler rektorn den till huvudman.</p>
 {% elif user.roll == "BESLUTSFATTARE" and oppet %}
-<p>Kontrollera förhandsgranskningen nedan innan du skickar. Det är exakt det här som huvudmannen ser — inga namn och ingen fritext.</p>
-{% if not huvudman_adress %}<p class="notis varning" id="huvudman-ingen-adress">Huvudman har ingen e-postadress än. Anmälan sparas ändå, och huvudman ser den med ett eget konto. Registrator eller systemadmin lägger in adressen under Inställningar, Anmälningar till huvudman.</p>{% endif %}
-{% if hm_forhand %}
+<p>Läs det som står i rutan nedan. Det är allt som huvudmannen får veta nu. Namnen är bytta, till exempel mot Elev A. När ärendet är avslutat kan huvudmannen läsa hela ärendet, utan namn.</p>
+{% if not huvudman_adress %}<p class="notis varning" id="huvudman-ingen-adress">Huvudmannen har ingen e-postadress än. Anmälan sparas ändå, och huvudmannen ser den med sitt eget konto. Registratorn eller systemadministratören lägger in adressen under Inställningar, Anmälningar till huvudman.</p>{% endif %}
+{% set v = hm_forhand.varden %}
 <div class="huvudman-forhand" id="huvudman-forhand">
-<h3 class="huvudman-forhand-rubrik">Så här ser anmälan ut för huvudman (inga namn)</h3>
+<h3 class="huvudman-forhand-rubrik">Så här ser anmälan ut för huvudmannen</h3>
 <dl class="uppgifter">
-    <dt>Ärende</dt><dd>{{ hm_forhand.arende_nr }}</dd>
-    <dt>Sort av ärende</dt><dd>{{ hm_forhand.typ_text }}</dd>
-    <dt>Skickas av</dt><dd>{{ hm_forhand.av | lower }}</dd>
-    <dt>Personer</dt><dd>{% if hm_forhand.personer %}{{ alias_lankar(hm_forhand.personer, med_del=true, lankar=false) }}{% else %}<span class="varning-text">Inga deltagare kopplade än.</span> <a href="#deltagare">Lägg till under Deltagare</a>{% endif %}</dd>
-    <dt>När hände det?</dt><dd data-hm-forhand="datum">{% if hm_forhand.varden.datum %}{{ hm_forhand.varden.datum }}{% else %}<span class="varning-text">Saknas</span>{% endif %}</dd>
-    <dt>Vad gäller det?</dt><dd data-hm-forhand="allvar">{{ hm_forhand.varden.allvar or "–" }}</dd>
-    <dt>Har utredningen börjat?</dt><dd data-hm-forhand="utredning_startad">{{ hm_forhand.varden.utredning_startad }}</dd>
+    <dt>Vad har hänt?</dt><dd class="fritext" data-hm-forhand="sammanfattning">{% if v.sammanfattning %}{{ v.sammanfattning }}{% else %}<span class="varning-text">Saknas</span>{% endif %}</dd>
+    <dt>Vad har skolan gjort hittills?</dt><dd class="fritext" data-hm-forhand="atgarder">{% if v.atgarder %}{{ v.atgarder }}{% else %}<span class="varning-text">Saknas</span>{% endif %}</dd>
+    <dt>När hände det?</dt><dd data-hm-forhand="datum">{% if v.datum %}{{ v.datum }}{% else %}<span class="varning-text">Saknas</span>{% endif %}</dd>
+    {% if v.plats %}<dt>Var hände det?</dt><dd>{{ v.plats }}</dd>{% endif %}
+    {% if v.former %}<dt>Hur?</dt><dd>{{ v.former | join(", ") }}</dd>{% endif %}
+    <dt>Vad gäller det?</dt><dd data-hm-forhand="allvar">{{ v.allvar or "–" }}</dd>
+    <dt>Personer</dt><dd>{% if hm_forhand.personer %}{{ alias_lankar(hm_forhand.personer, med_del=true, lankar=false) }}{% else %}<span class="varning-text">Inga deltagare i ärendet än.</span>{% endif %}</dd>
+    <dt>Har utredningen börjat?</dt><dd data-hm-forhand="utredning_startad">{{ v.utredning_startad }}</dd>
+    <dt>Ärende</dt><dd>{{ hm_forhand.arende_nr }}, {{ hm_forhand.typ_text | lower }}. Skickas av rektorn.</dd>
 </dl>
 {% if hm_forhand.steg %}
-<p class="huvudman-forhand-del"><strong>Skolans steg (syns för huvudman):</strong></p>
+<p class="huvudman-forhand-del"><strong>Skolans steg</strong></p>
 <ul class="huvudman-steg">
 {% for s in hm_forhand.steg %}<li>{% if s.klar %}<span class="badge badge-ok">Gjort {{ s.klar }}</span>{% else %}<span class="badge">Inte gjort än</span>{% endif %} {{ s.titel }}</li>{% endfor %}
 </ul>
 {% endif %}
-<p class="ledtext huvudman-forhand-not">Mejlet till huvudman innehåller bara en länk till anmälan — aldrig namn eller fritext. Anmälan sparas också som en handling i ärendet.</p>
-<div class="huvudman-forhand-lankar">
-    {% if anm.original %}<a class="lankknapp" href="#anmalan">Läs hela anmälan</a>{% endif %}
-    <a class="lankknapp" href="#deltagare">Ändra deltagare</a>
-    <a class="lankknapp" href="/arenden/{{ arende.id }}">Öppna ärendet i diariet</a>
 </div>
-</div>
-{% endif %}
+<p class="huvudman-forhand-lankar" id="huvudman-bara-for-dig"><span>Bara för dig, huvudmannen ser inte de här länkarna:</span>
+    {% if anm.original %}<a href="#anmalan">Läs hela anmälan</a>{% endif %}
+    <a href="#deltagare">Ändra deltagare</a>
+    <a href="/arenden/{{ arende.id }}">Öppna ärendet i diariet</a>
+</p>
 <form hx-post="/api/eht/arenden/{{ arende.id }}/huvudman" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" id="huvudman-form" data-kraver-inmatning>
 <input type="hidden" name="granska_krav" value="1">
-<details class="huvudman-andra" id="huvudman-andra">
+<details class="huvudman-andra" id="huvudman-andra"{% if not v.sammanfattning %} open{% endif %}>
 <summary>Ändra uppgifterna innan du skickar</summary>
 <div class="huvudman-andra-inre">
+    <div class="form-row"><label for="hm-sammanfattning">Vad har hänt? (inga namn och ingen klass)</label>
+        <textarea id="hm-sammanfattning" name="sammanfattning" rows="6" maxlength="2000" data-hm-kalla="sammanfattning">{{ v.sammanfattning }}</textarea></div>
+    <div class="form-row"><label for="hm-atgarder">Vad har skolan gjort hittills? (inga namn)</label>
+        <textarea id="hm-atgarder" name="atgarder" rows="3" maxlength="2000" data-hm-kalla="atgarder">{{ v.atgarder }}</textarea></div>
     <div class="tvakol">
         <div class="form-row"><label for="hm-datum">När hände det?</label>
-            <input type="date" id="hm-datum" name="datum" value="{{ hm_forhand.varden.datum if hm_forhand else '' }}" data-hm-kalla="datum"></div>
+            <input type="date" id="hm-datum" name="datum" value="{{ v.datum or '' }}" data-hm-kalla="datum"></div>
         <div class="form-row"><label for="hm-utredning">Har utredningen börjat?</label>
             <select id="hm-utredning" name="utredning_startad" data-hm-kalla="utredning_startad">
-                <option value="Ja"{% if hm_forhand and hm_forhand.varden.utredning_startad == "Ja" %} selected{% endif %}>Ja</option>
-                <option value="Nej"{% if not hm_forhand or hm_forhand.varden.utredning_startad != "Ja" %} selected{% endif %}>Nej</option>
+                <option value="Ja"{% if v.utredning_startad == "Ja" %} selected{% endif %}>Ja</option>
+                <option value="Nej"{% if v.utredning_startad != "Ja" %} selected{% endif %}>Nej</option>
             </select></div>
     </div>
     <div class="form-row"><label for="hm-allvar">Vad gäller det?</label>
         <select id="hm-allvar" name="allvar" data-hm-kalla="allvar">
-            {% for v in lag_allvar %}<option value="{{ v }}"{% if hm_forhand and hm_forhand.varden.allvar == v %} selected{% endif %}>{{ v }}</option>{% endfor %}
+            {% for a in lag_allvar %}<option value="{{ a }}"{% if v.allvar == a %} selected{% endif %}>{{ a }}</option>{% endfor %}
         </select></div>
 </div>
 </details>
 <div class="form-row kryss huvudman-granskad-rad">
     <input type="checkbox" id="huvudman-granskad" name="granskad" value="1" required>
-    <label for="huvudman-granskad">Jag har granskat förhandsgranskningen ovan och bekräftar att anmälan stämmer och ska skickas till huvudman.</label>
+    <label for="huvudman-granskad">Jag har läst det som huvudmannen ser. Det stämmer, och det står inga namn.</label>
 </div>
 <div class="knapprad"><button type="submit" id="huvudman-skicka">Skicka till huvudman</button></div>
+<p class="ledtext huvudman-forhand-not">Huvudmannen får ett mejl med bara en länk. Anmälan sparas också som en handling i ärendet.</p>
 </form>
 {% if not larm and not har_personal_utovare %}
 <details class="huvudman-andra" id="huvudman-ej-anmala">

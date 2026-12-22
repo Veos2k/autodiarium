@@ -4622,6 +4622,7 @@ details.inline-andra > form :is(input, select) { width: 100%; box-sizing: border
   border-radius: var(--radie); background: var(--surface-2); }
 .huvudman-forhand-rubrik { margin: 0 0 .65rem; font-size: 1rem; color: var(--text); }
 .huvudman-forhand .uppgifter { margin: 0 0 .65rem; }
+dl.uppgifter dd.fritext { white-space: pre-line; max-width: 70ch; }
 .huvudman-forhand-del { margin: .75rem 0 .35rem; font-size: .92rem; }
 .huvudman-forhand .huvudman-steg { margin: 0 0 .75rem; padding-left: 1.2rem; }
 .huvudman-forhand .huvudman-steg li { margin: .25rem 0; }

@@ -9,6 +9,20 @@
 3. **Ompröva om det inte ska anmälas (`#huvudman-ej-anmala`):** När inget larm finns och anmälan inte är skickad kan rektorn (via `POST /api/eht/arenden/{id}/allvar` med kort skäl) ändra bedömningen till en nivå utanför `LAG_ALLVAR`, vilket tar bort kravet på anmälan till huvudman (`folj_lagen` → `ta_bort_onodig_anmalan`).
 4. **Kräv granskningsbekräftelse (`#huvudman-granskad`):** Formuläret kräver ikryssad ruta (`granska_krav=1`, `granskad=1`) både i webbläsaren (`required`) och på servern (`400` med `X-Fel-Falt: granskad` om rutan saknas). Servern kräver `granskad=1` för varje POST, även ett tomt formulär. Uppgiftstabellens åtgärd länkar till `#huvudman-ruta` (**Granska och skicka**) så att granskningssteget inte kan kringgås.
 
+## Tillägg 2026-12-22 (AH1): huvudmannen får veta vad som har hänt
+
+Användaren 2026-12-22: "If that is the only thing the huvudman sees a lot of information is missing, like what the anmälan is
+actually about!?" Att utelämna texten var seniorns val 2026-10-24, med frågan ställd men aldrig besvarad. Huvudmannen ska
+utreda (6 kap. 10 a §) och behöver veta vad som hände (`2026-11-12_huvudmannen_anonymt.md`, Varför). Detaljerna är förslag.
+
+| Id | Regel |
+|---|---|
+| AH1 | Anmälan har också *Vad har hänt?*, *Vad har skolan gjort hittills?*, var och hur. Förslaget kommer ur steget Dokumentera (annars ur anmälan), med alias i stället för namn. Bara den text som rektorn själv har sett och skickat går till huvudman |
+| AH2 | Koden stoppar en text som har ett namn ur ärendet eller registret, en klass, telefon, e-post eller personnummer. I regel H5 läser AI-stödet sist; här läser och godkänner rektorn den exakta texten i stället. Ett namn som varken står i ärendet eller i registret kan bara rektorn hitta |
+| AH3 | Allt i rutan är det huvudmannen ser. Rektorns egna länkar står under rutan. I rutans löpande text står "huvudmannen" (användaren 2026-12-22); knappar och rubriker heter som förut |
+| AH4 | Deltagare som inte finns i skolregistret står med bokstav (Elev A) i stället för att saknas (regel H4) |
+| AH5 | Frånvaro: *Kort om läget*, som rektorn redan måste skriva, visas nu för huvudmannen, med samma kontroll |
+
 ## Status
 
 | Del | Status |
@@ -16,3 +30,4 @@
 | `huvudman_forhand`, overrides i `anmal_krankning`, nedåt-omprövning i `omprova_allvar` (`eht.py`) | Klar |
 | Förhandsgranskning, ändringsdel, omprövning och kryssruta i `eht_arende.html` + `ui.py` + `app.css` + `app.js` | Klar |
 | Tester (1866 passed) + visuell verifiering i Chrome på `https://alien.1-up.se/eht/arenden/23` | Klar |
+| AH1–AH5 (2026-12-22) | Klar |

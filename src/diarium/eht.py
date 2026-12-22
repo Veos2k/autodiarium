@@ -384,9 +384,30 @@ HUVUDMAN_SORT = {"KRANKNING": "Kränkande behandling", "FRANVARO": "Frånvaro", 
 HUVUDMAN_AVSANDARE = {"KRANKNING": "Anmälan till huvudman", "FRANVARO": "Anmälan till huvudman", "LARM": "Larm"}
 LARM_SKAL = ("Risk för elevens liv eller hälsa", "Våld, hot eller brott", "Sexuella trakasserier eller övergrepp",
              "Någon i personalen har kränkt en elev", "Allvarlig eller upprepad kränkning", "Annat allvarligt")
-# Fälten i anmälan som huvudmannen ser (valen, aldrig fritexten).
-HUVUDMAN_FALT = (("datum", "När hände det?"), ("allvar", "Vad gäller det?"), ("utredning_startad", "Har utredningen börjat?"),
-                 ("omfattning", "Hur stor är frånvaron?"))
+# Fälten i anmälan som huvudmannen ser: valen, och två korta texter utan namn som rektorn har läst och godkänt (AH1 i
+# docs/plan/2026-12-16_huvudman_forhand.md). Texterna prövas av huvudman_text innan de sparas.
+HUVUDMAN_FALT = (("sammanfattning", "Vad har hänt?"), ("atgarder", "Vad har skolan gjort hittills?"),
+                 ("datum", "När hände det?"), ("plats", "Var hände det?"), ("former", "Hur?"), ("allvar", "Vad gäller det?"),
+                 ("omfattning", "Hur stor är frånvaron?"), ("utredning_startad", "Har utredningen börjat?"))
+HUVUDMAN_TEXTER = ("sammanfattning", "atgarder")
+
+
+def huvudman_falt(varden, sort="KRANKNING"):
+    """[(etikett, text)] för det som är ifyllt."""
+    etikett = {"sammanfattning": "Kort om läget"} if sort == "FRANVARO" else {}
+    return [(etikett.get(k, e), ", ".join(varden[k]) if isinstance(varden[k], list) else varden[k])
+            for k, e in HUVUDMAN_FALT if varden.get(k)]
+
+
+def huvudman_text(conn, aid, falt, text):
+    """Texten som huvudman får läsa. 400 när den har något som pekar ut en person."""
+    from .eht_anonym import namn_kvar
+    text = str(text or "").strip()[:2000]
+    kvar = namn_kvar(conn, aid, text)
+    if kvar:
+        raise HTTPException(400, f"Huvudmannen får inte se namn eller klass. Ändra det här i texten: {', '.join(kvar[:5])}. "
+                                 "Skriv till exempel eleven eller en klasskamrat.", headers={"X-Fel-Falt": falt})
+    return text
 
 
 def huvudman_mottagare(conn):
@@ -462,13 +483,23 @@ def _krankningens_varden(conn, arende):
         varden["allvar"] = allvar_omprovad(arende)["allvar"]
     if varden.get("allvar") not in M.ALLVAR:
         varden["allvar"] = ""
+    # Vad som hände: helst ur steget Dokumentera, som en människa har sparat, annars ur anmälan (AH1).
+    from .eht_anonym import utan_namn
+    dok = [json.loads(r["data"]) or {} for r in conn.execute(
+        "SELECT data FROM arende_uppgift WHERE arende_id = ? AND mall = 'INFORMERA_REKTOR' AND data IS NOT NULL", (arende["id"],))]
+    dok = [d.get("varden") or d.get("utkast") or {} for d in dok] + kallor[:1]
+    forst = lambda n: next((d[n] for d in dok if d.get(n)), "")  # noqa: E731
+    varden["plats"] = forst("plats") if forst("plats") in (*M.PLATSER, *M.FORSKOLA_PLATSER) else ""
+    varden["former"] = [f for f in forst("former") or [] if f in M.FORMER]
+    varden["sammanfattning"] = utan_namn(conn, arende["id"], forst("vad"))
+    varden["atgarder"] = utan_namn(conn, arende["id"], forst("direkt"))
     varden["utredning_startad"] = "Ja" if arende.get("tilldelad_id") else "Nej"
     return varden
 
 
 def huvudman_forhand(conn, arende):
     """Exakt förhandsgranskning av vad huvudmannen kommer att se på /huvudman/{id} när rektorn skickar en anmälan om
-    kränkande behandling (beslut av användaren 2026-12-16): bara valen, alias och skolans steg — aldrig namn eller fritext."""
+    kränkande behandling (beslut av användaren 2026-12-16): valen, två korta texter utan namn (AH1), alias och skolans steg."""
     from .service import ARENDE_TYPER
     arende = dict(arende)
     aid = arende["id"]
@@ -482,7 +513,6 @@ def huvudman_forhand(conn, arende):
         "typ_text": ARENDE_TYPER.get(arende["typ"], arende["typ"]),
         "av": "Rektorn",
         "varden": varden,
-        "falt": [(etikett, varden[k]) for k, etikett in HUVUDMAN_FALT if varden.get(k)],
         "personer": eht_anonym_alias(conn, aid),
         "steg": steg,
     }
@@ -499,6 +529,12 @@ def anmal_krankning(conn, user, aid, andringar=None):
     if huvudman_anmalan(conn, aid):
         raise HTTPException(409, "Kränkningen är redan anmäld till huvudman.")
     data = _krankningens_varden(conn, arende)
+    # Bara en text som rektorn själv har sett och skickat går till huvudman, aldrig förslaget av sig självt.
+    for k in HUVUDMAN_TEXTER:
+        data[k] = huvudman_text(conn, aid, k, (andringar or {}).get(k))
+    if "sammanfattning" in (andringar or {}) and not data["sammanfattning"]:
+        raise HTTPException(400, "Skriv kort vad som har hänt, utan namn. Annars vet huvudmannen inte vad anmälan gäller.",
+                            headers={"X-Fel-Falt": "sammanfattning"})
     if andringar:
         if "datum" in andringar:
             datum = str(andringar.get("datum") or "").strip()
@@ -556,8 +592,8 @@ def att_anmala_huvudman(conn):
 
 
 def huvudman_rad(conn, r):
-    """En anmälan eller ett larm som huvudmannen ser: vad, när, vem som skickade (rollen), valen i anmälan och ärendets
-    läge. Inga namn och ingen fritext."""
+    """En anmälan eller ett larm som huvudmannen ser: vad, när, vem som skickade (rollen), anmälans fält och ärendets
+    läge. Inga namn."""
     r = dict(r)
     a = conn.execute("SELECT arende_nr, typ, status, avslutad_at, anonymiserad_at, anonym_godkand_at FROM arende WHERE id = ?",
                      (r["arende_id"],)).fetchone()
@@ -572,7 +608,7 @@ def huvudman_rad(conn, r):
             "typ_text": ARENDE_TYPER.get(a["typ"], a["typ"]) if a else "", "oppet": bool(a) and a["status"] == "OPPEN",
             "avslutat": (a["avslutad_at"] or "")[:10] if a else "", "anonymiserat": bool(a and a["anonymiserad_at"] and a["anonym_godkand_at"]),
             "av": "Rektorn" if av and av["roll"] == "BESLUTSFATTARE" else "Elevhälsan",
-            "falt": [(etikett, d[k]) for k, etikett in HUVUDMAN_FALT if d.get(k)], "steg": steg,
+            "falt": huvudman_falt(d, r["sort"]), "steg": steg,
             "hemkommun_klar": hemkommun_klar,
             # Personerna i ärendet som alias: huvudmannen känner igen den som återkommer (användaren 2026-11-12).
             "personer": eht_anonym_alias(conn, r["arende_id"])}
@@ -580,7 +616,7 @@ def huvudman_rad(conn, r):
 
 def eht_anonym_alias(conn, arende_id):
     from . import eht_anonym
-    return eht_anonym.arende_alias(conn, [arende_id])[arende_id]
+    return eht_anonym.alla_alias(conn, arende_id)
 
 def _likt(a, b):
     """Samma ifyllda värden, oavsett tomma fält och mellanslag."""
@@ -1657,7 +1693,7 @@ def register(app):
         if str(form.get("granskad", "")) != "1":
             raise HTTPException(400, "Kryssa i rutan att du har granskat förhandsgranskningen innan du skickar.",
                                 headers={"X-Fel-Falt": "granskad"})
-        andringar = {k: str(form.get(k, "")) for k in ("datum", "allvar", "utredning_startad") if k in form}
+        andringar = {k: str(form.get(k, "")) for k in ("datum", "allvar", "utredning_startad", *HUVUDMAN_TEXTER) if k in form}
         conn = get_db()
         try:
             text = anmal_krankning(conn, user, id, andringar=andringar)
@@ -2152,6 +2188,9 @@ def register(app):
             varden, kalla = forifyll(conn, arende, u)
             if uid in eht_ai.PAGAR_IFYLLT:  # AI-stödet arbetar: det du skrev står kvar på sidan (G43)
                 varden = {**varden, **{k: v for k, v in eht_ai.PAGAR_IFYLLT[uid].items() if not eht_ai._tom(v)}}
+            if u["mall"] == "ANMAL_HUVUDMAN_FRANVARO" and not u["klar_at"] and varden.get("sammanfattning"):
+                from .eht_anonym import utan_namn
+                varden = {**varden, "sammanfattning": utan_namn(conn, id, varden["sammanfattning"])}
             personal = [r[0] for r in conn.execute(
                 "SELECT namn FROM person WHERE typ = 'PERSONAL' AND aktiv = 1 UNION SELECT namn FROM anvandare "
                 "WHERE aktiv = 1 AND roll IN ('EHT', 'BESLUTSFATTARE') ORDER BY 1")]
@@ -2234,6 +2273,8 @@ def register(app):
             vantar = uppgift_vantar_pa(conn, id, uid)
             if vantar:
                 raise HTTPException(409, steg_text(vantar))
+            if u["mall"] == "ANMAL_HUVUDMAN_FRANVARO":
+                data["sammanfattning"] = huvudman_text(conn, id, "sammanfattning", data.get("sammanfattning"))
             hid = _spara_handling(conn, user, arende, u["mall"], data)
             resultat = verkan(conn, user, arende, {**u, "handling_id": hid}, data)
             with conn:

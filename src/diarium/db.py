@@ -574,7 +574,7 @@ END;
 -- Anmälningar och larm till huvudman (användaren 2026-10-24 kväll, docs/plan/2026-10-24_natt_huvudman_larm.md).
 -- sort: KRANKNING (rektorns anmälan, skollagen 6 kap. 10 §), FRANVARO (7 kap. 19 a §) eller LARM (elevhälsan eller
 -- rektorn larmar om ett allvarligt elevärende; skal är skälet ur eht.LARM_SKAL). Huvudman (roll HUVUDMAN) ser bara
--- de här raderna och ärendets läge, aldrig namn eller fritext. handling_id: anmälan som handling i ärendet.
+-- de här raderna och ärendets läge, aldrig namn. data har två korta texter som rektorn har godkänt (AH1). handling_id: anmälan som handling i ärendet.
 -- sedd_at/sedd_av: huvudman har läst den.
 CREATE TABLE IF NOT EXISTS huvudman_anmalan (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

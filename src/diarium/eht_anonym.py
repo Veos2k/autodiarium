@@ -179,7 +179,7 @@ def _med_pseudo(conn, aid):
     from .eht import handelse_inblandade
     andra = {i: d for d in handelse_inblandade(conn, aid) for i in d["ids"]}
     ut, raknare, sedda = [], {}, set()
-    rader = [dict(d) for d in conn.execute("SELECT d.id, d.roll, d.namn, d.person_id, p.fornamn, p.efternamn FROM arende_deltagare d "
+    rader = [dict(d) for d in conn.execute("SELECT d.id, d.roll, d.del_roll, d.namn, d.person_id, p.fornamn, p.efternamn FROM arende_deltagare d "
                                            "LEFT JOIN person p ON p.id = d.person_id WHERE d.arende_id = ? ORDER BY d.id", (aid,))]
     for d in handelse_inblandade(conn, aid):
         if d["arende_id"] != aid:
@@ -329,6 +329,38 @@ def alias_karta(conn, aid):
     [namn]."""
     byt = _pseudo_till_alias(conn, aid)
     return {namn: byt.get(p, p) for namn, p in pseudonymer(conn, aid).items()}
+
+
+def utan_namn(conn, aid, text):
+    """Ett förslag till en text som huvudman får läsa: alias i stället för namn, och utan klass, telefon och e-post."""
+    t = tvatta(text, _karta_for(conn, aid, text))
+    return re.sub(r"\s+(?:i|från|ur|på)\s+\[klass\]", "", t).strip()
+
+
+def namn_kvar(conn, aid, text):
+    """Det i texten som kan peka ut någon (namn ur ärendet eller registret, klass, telefon, e-post, personnummer)."""
+    karta = _karta_for(conn, aid, text)
+    if tvatta(text, karta) == str(text or ""):
+        return []
+    hittat = [m.group() for r in (_EPOST, _PNR, _TEL, _KLASS) for m in r.finditer(text)]
+    for namn in karta:  # längst först: hela namnet räcker, inte också delarna
+        if _ersatt_ord(text, namn, "") != text and not any(namn in h for h in hittat):
+            hittat.append(namn)
+    return hittat
+
+
+def _karta_for(conn, aid, text):
+    karta = alias_karta(conn, aid)
+    return _kan_finnas(_ord_i(text), karta, namnindex(karta))
+
+
+def alla_alias(conn, aid):
+    """Som arende_alias, men också deltagarna som inte finns i skolregistret, med bokstaven som bara gäller i ärendet
+    (regel H4). Förut stod "Inga deltagare" för huvudman när ingen av dem fanns i registret."""
+    ut = arende_alias(conn, [aid])[aid]
+    kopplade = {r[0] for r in conn.execute("SELECT person_id FROM huvudman_alias")}
+    return ut + [{"text": pseudo, "kod": "", "del": _DEL.get(d.get("del_roll") or "", "")}
+                 for d, pseudo in _med_pseudo(conn, aid) if d.get("person_id") not in kopplade]
 
 
 def egna_alias(conn, aid):

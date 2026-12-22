@@ -2176,6 +2176,12 @@ def _verkstall_gallring(conn, handling_ids, orsak, aktor, store=None):
                 WHERE handling_id = ?
             """, (hid,))
 
+            # Anmälans text till huvudman finns också på raden och i rektorns uppgift (AH1).
+            conn.execute("UPDATE huvudman_anmalan SET data = json_remove(data, '$.sammanfattning', '$.atgarder') "
+                         "WHERE handling_id = ? AND data IS NOT NULL", (hid,))
+            conn.execute("UPDATE arende_uppgift SET data = json_remove(data, '$.varden.sammanfattning', '$.varden.atgarder') "
+                         "WHERE mall LIKE 'ANMAL_HUVUDMAN%' AND json_extract(data, '$.handling_id') = ?", (hid,))
+
             # Radera FTS-rad
             fts_radera(conn, hid)
 

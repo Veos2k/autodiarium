@@ -127,3 +127,60 @@ def test_tom_post_utan_granskad_nekas_ocksa(env):
         assert conn.execute("SELECT COUNT(*) FROM huvudman_anmalan WHERE arende_id = ?", (aid,)).fetchone()[0] == 0
     finally:
         conn.close()
+
+
+def test_huvudmannen_far_veta_vad_som_har_hant_utan_namn(env):
+    """AH1-AH4: förslaget är utan namn, en text med namn stoppas, och huvudmannen läser exakt det rektorn godkände."""
+    from diarium.db import connect
+    from diarium.service import _verkstall_gallring
+    client, db = env
+    aid = _skapa_allvarligt_krankningsarende(client, db)
+    conn = connect(db)
+    with conn:  # en elev som inte finns i skolregistret, som när AI-stödet hittar ett förnamn i ett mejl
+        conn.execute("INSERT INTO arende_deltagare (arende_id, roll, namn, enhet, tillagd_at) VALUES (?, 'ELEV', 'Zoltan', '5A', '2026-10-20')", (aid,))
+        rad = conn.execute("SELECT id, data FROM arende_uppgift WHERE arende_id = ? AND mall = 'INFORMERA_REKTOR'", (aid,)).fetchone()
+        d = json.loads(rad["data"])
+        d["varden"].update(vad="Zoltan i 5A blev slagen på rasten. Ring 070-318 22 47.", direkt="Läraren gick emellan.", plats="Skolgården")
+        conn.execute("UPDATE arende_uppgift SET data = ? WHERE id = ?", (json.dumps(d), rad["id"]))
+
+    s = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser")
+    ruta = s.select_one("#huvudman-forhand").get_text(" ")
+    forslag = s.select_one("#hm-sammanfattning").get_text()
+    assert "blev slagen på rasten" in ruta and "Läraren gick emellan" in ruta and "Skolgården" in ruta
+    assert "Elev " in ruta and "Inga deltagare" not in ruta
+    for hemligt in ("Zoltan", "5A", "318 22"):
+        assert hemligt not in ruta and hemligt not in forslag
+    assert not s.select("#huvudman-forhand a"), "rektorns egna länkar står utanför rutan"
+    assert s.select_one('#huvudman-bara-for-dig a[href="#deltagare"]')
+
+    vag, bas = f"/api/eht/arenden/{aid}/huvudman", {"granskad": "1", "atgarder": "Läraren gick emellan."}
+    for text, fel in (("Zoltan blev slagen.", "Zoltan"), ("En elev i 5A blev slagen.", "5A"), ("", "vad som har hänt")):
+        r = client.post(vag, data={**bas, "sammanfattning": text}, headers=_csrf(client))
+        assert r.status_code == 400 and r.headers["X-Fel-Falt"] == "sammanfattning" and fel in r.json()["detail"], r.text
+    assert conn.execute("SELECT COUNT(*) FROM huvudman_anmalan WHERE arende_id = ?", (aid,)).fetchone()[0] == 0
+    # Förslaget går att skicka som det är.
+    assert client.post(vag, data={**bas, "sammanfattning": forslag}, headers=_csrf(client)).status_code == 200
+
+    rad = conn.execute("SELECT id, handling_id FROM huvudman_anmalan WHERE arende_id = ?", (aid,)).fetchone()
+    logga_in(client, "HUVUDMAN")
+    sida = BeautifulSoup(client.get(f"/huvudman/{rad['id']}").text, "html.parser").select_one("#huvudman-anmalan").get_text(" ")
+    assert forslag in sida and "Läraren gick emellan." in sida and "Skolgården" in sida and "Zoltan" not in sida
+    assert "blev slagen" not in " ".join(str(r[0]) for r in conn.execute("SELECT efter FROM audit_logg")), "inte i loggen"
+
+    _verkstall_gallring(conn, [rad["handling_id"]], "test", ("SYSTEM", None))
+    kvar = [str(r[0]) for r in conn.execute("SELECT data FROM huvudman_anmalan UNION ALL SELECT data FROM arende_uppgift "
+                                            "WHERE mall = 'ANMAL_HUVUDMAN'")]
+    assert not any("slagen" in k for k in kvar), "gallras med handlingen"
+    conn.close()
+
+
+def test_forslaget_skickas_aldrig_osett(env):
+    """Ett anrop utan texten skickar anmälan utan den: huvudmannen får bara en text som rektorn har sett."""
+    from diarium.db import connect
+    client, db = env
+    aid = _skapa_allvarligt_krankningsarende(client, db)
+    assert client.post(f"/api/eht/arenden/{aid}/huvudman", data={"granskad": "1"}, headers=_csrf(client)).status_code == 200
+    conn = connect(db)
+    d = json.loads(conn.execute("SELECT data FROM huvudman_anmalan WHERE arende_id = ?", (aid,)).fetchone()[0])
+    conn.close()
+    assert "sammanfattning" not in d and "atgarder" not in d

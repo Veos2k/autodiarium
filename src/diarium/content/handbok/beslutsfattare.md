@@ -39,7 +39,7 @@ På Idag finns fliken **Elevärenden & personal** i **Väntar på dig**. Samma k
 
 - Varje elevärende är ett kort. Överst står vad ärendet gäller och vilken elev det är.
 - Under står det du ska göra, till exempel **Anmäl till huvudman**. Brickan till höger säger hur bråttom det är. Det som är försenat står först.
-- Klicka på uppgiften. Vid **Anmäl till huvudman** läser du förhandsgranskningen. Är något fel öppnar du **Ändra uppgifterna innan du skickar**. Kryssa i att du har granskat, och klicka **Skicka till huvudman**. Mejlet har bara en länk, inga namn.
+- Klicka på uppgiften. Vid **Anmäl till huvudman** läser du rutan **Så här ser anmälan ut för huvudmannen**. Där står vad som har hänt, utan namn. Det är allt som huvudmannen ser. Är något fel eller saknas något öppnar du **Ändra uppgifterna innan du skickar**. Skriv inga namn och ingen klass: då stoppas anmälan. Kryssa i att du har läst, och klicka **Skicka till huvudman**. Mejlet har bara en länk.
 - Har ingen tagit ärendet står knappen **Jag tar ärendet** på kortet. Klickar du på den blir du ansvarig.
 - När alla uppgifter är gjorda kan du avsluta ärendet direkt på kortet, om du är ansvarig.
 

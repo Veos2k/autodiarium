@@ -31,9 +31,9 @@
 <dl class="uppgifter">
     <dt>Skickad</dt><dd>{{ r.skickad_at | datum }} av {{ r.av | lower }}</dd>
     {% if r.skal %}<dt>Varför skolan larmar</dt><dd>{{ r.skal }}</dd>{% endif %}
+    {% for etikett, v in r.falt %}<dt>{{ etikett }}</dt><dd class="fritext">{{ v }}</dd>{% endfor %}
     <dt>Sort av ärende</dt><dd>{{ r.typ_text }}</dd>
     <dt>Personer</dt><dd>{{ alias_lankar(r.personer, med_del=true, lankar=user.roll == "HUVUDMAN") }}</dd>
-    {% for etikett, v in r.falt %}<dt>{{ etikett }}</dt><dd>{{ v }}</dd>{% endfor %}
 </dl>
 {% if r.steg %}
 <h3>Skolans steg</h3>
@@ -45,7 +45,7 @@
 <p class="notis {{ 'klar' if r.hemkommun_klar else 'info' }}" id="hemkommun-status" role="status"><strong>Hemkommunen (skollagen 7 kap. 22 §):</strong> {% if r.hemkommun_klar %}Underrättad {{ r.hemkommun_klar | dag }}.{% else %}Inte underrättad än. Skolan ska snarast lämna uppgift till elevens hemkommun när en frånvaroutredning har inletts.{% endif %}</p>
 {% endif %}
 {% if r.anonymiserat %}<p id="huvudman-anonymt"><a href="/elevarenden/{{ r.arende_id }}">Läs hela ärendet, anonymiserat</a></p>
-{% else %}<div class="kort-hjalp-rad"><span>Namn och detaljer står bara i elevärendet.</span> {% call hjalp("huvudman-sekretess-hjalp", "Varför visas inte namn?") %}Det är av hänsyn till sekretessen. När ärendet är avslutat och anonymiserat kan du läsa hela det under Elevärenden. Behöver du veta mer nu: begär en redovisning av rektorn här nedanför.{% endcall %}</div>{% endif %}
+{% else %}<div class="kort-hjalp-rad"><span>Namnen står bara i elevärendet.</span> {% call hjalp("huvudman-sekretess-hjalp", "Varför visas inte namn?") %}Det är av hänsyn till sekretessen. När ärendet är avslutat och anonymiserat kan du läsa hela det under Elevärenden. Behöver du veta mer nu: begär en redovisning av rektorn här nedanför.{% endcall %}</div>{% endif %}
 {% if har_personal %}
 {# HB3: styrelsen kan se personalens namn, aldrig elevernas. Skälet loggas. #}
 <details id="visa-personal-ruta"><summary>Visa namnet på personalen</summary>

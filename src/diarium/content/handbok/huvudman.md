@@ -14,7 +14,7 @@ Under **Sök** söker du i allt som du ser på Idag, under Elevärenden och i kl
 
 Rektorn anmäler kränkningar och frånvaroutredningar hit, och elevhälsan eller rektorn larmar om ett allvarligt elevärende. När något nytt kommer får du ett mejl med en länk.
 
-Klicka på en rad för att läsa den. Där står vad det gäller, när det skickades, vilka personer det gäller och vilka steg skolan har gjort. På frånvaroanmälningar för skolpliktiga elever syns även statusraden **Hemkommunen (skollagen 7 kap. 22 §)**. Klicka **Jag har läst anmälan** (eller **Jag har läst larmet**). Rektorn ser i ärendet att du har läst.
+Klicka på en rad för att läsa den. Där står vad som har hänt och vad skolan har gjort hittills, när och var det hände, vilka personer det gäller och vilka steg som är kvar. Rektorn har skrivit texten utan namn. En äldre anmälan kan sakna texten. Då kan du begära en redovisning. På frånvaroanmälningar för skolpliktiga elever syns även statusraden **Hemkommunen (skollagen 7 kap. 22 §)**. Klicka **Jag har läst anmälan** (eller **Jag har läst larmet**). Rektorn ser i ärendet att du har läst.
 
 **Eget jäv:** Har du själv en personlig koppling till en anmälan, ett larm eller ett klagomål? Klicka då **Anmäl eget jäv (dölj ärendet för mig)** direkt i ärendet. Ärendet står då bara som *Dolt (eget jäv anmält)* i din lista, utan innehåll. Övriga ledamöter handlägger det som vanligt. Jävet sparas i loggen.
 
