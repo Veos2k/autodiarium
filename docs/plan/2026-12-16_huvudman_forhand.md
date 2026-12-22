@@ -19,7 +19,7 @@ utreda (6 kap. 10 a §) och behöver veta vad som hände (`2026-11-12_huvudmanne
 |---|---|
 | AH1 | Anmälan har också *Vad har hänt?*, *Vad har skolan gjort hittills?*, var och hur. Förslaget kommer ur steget Dokumentera (annars ur anmälan), med alias i stället för namn. Bara den text som rektorn själv har sett och skickat går till huvudman |
 | AH2 | Koden stoppar en text som har ett namn ur ärendet eller registret, en klass, telefon, e-post eller personnummer. I regel H5 läser AI-stödet sist; här läser och godkänner rektorn den exakta texten i stället. Ett namn som varken står i ärendet eller i registret kan bara rektorn hitta |
-| AH3 | Allt i rutan är det huvudmannen ser. Rektorns egna länkar står under rutan. I rutans löpande text står "huvudmannen" (användaren 2026-12-22); knappar och rubriker heter som förut |
+| AH3 | Allt i rutan är det huvudmannen ser. Rektorns egna länkar står under rutan. I löpande text står "huvudmannen" i hela appen; knappar, rubriker och namn heter "huvudman" (beslut av användaren 2026-12-22, `docs/reference/ui-conventions.md`) |
 | AH4 | Deltagare som inte finns i skolregistret står med bokstav (Elev A) i stället för att saknas (regel H4) |
 | AH5 | Frånvaro: *Kort om läget*, som rektorn redan måste skriva, visas nu för huvudmannen, med samma kontroll |
 

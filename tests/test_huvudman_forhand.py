@@ -132,7 +132,7 @@ def test_tom_post_utan_granskad_nekas_ocksa(env):
 def test_huvudmannen_far_veta_vad_som_har_hant_utan_namn(env):
     """AH1-AH4: förslaget är utan namn, en text med namn stoppas, och huvudmannen läser exakt det rektorn godkände."""
     from diarium.db import connect
-    from diarium.service import _verkstall_gallring
+    from diarium.gallring import gallra_arbetstext
     client, db = env
     aid = _skapa_allvarligt_krankningsarende(client, db)
     conn = connect(db)
@@ -167,7 +167,8 @@ def test_huvudmannen_far_veta_vad_som_har_hant_utan_namn(env):
     assert forslag in sida and "Läraren gick emellan." in sida and "Skolgården" in sida and "Zoltan" not in sida
     assert "blev slagen" not in " ".join(str(r[0]) for r in conn.execute("SELECT efter FROM audit_logg")), "inte i loggen"
 
-    _verkstall_gallring(conn, [rad["handling_id"]], "test", ("SYSTEM", None))
+    with conn:
+        gallra_arbetstext(conn, [rad["handling_id"]], "test", ("SYSTEM", None))
     kvar = [str(r[0]) for r in conn.execute("SELECT data FROM huvudman_anmalan UNION ALL SELECT data FROM arende_uppgift "
                                             "WHERE mall = 'ANMAL_HUVUDMAN'")]
     assert not any("slagen" in k for k in kvar), "gallras med handlingen"

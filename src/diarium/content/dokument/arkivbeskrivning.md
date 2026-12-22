@@ -1,7 +1,7 @@
 id: arkivbeskrivning
 kategori: dokument
 variabler: ["huvudman", "organisationsnummer", "kommun", "skolenheter", "system", "organisationshistorik", "arkivets_plats", "kontaktperson"]
-nar_anvands: En översikt över huvudmans arkiv: innehåll, ordning, förvaring och hur man tar del av det.
+nar_anvands: En översikt över huvudmannens arkiv: innehåll, ordning, förvaring och hur man tar del av det.
 ---
 
 # Arkivbeskrivning

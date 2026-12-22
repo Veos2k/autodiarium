@@ -1549,7 +1549,7 @@ def _lagg_uppgiftsmall(conn, arende_id, typ, nu, aktor, ansvarig=None, stod_steg
                      "AND mall = 'ANMAL_HUVUDMAN' AND klar_at IS NULL",
                      (h["skickad_at"], h["skickad_av"], json.dumps({
                          "varden": json.loads(h["data"] or "{}"), "handling_id": h["handling_id"], "av": h["skickad_av"],
-                         "at": h["skickad_at"], "resultat": f"Rektorn anmälde kränkningen till huvudman {h['skickad_at'][:10]}."},
+                         "at": h["skickad_at"], "resultat": f"Rektorn anmälde kränkningen till huvudmannen {h['skickad_at'][:10]}."},
                          ensure_ascii=False), arende_id))
 
 
@@ -2176,12 +2176,6 @@ def _verkstall_gallring(conn, handling_ids, orsak, aktor, store=None):
                 WHERE handling_id = ?
             """, (hid,))
 
-            # Anmälans text till huvudman finns också på raden och i rektorns uppgift (AH1).
-            conn.execute("UPDATE huvudman_anmalan SET data = json_remove(data, '$.sammanfattning', '$.atgarder') "
-                         "WHERE handling_id = ? AND data IS NOT NULL", (hid,))
-            conn.execute("UPDATE arende_uppgift SET data = json_remove(data, '$.varden.sammanfattning', '$.varden.atgarder') "
-                         "WHERE mall LIKE 'ANMAL_HUVUDMAN%' AND json_extract(data, '$.handling_id') = ?", (hid,))
-
             # Radera FTS-rad
             fts_radera(conn, hid)
 
@@ -2284,26 +2278,9 @@ def gallra(conn, handling_ids, beslut_id, store=None, aktor=("SYSTEM", None)):
     with conn:
         for aid in berorda:
             arende_bevaras_till_uppdatera(conn, aid)
-            # P1.2 (docs/plan/2026-10-21_elevarende.md): när ärendets alla handlingar har gallrats raderas deltagarnas namn.
-            kvar_direkt = conn.execute(
-                "SELECT 1 FROM handling WHERE arende_id = ? AND gallrad_at IS NULL AND makulerad_at IS NULL LIMIT 1",
-                (aid,),
-            ).fetchone()
-            kvar_lank = conn.execute(
-                "SELECT 1 FROM handling_lank hl JOIN handling h ON h.id = hl.handling_id "
-                "WHERE hl.arende_id = ? AND h.gallrad_at IS NULL AND h.makulerad_at IS NULL LIMIT 1",
-                (aid,),
-            ).fetchone()
-            if not kvar_direkt and not kvar_lank:
-                cur = conn.execute(
-                    "UPDATE arende_deltagare SET namn = NULL, person_id = NULL "
-                    "WHERE arende_id = ? AND (namn IS NOT NULL OR person_id IS NOT NULL)",
-                    (aid,),
-                )
-                if cur.rowcount:
-                    logg(conn, aktor[0], "DELETE", "arende_deltagare", str(aid),
-                         efter=json.dumps({"gallrade": cur.rowcount, "arende_id": aid}, ensure_ascii=False),
-                         orsak=f"beslut {beslut_id}", kanal="arende_deltagare", aktor_id=aktor[1])
+        # Formulären, namnen och de andra texterna bredvid handlingarna (P1.2 och GA1).
+        from .gallring import gallra_arbetstext
+        gallra_arbetstext(conn, list(handling_ids), f"beslut {beslut_id}", aktor)
 
     # Skriv post till gallringsjournalen utanför databasen
     journal = gallringsjournal_sokvag()
@@ -3191,8 +3168,8 @@ def begaran_sokord(conn, begaran_id, q):
                     (json.dumps(words, ensure_ascii=False), begaran_id))
 
 NOTIS_TEXT = {
-    "eht_krankning": "En kränkning har anmälts. Läs i ärendet och anmäl till huvudman.",
-    "eht_informera_rektor": "Elevhälsoteamet informerar dig om kränkande behandling. Anmäl till huvudman.",
+    "eht_krankning": "En kränkning har anmälts. Läs i ärendet och anmäl till huvudmannen.",
+    "eht_informera_rektor": "Elevhälsoteamet informerar dig om kränkande behandling. Anmäl till huvudmannen.",
     "eht_informera_rektor_skada": "Elevhälsoteamet informerar dig om skadegörelse. Se till att saken utreds (skollagen 5 kap. 9 §).",
     "eht_ny_anmalan": "En ny anmälan om en elev har kommit in. Ta ärendet i EHT.",
     "tjanst_ny": "En i personalen ber om uppgifter ur diariet för sitt arbete. Pröva begäran.",
@@ -3204,15 +3181,15 @@ NOTIS_TEXT = {
     "eht_komplettering_nej": "Anmälaren har inget mer att lägga till i anmälan.",
     "eht_uppfoljning_svar": "Anmälaren har följt upp: svaret står i steget Följ upp.",
     "eht_larm": "Elevhälsan larmar om ett allvarligt elevärende. Läs i ärendet.",
-    "huvudman_krankning": "Rektorn har anmält en kränkning till huvudman.",
-    "eht_huvudman_anmald": "Rektorn har anmält kränkningen i ditt ärende till huvudman.",
-    "eht_klar_att_avsluta": "Rektorn har anmält kränkningen till huvudman. Alla uppgifter är gjorda: avsluta ärendet.",
+    "huvudman_krankning": "Rektorn har anmält en kränkning till huvudmannen.",
+    "eht_huvudman_anmald": "Rektorn har anmält kränkningen i ditt ärende till huvudmannen.",
+    "eht_klar_att_avsluta": "Rektorn har anmält kränkningen till huvudmannen. Alla uppgifter är gjorda: avsluta ärendet.",
     "huvudman_franvaro": "Rektorn har anmält att en utredning av en elevs frånvaro har börjat.",
     "huvudman_larm": "Elevhälsan larmar om ett allvarligt elevärende.",
     # Styrelsens uppföljning (huvudman_ansvar.py, 2026-11-15).
-    "huvudman_begaran": "Huvudman begär en redovisning. Svara i uppgiften.",
+    "huvudman_begaran": "Huvudmannen begär en redovisning. Svara i uppgiften.",
     "huvudman_svar": "Rektorn har svarat på din begäran. Läs svaret och skriv din bedömning.",
-    "huvudman_bedomning": "Huvudman har skrivit sin bedömning av ärendet. Den finns bland handlingarna.",
+    "huvudman_bedomning": "Huvudmannen har skrivit sin bedömning av ärendet. Den finns bland handlingarna.",
     "klagomal_nytt": "Ett klagomål till huvudman har kommit in.",
     "klagomal_lasbart": "Ett klagomål till huvudman går nu att läsa.",
     "klagomal_personal": "Ett nytt klagomål har lämnats in via Personalingången. Granska handlingen och sekretessen.",
@@ -3221,7 +3198,7 @@ NOTIS_TEXT = {
     "foremal_ej_aterlamnat": "Ett omhändertaget föremål är inte markerat som återlämnat i tid (5 kap. 23 § skollagen). Följ upp med berörd personal.",
     "anteckning_personal": "En ny tjänsteanteckning har sparats via Personalingången. Granska klassificering och eventuell sekretess.",
     "personal_uppgift_klar": "Personal har klarmarkerat en tilldelad uppgift i ärendet. Läs eventuell återkoppling i ärendet.",
-    "klagomal_fran_huvudman": "Huvudman har registrerat ett nytt klagomål. Kontrollera uppgifterna och handlingarna.",
+    "klagomal_fran_huvudman": "Huvudmannen har registrerat ett nytt klagomål. Kontrollera uppgifterna och handlingarna.",
     "huvudman_incident": "En personuppgiftsincident har registrerats. Se 72-timmarsgränsen på din startsida.",
     "klagomal_yttrande": "Rektorns yttrande i ett klagomål finns att läsa. Ta fram underlaget till styrelsen.",
     "klagomal_yttrande_begart": "Styrelsen har begärt ditt yttrande i ett klagomål.",
@@ -5867,13 +5844,13 @@ def deltagar_lista(conn, arende_id):
         "WHERE d.arende_id = ? ORDER BY d.id", (arende_id,))]
 
 
-_HUVUDMANNEN = re.compile(r"\b([Hh])uvudmannen(s?)\b")
+_HUVUDMANNEN = re.compile(r"\b(till|[Ss]vara) huvudmannen\b")
 
 
 def huvudman_ord(text):
-    """Det heter huvudman, inte huvudmannen (användaren 2026-11-18: "it should say huvudman everywhere"). Text som
-    sparades före i dag (stegens namn, notiser) skrivs inte om: ordet byts när texten visas."""
-    return _HUVUDMANNEN.sub(lambda m: m.group(1) + "uvudman" + m.group(2), text) if text else text
+    """Stegens namn: "Anmäl till huvudman", "Svara huvudman", också i ett steg som sparades före 2026-11-18. I löpande text
+    står huvudmannen (beslut av användaren 2026-12-22, docs/reference/ui-conventions.md)."""
+    return _HUVUDMANNEN.sub(r"\1 huvudman", text) if text else text
 
 
 def uppgift_text(text):

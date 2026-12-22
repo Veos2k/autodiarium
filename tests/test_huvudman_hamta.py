@@ -66,7 +66,7 @@ def test_hamta_huvudman_skola_tider_fel_roller_och_brave(env, monkeypatch):
     f = BeautifulSoup(client.get("/api/installningar/huvudman/hamta", params={"orgnr": "212000-0142"}).text, "html.parser")
     assert not f.select("[data-hamta-falt]")
     assert [o.get_text() for o in f.select("#hamta-skolenhet option")] == [
-        "Askskolan", "Björkskolan", "Ingen skola: bara huvudmans uppgifter"]
+        "Askskolan", "Björkskolan", "Ingen skola: bara huvudmannens uppgifter"]
     assert f.select_one("form.hamta-skola input[name=hela][value='1']")
 
     f = BeautifulSoup(client.get("/api/installningar/huvudman/hamta", params={"orgnr": "212000-0142", "hela": "1", "skolenhet": ""}).text, "html.parser")

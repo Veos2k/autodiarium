@@ -27,7 +27,7 @@ Handlingar som uppenbart är av ringa betydelse för verksamheten behöver inte 
 - 21 kap. 7 § offentlighets- och sekretesslagen: personuppgifter som kan antas behandlas i strid med dataskyddsförordningen
 - 39 kap. 1 § offentlighets- och sekretesslagen: personalsocial verksamhet, till exempel personalkonsulent
 - 39 kap. 3 § offentlighets- och sekretesslagen: personaladministration: personliga förhållanden och kontaktuppgifter
-- 19 kap. 1 § offentlighets- och sekretesslagen: huvudmans affärs- eller driftförhållanden
+- 19 kap. 1 § offentlighets- och sekretesslagen: huvudmannens affärs- eller driftförhållanden
 
 ## Uppgifter som vi regelbundet lämnar eller hämtar
 - **Hemkommuner:** uppgifter om inskrivna barn och elever för beslut om bidrag, varje månad.

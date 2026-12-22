@@ -136,7 +136,7 @@ MALLAR = {
     "ANMAL_HUVUDMAN": {
         "titel": "Anmäl till huvudman", "knapp": "Skicka anmälan till huvudman",
         "dokument": "Anmälan till huvudman om kränkande behandling",
-        "hjalp": "Anmälan sparas i ärendet och huvudman får ett mejl med länk (adressen står under Inställningar).",
+        "hjalp": "Anmälan sparas i ärendet och huvudmannen får ett mejl med länk (adressen står under Inställningar).",
         "falt": [
             {"namn": "datum", "typ": "datum", "etikett": "När hände det?", "krav": True},
             {"namn": "plats", "typ": "val", "etikett": "Var hände det?", "val": PLATSER},
@@ -150,8 +150,8 @@ MALLAR = {
     # här; styrelsen läser svaret tvättat, utan namn (regel H5).
     "SVAR_HUVUDMAN": {
         "titel": "Svara huvudman", "knapp": "Skicka svaret till huvudman", "dokument": "Redovisning till huvudman",
-        "hjalp": "Huvudman har bett om en redovisning. Svaret sparas som en handling i ärendet, och huvudman får ett "
-                 "mejl med länk. Huvudman ser svaret utan namn och klasser: AI-stödet tar bort dem först.",
+        "hjalp": "Huvudmannen har bett om en redovisning. Svaret sparas som en handling i ärendet, och huvudmannen får ett "
+                 "mejl med länk. Huvudmannen ser svaret utan namn och klasser: AI-stödet tar bort dem först.",
         "falt": [
             {"namn": "svar", "typ": "text", "etikett": "Svar till huvudman", "renskriv": True, "krav": True},
             {"namn": "atgarder", "typ": "text", "etikett": "Åtgärder och uppföljning", "renskriv": True},
@@ -228,7 +228,7 @@ MALLAR = {
     "ANMAL_HUVUDMAN_FRANVARO": {
         "titel": "Anmäl till huvudman", "knapp": "Skicka anmälan till huvudman",
         "dokument": "Anmälan till huvudman om utredning av frånvaro",
-        "hjalp": "Huvudman läser det du skriver under Kort om läget. Skriv inga namn och ingen klass, skriv till exempel eleven.",
+        "hjalp": "Huvudmannen läser det du skriver under Kort om läget. Skriv inga namn och ingen klass, skriv till exempel eleven.",
         "falt": [
             {"namn": "omfattning", "typ": "val", "etikett": "Hur stor är frånvaron?", "val": FRANVARO_OMFATTNING, "krav": True},
             {"namn": "sammanfattning", "typ": "text", "etikett": "Kort om läget", "renskriv": True, "krav": True},
@@ -236,7 +236,7 @@ MALLAR = {
     "UNDERRATTA_HEMKOMMUN": {
         "titel": "Underrätta hemkommunen", "knapp": "Spara underrättelsen",
         "dokument": "Underrättelse till hemkommunen om frånvaroutredning",
-        "hjalp": "Skollagen 7 kap. 22 §: när en utredning om en skolpliktig elevs frånvaro har inletts ska huvudman "
+        "hjalp": "Skollagen 7 kap. 22 §: när en utredning om en skolpliktig elevs frånvaro har inletts ska huvudmannen "
                  "snarast lämna uppgift om det till elevens hemkommun. Lämna uppgiften via kommunens säkra väg "
                  "(aldrig vanlig e-post med elevens namn) och dokumentera här när och hur det gjordes.",
         "falt": [
@@ -281,7 +281,7 @@ MALLAR = {
                       "också en sådan utredning."},
             {"namn": "ersattning", "typ": "val", "etikett": "Begär skolan ersättning för skadan?", "val": VET_INTE,
              "hjalp": "Vårdnadshavare kan bli skyldiga att ersätta en skada som barnet orsakar genom ett brott "
-                      "(skadeståndslagen 3 kap. 5 §). Det är huvudman som begär ersättningen."},
+                      "(skadeståndslagen 3 kap. 5 §). Det är huvudmannen som begär ersättningen."},
             {"namn": "polis", "typ": "val", "etikett": "Polisanmäler skolan?", "val": VET_INTE},
             {"namn": "bedomning", "typ": "text", "etikett": "Skolans bedömning", "renskriv": True, "krav": True},
         ]},
@@ -404,7 +404,7 @@ SYFTE = {
     "direkt": "vad personalen gjorde på plats direkt efteråt.",
     "fragor.svar": "svaret på en fråga i utredningen, med den tillfrågades egna ord så långt det går.",
     "svar": "svaret till den som klagade: vad som utreddes, vad skolan kom fram till och vad skolan gör.",
-    "sammanfattning": "en kort sammanfattning av vad som har hänt, till huvudman.",
+    "sammanfattning": "en kort sammanfattning av vad som har hänt, till huvudmannen.",
     "atgarder": "vad skolan har gjort hittills.",
 }
 SAMTAL_SYFTE = "en anteckning om ett samtal{med}: vad som sades och av vem, i den ordning det sades, och vad ni kom överens om."

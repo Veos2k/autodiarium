@@ -456,6 +456,10 @@ def aterspela_journal(db_mal, store_mal, kop_tid, journal=None):
                             for hid in ids:
                                 conn.execute("UPDATE handling SET makulerad_at = ?, makulerad_orsak = ? WHERE id = ?",
                                              (ts, json.dumps(entry["makulering"], ensure_ascii=False), hid))
+                    else:
+                        from .gallring import gallra_arbetstext
+                        with conn:
+                            gallra_arbetstext(conn, ids, f"gallring igen efter återläsning (journal {ts})", ("SYSTEM", None))
                     gallrat_igen.extend(ids)
         finally:
             conn.close()

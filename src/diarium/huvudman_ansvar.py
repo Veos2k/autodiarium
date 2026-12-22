@@ -75,7 +75,7 @@ def _handling(conn, user, arende, rubrik, md):
     if user.get("roll") == "HUVUDMAN":
         md += f"\n\nUpprättad {nu.strftime('%Y-%m-%d')} av {user['namn']} (huvudman).\n"
     else:  # registratorn för in styrelsens beslut (HB2)
-        md += f"\n\nUpprättad {nu.strftime('%Y-%m-%d')} för huvudman. Införd av {user['namn']}.\n"
+        md += f"\n\nUpprättad {nu.strftime('%Y-%m-%d')} för huvudmannen. Införd av {user['namn']}.\n"
     hid = ingest(conn, get_store(), pdf_fran_markdown(md), f"huvudman_{nu.strftime('%Y-%m-%d')}.pdf", "application/pdf",
                  aktor=("ANVANDARE", str(user["id"])))
     with conn:
@@ -172,7 +172,7 @@ def begara(conn, user, rid, text, senast, rubrik="Huvudmans begäran om redovisn
     with conn:
         uid = conn.execute("INSERT INTO arende_uppgift (arende_id, text, ansvarig, tidsmal_at, skapad_av, skapad_at, mall, data) "
                            "VALUES (?, ?, ?, ?, ?, ?, 'SVAR_HUVUDMAN', ?)",
-                           (arende["id"], sort_text or "Svara huvudman: redovisa det huvudman frågar om", rektor,
+                           (arende["id"], sort_text or "Svara huvudman: redovisa det huvudmannen frågar om", rektor,
                             senast, user["id"], nu, json.dumps({"huvudmannens_fraga": for_skolan}, ensure_ascii=False))
                            ).lastrowid
         logg(conn, "ANVANDARE", "CREATE", "arende_uppgift", uid, efter=json.dumps(
@@ -190,7 +190,7 @@ def begara(conn, user, rid, text, senast, rubrik="Huvudmans begäran om redovisn
             logg(conn, "ANVANDARE", "UPDATE", "huvudman_anmalan", k["id"], efter=json.dumps({"avslutad": False}),
                  kanal="huvudman", aktor_id=str(user["id"]))
     _till_rektorn(conn, arende["id"], "huvudman_begaran", f"/eht/arenden/{arende['id']}/uppgifter/{uid}",
-                  "Huvudman begär en redovisning")
+                  "Huvudmannen begär en redovisning")
     return f"Rektorn har fått en uppgift att svara senast {senast}. Begäran är sparad som en handling i ärendet."
 
 
@@ -202,8 +202,8 @@ def svar_mottaget(conn, user, uppgift, hid):
     with conn:
         conn.execute("UPDATE huvudman_steg SET svar_at = ?, svar_handling_id = ? WHERE id = ?",
                      (_nu().isoformat(timespec="seconds"), hid, s["id"]))
-    _till_styrelsen(conn, s["anmalan_id"], "huvudman_svar", "Rektorn har svarat huvudman")
-    return "Svaret är skickat till huvudman. Huvudman ser det utan namn och klasser."
+    _till_styrelsen(conn, s["anmalan_id"], "huvudman_svar", "Rektorn har svarat huvudmannen")
+    return "Svaret är skickat till huvudmannen. Huvudmannen ser det utan namn och klasser."
 
 
 def bedoma(conn, user, rid, form):
@@ -244,7 +244,7 @@ def bedoma(conn, user, rid, form):
             conn.execute("UPDATE arende SET status = 'OPPEN', avslutad_at = NULL, anonym = NULL, anonymiserad_at = NULL "
                          "WHERE id = ?", (arende["id"],))
             logg(conn, "ANVANDARE", "UPDATE", "arende", arende["id"], efter=json.dumps({"status": "OPPEN"}),
-                 orsak="Huvudman bedömde att mer behöver göras", aktor_id=str(user["id"]))
+                 orsak="Huvudmannen bedömde att mer behöver göras", aktor_id=str(user["id"]))
         arende = _arende(conn, a["arende_id"])
     text = till_alias(conn, arende["id"], user, text)
     md = [f"# Huvudmans bedömning", "", f"Ärende: {arende['arende_nr']} – {arende['rubrik']}", "",
@@ -276,7 +276,7 @@ def bedoma(conn, user, rid, form):
         begara(conn, user, rid, beg_prefix + text, senast, rubrik="Huvudmans begäran om åtgärder",
                sort_text="Svara huvudman: åtgärda och återrapportera")
         return f"Bedömningen är sparad som en handling. Rektorn ska åtgärda och återrapportera senast {senast}."
-    _till_rektorn(conn, arende["id"], "huvudman_bedomning", f"/eht/arenden/{arende['id']}", "Huvudman har bedömt ärendet")
+    _till_rektorn(conn, arende["id"], "huvudman_bedomning", f"/eht/arenden/{arende['id']}", "Huvudmannen har bedömt ärendet")
     if bed == "RACKER":
         return "Bedömningen är sparad som en handling. Din uppföljning av ärendet är klar."
     return "Bedömningen är sparad som en handling. Rektorn har fått en notis."

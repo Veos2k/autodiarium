@@ -133,7 +133,7 @@ def test_huvudmannen_ser_klagomalen_men_inte_diariet(env):
     # Huvudmannen ser inte diariets ärendesida. Ändrat medvetet (S4): sidan förklarar varför, i stället för att tyst
     # skicka till huvudmannens sida.
     r = client.get(f"/arenden/{aid}", follow_redirects=False, headers={"accept": "text/html"})
-    assert r.status_code == 403 and "Huvudman arbetar på sin egen sida" in r.text, r.status_code
+    assert r.status_code == 403 and "Huvudmannen arbetar på sin egen sida" in r.text, r.status_code
 
 
 def test_bara_huvudman_och_skolan_ser_klagomalssidan(env):

@@ -10,10 +10,10 @@ Inställningssidan (`/installningar`) är ordnad i fem grupper för det som beh�
 
 ![Inställningar med de första grupperna: Skola och kontakt, och Användare och beslutsrätt](/static/hjalp/admin_installningar.png)
 
-1. **Skola och kontakt:** Huvudmans uppgifter (kan hämtas med organisationsnummer via Skolverkets register) och val av kammarrätt.
+1. **Skola och kontakt:** Huvudmannens uppgifter (kan hämtas med organisationsnummer via Skolverkets register) och val av kammarrätt.
 2. **Användare och beslutsrätt:** Lägg till och hantera konton, byt roller och registrera styrelsens delegationsbeslut under *Vem får besluta?*.
 3. **E-post och vägar in:** Personalingångens status och tillåtna e-postdomän, e-postserver (SMTP/IMAP) samt inlämningsmappar (registratorn ser status och dagens inläsningar även utan systemadmin-roll).
-4. **Begäran, styrdokument och elevhälsa:** Här finns tidsmål, avgifter, styrdokument, IHP, öppet diarium och huvudmans e-postadress för anmälningar. Här finns också **Skolregister**. Det stöder Google-synk, **CSV/Excel-import utan Google** för förskola/fritidshem/skola och manuell hantering. Det stöder också InfoMentor-import av vårdnadshavare.
+4. **Begäran, styrdokument och elevhälsa:** Här finns tidsmål, avgifter, styrdokument, IHP, öppet diarium och huvudmannens e-postadress för anmälningar. Här finns också **Skolregister**. Det stöder Google-synk, **CSV/Excel-import utan Google** för förskola/fritidshem/skola och manuell hantering. Det stöder också InfoMentor-import av vårdnadshavare.
 5. **Säkerhetskopia, diariemapp och övningsläge:** Översikt över säkerhetskopian, diariemappen på filservern och övningsläge inför skarpt bruk 2027.
 6. **Avancerat (hopfälld):** Här finns utseende och skolans logotyp. 16 utvalda WCAG AA-teman visas direkt i väljaren, och övriga 30 finns under *Fler teman*. Alla 46 teman, bland annat *Jul*, kan även väljas via *Fråga AI*. Med **Visa temats bild bara på startsidorna** syns bilden inte på de andra sidorna. Här finns också AI-stödets inställningar och lagwikins uppdateringar.
 

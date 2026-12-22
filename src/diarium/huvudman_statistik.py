@@ -491,7 +491,7 @@ def sammanfattning(c):
     def jmf(k):
         return _skillnad(a[k], b[k], forra) + (f", och {_skillnad(a[k], x[k], fjol)}" if fjol else "")
     m.append(f"Styrelsen fick {_antal(a['kr_anm'], 'anmälan', 'anmälningar')} om kränkande behandling, {jmf('kr_anm')}.")
-    m.append(f"{_antal(a['kl_h'], 'klagomål', 'klagomål').capitalize()} kom till huvudman, {jmf('kl_h')}.")
+    m.append(f"{_antal(a['kl_h'], 'klagomål', 'klagomål').capitalize()} kom till huvudmannen, {jmf('kl_h')}.")
     if a["kl_s"] or x["kl_s"] or b["kl_s"]:
         m.append(f"Skolan tog emot {_antal(a['kl_s'], 'klagomål', 'klagomål')} som rektorn hanterar, {jmf('kl_s')}.")
     ovr = [_antal(a["fr"], "anmälan om frånvaro", "anmälningar om frånvaro")] if a["fr"] else []

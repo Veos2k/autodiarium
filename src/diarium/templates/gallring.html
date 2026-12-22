@@ -6,7 +6,7 @@
 {% block heading %}Gallring{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/kalendarium", "Till Kalendarium") }}{% endblock %}
 {% block content %}
-<div class="kort-hjalp-rad"><span>Visar bara handlingar som får gallras nu.</span> {% call hjalp("gallring-hjalp", "Om gallring") %}Här står handlingarna vars bevarandetid enligt informationshanteringsplanen har gått ut. Den som har delegation att besluta gallrar dem. Gallringen loggas, skrivs i gallringsjournalen och går inte att ångra. Numret står kvar i diariet, märkt gallrad.<br><br>Diariet visar bara handlingar som får gallras: det har gått minst sju år sedan de kom in eller upprättades (29 kap. 16 f § skollagen), de har inget gallringsstopp, ingår inte i en öppen begäran, ett pågående överklagande eller ett öppet tillsynsärende, och deras behandling är inte begränsad (artikel 18). Från 2029 krävs också arkivmyndighetens gallringsbeslut för processen.{% endcall %}</div>
+<div class="kort-hjalp-rad"><span>Visar bara handlingar som får gallras nu.</span> {% call hjalp("gallring-hjalp", "Om gallring") %}Här står handlingarna vars bevarandetid enligt informationshanteringsplanen har gått ut. Den som har delegation att besluta gallrar dem. Gallringen loggas, skrivs i gallringsjournalen och går inte att ångra. Numret står kvar i diariet, märkt gallrad. Formuläret som hör till handlingen tas bort samtidigt. När den sista handlingen i ett ärende gallras försvinner också ärendets namn och texter.<br><br>Diariet visar bara handlingar som får gallras: det har gått minst sju år sedan de kom in eller upprättades (29 kap. 16 f § skollagen), de har inget gallringsstopp, ingår inte i en öppen begäran, ett pågående överklagande eller ett öppet tillsynsärende, och deras behandling är inte begränsad (artikel 18). Från 2029 krävs också arkivmyndighetens gallringsbeslut för processen.{% endcall %}</div>
 
 {% if not styrelsen %}
 <p class="notis varning" id="inget-beslut" role="status"><strong>Styrelsens beslut om gallring är inte underskrivet än.</strong> Inget gallras förrän det gäller. <a href="{{ '/installningar/styrdokument' if user.roll in ('ADMIN', 'SYSADMIN') or user.sysadmin else '/styrdokument' }}">Öppna styrdokumenten</a></p>
@@ -18,7 +18,7 @@
 <p>Inga handlingar kan gallras nu.</p>
 {% elif styrelsen and kan_besluta %}
 <form hx-post="/api/gallring" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" data-kraver-inmatning
-      hx-confirm="Gallra de valda handlingarna? Filerna tas bort, och det går inte att ångra.">
+      hx-confirm="Gallra de valda handlingarna? Filerna tas bort. Är det ärendets sista handling tas också ärendets namn och texter bort. Det går inte att ångra.">
 {% for process, typ, hs in grupper %}
 <fieldset class="gallring-grupp">
     <legend>{{ process }}{% if typ %}, {{ typ }}{% endif %} ({{ hs | length }})</legend>

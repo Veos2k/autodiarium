@@ -150,7 +150,7 @@ def utkast_text(conn, d):
 Kontrollkod: {kontrollkod(d)}
 
 ## Beslut
-Styrelsen för {huvudman} beslutar att personerna nedan får pröva en begäran om att ta del av allmänna handlingar och i huvudmans namn besluta att
+Styrelsen för {huvudman} beslutar att personerna nedan får pröva en begäran om att ta del av allmänna handlingar och i huvudmannens namn besluta att
 
 1. lämna ut handlingen,
 2. lämna ut handlingen med maskning (delvis avslag),
@@ -210,7 +210,7 @@ def aterkallelse_text(conn, d):
 Kontrollkod: {kontrollkod(d)}
 
 ## Beslut
-Styrelsen för {huvudman} beslutar att återkalla rätten för personerna nedan att pröva en begäran om att ta del av allmänna handlingar och i huvudmans namn besluta om utlämnande, maskning och avslag.{tidigare}
+Styrelsen för {huvudman} beslutar att återkalla rätten för personerna nedan att pröva en begäran om att ta del av allmänna handlingar och i huvudmannens namn besluta om utlämnande, maskning och avslag.{tidigare}
 
 Beslutet gäller från den dag det registreras i diariet. Från den dagen får personerna inte längre besluta. Alla andra som har delegation behåller den.
 

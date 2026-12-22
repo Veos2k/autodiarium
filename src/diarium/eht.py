@@ -251,29 +251,29 @@ def omprova_allvar(conn, user, aid, allvar, skal):
     from .db import logg
     a = _arende(conn, aid)
     if a["typ"] != "KRANKNING":
-        raise HTTPException(400, "Bara en kränkning anmäls till huvudman här.")
+        raise HTTPException(400, "Bara en kränkning anmäls till huvudmannen här.")
     if user["roll"] != "BESLUTSFATTARE" and a["tilldelad_id"] != user["id"]:
         raise HTTPException(403, "Bara rektorn och den som ansvarar för ärendet kan ändra det här.")
     krav = lagen_kraver(conn, aid)
     if krav is False:
         if allvar not in LAG_ALLVAR:
             raise HTTPException(400, "Välj vad kränkningen gäller.", headers={"X-Fel-Falt": "allvar"})
-        svar = "Steget Anmäl till huvudman är tillagt. Rektorn anmäler kränkningen till huvudman."
+        svar = "Steget Anmäl till huvudman är tillagt. Rektorn anmäler kränkningen till huvudmannen."
     elif krav is True:
         if allvar in LAG_ALLVAR:
-            raise HTTPException(409, "Lagen kräver redan anmälan till huvudman.")
+            raise HTTPException(409, "Lagen kräver redan anmälan till huvudmannen.")
         if allvar not in M.ALLVAR:
             raise HTTPException(400, "Välj vad kränkningen gäller.", headers={"X-Fel-Falt": "allvar"})
         if user["roll"] != "BESLUTSFATTARE":
-            raise HTTPException(403, "Bara rektorn kan ändra bedömningen så att ingen anmälan skickas till huvudman.")
+            raise HTTPException(403, "Bara rektorn kan ändra bedömningen så att ingen anmälan skickas till huvudmannen.")
         if huvudman_anmalan(conn, aid):
-            raise HTTPException(409, "Kränkningen är redan anmäld till huvudman.")
+            raise HTTPException(409, "Kränkningen är redan anmäld till huvudmannen.")
         if larm_rader(conn, aid):
-            raise HTTPException(409, "Ett larm har redan skickats till huvudman i det här ärendet.")
+            raise HTTPException(409, "Ett larm har redan skickats till huvudmannen i det här ärendet.")
         if conn.execute("SELECT 1 FROM arende_deltagare WHERE arende_id = ? AND roll = 'PERSONAL' AND del_roll = 'UTOVARE'",
                         (aid,)).fetchone():
-            raise HTTPException(409, "När någon i personalen står som den som utsatte eleven kräver lagen alltid anmälan till huvudman.")
-        svar = "Bedömningen är ändrad. Ingen anmälan till huvudman behövs."
+            raise HTTPException(409, "När någon i personalen står som den som utsatte eleven kräver lagen alltid anmälan till huvudmannen.")
+        svar = "Bedömningen är ändrad. Ingen anmälan till huvudmannen behövs."
     else:
         raise HTTPException(409, "Det står inte än vad kränkningen gäller.")
     skal = " ".join(str(skal or "").split())
@@ -360,7 +360,7 @@ def ta_bort_onodig_anmalan(conn, aid, aktor=("SYSTEM", None)):
         for uid in bort:
             conn.execute("DELETE FROM arende_uppgift WHERE id = ?", (uid,))
             logg(conn, aktor[0], "DELETE", "arende_uppgift", uid, fore=json.dumps({"mall": "ANMAL_HUVUDMAN"}),
-                 orsak="Lagen kräver ingen anmälan till huvudman (skollagen 6 kap. 10 §)", kanal="arende_uppgift",
+                 orsak="Lagen kräver ingen anmälan till huvudmannen (skollagen 6 kap. 10 §)", kanal="arende_uppgift",
                  aktor_id=aktor[1])
     return len(bort)
 
@@ -377,7 +377,7 @@ def larma(conn, user, aid, skal):
 # till huvudmannen med ett klick; elevhälsan eller rektorn kan larma om ett allvarligt elevärende. Huvudmannen får ett
 # mejl med bara vad det gäller och en länk, och loggar in med rollen HUVUDMAN. Där syns bara anmälan och ärendets läge
 # (stegen och om det är avslutat): inga namn, ingen fritext (dataminimering, OSL 23 kap. 2 §).
-HUVUDMAN_AMNE = {"KRANKNING": "En kränkning har anmälts till huvudman",
+HUVUDMAN_AMNE = {"KRANKNING": "En kränkning har anmälts till huvudmannen",
                  "FRANVARO": "En utredning av en elevs frånvaro har börjat",
                  "LARM": "Skolan larmar om ett allvarligt elevärende"}
 HUVUDMAN_SORT = {"KRANKNING": "Kränkande behandling", "FRANVARO": "Frånvaro", "LARM": "Larm"}
@@ -454,14 +454,14 @@ def till_huvudmannen(conn, user, arende, sort, data=None, skal=None, handling_id
     for r in rektorer:
         _mejla(r["epost"], larm_amne, f"{larm_amne}.\n\n{_lank(f'/eht/arenden/{aid}')}", "Larm")
     if not till:
-        text = ("Det är sparat, men huvudman har ingen e-postadress än (Inställningar, Anmälningar till huvudman). Huvudman ser det "
+        text = ("Det är sparat, men huvudmannen har ingen e-postadress än (Inställningar, Anmälningar till huvudman). Huvudmannen ser det "
                 "när hen loggar in." if conn.execute("SELECT 1 FROM anvandare WHERE roll = 'HUVUDMAN' AND aktiv = 1").fetchone()
-                else "Det är sparat i ärendet, men huvudman har varken e-postadress eller konto än. Be systemadmin lägga "
-                     "in dem under Inställningar, och meddela huvudman själv så länge.")
+                else "Det är sparat i ärendet, men huvudmannen har varken e-postadress eller konto än. Be systemadmin lägga "
+                     "in dem under Inställningar, och meddela huvudmannen själv så länge.")
     elif fel:
-        text = f"Det är sparat, men mejlet till huvudman kunde inte skickas ({fel[0]}). Meddela huvudman själv."
+        text = f"Det är sparat, men mejlet till huvudmannen kunde inte skickas ({fel[0]}). Meddela huvudmannen själv."
     else:
-        text = "Huvudman har fått ett mejl med länk. Inga namn står i mejlet."
+        text = "Huvudmannen har fått ett mejl med länk. Inga namn står i mejlet."
     if sort == "LARM" and rektorer:
         text += " Rektorn har fått en notis."
     return rid, text
@@ -525,9 +525,9 @@ def anmal_krankning(conn, user, aid, andringar=None):
     from .service import uppgift_klar
     arende = _arende(conn, aid)
     if arende["typ"] != "KRANKNING":
-        raise HTTPException(400, "Bara en kränkning anmäls till huvudman här.")
+        raise HTTPException(400, "Bara en kränkning anmäls till huvudmannen här.")
     if huvudman_anmalan(conn, aid):
-        raise HTTPException(409, "Kränkningen är redan anmäld till huvudman.")
+        raise HTTPException(409, "Kränkningen är redan anmäld till huvudmannen.")
     data = _krankningens_varden(conn, arende)
     # Bara en text som rektorn själv har sett och skickat går till huvudman, aldrig förslaget av sig självt.
     for k in HUVUDMAN_TEXTER:
@@ -1995,7 +1995,7 @@ def register(app):
             except FileNotFoundError:
                 raise HTTPException(404, "Filen är borttagen (makulerad eller gallrad).")
             logg(conn, "ANVANDARE", "READ", "fil", fil_id, kanal="WEBB", aktor_id=str(user["id"]),
-                 orsak=f"Huvudman läste en fil i klagomålet (ärende {arende_id})")
+                 orsak=f"Huvudmannen läste en fil i klagomålet (ärende {arende_id})")
             conn.commit()
             return fil_svar(dict(fil), data)
         finally:

@@ -127,7 +127,7 @@
 {% include "_styrdok_las.html" %}
 {% if version %}<p id="senaste-version">Version {{ version.nr }}: {{ version.andring }} <small>{{ version.namn }}, {{ version.skapad_at | datum }}</small></p>{% endif %}
 {% if versioner %}<p><a href="/installningar/styrdokument/{{ d.nyckel }}/versioner">Alla versioner ({{ versioner }}) och vad som ändrades</a></p>{% endif %}
-{% if luckor %}<p class="notis varning" role="status">Fyll i det här innan dokumentet kan skrivas ut: {% for l in luckor %}<code>{{ "{{" }}{{ l }}{{ "}}" }}</code>{% if not loop.last %}, {% endif %}{% endfor %}. Det står markerat i texten. Uppgifter om huvudman fylls i av sig själva när de finns under Inställningar.</p>{% endif %}
+{% if luckor %}<p class="notis varning" role="status">Fyll i det här innan dokumentet kan skrivas ut: {% for l in luckor %}<code>{{ "{{" }}{{ l }}{{ "}}" }}</code>{% if not loop.last %}, {% endif %}{% endfor %}. Det står markerat i texten. Uppgifter om huvudmannen fylls i av sig själva när de finns under Inställningar.</p>{% endif %}
 <div class="kort-hjalp-rad"><span>Checka ut för att ändra texten.</span> {% call hjalp("sd-text-hjalp", "Om att redigera styrdokument") %}{% if g or sd or version %}Checka ut dokumentet för att ändra det.{% else %}Mallen är ett förslag. Checka ut dokumentet och ändra det som inte stämmer för er.{% endif %} {% if i_appen and user.roll in ("ADMIN", "HUVUDMAN") %}När texten är klar: klicka <strong>Klar för beslut</strong>. Då fryses versionen, och styrelsen skriver under i diariet.{% else %}Diariet lägger till underskrifter och kontrollkod på PDF:en.{% endif %}{% if sd %} Gör du det igen, tas utkastet som väntar bort.{% endif %}{% endcall %}</div>
 {% if valen %}
 <nav id="sd-val" aria-label="Vad styrelsen beslutar">

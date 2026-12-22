@@ -172,3 +172,87 @@ def registrera_rutter(app):
         finally:
             conn.close()
         return JSONResponse({"beslut_id": bid}, headers={"HX-Refresh": "true"})
+
+
+# Det som diariet sparar bredvid ärendets handlingar, och som gallras med den sista av dem (GA1,
+# docs/plan/2026-12-22_gallring_arbetstext.md): (tabell, villkor med ärendets id, {kolumn: nytt värde som SQL}).
+# Raden, datumen och valen står kvar, så att diariet och statistiken stämmer.
+_BEGARAN = "begaran_id IN (SELECT id FROM begaran WHERE arende_id = :aid)"
+ARENDETS_TEXT = (
+    ("arende", "id = :aid", {
+        "anmalan_data": "NULL", "oklara_namn": "NULL", "avslut_anteckning": "NULL", "allvar_omprovad": "NULL",
+        "gallringsstopp_skal": "NULL",
+        # Bara huvudet blir kvar i den anonyma kopian. Utan kopia skulle AI-stödet göra en ny.
+        "anonym": "CASE WHEN anonym IS NULL THEN NULL ELSE json_object(" + ", ".join(
+            f"'{k}', json_extract(anonym, '$.{k}')" for k in ("rubrik", "arende_nr", "typ", "inkom", "avslutad", "handlingar")) + ") END"}),
+    ("arende_deltagare", "arende_id = :aid", {"namn": "NULL", "enhet": "NULL", "person_id": "NULL"}),
+    ("arende_uppgift", "arende_id = :aid", {
+        "data": "NULL", "svar_text": "NULL", "instruktion": "NULL", "ansvarig_epost": "NULL", "ansvarig_namn": "NULL",
+        "ansvarig_person_id": "NULL", "klar_av_epost": "NULL",
+        "text": "CASE WHEN mall IS NULL THEN 'Uppgiften är gallrad' ELSE text END"}),
+    ("huvudman_anmalan", "arende_id = :aid", {"data": "json_remove(data, '$.sammanfattning', '$.atgarder')"}),
+    ("huvudman_steg", "arende_id = :aid", {"text": "''", "anonym": "NULL"}),
+    ("samtal_rad", "samtal_id IN (SELECT id FROM samtal WHERE komplettering_id IN "
+                   "(SELECT id FROM anmal_komplettering WHERE arende_id = :aid))", {"text": "''"}),
+    ("anmal_komplettering", "arende_id = :aid", {"fragor": "'[]'", "planerad": "NULL"}),
+    ("arende_forslag", "arende_id = :aid", {"ny_rubrik": "NULL", "motivering": "NULL"}),
+    ("klagomal", "arende_id = :aid", {
+        "vad": "''", "kontakt": "''", "jav": "NULL", "beslut_motivering": "NULL", "anonym": "NULL", "yttrande_text": "NULL",
+        "atgard_text": "NULL", "atgard_kommentar": "NULL", "besked_text": "NULL"}),
+    ("klagomal_fraga", "arende_id = :aid", {"text": "''", "svar": "NULL"}),
+    ("klagomal_handelse", "arende_id = :aid", {"text": "''"}),
+    ("begaran_kommentar", _BEGARAN, {"text": "NULL"}),
+    ("begaran_handling", _BEGARAN, {"motivering": "NULL", "skal": "NULL", "ai_kommentar": "NULL"}),
+    ("overklagande", "arende_id = :aid", {"yttrande_beslutet": "NULL", "yttrande_asikt": "NULL", "yttrande_skal": "NULL"}),
+    ("beslut", "arende_id = :aid", {"motivering": "NULL"}),
+    ("begaran", "arende_id = :aid", {k: "NULL" for k in (
+        "begaran_text", "sokande", "sokande_kontakt", "kontroll_notering", "sokord", "kommentar", "ai_sokord", "ai_sokplatser",
+        "ai_fel", "extern_ref", "svar_utkast", "sokning_platser", "tillbaka_skal", "ombud_namn", "ombud_foretrader",
+        "postadress", "forlangd_skal")}),
+)
+# Textkolumner som medvetet står kvar: nummer, koder, val och hänvisningar. tests/test_gallring_arbetstext.py kräver att en
+# ny kolumn hamnar här eller ovanför.
+BEHALLS = frozenset("""
+arende.arende_nr arende.rubrik arende.typ arende.process_kod arende.status arende.sekretess_lagrum arende.gallringsstopp_typ
+arende.allvar arende.omrade
+arende_deltagare.roll arende_deltagare.del_roll arende_uppgift.mall
+huvudman_anmalan.sort huvudman_anmalan.skal huvudman_steg.sort huvudman_steg.bedomning huvudman_steg.senast
+huvudman_steg.beslutsform huvudman_steg.protokoll
+anmal_komplettering.token_hash anmal_komplettering.skapad_av anmal_komplettering.status anmal_komplettering.sort
+samtal_rad.fran
+klagomal.enhet klagomal.arskurs klagomal.kanal klagomal.yttrande_senast klagomal.beslut_typ klagomal.atgard_senast
+klagomal.beslutsform klagomal.beslut_protokoll klagomal.besked_satt klagomal_fraga.nr klagomal_handelse.datum
+begaran.kanal begaran.onskad_form begaran.status begaran.lagstod utlamning_lank.token utlamning_lank.skapad_av
+begaran_handling.status begaran_handling.lagrum begaran_handling.kalla begaran_handling.tillagd_av begaran_handling.ai_passar
+beslut.typ beslut.omfattning beslut.lagrum beslut.beslutsfattare beslut.webauthn_assertion
+overklagande.status overklagande.kammarratt overklagande.dom_utfall overklagande.skapad_av overklagande.malnummer
+""".split())
+
+
+def gallra_arbetstext(conn, handling_ids, orsak, aktor):
+    """Förstör det som är sparat bredvid de gallrade handlingarna: formuläret som blev en handling, och ärendets övriga
+    texter och namn när ärendets sista handling är gallrad. Körs efter gallringen, och igen när en kopia läses in (GA3).
+    Kör i anroparens transaktion."""
+    from .db import logg
+    for hid in handling_ids:
+        conn.execute("UPDATE arende_uppgift SET data = NULL WHERE data IS NOT NULL AND json_extract(data, '$.handling_id') = ?", (hid,))
+        conn.execute("UPDATE arende_uppgift SET svar_text = NULL WHERE svar_handling_id = ?", (hid,))
+        conn.execute("UPDATE arende SET anmalan_data = NULL WHERE json_extract(anmalan_data, '$.handling_id') = ?", (hid,))
+        conn.execute("UPDATE huvudman_anmalan SET data = json_remove(data, '$.sammanfattning', '$.atgarder') WHERE handling_id = ?", (hid,))
+        conn.execute("UPDATE huvudman_steg SET text = '' WHERE handling_id = ?", (hid,))
+        conn.execute("UPDATE huvudman_steg SET anonym = NULL WHERE svar_handling_id = ?", (hid,))
+        conn.execute("UPDATE handling SET upprattad_av = NULL, ai_sakerhet_skal = NULL, embedding = NULL WHERE id = ?", (hid,))
+        conn.execute("UPDATE rattelse SET nytt_varde = '', orsak = '' WHERE handling_id = ?", (hid,))
+        conn.execute("UPDATE sekretess_kontroll SET fore = NULL, efter = NULL, skal = '', ai_kommentar = NULL WHERE handling_id = ?", (hid,))
+        conn.execute("UPDATE arende_forslag SET ny_rubrik = NULL, motivering = NULL WHERE handling_id = ?", (hid,))
+    ph = ",".join("?" * len(handling_ids))
+    for (aid,) in conn.execute(
+            f"SELECT arende_id FROM handling WHERE id IN ({ph}) AND arende_id IS NOT NULL "
+            f"UNION SELECT arende_id FROM handling_lank WHERE handling_id IN ({ph})", (*handling_ids, *handling_ids)).fetchall():
+        if conn.execute("SELECT 1 FROM handling h WHERE h.gallrad_at IS NULL AND h.makulerad_at IS NULL AND (h.arende_id = :aid "
+                        "OR h.id IN (SELECT handling_id FROM handling_lank WHERE arende_id = :aid)) LIMIT 1", {"aid": aid}).fetchone():
+            continue
+        for tabell, villkor, satt in ARENDETS_TEXT:
+            conn.execute(f"UPDATE {tabell} SET {', '.join(f'{k} = {v}' for k, v in satt.items())} WHERE {villkor}", {"aid": aid})
+        logg(conn, aktor[0], "DELETE", "arende", aid, efter=json.dumps({"gallrat": "arbetstext"}), orsak=orsak,
+             kanal="gallring", aktor_id=aktor[1])

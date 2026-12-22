@@ -19,7 +19,7 @@ Säkerställer att en ändring av AI-stödet inte försämrar sekretesskydd elle
 - Skäl: {{skal}}
 
 ## Kontroller före driftsättning
-- [ ] Modellen körs lokalt; inga uppgifter lämnar huvudman.
+- [ ] Modellen körs lokalt; inga uppgifter lämnar huvudmannen.
 - [ ] Alla automatiska tester är gröna.
 - [ ] Testet med riktig modell är godkänt (klassning, sekretessförslag, larm).
 - [ ] Jämförelse på minst {{antal_testhandlingar}} avidentifierade handlingar: inte sämre än nuvarande modell när det gäller sekretess och larm.

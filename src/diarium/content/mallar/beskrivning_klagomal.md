@@ -2,7 +2,7 @@ id: beskrivning_klagomal
 kategori: beskrivning
 taggar: ["beskrivning"]
 variabler: ["amne", "enhet"]
-nar_anvands: Klagomål på verksamheten enligt huvudmans klagomålsrutin.
+nar_anvands: Klagomål på verksamheten enligt huvudmannens klagomålsrutin.
 ---
 
 # Beskrivning: Klagomål

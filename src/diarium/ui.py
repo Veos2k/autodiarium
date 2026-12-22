@@ -2634,7 +2634,7 @@ def register_ui_routes(app):
                 u["rektorns"] = bara_rektorn(u["mall"], user)
                 u["kvar"] = None if u["klar_at"] else _dag_kvar(u["tidsmal_at"])
                 d = json.loads(u["data"]) if u.get("data") else {}
-                u["resultat"], u["ai_utkast"] = huvudman_ord(d.get("resultat")), d.get("utkast_av") == "AI"
+                u["resultat"], u["ai_utkast"] = d.get("resultat"), d.get("utkast_av") == "AI"
                 # Knappen säger Skicka bara om steget skickar något (G36, eva-U4): annars sparas det.
                 u["skickar"] = MALLAR.get(u["mall"] or "", {}).get("knapp", "").startswith("Skicka")
                 u["_av"] = d.get("av")
@@ -3882,7 +3882,7 @@ def register_ui_routes(app):
         dold = bool(row and row["dag1_dold"])
         inst = {r["nyckel"]: (r["varde"] or "").strip() for r in conn.execute("SELECT nyckel, varde FROM installning")}
         from . import delegation as _del, epost as _ep, ihp as _ihp, kallor as _kl, styrdokument as _sd
-        steg1_saknas = [(k, namn) for k, namn in (("huvudman_namn", "huvudmans namn"), ("huvudman_orgnr", "organisationsnummer"),
+        steg1_saknas = [(k, namn) for k, namn in (("huvudman_namn", "huvudmannens namn"), ("huvudman_orgnr", "organisationsnummer"),
                                                   ("huvudman_epost", "e-postadress")) if not inst.get(k)]
         steg1_klar = not steg1_saknas
         steg1_lank = f"/installningar#{steg1_saknas[0][0]}" if steg1_saknas else "/installningar#grupp-skolan"
@@ -3913,7 +3913,7 @@ def register_ui_routes(app):
         steg5_klar = oblig_saknas == 0
         steg = [
             {"nr": 1, "nyckel": "huvudman", "titel": "Skolan och kontaktuppgifter",
-             "text": "Fyll i huvudmans namn, organisationsnummer och e-postadress." if steg1_klar
+             "text": "Fyll i huvudmannens namn, organisationsnummer och e-postadress." if steg1_klar
                      else f"Saknas: {', '.join(n for _, n in steg1_saknas)}.",
              "lank": steg1_lank, "klar": steg1_klar},
             {"nr": 2, "nyckel": "intag", "titel": "E-post och Personalingång",

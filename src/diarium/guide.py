@@ -612,7 +612,7 @@ def sidtext(conn, user, sida):
     elif roll == "REVISOR" and re.fullmatch(r"/arenden/\d+", vag):
         text = "Ett ärende samlar allt om en sak. Här ser du handlingarna och besluten i ordning. Du kan läsa, men inte ändra."
     elif roll == "HUVUDMAN" and vag == "/skapa":
-        text = ("Här registrerar du ett klagomål som har kommit direkt till huvudman eller styrelsen. "
+        text = ("Här registrerar du ett klagomål som har kommit direkt till huvudmannen eller styrelsen. "
                 "Dra in mejlet eller filerna så läser AI-stödet innehållet och fyller i förslag, eller skriv själv.")
     return {"fas": fas, "fas_namn": FASER[fas], "text": text}
 
@@ -985,7 +985,7 @@ KLART_API = [
     ("POST", r"/api/arenden/\d+/avsluta", "Klart. Ärendet är avslutat."),
     ("POST", r"/api/arenden/\d+/oppna", "Klart. Ärendet är öppnat igen."),
     ("POST", r"/api/eht/arenden/\d+/ta", "Klart. Du ansvarar nu för ärendet och har fått dess uppgifter."),
-    ("POST", r"/api/eht/arenden/\d+/huvudman", "Klart. Kränkningen är anmäld till huvudman."),
+    ("POST", r"/api/eht/arenden/\d+/huvudman", "Klart. Kränkningen är anmäld till huvudmannen."),
     ("POST", r"/api/eht/arenden/\d+/anonym-kopia", "Klart. Den anonyma kopian är sparad."),
     ("POST", r"/api/eht/arenden/\d+/allvar", "Klart. Bedömningen är ändrad."),
     ("POST", r"/api/huvudman/\d+/last", "Klart. Det står att du har läst den."),

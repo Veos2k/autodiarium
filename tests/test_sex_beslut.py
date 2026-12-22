@@ -65,7 +65,7 @@ def test_s2_s4_s5c_s5d_diarieutdrag_forklaring_handbocker_och_sammansatt_sok(env
     # S4 + S5c: EHT & HUVUDMAN får förklaring på andras sidor och egna handböcker med fungerande länkar.
     for roll, start, text, namn, rubrik, annan in (
         ("EHT", "/eht", "Elevhälsoteamet arbetar i Elevärenden", "eht", "Handbok för elevhälsan", "huvudman"),
-        ("HUVUDMAN", "/huvudman", "Huvudman arbetar på sin egen sida", "huvudman", "Handbok för huvudman", "eht"),
+        ("HUVUDMAN", "/huvudman", "Huvudmannen arbetar på sin egen sida", "huvudman", "Handbok för huvudman", "eht"),
     ):
         logga_in(client, roll)
         r0 = client.get("/", follow_redirects=False)

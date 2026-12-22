@@ -46,7 +46,7 @@ Du arbetar på skolan och behöver en handling för ditt arbete, till exempel en
 Uppgifter om barns och elevers personliga förhållanden omfattas ofta av sekretess (23 kap. 1–3 §§ OSL). Det gäller särskilt uppgifter från elevhälsan (23 kap. 2 § och 25 kap. 1 § OSL). Sekretess betyder att du inte får lämna ut uppgiften, varken muntligt eller skriftligt. Frågan om en uppgift får lämnas ut prövas av beslutsfattaren, aldrig av dig eller av AI-stödet.
 
 ## Meddelarfrihet
-Du har rätt att lämna uppgifter till journalister för publicering, med vissa undantag för sekretess. Huvudman får inte försöka ta reda på vem som har lämnat uppgifter, och får inte straffa någon för det (13 kap. 2 § OSL). Det gäller inte verkställande direktör, vice verkställande direktör eller styrelseledamöter.
+Du har rätt att lämna uppgifter till journalister för publicering, med vissa undantag för sekretess. Huvudmannen får inte försöka ta reda på vem som har lämnat uppgifter, och får inte straffa någon för det (13 kap. 2 § OSL). Det gäller inte verkställande direktör, vice verkställande direktör eller styrelseledamöter.
 
 ## Kränkningar och oro för barn
 - **Kränkande behandling:** du ska alltid se till att kränkningar och trakasserier hanteras i förskola, fritidshem och skola (6 kap. 10 § skollagen). Exakta kriterier och exempel för när du måste anmäla till rektorn och huvudmannen finns samlade på första steget under **Kränkning** på [Personalingång](/lamna-in). De finns också i vår plan mot kränkande behandling.

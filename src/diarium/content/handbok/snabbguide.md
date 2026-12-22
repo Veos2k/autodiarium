@@ -30,7 +30,7 @@ Den här sidan sammanfattar det viktigaste för dig som är registrator i en lit
 ## Akuta händelser och gallringsstopp
 
 - **Personuppgiftsincident (dataläcka):** Öppna **Skapa**, välj ärendetyp *Personuppgiftsincident* och ange när skolan fick kännedom om händelsen. 72-timmarsklockan mot IMY startar direkt.
-- **Kränkande behandling:** Personalen anmäler via **Personalingång** (`/lamna-in`) utan inloggning. En enstaka kränkning som läraren löste på plats sparas utan att någon får ett meddelande. Är den allvarlig eller upprepad, eller är det någon i personalen som har kränkt en elev, tar rektorn och elevhälsan vid i EHT. Då anmäler rektorn till huvudman (6 kap. 10 § skollagen).
+- **Kränkande behandling:** Personalen anmäler via **Personalingång** (`/lamna-in`) utan inloggning. En enstaka kränkning som läraren löste på plats sparas utan att någon får ett meddelande. Är den allvarlig eller upprepad, eller är det någon i personalen som har kränkt en elev, tar rektorn och elevhälsan vid i EHT. Då anmäler rektorn till huvudmannen (6 kap. 10 § skollagen).
 - **Klagomål på skolan eller ledningen:** Klagomål till skolan hanteras av rektorn; klagomål mot rektor/ledning eller allvarliga brister registreras som *Klagomål till huvudman* för styrelsen.
 - **Tillsyn eller tvist (gallringsstopp):** Öppna `TILLSYN`-ärenden, begäranden och överklaganden ger automatiskt gallringsstopp; du kan även sätta manuellt **Gallringsstopp** på enskild handling eller helt ärende.
 
@@ -38,7 +38,7 @@ Den här sidan sammanfattar det viktigaste för dig som är registrator i en lit
 
 På **Idag** ser du checklistan **Dag 1 – Kom igång**. Den ligger överst tills tre steg är klara. Sedan ligger den hopfälld under arbetet tills du döljer den. Du kan visa den igen under **Mitt konto**:
 
-1. **Skolan och kontaktuppgifter:** Fyll i huvudmans namn, organisationsnummer och e-postadress under **Inställningar**. Kontrollera kammarrätten på samma ställe.
+1. **Skolan och kontaktuppgifter:** Fyll i huvudmannens namn, organisationsnummer och e-postadress under **Inställningar**. Kontrollera kammarrätten på samma ställe.
 2. **E-post och Personalingång:** Ange skolans e-postdomän och kontrollera e-postserver eller inlämningsmappar.
 3. **Användare och beslutsrätt:** Lägg till rektor, EHT, huvudman och revisor, och registrera styrelsens delegationsbeslut under *Vem får besluta?*.
 4. **Informationshanteringsplan (IHP):** Granska bevarandetiderna under `/installningar/ihp` och låt styrelsen fastställa planen.

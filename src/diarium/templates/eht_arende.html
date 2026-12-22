@@ -73,16 +73,16 @@
 {% set hm_behover_atgard = franvaro_vantar or (arende.typ == "KRANKNING" and not huvudman_anm and (lagkrav is sameas true or lagkrav is none)) or (larm and (larm | rejectattr("sedd_at") | list)) %}
 <details class="kort fallbar eht-sektion fas-ram fas-in" id="huvudman-ruta"{% if hm_behover_atgard %} open{% endif %}>
 <summary><span class="del-ikon">{{ ikon("skicka") }}</span><h2 id="huvudman-ruta-rubrik">{% if arende.typ == "KRANKNING" or franvaro_vantar %}Anmälan till huvudman{% else %}Larm till rektorn och huvudman{% endif %}</h2><span class="kort-om">{% if huvudman_anm %}Anmäld {{ (huvudman_anm.skickad_at | datum).split(" ")[0] }}{% elif lagkrav is sameas false %}Ingen anmälan krävs{% elif franvaro_vantar or (lagkrav is sameas true) %}Väntar på anmälan{% elif larm %}Larm skickat{% else %}Kontrollera allvarlighetsgrad{% endif %}</span></summary>
-<div class="kort-hjalp-rad"><span>Skollagen 6 kap. 10 § / 7 kap. 19 a §.</span> {% call hjalp(etikett="Om anmälan till huvudman") %}Rektorn anmäler till huvudman när lagen kräver det. Huvudmannen får ett mejl med bara en länk och läser vad som har hänt, utan namn. Ett larm väljs när ärendet registreras.{% endcall %}</div>
+<div class="kort-hjalp-rad"><span>Skollagen 6 kap. 10 § / 7 kap. 19 a §.</span> {% call hjalp(etikett="Om anmälan till huvudman") %}Rektorn anmäler till huvudmannen när lagen kräver det. Huvudmannen får ett mejl med bara en länk och läser vad som har hänt, utan namn. Ett larm väljs när ärendet registreras.{% endcall %}</div>
 {# Larmet väljs vid registreringen och syns här som en symbol (användaren 2026-10-25). #}
 {% for l in larm %}<p class="eht-larm-markering" id="larm-markering"><span class="badge badge-fel eht-larm-symbol"><span aria-hidden="true">🔔</span> Larm</span>
-Larmet skickades {{ (l.skickad_at | datum).split(" ")[0] }}: {{ l.skal }}. Rektorn och huvudman fick en notis.
-{% if l.sedd_at %}Huvudman läste larmet {{ (l.sedd_at | datum).split(" ")[0] }}.{% else %}Huvudman har inte läst larmet än.{% endif %}</p>{% endfor %}
+Larmet skickades {{ (l.skickad_at | datum).split(" ")[0] }}: {{ l.skal }}. Rektorn och huvudmannen fick en notis.
+{% if l.sedd_at %}Huvudmannen läste larmet {{ (l.sedd_at | datum).split(" ")[0] }}.{% else %}Huvudmannen har inte läst larmet än.{% endif %}</p>{% endfor %}
 {% if arende.typ == "KRANKNING" %}
 {% if omprovad %}<p id="allvar-omprovad">Omprövat {{ omprovad.at | dag }}: {{ omprovad.allvar }}. Skäl: {{ omprovad.skal }}</p>{% endif %}
 {% if huvudman_anm %}
-<p class="notis klar" role="status" id="huvudman-gjord">Rektorn anmälde kränkningen till huvudman {{ (huvudman_anm.skickad_at | datum).split(" ")[0] }}.
-{% if huvudman_anm.sedd_at %}Huvudman läste anmälan {{ (huvudman_anm.sedd_at | datum).split(" ")[0] }}.{% else %}Huvudman har inte läst den än.{% endif %}</p>
+<p class="notis klar" role="status" id="huvudman-gjord">Rektorn anmälde kränkningen till huvudmannen {{ (huvudman_anm.skickad_at | datum).split(" ")[0] }}.
+{% if huvudman_anm.sedd_at %}Huvudmannen läste anmälan {{ (huvudman_anm.sedd_at | datum).split(" ")[0] }}.{% else %}Huvudmannen har inte läst den än.{% endif %}</p>
 {% elif lagkrav is sameas false %}
 <p id="huvudman-behovs-inte">Ingen anmälan behövs. Lagen kräver den bara när kränkningen är allvarlig, upprepad eller gjord av någon i personalen.</p>
 {# Utredningen kan visa något annat än steget Dokumentera sa (genomgång 2026-12-05, G3). #}
@@ -98,7 +98,7 @@ Larmet skickades {{ (l.skickad_at | datum).split(" ")[0] }}: {{ l.skal }}. Rekto
 </details>
 {% endif %}
 {% elif lagkrav is none %}
-<p id="huvudman-oklart">Det står inte än vad kränkningen gäller. Fyll i Vad gäller det? i steget Dokumentera vad som hände. Är kränkningen allvarlig, upprepad eller gjord av någon i personalen anmäler rektorn den till huvudman.</p>
+<p id="huvudman-oklart">Det står inte än vad kränkningen gäller. Fyll i Vad gäller det? i steget Dokumentera vad som hände. Är kränkningen allvarlig, upprepad eller gjord av någon i personalen anmäler rektorn den till huvudmannen.</p>
 {% elif user.roll == "BESLUTSFATTARE" and oppet %}
 <p>Läs det som står i rutan nedan. Det är allt som huvudmannen får veta nu. Namnen är bytta, till exempel mot Elev A. När ärendet är avslutat kan huvudmannen läsa hela ärendet, utan namn.</p>
 {% if not huvudman_adress %}<p class="notis varning" id="huvudman-ingen-adress">Huvudmannen har ingen e-postadress än. Anmälan sparas ändå, och huvudmannen ser den med sitt eget konto. Registratorn eller systemadministratören lägger in adressen under Inställningar, Anmälningar till huvudman.</p>{% endif %}
@@ -161,9 +161,9 @@ Larmet skickades {{ (l.skickad_at | datum).split(" ")[0] }}: {{ l.skal }}. Rekto
 </form>
 {% if not larm and not har_personal_utovare %}
 <details class="huvudman-andra" id="huvudman-ej-anmala">
-<summary>Ska det inte anmälas till huvudman?</summary>
+<summary>Ska det inte anmälas till huvudmannen?</summary>
 <div class="huvudman-andra-inre">
-    <p class="ledtext">En enstaka, mindre allvarlig kränkning mellan elever behöver inte anmälas till huvudman (skollagen 6 kap. 10 §). Skriv kort varför så tas kravet på anmälan bort.</p>
+    <p class="ledtext">En enstaka, mindre allvarlig kränkning mellan elever behöver inte anmälas till huvudmannen (skollagen 6 kap. 10 §). Skriv kort varför så tas kravet på anmälan bort.</p>
     <form hx-post="/api/eht/arenden/{{ arende.id }}/allvar" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" data-kraver-inmatning>
         <div class="form-row"><label for="ej-anmala-allvar">Ny bedömning</label>
             <select id="ej-anmala-allvar" name="allvar" required>{% for v in ej_lag_allvar %}<option value="{{ v }}">{{ v }}</option>{% endfor %}</select></div>
@@ -175,11 +175,11 @@ Larmet skickades {{ (l.skickad_at | datum).split(" ")[0] }}: {{ l.skal }}. Rekto
 </details>
 {% endif %}
 {% else %}
-<p id="huvudman-vantar">Rektorn anmäler kränkningen till huvudman. Rektorn har fått en notis.</p>
+<p id="huvudman-vantar">Rektorn anmäler kränkningen till huvudmannen. Rektorn har fått en notis.</p>
 {% endif %}
 {% elif franvaro_vantar %}
-<p>När en utredning om frånvaro har börjat anmäler rektorn det skyndsamt till huvudman (7 kap. 19 a § skollagen). Granska sammanfattningen och skicka anmälan.</p>
-{% if not huvudman_adress %}<p class="notis varning" id="huvudman-ingen-adress">Huvudman har ingen e-postadress än. Anmälan sparas ändå, och huvudman ser den med ett eget konto. Registrator eller systemadmin lägger in adressen under Inställningar, Anmälningar till huvudman.</p>{% endif %}
+<p>När en utredning om frånvaro har börjat anmäler rektorn det skyndsamt till huvudmannen (7 kap. 19 a § skollagen). Granska sammanfattningen och skicka anmälan.</p>
+{% if not huvudman_adress %}<p class="notis varning" id="huvudman-ingen-adress">Huvudmannen har ingen e-postadress än. Anmälan sparas ändå, och huvudmannen ser den med ett eget konto. Registrator eller systemadmin lägger in adressen under Inställningar, Anmälningar till huvudman.</p>{% endif %}
 <p><a class="knapp" id="huvudman-franvaro-lank" href="/eht/arenden/{{ arende.id }}/uppgifter/{{ franvaro_anm.id }}">Granska och skicka till huvudman</a></p>
 {% endif %}
 </details>
@@ -299,7 +299,7 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
 {% endif %}
 {# Kränkning av någon i personalen: den som utsatte eleven ska stå med, annars ser huvudman inte vem (genomgången 2026-12-05, G10). #}
 {% if oppet and personal_utovare_saknas %}
-<p class="notis varning" id="personal-utovare-saknas" role="status"><strong>Det står inte vem i personalen som utsatte eleven.</strong> <a href="#deltagare">Lägg till personen under Deltagare</a> och välj Utsatte en elev, så att huvudman kan se vem det gäller.</p>
+<p class="notis varning" id="personal-utovare-saknas" role="status"><strong>Det står inte vem i personalen som utsatte eleven.</strong> <a href="#deltagare">Lägg till personen under Deltagare</a> och välj Utsatte en elev, så att huvudmannen kan se vem det gäller.</p>
 {% endif %}
 <section class="kort eht-sektion fas-ram fas-prova" id="uppgifter" aria-labelledby="uppgifter-rubrik">
 <h2 id="uppgifter-rubrik"><span class="del-ikon">{{ ikon("lista_bock") }}</span>Uppgifter{% call hjalp(etikett="Om uppgifterna") %}{% if oppna %}Klicka på en uppgift för att fylla i den; AI-stödet har ofta redan gjort ett förslag.{% elif uppgifter %}Skriv resultatet och avsluta ärendet längst ner.{% elif not arende.tilldelad_id %}Uppgifterna kommer när någon tar ärendet: ärendetypens uppgifter, med datum räknade från den dagen. Sedan går det att lägga till fler. Så blir det inga dubbletter.{% else %}Lägg till det som ska göras, av vem och till vilken dag.{% endif %}{% endcall %}</h2>

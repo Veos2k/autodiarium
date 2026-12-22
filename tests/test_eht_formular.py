@@ -122,7 +122,7 @@ def test_anmalan_till_huvudmannen_ar_rektorns_och_ifylld(env):
         "Anmälan till huvudman om kränkande behandling"
     assert client.post(f"/api/eht/arenden/{aid}/huvudman", data={"granskad": "1"}, headers=cid(client)).status_code == 409
     s = BeautifulSoup(client.get(f"/eht/arenden/{aid}").text, "html.parser")
-    assert "Huvudman har inte läst den än" in s.select_one("#huvudman-gjord").get_text()
+    assert "Huvudmannen har inte läst den än" in s.select_one("#huvudman-gjord").get_text()
 
 
 def test_atgarder_blir_uppgifter(env):

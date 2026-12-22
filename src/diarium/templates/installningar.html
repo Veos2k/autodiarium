@@ -14,12 +14,12 @@
 
 <section class="installning-grupp" aria-labelledby="grupp-skolan">
 <h2 class="grupp-rubrik" id="grupp-skolan">1. Skola och kontakt</h2>
-<p class="grupp-text">Uppgifterna om skolan, huvudman och kammarrätt för överklaganden.</p>
+<p class="grupp-text">Uppgifterna om skolan, huvudmannen och kammarrätt för överklaganden.</p>
 <details class="installning">
-<summary><span class="del-ikon">{{ ikon("skola") }}</span><h3>Huvudman</h3><span class="kort-om">Skolans och huvudmans uppgifter</span></summary>
+<summary><span class="del-ikon">{{ ikon("skola") }}</span><h3>Huvudman</h3><span class="kort-om">Skolans och huvudmannens uppgifter</span></summary>
 <p>Uppgifterna står i besluten och på de publika sidorna under Hjälp (till exempel beskrivningen enligt 29 kap. 16 e §
     skollagen). Det som saknas visas där som "uppgift saknas".</p>
-<p class="ledtext">Huvudmans storlek: <strong>{{ huvudman_storlek or "inte satt" }}</strong>. Den styr vilka regler som gäller och
+<p class="ledtext">Huvudmannens storlek: <strong>{{ huvudman_storlek or "inte satt" }}</strong>. Den styr vilka regler som gäller och
     ändras bara efter beslut av styrelsen.</p>
 {# Användaren 2026-10-23: AI-stödet hämtar uppgifterna, till exempel från organisationsnumret. #}
 <div class="hamta-ruta">
@@ -718,17 +718,17 @@
    stod den i skolregistrets formulär. #}
 <details class="installning" id="huvudman-anmalan">
 <summary><span class="del-ikon">{{ ikon("skicka") }}</span><h3>Anmälningar till huvudman</h3><span class="kort-om">Vart rektorns anmälningar och larmen går</span></summary>
-<div class="kort-hjalp-rad"><span>Huvudman får ett mejl med bara en länk, inga namn.</span> {% call hjalp("anmal-huv-hjalp", "Vad som går till huvudman") %}Rektorn anmäler kränkningar och frånvaroutredningar, och elevhälsan eller rektorn kan larma om ett allvarligt elevärende. För att läsa behöver huvudman ett konto med rollen <strong>Huvudman</strong>. Med det kontot ser hen vad det gäller, när, och hur långt skolan har kommit.{% endcall %}</div>
+<div class="kort-hjalp-rad"><span>Huvudmannen får ett mejl med bara en länk, inga namn.</span> {% call hjalp("anmal-huv-hjalp", "Vad som går till huvudman") %}Rektorn anmäler kränkningar och frånvaroutredningar, och elevhälsan eller rektorn kan larma om ett allvarligt elevärende. För att läsa behöver huvudmannen ett konto med rollen <strong>Huvudman</strong>. Med det kontot ser hen vad det gäller, när, och hur långt skolan har kommit.{% endcall %}</div>
 <form data-autospara hx-post="/api/installningar/skolregister" hx-trigger="change" hx-target="#sparat-huvudman-anmalan" data-kraver-inmatning>
     <span id="sparat-huvudman-anmalan" class="sparat" role="status" aria-live="polite"></span>
     <div class="form-row">
         <label for="eht_huvudman_epost">Huvudmans e-postadress</label>
         <input type="email" id="eht_huvudman_epost" name="eht_huvudman_epost" value="{{ skolregister.eht_huvudman_epost }}" placeholder="huvudman@kommunen.se">
-        <small>Mejlen om anmälningar och larm går hit, och till huvudmans konton som har en e-postadress.</small>
+        <small>Mejlen om anmälningar och larm går hit, och till huvudmannens konton som har en e-postadress.</small>
     </div>
 </form>
 <p><small>Domänkravet för Personalingång och elevhälsoanmälan ställs in under <a href="#kallor">E-post och vägar in → Vägar in i diariet</a>.</small></p>
-<p id="huvudman-konton">{% set hk = anvandare | selectattr("roll", "equalto", "HUVUDMAN") | selectattr("aktiv") | list %}{% if hk %}Huvudmans konton: {{ hk | map(attribute="namn") | join(", ") }}.{% else %}Huvudman har inget konto än.{% endif %}</p>
+<p id="huvudman-konton">{% set hk = anvandare | selectattr("roll", "equalto", "HUVUDMAN") | selectattr("aktiv") | list %}{% if hk %}Huvudmannens konton: {{ hk | map(attribute="namn") | join(", ") }}.{% else %}Huvudmannen har inget konto än.{% endif %}</p>
 </details>
 
 <details class="installning" id="skolregister">

@@ -23,7 +23,7 @@ Vid klassning av elevrelaterade handlingar, rubrikförslag för nya elevärenden
 - **Förskolebarn:** i förskolan gäller 23 kap. 1 § OSL (omvänt skaderekvisit) och skolpliktens regler om frånvarounderrättelse till hemkommunen (7 kap. 22 § skollagen) gäller inte.
 - **Fritidshem:** i fritidshemmet gäller 23 kap. 3 § OSL.
 - **Medicinsk elevhälsa (skolsköterska/skolläkare):** journalanteckningar hör till elevhälsans eget journalsystem och skyddas av 25 kap. 1 § OSL.
-- **Personal som utövare av kränkning:** rektorn ska skyndsamt anmäla till huvudman (6 kap. 10 § skollagen) och huvudman utreder själv (6 kap. 10 a §).
+- **Personal som utövare av kränkning:** rektorn ska skyndsamt anmäla till huvudmannen (6 kap. 10 § skollagen) och huvudmannen utreder själv (6 kap. 10 a §).
 - **Flera utsatta elever i samma händelse:** varje utsatt elev får ett eget ärende i samma händelse av sekretesskäl.
 
 ## Mallar
@@ -51,7 +51,7 @@ Använd bara godkända taggar och ange slug, till exempel `tagg_satt(handling_id
 - **Fel:** Lägga in journalanteckningar öppet i diariets beskrivning
 
 ## Stoppa och eskalera
-- Misstanke om kränkning utförd av någon i personalen (rektorn och huvudman direkt)
+- Misstanke om kränkning utförd av någon i personalen (rektorn och huvudmannen direkt)
 - Elevärende med skyddad identitet där namn riskerar att synas
 - Journalanteckningar från medicinsk elevhälsa som hamnat i diariet
 - Akut oro för att ett barn far illa (hot, våld eller skäl till orosanmälan till socialtjänsten)

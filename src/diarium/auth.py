@@ -361,7 +361,7 @@ HUVUDMAN_VAGAR = re.compile(
 
 ROLL_ARBETAR = {
     "EHT": "Elevhälsoteamet arbetar i Elevärenden. Där finns ärendena, uppgifterna och sökningen.",
-    "HUVUDMAN": "Huvudman arbetar på sin egen sida: anmälningarna till huvudman och klagomålen.",
+    "HUVUDMAN": "Huvudmannen arbetar på sin egen sida: anmälningarna till huvudmannen och klagomålen.",
 }
 
 
@@ -388,7 +388,7 @@ def eht_grind(user, request):
         return user
     from fastapi import HTTPException
     if path.startswith("/api/"):
-        raise HTTPException(403, "Huvudman ser bara anmälningarna, klagomålen, statistiken och anonymiserade elevärenden." if huvudman
+        raise HTTPException(403, "Huvudmannen ser bara anmälningarna, klagomålen, statistiken och anonymiserade elevärenden." if huvudman
                             else "Elevhälsoteamet arbetar bara i EHT.")
     if path in ("", "/"):  # startsidan: rollens egen startsida
         raise HTTPException(303, None, headers={"Location": "/huvudman" if huvudman else "/eht"})

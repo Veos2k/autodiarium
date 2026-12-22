@@ -73,7 +73,7 @@
 
 <details class="kort fallbar styr-del amne-klagomal" id="klagomal-idag">
 <summary><span class="del-ikon">{{ ikon("chatt") }}</span><h2 id="klagomal-idag-rubrik">Klagomål till huvudman</h2><span class="kort-om">{% if kl_oppna %}{{ kl_oppna }} pågår{% elif klagomal_rader %}{{ klagomal_rader | length }} avslutade{% else %}Inga klagomål{% endif %}</span></summary>
-<div class="kort-hjalp-rad"><span>Klagomål direkt till styrelsen (skollagen 4 kap. 7–8 §§).</span> {% call hjalp("huvudman-klagomal-hjalp", "Om klagomål till huvudman") %}Gäller klagomål som kommer till huvudman eller styrelsen, rör rektorn eller ledningen, eller gäller en allvarlig brist. Klagomål som rektorn tar hand om direkt visas som antal under <a href="/huvudman/statistik">Statistik</a>.{% endcall %}</div>
+<div class="kort-hjalp-rad"><span>Klagomål direkt till styrelsen (skollagen 4 kap. 7–8 §§).</span> {% call hjalp("huvudman-klagomal-hjalp", "Om klagomål till huvudman") %}Gäller klagomål som kommer till huvudmannen eller styrelsen, rör rektorn eller ledningen, eller gäller en allvarlig brist. Klagomål som rektorn tar hand om direkt visas som antal under <a href="/huvudman/statistik">Statistik</a>.{% endcall %}</div>
 <p class="knapprad"><a class="knapp sekundar" href="{{ '/skapa' if styrelsen else '/skapa?vad=arende' }}">Registrera klagomål</a></p>
 {% include "_klagomal_tabell.html" %}
 </details>
@@ -81,7 +81,7 @@
 {# Personuppgiftsincidenter (HA7, 2026-11-15): huvudmannen är personuppgiftsansvarig. Rubriken står inte här: den kan ha namn. #}
 <details class="kort fallbar styr-del amne-incident" id="incidenter">
 <summary><span class="del-ikon">{{ ikon("las") }}</span><h2 id="incidenter-rubrik">Personuppgiftsincidenter</h2><span class="kort-om">{% if inc_oppna %}{{ inc_oppna }} pågår{% elif incidenter %}{{ incidenter | length }} avslutade{% else %}Inga incidenter{% endif %}</span></summary>
-<div class="kort-hjalp-rad"><span>72-timmarsgräns mot IMY (GDPR art. 33). <a href="/huvudman/tillsyn">Regelefterlevnad och tillsyn</a></span> {% call hjalp("huvudman-inc-hjalp", "Om personuppgiftsincidenter") %}Huvudman är personuppgiftsansvarig. En incident ska anmälas till IMY inom 72 timmar, eller så skrivs det ner varför det inte behövs. Registratorn gör det; här ser {{ "du" if styrelsen else "styrelsen" }} att det blir gjort.{% endcall %}</div>
+<div class="kort-hjalp-rad"><span>72-timmarsgräns mot IMY (GDPR art. 33). <a href="/huvudman/tillsyn">Regelefterlevnad och tillsyn</a></span> {% call hjalp("huvudman-inc-hjalp", "Om personuppgiftsincidenter") %}Huvudmannen är personuppgiftsansvarig. En incident ska anmälas till IMY inom 72 timmar, eller så skrivs det ner varför det inte behövs. Registratorn gör det; här ser {{ "du" if styrelsen else "styrelsen" }} att det blir gjort.{% endcall %}</div>
 {% include "_incidenter.html" %}
 </details>
 {# Styrdokumenten som styrelsen arbetar med (docs/plan/2026-12-14_styrelsens_rum.md S1). #}
