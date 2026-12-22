@@ -3709,7 +3709,7 @@ ul#huvudman-att-gora > li a { font-weight: 600; }
 /* Begäran om uppgifter på /eht och Idag (användaren 2026-11-21): tydlig kortruta i samma formspråk som ärendena. */
 .vantar-tjanst { clear: both; margin: 0 0 1rem; border-color: color-mix(in srgb, var(--fas-prova) 35%, var(--border)); }
 .vantar-tjanst-topp { background: color-mix(in srgb, var(--fas-prova) 10%, var(--surface)); }
-.vantar-tjanst .vantar-typ { display: inline-flex; align-items: center; gap: .35rem; color: var(--fas-prova); }
+.vantar-tjanst .vantar-typ { display: inline-flex; align-items: center; gap: .35rem; color: var(--fas-prova-mork); }
 .vantar-tjanst .vantar-typ .ikon-svg { width: 1rem; height: 1rem; }
 .vantar-tjanst-topp h3 { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .sort-begaran { --s: var(--fas-prova); }

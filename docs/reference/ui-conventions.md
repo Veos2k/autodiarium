@@ -68,6 +68,10 @@ and several are checked by tests. Follow them when you change or add a page. The
 - **Theme tokens (`:root`):** `--bg`, `--surface`, `--surface-2`, `--text`, `--muted`, `--primary`, `--on-primary`, `--accent`, `--border`, `--border-strong`, `--danger`, `--warn`, `--ok`, `--idag`, `--focus`, `--radie`, `--skugga`, `--mellan`, `--max`. Never hardcode colors.
 - **Cards & collapsible sections:**
   - `.kort` for standalone cards; `details.kort` with `<summary><span class="del-ikon">{{ ikon("...") }}</span><h2>...</h2><span class="kort-om">short summary</span></summary>` for collapsible sections.
+  - `ol.klagomal-steg.steg-tidslinje` with `.steg-inne` for a process where each step holds its own form; `details.steg-forvag` folds what can be done ahead of time.
+  - `details[name]` for one open document at a time, with a `.handling-nasta` link to the next (`beslut.html`).
+  - `data-kvitto="sida"` on a green `.notis.klar` that stays on the page: no pop-up repeats it. Plain `data-kvitto` shows the pop-up when the box is off screen.
+  - `body.utan-temabild` (setting `tema_bild_startsidor`) hides the theme picture except on the start pages.
   - `.kort-hjalp-rad` for a short visible description with an inline `?`-icon (`{% call hjalp() %}`) directly beside it.
   - `.fas-yta` (with `--fas-farg`) for phase-tinted surfaces.
 - **Metadata tiles (`dl.uppgifter.fakta-rad`):**
