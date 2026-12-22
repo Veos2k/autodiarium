@@ -155,8 +155,8 @@ TURER["HUVUDMAN"] = [
        "Du ser vad det gäller, när och hur långt skolan har kommit. Namn står inte här. Klicka på en rad för att "
        "läsa, följa upp eller anmäla eget jäv om du har en personlig koppling."),
     # Styrelsens rum (docs/plan/2026-12-14_styrelsens_rum.md, S7 och S11).
-    _s("/huvudman", "#att-besluta", "Att besluta",
-       "Styrdokumenten som väntar på styrelsen: att skriva under, se över eller som saknas, och nya kommentarer.\n"
+    _s("/huvudman", "#att-gora", "Att göra",
+       "Allt som väntar på styrelsen i en lista: anmälningar, klagomål och styrdokument att skriva under. Det äldsta står först.\n"
        "Öppna ett dokument för att läsa, kommentera eller checka ut och ändra det. När texten är klar markerar ni den "
        "Klar för beslut, och ordföranden och ledamoten skriver under i diariet med sammanträdets datum och paragraf."),
     _s("/elevarenden", "#anonyma-rubrik", "Elevärenden",

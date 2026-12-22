@@ -83,19 +83,21 @@
 </form>
 {% endmacro %}
 
-{% macro jav_form(arende_id, k) %}
+{% macro jav_form(arende_id, k, nu_steg="") %}
+{% if not k.jav_kontrollerat_at %}
+<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button" class="inline">
+    <input type="hidden" name="steg" value="jav_kontrollera">
+    <button type="submit"{% if nu_steg != "jav" %} class="sekundar"{% endif %}>Ingen ledamot har jäv</button>
+</form>
+{% endif %}
+<details class="steg-forvag"><summary>Anteckna en ledamot som har jäv</summary>
 <form hx-post="/api/klagomal/{{ arende_id }}/jav" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" class="klagomal-jav-form" data-kraver-inmatning>
     <div class="form-row"><label for="jv-namn">Ledamot</label><input type="text" id="jv-namn" name="namn" maxlength="120" required></div>
     <div class="form-row"><label for="jv-skal">Varför deltar hen inte?</label>
         <input type="text" id="jv-skal" name="skal" maxlength="300" placeholder="Till exempel barn i årskurs 8"></div>
-    <p class="knapprad"><button type="submit">Anteckna jäv</button></p>
+    <p class="knapprad"><button type="submit" class="sekundar">Anteckna jäv</button></p>
 </form>
-{% if not k.jav_kontrollerat_at %}
-<form hx-post="/api/klagomal/{{ arende_id }}/steg" hx-disabled-elt="find button" class="inline">
-    <input type="hidden" name="steg" value="jav_kontrollera">
-    <button type="submit" class="sekundar">Ingen ledamot har jäv</button>
-</form>
-{% endif %}
+</details>
 {% endmacro %}
 
 {% macro kronologi_form(arende_id, idag, sekundar=False) %}

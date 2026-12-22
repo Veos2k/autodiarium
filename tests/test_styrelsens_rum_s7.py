@@ -11,9 +11,10 @@ from test_styrelsens_rum_s6 import _ny_version, klar_for_beslut, skriv_under
 
 
 def _att_besluta(client):
-    sek = _soup(client, "/huvudman").select_one("#att-besluta")
-    assert sek is not None
-    return [li.get_text(" ", strip=True) for li in sek.select("li")], sek
+    # Ändrat medvetet (D9, docs/plan/2026-12-22_granskning_design.md): det som ska göras nu står i den enda listan
+    # Att göra; det som saknas eller ska ses över står i delen Styrdokument.
+    sida = _soup(client, "/huvudman")
+    return [li.get_text(" ", strip=True) for li in sida.select("#huvudman-att-gora li, #att-besluta-lista li")], sida
 
 
 def test_att_besluta_visar_underskrift_oversyn_saknas_och_nya_kommentarer(env):
@@ -24,17 +25,18 @@ def test_att_besluta_visar_underskrift_oversyn_saknas_och_nya_kommentarer(env):
     assert "Saknas för 2027 Rutin: begäran om allmän handling" in rader_
     assert not any("Beslut om gallring" in r for r in rader_)
     # Topprutan räknar och länkar.
-    topp = _soup(client, "/huvudman").find("a", href="#att-besluta")
-    assert topp is not None
+    antal = sum(r.startswith("Saknas") for r in rader_)
+    rad = sek.select_one("#huvudman-att-gora a[href='#styrdokument-styrelsen']")
+    assert rad and f"{antal} saknas" in rad.get_text() and sek.select_one("details#styrdokument-styrelsen #att-besluta-lista")
 
     _ny_version(client)
     sid = klar_for_beslut(client)
     rader_, sek = _att_besluta(client)
     rad = next(r for r in rader_ if "Rutin: begäran om allmän handling" in r and "Skriv under" in r)
     assert sek.find("a", href=SIDA + "#beslut")
-    # Inte två gånger på sidan: Att göra har inte samma dokument.
-    att_gora = _soup(client, "/huvudman").select_one("#att-gora").get_text(" ")
-    assert "Rutin: begäran om allmän handling" not in att_gora
+    # Inte två gånger på sidan.
+    assert sum("Rutin: begäran om allmän handling" in r for r in rader_) == 1
+    assert "Rutin: begäran om allmän handling" in sek.select_one("#att-gora").get_text(" ")
     assert skriv_under(client, sid).status_code == 200
     rader_, _ = _att_besluta(client)
     assert any("Väntar på fler underskrifter" in r and "1 av 2" in r for r in rader_)

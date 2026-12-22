@@ -187,7 +187,7 @@ def test_g38_g39_elevarende_process_och_styrelsens_styrdokument(env):
 
     client.cookies.clear()
     logga_in(client, "HUVUDMAN")
-    rad = next(li for li in _soup(client, "/huvudman").select("#att-besluta-lista li")
+    rad = next(li for li in _soup(client, "/huvudman").select("#huvudman-att-gora li")
                if "Rutin: begäran om allmän handling" in li.get_text())
     # Styrelsen når dokumentets sida sedan styrelsens rum S1 (B1, beslut av användaren 2026-12-14); förut fick den bara
     # styrelsepaketet. Paketet finns kvar på översikten.

@@ -138,7 +138,7 @@ holder for the document ("Be om att få dokumentet"), and mark it "Klar för bes
 administrator forces a lock free (with a reason, logged). Only `HUVUDMAN` signs in the app (`/api/styrdokument/{id}/skriv-under`,
 with the meeting date and paragraph); the PDF then gets a signature page and the server's Ed25519 signature. The
 principal (`BESLUTSFATTARE`) keeps working only with `plan_krankande`, signed on paper or with BankID, and sees no comments.
-The auditor sees the documents in force, as before. The board also has Att besluta on its Idag, e-mails of the kinds
+The auditor sees the documents in force, as before. The board has the documents to sign in Att göra on its Idag, and the missing ones under Styrdokument, e-mails of the kinds
 `styrdok_underskrift`, `styrdok_oversyn` and `styrdok_kommentar`, the minutes (`/huvudman/protokoll`), the supervision
 page (`/huvudman/tillsyn`, the auditor's numbers read-only, the incidents with whether IMY was notified) and the annual
 report (`/huvudman/arsrapport.pdf`). The registrar and the system administrator reach these pages too.

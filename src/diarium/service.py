@@ -3208,6 +3208,7 @@ NOTIS_TEXT = {
     "huvudman_svar": "Rektorn har svarat på din begäran. Läs svaret och skriv din bedömning.",
     "huvudman_bedomning": "Huvudman har skrivit sin bedömning av ärendet. Den finns bland handlingarna.",
     "klagomal_nytt": "Ett klagomål till huvudman har kommit in.",
+    "klagomal_lasbart": "Ett klagomål till huvudman går nu att läsa.",
     "klagomal_personal": "Ett nytt klagomål har lämnats in via Personalingången. Granska handlingen och sekretessen.",
     "foremal_nytt": "Ett omhändertagande av föremål har dokumenterats (5 kap. 22–24 §§ skollagen). Kontrollera tidsfrist och sekretess.",
     "foremal_polis": "Brådskande: ett omhändertaget föremål kan behöva polisanmälas skyndsamt (5 kap. 23 § 2 st. skollagen).",

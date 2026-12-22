@@ -22,8 +22,9 @@ BESLUT = {"INGA_BRISTER": "Inga brister", "BRIST": "Brist konstaterad"}
 STEG = (
     ("emot", "Ta emot och diarieföra klagomålet", "HUVUDMAN", "alltid"),
     ("kvittera", "Kvittera klaganden", "HUVUDMAN", "bekraftad_at"),
-    ("beredare", "Utse den som bereder ärendet", "HUVUDMAN", "beredare_id"),
+    # Jävet före beredaren (P4, 2026-12-22): den som har jäv får inte bereda ärendet.
     ("jav", "Kontrollera jäv", "HUVUDMAN", "jav"),
+    ("beredare", "Utse den som bereder ärendet", "HUVUDMAN", "beredare_id"),
     ("yttrande", "Begära yttrande från rektor", "HUVUDMAN", "yttrande_begart_at"),
     ("svar", "Rektors yttrande till styrelsen", "REKTOR", "yttrande_at"),
     ("underlag", "Ta fram underlag till styrelsen", "HUVUDMAN", "underlag_handling_id"),
@@ -615,6 +616,10 @@ def notifiera_styrelsen_om_klar(conn, arende_id):
     if not k:
         return True
     lank = f"/klagomal/{arende_id}"
+    # Sidan lovar ett meddelande när klagomålet går att läsa (P4, 2026-12-22): en gång, och inte sent i processen.
+    if not k.get("yttrande_begart_at") and not k.get("beslut_typ") and not conn.execute(
+            "SELECT 1 FROM notis WHERE roll = 'HUVUDMAN' AND skal = 'klagomal_lasbart' AND lank = ? LIMIT 1", (lank,)).fetchone():
+        till_styrelsen(conn, arende_id, "klagomal_lasbart", "Ett klagomål till huvudman går nu att läsa")
     if k.get("yttrande_at"):
         redan = conn.execute(
             "SELECT 1 FROM notis WHERE roll = 'HUVUDMAN' AND skal = 'klagomal_yttrande' AND lank = ? LIMIT 1",
@@ -1167,7 +1172,7 @@ def vy(conn, arende_id, roll):
         "atgard_bedomningar": ATGARD_BEDOMNING,
         # Huvudmannen: tvättad text, alias för personerna, och skolans uppgifter går inte att ändra (2026-11-12).
         "huvudman": roll == "HUVUDMAN", "vantar": vantar, "vantar_ai": vantar_ai,
-        "vantar_registrator": vantar_registrator, "personer": personer,
+        "vantar_registrator": vantar_registrator, "vantar_text": VANTAR, "personer": personer,
         # Registratorn godkänner den tvättade texten innan styrelsen ser den (pass 03, punkt 39).
         "tvatt": (tv := att_godkanna(conn, arende_id) if roll == "ADMIN" else []), "tvatt_summa": godkann_summa(tv),
         "kan_redigera": oppet and roll in ALLA, "far_styrelse": oppet and roll in STYRELSE,

@@ -12,24 +12,24 @@
 {% set kl_oppna = klagomal_rader | rejectattr("status", "equalto", "AVSLUTAD") | list | length %}
 {% set inc_oppna = incidenter | selectattr("oppet") | list | length %}
 {{ styr_topp("Idag" if styrelsen else "Idag för styrelsen",
-    "Det som väntar på " ~ ("dig" if styrelsen else "styrelsen") ~ ", och det som skolan har anmält. Klicka på ett tal för att komma dit.",
+    "Det som väntar på " ~ ("dig" if styrelsen else "styrelsen") ~ ", och det som skolan har anmält.",
     "inkorg", [
     {"n": att_gora | length, "text": "Att göra", "href": "#att-gora", "amne": "amne-uppfoljning"},
     {"n": vantar_rektorn | length, "text": "Väntar på rektorns svar", "href": "#vantar-rektorn" if vantar_rektorn else "", "amne": "amne-uppfoljning"},
     {"n": olasta_n, "text": "Olästa anmälningar och larm", "href": "#anmalningar", "amne": "amne-blandat"},
     {"n": kl_oppna, "text": "Klagomål som pågår", "href": "#klagomal-idag", "amne": "amne-klagomal"},
-    {"n": inc_oppna, "text": "Pågående incidenter", "href": "#incidenter", "amne": "amne-incident"},
-    {"n": att_besluta | length, "text": "Styrdokument att besluta", "href": "#att-besluta", "amne": "amne-uppfoljning"}]) }}
+    {"n": inc_oppna, "text": "Pågående incidenter", "href": "#incidenter", "amne": "amne-incident"}]) }}
 {# Styrelsens Idag (M9, docs/plan/2026-11-16_styrelsens_sidor.md): Att göra, Anmälningar och larm, Klagomål och
    personuppgiftsincidenterna. Det som väntar på styrelsen (huvudman_ansvar.att_gora, 2026-11-15): läsa, bedöma, påminna,
-   klagomålens steg. #}
+   klagomålens steg. Sedan D9 (docs/plan/2026-12-22_granskning_design.md) står allt som ska göras, också styrdokumenten,
+   i en enda lista. Delarna under är uppslag och är hopfällda: det som väntar i dem står redan i listan. #}
 <section class="kort styr-del amne-uppfoljning" id="att-gora" aria-labelledby="att-gora-rubrik">
 <h2 id="att-gora-rubrik"><span class="del-ikon">{{ ikon("lista_bock") }}</span>{{ "Att göra" if styrelsen else "Styrelsens att göra" }}</h2>
 {% if not styrelsen %}<p class="ledtext"><a href="/huvudman/statistik">Statistik för styrelsen</a> · <a href="/huvudman/delegationsbeslut">Anmälningspliktiga delegationsbeslut</a> (avslag, förbehåll, avgift och överklaganden).</p>{% else %}<p class="ledtext"><a href="/huvudman/delegationsbeslut">Anmälningspliktiga delegationsbeslut</a>: anonymiserad förteckning till styrelsemötet.</p>{% endif %}
 {% if not styrelsen %}<p class="ledtext" id="for-in-styrelsen">Har styrelsen beslutat på ett sammanträde? Öppna raden och för in det styrelsen beslutade. Handlingen visar att du förde in det.</p>{% endif %}
 {% if att_gora %}
 <ul class="att-gora" id="huvudman-att-gora">
-{% for p in att_gora %}<li class="{{ p.amne or 'amne-uppfoljning' }}"><span class="badge amne-etikett">{{ p.sort }}</span> <a href="{{ p.lank }}">{{ p.text }}</a>{% if p.arende_nr %} <span class="att-gora-nr">ärende {{ p.arende_nr }}</span>{% endif %}</li>{% endfor %}
+{% for p in att_gora %}<li class="{{ p.amne or 'amne-uppfoljning' }}"><span class="badge amne-etikett">{{ p.sort }}</span> <a href="{{ p.lank }}">{{ p.text }}</a>{% if p.arende_nr %} <span class="att-gora-nr">ärende {{ p.arende_nr }}</span>{% endif %}{% if p.sedan and p.sort != "Försenat" %} <span class="att-gora-nr">sedan {{ p.sedan | dag }}</span>{% endif %}</li>{% endfor %}
 </ul>
 {% else %}<p class="tom-text">{{ "Inget väntar på dig just nu." if styrelsen else "Inget väntar på styrelsen just nu." }}</p>{% endif %}
 </section>
@@ -45,7 +45,7 @@
 {# Huvudmannens sida (användaren 2026-10-24 kväll). Bara det huvudmannen behöver för sitt ansvar (skollagen 6 kap.
    10 §, 7 kap. 19 a §): vad, när och var utredningen står. Namn och vad som har hänt står bara i elevärendet. #}
 {% set anm_oppna = rader | selectattr("oppet") | list | length %}
-<details class="kort fallbar styr-del amne-blandat" id="anmalningar"{% if olasta_n or anm_oppna %} open{% endif %}>
+<details class="kort fallbar styr-del amne-blandat" id="anmalningar">
 <summary><span class="del-ikon">{{ ikon("inkorg") }}</span><h2 id="huvudman-rubrik">Anmälningar och larm</h2><span class="kort-om">{% if olasta_n %}{{ olasta_n }} olästa · {% endif %}{% if anm_oppna %}{{ anm_oppna }} pågår{% elif rader %}{{ rader | length }} avslutade{% else %}Inga ännu{% endif %}</span></summary>
 <div class="kort-hjalp-rad"><span>Rektorns anmälningar och larm — utan namn.</span> {% call hjalp("huvudman-anm-hjalp", "Om anmälningar och larm") %}Rektorn anmäler kränkningar och frånvaroutredningar hit, och elevhälsan eller rektorn larmar om ett allvarligt elevärende. Namn och vad som har hänt står inte här, av hänsyn till sekretessen. Personerna står med alias, till exempel Elev 17: samma person har samma alias i alla ärenden. Behöver {{ "du" if styrelsen else "styrelsen" }} veta mer: öppna anmälan och begär en redovisning av rektorn.{% endcall %}</div>
 {% set olasta = rader | selectattr("sedd_at", "none") | list %}
@@ -71,7 +71,7 @@
 {% endif %}
 </details>
 
-<details class="kort fallbar styr-del amne-klagomal" id="klagomal-idag"{% if kl_oppna %} open{% endif %}>
+<details class="kort fallbar styr-del amne-klagomal" id="klagomal-idag">
 <summary><span class="del-ikon">{{ ikon("chatt") }}</span><h2 id="klagomal-idag-rubrik">Klagomål till huvudman</h2><span class="kort-om">{% if kl_oppna %}{{ kl_oppna }} pågår{% elif klagomal_rader %}{{ klagomal_rader | length }} avslutade{% else %}Inga klagomål{% endif %}</span></summary>
 <div class="kort-hjalp-rad"><span>Klagomål direkt till styrelsen (skollagen 4 kap. 7–8 §§).</span> {% call hjalp("huvudman-klagomal-hjalp", "Om klagomål till huvudman") %}Gäller klagomål som kommer till huvudman eller styrelsen, rör rektorn eller ledningen, eller gäller en allvarlig brist. Klagomål som rektorn tar hand om direkt visas som antal under <a href="/huvudman/statistik">Statistik</a>.{% endcall %}</div>
 <p class="knapprad"><a class="knapp sekundar" href="{{ '/skapa' if styrelsen else '/skapa?vad=arende' }}">Registrera klagomål</a></p>
@@ -79,24 +79,13 @@
 </details>
 
 {# Personuppgiftsincidenter (HA7, 2026-11-15): huvudmannen är personuppgiftsansvarig. Rubriken står inte här: den kan ha namn. #}
-<details class="kort fallbar styr-del amne-incident" id="incidenter"{% if inc_oppna %} open{% endif %}>
+<details class="kort fallbar styr-del amne-incident" id="incidenter">
 <summary><span class="del-ikon">{{ ikon("las") }}</span><h2 id="incidenter-rubrik">Personuppgiftsincidenter</h2><span class="kort-om">{% if inc_oppna %}{{ inc_oppna }} pågår{% elif incidenter %}{{ incidenter | length }} avslutade{% else %}Inga incidenter{% endif %}</span></summary>
 <div class="kort-hjalp-rad"><span>72-timmarsgräns mot IMY (GDPR art. 33). <a href="/huvudman/tillsyn">Regelefterlevnad och tillsyn</a></span> {% call hjalp("huvudman-inc-hjalp", "Om personuppgiftsincidenter") %}Huvudman är personuppgiftsansvarig. En incident ska anmälas till IMY inom 72 timmar, eller så skrivs det ner varför det inte behövs. Registratorn gör det; här ser {{ "du" if styrelsen else "styrelsen" }} att det blir gjort.{% endcall %}</div>
 {% include "_incidenter.html" %}
 </details>
-{# Att besluta (styrelsens rum S7, docs/plan/2026-12-14_styrelsens_rum.md): styrdokument att skriva under, se över
-   eller som saknas, delegationen och nya kommentarer. Klagomålen står under Att göra och Klagomål. #}
-<details class="kort fallbar styr-del amne-uppfoljning" id="att-besluta"{% if att_besluta %} open{% endif %}>
-<summary><span class="del-ikon">{{ ikon("klubba") }}</span><h2 id="att-besluta-rubrik">Att besluta</h2><span class="kort-om">{% if att_besluta %}{{ att_besluta | length }} väntar{% else %}Inget väntar{% endif %}</span></summary>
-{% if att_besluta %}
-<ul class="att-gora" id="att-besluta-lista">
-{% for p in att_besluta %}<li class="amne-uppfoljning"><span class="badge amne-etikett">{{ p.sort }}</span> <a href="{{ p.lank }}">{{ p.text }}</a></li>{% endfor %}
-</ul>
-{% else %}<p class="tom-text">Inga styrdokument väntar på {{ "dig" if styrelsen else "styrelsen" }}.</p>{% endif %}
-{% if kl_oppna %}<p><small>Klagomålen som väntar på styrelsen står under <a href="#att-gora">Att göra</a> och <a href="#klagomal-idag">Klagomål</a>.</small></p>{% endif %}
-</details>
 {# Styrdokumenten som styrelsen arbetar med (docs/plan/2026-12-14_styrelsens_rum.md S1). #}
-<details class="kort fallbar styr-del amne-uppfoljning" id="styrdokument-styrelsen"{% if styrdok.SAKNAS or styrdok.UNDERSKRIFT or styrdok.SASES_OVER %} open{% endif %}>
+<details class="kort fallbar styr-del amne-uppfoljning" id="styrdokument-styrelsen">
 <summary><span class="del-ikon">{{ ikon("dokument") }}</span><h2 id="styrdokument-styrelsen-rubrik">Styrdokument</h2><span class="kort-om">{% if styrdok.SAKNAS %}{{ styrdok.SAKNAS }} saknas{% elif styrdok.UNDERSKRIFT %}{{ styrdok.UNDERSKRIFT }} väntar på underskrift{% elif styrdok.SASES_OVER %}{{ styrdok.SASES_OVER }} ska ses över{% else %}{{ styrdok.GALLER }} gäller{% endif %}</span></summary>
 <div class="kort-hjalp-rad"><span>Planer, rutiner och beslut som styrelsen fastställer.</span> {% call hjalp("huvudman-styrdok-hjalp", "Om styrdokument") %}Öppna ett dokument för att läsa, ändra eller registrera det.{% endcall %}</div>
 <ul class="lista">
@@ -105,6 +94,12 @@
 {% if styrdok.SASES_OVER %}<li><span class="badge badge-varning">Dags att se över</span> {{ styrdok.SASES_OVER }}</li>{% endif %}
 <li><span class="badge badge-ok">Gäller</span> {{ styrdok.GALLER }}</li>
 </ul>
+{% if att_besluta %}
+<h3 id="att-besluta">Att ta fram eller följa upp</h3>
+<ul class="att-gora" id="att-besluta-lista">
+{% for p in att_besluta %}<li class="amne-uppfoljning"><span class="badge amne-etikett">{{ p.sort }}</span> <a href="{{ p.lank }}">{{ p.text }}</a></li>{% endfor %}
+</ul>
+{% endif %}
 <p class="knapprad"><a class="knapp sekundar" href="/installningar/styrdokument">{{ ikon("dokument") }} Alla styrdokument</a>
 <a class="knapp sekundar" href="/huvudman/protokoll">{{ ikon("lista") }} Protokoll</a></p>
 </details>

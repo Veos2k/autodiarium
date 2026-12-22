@@ -1694,7 +1694,7 @@ def register(app):
         user = require_role(request, *huvudman_ansvar.STYRELSEN)
         conn = get_db()
         try:
-            from . import klagomal as _kl, styrdok_arbete as _styrdok_arbete
+            from . import klagomal as _kl
             jav = (huvudman_ansvar.sjalv_jav_set(conn, user["id"]) if user["roll"] == "HUVUDMAN"
                    else {"KLAGOMAL": set(), "ANMALAN": set()})
             rader = []
@@ -1713,15 +1713,14 @@ def register(app):
                 if krad["arende_id"] in jav["KLAGOMAL"]:
                     krad = {**krad, "eget_jav": True, "rubrik": "Dolt (eget jäv anmält)", "vad": "", "personer": []}
                 kl.append(krad)
+            att_gora, styrdok_kvar = huvudman_ansvar.idag_lista(conn, user)
             html = render_template("huvudman.html", {"active": "huvudman", "user": user, "rader": rader,
-                                                     "att_gora": huvudman_ansvar.att_gora(
-                                                         conn, anvandare_id=user["id"] if user["roll"] == "HUVUDMAN" else None)
-                                                     + huvudman_ansvar.styrdokument_att_skriva_under(conn, user["roll"]),
+                                                     "att_gora": att_gora,
                                                      "vantar_rektorn": huvudman_ansvar.vantar_pa_rektorn(
                                                          conn, anvandare_id=user["id"] if user["roll"] == "HUVUDMAN" else None),
                                                      "incidenter": huvudman_ansvar.incidenter(conn),
                                                      "styrdok": huvudman_ansvar.styrdokument_lage(conn),
-                                                     "att_besluta": _styrdok_arbete.att_besluta(conn, user),
+                                                     "att_besluta": styrdok_kvar,
                                                      "klagomal_rader": kl, "beslut_typer": _kl.BESLUT})
             return Response(html, media_type="text/html",
                             background=_klagomal_tvatta_bakgrund([r["arende_id"] for r in kl if r.get("vantar") and not r.get("eget_jav")]))

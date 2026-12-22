@@ -77,11 +77,11 @@ def test_huvudman_ser_sjalva_klagomalstexten_och_beslutsfokuserad_layout(env):
     text_ruta = main.select_one("#klagomal-text")
     assert text_ruta is not None
     assert "Belysningen på gångvägen" in text_ruta.get_text(" ")
-    assert "tillfällig lampa vid entrén" in main.select_one("#klagomal-skolan").get_text(" ")
-    # Tidslinjen finns men är hopfälld som standard så den inte knuffar ned klagomålet.
-    proc = main.select_one("details#klagomal-process")
-    assert proc is not None and not proc.has_attr("open")
-    assert proc.select("ol.klagomal-steg.steg-tidslinje > li")
+    # Ändrat medvetet (P4, docs/plan/2026-12-22_granskning_design.md): stegen är en enda synlig lista med formuläret i
+    # samma rad, i stället för fyra delar och en hopfälld lista. Den står efter klagomålet, så texten knuffas inte ned.
+    assert "tillfällig lampa vid entrén" in main.select_one("#steg-svar").get_text(" ")
+    assert main.select("ol.klagomal-steg.steg-tidslinje > li")
+    assert str(main).index('id="klagomal-text"') < str(main).index('id="klagomal-stegen"')
 
     # T3: Klagandens namn och e-post visas ALDRIG för huvudmannen (regel H1/H6).
     assert "Karin Klagande" not in hela
@@ -198,4 +198,56 @@ def test_besked_utan_epost_notifierar_registratorn(env):
     notis = c.execute("SELECT COUNT(*) FROM notis WHERE roll = 'ADMIN' AND skal = 'klagomal_besked_skicka' AND lank LIKE ?",
                       (f"/arenden/{aid}%",)).fetchone()[0]
     assert notis >= 1
+    c.close()
+
+
+def test_varje_formular_star_i_sitt_steg_och_javet_kommer_fore_beredaren(env):
+    """P4 (2026-12-22): en lista, det som är nu är öppet, och knappen överst leder till det steget."""
+    client, db = env
+    aid = _skapa_klagomal_via_webb(client, db, "Ventilationen i slöjdsalen fungerar inte.")
+    _byt(client, "HUVUDMAN")
+    for steg, falt in (("kvittera", {}), ("jav_kontrollera", {})):
+        s = BeautifulSoup(client.get(f"/klagomal/{aid}").text, "html.parser")
+        nu = s.select("#klagomal-stegen li.nu")
+        assert len(nu) == 1 and nu[0].select_one(f"input[name=steg][value={steg}]"), steg
+        assert not nu[0].select_one(f"input[value={steg}]").find_parent("details"), "steget som är nu är inte hopfällt"
+        assert s.select_one("#klagomal-fokus a.knapp")["href"] == "#" + nu[0]["id"]
+        assert client.post(f"/api/klagomal/{aid}/steg", data={"steg": steg, **falt}, headers=_h(client)).status_code == 200
+    s = BeautifulSoup(client.get(f"/klagomal/{aid}").text, "html.parser")
+    assert s.select_one("#klagomal-stegen li.nu")["id"] == "steg-beredare"
+    assert s.select_one("#steg-beslut details form.klagomal-beslut"), "ett senare steg går att göra i förväg, hopfällt"
+
+
+def test_ett_klagomal_som_inte_gar_att_lasa_har_ett_besked_och_inga_formular(env):
+    """P4 (2026-12-22): förut stod väntetexten fem gånger, och styrelsen kunde kvittera ett klagomål som ingen läst."""
+    import asyncio
+    from diarium import klagomal
+    client, db = env
+    aid = _skapa_klagomal_via_webb(client, db, "Ventilationen i slöjdsalen fungerar inte.")
+    c = sqlite3.connect(db)
+    c.row_factory = sqlite3.Row
+    c.execute("UPDATE klagomal SET anonym = NULL WHERE arende_id = ?", (aid,))  # som innan AI-stödet har svarat
+    c.execute("DELETE FROM notis WHERE skal = 'klagomal_lasbart'")
+    c.commit()
+    _byt(client, "HUVUDMAN")
+    main = BeautifulSoup(client.get(f"/klagomal/{aid}").text, "html.parser").select_one("main")
+    text = main.get_text(" ", strip=True)
+    assert "Klagomålet går inte att läsa än" in text and "Du får ett meddelande när du kan läsa den" in text
+    assert main.select_one("#klagomal-innehall") is None and main.select_one("#klagomal-fokus a.knapp") is None
+    assert not main.select("#klagomal-stegen form") and "Ventilationen" not in text
+    assert klagomal.VANTAR not in text
+    # Meddelandet som sidan lovar kommer när texten är klar, och bara en gång.
+    antal = lambda: c.execute("SELECT COUNT(*) FROM notis WHERE skal = 'klagomal_lasbart' AND lank = ?",  # noqa: E731
+                              (f"/klagomal/{aid}",)).fetchone()[0]
+    c.execute("UPDATE klagomal SET anonym = NULL WHERE arende_id = ?", (aid,))  # sidan ovan bad AI-stödet om texten
+    c.execute("DELETE FROM notis WHERE skal = 'klagomal_lasbart'")
+    c.commit()
+    klagomal.notifiera_styrelsen_om_klar(c, aid)
+    assert antal() == 0
+    asyncio.run(klagomal.anonymisera(c, aid))
+    klagomal.notifiera_styrelsen_om_klar(c, aid)
+    n = antal()
+    assert n >= 1
+    klagomal.notifiera_styrelsen_om_klar(c, aid)
+    assert antal() == n
     c.close()

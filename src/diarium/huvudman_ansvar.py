@@ -569,8 +569,29 @@ def styrdokument_att_skriva_under(conn, roll):
              else "/styrdokument/styrelsepaket.zip", "sedan": d.get("datum"),
              "amne": "amne-uppfoljning"}
             for d in styrdokument.oversikt(conn) if d["kod"] == "UNDERSKRIFT" and d["beslutas_av"] == "Styrelsen"
-            # Det som styrelsen skriver under i diariet står under Att besluta (styrelsens rum S7), inte två gånger.
+            # Det som styrelsen skriver under i diariet kommer från styrdok_arbete.att_besluta (idag_lista), inte två gånger.
             and not styrdok_arbete.i_appen(d["nyckel"])]
+
+
+def idag_lista(conn, user):
+    """Styrelsens Idag (D9, 2026-12-22): (allt som ska göras i en lista, styrdokument att ta fram eller följa upp).
+    Listan: försenat först, sedan äldst först. Det som inte har något datum, och styrdokumenten som saknas eller ska ses
+    över som en enda rad, står sist: annars dränker de det som någon väntar på."""
+    from . import styrdok_arbete
+    dokument = styrdok_arbete.att_besluta(conn, user)
+    gora_nu = [d for d in dokument if d["sort"] in ("Skriv under", "Kommentar")]
+    kvar = [d for d in dokument if d not in gora_nu]
+    lista = (att_gora(conn, anvandare_id=user["id"] if user["roll"] == "HUVUDMAN" else None)
+             + styrdokument_att_skriva_under(conn, user["roll"])
+             + [{**d, "arende_nr": None, "sedan": None, "amne": "amne-uppfoljning"} for d in gora_nu])
+    lista.sort(key=lambda p: (p["sort"] != "Försenat", str(p["sedan"] or "9999")))
+    saknas = sum(d["sort"].startswith("Saknas") for d in kvar)
+    ses_over = sum(d["sort"] == "Se över" for d in kvar)
+    if saknas or ses_over:
+        delar = ([f"{saknas} saknas"] if saknas else []) + ([f"{ses_over} ska ses över"] if ses_over else [])
+        lista.append({"sort": "Styrdokument", "text": " och ".join(delar), "lank": "#styrdokument-styrelsen",
+                      "arende_nr": None, "sedan": None, "amne": "amne-uppfoljning"})
+    return lista, kvar
 
 
 def styrdokument_lage(conn):

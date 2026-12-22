@@ -123,7 +123,7 @@ def test_etapp2_huvudman_och_klagomal(env):
     client, db = env
     logga_in(client, "HUVUDMAN")
     s_hm = _soup(client, "/huvudman")
-    for cid in ("anmalningar", "klagomal-idag", "incidenter", "att-besluta", "styrdokument-styrelsen"):
+    for cid in ("anmalningar", "klagomal-idag", "incidenter", "styrdokument-styrelsen"):  # Att besluta ingår i Att göra och Styrdokument (D9, 2026-12-22)
         el = s_hm.select_one(f"details#{cid}.fallbar")
         assert el is not None, f"Saknar details#{cid}.fallbar på /huvudman"
 
