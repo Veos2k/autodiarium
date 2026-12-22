@@ -429,6 +429,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/installningar/fyra-ogon` | ADMIN | Turn the four-eyes rule on or off |
 | `POST` | `/api/installningar/provlasning` | SYSADMIN | Register a test restore made by hand |
 | `POST` | `/api/installningar/tema` | SYSADMIN | Set the default theme |
+| `POST` | `/api/installningar/tema-bild` | SYSADMIN | Show the theme picture only on the start pages (`tema_bild_startsidor=pa`); anything else, or no field, turns it off (`av`, the default) |
 | `POST` | `/api/installningar/varumarke` | SYSADMIN | Set the installation's display name (`varumarke_namn`, max 60 chars; empty resets to `Autodiarium`) and/or upload a custom logo (`logga`, PNG/JPEG/WebP, max 2 MB, stored in `Store`) or remove it (`ta_bort_logga=1`) |
 | `GET` | `/varumarke/logga` | public | Serve the installation's uploaded logo image (PNG/JPEG/WebP, `nosniff`), or 404 if none is set |
 | `POST` | `/api/installningar/uppgifter` | ADMIN | Save the operator's details, fees, target times, the court of appeal (`kammarratt`) and the open diarium (`portal`: `av` or `pa`) |

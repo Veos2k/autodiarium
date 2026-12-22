@@ -18,7 +18,9 @@
     <script src="{{ statisk('app.js') }}" defer></script>
 </head>
 {% set fler_roller = user and not user.visa_som_av and user.roller and (user.roller | length > 1) %}
-<body{% if tur_auto(user) %} data-tur-auto="1"{% endif %}{% if user and user.inlogg %} data-inlogg="{{ user.inlogg }}"{% endif %}{% if user and user.visa_som_av %} class="visa-som" data-visa-som="{{ user.namn }}"{% elif fler_roller %} class="fler-roller" data-aktiv-roll="{{ user.rollkod }}"{% endif %}>
+{% set basklass = "visa-som" if user and user.visa_som_av else ("fler-roller" if fler_roller else "") %}
+{% set kroppsklass = (basklass ~ " utan-temabild") if utan_temabild and basklass else ("utan-temabild" if utan_temabild else basklass) %}
+<body{% if tur_auto(user) %} data-tur-auto="1"{% endif %}{% if user and user.inlogg %} data-inlogg="{{ user.inlogg }}"{% endif %}{% if user and user.visa_som_av %} class="{{ kroppsklass }}" data-visa-som="{{ user.namn }}"{% elif fler_roller %} class="{{ kroppsklass }}" data-aktiv-roll="{{ user.rollkod }}"{% elif utan_temabild %} class="utan-temabild"{% endif %}>
     <a class="hoppa" href="#innehall">Hoppa till innehållet</a>
     {% set now = now() %}
     {% if now >= "2028-07-01" and now < "2029-01-01" %}
@@ -146,7 +148,7 @@
             </span>
         </div>
         {% endif %}
-        {% if klart_text %}<div class="notis klar" role="status" data-kvitto>{{ klart_text }}</div>{% endif %}
+        {% if klart_text %}<div class="notis klar" role="status" data-kvitto{% if klart_utan_popup %}="sida"{% endif %}>{{ klart_text }}</div>{% endif %}
         {% block tillbaka %}{% endblock %}
         {# Sidans hjälp bakom ?-ikonen vid rubriken (användaren 2026-10-22 för EHT, D6 2026-12-22 för alla sidor). #}
         {% if visar_rubrik|default(true) %}{% if instruktion %}<div class="rubrik-med-hjalp"><h1>{% block heading %}Autodiarium{% endblock %}</h1>{% include "_sidans_hjalp.html" %}</div>{% else %}<h1>{{ self.heading() }}</h1>{% endif %}{% endif %}

@@ -4665,7 +4665,6 @@ details.huvudman-andra > summary { cursor: pointer; font-weight: 600; color: var
   .din-del-klar .din-del-knappar, .renskriv-rad button.renskriv { flex: 0 1 auto; min-width: 0; }
 }
 
-
 /* GD2 (2026-12-22): en ?-förklaring i chatten, eller i rutan med en väg vidare till chatten på små skärmar. */
 .hjalp-fraga { display: block; margin-top: .5rem; padding: .4rem 0; min-height: 2.5rem; }
 .chatt-svar ul, .chatt-svar ol { margin: .35rem 0; padding-left: 1.2rem; }
@@ -4674,3 +4673,15 @@ details.huvudman-andra > summary { cursor: pointer; font-weight: 600; color: var
 /* D1 (2026-12-22): vad som händer när en enstaka händelse skickas in, eller något elevhälsan läser. */
 .anmal-form .anmal-tyst, .anmal-form:has([name=allvar][value=ENSTAKA]:checked) .anmal-inte-tyst { display: none; }
 .anmal-form:has([name=allvar][value=ENSTAKA]:checked) .anmal-tyst { display: block; }
+
+/* Uppdrag granskning B1 (D10, GD4): temats bild bara på startsidorna */
+body.utan-temabild { background: var(--bg); background-image: none; }
+body.utan-temabild main, body.utan-temabild .container { padding-top: 1.5rem; }
+
+/* Uppdrag granskning B2 (D5): sekretessval med vanliga ord */
+fieldset.lagrumval { display: block; }
+fieldset.lagrumval label { display: flex; align-items: flex-start; gap: .45rem; white-space: normal; margin: .35rem 0; }
+fieldset.lagrumval label input { flex: none; margin-top: .25rem; }
+fieldset.lagrumval label small { color: var(--muted); font-weight: 600; white-space: nowrap; }
+.fler-lagrum { margin-top: .6rem; }
+.fler-lagrum > summary { cursor: pointer; font-weight: 600; }

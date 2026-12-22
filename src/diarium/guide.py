@@ -827,6 +827,7 @@ KLART_API = [
     ("POST", r"/api/installningar/inlamningsmappar/ny-mapp", "Klart. Mappen är skapad."),
     ("POST", r"/api/installningar/provlasning", "Klart. Provläsningen är registrerad."),
     ("POST", r"/api/installningar/fyra-ogon", "Klart. Inställningen för fyra ögon är sparad."),
+    ("POST", r"/api/installningar/tema-bild", "Klart. Inställningen för temabilden är sparad."),
     ("POST", r"/api/konto/nytt-losenord", "Klart. Du har ett nytt lösenord. Skriv upp det."),
     ("POST", r"/api/konto/rorelse", "Klart. Valet om rörelse är sparat."),
     ("POST", r"/api/installningar/ai-namn", "Klart. AI-assistentens namn är sparat."),

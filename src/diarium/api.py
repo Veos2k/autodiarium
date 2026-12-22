@@ -3657,6 +3657,33 @@ async def installningar_tema(request: Request):
         return HTMLResponse(f"Sparat kl. {tid}. Alla som följer systemtemat ser nu {teman_dict[tema_id]['namn']}. "
                             f"Själv har du valt ett eget tema ({teman_dict[eget['tema']]['namn']}).", status_code=200)
     return HTMLResponse(f"Sparat kl. {tid}.", status_code=200)
+
+
+@app.post("/api/installningar/tema-bild")
+async def installningar_tema_bild(request: Request):
+    """Visa temats bild bara på startsidorna (D10/GD4). Standard av."""
+    user = require_sysadmin(request)
+    form = await request.form()
+    val = str(form.get("tema_bild_startsidor") or "").strip().lower()
+    varde = "pa" if val in ("pa", "på", "1", "on") else "av"
+    conn = get_db()
+    try:
+        with conn:
+            row = conn.execute("SELECT varde FROM installning WHERE nyckel = 'tema_bild_startsidor'").fetchone()
+            fore = (row["varde"] if row else "av") or "av"
+            if fore != varde:
+                conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES (?, ?)",
+                             ("tema_bild_startsidor", varde))
+                logg(conn, "ANVANDARE", "UPDATE", "installning", "tema_bild_startsidor",
+                     aktor_id=str(user["id"]), fore=fore, efter=varde)
+    finally:
+        conn.close()
+    from datetime import datetime
+    from fastapi.responses import HTMLResponse
+    tid = datetime.now().strftime("%H.%M")
+    return HTMLResponse(f"Sparat kl. {tid}.", status_code=200)
+
+
 @app.post("/api/konto/tema")
 async def konto_tema(request: Request):
     """Spara användarens egna tema ("" = följ systemtemat)."""

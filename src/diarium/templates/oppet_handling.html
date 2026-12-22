@@ -5,7 +5,7 @@
 {% block tillbaka %}{{ tillbaka_lank("/oppet", "Till Öppet diarium") }}{% endblock %}
 {% block content %}
 <table class="fakta">
-    <tr><th scope="row">Diarienummer</th><td>{{ h.lopnr }}</td></tr>
+    <tr><th scope="row">Diarienummer</th><td>{{ h.diarienr }}</td></tr>
     <tr><th scope="row">Datum</th><td>{{ h.datum | dag }}</td></tr>
     <tr><th scope="row">Riktning</th><td>{{ "Inkommen till skolan" if h.riktning == "INKOMMEN" else "Upprättad av skolan" }}</td></tr>
     {% if h.process_kod %}<tr><th scope="row">Process</th><td>{{ h.process_kod }} {{ h.process_namn }}</td></tr>{% endif %}

@@ -96,7 +96,7 @@
 
 {% if registrator_skickar %}
 {# BK3 (beslut av användaren 2026-12-03): tydligt besked till BESLUTSFATTARE att beslutet är klart och registratorn skickar. #}
-<div class="notis klar din-del-klar" id="din-del-klar" role="status"{% if registrator_skickar.just_klar %} data-kvitto{% endif %}>
+<div class="notis klar din-del-klar" id="din-del-klar" role="status"{% if registrator_skickar.just_klar %} data-kvitto="sida"{% endif %}>
     <div class="din-del-text">
         <p class="din-del-rubrik"><strong>Beslutet är fattat – du är klar med din del.</strong></p>
         <p>Registratorn skickar nu beslutet och svaret till personen. Begäran är borta från <em>Väntar på dig</em> på Idag – men du kan ändå skicka svaret själv under <em>Nästa steg</em> nedan om du vill. {% if registrator_skickar.idag_kvar == 0 %}Du har inget mer som väntar på dig på Idag.{% elif registrator_skickar.idag_kvar == 1 %}Du har 1 sak kvar under Väntar på dig på Idag.{% else %}Du har {{ registrator_skickar.idag_kvar }} saker kvar under Väntar på dig på Idag.{% endif %}</p>
@@ -172,7 +172,8 @@ Läs texten igen innan du skickar den. Ta bort namnet om det inte måste stå d�
         {% elif bar == "tom" %}Sök efter det som begärs och lägg till det, eller avsluta begäran om inget finns.
         {% elif bar == "prova" %}Pröva handlingarna och fatta beslut.
         {% else %}Beslutet är fattat. Skicka svaret till personen.{% endif %}</p>
-        {% if bar == "samla" %}<button type="button" hx-post="/api/begaran/{{ b.id }}/till-provning" hx-disabled-elt="this"{% if ai_fraga %} hx-confirm="{{ ai_fraga }}"{% endif %}>Listan är klar – pröva nu</button>
+        {% if bar == "samla" %}{% if b.sokning_intygad_at %}<button type="button" hx-post="/api/begaran/{{ b.id }}/till-provning" hx-disabled-elt="this"{% if ai_fraga %} hx-confirm="{{ ai_fraga }}"{% endif %}>Listan är klar – pröva nu</button>
+        {% else %}<a class="knapp" href="#sokning-intyg">Bekräfta sökningen</a>{% endif %}
         {% elif bar == "prova" %}<a class="knapp" href="/beslut/{{ b.id }}">Pröva nu</a>
         {% elif bar == "skicka" %}<a class="knapp" href="#skicka-svar">Till svaret</a>
         {% else %}<a class="knapp sekundar" href="#nu">Till nästa steg</a>{% endif %}
@@ -577,7 +578,7 @@ begäran blir klar och ärendet avslutas.{% if not svar_skicka.epost %} Sedan sk
     </div>
     <div class="form-row annat-system"><label for="sokt_annat">Annat system</label>
     <input type="text" id="sokt_annat" name="sokt_annat" maxlength="200" placeholder="Till exempel elevhälsans journalsystem"></div>
-    <label class="intyg"><input type="checkbox" name="sokning_intyg" value="1"> Jag har sökt i diariet och på de ställen jag har angett.</label>
+    <label class="intyg" for="sokning-intyg"><input type="checkbox" id="sokning-intyg" name="sokning_intyg" value="1"> Jag har sökt i diariet och på de ställen jag har angett.</label>
 </fieldset>
 {% endif %}
 <button type="submit">Listan är klar – pröva nu</button>

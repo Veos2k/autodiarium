@@ -750,6 +750,29 @@ jinja_env.globals["skydd_tank_pa"] = _SKYDD_TANK_PA
 jinja_env.globals["sakerhet_forklaring"] = _SAKERHET_FORKLARING
 
 
+def _utan_temabild():
+    """Ska sidan visas utan temats bild (installning tema_bild_startsidor = pa, D10/GD4)? Bara arbetssidorna;
+    startsidorna /, /eht, /huvudman, /lamna-in och de öppna sidorna /inlogg*/oppet* behåller bilden.
+    Fel här får aldrig stoppa sidan."""
+    scope = _request_var.get()
+    if scope is None:
+        return False
+    vag = scope.get("path", "/")
+    if (vag in ("/", "/eht", "/huvudman", "/lamna-in")
+            or vag.startswith("/inlogg") or vag.startswith("/oppet")):
+        return False
+    try:
+        from .api import get_db
+        conn = get_db()
+        try:
+            row = conn.execute("SELECT varde FROM installning WHERE nyckel = 'tema_bild_startsidor'").fetchone()
+            return bool(row and row["varde"] == "pa")
+        finally:
+            conn.close()
+    except Exception:
+        return False
+
+
 def render_template(name, context):
     """Render a Jinja2 template."""
     from .guide import KLART
@@ -763,6 +786,8 @@ def render_template(name, context):
             params = parse_qs(query)
             kod = params.get("klart", [""])[0]
             ctx["klart_text"] = KLART.get(kod)
+    if "utan_temabild" not in ctx:
+        ctx["utan_temabild"] = _utan_temabild()
     ctx.setdefault("tillbaka", _tillbaka)
     if "tema_mork" not in ctx:
         ctx["tema_mork"] = _tema_mork(ctx.get("user"), ctx.get("tema_forhand") or "")
@@ -3188,6 +3213,9 @@ def register_ui_routes(app):
         }
         if registrator_skickar and registrator_skickar["just_klar"]:
             ctx_beg["klart_text"] = None
+        if request.query_params.get("klart") == "beslut":
+            # A3: efter Fatta beslut finns redan en grön ruta på sidan. Sidans skript ska inte göra en pop-up av samma besked.
+            ctx_beg["klart_utan_popup"] = True
         html = render_template("begaran.html", ctx_beg)
         return Response(html, media_type="text/html")
 
@@ -4086,7 +4114,7 @@ def register_ui_routes(app):
         h = bladdra.publik_handling(conn, int(handling)) if portal and str(handling or "").isdecimal() else None
         a = bladdra.publik_arende(conn, int(arende)) if portal and str(arende or "").isdecimal() else None
         if h:
-            text = f"Jag vill ta del av handling {h['lopnr']} ({h['beskrivning']}) i sin helhet."
+            text = f"Jag vill ta del av handling {h['diarienr']} ({h['beskrivning']}) i sin helhet."
         elif a:
             text = f"Jag vill ta del av handlingarna i ärende {a['arende_nr']} ({a['rubrik']})."
         else:
@@ -4200,11 +4228,14 @@ def register_ui_routes(app):
         user = require_role(request, "ADMIN")
         conn = get_db()
         try:
-            h = conn.execute("SELECT id, lopnr, beskrivning, publik_godkand_at FROM handling WHERE id = ?", (id,)).fetchone()
+            h = conn.execute("SELECT h.id, h.lopnr, h.beskrivning, h.publik_godkand_at, a.arende_nr "
+                             "FROM handling h LEFT JOIN arende a ON a.id = h.arende_id WHERE h.id = ?", (id,)).fetchone()
             if not h:
                 raise HTTPException(404, "Handlingen finns inte.")
+            h = dict(h)
+            h["diarienr"] = _dnr(h["lopnr"], h["arende_nr"])
             html = render_template("oppet_kopia.html", {
-                "active": "handlingar", "user": user, "h": dict(h), "filer": bladdra.publika_filer(conn, id),
+                "active": "handlingar", "user": user, "h": h, "filer": bladdra.publika_filer(conn, id),
                 "summa": bladdra.publik_summa(conn, id), "godkand": bladdra.publik_godkand(conn, id),
                 "hinder": bladdra.publik_hinder(conn, id)})
             return Response(html, media_type="text/html")
@@ -5533,6 +5564,7 @@ def register_ui_routes(app):
             "fler_teman": fler_teman,
             "fler_teman_oppen": fler_teman_oppen,
             "standard_id": teman["standard"],
+            "tema_bild_startsidor": settings.get("tema_bild_startsidor", "av") == "pa",
             "sparad_tema": sparad_tema,
             "tema_forhand": tema_forhand,
             "eget_tema": eget_tema, "eget_tema_namn": eget_tema_namn,

@@ -116,11 +116,29 @@
     <tr class="fakta-span-2"><th scope="row"><label for="f-typ">Typ av handling</label></th>
         <td><select id="f-typ" name="handlingstyp"><option value="">Ingen typ: längsta tiden i processen gäller</option>{% for p, ts in typer %}{% if ts %}<optgroup label="{{ p.kod }} {{ p.namn }}">{% for namn, tid in ts %}<option value="{{ namn }}"{% if handling.handlingstyp == namn and handling.process_kod == p.kod %} selected{% endif %}>{{ namn }} ({{ tid }})</option>{% endfor %}</optgroup>{% endif %}{% endfor %}</select>
         <p class="hint">Typen styr hur länge handlingen bevaras, enligt <a href="/ihp">informationshanteringsplanen</a>. {% if handling.process_kod %}Nu: {% if handling.bevaras_till %}bevaras till {{ handling.bevaras_till }}{% else %}bevaras för alltid{% endif %}.{% endif %}</p></td></tr>
-    <tr class="fakta-bred"><th scope="row">Sekretess {% call hjalp(etikett="Om sekretessmarkeringen") %}Markering, inte ett beslut. Håll musen över ett lagrum för att se vad det skyddar.
+    <tr class="fakta-bred"><th scope="row">Sekretess {% call hjalp(etikett="Om sekretessmarkeringen") %}Markering, inte ett beslut.
             Rutorna Dölj under avsändare och mottagare döljer bara det fältet i det offentliga diariet. Handlingen syns ändå där. Beskrivningen visas alltid: skriv den utan namn och känsliga uppgifter. <a href="/wiki/osl-5#dolj">Vad ska döljas?</a>{% endcall %}</th>
         <td><fieldset class="lagrumval"><legend class="visually-hidden">Sekretessmarkering (lagrum)</legend>
             <label class="ingen-sekretess"><input type="checkbox" id="ingen-sekretess"{% if not handling.lagrum_lista and not sekr_forslag and not handling.sekretess_ai_begard_at and (handling.sekretess_ai_at or handling.granskad_av) %} checked{% endif %}> Ingen sekretess</label>
-            {% for l, info in lagrum.items() %}<label title="{{ info.skyddar }}"{% if l in ns.foreslagna %} class="foreslas"{% endif %}><input type="checkbox" name="sekretess_lagrum" value="{{ l }}"{% if l in handling.lagrum_lista %} checked{% endif %}> {{ l }}{% if l in ns.foreslagna %} <small>föreslås</small>{% endif %}</label>{% endfor %}
+            {# D5: de fyra vanligaste lagrummen först med förklaringen som text; resten i en utfällbar del. Ett ikryssat
+               eller AI-föreslaget lagrum flyttas upp till de översta. #}
+            {% set ns2 = namespace(topp=[], flytt=[], rest=[]) %}
+            {% for l in ["OSL 23:2", "OSL 23:2 st.2", "OSL 21:1", "OSL 21:3 a"] if l in lagrum %}{% set ns2.topp = ns2.topp + [l] %}{% endfor %}
+            {% for l in lagrum %}
+                {% if l not in ns2.topp %}
+                    {% if l in handling.lagrum_lista or l in ns.foreslagna %}{% set ns2.flytt = ns2.flytt + [l] %}
+                    {% else %}{% set ns2.rest = ns2.rest + [l] %}{% endif %}
+                {% endif %}
+            {% endfor %}
+            {% set ns2.topp = ns2.topp + ns2.flytt %}
+            {% for l in ns2.topp %}<label{% if l in ns.foreslagna %} class="foreslas"{% endif %}><input type="checkbox" name="sekretess_lagrum" value="{{ l }}"{% if l in handling.lagrum_lista %} checked{% endif %}> {{ lagrum[l].skyddar }} <small>{{ l }}</small>{% if l in ns.foreslagna %} <small>föreslås</small>{% endif %}</label>
+            {% endfor %}
+            {% if ns2.rest %}
+            <details class="fler-lagrum"><summary>Fler lagrum ({{ ns2.rest | length }})</summary>
+                {% for l in ns2.rest %}<label{% if l in ns.foreslagna %} class="foreslas"{% endif %}><input type="checkbox" name="sekretess_lagrum" value="{{ l }}"{% if l in handling.lagrum_lista %} checked{% endif %}> {{ lagrum[l].skyddar }} <small>{{ l }}</small>{% if l in ns.foreslagna %} <small>föreslås</small>{% endif %}</label>
+                {% endfor %}
+            </details>
+            {% endif %}
             </fieldset>
             {% if sekr_forslag %}<p class="foreslas-text">AI-stödet föreslår en ändring av sekretessen som väntar på ditt beslut. <a href="#rattelser">Godkänn eller avslå förslaget</a>. Tills dess gäller markeringen som är ikryssad.</p>{% endif %}
             {% if not handling.lagrum_lista and not handling.sekretess_ai_at and not handling.granskad_av %}<div class="sekretess-under"><small>Inte prövad än.</small></div>{% endif %}

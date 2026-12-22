@@ -134,15 +134,24 @@ def _filter(conn, publik, process=None, ar=None, taggar=(), q=""):
         # Portalen söker inte i dokumentens text: en träff på ett namn skulle visa att namnet står i handlingen.
         lik = "%" + q.replace("%", "").replace("_", "") + "%"
         from .soklista import _skyddat
+        from .service import handling_for_diarienummer
         text = _skyddat("EXISTS (SELECT 1 FROM fil f WHERE f.handling_id = h.id AND f.roll IN ('ORIGINAL', 'BILAGA') "
                         "AND f.extraherad_text LIKE ?)")
-        sql += (" AND (h.beskrivning LIKE ? OR h.lopnr LIKE ? OR a.arende_nr LIKE ? OR "
-                + ("(a.sekretess_lagrum IS NULL OR a.sekretess_lagrum IN ('[]', '')) "
-                   f"AND COALESCE(a.typ, '') NOT IN ({', '.join(repr(t) for t in _dolda_rubrik_typer())}) AND a.rubrik LIKE ?"
-                   if publik
-                   else "a.rubrik LIKE ?")
-                + ("" if publik else " OR " + text) + ")")
-        par += [lik, lik, lik, lik] + ([] if publik else [lik])
+        oppet_arende = "COALESCE(a.sekretess_lagrum, '[]') IN ('[]', '')"  # ett hemligt ärendes nummer röjs inte av en träff
+        delar = ["h.beskrivning LIKE ?", "h.lopnr LIKE ?", f"({oppet_arende} AND a.arende_nr LIKE ?)" if publik else "a.arende_nr LIKE ?",
+                 (f"{oppet_arende} "
+                  f"AND COALESCE(a.typ, '') NOT IN ({', '.join(repr(t) for t in _dolda_rubrik_typer())}) AND a.rubrik LIKE ?"
+                  if publik else "a.rubrik LIKE ?")]
+        par += [lik, lik, lik, lik]
+        if not publik:
+            delar.append(text)
+            par.append(lik)
+        # Fullt diarienummer (2026-0004-00017) hittas via samma uppslag som i Sök. Villkoret ovan (villkor(conn,
+        # publik)) begränsar alltid träffarna; en icke-publik handling ger därför samma svar som ett okänt nummer.
+        if (hid := handling_for_diarienummer(conn, q)) is not None:
+            delar.append("h.id = ?")
+            par.append(hid)
+        sql += " AND (" + " OR ".join(delar) + ")"
     return sql, par
 
 
@@ -177,9 +186,10 @@ def trad(conn, publik=False, process=None, ar=None, taggar=(), q=""):
     if not ((process and (ar or ut["platt"])) or q or taggar):
         if not process:  # startsidan: de senaste handlingarna, så att sidan inte är tom (2026-10-11)
             sql, par = _filter(conn, publik)
-            ut["senaste"] = [dict(r, markerad=bool(json.loads(r["sekretess_lagrum"] or "[]"))) for r in conn.execute(
+            ut["senaste"] = [_utan_hemligt_nr(dict(r, markerad=bool(json.loads(r["sekretess_lagrum"] or "[]"))), publik)
+                             for r in conn.execute(
                 "SELECT h.id, h.lopnr, h.beskrivning, h.riktning, h.process_kod, " + _datum_sql() + " AS datum, "
-                "h.sekretess_lagrum, a.arende_nr " + bas + sql + " ORDER BY datum DESC, h.id DESC LIMIT 6", par)]
+                "h.sekretess_lagrum, a.arende_nr, a.sekretess_lagrum AS a_sekretess " + bas + sql + " ORDER BY datum DESC, h.id DESC LIMIT 6", par)]
         return ut
     rader = [dict(r) for r in conn.execute(
         "SELECT h.id, h.lopnr, h.beskrivning, h.riktning, " + _datum_sql() + " AS datum, h.sekretess_lagrum, "
@@ -199,9 +209,16 @@ def trad(conn, publik=False, process=None, ar=None, taggar=(), q=""):
                                                "handlingar": []})
             a["handlingar"].append(r)
         else:
-            ut["fria"].append(r)
+            ut["fria"].append(_utan_hemligt_nr(r, publik))
     ut["arenden"] = list(arenden.values())
     return ut
+
+
+def _utan_hemligt_nr(r, publik):
+    """Portalen: är ärendet sekretessmarkerat visas inte dess nummer, inte heller som början på diarienumret."""
+    if publik and json.loads(r["a_sekretess"] or "[]"):
+        r["arende_nr"] = None
+    return r
 
 
 def publik_handling(conn, hid, maskade=None):
@@ -220,6 +237,8 @@ def publik_handling(conn, hid, maskade=None):
     h["a_rubrik"] = publik_rubrik(h["a_typ"], h["a_rubrik"])
     if json.loads(h["a_sekretess"] or "[]"):
         h["a_id"] = h["arende_nr"] = h["a_rubrik"] = None
+    from .service import diarienummer
+    h["diarienr"] = diarienummer(h["lopnr"], h["arende_nr"])  # efter raden ovan: ett hemligt ärendes nummer visas inte
     if publik_godkand(conn, hid, maskade=maskade):
         h["filer"] = [f for f in publika_filer(conn, hid, maskade=maskade) if fil_kan_visas_publikt(conn, f["id"])]
     else:

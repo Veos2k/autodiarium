@@ -1260,6 +1260,9 @@ const glomKvitto = () => { document.cookie = 'klart=; Max-Age=0; Path=/; SameSit
     // den tog förut kvittots plats, och kvittot för det man just gjorde syntes inte (genomgången 2026-11-15).
     const egen = document.querySelector('.notis.klar[data-kvitto]');
     if (egen) {
+        // Rutan hör till sidan själv (till exempel efter Fatta beslut): den står kvar på sidan, men ska inte visas en
+        // gång till som pop-up när sidan har hoppat förbi den (A3).
+        if (egen.dataset.kvitto === 'sida') return;
         setTimeout(() => {  // efter hoppet till #ankaret
             const r = egen.getBoundingClientRect();
             if (r.bottom < 60 || r.top > innerHeight) meddela(egen.textContent.trim(), 'ok');
@@ -7529,3 +7532,18 @@ document.addEventListener('change', e => {
     document.addEventListener('htmx:afterSettle', bind);
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
 })();
+
+// A2 (2026-12-22): en länk som pekar på ett fält (till exempel "Bekräfta sökningen" till kryssrutan) sätter
+// markören i fältet och rullar fram det, i stället för att bara hoppa till ankaret.
+document.addEventListener('click', (e) => {
+    const lank = e.target.closest && e.target.closest('a[href^="#"]');
+    if (!lank) return;
+    const id = lank.getAttribute('href').slice(1);
+    if (!id) return;
+    const mal = document.getElementById(id);
+    if (!mal || !mal.matches('input, textarea, select')) return;
+    e.preventDefault();
+    mal.scrollIntoView({ block: 'center' });
+    mal.focus({ preventScroll: true });
+    try { history.replaceState(null, '', '#' + id); } catch (_) { /* äldre webbläsare */ }
+});

@@ -1108,6 +1108,10 @@ Siv Sandberg;Fritidspedagog;siv@exempelskolan.se;Fritidshem;Fritidshemmet</code>
     <button type="submit" class="sekundar">Följ systemtemat själv också</button>
 </form>
 {% endif %}
+<form data-autospara hx-post="/api/installningar/tema-bild" hx-trigger="change" hx-target="#sparat-tema-bild">
+    <span id="sparat-tema-bild" class="sparat" role="status" aria-live="polite"></span>
+    <label class="tema-bild-val"><input type="checkbox" id="tema_bild_startsidor" name="tema_bild_startsidor" value="pa"{% if tema_bild_startsidor %} checked{% endif %}> Visa temats bild bara på startsidorna</label>
+</form>
 </details>
 {% endif %}
 

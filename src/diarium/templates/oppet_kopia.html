@@ -7,7 +7,7 @@
 {# Svärtningen hittar bara namnen i avsändare, mottagare och upprättad av. En människa läser kopian innan
    allmänheten ser den (säkerhetsgranskningen pass 03, punkt 10). #}
 <section class="kort" id="oppet-kopia" aria-labelledby="oppet-kopia-rubrik">
-<h2 id="oppet-kopia-rubrik">Handling {{ h.lopnr or h.id }}{% if h.beskrivning %}: {{ h.beskrivning }}{% endif %}</h2>
+<h2 id="oppet-kopia-rubrik">Handling {{ h.diarienr or h.id }}{% if h.beskrivning %}: {{ h.beskrivning }}{% endif %}</h2>
 {% if not filer %}
 <p>Det öppna diariet visar inga filer för handlingen.</p>
 {% if hinder %}<ul>{% for x in hinder %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
