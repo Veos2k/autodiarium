@@ -82,7 +82,8 @@ def test_krankningsanmalan_upplyser_om_enklare_krankningar_med_fratecken_lathund
     info_text = info.get_text(" ", strip=True).lower()
     # Både vad som MÅSTE anmälas och vad som INTE ska anmälas framgår tydligt på första sidan
     assert "måste anmäla" in info_text
-    assert "ska inte anmälas" in info_text
+    # Ändrat medvetet (D1 och P3, docs/plan/2026-12-22_granskning_design.md): en enstaka händelse behöver inte anmälas, men kan sparas.
+    assert "behöver inte anmäla" in info_text and "spara dem gärna ändå" in info_text
     assert "enklare" in info_text
     assert info.select_one('a[href="/lamna-in?val=olycka"]') is not None
 
@@ -98,7 +99,7 @@ def test_krankningsanmalan_upplyser_om_enklare_krankningar_med_fratecken_lathund
 
     # Under "Vad är det? *" finns ENDAST de lagstadgade alternativen i 6 kap. 10 § 2–3 st. skollagen
     radios = s.select("fieldset#anmal-allvar input[type=radio][name=allvar]")
-    assert [r["value"] for r in radios] == ["ALLVARLIG", "UPPREPAD", "PERSONAL"]
+    assert [r["value"] for r in radios] == ["ALLVARLIG", "UPPREPAD", "PERSONAL", "ENSTAKA"]
     for r in radios:
         lab = r.find_parent("label")
         assert lab is not None
@@ -233,7 +234,7 @@ def test_alla_rapporteringsvagar_enhetlig_ux(env, mejl):
         assert s.select_one('a.anmal-avbryt[href="/lamna-in"]') is not None, f"saknar Avbryt-knapp på {url}"
 
     s_elev = BeautifulSoup(client.get("/lamna-in?val=elev").text, "html.parser")
-    assert [li["data-for"] for li in s_elev.select("ol.stegvis-rad li")] == ["vad", "allvar", "lost"]
+    assert [li["data-for"] for li in s_elev.select("ol.stegvis-rad li")] == ["vad", "allvar", "lost", "granska"]
     assert s_elev.select_one('[data-steg="epost"]') is None and s_elev.select_one("input[name=epost]") is None
     assert s_elev.select_one('[data-steg="lost"] button[type=submit]') is not None
 

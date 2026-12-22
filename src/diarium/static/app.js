@@ -5249,10 +5249,9 @@ document.addEventListener('keydown', e => {
         nu = namn;
         steg.forEach(s => s.classList.toggle('aktiv', s.dataset.steg === namn));
         if (rad) {
-            const i = huvud.indexOf(namn);
-            rad.querySelectorAll('li').forEach(li => {
-                const j = huvud.indexOf(li.dataset.for);
-                li.classList.toggle('klar', i >= 0 && j < i);
+            const alla = [...rad.querySelectorAll('li')], i = alla.findIndex(li => li.dataset.for === namn);
+            alla.forEach((li, j) => {
+                li.classList.toggle('klar', j < i);
                 if (li.dataset.for === namn) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
             });
         }
@@ -5963,7 +5962,7 @@ document.addEventListener('click', e => {
             visaSvar('sakerhet-ROD', 'Rött', 'Måste anmälas (6 kap. 10 § skollagen).', 'Anmäl under Kränkning så att elevhälsan och rektorn får veta direkt. Gäller förskola, fritidshem och skola.', harAnmal ? '/lamna-in?val=elev' : '', 'Gå till Kränkning')
         ));
         valYta.append(ritaKnapp('Nej — enklare enstaka händelse eller vanlig småbarnskonflikt som löses på plats', () =>
-            visaSvar('sakerhet-GRON', 'Grönt', 'Hanteras på plats (6 kap. 10 § 1 st.).', 'Enklare enstaka händelser och vanliga konflikter mellan små barn som du reder ut direkt behöver inte registreras här. Vid återkommande oro, använd Oro för barn eller elev.')
+            visaSvar('sakerhet-GRON', 'Grönt', 'Hanteras på plats (6 kap. 10 § 1 st.).', 'Enklare enstaka händelser och vanliga konflikter mellan små barn som du reder ut direkt behöver inte anmälas. Vill du att skolan ser om det händer igen: välj Kränkning och sedan Enstaka. Ingen får ett meddelande. Vid återkommande oro, använd Oro för barn eller elev.', harAnmal ? '/lamna-in?val=elev' : '', 'Gå till Kränkning')
         ));
         valYta.append(ritaKnapp('Tillbaka', ritaStart));
     };

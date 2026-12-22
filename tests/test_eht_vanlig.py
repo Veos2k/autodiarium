@@ -69,7 +69,8 @@ def test_utkast_verifierad_lank_utgang_personval_och_doman(env, mejl, monkeypatc
     assert r_g.status_code == 200 and r_g.headers["Referrer-Policy"] == "no-referrer"
     s = BeautifulSoup(r_g.text, "html.parser")
     form = s.find("form", action=lank)
-    assert "verifierad" in s.find(id="anmal-verifierad").get_text() and "omklädningsrummet" in form.find("textarea", attrs={"name": "vad"}).get_text()
+    # Ändrat medvetet (D1 och P3, docs/plan/2026-12-22_granskning_design.md): adressen är alltid bekräftad i porten, så det sägs bara vid Skicka.
+    assert "verifierad" in s.find(id="anmal-epost-verifierad").get_text() and "omklädningsrummet" in form.find("textarea", attrs={"name": "vad"}).get_text()
     assert not form.find("input", attrs={"name": "epost"}) and "ola.idrott@skola.se" in form.find(id="anmal-epost-verifierad").get_text()
     assert form.find("input", attrs={"name": "allvar", "value": "ALLVARLIG"}).has_attr("checked")
     assert form.select_one("[data-elevval] input[type=search]")["hx-get"] == lank + "/personer"

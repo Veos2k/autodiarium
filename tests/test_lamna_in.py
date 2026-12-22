@@ -409,7 +409,7 @@ def test_lamna_in_hubb_filer_filsamtal_eht_fragor_frontline_och_latt_svenska(env
 
     # 5. Frontline förskola/fritids-copy, chips på olycka, CSS/JS-kontrakt och externa hjälpsidor på lätt svenska.
     s_elev = BeautifulSoup(client.get("/lamna-in?val=elev").text, "html.parser")
-    assert _utan_ai(s_elev) and [r["value"] for r in s_elev.select("fieldset#anmal-allvar input[type=radio][name=allvar]")] == ["ALLVARLIG", "UPPREPAD", "PERSONAL"]
+    assert _utan_ai(s_elev) and [r["value"] for r in s_elev.select("fieldset#anmal-allvar input[type=radio][name=allvar]")] == ["ALLVARLIG", "UPPREPAD", "PERSONAL", "ENSTAKA"]
     assert s_elev.select_one('fieldset#anmal-allvar a[href="/lamna-in?val=oro"]') and not s_elev.select_one("fieldset#anmal-allvar details#allvar-hjalp")
     assert "förskola" in s_elev.select_one("#anmal-forskola-not").get_text().lower() and "Ekorren" in s_elev.select_one("textarea#anmal-vad")["placeholder"]
     s_ol = BeautifulSoup(client.get("/lamna-in?val=olycka").text, "html.parser")

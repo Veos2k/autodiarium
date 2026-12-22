@@ -1058,8 +1058,9 @@ ANMAL_ALLVAR = (
     ("ANNAT", "Inte en kränkning: oro för en elev, en olycka eller något annat", ""),
 )
 ANMAL_ALLVAR_VAL = {k: (t, a) for k, t, a in ANMAL_ALLVAR}
-# Anmälningspliktiga grunder i formuläret Kränkning (beslut av användaren 2026-11-23, skollagen 6 kap. 10 § 2–3 st.,
-# Lag 2026:1096): (nyckel, rubrik, lagrum, definition). Övriga värden i ANMAL_ALLVAR behålls i ANMAL_ALLVAR_VAL för
+# Grunderna i formuläret Kränkning (beslut av användaren 2026-11-23, skollagen 6 kap. 10 § 2–3 st., Lag 2026:1096):
+# (nyckel, rubrik, lagrum, definition). ENSTAKA kom tillbaka 2026-12-22 (D1, docs/plan/2026-12-22_granskning_design.md):
+# den sparas utan meddelande, så att en upprepning syns. Övriga värden i ANMAL_ALLVAR behålls i ANMAL_ALLVAR_VAL för
 # bakåtkompatibilitet (t.ex. Olycksfall med ANNAT samt befintliga ärenden och utkast).
 ANMAL_ALLVAR_KRANKNING = (
     (
@@ -1079,6 +1080,12 @@ ANMAL_ALLVAR_KRANKNING = (
         "Kränkande behandling, trakasserier eller sexuella trakasserier av någon i personalen",
         "skollagen 6 kap. 10 § 3 st.",
         "En elev anser sig ha blivit utsatt av någon som arbetar i verksamheten. Anmälningsplikt gäller alltid, även vid ett enstaka tillfälle.",
+    ),
+    (
+        "ENSTAKA",
+        "En enstaka, mindre händelse som jag löser själv",
+        "skollagen 6 kap. 10 § 1 st.",
+        "Behöver inte anmälas, men sparas. Ingen får ett meddelande. Händer det samma elev igen får du frågan om det är upprepat.",
     ),
 )
 _ANMAL_SENASTE = {}  # ip -> tidpunkter (i minnet; en omstart nollställer)

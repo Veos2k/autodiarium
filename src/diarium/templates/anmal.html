@@ -22,8 +22,7 @@
 <h2 id="anmal-vag"><span class="del-ikon">{{ ikon("skold" if olycka else ("hjalp" if oro else "person_fraga")) }}</span>{{ "Olycksfall" if olycka else ("Oro för barn eller elev" if oro else "Kränkning") }}</h2>
 {% if utkast %}
 {# Användaren 2026-11-01: länken i mejlet öppnar formuläret ifyllt, och anmälaren skickar som det är eller ändrar. #}
-<p class="notis klar" id="anmal-verifierad" role="status"><strong>Din e-postadress är verifierad.</strong> Välj vilka det
-gäller, se över anmälan och skicka den.</p>
+<p class="ledtext" id="anmal-rubrik">Läs igenom och skicka.</p>
 {% elif olycka %}
 <p class="ledtext" id="anmal-rubrik">Berätta vad som har hänt vid olyckan eller tillbudet. Det tar några minuter.</p>
 {% elif oro %}
@@ -32,12 +31,10 @@ gäller, se över anmälan och skicka den.</p>
 <p class="ledtext" id="anmal-rubrik">Berätta vad som har hänt. Det tar några minuter.</p>
 {% endif %}
 {% if fel and (not falt or falt == 'epost') %}<p class="fel"{% if falt == 'epost' %} id="fel-epost"{% endif %} role="alert">{{ fel }}</p>{% endif %}
-{% if utkast or (not olycka and not oro) %}
-<ol class="stegvis-rad" data-stegrad data-bara-js hidden aria-label="Stegen i anmälan">
-{% if utkast %}<li data-for="personer">Vilka</li><li data-for="granska">Skicka</li>
-{% else %}<li data-for="vad">Vad hände</li><li data-for="allvar">Vad är det</li><li data-for="lost">Upphört</li>{% endif %}
-</ol>
-{% endif %}
+{# En stegrad för hela anmälan, också på sidan där den skickas (P3, docs/plan/2026-12-22_granskning_design.md). #}
+{% if not olycka and not oro %}<ol class="stegvis-rad" data-stegrad data-bara-js hidden aria-label="Stegen i anmälan">
+<li data-for="vad">Vad hände</li><li data-for="allvar">Vad är det</li><li data-for="lost">Upphört</li><li data-for="granska">Skicka</li>
+</ol>{% endif %}
 <form method="post" action="{% if utkast %}/anmal/bekrafta/{{ token_url }}{% else %}/anmal{% endif %}" class="anmal-form" data-stegvis novalidate{% if not utkast %} enctype="multipart/form-data"{% endif %}>
     <div class="visually-hidden" aria-hidden="true"><label for="webbplats">Lämna tomt</label>
         <input type="text" id="webbplats" name="webbplats" tabindex="-1" autocomplete="off"></div>
@@ -49,7 +46,7 @@ gäller, se över anmälan och skicka den.</p>
     {% if utkast %}
     {# Personerna ur skolans register (användaren 2026-11-01), samma sökning som Nytt elevärende. Bara med en
        verifierad länk: utan den går registret inte att söka. #}
-    <div class="stegvis-steg" data-steg="personer">
+    <div class="stegvis-steg" data-steg="personer" data-extra>
     <h2 class="stegvis-rubrik" tabindex="-1">Vilka gäller det?</h2>
     <div class="form-row eht-elevval anmal-personval" data-elevval>
         <label for="anmal-person-q">Sök i skolans register (frivilligt)</label>
@@ -61,7 +58,7 @@ gäller, se över anmälan och skicka den.</p>
         <ul class="valda-elever" id="anmal-valda" aria-label="Valda personer">{% for p in valda %}<li><input type="hidden" name="person_id" value="{{ p.id }}"><span>{{ p.namn }}{% if p.klass %} {{ p.klass }}{% endif %}</span><button type="button" class="ta-bort-elev" aria-label="Ta bort {{ p.namn }}" title="Ta bort">×</button></li>{% endfor %}</ul>
         {{ fel_vid("personer") }}
     </div>
-    {{ knappar(forsta=True) }}
+    {{ knappar(klar=True) }}
     </div>
     {% endif %}
     <div class="stegvis-steg" data-steg="vad"{{ extra }}>
@@ -89,9 +86,9 @@ gäller, se över anmälan och skicka den.</p>
                 <li><strong>Kränkande behandling:</strong> ett uppträdande som utan att vara diskriminering kränker en elevs värdighet (till exempel slag, knuffar, hot, elaka kommentarer eller utfrysning).</li>
                 <li><strong>Trakasserier och sexuella trakasserier:</strong> kränkande uppträdande som har samband med en diskrimineringsgrund (kön, könsöverskridande identitet eller uttryck, etnisk tillhörighet, religion eller annan trosuppfattning, funktionsnedsättning, sexuell läggning eller ålder) eller är av sexuell natur.</li>
             </ul>
-            <p><strong>Ska inte anmälas här — enklare, enstaka händelser mellan elever:</strong></p>
+            <p><strong>Behöver inte anmälas — enklare, enstaka händelser mellan elever:</strong></p>
             <ul>
-                <li>En mindre meningsskiljaktighet, retsam jargong eller en enstaka knuff utan skada som du reder ut direkt på plats och där saken är löst.</li>
+                <li>En mindre meningsskiljaktighet, retsam jargong eller en enstaka knuff utan skada som du reder ut direkt på plats och där saken är löst. Du kan ändå spara den: välj Enstaka i nästa steg.</li>
             </ul>
             <p><strong>Måste anmälas — Allvarlig (6 kap. 10 § 2 st.):</strong></p>
             <ul>
@@ -108,26 +105,12 @@ gäller, se över anmälan och skicka den.</p>
             <ul>
                 <li>En elev anser sig utsatt för kränkande behandling, trakasserier eller sexuella trakasserier av någon i personalen — gäller alltid, även vid ett enstaka tillfälle.</li>
             </ul>
+            <p id="anmal-forskola-not"><strong>Förskola och fritidshem:</strong> Reglerna om kränkande behandling gäller även här, men vanliga utvecklingskonflikter mellan små barn (till exempel att bita, rivas eller ta en leksak i stunden) hanteras pedagogiskt på avdelningen — eller vid behov som <a href="/lamna-in?val=oro">Oro för barn eller elev</a> eller <a href="/lamna-in?val=olycka">Olycksfall</a>.</p>
+            <p><strong>Olycksfall eller tillbud?</strong> Använd <a href="/lamna-in?val=olycka">Olycksfall</a>.</p>
             <p><strong>Osäker?</strong> Rådgör med en kollega, elevhälsan eller rektorn innan du avgör.</p>
         {% endcall %}</div>
-        <div class="anmal-regler-spalter">
-            <div class="anmal-regler-del">
-                <p class="anmal-regler-del-rubrik">Du måste anmäla <small class="anmal-regler-lagrum">(skollagen 6 kap. 10 § 2–3 st.)</small></p>
-                <ul>
-                    <li><strong>Allvarlig</strong> kränkande behandling eller trakasserier mot en elev.</li>
-                    <li><strong>Upprepad</strong> kränkning eller trakasserier (fler än ett tillfälle).</li>
-                    <li><strong>Personal mot elev</strong> — gäller alltid, även vid ett enstaka tillfälle.</li>
-                </ul>
-            </div>
-            <div class="anmal-regler-del">
-                <p class="anmal-regler-del-rubrik inte">Detta ska inte anmälas här</p>
-                <ul>
-                    <li>Enklare, enstaka händelser mellan barn eller elever som du löser på plats <small class="anmal-regler-lagrum">(6 kap. 10 § 1 st.)</small>.</li>
-                    <li>Olycksfall eller tillbud — använd <a href="/lamna-in?val=olycka">Olycksfall</a>.</li>
-                </ul>
-            </div>
-        </div>
-        <p class="hjalp anmal-forskola-not" id="anmal-forskola-not"><strong>Förskola och fritidshem:</strong> Reglerna om kränkande behandling gäller även här, men vanliga utvecklingskonflikter mellan små barn (till exempel att bita, rivas eller ta en leksak i stunden) hanteras pedagogiskt på avdelningen — eller vid behov som <a href="/lamna-in?val=oro">Oro för barn eller elev</a> eller <a href="/lamna-in?val=olycka">Olycksfall</a>.</p>
+        <p><strong>Du måste anmäla</strong> det som är allvarligt eller upprepat, och alltid när någon i personalen har kränkt en elev <small class="anmal-regler-lagrum">(skollagen 6 kap. 10 § 2–3 st.)</small>.</p>
+        <p><strong>Du behöver inte anmäla</strong> enklare, enstaka händelser som du löser på plats. Spara dem gärna ändå, så syns det om det händer igen.</p>
     </div>
     {% endif %}
     <h2 class="stegvis-rubrik" tabindex="-1">Vad har hänt?</h2>
@@ -217,7 +200,7 @@ gäller, se över anmälan och skicka den.</p>
     {# Anmälaren avgör vilken lagstadgad grund som gäller (beslut av användaren 2026-11-23, skollagen 6 kap. 10 § 2–3 st.). #}
     <div class="stegvis-steg" data-steg="allvar"{{ extra }}>
     <fieldset class="anmal-val anmal-allvar" id="anmal-allvar"><legend class="stegvis-rubrik" tabindex="-1">Vad är det? *</legend>
-        <p class="hjalp anmal-allvar-ledtext">Välj den grund i skollagen 6 kap. 10 § som gäller. Gäller det en enklare, enstaka händelse mellan elever som du löser på plats klickar du på Avbryt.</p>
+        <p class="hjalp anmal-allvar-ledtext">Välj det som passar bäst.</p>
         <div class="urval-radlista">
         {% for k, text, lagrum, besk in anmal_allvar %}<label class="urval-rad urval-rad-kort"><input type="radio" name="allvar" value="{{ k }}" required{% if v.allvar == k %} checked{% endif %}> <span class="urval-rad-text"><strong>{{ text }}</strong> <small class="urval-lagrum">({{ lagrum }})</small><span class="urval-besk">{{ besk }}</span></span></label>{% endfor %}
         </div>{{ fel_vid("allvar") }}
@@ -259,11 +242,12 @@ gäller, se över anmälan och skicka den.</p>
         {% endif %}
     </dl>
     <p class="anmal-epost" id="anmal-epost-verifierad">Din e-postadress: <strong>{{ utkast.epost }}</strong> (verifierad). Du får kvittot hit.</p>
-    <div class="knapprad stegvis-skicka">{{ avbryt_knapp() }}<button type="button" class="sekundar" data-steg-bak data-bara-js hidden>Tillbaka</button><button type="submit">Skicka anmälan</button></div>
+    <div class="knapprad stegvis-skicka">{{ avbryt_knapp() }}<button type="submit">Skicka anmälan</button></div>
     {% if olycka %}
     <p class="ledtext anmal-efter">Anmälan sparas i skolans diarium så att registratorn och rektorn kan följa upp den.</p>
     {% else %}
-    <p class="ledtext anmal-efter">Elevhälsan läser det du skrev, ordagrant. Tror du att ett barn far illa måste du också
+    <p class="ledtext anmal-efter anmal-tyst">Ingen får ett meddelande.{% if not valda %} Välj eleven under Vilka, annars syns det inte om det händer igen.{% endif %}</p>
+    <p class="ledtext anmal-efter anmal-inte-tyst">Elevhälsan läser det du skrev, ordagrant. Tror du att ett barn far illa måste du också
     anmäla till socialtjänsten; elevhälsan kan hjälpa dig.</p>
     {% endif %}
     </div>
