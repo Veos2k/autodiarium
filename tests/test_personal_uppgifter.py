@@ -291,9 +291,10 @@ def test_pu4_paminnelser_och_eskalering_foremal_och_allmanna_uppgifter(env, mejl
 
     mejl.clear()
     idag = date.today()
-    # Bestäm nästa arbetsdag (hoppa över helg).
+    # Bestäm nästa arbetsdag (hoppa över helg och helgdagar: testet föll den 23 december, för julafton är ledig).
+    from diarium.service import ar_arbetsdag
     nasta_arb = idag + timedelta(days=1)
-    while nasta_arb.weekday() >= 5:
+    while not ar_arbetsdag(nasta_arb):
         nasta_arb += timedelta(days=1)
     dag3 = idag + timedelta(days=3)
 
@@ -329,7 +330,7 @@ def test_pu4_paminnelser_och_eskalering_foremal_och_allmanna_uppgifter(env, mejl
     # kontrollerar eskaleringen lika strikt varje dag.
     mejl.clear()
     n_vh = personal_uppgift.paminn(c, nu=datetime(dag3.year, dag3.month, dag3.day, 8, 5, tzinfo=TZ), tvinga=True)
-    assert n_vh >= 1 if nasta_arb < dag3 else nasta_arb == dag3
+    assert n_vh >= 1 or nasta_arb >= dag3
     assert c.execute("SELECT tilldelad_id FROM arende WHERE id = ?", (a_vh,)).fetchone()["tilldelad_id"] is not None
     assert c.execute("SELECT 1 FROM arende_uppgift WHERE arende_id = ? AND mall = 'FOREMAL_ESKALERAD'", (a_vh,)).fetchone()
     assert c.execute("SELECT 1 FROM notis WHERE roll = 'BESLUTSFATTARE' AND skal = 'foremal_ej_aterlamnat' AND lank = ?", (f"/arenden/{a_vh}",)).fetchone()

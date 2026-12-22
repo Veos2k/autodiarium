@@ -363,7 +363,7 @@ def registrera_rutter(app):
                 if not v["vh_informerad"]:
                     uppgifter.append((
                         "Informera vårdnadshavare om omhändertaget föremål (5 kap. 23 § skollagen)",
-                        arbetsdagar_fram(nu, 1).strftime("%Y-%m-%d"), "FOREMAL_VH",
+                        min(arbetsdagar_fram(nu, 1).strftime("%Y-%m-%d"), frist_dag), "FOREMAL_VH",
                     ))
                 uppgifter.append((
                     "Återlämna omhändertaget föremål och dokumentera återlämnandet (senast dag 4, 5 kap. 23–24 §§ skollagen)",
