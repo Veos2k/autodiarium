@@ -91,7 +91,10 @@ def test_listor_hopfallda_ta_arende_idempotens_och_ui_minne(env):
     for fel in ({"nyckel": "eht vantar", "oppen": "1"}, {"nyckel": "eht-vantar", "oppen": "ja"}, {"nyckel": "x" * 61, "oppen": "1"}):
         assert client.post(VAG, data=fel, headers=cid(client)).status_code == 400
     byt(client, "BESLUTSFATTARE")
-    assert not _eht(client).find("details", id="vantar").has_attr("open")
+    # Ändrat medvetet (D2, docs/plan/2026-12-22_granskning_design.md): listan är öppen från början när något väntar. Rektorn har
+    # uppgifter och har inte valt själv, så elevhälsans hopfällda lista påverkar inte rektorns.
+    s_bo = _eht(client).find("details", id="vantar")
+    assert s_bo.select("li.vantar-uppgift") and s_bo.has_attr("open")
     r_ann = client.post(f"/api/eht/arenden/{aid}/ta", headers=cid(client))
     assert r_ann.status_code == 409 and "Någon annan" in r_ann.json()["detail"]
     assert client.post(VAG, data={"nyckel": "eht-vantar", "oppen": "1"}).status_code == 403

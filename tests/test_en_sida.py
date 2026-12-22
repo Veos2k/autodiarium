@@ -62,7 +62,7 @@ def test_valet_forst_och_anmal_leder_till_elevvagen(env, mejl):
     # Ändrat medvetet (beslut av användaren 2026-12-04, KP1): femte kortet Klagomål (/lamna-in?val=klagomal) tillagt under Registrera uppgifter.
     # Ändrat medvetet (beslut av användaren 2026-12-06, OF1): sjätte kortet Omhändertaget föremål (/lamna-in?val=foremal) tillagt under Registrera uppgifter.
     # Ändrat medvetet (beslut av användaren 2026-12-07, TA1): sjunde kortet Tjänsteanteckning (/lamna-in?val=anteckning) tillagt under Registrera uppgifter.
-    assert [a["href"] for a in s.select("nav.li-val a")] == ["/lamna-in?val=elev", "/lamna-in?val=oro",
+    assert [a["href"] for a in s.select(".li-val a")] == ["/lamna-in?val=elev", "/lamna-in?val=oro",
                                                             "/lamna-in?val=olycka", "/lamna-in?val=fil",
                                                             "/lamna-in?val=klagomal", "/lamna-in?val=foremal",
                                                             "/lamna-in?val=anteckning",

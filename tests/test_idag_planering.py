@@ -206,7 +206,10 @@ def test_morgon_listor_roll_i_listor_och_udda_siffror(env):
     grupp = BeautifulSoup(client.get("/eht").text, "html.parser").select_one(f'#vantar article.vantar-grupp[aria-labelledby="vg-{aid_kr}"]')
     assert grupp and grupp.select_one(f'h3 a[href="/eht/arenden/{aid_kr}"]') and "Kränkande behandling" in grupp.get_text()
     rader_u = grupp.select("li.vantar-uppgift")
-    assert {"Dokumentera", "Utreda", "Följa upp"} <= {r.select_one(".sort-markering").get_text(strip=True) for r in rader_u}
+    # Ändrat medvetet (D2, docs/plan/2026-12-22_granskning_design.md): bara det som går att göra nu står i listan. Utreda och
+    # Följa upp väntar på det första steget och räknas under raden.
+    assert [r.select_one(".sort-markering").get_text(strip=True) for r in rader_u] == ["Dokumentera"]
+    assert re.fullmatch(r"\d steg kvar efter detta", grupp.select_one(".steg-kvar").get_text(strip=True))
     lank = rader_u[0].select_one("a.eht-titel")
     assert re.fullmatch(rf"/eht/arenden/{aid_kr}/uppgifter/\d+", lank["href"]) and lank.get_text(strip=True) == "Dokumentera vad som hände"
     assert "uppgifter klara" in grupp.select_one(".vantar-steg").get_text()

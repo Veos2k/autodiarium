@@ -62,7 +62,8 @@ def mina_data(conn, epost):
 
 
 def mina_sammanfattning(conn, epost):
-    """Kort statusrad för kortet #li-val-mina på /lamna-in (P1-SLIM-06 + PU5). Utan ordet 'AI'."""
+    """(det som väntar på personen, hela statusraden) för /lamna-in (P1-SLIM-06 + PU5; D8 2026-12-22: det som väntar står
+    överst på sidan). Utan ordet 'AI'."""
     d = mina_data(conn, epost)
     delar = []
     n_upp = len(d["uppgifter_oppna"])
@@ -71,13 +72,14 @@ def mina_sammanfattning(conn, epost):
     n_fragor = len(d["fil_samtal"]) + len(d["eht_fragor"])
     if n_fragor:
         delar.append(f"{n_fragor} {'fråga' if n_fragor == 1 else 'frågor'} väntar")
+    vantar = " · ".join(delar)
     n_filer = len(d["inlamningar"])
     if n_filer:
         delar.append(f"{n_filer} {'inlämnad fil' if n_filer == 1 else 'inlämnade filer'}")
     n_tjanst = sum(1 for t in d["mina"] if t["status"] in ("NY", "ELEVHALSAN") or t.get("oppen"))
     if n_tjanst:
         delar.append(f"{n_tjanst} {'begäran' if n_tjanst == 1 else 'begäranden'}")
-    return " · ".join(delar)
+    return vantar, " · ".join(delar)
 
 
 def personens_sida(conn, s, lage="form", status=200, falt=None, v=None, **ctx):

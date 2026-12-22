@@ -20,7 +20,7 @@
         <div class="hjalp-hero-knappar">
             {% if user %}
             <button type="button" class="sekundar" data-tur-start>{{ ikon("spela") }}Visa rundturen</button>
-            <a class="knapp sekundar" href="/sa-arbetar-vi">{{ ikon("lista_bock") }}Så arbetar vi</a>
+            {% if user.roll != "EHT" %}<a class="knapp sekundar" href="/sa-arbetar-vi">{{ ikon("lista_bock") }}Så arbetar vi</a>{% endif %}
             {% else %}
             <a class="knapp" href="/hjalp/externa/begara_handlingar">{{ ikon("begaran") }}Begär ut handlingar</a>
             <a class="knapp sekundar" href="/hjalp/externa/klagomal_och_synpunkter">{{ ikon("brev") }}Lämna klagomål</a>

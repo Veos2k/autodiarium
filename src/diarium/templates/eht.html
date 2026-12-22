@@ -62,7 +62,7 @@
 {%- if avsluta %} <span class="bricka ok">{{ avsluta }} klar{{ "a" if avsluta != 1 }} att avsluta</span>{% endif %}
 {%- if extra %} <span class="bricka info">{{ extra }}</span>{% endif %}</span>
 {%- endmacro %}
-<details class="kort eht-sektion eht-fall fas-ram fas-prova" id="vantar" data-minns="eht-vantar"{% if minns("eht-vantar") %} open{% endif %}>
+<details class="kort eht-sektion eht-fall fas-ram fas-prova" id="vantar" data-minns="eht-vantar"{% if minns("eht-vantar", vantar or tjanst or tal.vantar_avsluta) %} open{% endif %}>
 <summary><span class="del-ikon">{{ ikon("inkorg") }}</span><h2 id="vantar-rubrik">Väntar på dig</h2>{{ fall_tal(vantar | length, "uppgift", "uppgifter", tal.vantar_sena, tal.vantar_idag, avsluta=tal.vantar_avsluta, extra=((tjanst | length) ~ " " ~ ("begäran" if tjanst | length == 1 else "begäranden") ~ " om uppgifter") if tjanst else "") }}</summary>
 <div class="eht-fall-innehall">
 <div class="sektion-om"><span class="sektion-om-text">Om listan</span> {% call hjalp(etikett="Om väntan") %}Dina uppgifter i elevärendena. Det som är mest bråttom står först.{% endcall %}</div>
@@ -110,7 +110,8 @@
             {% if v.kvar %}<span class="bricka {{ v.kvar.niva }}">{{ v.kvar.text }}</span>{% endif %}
         </li>
     {% endfor %}
-    </ul>{% endif %}
+    </ul>
+    {% if g.kvar_efter %}<p class="steg-kvar">{{ g.kvar_efter }} steg kvar efter {{ "detta" if g.uppgifter | length == 1 else "dem" }}</p>{% endif %}{% endif %}
 </article>
 {% endfor %}
 </div>

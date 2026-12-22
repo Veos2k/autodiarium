@@ -2451,6 +2451,15 @@ def register_ui_routes(app):
                     "id": v["arende_id"], "arende_nr": v["arende_nr"], "rubrik": v["rubrik"], "typ": v["typ"],
                     "alla": v["alla"], "klara": v["klara"], "uppgifter": [], "elever": []})
                 g["uppgifter"].append(v)
+            # Bara det som går att göra nu (D2, docs/plan/2026-12-22_granskning_design.md): ett steg som väntar på ett
+            # tidigare steg räknas som "kvar efter detta". Det som är försenat eller ska göras i dag visas alltid.
+            from .service import uppgift_vantar_pa as _vantar_pa
+            for g in vantar_grupper.values():
+                nu_ = [v for v in g["uppgifter"] if (v["kvar"] and v["kvar"]["niva"] in ("fel", "idag"))
+                       or not _vantar_pa(conn, g["id"], v["id"])] or g["uppgifter"][:1]
+                g["kvar_efter"] = len(g["uppgifter"]) - len(nu_)
+                g["uppgifter"] = nu_
+            vantar = [v for g in vantar_grupper.values() for v in g["uppgifter"]]
             # Ett ärende personen ansvarar för står här också när hen inte har någon uppgift i det (användaren
             # 2026-11-02: när man tar ett ärende flyttar det upp till ens egen lista, också om typen saknar fasta steg).
             for r in conn.execute(

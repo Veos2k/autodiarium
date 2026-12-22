@@ -48,7 +48,7 @@ def registrera_rutter(app):
             ctx["hjalp"] = pt.hjalp_ctx(conn, porten)
             if lage == "val" and "mina_sammanfattning" not in ctx:
                 from .tjanst_rutter import mina_sammanfattning
-                ctx["mina_sammanfattning"] = mina_sammanfattning(conn, porten["epost"])
+                ctx["mina_vantar"], ctx["mina_sammanfattning"] = mina_sammanfattning(conn, porten["epost"])
         html = render_template("lamna_in.html", {"porten": porten,
             "active": None, "user": None, "lage": lage, "v": {}, "riktningar": li.RIKTNINGAR, "max_filer": li.MAX_FILER,
             "max_mb": MAX_FIL // 1_000_000, "max_text": li.MAX_TEXT, "doman": _anmal_doman(conn), "anmal": anmal_pa(conn),
