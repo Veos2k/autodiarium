@@ -1,6 +1,6 @@
 {# Gör det här nu: en sak i taget, med knappen här och inte längre ner på sidan (nasta_steg.py, NS1). #}
 {% macro nyss() %}{% if gor_nu.nyss %}<form class="gor-nu-nyss" hx-post="/api/arenden/{{ arende.id }}/uppgift/{{ gor_nu.nyss.id }}/angra" hx-disabled-elt="find button">
-        <span>{{ gor_nu.nyss.etikett }}: <strong>{{ gor_nu.nyss.text }}</strong></span> <button type="submit" class="sekundar">Ångra</button></form>{% endif %}{% endmacro %}
+        <span><strong>{{ gor_nu.nyss.etikett }}:</strong> {{ gor_nu.nyss.text }}<br>{{ gor_nu.nyss.svar }}</span> <button type="submit" class="sekundar">Ångra</button></form>{% endif %}{% endmacro %}
 {% if gor_nu.lage == "klar" %}
 <section class="gor-nu klar" id="gor-nu" aria-labelledby="gor-nu-rubrik">
     <h2 id="gor-nu-rubrik">Du är klar här</h2>

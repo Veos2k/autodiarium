@@ -94,7 +94,8 @@ def test_ett_felklick_gar_att_angra(env, mejl, monkeypatch):  # noqa: F811
     _klicka(client, fraga())
     _klicka(client, fraga())
     nyss = fraga().select_one(".gor-nu-nyss")
-    assert "Ja, det är tillbaka" in nyss.get_text() and nyss.button.get_text() == "Ångra"
+    assert "Förra frågan: Har föremålet lämnats tillbaka?" in nyss.get_text(), "säger vilken fråga svaret hör till"
+    assert "Du svarade: Ja, det är tillbaka." in nyss.get_text() and nyss.button.get_text() == "Ångra"
     vag = nyss["hx-post"]
     assert client.post(vag, headers=h).status_code == 200
     assert fraga().h2.get_text() == "Har föremålet lämnats tillbaka?"

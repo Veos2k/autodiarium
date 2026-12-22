@@ -62,8 +62,11 @@ def _nyss(uppgifter, mina, idag):
     if not val:
         return None
     u = max(val, key=lambda x: x["klar_at"])
-    svar = _TEXTER[u["mall"]][2] if u["mall"] in _TEXTER else None
-    return {"id": u["id"], "etikett": "Du svarade nyss" if svar else "Du markerade nyss som gjort", "text": svar or u["text"]}
+    # Frågan står med: bara svaret lästes som ett svar på frågan ovanför (användaren 2026-12-22).
+    if u["mall"] in _TEXTER:
+        fraga, _, svar = _TEXTER[u["mall"]]
+        return {"id": u["id"], "etikett": "Förra frågan", "text": fraga, "svar": f"Du svarade: {svar}."}
+    return {"id": u["id"], "etikett": "Förra uppgiften", "text": u["text"], "svar": "Du markerade den som gjord."}
 
 
 def nasta_steg(conn, user, arende_id, now=None):
