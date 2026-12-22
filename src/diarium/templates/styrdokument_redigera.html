@@ -22,7 +22,7 @@
 </form>
 <details class="kort-inne" id="ladda-upp-version">
 <summary>Ladda upp en ny version från en fil</summary>
-<p>Har ni skrivit dokumentet i Word, LibreOffice eller som PDF? Ladda upp filen. Texten blir en ny version, och filen sparas med den. Du har kvar dokumentet efteråt. Det du har skrivit här men inte checkat in ersätts av filens text.</p>
+<p>Ladda upp en fil från Word eller LibreOffice, eller en PDF. Texten blir en ny version, och filen sparas med den. Det du har skrivit här men inte checkat in ersätts av filens text.</p>
 <form hx-post="/api/styrdokument/{{ nyckel }}/ladda-upp" hx-encoding="multipart/form-data" hx-disabled-elt="find button">
     <div class="form-row"><label for="sd-fil">Filen (DOCX, ODT, PDF, MD eller TXT)</label>
         <input type="file" id="sd-fil" name="file" accept="{{ accept }}" required></div>

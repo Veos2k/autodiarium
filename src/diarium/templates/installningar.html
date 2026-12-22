@@ -25,7 +25,7 @@
 <div class="hamta-ruta">
 <form class="hamta-huvudman" hx-get="/api/installningar/huvudman/hamta" hx-target="#huvudman-forslag" hx-disabled-elt="find button">
     <div class="form-row"><label for="hamta-orgnr">Hämta uppgifterna automatiskt</label>
-    <small class="hjalp" id="hamta-orgnr-hjalp">Skriv organisationsnumret eller skolenhetskoden. Uppgifterna hämtas från Skolverkets register och skolans webbplats. Du ser dem och väljer innan något fylls i.</small>
+    <small class="hjalp" id="hamta-orgnr-hjalp">Hämtas från Skolverkets register och skolans webbplats. Du väljer vad som fylls i.</small>
     <div class="hamta-rad"><input type="text" id="hamta-orgnr" name="orgnr" inputmode="text" autocomplete="off" value="{{ huvudman_orgnr }}" placeholder="Till exempel 212000-0142" aria-describedby="hamta-orgnr-hjalp">
     <button type="submit" class="sekundar">Hämta</button></div></div>
     <p class="notis laddar skickar" role="status"><span class="snurra" aria-hidden="true"></span><span>Hämtar från Skolverkets register …</span></p>
@@ -62,7 +62,7 @@
       hx-trigger="change"
       hx-target="#sparat-kammarratt">
     <span id="sparat-kammarratt" class="sparat" role="status" aria-live="polite"></span>
-    <div class="kort-hjalp-rad"><span>Kammarrätten i besvärshänvisningen (6 kap. 8 § OSL).</span> {% call hjalp("kr-hjalp", "Om val av kammarrätt") %}Sökanden kan överklaga ett beslut om avslag eller maskning till kammarrätten (6 kap. 8 § OSL). Välj den av Sveriges fyra kammarrätter som skolans förvaltningsrätt hör till enligt förordningen (1977:937) om allmänna förvaltningsdomstolars behörighet m.m.{% endcall %}</div>
+    <div class="kort-hjalp-rad"><span>Står i besvärshänvisningen i varje beslut (6 kap. 8 § OSL).</span> {% call hjalp("kr-hjalp", "Om val av kammarrätt") %}Sökanden kan överklaga ett beslut om avslag eller maskning till kammarrätten (6 kap. 8 § OSL). Välj den av Sveriges fyra kammarrätter som skolans förvaltningsrätt hör till enligt förordningen (1977:937) om allmänna förvaltningsdomstolars behörighet m.m.{% endcall %}</div>
     <div class="form-row">
         <label for="kammarratt_namn">Kammarrätt för överklaganden</label>
         {% set vald_kr = kammarratt or standard_kammarratt %}
@@ -71,7 +71,7 @@
             <option value="{{ kr }}"{% if vald_kr == kr %} selected{% endif %}>{{ kr }}</option>
             {% endfor %}
         </select>
-        <small>Namnet står i besvärshänvisningen i varje beslut, i avvisningsbeslutet och i följebrevet till domstolen. Standard är {{ standard_kammarratt }}.</small>
+        <small>Standard är {{ standard_kammarratt }}.</small>
     </div>
 </form>
 </details>
@@ -83,10 +83,7 @@
 {% if user.sysadmin %}
 <details class="installning" id="anvandare-sektion">
 <summary><span class="del-ikon">{{ ikon("person") }}</span><h3>Användare</h3><span class="kort-om">Konton, roller, ta bort och återställa</span></summary>
-<p>Lägg till en person med namn och e-postadress. Hen får ett mejl med en engångslänk och väljer inte något lösenord själv:
-diariet tar fram ett och visar det en gång. <strong>Stäng av</strong> den som slutar eller byter tjänst – allt hen har gjort
-finns kvar i loggen. <strong>Återställ konto</strong> om någon har tappat bort sitt lösenord och inte kommer åt sin e-post.
-<strong>Ta bort konto</strong> om adressen ska kunna registreras på nytt. Varje ändring står i loggen.</p>
+<div class="kort-hjalp-rad"><span>Allt som en person har gjort finns kvar i loggen, också när kontot är borta.</span> {% call hjalp("anvandare-hjalp", "Om konton") %}<p><strong>Lägg till:</strong> personen får ett mejl med en engångslänk och hämtar sitt lösenord själv.</p><p><strong>Stäng av:</strong> när någon slutar eller byter tjänst.</p><p><strong>Återställ konto:</strong> när någon har tappat bort sitt lösenord och inte kommer åt sin e-post.</p><p><strong>Ta bort konto:</strong> när adressen ska kunna registreras på nytt.</p>{% endcall %}</div>
 <div class="tabellram">
 <table id="anvandare" class="staplad" aria-label="Användare">
     <thead><tr><th scope="col">Namn</th><th scope="col">Roll</th><th scope="col">Får besluta</th><th scope="col">Status</th><th scope="col">Senast inloggad</th><th scope="col">Åtgärd</th></tr></thead>
@@ -182,7 +179,7 @@ finns kvar i loggen. <strong>Återställ konto</strong> om någon har tappat bor
 </div>
 <section class="kort" id="anvandare-franvaro">
 <h3>Semesterläge och ställföreträdare</h3>
-<p>Ange frånvaro och ställföreträdare för en kollega (eller lämna datumet tomt för att stänga av). Ersättaren får aldrig mer behörighet än sin egen roll och sitt eget delegationsbeslut.</p>
+<p>Ersättaren får aldrig mer behörighet än sin egen roll och sitt eget delegationsbeslut. Tomt datum stänger av.</p>
 <form hx-post="/api/anvandare/franvaro" hx-disabled-elt="find button" data-kraver-inmatning>
     <div class="form-row">
         <label for="fr-anvandare">Användare</label>
@@ -211,10 +208,7 @@ finns kvar i loggen. <strong>Återställ konto</strong> om någon har tappat bor
 </section>
 <section class="kort">
 <h3>Lägg till användare</h3>
-<p>Personen får ett mejl med en engångslänk. Med länken hämtar hen sitt lösenord, som visas en gång. Sedan lägger
-hen till en reservadress. Du ser aldrig lösenordet eller länken. Du kan lägga till alla roller, även registratorer och
-fler systemadminer. Ge rollen systemadmin bara till den som ska sköta användare och säkerhetskopior. En ny person får besluta om maskning och avslag först när hen finns med i
-ett underskrivet delegationsbeslut (Vem får besluta, nedan).</p>
+<div class="kort-hjalp-rad"><span>Ge rollen systemadmin bara till den som ska sköta användare och säkerhetskopior.</span> {% call hjalp("ny-anvandare-hjalp", "Vad som händer sedan") %}Personen får ett mejl med en engångslänk och hämtar sitt lösenord själv. Du ser det aldrig. Hen får besluta om maskning och avslag först när hen finns med i ett underskrivet delegationsbeslut (Vem får besluta).{% endcall %}</div>
 <form hx-post="/api/anvandare" hx-disabled-elt="button">
     <div class="form-row">
         <label for="ny-namn">Namn</label>
@@ -239,7 +233,7 @@ ett underskrivet delegationsbeslut (Vem får besluta, nedan).</p>
 <details class="installning" id="vem-far-besluta">
 <summary><span class="del-ikon">{{ ikon("person_bock") }}</span><h3>Vem får besluta?</h3><span class="kort-om">Delegationsbeslut om maskning och avslag</span></summary>
 <section id="beslutsratt">
-<p>Alla som arbetar med begäran kan samla handlingar, föreslå maskning och lämna ut handlingar utan sekretess. Ett beslut om maskning eller avslag kan överklagas. Därför får bara de besluta om det som finns med i styrelsens underskrivna delegationsbeslut.</p>
+<div class="kort-hjalp-rad"><span>Bara de som står i styrelsens underskrivna delegationsbeslut får besluta om maskning och avslag.</span> {% call hjalp("vem-beslutar-hjalp", "Vad de andra får göra") %}Alla som arbetar med begäran kan samla handlingar, föreslå maskning och lämna ut handlingar utan sekretess. Ett beslut om maskning eller avslag kan överklagas, och därför krävs delegation.{% endcall %}</div>
 {% if deleg %}
 <p><span class="badge badge-ok">Gäller</span> Delegationsbeslutet registrerades {{ deleg.registrerad_at | dag }}{% if deleg.galler_fran %} och gäller från {{ deleg.galler_fran }}{% endif %}. <a href="/handlingar/{{ deleg.handling_id }}">Det underskrivna beslutet</a>.</p>
 <p>Får besluta om maskning och avslag nu:{% if not med_ratt %} <strong>ingen</strong>.{% endif %}</p>
@@ -278,7 +272,7 @@ ett underskrivet delegationsbeslut (Vem får besluta, nedan).</p>
         <button type="submit" class="fara" form="aterk-bort" id="aterk-bort-knapp">Ta bort utkastet</button></div>
 </form>
 <form id="aterk-bort" hx-post="/api/delegation/aterkallelse/{{ aterk.id }}/ta-bort" hx-disabled-elt="#aterk-bort-knapp" hx-confirm="Ta bort utkastet?" hidden></form>
-<p><small>När beslutet är registrerat får personerna i det inte längre besluta. Alla andra behåller rätten. Det underskrivna beslutet sparas i diariet i ett eget ärende, och alla användare får en notis. Lägger du till fler personer med Avregistrera ändras kontrollkoden, och beslutet ska laddas ner på nytt.</small></p>
+<div class="kort-hjalp-rad"><span>När beslutet är registrerat får personerna i det inte längre besluta. Alla andra behåller rätten.</span> {% call hjalp("avreg-hjalp", "Vad som händer sedan") %}Beslutet sparas i diariet i ett eget ärende, och alla användare får en notis. Lägger du till fler personer med Avregistrera ändras kontrollkoden. Ladda då ner beslutet på nytt.{% endcall %}</div>
 </div>
 {% endif %}
 {% if utkast %}
@@ -298,7 +292,7 @@ ett underskrivet delegationsbeslut (Vem får besluta, nedan).</p>
         <button type="submit" class="fara" form="deleg-bort" id="deleg-bort-knapp">Ta bort utkastet</button></div>
 </form>
 <form id="deleg-bort" hx-post="/api/delegation/{{ utkast.id }}/ta-bort" hx-disabled-elt="#deleg-bort-knapp" hx-confirm="Ta bort utkastet?" hidden></form>
-<p><small>När beslutet är registrerat får personerna i det besluta. Alla andra förlorar rätten. Har beslutet ett datum längre fram händer det först den dagen, och det förra beslutet gäller till dess. Det underskrivna beslutet sparas i diariet, och alla användare får en notis.</small></p>
+<div class="kort-hjalp-rad"><span>När beslutet är registrerat får personerna i det besluta. Alla andra förlorar rätten.</span> {% call hjalp("delegation-hjalp", "Vad som händer sedan") %}Har beslutet ett datum längre fram gäller det förra beslutet till dess. Det underskrivna beslutet sparas i diariet, och alla användare får en notis.{% endcall %}</div>
 </div>
 {% endif %}
 <details class="sokande"{% if not deleg and not utkast %} open{% endif %}>
@@ -314,11 +308,11 @@ ett underskrivet delegationsbeslut (Vem får besluta, nedan).</p>
     <div class="form-row"><label for="deleg-datum">Gäller från (frivilligt)</label><input type="date" id="deleg-datum" name="galler_fran"></div>
     <button type="submit">Gör utkast till beslut</button>
 </form>
-<p><small>Utkastet blir ett PDF-dokument att skriva under. Ingen får ny rätt förrän det underskrivna beslutet är registrerat.</small></p>
+<p><small>Ingen får ny rätt förrän det underskrivna beslutet är registrerat.</small></p>
 </details>
 <details class="sokande" id="deleg-fardigt">
 <summary>Ladda upp ett redan underskrivet delegationsbeslut</summary>
-<p><small>Om styrelsen redan har fattat och skrivit under ett eget delegationsbeslut eller styrelseprotokoll kan du registrera det direkt här utan att skapa ett nytt utkast.</small></p>
+<p><small>Har styrelsen redan skrivit under ett delegationsbeslut eller ett protokoll? Registrera det här.</small></p>
 <form hx-post="/api/delegation/fardigt" hx-encoding="multipart/form-data" hx-disabled-elt="button" data-kraver-inmatning>
     <fieldset>
         <legend>Vem har fått rätt att besluta enligt beslutet?</legend>
@@ -369,7 +363,7 @@ ett underskrivet delegationsbeslut (Vem får besluta, nedan).</p>
             <option value="pa"{% if skolregister.lamna_in != "av" %} selected{% endif %}>Öppen</option>
             <option value="av"{% if skolregister.lamna_in == "av" %} selected{% endif %}>Stängd</option>
         </select>
-        <small>Personalen bekräftar sin e-postadress med en länk. Domänen nedan styr vilka e-postadresser som får använda Personalingång och anmälan till elevhälsan.</small>
+        <small>Personalen bekräftar sin e-postadress med en länk.</small>
     </div>
 </form>
 {# eht_anmalan fanns bara i databasen; nu på sidan (användaren 2026-12-10). #}
@@ -381,7 +375,7 @@ ett underskrivet delegationsbeslut (Vem får besluta, nedan).</p>
             <option value="pa"{% if skolregister.eht_anmalan != "av" %} selected{% endif %}>Öppen</option>
             <option value="av"{% if skolregister.eht_anmalan == "av" %} selected{% endif %}>Stängd</option>
         </select>
-        <small>Anmälan går till elevhälsan. Stängd: personalen anmäler på något annat sätt, till exempel direkt till elevhälsan.</small>
+        <small>Stängd: personalen anmäler på något annat sätt, till exempel direkt till elevhälsan.</small>
     </div>
 </form>
 {# Anmälan på webben bara från skolans e-postdomän (användaren 2026-11-01). Anmälaren verifierar adressen med en länk. #}
@@ -390,7 +384,7 @@ ett underskrivet delegationsbeslut (Vem får besluta, nedan).</p>
     <div class="form-row">
         <label for="eht_anmal_doman">Personalingång och anmälan till elevhälsan: bara e-postadresser på domänen</label>
         <input type="text" id="eht_anmal_doman" name="eht_anmal_doman" value="{{ skolregister.eht_anmal_doman }}" placeholder="skolan.se" autocomplete="off">
-        <small>Gäller Personalingång. Personalen skriver sin e-postadress på jobbet och öppnar sidan med en länk i ett mejl. Elevernas adresser (med elev@) får aldrig en länk. Tomt: alla andra adresser godtas.</small>
+        <small>Elevernas adresser (med elev@) får aldrig en länk. Tomt: alla andra adresser godtas.</small>
     </div>
 </form>
 </details>
@@ -398,14 +392,7 @@ ett underskrivet delegationsbeslut (Vem får besluta, nedan).</p>
 {% if user.roll in ("ADMIN", "SYSADMIN") %}
 <details class="installning" id="epost">
 <summary><span class="del-ikon">{{ ikon("brev") }}</span><h3>E-post (SMTP)</h3><span class="kort-om">E-postserver och provmejl</span></summary>
-<p>Diariet skickar mejl till den som begärt handlingar, till länkarna om konto och lösenord och till provmejlet.
-En uppgift som står i en miljövariabel på servern går inte att ändra här: den gäller före inställningen.</p>
-<p><small><strong>Google (Gmail eller Workspace):</strong> slå på tvåstegsverifiering för kontot och gör ett lösenord
-för appar på <code>myaccount.google.com/apppasswords</code>. Skriv <code>smtp.gmail.com</code> som server,
-<code>587</code> som port och hela adressen som användarnamn. Lösenordet är det där lösenordet för appar.</small></p>
-<p><small><strong>Microsoft 365:</strong> skriv <code>smtp.office365.com</code> som server, <code>587</code> som port och hela
-adressen som användarnamn. Fråga den som sköter Microsoft 365 om kontot får skicka mejl på det här sättet (SMTP).</small></p>
-<p><small>Den grå texten i rutorna är bara exempel. Rutorna är tomma tills du skriver i dem.</small></p>
+<div class="kort-hjalp-rad"><span>Har ni Google eller Microsoft 365? Så fyller du i.</span> {% call hjalp("epost-hjalp", "Så fyller du i för Google och Microsoft 365") %}<p><strong>Google (Gmail eller Workspace):</strong> slå på tvåstegsverifiering för kontot och gör ett lösenord för appar på <code>myaccount.google.com/apppasswords</code>. Skriv <code>smtp.gmail.com</code> som server, <code>587</code> som port och hela adressen som användarnamn. Lösenordet är det för appar.</p><p><strong>Microsoft 365:</strong> skriv <code>smtp.office365.com</code> som server, <code>587</code> som port och hela adressen som användarnamn. Fråga den som sköter Microsoft 365 om kontot får skicka mejl på det här sättet (SMTP).</p>{% endcall %}</div>
 <form hx-post="/api/installningar/epost" hx-target="#sparat-epost" hx-disabled-elt="button" data-kraver-inmatning>
     <span id="sparat-epost" class="sparat" role="status" aria-live="polite"></span>
     <div class="form-row">
@@ -485,7 +472,7 @@ adressen som användarnamn. Fråga den som sköter Microsoft 365 om kontot får 
     <div class="form-row">
         <input type="hidden" name="epost_karantan_pa" value="0">
         <label><input type="checkbox" name="epost_karantan_pa" value="1"{% if epost_karantan_pa %} checked{% endif %}> Lägg automatiska systemmejl och massutskick i <strong>Bortsorterad e-post</strong> på Idag innan de får diarienummer</label>
-        <small>Hantera väntande mejl ({{ epost_karantan_antal }}) och ignoreringsregler ({{ epost_regler_antal }}) direkt under <a href="/#epost-karantan">Bortsorterad e-post på Idag</a>.</small>
+        <small>Väntande mejl ({{ epost_karantan_antal }}) och regler ({{ epost_regler_antal }}) finns under <a href="/#epost-karantan">Bortsorterad e-post på Idag</a>.</small>
     </div>
     {% if imap_lage.ansluten %}
     <p role="status">Ansluten – väntar på mejl.</p>
@@ -493,8 +480,7 @@ adressen som användarnamn. Fråga den som sköter Microsoft 365 om kontot får 
     <p role="status">Inte ansluten: {{ imap_lage.fel }}</p>
     {% endif %}
     <button type="submit">Bekräfta ändringarna</button>
-    <p><small>Den här knappen sparar. De andra delarna på sidan sparas i tysthet när du lämnar ett fält;
-    lösenordsrutan ska inte göra det.</small></p>
+    <p><small>Den här delen sparas med knappen. De andra delarna sparas av sig själva.</small></p>
 </form>
 <h3>Prova</h3>
 <form hx-post="/api/installningar/epost/prov" hx-target="#prov-svar" hx-disabled-elt="button" data-kraver-inmatning>
@@ -579,7 +565,7 @@ adressen som användarnamn. Fråga den som sköter Microsoft 365 om kontot får 
 {% set m_paus = inlamningsmappar | rejectattr("aktiv") | list %}
 {% set m_aktiva = inlamningsmappar | selectattr("aktiv") | rejectattr("sokvag", "in", mapp_fel) | list %}
 <summary><span class="del-ikon">{{ ikon("mapp") }}</span><h3>Inlämningsmappar (status)</h3><span class="kort-om">Läsning av mappar som diariet hämtar filer från</span><span class="del-status">{% if not inlamningsmappar %}<span class="badge badge-varning">Ingen mapp</span>{% else %}{% if m_fel %}<span class="badge badge-fel">{{ m_fel | length }} med fel</span> {% endif %}{% if m_paus %}<span class="badge badge-varning">{{ m_paus | length }} {{ "pausad" if m_paus | length == 1 else "pausade" }}</span> {% endif %}{% if m_aktiva %}<span class="badge badge-ok">{{ m_aktiva | length }} {{ "aktiv" if m_aktiva | length == 1 else "aktiva" }}</span> {% endif %}<span class="badge badge-info">I dag: {{ mapp_idag_inlasta }} inlästa</span>{% if mapp_idag_fel %} <span class="badge badge-fel">I dag: {{ mapp_idag_fel }} fel</span>{% endif %}{% endif %}</span></summary>
-<p>Här ser du om skolans inlämningsmappar fungerar och hur många filer som har lästs in i dag. Systemadministratören lägger till eller ändrar mapparna.</p>
+<p>Systemadministratören lägger till och ändrar mapparna.</p>
 {% if inlamningsmappar %}
 <div class="tabellram">
 <table aria-label="Inlämningsmappar">
@@ -620,14 +606,14 @@ adressen som användarnamn. Fråga den som sköter Microsoft 365 om kontot får 
     <div class="form-row">
         <label for="mal_med_sekretess_dagar">Mål med sekretessprövning (arbetsdagar)</label>
         <input type="number" min="0" max="30" id="mal_med_sekretess_dagar" name="mal_med_sekretess_dagar" value="{{ mal_med }}">
-        <small>En begäran får det här målet så fort den behöver sekretessprövas: en handling i den har en sekretessmarkering eller maskning har påbörjats.</small>
+        <small>Gäller när en handling i begäran har en sekretessmarkering, eller när maskning har börjat.</small>
     </div>
 </form>
 </details>
 
 <details class="installning" id="avgifter">
 <summary><span class="del-ikon">{{ ikon("mynt") }}</span><h3>Avgifter för kopior</h3><span class="kort-om">Pris per sida, gratis sidor, Swish</span></summary>
-<div class="kort-hjalp-rad"><span>Standard är statens avgifter (15–16 §§ avgiftsförordningen). Läsa på plats är alltid gratis.</span> {% call hjalp("avgifter-hjalp", "Om avgifter för kopior") %}Standard för en ny installation är statens och kommunernas avgifter (15–16 §§ avgiftsförordningen), och standardförslaget för beslutet om avgifter för kopior följer alltid den avgift som beslutas för kommuner och statliga myndigheter. Ändra fälten om den fastställda taxan ändras eller om styrelsen har beslutat något annat. Läsa på plats är alltid gratis (29 kap. 16 b § skollagen). Är fälten tomma tas ingen avgift ut. Annars räknar systemet avgiften när beslutet fattas och skriver den i beslutet och svaret, med Swishnumret.{% endcall %}</div>
+<div class="kort-hjalp-rad"><span>Standard är statens avgifter (15–16 §§ avgiftsförordningen). Läsa på plats är alltid gratis.</span> {% call hjalp("avgifter-hjalp", "Om avgifter för kopior") %}Ändra fälten om taxan ändras eller om styrelsen har beslutat något annat. Är fälten tomma tas ingen avgift ut. Annars räknar systemet avgiften när beslutet fattas, och skriver den i beslutet och svaret med Swishnumret. Läsa på plats är alltid gratis (29 kap. 16 b § skollagen).{% endcall %}</div>
 {# Genomgången 2026-11-04: beslutet om avgifter säger att beloppen kommer härifrån, och att ändrade belopp kräver ett
    nytt beslut av styrelsen (styrdokument.avgifter_i_beslutet). #}
 {% if avgift_beslut.lage == "SAKNAS" %}<p class="notis varning" id="avgift-beslut" role="status">Styrelsen har inte fastställt avgifterna än. Gör <a href="/installningar/styrdokument/beslut_avgifter">beslutet om avgifter för kopior</a>: det fylls i med beloppen här.</p>
@@ -679,9 +665,9 @@ adressen som användarnamn. Fråga den som sköter Microsoft 365 om kontot får 
     <div class="form-row">
         <label for="betalsatt_avgift">Annat betalsätt (valfritt)</label>
         <input type="text" id="betalsatt_avgift" name="betalsatt_avgift" value="{{ betalsatt_avgift }}" maxlength="300" placeholder="Till exempel: Betalas mot faktura (30 dagar) eller kontant på plats">
-        <small>Om du fyller i det här fältet används texten i stället för Swish i beslut och svar. Lämna tomt för att använda Swishnumret ovan.</small>
+        <small>Används i stället för Swish i beslut och svar.</small>
     </div>
-    <p><small>Ändrar du avgiften gäller den nya för beslut som fattas därefter. Har ett beslut redan fattats med en högre avgift tar svaret den lägre: personen betalar aldrig mer än det som gäller när svaret skickas.</small></p>
+    <p><small>Ett nytt belopp gäller för nya beslut. Personen betalar aldrig mer än det som gäller när svaret skickas.</small></p>
 </form>
 </details>
 
@@ -697,7 +683,7 @@ adressen som användarnamn. Fråga den som sköter Microsoft 365 om kontot får 
 <label for="sd-mapp">Kopior på filservern</label>
 <span class="falt-med-knapp"><input type="text" id="sd-mapp" name="sokvag" value="{{ sd_mapp }}" autocomplete="off" spellcheck="false" placeholder="Ingen mapp: inga kopior">
 <button type="button" class="sekundar" data-valj-mapp="sd-mapp">{{ ikon("mapp") }} Välj mapp …</button></span>
-<small>Diariet sparar en kopia av varje dokument som visas på den öppna sidan, med titeln och datumet i filnamnet. En äldre version flyttas till undermappen Tidigare. Lämna tomt om ni inte vill ha kopior.</small>
+<small>En kopia av varje dokument på den öppna sidan sparas här. Tomt: inga kopior.</small>
 <span id="sparat-sd-mapp" class="sparat" role="status" aria-live="polite"></span>
 {% if sd_mapp_fel %}<p class="notis varning" role="status">{{ sd_mapp_fel }}</p>{% endif %}
 </div>
@@ -710,7 +696,7 @@ adressen som användarnamn. Fråga den som sköter Microsoft 365 om kontot får 
 <summary><span class="del-ikon">{{ ikon("tabell") }}</span><h3>Informationshanteringsplan</h3><span class="kort-om">Vilka handlingar och hur länge de bevaras</span><span class="del-status">{% if ihp_gallande %}<span class="badge badge-ok">Fastställd av styrelsen {{ (ihp_gallande.fastslagen_at | datum).split(" ")[0] }}</span>{% else %}<span class="badge badge-varning">Inte fastställd</span>{% endif %}</span></summary>
 <section id="ihp">
 <div class="kort-hjalp-rad"><span>Styr bevarandetiderna i diariet och fastställs av styrelsen.</span> {% call hjalp("inst-ihp-hjalp", "Om informationshanteringsplanen") %}Planen beskriver vilka handlingar skolan har, hur de hanteras och hur länge de bevaras. Det finns en mall för en ny skola. Har ni redan en plan behåller ni den och anger bara bevarandetiderna. AI-stödet kan föreslå ändringar och granskar planen mot lagarna innan den går till styrelsen.{% endcall %}</div>
-<p><a class="knapp" href="/installningar/ihp">Öppna informationshanteringsplanen</a> <a href="/gallring">Gallring: handlingar vars bevarandetid har gått ut</a></p>
+<p><a class="knapp" href="/installningar/ihp">Öppna planen</a> <a href="/gallring">Gallring: handlingar vars bevarandetid har gått ut</a></p>
 </section>
 </details>
 
@@ -732,10 +718,7 @@ adressen som användarnamn. Fråga den som sköter Microsoft 365 om kontot får 
    stod den i skolregistrets formulär. #}
 <details class="installning" id="huvudman-anmalan">
 <summary><span class="del-ikon">{{ ikon("skicka") }}</span><h3>Anmälningar till huvudman</h3><span class="kort-om">Vart rektorns anmälningar och larmen går</span></summary>
-<p>Rektorn anmäler kränkningar och frånvaroutredningar till huvudman, och elevhälsan eller rektorn kan larma om ett
-allvarligt elevärende. Huvudman får ett mejl med bara en länk, inga namn. För att läsa behöver huvudman ett konto
-med rollen <strong>Huvudman</strong> (under Konton och system). Med det kontot ser hen bara anmälningarna och larmen:
-vad det gäller, när, och hur långt skolan har kommit.</p>
+<div class="kort-hjalp-rad"><span>Huvudman får ett mejl med bara en länk, inga namn.</span> {% call hjalp("anmal-huv-hjalp", "Vad som går till huvudman") %}Rektorn anmäler kränkningar och frånvaroutredningar, och elevhälsan eller rektorn kan larma om ett allvarligt elevärende. För att läsa behöver huvudman ett konto med rollen <strong>Huvudman</strong>. Med det kontot ser hen vad det gäller, när, och hur långt skolan har kommit.{% endcall %}</div>
 <form data-autospara hx-post="/api/installningar/skolregister" hx-trigger="change" hx-target="#sparat-huvudman-anmalan" data-kraver-inmatning>
     <span id="sparat-huvudman-anmalan" class="sparat" role="status" aria-live="polite"></span>
     <div class="form-row">
@@ -750,8 +733,7 @@ vad det gäller, när, och hur långt skolan har kommit.</p>
 
 <details class="installning" id="skolregister">
 <summary><span class="del-ikon">{{ ikon("personer") }}</span><h3>Skolregister</h3><span class="kort-om">Elever, personal och mentorer (CSV, Excel, Google eller för hand)</span></summary>
-<p>Skolregistret är en kopia av skolans Google Workspace: eleverna med sin klass, personalen och vem som är
-mentor till vem. Det hämtas med ett tjänstekonto och skrivs aldrig tillbaka till Google.</p>
+<div class="kort-hjalp-rad"><span>En kopia av skolans Google Workspace: elever, klasser, personal och mentorer. Inget skrivs tillbaka till Google.</span> {% call hjalp("skolregister-hjalp", "Så skapar du tjänstekontot") %}I Google Admin skapar du ett tjänstekonto och ger det domänomfattande delegering med de skrivskyddade behörigheterna <code>admin.directory.user.readonly</code>, <code>admin.directory.group.readonly</code> och <code>admin.directory.group.member.readonly</code>. Ange en administratörs e-postadress som kontot agerar som, och klistra in den JSON-nyckel som Google gav dig.{% endcall %}</div>
 {% if skolregister_senast %}
 <p role="status"><strong>Senaste hämtning:</strong> {{ skolregister_senast.elever }} elever,
 {{ skolregister_senast.personal }} i personalen och {{ skolregister_senast.mentorspar }} mentorskopplingar
@@ -759,11 +741,6 @@ mentor till vem. Det hämtas med ett tjänstekonto och skrivs aldrig tillbaka ti
 {% else %}
 <p role="status">Skolregistret har inte hämtats ännu.</p>
 {% endif %}
-<p><small><strong>Så gör du:</strong> I Google Admin skapar du ett tjänstekonto och ger det domänomfattande delegering
-med de skrivskyddade behörigheterna <code>admin.directory.user.readonly</code>,
-<code>admin.directory.group.readonly</code> och <code>admin.directory.group.member.readonly</code>.
-Ange en administratörs e-postadress som kontot agerar som, och klistra in den JSON-nyckel som Google gav dig.
-Tjänstekontot läser bara: det kan inte ändra något i Google.</small></p>
 <form data-autospara hx-post="/api/installningar/skolregister" hx-trigger="change" hx-target="#sparat-skolregister" data-kraver-inmatning>
     <span id="sparat-skolregister" class="sparat" role="status" aria-live="polite"></span>
     <div class="form-row">
@@ -797,7 +774,7 @@ Tjänstekontot läser bara: det kan inte ändra något i Google.</small></p>
         <label><input type="checkbox" name="google_nyckel_ta_bort" value="1"> Ta bort den sparade nyckeln</label>
     </div>
     {% endif %}
-    <p><small>Allt sparas direkt när du ändrar ett fält. Nyckeln sparas i diariet och visas aldrig igen. Den skrivs inte i loggen, bara att den ändrades.</small></p>
+    <p><small>Allt sparas direkt. Nyckeln visas aldrig igen.</small></p>
 </form>
 <h4>Hämta nu</h4>
 <p><small>Hämtningen tar oftast några sekunder. Uppgifterna skrivs aldrig tillbaka till Google.</small></p>
@@ -808,9 +785,7 @@ Tjänstekontot läser bara: det kan inte ändra något i Google.</small></p>
     <div id="skolregister-hamta" aria-live="polite"></div>
 </form>
 <h4>Vårdnadshavare från InfoMentor</h4>
-<p>Vårdnadshavarna finns inte i Google. Exportera klasslistan med vårdnadshavare i InfoMentor som Excel
-eller CSV och ladda upp den här. Vårdnadshavare kan också läggas till för hand på Elevkortet; de
-ligger kvar när en fil importeras.</p>
+<p>Exportera klasslistan med vårdnadshavare ur InfoMentor och ladda upp den här. De som är tillagda för hand på Elevkortet ligger kvar.</p>
 {% if infomentor_senast %}
 <p role="status"><strong>Senaste import:</strong> {{ infomentor_senast.vardnadshavare }} vårdnadshavare,
 {{ infomentor_senast.kopplingar }} kopplingar till {{ infomentor_senast.elever }} elever
@@ -830,10 +805,7 @@ ligger kvar när en fil importeras.</p>
 </form>
 <hr>
 <h4>Importera barn, elever och personal (CSV eller Excel)</h4>
-<p>För förskolor och skolor utan Google Workspace – eller för att lägga till barn som saknar e-postadress och
-personal utöver Google. Rader som importeras här eller läggs till för hand rörs aldrig när Google-registret hämtas.
-Just nu aktiva i registret: <strong>{{ skolregister_antal.elever }} barn/elever</strong> och
-<strong>{{ skolregister_antal.personal }} i personalen</strong>.</p>
+<p>För skolor utan Google Workspace, och för barn och personal som saknas där. Raderna rörs inte när Google hämtas. I registret nu: <strong>{{ skolregister_antal.elever }} barn/elever</strong> och <strong>{{ skolregister_antal.personal }} i personalen</strong>.</p>
 {% if skolregister_import_senast %}
 <p role="status"><strong>Senaste filimport:</strong> {{ skolregister_import_senast.elever }} barn/elever,
 {{ skolregister_import_senast.personal }} i personalen, {{ skolregister_import_senast.vardnadshavare }} vårdnadshavare
@@ -854,13 +826,13 @@ och {{ skolregister_import_senast.mentorspar }} mentorskopplingar
 </form>
 <details class="sokande" id="skolregister-import-exempel">
 <summary>Exempel på CSV-format (Förskola och Personal)</summary>
-<p><small>Spara med semikolon (<code>;</code>) eller komma som avgränsare, eller som Excel (<code>.xlsx</code>). Rubrikerna matchas utan hänsyn till stora/små bokstäver.</small></p>
+<p><small>CSV med semikolon eller komma, eller Excel (<code>.xlsx</code>).</small></p>
 <p><strong>Förskola (barn utan e-post, med vårdnadshavare):</strong></p>
-<pre><code>Barn;Avdelning;Enhet;Vårdnadshavare 1;Telefon 1
+<pre tabindex="0" role="region" aria-label="Exempel: förskola"><code>Barn;Avdelning;Enhet;Vårdnadshavare 1;Telefon 1
 Alma Asp;Förskola Ekorren;Förskola;Sara Asp;070-123 45 67
 Loke Lövgren;Förskola Ekorren;Förskola;Per Lövgren;073-456 78 90</code></pre>
 <p><strong>Personal (med titel, enhet och avdelning/mentorsklass):</strong></p>
-<pre><code>Namn;Titel;E-post;Enhet;Avdelning
+<pre tabindex="0" role="region" aria-label="Exempel: personal"><code>Namn;Titel;E-post;Enhet;Avdelning
 Tove Törnqvist;Förskollärare;tove@exempelskolan.se;Förskola;Förskola Ekorren
 Siv Sandberg;Fritidspedagog;siv@exempelskolan.se;Fritidshem;Fritidshemmet</code></pre>
 </details>
@@ -949,7 +921,7 @@ Siv Sandberg;Fritidspedagog;siv@exempelskolan.se;Fritidshem;Fritidshemmet</code>
 {% endfor %}
 </ul>
 {% endif %}
-<p><a class="knapp" href="/sakerhetskopia">Öppna Säkerhetskopia</a> – där ser du allt, tar kopior, provläser, exporterar och väljer var och när kopiorna tas.</p>
+<p><a class="knapp" href="/sakerhetskopia">Öppna Säkerhetskopia</a></p>
 </section>
 </details>
 
@@ -1087,7 +1059,7 @@ Siv Sandberg;Fritidspedagog;siv@exempelskolan.se;Fritidshem;Fritidshemmet</code>
 <hr class="varumarke-delare">
 <form data-autospara hx-post="/api/installningar/tema" hx-trigger="change" hx-target="#sparat-tema"{% if eget_tema %} data-eget-tema="1"{% endif %}>
     <span id="sparat-tema" class="sparat" role="status" aria-live="polite"></span>
-    <p>Välj hur systemet ska se ut för alla användare. Temat byts direkt när du klickar. Alla teman uppfyller WCAG 2.1 AA för kontrast.</p>
+    <p>Temat byts direkt för alla användare.</p>
     {% if eget_tema %}<p class="notis" role="note">Du har valt ett eget tema ({{ eget_tema_namn }}) under Mitt konto. Därför ser du inte
     systemtemat själv. Alla som följer systemtemat ser ändringen direkt.</p>{% endif %}
     <div class="temagrid">
@@ -1139,7 +1111,7 @@ Siv Sandberg;Fritidspedagog;siv@exempelskolan.se;Fritidshem;Fritidshemmet</code>
         <label><input type="radio" name="sekretess_tid" value="direkt"{% if sekretess_tid != "arbetstid" %} checked{% endif %}> Direkt, samtidigt som AI-stödet fyller i beskrivning och avsändare</label>
         <label><input type="radio" name="sekretess_tid" value="arbetstid"{% if sekretess_tid == "arbetstid" %} checked{% endif %}> Bara under arbetstiden nedan, till exempel natten</label>
     </fieldset>
-    <p>Arbetstiden gäller när du har valt det andra alternativet. Välj då en tid då få använder systemet. Registrering, begäranden och chatten fungerar alltid. Samma tid i båda fälten betyder dygnet runt.</p>
+    <p>Gäller för det andra alternativet. Registrering, begäranden och chatten fungerar alltid. Samma tid i båda fälten: dygnet runt.</p>
     <div class="form-row">
         <label for="ai_arbetstid_fran">Från</label>
         <input type="time" id="ai_arbetstid_fran" name="ai_arbetstid_fran" value="{{ ai_arbetstid_fran }}" required>
@@ -1154,9 +1126,7 @@ Siv Sandberg;Fritidspedagog;siv@exempelskolan.se;Fritidshem;Fritidshemmet</code>
 <details class="installning" id="ai-traffsakerhet">
 <summary><span class="del-ikon">{{ ikon("stapel") }}</span><h3>AI-stödets träffsäkerhet</h3><span class="kort-om">Hur ofta AI-förslagen stämde</span></summary>
 <section>
-<p>Varje förslag från AI-stödet får en färg: grön, gul eller röd. Här ser du hur ofta förslagen godkändes utan att någon
-ändrade något, för varje färg. Godkänns nästan alla gröna förslag utan ändring under en längre tid, kan ni granska de
-gröna snabbare. Gula och röda ska alltid granskas noga.</p>
+<div class="kort-hjalp-rad"><span>Så ofta godkändes AI-stödets förslag utan att någon ändrade något.</span> {% call hjalp("traff-hjalp", "Så läser du siffrorna") %}Varje förslag får en färg. Godkänns nästan alla gröna förslag utan ändring under en längre tid, kan ni granska de gröna snabbare. Gula och röda ska alltid granskas noga. Siffrorna gäller handlingar som är granskade och godkända.{% endcall %}</div>
 <table aria-label="AI-stödets träffsäkerhet">
 <thead><tr><th scope="col">Färg</th><th scope="col">Granskade</th><th scope="col">Godkända utan ändring</th><th scope="col">Oftast ändrat</th></tr></thead>
 <tbody>
@@ -1168,7 +1138,6 @@ gröna snabbare. Gula och röda ska alltid granskas noga.</p>
 {% endfor %}
 </tbody>
 </table>
-<p><small>Siffrorna gäller handlingar som har granskats och godkänts. En handling räknas som ändrad om någon ändrade en uppgift efter AI-stödets förslag och innan den godkändes.</small></p>
 </section>
 </details>
 
@@ -1176,8 +1145,7 @@ gröna snabbare. Gula och röda ska alltid granskas noga.</p>
 {# AI-assistentens namn (E6, docs/plan/2026-11-19_en_sida_samtal_notiser.md). #}
 <details class="installning" id="ai-namn">
 <summary><span class="del-ikon">{{ ikon("penna") }}</span><h3>AI-assistentens namn</h3><span class="kort-om">{{ ai_visning }}</span></summary>
-<p>Namnet står i mejlen som AI-assistenten skickar, i samtalen med personalen och på knappen Fråga AI. Att det är en AI
-    står alltid efter namnet, till exempel "Alba (AI)". Utan namn heter den AI-assistenten.</p>
+<p>Står i mejl, i samtal med personalen och på knappen Fråga AI. "(AI)" står alltid efter namnet.</p>
 <form data-autospara hx-post="/api/installningar/ai-namn" hx-trigger="change" hx-target="#sparat-ai-namn">
     <span id="sparat-ai-namn" class="sparat" role="status" aria-live="polite"></span>
     <div class="form-row">
@@ -1194,7 +1162,7 @@ gröna snabbare. Gula och röda ska alltid granskas noga.</p>
 <details class="installning">
 <summary><span class="del-ikon">{{ ikon("lagbok") }}</span><h3>Lagwikin</h3><span class="kort-om">Uppdateringar av lagtexterna</span><span class="del-status">{% if lagwiki_forslag %}<span class="badge badge-varning">{{ lagwiki_forslag }} {{ "sida" if lagwiki_forslag == 1 else "sidor" }} att uppdatera</span>{% elif lagwiki_senast %}<span class="badge badge-ok">Kontrollerad {{ (lagwiki_senast | datum).split(" ")[0] }}</span>{% else %}<span class="badge">Inte kontrollerad än</span>{% endif %}</span></summary>
 <section id="lagwiki">
-<div class="kort-hjalp-rad"><span>Jämför lagwikin med riksdagen.se 1–2 gånger per år.</span> {% call hjalp("lagwiki-inst-hjalp", "Om lagwikiuppdateringar") %}Diariet jämför lagwikin med lagtexten hos riksdagen.se och EU:s publikationsbyrå, en eller två gånger per år. Ändras en paragraf som en sida bygger på, skriver AI-stödet ett utkast, och du godkänner det.{% endcall %}</div>
+<div class="kort-hjalp-rad"><span>Jämför lagwikin med riksdagen.se 1–2 gånger per år.</span> {% call hjalp("lagwiki-inst-hjalp", "Om lagwikiuppdateringar") %}Ändras en paragraf som en sida bygger på, skriver AI-stödet ett utkast, och du godkänner det.{% endcall %}</div>
 <p><a class="knapp" href="/installningar/lagwiki">Öppna lagwikins uppdateringar</a></p>
 </section>
 </details>

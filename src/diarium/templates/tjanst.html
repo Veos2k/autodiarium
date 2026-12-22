@@ -35,7 +35,7 @@
 <div id="tjanst-urval">
 {% if not ai %}<p class="notis" id="tjanst-ai-inget">AI-stödet har inte gått igenom begäran än. Sök själv nedan, eller kom tillbaka om en stund.</p>
 {% elif ai.fel %}<p class="notis varning" id="tjanst-ai-fel">AI-stödet kunde inte göra ett förslag. Sök själv nedan.</p>
-{% elif urval | selectattr("ai_lamna", "equalto", 1) | list %}<p class="hjalp" id="tjanst-ai-forslag">AI-stödet har sökt i diariet och föreslår det som är ikryssat. Läs förslaget. Kryssa ur det som inte behövs, och sök nedan om något saknas.</p>
+{% elif urval | selectattr("ai_lamna", "equalto", 1) | list %}<p class="hjalp" id="tjanst-ai-forslag">AI-stödet föreslår det som är ikryssat. Kryssa ur det som inte behövs, och sök nedan om något saknas.</p>
 {% else %}<p class="hjalp" id="tjanst-ai-tomt">AI-stödet föreslår inget att lämna ut.{% if urval %} Läs skälen nedan.{% endif %} Sök själv om något saknas.</p>{% endif %}
 {% if ai and ai.avsla %}<p class="notis varning" id="tjanst-ai-avsla">AI-stödet föreslår att du säger nej. Skälet står i kommentaren. Du avgör.</p>{% endif %}
 {% if ai and ai.kommentar %}<p class="notis" id="tjanst-ai-kommentar"><strong>AI-stödets kommentar:</strong> {{ ai.kommentar }}</p>{% endif %}
@@ -68,7 +68,7 @@
     <a class="chip{% if utan_arende %} aktiv{% endif %}" href="/tjanst/{{ t.id }}?utan_arende=1">{{ ikon("dokument") }}Visa handlingar utan ärende</a>
     {% if utan_arende %}<a href="/tjanst/{{ t.id }}{% if q %}?q={{ q | urlencode }}{% endif %}">Visa alla handlingar</a>{% endif %}
 </div>
-<p class="hjalp">{% if user.roll == "EHT" %}Du ser bara handlingar i elevärenden, process 3.3 (Elevhälsa) och handlingar markerade med elevhälsans sekretess (23 kap. 2 § OSL). Gäller begäran något annat i diariet hanterar rektorn eller registratorn den.{% else %}Samma sökning som på sidan Sök. Du kan söka på ord, ett ärendenummer eller en enskild handlings diarienummer (även fristående handlingar utan ärende).{% endif %}</p>
+<p class="hjalp">{% if user.roll == "EHT" %}Du ser bara handlingar i elevärenden, process 3.3 (Elevhälsa) och handlingar markerade med elevhälsans sekretess (23 kap. 2 § OSL). Gäller begäran något annat i diariet hanterar rektorn eller registratorn den.{% else %}Sök på ord, ärendenummer eller diarienummer.{% endif %}</p>
 {% if inget_arende %}<p class="notis varning" id="tjanst-inget-arende">Det finns inget ärende med numret {{ q }}.</p>
 {% elif (q or utan_arende) and not traffar %}<p class="tom-text tom-ruta" id="tjanst-inga-traffar">{% if q %}Inga träffar på {{ q }}.{% else %}Inga fristående handlingar utan ärende.{% endif %}</p>{% endif %}
 {% if traffar %}

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_hjalp.html" import hjalp %}
 {% from "_ikoner.html" import ikon %}
 {% block title %}Granskning{% endblock %}
 {% block heading %}Granskning{% endblock %}
@@ -6,7 +7,7 @@
 {% set pnamn = {} %}{% for p in processer %}{% set _ = pnamn.update({p.kod: p.namn}) %}{% endfor %}
 <section class="kort" aria-labelledby="dra-rubrik">
 <h2 id="dra-rubrik"><span class="del-ikon">{{ ikon("sok") }}</span>Dra ett stickprov</h2>
-<p class="tom-text"><a href="/ihp">Informationshanteringsplanen</a> visar vilken process varje sorts handling hör till. Registrering ska ske utan dröjsmål (OSL 5 kap. 1 §), normalt samma eller nästa arbetsdag. Systemet väljer handlingar slumpvis ur perioden. Samma seed ger samma stickprov, så att granskningen kan göras om.</p>
+<div class="kort-hjalp-rad"><span>Registrering ska ske utan dröjsmål (OSL 5 kap. 1 §), normalt samma eller nästa arbetsdag.</span> {% call hjalp("stickprov-hjalp", "Om stickprovet") %}Systemet väljer handlingar slumpvis ur perioden. Samma seed ger samma stickprov, så att granskningen kan göras om. <a href="/ihp">Informationshanteringsplanen</a> visar vilken process varje sorts handling hör till.{% endcall %}</div>
 <form method="get" action="/granskning">
     <input type="hidden" name="ny" value="1">
     <div class="filtergrid">
@@ -22,7 +23,7 @@
 </section>
 
 {% if stickprov %}
-{% if fortsatter %}<p class="notis" id="fortsatter" role="status">Du fortsätter stickprovet som du drog {{ fortsatter.dragen | datum }}. Du börjar på den första handlingen som inte är bedömd. Vill du granska andra handlingar: dra ett nytt stickprov.</p>{% endif %}
+{% if fortsatter %}<p class="notis" id="fortsatter" role="status">Du fortsätter stickprovet från {{ fortsatter.dragen | datum }}, på den första handlingen som inte är bedömd.</p>{% endif %}
 <div class="resultathuvud">
     <h2>{{ stickprov | length }} av {{ antal_totalt }} handlingar</h2>
     <span class="knapprad"><span>Seed <strong>{{ seed }}</strong></span>

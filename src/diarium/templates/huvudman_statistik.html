@@ -47,7 +47,7 @@
 {% macro jmf(nu, fore, fjol) %}<span class="stat-jmf">{{ forra }}: {{ fore }}{% if kol | length > 2 %} · {{ kol[2] }}: {{ fjol }}{% endif %}</span>{% endmacro %}
 {% set s_ = s %}{% set a = s_.matt[0] %}{% set b = s_.matt[1] %}{% set x = s_.matt[2] %}{% set g = s_.tider[0].grupper %}
 {% set periodtext = (kol[0] | capitalize) ~ (", till och med i dag" if pagar else "") %}
-{% call styr_topp("Statistik för styrelsen", "Siffrorna som styrelsen följer upp, till exempel på styrelsemötet. Varje siffra jämförs med " ~ forra ~ (" och med samma period året innan" if kol | length > 2 else "") ~ ". Bara antal, inga namn.", "stapel") %}
+{% call styr_topp("Statistik för styrelsen", "Varje siffra jämförs med " ~ forra ~ (" och med samma period året innan" if kol | length > 2 else "") ~ ". Bara antal, inga namn.", "stapel") %}
 <form method="get" action="/huvudman/statistik" class="styr-urval" aria-labelledby="urval-rubrik">
     <h2 id="urval-rubrik" class="visually-hidden">Välj period</h2>
     <p class="styr-period">{{ periodtext }}{% if skala == "intervall" %} <small>({{ dagar }} {{ "dag" if dagar == 1 else "dagar" }})</small>{% endif %}</p>

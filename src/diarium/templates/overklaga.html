@@ -8,7 +8,7 @@
 <p class="notis varning" role="status">{{ orsak }}</p>
 <p><a href="/begaran/{{ b.id }}#overklagande">Till överklagandet</a></p>
 {% else %}
-<p>Sökanden har överklagat beslutet i ärende {{ b.arende_nr }} ({{ beslut.typ_text | lower }}, {{ beslut.beslutat_at | dag }}). Registrera överklagandet här. Det blir ett nytt ärende som hör ihop med det här, och diariet kontrollerar om det kom in i tid.</p>
+<p>Sökanden har överklagat beslutet i ärende {{ b.arende_nr }} ({{ beslut.typ_text | lower }}, {{ beslut.beslutat_at | dag }}). Det blir ett nytt ärende, och diariet kontrollerar om det kom in i tid.</p>
 <form class="kort" hx-post="/api/begaran/{{ b.id }}/overklagande" hx-encoding="multipart/form-data" hx-disabled-elt="button" data-kraver-inmatning>
     <div class="form-row">
         <label for="ov-fil">Överklagandet (PDF, JPG, PNG eller e-post)</label>

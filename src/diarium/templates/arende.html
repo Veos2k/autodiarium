@@ -149,7 +149,7 @@
    nya filer, en tjänsteanteckning eller handlingar som redan finns i diariet. #}
 <section class="kort" id="lagg-till">
 <h2><span class="del-ikon">{{ ikon("ladda_upp") }}</span>Lägg till i ärendet</h2>
-<p>Det som redan finns i ärendet står i listan ovan. Nya handlingar hamnar i listan med knappen Granska: AI-stödet föreslår uppgifterna, och du godkänner dem.</p>
+<p>Handlingen hamnar i listan ovan, med knappen Granska.</p>
 {# Vem som ansvarar för ärendet, och senast vilken dag det ska vara klart (beslut: docs/plan/2026-10-21_elevarende.md, P0.5).
    Utan ansvarig syns inte ärendet i någons "Väntar på dig". En begäran har sin egen tilldelning. #}
 {% if not arende_ar_begaran and not elev %}
@@ -184,7 +184,7 @@
         {% for k, t in riktningar.items() %}
         <label class="val"><input type="radio" name="riktning" value="{{ k }}"{% if loop.first %} checked{% endif %}> {{ t }}</label>
         {% endfor %}
-        <small>Ett brev, ett mejl eller en anmälan har kommit in. Ett protokoll, en rapport eller ett beslut har skolan skrivit själv. En handling som skolan har skrivit blir allmän när den har skickats, eller när ärendet är avslutat (TF 2 kap. 10 §).</small>
+        <small>En handling som skolan har skrivit blir allmän när den har skickats, eller när ärendet är avslutat (TF 2 kap. 10 §).</small>
     </fieldset>
     {% include "_skapa_kanal_datum.html" %}
     <button type="submit">Registrera filerna i ärendet</button>
@@ -253,7 +253,7 @@
    för de senare syns för allmänheten. Det är en människa som lägger till en deltagare, aldrig AI-stödet. #}
 <details class="lagg-till-del" id="deltagare">
 <summary><span class="rad-ikon">{{ ikon("personer") }}</span>Deltagare i ärendet{% if deltagare %} <span class="badge">{{ deltagare | length }}</span>{% endif %}</summary>
-<div class="kort-hjalp-rad"><span>Syns bara internt i diariet.</span> {% call hjalp("deltagare-hjalp", "Om deltagare i ärendet") %}Här står de som hör ärendet till. Namnen syns bara för dem som arbetar i diariet, aldrig i rubriken eller i beskrivningarna.{% endcall %}</div>
+<div class="kort-hjalp-rad"><span>Syns bara internt i diariet.</span> {% call hjalp("deltagare-hjalp", "Om deltagare i ärendet") %}Namnen syns bara för dem som arbetar i diariet, aldrig i rubriken eller i beskrivningarna.{% endcall %}</div>
 {% if kan_lagga_till %}
 {% include "_deltagare_form.html" %}
 {% endif %}
@@ -388,7 +388,7 @@
 {% if klagomal.tvatt %}{# Registratorn läser den tvättade texten innan styrelsen ser den (pass 03, punkt 39). #}
 <section class="kort notis varning" id="klagomal-tvatt" aria-labelledby="klagomal-tvatt-rubrik">
 <h2 id="klagomal-tvatt-rubrik">Läs texten innan styrelsen ser den</h2>
-<p>AI-stödet har bytt ut namnen och tagit bort det som kan peka ut någon. Det kan ha missat något. Läs den tvättade texten. Står det kvar ett namn, en plats eller en detalj som pekar ut någon? Skriv det i rutan, så tas det bort.</p>
+<p>AI-stödet har bytt ut namnen, men kan ha missat något. Läs texten. Står det kvar ett namn, en plats eller en detalj som pekar ut någon? Skriv det i rutan, så tas det bort.</p>
 <table class="tabell"><thead><tr><th scope="col">Del</th><th scope="col">Det styrelsen ser</th><th scope="col">Det som står i ärendet</th></tr></thead><tbody>
 {% for t in klagomal.tvatt %}<tr><th scope="row">{{ t.etikett }}</th><td>{{ t.tvattad }}</td><td>{{ t.original }}</td></tr>{% endfor %}
 </tbody></table>
@@ -449,9 +449,7 @@
 <p class="notis info" id="ta-bort-hinder" role="note">{{ ta_bort_hinder }}</p>
 <p class="knapprad"><button type="button" class="fara" disabled aria-describedby="ta-bort-hinder" title="{{ ta_bort_hinder }}">Ta bort ärendet</button></p>
 {% else %}
-<p>Använd det här när ärendet skapades av misstag. Ett ärende är en struktur: rubriken, typen och numret. Handlingarna
-i det är egna handlingar i diariet. De ligger kvar med sina diarienummer och bevarandetider, men blir utan ärende.
-Uppgifter som inte är gjorda tas bort.</p>
+<p>Handlingarna ligger kvar i diariet med sina nummer och bevarandetider, men utan ärende. Uppgifter som inte är gjorda tas bort.</p>
 <p>Det går inte att ångra. Numret används inte igen, och loggen visar att ärendet togs bort.</p>
 <p class="knapprad"><button type="button" class="fara" hx-post="/api/arenden/{{ arende.id }}/ta-bort" hx-disabled-elt="this"
   hx-confirm="Ta bort ärendet {{ arende.arende_nr }}? {% if handlings %}Handlingarna ({{ handlings | length }}) ligger kvar i diariet, utan ärende.{% else %}Det finns inga handlingar i ärendet.{% endif %}">Ta bort ärendet</button></p>
@@ -472,7 +470,7 @@ Uppgifter som inte är gjorda tas bort.</p>
     <button type="submit" class="sekundar">Häv gallringsstoppet</button>
 </form>
 {% else %}
-<p>Sätt ett gallringsstopp på ärendet om en tvist, tillsyn eller granskning pågår. Då kan inga handlingar i ärendet gallras förrän stoppet hävs.</p>
+<p>Vid en tvist, tillsyn eller granskning. Inga handlingar i ärendet kan gallras förrän stoppet hävs.</p>
 <form hx-post="/api/arenden/{{ arende.id }}/gallringsstopp" hx-disabled-elt="find button" data-kraver-inmatning>
     <div class="form-row"><label for="ags-typ">Anledning</label>
         <select id="ags-typ" name="typ" required>
@@ -509,7 +507,7 @@ Uppgifter som inte är gjorda tas bort.</p>
 {% set oppna_avslut = uppgifter | rejectattr("klar_at") | list %}
 <details class="kort fallbar" id="avsluta"{% if not oppna_avslut %} open{% endif %}>
 <summary><span class="del-ikon">{{ ikon("bock") }}</span><h2>Godkänn och avsluta ärendet</h2><span class="kort-om">{% if oppna_avslut %}Kan avslutas när {{ oppna_avslut | length }} {{ "uppgift är klar" if oppna_avslut | length == 1 else "uppgifter är klara" }}{% else %}Redo att avslutas{% endif %}</span></summary>
-<div class="kort-hjalp-rad"><span>{% if begaran %}Begäran är klar.{% else %}Ärendet arkiveras och inga fler handlingar kan läggas till.{% endif %}</span> {% call hjalp("avsluta-arende-hjalp", "Om att avsluta ärendet") %}{% if begaran %}Har du skickat ett svar eller ett beslut? Lägg in det i ärendet först, under <a href="/skapa">Skapa</a>. Godkänn sedan ärendet som klart.{% else %}Är allt klart i ärendet? Godkänn det som klart. Ärendet arkiveras som avslutat och det går inte att lägga till fler handlingar. Ingenting tas bort.{% endif %}{% endcall %}</div>
+<div class="kort-hjalp-rad"><span>{% if begaran %}Begäran är klar.{% else %}Ärendet arkiveras och inga fler handlingar kan läggas till.{% endif %}</span> {% call hjalp("avsluta-arende-hjalp", "Om att avsluta ärendet") %}{% if begaran %}Har du skickat ett svar eller ett beslut? Lägg in det i ärendet först, under <a href="/skapa">Skapa</a>. Godkänn sedan ärendet som klart.{% else %}Ingenting tas bort.{% endif %}{% endcall %}</div>
 <form hx-post="/api/arenden/{{ arende.id }}/avsluta" hx-disabled-elt="button" hx-confirm="Ärende {{ arende.arende_nr }} är klart och avslutas. Fortsätt?">
     {% if arende.typ_kod in elevarende_typer %}
     {# Ett elevärende avslutas med ett skrivet resultat och utan öppna uppgifter (2026-10-21). #}

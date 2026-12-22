@@ -103,7 +103,8 @@ def test_elevval_klassbladdring_klasskort_och_t3(env):
     ruta = s_eht.select_one("#ny form .eht-elevval[data-elevval]")
     assert ruta.select_one("label[for=ny-elev-q]").get_text(strip=True) == "Vilken elev gäller det?"
     assert ruta.select_one("#ny-elev-q")["hx-get"] == "/eht/personer/val?ny=1"
-    assert "välj vilken elev det gäller" in s_eht.select_one("#ny .ledtext").get_text()
+    # Etiketten ovan säger redan att man väljer elev. Ledtexten säger det som inte syns (GD3, 2026-12-22).
+    assert "varje elev ett eget ärende" in s_eht.select_one("#ny .ledtext").get_text()
     knapp9 = s_eht.select_one('#ny .klassval button[data-klassknapp][hx-get="/eht/personer/val?ny=1&klass=9Z"]')
     assert knapp9 and knapp9.get_text(strip=True) == "9Z" and knapp9["hx-target"] == "#ny-elevval"
 

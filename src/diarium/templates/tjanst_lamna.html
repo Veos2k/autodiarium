@@ -35,7 +35,7 @@
 <section class="kort fas-ram fas-in anmal-enkel mina-sektion" id="mina-att-gora" aria-labelledby="mina-att-gora-rubrik">
 <h2 id="mina-att-gora-rubrik"><span class="del-ikon">{{ ikon("lista_bock") }}</span>Att göra{% if n_upp %} <span class="badge badge-vantar">{{ n_upp }}</span>{% endif %}</h2>
 {% if uppgifter_oppna %}
-<p class="ledtext">Dina öppna uppgifter. Inga elevnamn visas här — öppna din egen dokumentation vid behov, eller be om handlingar i ärendet.</p>
+<p class="ledtext">Inga elevnamn visas här. Se din egen dokumentation, eller be om handlingar i ärendet.</p>
 <ul class="mina-lista">
 {% for u in uppgifter_oppna %}
 <li class="mina-rad mina-uppgift" id="mina-uppgift-{{ u.id }}">

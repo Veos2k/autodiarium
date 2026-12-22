@@ -12,7 +12,6 @@
             <span class="hjalp-bricka">{% if user %}Hjälp och handböcker{% else %}Information för allmänheten{% endif %}</span>
             <h1 id="hjalp-rubrik">{% if user %}Hjälp och arbetsstöd{% else %}Allmänna handlingar, klagomål och integritet{% endif %}</h1>
             {% if user %}
-            <p class="hjalp-ingress">Här hittar du handböcker för alla roller, rutiner, styrdokument, mallar och introduktionen till {{ vm.namn }}.</p>
             {% else %}
             <p class="hjalp-ingress">Så fungerar offentlighetsprincipen hos {% if kontakt.skola %}{{ kontakt.skola }}{% else %}{{ vm.namn }}{% endif %}: hur du begär ut allmänna handlingar, lämnar klagomål och hur vi skyddar barns och elevers uppgifter.</p>
             {% endif %}

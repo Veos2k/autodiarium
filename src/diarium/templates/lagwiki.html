@@ -1,18 +1,19 @@
 {% extends "base.html" %}
+{% from "_hjalp.html" import hjalp %}
 {% from "_ikoner.html" import ikon %}
 {% from "_tillbaka.html" import tillbaka_lank %}
 {% block title %}Lagwikin hålls aktuell{% endblock %}
 {% block heading %}Lagwikin hålls aktuell{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/installningar", "Till Inställningar") }}{% endblock %}
 {% block content %}
-<p>Diariet jämför lagwikin med lagtexten hos två officiella källor: <strong>data.riksdagen.se</strong> (Riksdagens öppna data med den konsoliderade texten ur Svensk författningssamling) och <strong>EU:s publikationsbyrå</strong> (samma texter som EUR-Lex; för en EU-förordning den senaste konsoliderade versionen, med alla ändringar införda). Har en paragraf som en sida bygger på ändrats, skriver AI-stödet ett utkast till en ny sida. Du läser, ändrar och godkänner. Inget ändras i wikin utan att du har godkänt det.</p>
+<div class="kort-hjalp-rad"><span>Inget ändras i wikin utan att du har godkänt det.</span> {% call hjalp("lagwiki-sida-hjalp", "Så hålls lagwikin aktuell") %}Diariet jämför lagwikin med lagtexten hos <strong>data.riksdagen.se</strong> (Svensk författningssamling) och <strong>EU:s publikationsbyrå</strong> (samma texter som EUR-Lex). Har en paragraf som en sida bygger på ändrats, skriver AI-stödet ett utkast. Du läser, ändrar och godkänner.{% endcall %}</div>
 
 <section class="kort" id="lage">
 <h2><span class="del-ikon">{{ ikon("puls") }}</span>Läget</h2>
 <form data-autospara hx-post="/api/lagwiki/intervall" hx-trigger="change" hx-target="#sparat-lagwiki">
     <div class="form-row"><label for="lw-intervall">Kontrollera lagtexten</label>
         <select id="lw-intervall" name="intervall">{% for k, t in intervaller.items() %}<option value="{{ k }}"{% if k == intervall %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
-        <small>Många lagändringar börjar gälla den 1 januari eller den 1 juli. Kontrollerar du två gånger per år, kommer båda med.</small></div>
+        <small>Två gånger per år passar bäst: många lagändringar gäller från den 1 januari eller den 1 juli.</small></div>
     <span id="sparat-lagwiki" class="sparat" role="status" aria-live="polite"></span>
 </form>
 {% if pagar %}

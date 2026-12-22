@@ -21,7 +21,7 @@
 {% if not dm.varningar %}
 <p class="tom-text">Inget att se över. Allt i mappen är skrivet av Autodiarium och är som det skrev det.</p>
 {% else %}
-<p><small>Autodiarium rör inte de här filerna. Flytta bort en fil som inte hör hemma i mappen, eller läs in det som förts in för hand. Nästa körning skriver Autodiarium sina egna filer igen.</small></p>
+<p><small>Flytta bort en fil som inte hör hemma i mappen, eller läs in det som förts in för hand. Vid nästa körning skriver Autodiarium sina egna filer igen.</small></p>
 <ul class="lista diariemapp-lista">
 {% for v in dm.varningar %}
 {% set vad = varningstyp.get(v.typ, v.typ) %}

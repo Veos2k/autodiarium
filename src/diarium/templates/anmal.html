@@ -50,7 +50,7 @@
     <h2 class="stegvis-rubrik" tabindex="-1">Vilka gäller det?</h2>
     <div class="form-row eht-elevval anmal-personval" data-elevval>
         <label for="anmal-person-q">Sök i skolans register (frivilligt)</label>
-        <small class="hjalp" id="anmal-person-hjalp">Sök på namn, eller bläddra per klass eller avdelning. Klicka Välj på alla som var med — personerna du väljer skrivs med i själva anmälan (handlingen). Hittar du inte personen, skriv hela namnet i texten.</small>
+        <small class="hjalp" id="anmal-person-hjalp">Klicka Välj på alla som var med. De skrivs med i själva anmälan. Hittar du inte personen, skriv hela namnet i texten.</small>
         <input type="search" id="anmal-person-q" name="q" maxlength="80" placeholder="Sök på namn" autocomplete="off" aria-describedby="anmal-person-hjalp"
                hx-get="{{ personval_url }}" hx-trigger="input changed delay:300ms, search" hx-target="#ny-elevval" hx-sync="this:replace">
         {{ klass_knappar(klasser, personval_url ~ "?klass=", "#ny-elevval") }}
@@ -159,7 +159,7 @@
         <summary>Vilka gäller det? (sök eller bläddra klass)</summary>
         <div class="form-row eht-elevval anmal-personval" data-elevval>
             <label for="anmal-person-q">Sök i skolans register (frivilligt)</label>
-            <small class="hjalp" id="anmal-person-hjalp">Sök på namn eller välj klass. Klicka Välj på alla som var med — sedan kan du klicka <strong>+ i texten</strong> för att sätta in namnet i beskrivningen. Valda personer följer med till anmälan (handlingen).</small>
+            <small class="hjalp" id="anmal-person-hjalp">Klicka Välj på alla som var med. De följer med till anmälan. Klicka <strong>+ i texten</strong> för att sätta in namnet i beskrivningen.</small>
             <input type="search" id="anmal-person-q" name="q" maxlength="80" placeholder="Sök på namn" autocomplete="off" aria-describedby="anmal-person-hjalp"
                    hx-get="{{ personval_url }}" hx-trigger="input changed delay:300ms, search" hx-target="#ny-elevval" hx-sync="this:replace">
             {{ klass_knappar(klasser, personval_url ~ "?klass=", "#ny-elevval") }}

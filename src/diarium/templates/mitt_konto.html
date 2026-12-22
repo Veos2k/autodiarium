@@ -48,7 +48,7 @@
 {% if notiser.visas %}
 <details class="installning" id="notiser">
 <summary><span class="del-ikon">{{ ikon("ringklocka") }}</span><h2>E-post när något väntar</h2><span class="kort-om">{{ "På" if notiser.ny or notiser.paminn or notiser.vecka else "Av" }}</span></summary>
-<div class="kort-hjalp-rad"><span>Få mejl när något nytt eller försenat väntar (inga namn i mejlen).</span> {% call hjalp("notiser-hjalp", "Om e-postnotiser") %}{{ ai_visning }} mejlar dig när något nytt väntar på dig, oftast inom en minut, och kan påminna dig varje morgon om det som är försenat. Mejlet säger bara hur många saker det gäller och i vilket steg. Inga namn eller rubriker står i mejlet.{% endcall %}</div>
+<div class="kort-hjalp-rad"><span>Få mejl när något nytt eller försenat väntar (inga namn i mejlen).</span> {% call hjalp("notiser-hjalp", "Om e-postnotiser") %}{{ ai_visning }} mejlar oftast inom en minut. Mejlet säger bara hur många saker det gäller och i vilket steg.{% endcall %}</div>
 {% if notiser.adress %}<p class="ledtext">Mejlen går till <strong>{{ notiser.adress }}</strong>.</p>
 {% else %}<p class="notis" role="status">Ditt konto har ingen e-postadress. Be systemadministratören lägga till den.</p>{% endif %}
 {% if not notiser.server %}<p class="notis" role="status">E-postservern är inte inställd än. Mejlen skickas när den är det.</p>{% endif %}
@@ -58,9 +58,9 @@
     <label class="notis-val"><input type="checkbox" name="epost_ny" value="1"{% if notiser.ny %} checked{% endif %}>
         <span><strong>Mejla mig när något nytt väntar på mig</strong><small>{% if user.roll == "HUVUDMAN" %}Till exempel ett styrdokument som väntar på din underskrift, eller en ny kommentar.{% else %}Till exempel en ny begäran, en handling att granska eller en ny uppgift i ett elevärende.{% endif %} Flera saker samlas i ett mejl.</small></span></label>
     <label class="notis-val"><input type="checkbox" name="epost_paminn" value="1"{% if notiser.paminn %} checked{% endif %}>
-        <span><strong>Påminn mig varje arbetsdag om det som är försenat</strong><small>Ett mejl på morgonen, bara de dagar något har passerat sitt tidsmål.</small></span></label>
+        <span><strong>Påminn mig varje arbetsdag om det som är försenat</strong><small>Bara de dagar något har passerat sitt tidsmål.</small></span></label>
     <label class="notis-val"><input type="checkbox" name="epost_vecka" value="1"{% if notiser.vecka %} checked{% endif %}>
-        <span><strong>Skicka en veckosammanfattning på måndag morgon</strong><small>En kort överblick över hur många saker som väntar och läget i stort. Bara antal och länk, aldrig namn eller rubriker.</small></span></label>
+        <span><strong>Skicka en veckosammanfattning på måndag morgon</strong><small>Bara antal och en länk, aldrig namn eller rubriker.</small></span></label>
     {% if notiser.sorter | length > 1 %}
     {# E7 (2026-11-19): vilka sorter som mejlas. Tomt val: inga mejl av de sorterna. #}
     <fieldset class="notis-sorter" id="notis-sorter"><legend>Mejla om</legend>
@@ -114,7 +114,7 @@
 
 <details class="installning tur-start" id="rundtur">
 <summary><span class="del-ikon">{{ ikon("spela") }}</span><h2 id="rundtur-rubrik">Rundturen</h2><span class="kort-om">Kort genomgång för din roll</span></summary>
-<div class="kort-hjalp-rad"><span>Starta rundturen igen när du vill.</span> {% call hjalp("rundtur-hjalp", "Om rundturen") %}En kort rundtur visar det viktigaste för dig {{ tur_roll_fras }}, en sak i taget. Den visades när du loggade in första gången.{% endcall %}</div>
+<p>Visar det viktigaste för dig {{ tur_roll_fras }}, en sak i taget.</p>
 <button type="button" data-tur-start>Visa rundturen igen</button>
 {% if user.roll == "ADMIN" and dag1_dold %}
 <form hx-post="/api/konto/dag1" hx-disabled-elt="button" class="inline">
@@ -126,7 +126,7 @@
 
 <details class="installning" id="inloggningar">
 <summary><span class="del-ikon">{{ ikon("skarm") }}</span><h2>Inloggningar</h2></summary>
-<p>Har du loggat in på en annan dator och glömt att logga ut? Då kan du logga ut överallt. Det tar också bort alla sparade betrodda webbläsare så att mejlkod krävs igen överallt.</p>
+<p>Du loggas ut på alla datorer, och mejlkod krävs igen överallt.</p>
 {% if betrodda_webblasare %}<p><small>Du har just nu <strong>{{ betrodda_webblasare }} betrodd{% if betrodda_webblasare != 1 %}a{% endif %} webbläsare</strong> sparad{% if betrodda_webblasare != 1 %}e{% endif %} för tvåfaktorinloggning.</small></p>{% endif %}
 <form hx-post="/api/konto/loggut-overallt">
     <button type="submit" class="fara">Logga ut på alla enheter</button>

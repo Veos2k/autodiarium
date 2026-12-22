@@ -721,7 +721,7 @@ begäran blir klar och ärendet avslutas.{% if not svar_skicka.epost %} Sedan sk
 {# Behövs när svaret skickas. Annars stängd, med vem och hur i en rad under rubriken (regel U1 och L5). #}
 <details class="kort fallbar sokande-uppgifter" id="sokande"{% if b.nu == "skicka" or (ombud and not ombud.kontrollerad) %} open{% endif %}>
 <summary><span class="del-ikon">{{ ikon("person") }}</span><h2>Uppgifter om den som begär</h2><span class="kort-om sammanfattning">{{ b.sokande or "Inget namn" }}{% if b.onskad_form %} · {{ ONSKAD_FORMER.get(b.onskad_form, "") | lower }}{% endif %}</span></summary>
-<p><small>Personen får vara anonym. Fråga inte vem hen är eller varför hen vill ha handlingarna. Fråga bara om det behövs för att pröva sekretessen eller för att kunna skicka svaret (29 kap. 16 c § skollagen). Fyll bara i det som personen själv har lämnat.</small></p>
+<p><small>Fråga inte vem personen är eller varför hen vill ha handlingarna, om det inte behövs för att pröva sekretessen eller skicka svaret (29 kap. 16 c § skollagen). Fyll bara i det som personen själv har lämnat.</small></p>
 {% if kan_samla or (user.roll in ("ADMIN", "BESLUTSFATTARE") and b.kod != "EXPEDIERAD") %}
 {# Sparas direkt (fel hittat av användaren 2026-09-27: knappen Spara uppgifterna såg ut som ett steg man måste ta). #}
 <form data-autospara hx-post="/api/begaran/{{ b.id }}/uppgifter" hx-trigger="input delay:800ms, change" hx-target="#sparat-sokande">
@@ -739,7 +739,7 @@ begäran blir klar och ärendet avslutas.{% if not svar_skicka.epost %} Sedan sk
 </form>
 <div id="fullmakt" class="ombud">
 <h3>Begäran via ombud (frivilligt)</h3>
-<p><small>Personen får anlita ett ombud, men måste inte. Fyll i det här bara om personen själv har valt ett ombud. Det ändrar inte rätten att vara anonym. Skriv inget personnummer.</small></p>
+<p><small>Fyll bara i om personen själv har valt ett ombud. Det ändrar inte rätten att vara anonym. Skriv inget personnummer.</small></p>
 <form hx-post="/api/begaran/{{ b.id }}/ombud" hx-disabled-elt="button" data-kraver-inmatning>
     <div class="form-row"><label for="o-namn">Ombudets namn</label><input type="text" id="o-namn" name="ombud_namn" maxlength="200" value="{{ ombud.namn if ombud else '' }}"></div>
     <div class="form-row"><label for="o-foretrader">Vem företräder ombudet?</label><input type="text" id="o-foretrader" name="ombud_foretrader" maxlength="200" placeholder="Till exempel: vårdnadshavare för elev" value="{{ ombud.foretrader if ombud else '' }}"></div>
@@ -804,9 +804,7 @@ begäran blir klar och ärendet avslutas.{% if not svar_skicka.epost %} Sedan sk
 <summary><span class="del-ikon">{{ ikon("tabell") }}</span><h2>Vill personen ha hela diariet?</h2></summary>
 {% set du = diarieutdrag %}
 {% if not du %}
-<p>Lägg till ett diarieutdrag. Det lämnas ut som till vem som helst. Uppgifter som är dolda i diariet står som [sekretess].
-Avsändare och mottagare i elevärenden döljs också. Döljs något, prövas utdraget som delvis sekretess: beslutet anger
-lagrummen och hur man överklagar. Välj datum om personen bara vill ha en viss period.</p>
+<div class="kort-hjalp-rad"><span>Utdraget lämnas ut som till vem som helst. Uppgifter som är dolda i diariet står som [sekretess].</span> {% call hjalp("di-om-hjalp", "Om diarieutdraget") %}Avsändare och mottagare i elevärenden döljs också. Döljs något, prövas utdraget som delvis sekretess: beslutet anger lagrummen och hur man överklagar. Välj datum om personen bara vill ha en viss period.{% endcall %}</div>
 {% elif du.vantar %}
 <p class="ledtext">Diarieutdraget väntar på sekretesskontroll av {{ du.vantar }} {{ "handling" if du.vantar == 1 else "handlingar" }} (du får besked i Fråga AI när det är klart). Klicka sedan <strong>Uppdatera diarieutdraget</strong>.</p>
 <div class="ai-jobb-krok" hidden data-ai-jobb='{{ ai_jobb_json({"id": "begaran-utdrag:" ~ b.id, "status": "pagar", "tid": "lang", "text": "Jag kontrollerar om fler uppgifter ska döljas i " ~ du.vantar ~ (" handling" if du.vantar == 1 else " handlingar") ~ " inför diarieutdraget i begäran " ~ (b.arende_nr or ("#" ~ b.id)) ~ ". Vänta med att lämna ut det — jag säger till här när det är klart.", "url": "/begaran/" ~ b.id ~ "#diarieutdrag", "lank_text": "Begäran " ~ (b.arende_nr or ("#" ~ b.id))}) }}'></div>

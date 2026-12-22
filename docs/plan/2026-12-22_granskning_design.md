@@ -34,7 +34,7 @@ som står under GD1–GD4. Allt annat i tabellen är granskningens förslag i de
 | D3 | Idag: arbetet först | Klart |
 | D4 | Förhandsgranskningen (GD1) | Klart |
 | D5 | Sekretessvalen med vanliga ord | Klart |
-| D6 | Hjälpen: ? i chatten (GD2), mindre text (GD3), färre ställen | Klart. GD3: de dagliga sidorna och styrelsens sidor |
+| D6 | Hjälpen: ? i chatten (GD2), mindre text (GD3), färre ställen | Klart. GD3: alla arbetssidor genomgångna. Handböcker, lagwikin och styrdokumenten är orörda: de är till för att läsas |
 | D7 | Beslut: en stegrad, en handling i taget | Klart |
 | D8 | Personalingång: det som väntar först | Klart. Olycksfall står kvar bland de vanliga valen |
 | D9 | Styrelsen: en lista inför nästa möte | Klart. Rubriken heter Att göra |

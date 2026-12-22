@@ -178,7 +178,7 @@
         </div>
         <div class="granska-dok">
         {% if h.sidor %}
-        {% if h.pdf_kopia %}<p><small>Originalet är inte en PDF. Du ser och maskar en PDF-kopia av det. Originalet sparas oförändrat i diariet, och personen får den maskade kopian.</small></p>{% endif %}
+        {% if h.pdf_kopia %}<p><small>Du ser och maskar en PDF-kopia. Originalet sparas oförändrat i diariet.</small></p>{% endif %}
         {% if h.sidor | selectattr("maskinlast") | list %}<p class="notis skannad-sida" role="note"><strong>Skannad sida.</strong> Diariet har läst texten i bilden. Texten kan vara fel, så en sökning kan missa ett namn. Läs sidan själv, och rita en ruta över det som inte blev maskat.</p>
         {% elif h.sidor | selectattr("utan_text") | list %}<p class="notis skannad-sida" role="note"><strong>Sidan är en bild utan text.</strong> Det går inte att söka i den. Rita en ruta över det som ska maskas.</p>{% endif %}
         {# Delvis sekretess utan rutor lämnar ut allt (fel hittat av användaren 2026-10-09). #}
@@ -329,7 +329,7 @@
                     <div class="formulera-falt">
                         <textarea id="forbehall-{{ b.id }}" name="forbehall" rows="4" maxlength="2000" data-forbehall-krav aria-describedby="forbehall-hjalp-{{ b.id }}" placeholder="Skriv konkret vad mottagaren får och inte får göra med uppgifterna. Inga elevnamn."></textarea>
                     </div>
-                    <small id="forbehall-hjalp-{{ b.id }}">Beslutet blir en allmän handling. Skriv tydligt vilket syfte uppgifterna får användas till, att de inte får lämnas vidare, och inga namn på elever.</small>
+                    <small id="forbehall-hjalp-{{ b.id }}">Skriv vilket syfte uppgifterna får användas till, och att de inte får lämnas vidare. Inga namn på elever.</small>
                 </div>
                 <p class="knapprad"><button type="button" class="sekundar" id="btn-forbehall-kontroll-{{ b.id }}" data-forbehall-kontroll="/api/begaran/{{ b.id }}/forbehall-kontroll" data-forbehall-id="{{ b.id }}">Låt AI-stödet kontrollera förbehållet</button></p>
                 <div id="forbehall-kontroll-svar-{{ b.id }}" class="forbehall-kontroll-svar" role="status" aria-live="polite" hidden></div>

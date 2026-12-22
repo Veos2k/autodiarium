@@ -59,12 +59,15 @@
     const chattKan = d => window.diariumForklara && !d.closest('#chatt, dialog, [popover]')
         && !d.querySelector('.hjalp-text :is(form, input, select, textarea)');
 
+    // Frågan i chatten: ikonens egen etikett passar svaret. Utan egen etikett används rubriken eller raden bredvid.
     function amne(d) {
+        const etikett = d.querySelector('summary').getAttribute('aria-label');
+        if (etikett && etikett !== 'Förklaring') return etikett;
         const ram = d.closest('th, dt, label, legend, h1, h2, h3, h4, .rubrik-med-hjalp') || d.parentElement;
         const kopia = ram.cloneNode(true);
         kopia.querySelectorAll('details, .visually-hidden, .badge, input, select, textarea, button').forEach(e => e.remove());
         const text = kopia.textContent.replace(/\s+/g, ' ').replace(/[*:]\s*$/, '').trim();
-        return text && text.length <= 80 ? text : d.querySelector('summary').getAttribute('aria-label');
+        return text && text.length <= 80 ? text : etikett;
     }
 
     document.addEventListener('click', e => {

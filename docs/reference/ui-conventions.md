@@ -72,7 +72,8 @@ and several are checked by tests. Follow them when you change or add a page. The
   - `details[name]` for one open document at a time, with a `.handling-nasta` link to the next (`beslut.html`).
   - `data-kvitto="sida"` on a green `.notis.klar` that stays on the page: no pop-up repeats it. Plain `data-kvitto` shows the pop-up when the box is off screen.
   - `body.utan-temabild` (setting `tema_bild_startsidor`) hides the theme picture except on the start pages.
-  - `.kort-hjalp-rad` for a short visible description with an inline `?`-icon (`{% call hjalp() %}`) directly beside it.
+  - `.kort-hjalp-rad` for a short visible description with an inline `?`-icon (`{% call hjalp() %}`) directly beside it. Give the icon its own label (`hjalp("id", "Så skapar du tjänstekontot")`): it becomes the question in the chat, so it must match the answer.
+  - Help text (GD3 in `docs/plan/2026-12-22_granskning_design.md`): do not write what the heading, label or button already says. Visible: one short sentence, warnings about what cannot be undone, what the law requires, and what must be known before a choice. Behind `?`: what is needed now and then.
   - `.fas-yta` (with `--fas-farg`) for phase-tinted surfaces.
 - **Metadata tiles (`dl.uppgifter.fakta-rad`):**
   - Each tile is `<div class="fakta-ruta"><dt>Label</dt><dd><span class="fakta-varde">Value</span><span class="fakta-mer">secondary info</span></dd></div>`.

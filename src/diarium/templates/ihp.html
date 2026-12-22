@@ -6,7 +6,7 @@
 {% block heading %}Informationshanteringsplan{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/installningar", "Till Inställningar") }}{% endblock %}
 {% block content %}
-<div class="kort-hjalp-rad"><span>Styr bevarandetiderna i diariet och fastställs av styrelsen.</span> {% call hjalp("ihp-hjalp", "Om informationshanteringsplanen") %}Informationshanteringsplanen beskriver vilka handlingar skolan har, hur de hanteras och hur länge de bevaras. Läs om reglerna i <a href="/wiki/skollagen-29#p16f">29 kap. 16 f § skollagen</a> och <a href="/wiki/arkivlagen">arkivlagen</a>.{% endcall %}</div>
+<div class="kort-hjalp-rad"><span>Styr bevarandetiderna i diariet och fastställs av styrelsen.</span> {% call hjalp("ihp-hjalp", "Om informationshanteringsplanen") %}Planen beskriver vilka handlingar skolan har, hur de hanteras och hur länge de bevaras. Läs om reglerna i <a href="/wiki/skollagen-29#p16f">29 kap. 16 f § skollagen</a> och <a href="/wiki/arkivlagen">arkivlagen</a>.{% endcall %}</div>
 
 <section class="kort" id="lage">
 <h2><span class="del-ikon">{{ ikon("puls") }}</span>Läget</h2>
@@ -260,7 +260,7 @@
 <p><small>Diariet gör en PDF med en kontrollkod. Styrelsen skriver under på papper eller digitalt. När du har laddat upp den underskrivna planen gäller den.</small></p>
 {% else %}
 {% if jobb and jobb.status == "FEL" and jobb.typ == "GRANSKA" %}<p class="notis varning" role="status">AI-stödet kunde inte granska planen: {{ jobb.fel }} Försök igen.</p>{% endif %}
-<p>Innan planen går till styrelsen granskar AI-stödet den mot lagarna. Det sker av sig självt när du sparar utkastet. Du kan också starta det här.</p>
+<p>AI-stödet granskar planen mot lagarna när du sparar utkastet. Du kan också starta det här.</p>
 <form hx-post="/api/ihp/granska" hx-disabled-elt="find button"><button type="submit"{% if jobb and jobb.status == "KOR" %} disabled{% endif %}>Granska med AI-stödet</button></form>
 {% endif %}
 {% endif %}

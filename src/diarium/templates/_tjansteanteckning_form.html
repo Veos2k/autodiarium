@@ -43,7 +43,7 @@
 
     <div class="form-row ant-text-rad">
         <label for="ant-text">Anteckning *</label>
-        <small class="hjalp" id="ant-text-hjalp">Få gärna med datum, klockslag, vilka som deltog, sakuppgifterna samt vad ni kom överens om (nästa steg). Vem som skrivit anteckningen sparas automatiskt.</small>
+        <small class="hjalp" id="ant-text-hjalp">Få gärna med datum, klockslag, vilka som deltog, vad som sades och vad ni kom överens om.</small>
         <span class="formulera-falt flera-rader">
             <textarea id="ant-text" name="text" rows="6" required aria-describedby="ant-text-hjalp"
                       placeholder="Skriv vad som sades eller hände – t.ex. telefonsamtal i dag kl. 13:30 med vårdnadshavare om anpassningar och vad ni kom överens om."
@@ -57,7 +57,7 @@
         <summary>Sök eller bläddra fram elev (namn och klass)</summary>
         <div class="form-row eht-elevval anmal-personval" data-elevval data-elevval-mal="#ant-text" data-elevval-med-klass="1">
             <label for="ant-person-q">Sök elev i skolans register (frivilligt)</label>
-            <small class="hjalp" id="ant-person-hjalp">Sök på namn eller bläddra per klass och klicka Välj. Markerade elever följer med i handlingen och i förslaget i nästa steg. Du kan också klicka <strong>+ i texten</strong> för att infoga namn och klass direkt.</small>
+            <small class="hjalp" id="ant-person-hjalp">Valda elever följer med i handlingen. Klicka <strong>+ i texten</strong> för att sätta in namn och klass.</small>
             <input type="search" id="ant-person-q" name="q" maxlength="80" placeholder="Sök på elevens namn" autocomplete="off" aria-describedby="ant-person-hjalp"
                    hx-get="{{ personval_url }}" hx-trigger="input changed delay:300ms, search" hx-target="#ant-elevval" hx-sync="this:replace">
             {{ klass_knappar(klasser, personval_url ~ ("&" if "?" in personval_url else "?") ~ "klass=", "#ant-elevval") }}

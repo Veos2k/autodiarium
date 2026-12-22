@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_hjalp.html" import hjalp %}
 {% from "_ikoner.html" import ikon %}
 {% from "_tillbaka.html" import tillbaka_lank %}
 {% block title %}Protokoll{% endblock %}
@@ -8,7 +9,7 @@
 {# Styrelsens protokoll (styrelsens rum S9, docs/plan/2026-12-14_styrelsens_rum.md). #}
 <section class="kort" id="ladda-upp-protokoll" aria-labelledby="ladda-upp-rubrik">
 <h2 id="ladda-upp-rubrik"><span class="del-ikon">{{ ikon("ladda_upp") }}</span>Ladda upp ett protokoll</h2>
-<p>Ladda upp protokollet när det är justerat och underskrivet. Det blir en handling i ärendet Styrelseprotokoll för året, och registratorn granskar det. Besluten om styrdokument som styrelsen skrev under i diariet vid samma sammanträde kopplas till protokollet automatiskt.</p>
+<div class="kort-hjalp-rad"><span>Ladda upp protokollet när det är justerat och underskrivet.</span> {% call hjalp("protokoll-hjalp", "Vad som händer sedan") %}Protokollet blir en handling i ärendet Styrelseprotokoll för året, och registratorn granskar det. Besluten om styrdokument som styrelsen skrev under i diariet vid samma sammanträde kopplas till protokollet automatiskt.{% endcall %}</div>
 <form hx-post="/api/styrelsen/protokoll" hx-encoding="multipart/form-data" hx-disabled-elt="find button">
     <div class="form-row"><label for="protokoll-datum">Sammanträdets datum</label>
         <input type="date" id="protokoll-datum" name="sammantrade" max="{{ idag }}" required></div>

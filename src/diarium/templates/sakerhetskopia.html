@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_hjalp.html" import hjalp %}
 {% from "_tillbaka.html" import tillbaka_lank %}
 {% from "_ikoner.html" import tabort_knapp, ikon %}
 {% block title %}Säkerhetskopia{% endblock %}
@@ -6,7 +7,6 @@
 {% block tillbaka %}{{ tillbaka_lank("/installningar", "Till Inställningar") }}{% endblock %}
 {% block content %}
 
-<p>Här ser du om diariet är säkerhetskopierat, och här sköter du kopiorna. Klicka på en rubrik för att öppna den.</p>
 
 {% if godk_vantande or godk_senaste %}
 <details class="installning backup-del" id="del-godkannanden"{% if godk_vantande %} open{% endif %}>
@@ -210,15 +210,15 @@
 <p>Inga kopior ännu.</p>
 {% endif %}
 <h3 id="signering">Nyckeln som signerar kopiorna</h3>
-<p>Varje kopia och export signeras med serverns nyckel. Då syns det om någon har ändrat en kopia. Den publika nyckeln nedan är inte hemlig. Spara den på två ställen, till exempel utskriven i pärmen och hos huvudmannen. Går servern förlorad behövs den för att läsa in de gamla kopiorna på en ny server.</p>
+<div class="kort-hjalp-rad"><span>Spara den publika nyckeln på två ställen, till exempel i pärmen och hos huvudmannen. Den behövs om servern går förlorad.</span> {% call hjalp("signering-hjalp", "Om signeringen") %}Varje kopia och export signeras med serverns nyckel. Då syns det om någon har ändrat en kopia. Den publika nyckeln är inte hemlig. Utan den går de gamla kopiorna inte att läsa in på en ny server.{% endcall %}</div>
 {% if signering.publik %}<p><code id="publik-nyckel">{{ signering.publik }}</code></p>
 {% else %}<p>Nyckeln skapas när den första kopian tas.</p>{% endif %}
 <p>Kopior från en annan server som skolan har haft godtas om den serverns publika nyckel finns i mappen <code>{{ signering.mapp }}</code>.
 {% if signering.betrodda %}Där finns nu:{% else %}Mappen är tom.{% endif %}</p>
 {% if signering.betrodda %}<ul id="betrodda-nycklar">{% for nyckel, fil in signering.betrodda.items() %}<li><code>{{ nyckel }}</code> ({{ fil }})</li>{% endfor %}</ul>{% endif %}
-<p><small>En nyckel läggs till av den som sköter servern, direkt i mappen. Det går inte att göra här: då skulle den som tar över ett konto kunna lägga in sin egen nyckel och sedan smyga in en ändrad kopia.</small></p>
+<p><small>Den som sköter servern lägger nyckeln direkt i mappen. Av säkerhetsskäl går det inte att göra här.</small></p>
 <h3>Provläsning gjord för hand</h3>
-<p>Den krypterade kopian kan bara läsas på en dator som har den hemliga nyckeln. Gör det en gång per termin (<code>diarium-sakerhetskopia --provlas &lt;fil&gt;</code>) och skriv sedan här vad du läste tillbaka.</p>
+<p>Prova en gång per termin på en dator som har den hemliga nyckeln (<code>diarium-sakerhetskopia --provlas &lt;fil&gt;</code>). Skriv här vad du läste tillbaka.</p>
 <form hx-post="/api/installningar/provlasning" hx-disabled-elt="button">
 <div class="form-row">
 <label for="provlas-notering">Vad läste du tillbaka, och var?</label>
@@ -271,7 +271,7 @@
 {# Ladda upp en export från en annan server (analysen 2026-11-02, 2.2). Den hamnar i listan ovan och läses in därifrån. #}
 <details class="aterstall" id="ladda-upp-export">
 <summary>Ladda upp en export</summary>
-<p>Till exempel vid en flytt till en ny server. Välj filen som <strong>Ladda ner</strong> gav (<code>export-….tar.gz</code>), en zip-fil med mappen <code>export-…</code>, eller en krypterad export. Exporten kontrolleras mot sina kontrollsummor och hamnar i listan. Där läser du in den.</p>
+<p>Till exempel vid en flytt till en ny server. Välj filen som <strong>Ladda ner</strong> gav, en zip-fil med mappen <code>export-…</code>, eller en krypterad export. Sedan läser du in den från listan.</p>
 <form hx-post="/api/sakerhetskopia/ladda-upp-export" hx-encoding="multipart/form-data" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt">
 <label for="export-fil">Exporten</label>
 <input type="file" id="export-fil" name="fil" required accept=".gz,.tgz,.zip,.gpg">

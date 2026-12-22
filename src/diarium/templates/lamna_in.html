@@ -73,13 +73,13 @@
 <div class="li-val">
     <a class="li-val-ruta" id="li-val-klagomal" href="/lamna-in?val=klagomal"><span class="del-ikon">{{ ikon("brev") }}</span>
         <strong>Klagomål</strong>
-        <span>Framför klagomål eller brister i verksamheten till rektorn eller huvudmannen. Ditt namn och din e-postadress följer med.</span></a>
+        <span>Till rektorn eller huvudmannen. Ditt namn och din e-postadress följer med.</span></a>
     <a class="li-val-ruta" id="li-val-foremal" href="/lamna-in?val=foremal"><span class="del-ikon">{{ ikon("lista_bock") }}</span>
         <strong>Omhändertaget föremål</strong>
-        <span>Dokumentera föremål (t.ex. vape, snus eller mobil) som behållits efter lektionens slut (5 kap. 22–24 §§ skollagen).</span></a>
+        <span>Till exempel en vape, snus eller en mobil som behålls efter lektionens slut.</span></a>
     <a class="li-val-ruta" id="li-val-anteckning" href="/lamna-in?val=anteckning"><span class="del-ikon">{{ ikon("anteckning") }}</span>
         <strong>Tjänsteanteckning</strong>
-        <span>Dokumentera ett viktigt telefonsamtal, möte eller besök direkt i diariet — utan att lämna utkast i mejl eller på datorn.</span></a>
+        <span>Från ett viktigt telefonsamtal, möte eller besök.</span></a>
 </div>
 </details>
 </section>
@@ -124,8 +124,7 @@ mejlet, titta i skräpposten.</p>
 {% elif lage == "oppna" %}
 <h2 id="li-rubrik">Öppna Personalingång</h2>
 <p id="li-oppna-epost">Länken gäller e-postadressen <strong>{{ epost }}</strong>. Är det inte din adress? Öppna inte sidan.</p>
-<p>Sidan är sedan öppen i den här webbläsaren i {{ "7 dagar" if kom_ihag else "12 timmar" }}. Använder du en dator som andra också använder, klicka
-Byt e-postadress på sidan när du är klar.</p>
+<p>Sidan är sedan öppen i den här webbläsaren i {{ "7 dagar" if kom_ihag else "12 timmar" }}. Delar du datorn med andra: klicka Byt e-postadress när du är klar.</p>
 <form method="post" action="/lamna-in/oppna/{{ kod_url }}"><button type="submit" id="porten-oppna">Öppna Personalingång</button></form>
 {% elif lage == "ogiltig" %}
 <h2 id="li-rubrik">Länken är använd eller för gammal</h2>
@@ -170,7 +169,7 @@ mejl med en länk. Sparas {{ "filen" if antal == 1 else "en fil" }} inte får du
     <label class="slapp" for="skapa-filer" id="slapp">
         <span class="slapp-ikon">{{ ikon("ladda_upp") }}</span>
         <strong>Dra filerna hit</strong> eller klicka och välj dem.<br>
-        <small>Du kan välja många filer på en gång (högst {{ max_filer }}, högst {{ max_mb }} MB per fil). PDF, Word/Excel/PowerPoint, JPG/PNG, skärmbilder och sparade mejl (.eml) kan läsas och granskas direkt. Använder du Outlook (.msg) eller iPhone (.heic): spara gärna som .eml/PDF eller JPG/PNG först.</small>
+        <small>Högst {{ max_filer }} filer, högst {{ max_mb }} MB per fil. Bäst är PDF, Word, Excel, PowerPoint, JPG, PNG och sparade mejl (.eml). Spara gärna Outlook (.msg) och iPhone-bilder (.heic) i något av de formaten först.</small>
         <input type="file" id="skapa-filer" name="filer" multiple required{% if falt == 'filer' %} aria-invalid="true" aria-describedby="fel-filer"{% endif %}>
     </label>
     <div id="skapa-filvarning" aria-live="polite"></div>

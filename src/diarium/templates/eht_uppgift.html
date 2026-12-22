@@ -133,7 +133,7 @@
 <summary>Utökad utredning: frågor att ställa</summary>
 {% if oppet and not gjord %}
 <div class="eht-svar-steg eht-fragor-steg" id="fragor-steg">
-    <p>Behöver ni ställa fler frågor till eleverna, vårdnadshavarna eller personalen? AI-stödet föreslår {{ "fler " if har_fragor }}frågor utifrån ärendet{% if har_fragor %}; de som står här står kvar{% endif %}. Skriv svaret under varje fråga.</p>
+    <p>AI-stödet föreslår {{ "fler " if har_fragor }}frågor utifrån ärendet{% if har_fragor %}; de som står här står kvar{% endif %}. Skriv svaret under varje fråga.</p>
     <button type="button" class="sekundar" hx-post="/api/eht/arenden/{{ arende.id }}/uppgifter/{{ u.id }}/ai" hx-vals='{"steg": "fragor"}' hx-disabled-elt="this"
             data-ai-knapp='{{ {"id": "eht-u:" ~ arende.id ~ ":" ~ u.id, "tid": "lang", "bevaka": true, "url": eht_jobb_url, "lank_text": "Formuläret i " ~ eht_nr, "form": "eht-formular", "text": "Jag läser elevärende " ~ eht_nr ~ " och föreslår frågor att ställa. Det tar en dryg minut — fortsätt gärna med annat under tiden, så säger jag till här när frågorna är klara.", "klar_text": "Klart! Jag har lagt in förslag på frågor i elevärende " ~ eht_nr ~ "."} | tojson }}'>{{ "Föreslå fler frågor" if har_fragor else "Föreslå frågor med AI-stödet" }}</button>
 </div>

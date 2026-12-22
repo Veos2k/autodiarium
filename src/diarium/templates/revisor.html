@@ -4,12 +4,12 @@
 {% block title %}Revisor{% endblock %}
 {% block heading %}Revisor{% endblock %}
 {% block content %}
-<div class="kort-hjalp-rad" id="revisor-om"><span>Skrivskyddad revisorsvy — filöppningar kräver skäl och loggas.</span> {% call hjalp("revisor-hjalp", "Om revisorsrollen") %}Du är inloggad som revisor. Du kan kontrollera att loggen är hel och exportera den. Diariet läser du under Sök. En handlings fil öppnar du bara när du skriver ett skäl, och skälet loggas. Är handlingen sekretessmarkerad ser du bara den maskerade versionen.{% endcall %}</div>
+<div class="kort-hjalp-rad" id="revisor-om"><span>Skrivskyddad revisorsvy — filöppningar kräver skäl och loggas.</span> {% call hjalp("revisor-hjalp", "Om revisorsrollen") %}Du kan kontrollera att loggen är hel och exportera den. Diariet läser du under Sök. En handlings fil öppnar du bara när du skriver ett skäl, och skälet loggas. Är handlingen sekretessmarkerad ser du bara den maskerade versionen.{% endcall %}</div>
 
 {% if tillsyn %}
 <section class="kort" id="revisor-tillsyn" aria-labelledby="tillsyn-rubrik">
 <h2 id="tillsyn-rubrik"><span class="del-ikon">{{ ikon("puls") }}</span>Regelefterlevnad och tillsyn</h2>
-<p class="ledtext">Skrivskyddad översikt med enbart antal och status – aldrig namn eller innehåll i handlingar.</p>
+<p class="ledtext">Bara antal och status, aldrig namn eller innehåll i handlingar.</p>
 {% include "_tillsyn_tal.html" %}
 <p class="ledtext"><small>Aktiva konton utan inloggning på 90 dagar: <strong>{{ tillsyn.inaktiva_konton }}</strong> · Stickprovsbedömningar i år: <strong>{{ tillsyn.granskade_ar }}</strong> (<a href="/granskning">Öppna granskning</a>).</small></p>
 </section>

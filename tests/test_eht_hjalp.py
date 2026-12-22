@@ -71,11 +71,11 @@ def test_eht_sidor_hjalp_ikoner_ledtext_formular_och_roller(env):
 
     # 2. Första förklaringstexten finns kvar bakom ?-ikonen på ärendesidan, och läget står synligt.
     texter = [" ".join(d.find(class_="hjalp-text").get_text().split()) for d in hjalp_ikoner(arende)]
-    assert any("De som hör till ärendet" in t for t in texter)
+    # Deltagarna har ingen ?-ikon: den sa samma sak som den synliga raden (mindre text, GD3, 2026-12-22).
+    assert any(p.get_text(strip=True) == "Namnen står bara här, aldrig i rubriker." for p in arende.find_all("p", class_="ledtext"))
     assert any("sparas i ärendet i diariet" in t for t in texter)
     assert "uppgifter är kvar" in arende.find(id="uppgifter").get_text()
     for p in arende.find_all("p", class_="ledtext"):
-        assert "De som hör till ärendet" not in p.get_text()
         assert "sparas i ärendet i diariet" not in p.get_text()
 
     # 3. Uppgiftsformulären har ?-ikon vid etiketten, inga långa ledtexter och for-kopplade etiketter.

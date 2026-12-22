@@ -28,7 +28,7 @@
 </div>
 <p class="knapprad">{% if arende_nr %}<a class="knapp" href="/lamna-in/mina">{{ ikon("lista_bock") }} Öppna Min sida</a> {% endif %}<a class="knapp{% if arende_nr %} sekundar{% endif %}" href="/lamna-in">{{ ikon("tillbaka") }} Tillbaka till Personalingång</a></p>
 {% else %}
-<p class="ledtext foremal-led">Dokumentera ett viktigt telefonsamtal, möte eller besök direkt i diariet. Skriv bara själva anteckningen först — i nästa steg kontrollerar du övriga fält innan du sparar. Upprättas av <strong>{{ anmalare_namn }}</strong> ({{ anmalare_epost }}).</p>
+<p class="ledtext foremal-led">Skriv anteckningen först. I nästa steg kontrollerar du resten innan du sparar. Upprättas av <strong>{{ anmalare_namn }}</strong> ({{ anmalare_epost }}).</p>
 {% if fel %}<p class="fel" id="anteckning-fel" role="alert">{{ fel }}</p>{% endif %}
 
 {{ tjansteanteckning_form(
