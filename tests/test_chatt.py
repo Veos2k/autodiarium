@@ -213,7 +213,8 @@ def test_flera_anrop_i_samma_runda_raknas_mot_gransen(env, monkeypatch):
     logga_in(client, "ADMIN")
     chatta(client, "Loop")
     svar_ = [m for m in modell.sett[-1]["messages"] if m["role"] == "tool"]
-    assert sum("gränsen" not in m["content"] for m in svar_) == 40
+    # Hela felet, inte bara ordet "gränsen": det ordet står också i lagtexten som wiki_sok ger.
+    assert sum("uppslag för en fråga är nådd" not in m["content"] for m in svar_) == 40 and len(svar_) > 40
 
 
 def test_efter_manga_verktygsanrop_svarar_modellen_med_det_den_vet(env, monkeypatch):
