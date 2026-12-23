@@ -16,6 +16,7 @@ Reglerar hur leverantören får behandla personuppgifter för vår räkning.
 
 ## Parter
 Personuppgiftsansvarig: {{huvudman}}, {{orgnr}}.
+
 Personuppgiftsbiträde: {{leverantor}}, {{leverantor_orgnr}}.
 
 ## Behandlingen

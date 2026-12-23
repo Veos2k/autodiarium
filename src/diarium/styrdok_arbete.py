@@ -540,8 +540,7 @@ def _registrera(conn, store, d, user, db_path):
     from .service import pdf_fran_markdown
     titel = styrdokument.titel(conn, d["nyckel"])
     kod = styrdokument.kontrollkod(d)
-    dokumentet = pdf_fran_markdown(d["text_md"].rstrip() + f"\n\nKontrollkod: {kod}\n",
-                                   sidfot=f"{titel} · Kontrollkod {kod}")
+    dokumentet = styrdokument.dokument_pdf(d["text_md"], f"{titel} · Kontrollkod {kod}", f"\n\nKontrollkod: {kod}\n")
     sidan = pdf_fran_markdown(underskriftssida(conn, d), sidfot=f"{titel} · Underskrifter · Kontrollkod {kod}")
     with pymupdf.open(stream=dokumentet, filetype="pdf") as a, pymupdf.open(stream=sidan, filetype="pdf") as b:
         a.insert_pdf(b)

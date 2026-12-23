@@ -337,14 +337,35 @@ def _underskrift(nyckel):
     return "\n".join(rader)
 
 
+_EGEN_RAD = re.compile(r"\s*(?:[-*+]\s|(?:\d+|[a-zåäö])[.)]\s|[#|>]|-{3,}\s*$|_{3,})")  # punkt, rubrik, tabellrad, citat, linje
+
+
+def _hela_stycken(text):
+    """En radbrytning inuti ett stycke är ett mellanslag i markdown, som på webbsidan. Mallarna bryter rader mitt i meningar."""
+    ut = []
+    for rad in text.split("\n"):
+        fore = ut[-1] if ut else ""
+        if (rad.strip() and fore.strip() and not _EGEN_RAD.match(rad) and not re.match(r"\s*(?:[#|]|-{3,}\s*$|_{3,})", fore)
+                and not fore.endswith(("  ", "\\"))):
+            ut[-1] = f"{fore.rstrip()} {rad.strip()}"
+        else:
+            ut.append(rad)
+    return "\n".join(ut)
+
+
+def dokument_pdf(text_md, sidfot, efter=""):
+    """PDF av dokumentets text. efter: kontrollkod och underskrift, där varje rad står för sig."""
+    return pdf_fran_markdown(_hela_stycken(text_md.rstrip()) + efter, sidfot=sidfot)
+
+
 def pdf(conn, sid):
     """PDF för underskrift. Kom ihåg kontrollsumman: utkastet utan underskrift kan inte registreras."""
     d = _rad(conn.execute("SELECT * FROM styrdokument WHERE id = ? AND status = 'UTKAST'", (sid,)).fetchone())
     if not d:
         raise LookupError("Utkastet finns inte.")
     kod = kontrollkod(d)
-    text = d["text_md"].rstrip() + f"\n\nKontrollkod: {kod}\n\n" + _underskrift(d["nyckel"])
-    data = pdf_fran_markdown(text, sidfot=f"{titel(conn, d['nyckel'])} · Kontrollkod {kod}")
+    data = dokument_pdf(d["text_md"], f"{titel(conn, d['nyckel'])} · Kontrollkod {kod}",
+                        f"\n\nKontrollkod: {kod}\n\n" + _underskrift(d["nyckel"]))
     with conn:
         conn.execute("UPDATE styrdokument SET utkast_sha = ? WHERE id = ?", (hashlib.sha256(data).hexdigest(), sid))
     return data
@@ -453,9 +474,9 @@ def registrera(conn, store, sid, data, filnamn, mime, user, bekraftar, fardigt=F
         info = beslut_info(conn, {"beslut_handling_id": beslut_handling_id, "beslut_arende_id": beslut_arende_id,
                                   "beslut_paragraf": beslut_paragraf})
         beslut_txt = info["etikett"] + (f", {info['paragraf']}" if info and info.get("paragraf") else "") if info else "styrelsens protokoll"
-        text = (d.get("text_md") or titel(conn, d["nyckel"]) or d["nyckel"]).rstrip()
-        text += f"\n\n---\nFastställt genom signerat beslut: {beslut_txt}.\n"
-        data = pdf_fran_markdown(text, sidfot=f"{titel(conn, d['nyckel'])} · Fastställt i protokoll")
+        data = dokument_pdf(d.get("text_md") or titel(conn, d["nyckel"]) or d["nyckel"],
+                            f"{titel(conn, d['nyckel'])} · Fastställt i protokoll",
+                            f"\n\n---\nFastställt genom signerat beslut: {beslut_txt}.\n")
         mime = "application/pdf"
         filnamn = f"{d['nyckel']}-faststalld.pdf"
     if mime not in FILTYPER:
@@ -670,8 +691,8 @@ def styrelsepaket_zip(conn, store):
                 g = gallande(conn, nyckel)
                 if u:
                     kod = kontrollkod(u)
-                    md = u["text_md"].rstrip() + f"\n\nKontrollkod: {kod}\n\n" + _underskrift(nyckel)
-                    fil_data = pdf_fran_markdown(md, sidfot=f"{d['titel']} · Kontrollkod {kod}")
+                    fil_data = dokument_pdf(u["text_md"], f"{d['titel']} · Kontrollkod {kod}",
+                                            f"\n\nKontrollkod: {kod}\n\n" + _underskrift(nyckel))
                 elif g and g.get("handling_id"):
                     f = conn.execute("SELECT sha256, mime, ursprungsnamn FROM fil WHERE handling_id = ? AND roll = 'ORIGINAL' ORDER BY id LIMIT 1",
                                      (g["handling_id"],)).fetchone()
@@ -683,14 +704,13 @@ def styrelsepaket_zip(conn, store):
                         except FileNotFoundError:
                             fil_data = None
                         if fil_data is not None and f["mime"].startswith("image/") and g.get("text_md"):
-                            text_pdf = pdf_fran_markdown(g["text_md"], sidfot=f"{d['titel']} · Texten i det gällande dokumentet")
+                            text_pdf = dokument_pdf(g["text_md"], f"{d['titel']} · Texten i det gällande dokumentet")
                     if fil_data is None and g.get("text_md"):
-                        fil_data = pdf_fran_markdown(g["text_md"], sidfot=f"{d['titel']} · Gällande")
+                        fil_data = dokument_pdf(g["text_md"], f"{d['titel']} · Gällande")
                 if fil_data is None and (MALL.get(nyckel) or _behandling(conn, nyckel)):
                     md = mall_text(conn, nyckel)
                     luckor_lista = luckor(md)
-                    md_ut = md.rstrip() + "\n\n" + _underskrift(nyckel)
-                    fil_data = pdf_fran_markdown(md_ut, sidfot=f"{d['titel']} · Mallutkast {nu.date().isoformat()}")
+                    fil_data = dokument_pdf(md, f"{d['titel']} · Mallutkast {nu.date().isoformat()}", "\n\n" + _underskrift(nyckel))
 
             if fil_data is not None:
                 zf.writestr(f"{prefix}{fil_ext}", fil_data)
