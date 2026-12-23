@@ -4188,6 +4188,25 @@ def register_ui_routes(app):
         html = render_template("oppet_arende.html", {"active": "bladdra", "user": get_user(request), "a": a, "oppet": True})
         return Response(html, media_type="text/html")
 
+    @app.get("/handlingar/oppet-kopia")
+    async def oppet_kopior_lista(request: Request):
+        """Alla handlingar där registratorn ska läsa den svärtade kopian (användaren 2026-12-23)."""
+        from . import bladdra
+        from .api import require_role
+        user = require_role(request, "ADMIN")
+        conn = get_db()
+        try:
+            ids = bladdra.att_godkanna(conn)
+            rader = [dict(r) for r in conn.execute(
+                "SELECT h.id, h.lopnr, h.beskrivning, a.arende_nr FROM handling h LEFT JOIN arende a ON a.id = h.arende_id "
+                f"WHERE h.id IN ({','.join('?' * len(ids))}) ORDER BY h.id", ids)] if ids else []
+            for r in rader:
+                r["diarienr"] = _dnr(r["lopnr"], r["arende_nr"])
+            return Response(render_template("oppet_kopior.html", {"active": "handlingar", "user": user, "rader": rader}),
+                            media_type="text/html")
+        finally:
+            conn.close()
+
     @app.get("/handlingar/{id}/oppet-kopia")
     async def oppet_kopia_sida(request: Request, id: int):
         """Registratorn läser de svärtade kopiorna som det öppna diariet skulle visa, och godkänner dem
@@ -4197,15 +4216,19 @@ def register_ui_routes(app):
         user = require_role(request, "ADMIN")
         conn = get_db()
         try:
-            h = conn.execute("SELECT h.id, h.lopnr, h.beskrivning, h.publik_godkand_at, a.arende_nr "
+            h = conn.execute("SELECT h.id, h.lopnr, h.beskrivning, h.publik_godkand_at, h.publik_nej_at, a.arende_nr "
                              "FROM handling h LEFT JOIN arende a ON a.id = h.arende_id WHERE h.id = ?", (id,)).fetchone()
             if not h:
                 raise HTTPException(404, "Handlingen finns inte.")
             h = dict(h)
             h["diarienr"] = _dnr(h["lopnr"], h["arende_nr"])
+            filer = [{**f, "kan_visas": bladdra.fil_kan_visas_publikt(conn, f["id"])} for f in bladdra.publika_filer(conn, id)]
+            kvar = [i for i in bladdra.att_godkanna(conn) if i != id]
             html = render_template("oppet_kopia.html", {
-                "active": "handlingar", "user": user, "h": h, "filer": bladdra.publika_filer(conn, id),
-                "summa": bladdra.publik_summa(conn, id), "godkand": bladdra.publik_godkand(conn, id),
+                "active": "handlingar", "user": user, "h": h, "filer": filer,
+                "summa": bladdra.publik_summa(conn, id), "lage": bladdra.publik_lage(conn, id),
+                # Nästa i kön efter den här, annars den första.
+                "kvar": len(kvar), "nasta": next((i for i in kvar if i > id), kvar[0] if kvar else None),
                 "hinder": bladdra.publik_hinder(conn, id)})
             return Response(html, media_type="text/html")
         finally:
@@ -4693,6 +4716,8 @@ def register_ui_routes(app):
                 "makulera_hinder": makulera_hinder(conn, id),
                 # Det öppna diariet visar filen först när registratorn har godkänt den svärtade kopian (pass 03, 10).
                 "oppet_vantar": user["roll"] == "ADMIN" and bool(_bladdra_g.att_godkanna(conn, id)),
+                "oppet_nekad": user["roll"] == "ADMIN" and _bladdra_g.portal_pa(conn)
+                    and _bladdra_g.publik_lage(conn, id) == "nekad",
                 # När sidan visades (samma form som loggen): ändrade AI-stödet något efter det, sparas bara det man
                 # själv ändrade, och inget godkänns blint (se api.handling_spara).
                 "laddad": _time.strftime("%Y-%m-%dT%H:%M:%SZ", _time.gmtime()),

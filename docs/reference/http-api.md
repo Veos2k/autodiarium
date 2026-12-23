@@ -84,9 +84,11 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/hamta/{token}` | public (the link) | The public download page for a released decision (opening it does not count as a download) |
 | `POST` | `/hamta/{token}` | public (the link) | Download the released documents (counts as one use); refused (410) if the request has become sensitive since the link was made |
 | `GET` | `/handlingar/{id}` | logged in (REVISOR reads) | A document |
-| `GET` | `/handlingar/{id}/oppet-kopia` | ADMIN | The blacked-out copies that the open diary (`/oppet`) will show, with the form to approve them (säkerhetsgranskningen pass 03, punkt 10) |
+| `GET` | `/handlingar/oppet-kopia` | ADMIN | All documents whose blacked-out copies wait for the registrar. The link on Idag leads here when there is more than one |
+| `GET` | `/handlingar/{id}/oppet-kopia` | ADMIN | The blacked-out copies that the open diary (`/oppet`) will show, with the forms to approve them or not show them (säkerhetsgranskningen pass 03, punkt 10), and a link to the next one that waits. A file that cannot be blacked out safely (a scan) cannot be approved |
 | `GET` | `/handlingar/{id}/oppet-kopia/{fil_id}` | ADMIN | One blacked-out copy as PDF (`no-store`), before approval. 404 when the file is not public |
-| `POST` | `/api/handlingar/{id}/oppet-kopia` | ADMIN | Approve the blacked-out copies (`summa` = fingerprint of the files and what is blacked out). 204 + `HX-Refresh`; 409 when something changed since the page was shown. Until then `/oppet/filer/…` answers 404. Logged |
+| `POST` | `/api/handlingar/{id}/oppet-kopia` | ADMIN | Approve the blacked-out copies (`summa` = fingerprint of the files and what is blacked out). 204 + `HX-Refresh`; 409 when something changed since the page was shown, or when no file can be shown. Until then `/oppet/filer/…` answers 404. Logged |
+| `POST` | `/api/handlingar/{id}/oppet-kopia/neka` | ADMIN | Do not show the files in the open diary (`summa` as above). Also takes back an approval. The document stays in the open diary without a file. 204 + `HX-Refresh`; 409 when something changed. Logged |
 | `GET` | `/handlingar/{id}/ai-lage` | ADMIN, BESLUTSFATTARE | The AI's state for a document (polled while it works) |
 | `GET` | `/begaran/{id}/ai-lage` | Logged in | Whether the AI has finished searching for a request (polled every 5 s; `HX-Refresh` when done, else 204) |
 | `GET` | `/hjalp` | public | Help: handbooks, templates, public pages |

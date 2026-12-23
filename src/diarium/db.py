@@ -1498,7 +1498,9 @@ def _nya_kolumner(conn):
         conn.execute("ALTER TABLE handling ADD COLUMN ai_begaran TEXT")
     # En person har kontrollerat filerna som det öppna diariet visar (bladdra.publik_summa; säkerhetsgranskningen
     # pass 03, punkt 10). publik_godkand: kontrollsumman för det som godkändes. Ändras något, gäller godkännandet inte.
-    for col in ("publik_godkand TEXT", "publik_godkand_av INTEGER", "publik_godkand_at TEXT"):
+    # publik_nej: kontrollsumman för det som registratorn har valt att inte visa (användaren 2026-12-23), på samma sätt.
+    for col in ("publik_godkand TEXT", "publik_godkand_av INTEGER", "publik_godkand_at TEXT",
+                "publik_nej TEXT", "publik_nej_av INTEGER", "publik_nej_at TEXT"):
         if h_cols and col.split()[0] not in h_cols:
             conn.execute(f"ALTER TABLE handling ADD COLUMN {col}")
     # Riktningen heter INKOMMEN; anmälan på webben skrev INKOMMANDE till 2026-11-02.

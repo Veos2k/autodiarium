@@ -12,17 +12,32 @@
 <p>Det öppna diariet visar inga filer för handlingen.</p>
 {% if hinder %}<ul>{% for x in hinder %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
 {% else %}
+{% set visbara = filer | selectattr("kan_visas") | list %}
+{% if visbara %}
 <p>Det här är kopiorna som allmänheten kan läsa. Namnen i avsändare, mottagare och upprättad av är svärtade, och e-post, telefonnummer och personnummer. Andra namn i texten är inte svärtade.</p>
-<ul class="lankar">{% for f in filer %}<li><a href="/handlingar/{{ h.id }}/oppet-kopia/{{ f.id }}" target="_blank" rel="noopener">Dokument{% if filer | length > 1 %} {{ loop.index }}{% endif %} (PDF)</a></li>{% endfor %}</ul>
-{% if godkand %}
+<ul class="lankar">{% for f in visbara %}<li><a href="/handlingar/{{ h.id }}/oppet-kopia/{{ f.id }}" target="_blank" rel="noopener">Dokument{% if visbara | length > 1 %} {{ loop.index }}{% endif %} (PDF)</a></li>{% endfor %}</ul>
+{% endif %}
+{% if visbara | length < filer | length %}
+<p class="notis" id="oppet-gar-inte" role="note">{% if visbara %}{{ filer | length - visbara | length }} av filerna går inte att visa.{% else %}Filen går inte att visa i det öppna diariet.{% endif %} Den är till exempel inskannad, och då går det inte att svärta namnen säkert. Den som vill läsa den kan begära ut handlingen.</p>
+{% endif %}
+{% if lage == "godkand" %}
 <p class="notis" id="oppet-godkand" role="status">Kopian är godkänd {{ h.publik_godkand_at | dag }}. Allmänheten kan läsa den.</p>
-{% else %}
-<p class="notis varning" role="note">Står det kvar ett namn eller något annat som pekar ut en person? Godkänn inte. Maska handlingen, eller markera sekretess.</p>
-<form hx-post="/api/handlingar/{{ h.id }}/oppet-kopia" hx-disabled-elt="find button[type=submit]" id="oppet-godkann">
+{% elif lage == "nekad" %}
+<p class="notis" id="oppet-nekad" role="status">Filen visas inte i det öppna diariet. Du valde det {{ h.publik_nej_at | dag }}. Handlingen står kvar i listan utan fil, och den går att begära ut.</p>
+{% elif visbara %}
+<p class="notis varning" role="note">Står det kvar ett namn eller något annat som pekar ut en person? Godkänn inte. Välj Visa inte filen, maska handlingen eller markera sekretess.</p>
+{% endif %}
+<div class="knapprad">
+{% if visbara and lage != "godkand" %}<form hx-post="/api/handlingar/{{ h.id }}/oppet-kopia" hx-disabled-elt="find button[type=submit]" id="oppet-godkann">
 <input type="hidden" name="summa" value="{{ summa }}">
-<p class="knapprad"><button type="submit">Godkänn kopian</button></p>
-</form>
+<button type="submit">Godkänn kopian</button>
+</form>{% endif %}
+{% if lage != "nekad" %}<form hx-post="/api/handlingar/{{ h.id }}/oppet-kopia/neka" hx-disabled-elt="find button[type=submit]" id="oppet-neka">
+<input type="hidden" name="summa" value="{{ summa }}">
+<button type="submit" class="sekundar">Visa inte filen</button>
+</form>{% endif %}
+</div>
 {% endif %}
-{% endif %}
+{% if kvar %}<p id="oppet-kvar">{{ kvar }} {{ "kopia" if kvar == 1 else "kopior" }} kvar att läsa. <a id="oppet-nasta" href="/handlingar/{{ nasta }}/oppet-kopia">Nästa kopia</a>{% if kvar > 1 %} · <a href="/handlingar/oppet-kopia">Visa alla</a>{% endif %}</p>{% endif %}
 </section>
 {% endblock %}

@@ -348,7 +348,7 @@ def att_gora(conn, user, now=None):
             n = len(oppna)
             ut.append(("prova", f"Läs {n} {'svärtad kopia' if n == 1 else 'svärtade kopior'} och godkänn "
                                 f"{'den' if n == 1 else 'dem'} för det öppna diariet",
-                       f"/handlingar/{oppna[0]}/oppet-kopia", "", 7, f"oppet{max(oppna)}"))
+                       f"/handlingar/{oppna[0]}/oppet-kopia" if n == 1 else "/handlingar/oppet-kopia", "", 7, f"oppet{max(oppna)}"))
         # Styrelsen läser klagomålets text först när registratorn har godkänt tvätten (pass 03, punkt 39).
         from .klagomal import att_godkanna_alla
         for k in att_godkanna_alla(conn):
@@ -793,6 +793,7 @@ KLART_API = [
     ("POST", r"/api/diariemapp/kontroll$", "Klart. Kontrollen har startat."),
     ("POST", r"/api/diariemapp/inlasning$", "Klart. Raderna är inlästa."),
     ("POST", r"/api/granska", "Klart. Handlingen är granskad och godkänd."),
+    ("POST", r"/api/handlingar/\d+/oppet-kopia/neka", "Klart. Filen visas inte i det öppna diariet."),
     ("POST", r"/api/handlingar/\d+/oppet-kopia", "Klart. Allmänheten kan nu läsa kopian i det öppna diariet."),
     ("POST", r"/api/klagomal/\d+/tvatt", "Klart. Den tvättade texten är sparad."),
     ("POST", r"/api/upload", "Klart. Filen är uppladdad och registrerad."),

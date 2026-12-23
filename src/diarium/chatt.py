@@ -2155,6 +2155,7 @@ SIDOR = [
     (r"/begaran/(\d+)/overklaga", "Överklagande i begäran {0}"),
     (r"/beslut/(\d+)", "Beslut i begäran {0}"),
     (r"/handlingar/(\d+)", "handling {0}"),
+    (r"/handlingar/oppet-kopia", "listan med svärtade kopior som registratorn ska läsa för det öppna diariet"),
     (r"/handlingar/(\d+)/oppet-kopia(?:/\d+)?", "svärtad kopia av handling {0} för det öppna diariet"),
     (r"/arenden/(\d+)", "ärende {0}"),
     (r"/klagomal", "Klagomål till huvudman (översikt)"),

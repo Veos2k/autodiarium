@@ -92,6 +92,133 @@ def test_en_fil_visas_forst_nar_registratorn_har_godkant_kopian(env):
     assert anonym.get(f"/oppet/filer/{fil}").status_code == 200
 
 
+def _oppet_form(client, hid, form_id):
+    from bs4 import BeautifulSoup
+    s = BeautifulSoup(client.get(f"/handlingar/{hid}/oppet-kopia").text, "html.parser")
+    return s, s.select_one(f"form#{form_id}")
+
+
+def _skicka(client, form):
+    return client.post(form["hx-post"], data={"summa": form.select_one("input[name=summa]")["value"]},
+                       headers={"X-CSRF": client.cookies.get("csrf")})
+
+
+def _tre_som_vantar(client, db):
+    """Tre handlingar med PDF som väntar på registratorn. Allt annat är ogranskat, så antalet är känt."""
+    logga_in(client, "ADMIN")
+    assert client.post("/api/installningar/uppgifter", data={"portal": "pa"},
+                       headers={"X-CSRF": client.cookies.get("csrf")}).status_code == 204
+    forsta = _publik_handling(db)
+    _sql(db, "UPDATE handling SET granskad_av = NULL WHERE id != ?", forsta)
+    from diarium import bladdra
+    from diarium.api import get_db
+    conn = get_db()
+    try:
+        kandidater = [r[0] for r in conn.execute(
+            "SELECT h.id FROM handling h WHERE h.id != ? AND COALESCE(h.arende_id, 0) NOT IN (SELECT id FROM arende "
+            "WHERE typ LIKE 'BEGARAN%') ORDER BY h.id", (forsta,))]
+        ids = [forsta]
+        for hid in kandidater:
+            _sql(db, "UPDATE handling SET granskad_av = '1', allman_status = 'ALLMAN', sekretess_lagrum = NULL, "
+                     "sekretess_falt = NULL, sekretess_ai_at = '2027-01-01', auto_godkand_at = NULL, gallrad_at = NULL, "
+                     "makulerad_at = NULL WHERE id = ?", hid)
+            filer = bladdra.publika_filer(conn, hid)
+            if bladdra.att_godkanna(conn, hid) and all(bladdra.fil_kan_visas_publikt(conn, f["id"]) for f in filer):
+                ids.append(hid)
+            else:
+                _sql(db, "UPDATE handling SET granskad_av = NULL WHERE id = ?", hid)
+            if len(ids) == 3:
+                break
+        assert len(ids) == 3 and bladdra.att_godkanna(conn) == sorted(ids)
+    finally:
+        conn.close()
+    return sorted(ids)
+
+
+def test_lanken_med_flera_kopior_visar_alla(env):
+    """Användaren 2026-12-23: Idag sa "Läs 9 svärtade kopior", men länken gick till en enda handling och sidan sa inget
+    om de andra. Antalet i länken och antalet i listan ska vara samma, och från en kopia går det att nå nästa."""
+    from bs4 import BeautifulSoup
+    client, db = env
+    ids = _tre_som_vantar(client, db)
+    a = BeautifulSoup(client.get("/").text, "html.parser").select_one('#att-gora a[href*="/oppet-kopia"]')
+    assert "Läs 3 svärtade kopior" in a.get_text(" ", strip=True)
+    s = BeautifulSoup(client.get(a["href"]).text, "html.parser")
+    assert [x["href"] for x in s.select("#oppet-kopior a[href]")] == [f"/handlingar/{i}/oppet-kopia" for i in ids]
+    # Efter ett beslut om den första leder sidan vidare till nästa, och listan har två kvar.
+    _, form = _oppet_form(client, ids[0], "oppet-godkann")
+    assert _skicka(client, form).status_code == 204
+    s, _ = _oppet_form(client, ids[0], "oppet-godkann")
+    assert s.select_one("a#oppet-nasta")["href"] == f"/handlingar/{ids[1]}/oppet-kopia"
+    assert "2 kopior kvar" in s.select_one("#oppet-kvar").get_text(" ", strip=True)
+    s = BeautifulSoup(client.get(a["href"]).text, "html.parser")
+    assert len(s.select("#oppet-kopior a[href]")) == 2
+    for roll in ("REVISOR", "BESLUTSFATTARE"):
+        logga_in(client, roll)
+        assert client.get("/handlingar/oppet-kopia").status_code == 403, roll
+
+
+def test_registratorn_kan_valja_att_inte_visa_filen(env):
+    """Användaren 2026-12-23: en kopia som inte ska visas gick inte att få bort, så den låg kvar på Idag för alltid.
+    "Visa inte filen" tar bort den ur kön, allmänheten ser den inte, och valet går att ändra."""
+    from bs4 import BeautifulSoup
+    client, db = env
+    ids = _tre_som_vantar(client, db)
+    hid, anonym = ids[0], TestClient(client.app)
+    _, form = _oppet_form(client, hid, "oppet-neka")
+    assert _skicka(client, form).status_code == 204
+    s, _ = _oppet_form(client, hid, "oppet-neka")
+    assert "Filen visas inte i det öppna diariet" in s.select_one("#oppet-nekad").get_text(" ", strip=True)
+    a = BeautifulSoup(client.get("/").text, "html.parser").select_one('#att-gora a[href*="/oppet-kopia"]')
+    assert "Läs 2 svärtade kopior" in a.get_text(" ", strip=True)
+    # Handlingen står kvar i det öppna diariet, men utan fil.
+    sida = anonym.get(f"/oppet/handlingar/{hid}")
+    assert sida.status_code == 200 and "/oppet/filer/" not in sida.text
+    assert rader(db, f"SELECT COUNT(*) FROM audit_logg WHERE tabell = 'handling' AND rad_id = '{hid}' "
+                     "AND efter LIKE '%publik_nej%'") == 1
+    # Valet syns på handlingens sida, och registratorn kan ändra sig: godkänn, och ta sedan tillbaka godkännandet.
+    s = BeautifulSoup(client.get(f"/handlingar/{hid}").text, "html.parser")
+    assert s.select_one("#oppet-nekad a")["href"] == f"/handlingar/{hid}/oppet-kopia"
+    _godkann_oppet(client, hid)
+    assert "/oppet/filer/" in anonym.get(f"/oppet/handlingar/{hid}").text
+    _, form = _oppet_form(client, hid, "oppet-neka")
+    gammal = form.select_one("input[name=summa]")["value"]
+    assert _skicka(client, form).status_code == 204
+    assert "/oppet/filer/" not in anonym.get(f"/oppet/handlingar/{hid}").text
+    # Ändras det som skulle visas, gäller valet inte längre: registratorn får läsa den nya kopian.
+    _sql(db, "UPDATE handling SET avsandare = 'Nils Nyman' WHERE id = ?", hid)
+    from diarium import bladdra
+    from diarium.api import get_db
+    conn = get_db()
+    try:
+        assert bladdra.att_godkanna(conn, hid) == [hid]
+    finally:
+        conn.close()
+    csrf = {"X-CSRF": client.cookies.get("csrf")}
+    assert client.post(f"/api/handlingar/{hid}/oppet-kopia/neka", data={"summa": gammal}, headers=csrf).status_code == 409
+    for roll in ("REVISOR", "BESLUTSFATTARE"):
+        logga_in(client, roll)
+        assert client.post(f"/api/handlingar/{hid}/oppet-kopia/neka", data={"summa": gammal},
+                           headers={"X-CSRF": client.cookies.get("csrf")}).status_code == 403, roll
+
+
+def test_en_skannad_fil_kan_inte_godkannas(env, monkeypatch):
+    """En skannad sida går inte att svärta säkert, så allmänheten ser den aldrig. Då får sidan inte erbjuda ett
+    godkännande som säger att allmänheten kan läsa kopian. Registratorn kan ta bort den ur kön."""
+    from diarium import bladdra
+    client, db = env
+    hid = _tre_som_vantar(client, db)[0]
+    monkeypatch.setattr(bladdra, "_kan_svarta", lambda *a: False)
+    s, godkann = _oppet_form(client, hid, "oppet-godkann")
+    assert godkann is None and "går inte att visa" in s.select_one("#oppet-gar-inte").get_text(" ", strip=True)
+    neka = s.select_one("form#oppet-neka")
+    summa = neka.select_one("input[name=summa]")["value"]
+    r = client.post(f"/api/handlingar/{hid}/oppet-kopia", data={"summa": summa},
+                    headers={"X-CSRF": client.cookies.get("csrf")})
+    assert r.status_code == 409, r.text
+    assert _skicka(client, neka).status_code == 204
+
+
 def test_oppet_diarium_visar_bara_det_som_ar_sakert(env):
     client, db = env
     anonym = TestClient(client.app)

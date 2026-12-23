@@ -5601,6 +5601,26 @@ async def handling_oppet_kopia_godkann(request: Request, id: int):
     return Response(status_code=204, headers={"HX-Refresh": "true"})
 
 
+@app.post("/api/handlingar/{id}/oppet-kopia/neka")
+async def handling_oppet_kopia_neka(request: Request, id: int):
+    """Registratorn väljer att filerna inte visas i det öppna diariet (användaren 2026-12-23)."""
+    from . import bladdra
+    from .eht_anonym import Andrad
+    user = require_role(request, "ADMIN")
+    form = await request.form()
+    conn = get_db()
+    try:
+        if not conn.execute("SELECT 1 FROM handling WHERE id = ?", (id,)).fetchone():
+            raise HTTPException(404, "Handlingen finns inte.")
+        try:
+            bladdra.neka_publik(conn, id, user, str(form.get("summa", "")))
+        except Andrad as e:
+            raise HTTPException(409, str(e))
+    finally:
+        conn.close()
+    return Response(status_code=204, headers={"HX-Refresh": "true"})
+
+
 @app.post("/api/handlingar/{id}/gallringsstopp")
 async def handling_gallringsstopp_endpoint(request: Request, id: int):
     """Sätt eller häv (upphor=1) manuellt gallringsstopp på en handling (GS4)."""

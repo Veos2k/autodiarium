@@ -605,20 +605,48 @@ def godkann_publik(conn, hid, user, summa):
     from .eht_anonym import Andrad
     if not summa or summa != publik_summa(conn, hid):
         raise Andrad("Kopiorna har ändrats sedan du öppnade sidan. Läs dem igen innan du godkänner dem.")
+    if not any(fil_kan_visas_publikt(conn, f["id"]) for f in publika_filer(conn, hid)):
+        raise Andrad("Filen går inte att visa i det öppna diariet, så den går inte att godkänna.")
     with conn:
-        conn.execute("UPDATE handling SET publik_godkand = ?, publik_godkand_av = ?, publik_godkand_at = ? WHERE id = ?",
+        conn.execute("UPDATE handling SET publik_godkand = ?, publik_godkand_av = ?, publik_godkand_at = ?, "
+                     "publik_nej = NULL, publik_nej_av = NULL, publik_nej_at = NULL WHERE id = ?",
                      (summa, user["id"], datetime.now(timezone.utc).isoformat(timespec="seconds"), hid))
         logg(conn, "ANVANDARE", "UPDATE", "handling", hid, efter=json.dumps({"publik_godkand": True}),
              kanal="ui", aktor_id=str(user["id"]))
 
 
+def neka_publik(conn, hid, user, summa):
+    """Registratorn väljer att filerna inte visas i det öppna diariet (användaren 2026-12-23). Handlingen står kvar där
+    utan fil, så att den går att begära ut. Ett tidigare godkännande tas bort. Valet gäller det som visas nu, som
+    godkännandet: ändras något får registratorn läsa den nya kopian."""
+    from .db import logg
+    from .eht_anonym import Andrad
+    if not summa or summa != publik_summa(conn, hid):
+        raise Andrad("Kopiorna har ändrats sedan du öppnade sidan. Läs dem igen innan du väljer.")
+    with conn:
+        conn.execute("UPDATE handling SET publik_nej = ?, publik_nej_av = ?, publik_nej_at = ?, "
+                     "publik_godkand = NULL, publik_godkand_av = NULL, publik_godkand_at = NULL WHERE id = ?",
+                     (summa, user["id"], datetime.now(timezone.utc).isoformat(timespec="seconds"), hid))
+        logg(conn, "ANVANDARE", "UPDATE", "handling", hid, efter=json.dumps({"publik_nej": True}),
+             kanal="ui", aktor_id=str(user["id"]))
+
+
+def publik_lage(conn, hid):
+    """Registratorns beslut om det som portalen skulle visa nu: "godkand", "nekad", "vantar", eller None (inga filer)."""
+    summa = publik_summa(conn, hid)
+    if not summa:
+        return None
+    r = conn.execute("SELECT publik_godkand, publik_nej FROM handling WHERE id = ?", (hid,)).fetchone()
+    return "godkand" if r[0] == summa else "nekad" if r[1] == summa else "vantar"
+
+
 def att_godkanna(conn, hid=None):
-    """Handlingar som portalen skulle visa filer för, men där ingen har godkänt de svärtade kopiorna än. Med hid:
-    bara den handlingen."""
+    """Handlingar som portalen skulle visa filer för, men där registratorn varken har godkänt de svärtade kopiorna
+    eller valt att inte visa dem. Med hid: bara den handlingen."""
     if not portal_pa(conn):
         return []
     sql, par = villkor(conn, True)
     if hid is not None:
         sql, par = f"h.id = ? AND {sql}", [hid, *par]
     return [r[0] for r in conn.execute(f"SELECT h.id FROM handling h WHERE {sql} ORDER BY h.id", par)
-            if publika_filer(conn, r[0]) and not publik_godkand(conn, r[0])]
+            if publik_lage(conn, r[0]) == "vantar"]
