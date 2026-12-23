@@ -2391,8 +2391,9 @@ def register_ui_routes(app):
             villkor.append("a.tilldelad_id = ?")
             param.append(int(u["ansvarig"]))
         if u["klass"]:
-            villkor.append("EXISTS (SELECT 1 FROM arende_deltagare d LEFT JOIN person pe ON pe.id = d.person_id "
-                           "WHERE d.arende_id = a.id AND d.roll = 'ELEV' AND COALESCE(pe.klass, d.enhet) = ?)")
+            # Klassen när det hände, eller den som eleven går i nu.
+            villkor.append("EXISTS (SELECT 1 FROM arende_deltagare d LEFT JOIN person pe ON pe.id = d.person_id AND pe.aktiv = 1 "
+                           "WHERE d.arende_id = a.id AND d.roll = 'ELEV' AND ? IN (d.enhet, pe.klass))")
             param.append(u["klass"])
         if u["q"]:
             villkor.append("(ulower(COALESCE(a.arende_nr, '')) LIKE ? ESCAPE '\\' "
@@ -2414,13 +2415,14 @@ def register_ui_routes(app):
         elever = {}
         if arenden:
             for r in conn.execute(
-                    "SELECT d.arende_id, d.namn, COALESCE(pe.klass, d.enhet) AS klass FROM arende_deltagare d "
-                    "LEFT JOIN person pe ON pe.id = d.person_id WHERE d.roll = 'ELEV' AND COALESCE(d.del_roll, 'UTSATT') IN ('UTSATT', 'MED') AND d.arende_id IN "
+                    "SELECT d.arende_id, d.namn, d.enhet AS klass FROM arende_deltagare d "
+                    "WHERE d.roll = 'ELEV' AND COALESCE(d.del_roll, 'UTSATT') IN ('UTSATT', 'MED') AND d.arende_id IN "
                     f"({','.join('?' * len(arenden))}) ORDER BY d.id", [a["id"] for a in arenden]):
                 elever.setdefault(r["arende_id"], []).append(dict(r))
+        from .skolregister import klass_da
         for a in arenden:
             a["kvar"] = _dag_kvar(a["nasta"])
-            a["elever"] = elever.get(a["id"], [])
+            a["elever"] = [{**e, "klass": klass_da(e["klass"], a["oppnad_at"])} for e in elever.get(a["id"], [])]
         return arenden
 
     @app.get("/eht")
@@ -5105,7 +5107,7 @@ def register_ui_routes(app):
             conn.close()
         html = render_template("ihp.html", {
             "active": "installningar", "user": user, "g": g, "u": u, "plan": plan, "jobb": jobb, "forslag": forslag,
-            "granskning": granskning, "fragor": ihp.saknas(plan), "uppgifter": ihp.UPPGIFTER, "rutiner": ihp.RUTINER,
+            "granskning": granskning, "saknar_skolregistret": ihp.saknar_skolregistret(plan), "fragor": ihp.saknas(plan), "uppgifter": ihp.UPPGIFTER, "rutiner": ihp.RUTINER,
             "sd": sd, "hjalp": ihp.HJALP, "hantering": ihp.HANTERING, "pu": ihp.PU,
             "huvudman_synk": huvudman_synk,
             "ihp_kandidater": ihp_kandidater, "beslut_kand": beslut_kand,
@@ -5467,7 +5469,7 @@ def register_ui_routes(app):
                 "SELECT id, namn, titel FROM person WHERE typ = 'PERSONAL' AND aktiv = 1 ORDER BY namn"
             )]
             skolregister_icke_google = [dict(r) for r in conn.execute(
-                "SELECT id, typ, kalla, namn, klass, titel, enhet, epost, aktiv FROM person "
+                "SELECT id, typ, kalla, namn, klass, titel, enhet, aktiv, slutade_at FROM person "
                 "WHERE kalla IN ('IMPORT', 'MANUELL') AND typ IN ('ELEV', 'PERSONAL') "
                 "ORDER BY aktiv DESC, typ, klass, namn LIMIT 200"
             )]

@@ -368,6 +368,9 @@ CREATE TABLE IF NOT EXISTS arende_deltagare (
     tillagd_av INTEGER,
     tillagd_at TEXT,
     person_id INTEGER REFERENCES person(id),
+    -- enhet är elevens klass när hen lades till, och klass_enhet skolregistrets enhet då (utlösarna i _nya_kolumner).
+    -- Ärendet behåller dem när eleven byter klass (beslut av användaren 2026-12-23, LA1).
+    klass_enhet TEXT,
     -- del_roll: elevens del i händelsen (användaren 2026-11-02): UTSATT (den det gäller; tomt betyder samma sak),
     -- UTOVARE (utsatte någon), ANNAN (såg det eller var med) eller MED (med i händelsen, delen är inte känd än).
     -- Bara den utsatta eleven får ett eget ärende.
@@ -409,6 +412,8 @@ CREATE TABLE IF NOT EXISTS person (
     skydd INTEGER NOT NULL DEFAULT 0,
     -- Elevens kön för statistiken: FLICKA, POJKE eller ANNAT; tomt: uppgift saknas (användaren 2026-10-24).
     kon TEXT,
+    -- Dagen personen blev inaktiv (utlösarna i _nya_kolumner). Tiden till gallring räknas från den.
+    slutade_at TEXT,
     UNIQUE(kalla, extern_id)
 );
 CREATE INDEX IF NOT EXISTS idx_person_namn ON person(namn);
@@ -1303,7 +1308,11 @@ def _nya_kolumner(conn):
     # att en människa väljer rätt person (användaren 2026-10-22).
     # person.skydd: personen har skyddade personuppgifter (användaren 2026-10-23, service.person_skydd_satt).
     # session.visa_som: systemadministratören ser Autodiarium som en annan användare (auth.fran_session).
-    for tabell, kolumner in (("arende_deltagare", ("person_id INTEGER REFERENCES person(id)",
+    utan_klass_enhet, utan_slutade = (
+        "id" in kol and ny not in kol for kol, ny in (
+            ([r[1] for r in conn.execute(f"PRAGMA table_info({t})")], k)
+            for t, k in (("arende_deltagare", "klass_enhet"), ("person", "slutade_at"))))
+    for tabell, kolumner in (("arende_deltagare", ("person_id INTEGER REFERENCES person(id)", "klass_enhet TEXT",
                                                    "del_roll TEXT CHECK(del_roll IN ('UTSATT','UTOVARE','ANNAN','MED'))")),
                              ("arende_uppgift", ("mall TEXT", "data TEXT",
                                                  "ansvarig_epost TEXT", "ansvarig_person_id INTEGER REFERENCES person(id)",
@@ -1326,7 +1335,7 @@ def _nya_kolumner(conn):
                                          # En person har godkänt den anonyma kopian (eht_anonym.godkann, pass 03 punkt 34).
                                          "anonym_godkand_at TEXT", "anonym_godkand_av INTEGER")),
                              ("person", ("fornamn TEXT", "efternamn TEXT", "telefon TEXT",
-                                         "skydd INTEGER NOT NULL DEFAULT 0", "kon TEXT", "enhet TEXT")),
+                                         "skydd INTEGER NOT NULL DEFAULT 0", "kon TEXT", "enhet TEXT", "slutade_at TEXT")),
                              ("session", ("visa_som INTEGER REFERENCES anvandare(id)", "aktiv_roll TEXT", "utgar_at TEXT")),
                              ("inlogg_steg2", ("kom_ihag INTEGER NOT NULL DEFAULT 0", "lita_pa INTEGER NOT NULL DEFAULT 0")),
                              # Styrelsens uppföljning är klar (huvudman_ansvar.py, 2026-11-15).
@@ -1348,6 +1357,8 @@ def _nya_kolumner(conn):
         conn.execute("ALTER TABLE arende_deltagare DROP COLUMN del_roll")
         conn.execute("ALTER TABLE arende_deltagare ADD COLUMN del_roll TEXT CHECK(del_roll IN ('UTSATT','UTOVARE','ANNAN','MED'))")
         conn.executemany("UPDATE arende_deltagare SET del_roll = ? WHERE id = ?", [(r[1], r[0]) for r in varden])
+    if conn.execute("PRAGMA table_info(arende_deltagare)").fetchone() and conn.execute("PRAGMA table_info(person)").fetchone():
+        _utlosare_skolregister(conn, utan_klass_enhet, utan_slutade)
     beg_cols = [r[1] for r in conn.execute("PRAGMA table_info(begaran)")]
     if beg_cols:
         for col in ("kalla_handling_id INTEGER", "sokande TEXT", "lamnad_at TEXT",
@@ -1948,6 +1959,27 @@ def logg_las(conn, tabell, rad_id, user, kanal="WEBB", efter=None, dedup_sek=60)
             return None
     with conn:
         return logg(conn, "ANVANDARE", "READ", tabell, rad_id, kanal=kanal, aktor_id=str(user["id"]), efter=efter)
+
+
+def _utlosare_skolregister(conn, fyll_klass, fyll_slutade):
+    """Klassen i ett ärende och dagen en person slutade, satta av databasen: raderna skrivs från många ställen."""
+    klass = ("UPDATE arende_deltagare SET enhet = COALESCE(enhet, (SELECT klass FROM person WHERE id = person_id)), "
+             "klass_enhet = (SELECT enhet FROM person WHERE id = person_id) WHERE ")
+    nar = "WHEN NEW.person_id IS NOT NULL AND NEW.roll = 'ELEV'"
+    conn.execute(f"CREATE TRIGGER IF NOT EXISTS deltagare_klass_ny AFTER INSERT ON arende_deltagare {nar} "
+                 f"BEGIN {klass} id = NEW.id; END")
+    conn.execute(f"CREATE TRIGGER IF NOT EXISTS deltagare_klass_kopplad AFTER UPDATE OF person_id ON arende_deltagare "
+                 f"{nar} AND NEW.person_id IS NOT OLD.person_id BEGIN {klass} id = NEW.id; END")
+    for namn, handelse in (("ny", "INSERT"), ("andrad", "UPDATE OF aktiv")):
+        conn.execute(f"CREATE TRIGGER IF NOT EXISTS person_slutade_{namn} AFTER {handelse} ON person "
+                     "WHEN (NEW.aktiv = 0) = (NEW.slutade_at IS NULL) BEGIN UPDATE person SET slutade_at = "
+                     "CASE WHEN NEW.aktiv = 0 THEN date('now') END WHERE id = NEW.id; END")
+    if fyll_klass or fyll_slutade:
+        with conn:
+            if fyll_klass:
+                conn.execute(klass + "roll = 'ELEV' AND person_id IS NOT NULL")
+            if fyll_slutade:  # dagen är inte känd: tiden räknas från i dag
+                conn.execute("UPDATE person SET slutade_at = date('now') WHERE aktiv = 0")
 
 
 def verifiera_kedja(conn):

@@ -357,6 +357,26 @@
    "anmarkning": ""
   },
   {
+   "namn": "Skolregistret i diariet – namn och klass",
+   "hantering": "ORDNAD",
+   "forvaring": "Skolregistret i diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "29 kap. 16 f § skollagen",
+   "anmarkning": "Tiden räknas från dagen personen slutade. Den som är med i ett ärende som finns kvar har kvar namn och senaste klass. Klasslistorna per läsår bevaras."
+  },
+  {
+   "namn": "Skolregistret i diariet – kontaktuppgifter, vårdnadshavare, mentor och kön",
+   "hantering": "ORDNAD",
+   "forvaring": "Skolregistret i diariet",
+   "sekretess": "",
+   "personuppgifter": "JA",
+   "bevarande": 7,
+   "stod": "29 kap. 16 f § skollagen",
+   "anmarkning": "Tiden räknas från dagen personen slutade. Många kommuner tar bort dem tidigare. Skriv då en kortare tid och kommunens gallringsbeslut under Stöd."
+  },
+  {
    "namn": "Prov och bedömningsunderlag (övriga)",
    "hantering": "ORDNAD",
    "forvaring": "Lärplattformen",
@@ -424,9 +444,9 @@
    "forvaring": "Diariet",
    "sekretess": "23 kap. 2 § OSL",
    "personuppgifter": "KANSLIGA",
-   "bevarande": 7,
-   "stod": "29 kap. 16 f § skollagen och SKR gallringsråd",
-   "anmarkning": "Mindre tillbud och olyckor utan allvarlig personskada eller anmälan till Arbetsmiljöverket."
+   "bevarande": "Bevaras",
+   "stod": "SKR gallringsråd 2 (olycksfalls- och incidentrapporter bevaras)",
+   "anmarkning": "Mindre tillbud och olyckor utan allvarlig personskada eller anmälan till Arbetsmiljöverket. Ett krav på skadestånd kan komma i tio år (2 § preskriptionslagen)."
   },
   {
    "namn": "Allvarliga olycksfall och tillbud (anmälan till Arbetsmiljöverket)",

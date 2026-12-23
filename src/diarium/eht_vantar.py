@@ -67,12 +67,13 @@ def grupper(conn, user, dag_kvar):
 
 def lagg_till_elever(conn, kort):
     """Eleverna som ärendet gäller, med klass."""
+    from .skolregister import klass_da
     per_id = {g["id"]: g for g in kort}
     for r in conn.execute(
-            "SELECT d.arende_id, d.namn, COALESCE(pe.klass, d.enhet) AS klass FROM arende_deltagare d "
-            "LEFT JOIN person pe ON pe.id = d.person_id WHERE d.roll = 'ELEV' AND COALESCE(d.del_roll, 'UTSATT') IN ('UTSATT', 'MED') "
+            "SELECT d.arende_id, d.namn, d.enhet AS klass, a.oppnad_at FROM arende_deltagare d "
+            "JOIN arende a ON a.id = d.arende_id WHERE d.roll = 'ELEV' AND COALESCE(d.del_roll, 'UTSATT') IN ('UTSATT', 'MED') "
             f"AND d.arende_id IN ({','.join('?' * len(per_id))}) ORDER BY d.id", list(per_id)):
-        per_id[r["arende_id"]].setdefault("elever", []).append(dict(r))
+        per_id[r["arende_id"]].setdefault("elever", []).append({"namn": r["namn"], "klass": klass_da(r["klass"], r["oppnad_at"])})
 
 
 def for_idag(conn, user, punkter, dag_kvar):

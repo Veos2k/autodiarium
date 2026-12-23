@@ -2126,7 +2126,9 @@ def sidans_sammanhang(conn, sida, user=None):
         from . import gallring
         redo = gallring.kandidater(conn)
         stoppade = gallring.stoppade(conn)
-        ut += f"\nLäget på /gallring: {_j({'redo_att_gallra': len(redo), 'stoppade': len(stoppade)})}"
+        from .skolregister_gallring import kandidater_och_stoppade
+        ut += (f"\nLäget på /gallring: "
+               f"{_j({'redo_att_gallra': len(redo), 'stoppade': len(stoppade), 'personer_i_skolregistret': len(kandidater_och_stoppade(conn)[0])})}")
     elif vag == "/kalendarium":
         from . import kalendarium
         ark = kalendarium.arkivmyndighet_status(conn)

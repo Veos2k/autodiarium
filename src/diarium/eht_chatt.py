@@ -248,6 +248,10 @@ def las_person(conn, user, pid):
                                     "ON e.id = pv.elev_id WHERE pv.vh_id = ?"),
           "elevarenden": [{k: a.get(k) for k in ("id", "arende_nr", "rubrik", "status")} for a in _arenden_for(conn, p)],
           "lank": f"/eht/personer/{p['id']}"}
+    from .skolregister_gallring import kontakt_visas
+    if not kontakt_visas(conn, p["id"]):
+        ut.update(epost=None, telefon=None, slutade=p["slutade_at"],
+                  vardnadshavare=[{"id": v["id"], "namn": v["namn"]} for v in ut["vardnadshavare"]])
     with conn:
         logg(conn, "ANVANDARE", "READ", "person", p["id"], kanal="EHT", aktor_id=str(user["id"]),
              efter=json.dumps({"via": "chatten"}))

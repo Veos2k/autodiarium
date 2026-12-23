@@ -476,6 +476,10 @@ def aterspela_journal(db_mal, store_mal, kop_tid, journal=None):
                     if entry_dt < kop_dt:
                         continue
                     lage = entry.get("lage") or lage
+                    for vad, vilka in (entry.get("personer") or {}).items():
+                        from .skolregister_gallring import ta_bort
+                        with conn:
+                            ta_bort(conn, vilka, vad == "allt", f"gallring igen efter återläsning (journal {ts})", ("SYSTEM", None))
                     # Hitta handlingar som finns i dbn och inte är gallrade
                     ids = []
                     for hid in entry.get("handling_ids", []):

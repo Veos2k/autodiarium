@@ -399,7 +399,7 @@ att det är en enstaka kränkning (skollagen 6 kap. 10 §). {{ vanlig_lage }} In
             {% if d.del_roll == "MED" %}<option value="MED" selected disabled>Inte känd än</option>{% endif %}
             {% for k, t in (del_val_personal if d.roll == "PERSONAL" else del_val_elev) %}<option value="{{ k }}"{% if (d.del_roll or ("UTSATT" if d.roll == "ELEV" else "")) == k %} selected{% endif %}>{{ t }}</option>{% endfor %}
             </select></form>{% elif d.del_roll != "MED" and (d.del_roll or d.roll == "ELEV") %}<br><span class="del-bricka del-{{ (d.del_roll or "UTSATT") | lower }}">{{ (del_val_elev if d.roll == "ELEV" else del_val_personal) | selectattr(0, "equalto", d.del_roll or "UTSATT") | map(attribute=1) | first }}</span>{% endif %}{% endif %}</td>
-        <td class="partcell" data-etikett="Enhet">{{ d.enhet or "–" }}</td>
+        <td class="partcell" data-etikett="Enhet">{{ d.enhet or "–" }}{% if d.nu %} <small>({{ d.nu }})</small>{% endif %}</td>
         <td class="datumcell nowrap">{{ (d.tillagd_at | datum).split(" ")[0] }}</td>
         {% if oppet %}<td class="partcell" data-etikett="Åtgärd">{% if d.namn %}
             <details class="inline-andra"><summary>Ändra</summary>

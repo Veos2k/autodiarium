@@ -824,13 +824,13 @@ och {{ skolregister_import_senast.mentorspar }} mentorskopplingar
     <div class="form-row">
         <label for="skolregister-import-fil">Lista med barn/elever eller personal (CSV eller Excel)</label>
         <input type="file" id="skolregister-import-fil" name="fil" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
-        <small>Barn i förskolan behöver ingen e-postadress. Flera listor (t.ex. förskola och F–3) kan laddas upp efter varandra.</small>
+        <small>Barn i förskolan behöver ingen e-postadress. Flera listor (t.ex. förskola och F–3) kan laddas upp efter varandra. En elev som har gått upp en årskurs känns igen. Kan det vara någon annan frågar vi.</small>
     </div>
     <div class="form-row">
         <label><input type="checkbox" name="ersatt_import" value="1"> Avaktivera tidigare filimporterade personer av samma sort som saknas i filen (rör aldrig Google eller manuella)</label>
     </div>
     <button type="submit">Importera lista</button>
-    <span id="skolregister-import-status" class="sparat" role="status" aria-live="polite"></span>
+    <div id="skolregister-import-status" role="status" aria-live="polite"></div>
 </form>
 <details class="sokande" id="skolregister-import-exempel">
 <summary>Exempel på CSV-format (Förskola och Personal)</summary>
@@ -891,7 +891,7 @@ Siv Sandberg;Fritidspedagog;siv@exempelskolan.se;Fritidshem;Fritidshemmet</code>
         <td>{{ "Barn/elev" if p.typ == "ELEV" else "Personal" }}</td>
         <td>{{ p.klass or p.titel or "–" }}</td>
         <td>{{ p.enhet or "–" }}</td>
-        <td><span class="badge{{ ' badge-ok' if p.aktiv else '' }}">{{ "Aktiv" if p.aktiv else "Inaktiv" }}</span></td>
+        <td><span class="badge{{ ' badge-ok' if p.aktiv else '' }}">{% if p.aktiv %}Aktiv{% else %}Slutade {{ p.slutade_at | dag }}{% endif %}</span></td>
         <td><form hx-post="/api/installningar/skolregister/person/{{ p.id }}/aktiv" hx-disabled-elt="button" class="inline">
             <input type="hidden" name="aktiv" value="{{ '0' if p.aktiv else '1' }}">
             <button type="submit" class="sekundar liten">{{ "Inaktivera" if p.aktiv else "Aktivera" }}</button>

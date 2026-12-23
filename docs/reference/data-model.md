@@ -108,7 +108,8 @@ per participant. The rules of the pupil case module:
 | `arende_id` | The case |
 | `roll` | `ELEV`, `VARDNADSHAVARE`, `PERSONAL`, `MOTPART`, `ENHET` or `KLASS` |
 | `namn` | The name of the participant. For `ENHET` and `KLASS` the name of the unit or the class |
-| `enhet` | The unit (school, department, class) the participant belongs to |
+| `enhet` | The unit (school, department, class) the participant belongs to. For a pupil: the class when they were added (trigger `deltagare_klass_ny`). It is not changed when the pupil moves up a year |
+| `klass_enhet` | The pupil's `person.enhet` when they were added, so that a preschool case stays a preschool case (OSL 23:1) after the child starts school |
 | `skyddad_identitet` | Not used (always `0`); see above |
 | `tillagd_av`, `tillagd_at` | Who added the participant and when (ISO time) |
 | `person_id` | The person in the school register (`person`), if the participant was added from it. The student card lists the cases through this link |
@@ -561,6 +562,7 @@ The card never shows records from the school nurse or psychologist (patientdatal
 | `titel` | A staff member's title |
 | `enhet` | School/unit name or verksamhet (e.g. `Förskola`, `Fritidshem`, `Grundskola`, nullable) |
 | `aktiv` | `1` while the person is in the register |
+| `slutade_at` | The day `aktiv` became `0` (triggers `person_slutade_ny` and `person_slutade_andrad`), empty for an active person. The retention period counts from it (`skolregister_gallring.py`). People who were already inactive on 2026-12-23 got the day of the update |
 | `kon` | The student's gender for the statistics filter: `FLICKA`, `POJKE`, `ANNAT`, or empty (not known). From Google (`gender`), the InfoMentor file (column "Kön") or set by hand on the student card |
 | `skydd` | `1` if the person has protected personal data (confidentiality marking or protected registration). Only yes or no; never the kind, the reason or an address. Never shown to the auditor or the chat |
 | `synkad_at` | When the row was last fetched or imported (ISO time) |

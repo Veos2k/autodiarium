@@ -155,9 +155,11 @@ def _system(conn, idag):
     # Gallring: den första handlingen vars bevarandetid går ut.
     g = conn.execute("SELECT MIN(bevaras_till), COUNT(*) FROM handling WHERE gallrad_at IS NULL AND makulerad_at IS NULL "
                      "AND begransad_at IS NULL AND gallringsstopp_at IS NULL AND bevaras_till IS NOT NULL").fetchone()
-    if g[0] and _datum(g[0]):
-        ut.append({"datum": _datum(g[0]), "titel": "Handlingar kan gallras", "kalla": "Gallring", "paminn": 60,
-                   "text": "Bevarandetiden går ut för den första handlingen. Den som har delegation att besluta gallrar "
+    from .skolregister_gallring import forsta_dag
+    dagar = [d for d in (g[0] and _datum(g[0]), forsta_dag(conn)) if d]
+    if dagar:
+        ut.append({"datum": min(dagar), "titel": "Handlingar och uppgifter kan gallras", "kalla": "Gallring", "paminn": 60,
+                   "text": "Bevarandetiden går ut för den första handlingen eller den första personen i skolregistret som har slutat. Den som har delegation att besluta gallrar "
                            "på sidan Gallring, enligt informationshanteringsplanen och styrelsens beslut om gallring.",
                    "lank": "/gallring"})
     # PM2: Påminnelse om PUB-avtal bara när externt biträde faktiskt är inställt och PUB saknas.

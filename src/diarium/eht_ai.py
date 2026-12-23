@@ -487,8 +487,8 @@ def _anmal_deltagare(conn, aid):
     ids = [h["id"] for h in handelse_arenden(conn, aid)]
     q = ",".join("?" * len(ids))
     return [f"- {d['roll']}: {d['namn']}{', ' + d['klass'] if d['klass'] else ''}" for d in conn.execute(
-        f"SELECT DISTINCT d.roll, d.namn, COALESCE(p.klass, d.enhet) AS klass FROM arende_deltagare d "
-        f"LEFT JOIN person p ON p.id = d.person_id WHERE d.arende_id IN ({q}) ORDER BY d.roll, d.namn", ids)]
+        f"SELECT DISTINCT d.roll, d.namn, d.enhet AS klass FROM arende_deltagare d "
+        f"WHERE d.arende_id IN ({q}) ORDER BY d.roll, d.namn", ids)]
 
 
 def _anmal_svar(anm):

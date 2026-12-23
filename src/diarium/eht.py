@@ -839,7 +839,7 @@ def _rubrik_med_klass(conn, ids, rubrik):
     """Varje ärende i händelsen får rubriken med sin elevs årskurs ("Anmälan om kränkande behandling, åk 8")."""
     with conn:
         for aid in ids:
-            kl = conn.execute("SELECT COALESCE(p.klass, d.enhet), p.enhet FROM arende_deltagare d LEFT JOIN person p ON p.id = d.person_id "
+            kl = conn.execute("SELECT d.enhet, d.klass_enhet FROM arende_deltagare d "
                               "WHERE d.arende_id = ? AND d.roll = 'ELEV' AND COALESCE(d.del_roll, 'UTSATT') IN ('UTSATT', 'MED') "
                               "ORDER BY COALESCE(d.del_roll, 'UTSATT') = 'MED', d.id LIMIT 1", (aid,)).fetchone()
             ak = _arskurs_text(conn, kl[0], kl[1]) if kl else ""
@@ -852,8 +852,8 @@ def anmal_delar_okanda(conn, aid):
     from .service import handelse_arenden
     ids = [a["id"] for a in handelse_arenden(conn, aid)] or [aid]
     return [dict(r) for r in conn.execute(
-        "SELECT d.id, d.roll, d.namn, COALESCE(p.klass, d.enhet) AS klass FROM arende_deltagare d "
-        "LEFT JOIN person p ON p.id = d.person_id WHERE d.arende_id IN (%s) AND ((d.roll = 'ELEV' AND d.del_roll = 'MED') "
+        "SELECT d.id, d.roll, d.namn, d.enhet AS klass FROM arende_deltagare d "
+        "WHERE d.arende_id IN (%s) AND ((d.roll = 'ELEV' AND d.del_roll = 'MED') "
         "OR (d.roll = 'PERSONAL' AND d.del_roll IS NULL AND d.tillagd_av IS NULL)) ORDER BY d.id" % ",".join("?" * len(ids)), ids)]
 
 
@@ -901,8 +901,8 @@ def handelse_inblandade(conn, aid):
     handelse = [a["id"] for a in handelse_arenden(conn, aid)] or [aid]
     ut, sett = [], {}
     for d in conn.execute(
-            f"SELECT d.id, d.arende_id, d.roll, d.namn, COALESCE(p.klass, d.enhet) AS klass, d.del_roll, d.person_id "
-            f"FROM arende_deltagare d LEFT JOIN person p ON p.id = d.person_id WHERE d.roll IN ('ELEV', 'PERSONAL') "
+            f"SELECT d.id, d.arende_id, d.roll, d.namn, d.enhet AS klass, d.del_roll, d.person_id "
+            f"FROM arende_deltagare d WHERE d.roll IN ('ELEV', 'PERSONAL') "
             f"AND d.arende_id IN ({','.join('?' * len(handelse))}) ORDER BY d.arende_id = ? DESC, d.id",
             (*handelse, aid)):
         nyckel = ("p", d["person_id"]) if d["person_id"] else ("n", d["roll"], d["namn"])
@@ -1664,7 +1664,9 @@ def personer_sok(conn, q="", klass=""):
     klasser.sort(key=lambda k: klass_ordning(k["klass"]))  # förskolan först, sedan F–9
     traffar = []
     if q or klass:
-        villkor, param = ["p.aktiv = 1"], []
+        # En vårdnadshavare hittas så länge något barn går kvar.
+        villkor, param = ["p.aktiv = 1", "(p.typ != 'VARDNADSHAVARE' OR p.id NOT IN (SELECT vh_id FROM person_vardnadshavare) OR p.id IN "
+                          "(SELECT pv.vh_id FROM person_vardnadshavare pv JOIN person e ON e.id = pv.elev_id WHERE e.aktiv = 1))"], []
         if q:
             villkor.append("(ulower(p.namn) LIKE ? ESCAPE '\\' OR ulower(p.epost) LIKE ? ESCAPE '\\')")
             esc = "%" + q.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
@@ -3170,6 +3172,11 @@ def register(app):
             barn = [dict(r) for r in conn.execute(
                 "SELECT e.id, e.namn, e.klass FROM person_vardnadshavare pv JOIN person e ON e.id = pv.elev_id "
                 "WHERE pv.vh_id = ? ORDER BY e.namn", (pid,))]
+            from .skolregister_gallring import kontakt_visas
+            visa_kontakt = kontakt_visas(conn, pid)
+            if not visa_kontakt:
+                p.update(epost=None, telefon=None)
+                vardnadshavare = [{**v, "epost": None, "telefon": None} for v in vardnadshavare]
             arenden = _arenden_for(conn, p)
             # Personalkortet: också de öppna ärendena för elever hen är mentor för.
             mentors_arenden = []
@@ -3189,7 +3196,7 @@ def register(app):
                 "SELECT id, namn, titel FROM person WHERE typ = 'PERSONAL' AND aktiv = 1 ORDER BY namn"
             )]
             html = render_template("eht_kort.html", {
-                "active": "eht-sok", "user": user, "p": p, "KON": KON, "mentorer": mentorer, "elever": elever, "arenden": arenden,
+                "active": "eht-sok", "user": user, "p": p, "visa_kontakt": visa_kontakt, "KON": KON, "mentorer": mentorer, "elever": elever, "arenden": arenden,
                 "mentors_arenden": mentors_arenden, "historik": historik, "vardnadshavare": vardnadshavare, "barn": barn, "klasskamrater": klasskamrater,
                 "typer": {k: ARENDE_TYPER[k] for k in ELEVARENDE_TYPER}, "deltagar_roller": DELTAGAR_ROLLER,
                 "allvar_val": M.ALLVAR, "larm_skal": LARM_SKAL,

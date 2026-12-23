@@ -65,6 +65,13 @@
 </section>
 {% endif %}
 
+{% if saknar_skolregistret %}
+<section class="kort" id="skolregistret">
+<h2><span class="del-ikon">{{ ikon("personer") }}</span>Planen saknar skolregistret</h2>
+<p>Planen säger inte hur länge elevernas, vårdnadshavarnas och personalens uppgifter sparas när de har slutat. Tills den gör det tas inget bort.</p>
+<form hx-post="/api/ihp/skolregistret" hx-disabled-elt="find button"><button type="submit">Lägg raderna i utkastet</button></form>
+</section>
+{% endif %}
 <form id="ihp-form" hx-post="/api/ihp/utkast" hx-disabled-elt="find button" data-spara-vid-andring>
 <details class="kort fallbar" id="ihp-val"{% if not g %} open{% endif %}>
 <summary><span class="del-ikon">{{ ikon("tabell") }}</span><h2>Vilken plan?</h2><span class="kort-om">{{ "Egen plan" if plan.egen_plan else "Diariets mall" }}</span></summary>

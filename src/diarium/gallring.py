@@ -82,15 +82,17 @@ def gjorda(conn):
         except ValueError:
             handlingar = []
         ut.append({"id": b["id"], "beslutat_at": b["beslutat_at"], "namn": b["namn"], "motivering": b["motivering"],
-                   "handlingar": handlingar})
+                   "handlingar": [h for h in handlingar if "person" not in h],
+                   "personer": sum("person" in h for h in handlingar)})
     return ut
 
 
-def verkstall(conn, handling_ids, user, store=None, now=None):
-    """Den som får besluta gallrar de valda handlingarna. Returnerar beslutets id.
+def verkstall(conn, handling_ids, user, store=None, now=None, person_ids=()):
+    """Den som får besluta gallrar de valda handlingarna och personerna i skolregistret. Returnerar beslutets id.
 
-    PermissionError utan delegation, LookupError utan styrelsens beslut, ValueError om en handling inte får gallras
-    (då gallras ingen av dem)."""
+    PermissionError utan delegation, LookupError utan styrelsens beslut, ValueError om något inte får gallras
+    (då gallras inget)."""
+    from . import service, skolregister_gallring as sg
     from .delegation import kan_besluta
     if not kan_besluta(user.get("roll"), user.get("far_besluta") or user.get("kan_besluta")):
         raise PermissionError("Bara den som har delegation att besluta får gallra.")
@@ -98,22 +100,23 @@ def verkstall(conn, handling_ids, user, store=None, now=None):
     if not styrelsen:
         raise LookupError("Styrelsens beslut om gallring är inte underskrivet än. Det behövs innan något gallras.")
     try:
-        ids = sorted({int(x) for x in handling_ids})
+        ids, pids = sorted({int(x) for x in handling_ids}), sorted({int(x) for x in person_ids})
     except (TypeError, ValueError):
-        raise ValueError("Välj handlingarna som ska gallras.")
-    if not ids:
-        raise ValueError("Välj handlingarna som ska gallras.")
-    tillatna = {h["id"]: h for h in kandidater(conn, now)}
-    fel = [i for i in ids if i not in tillatna]
-    if fel:
-        raise ValueError("Någon av handlingarna får inte gallras nu. Ladda om sidan och välj igen.")
+        raise ValueError("Välj det som ska gallras.")
+    if not ids and not pids:
+        raise ValueError("Välj det som ska gallras.")
+    tillatna = {h["id"]: h for h in kandidater(conn, now)} if ids else {}
+    personer = {p["id"]: p for p in sg.kandidater_och_stoppade(conn, now)[0]} if pids else {}
+    if any(i not in tillatna for i in ids) or any(i not in personer for i in pids):
+        raise ValueError("Något av det du valde får inte gallras nu. Ladda om sidan och välj igen.")
     lista = [{"id": i, "lopnr": tillatna[i]["lopnr"], "process": tillatna[i]["process_kod"],
               "typ": tillatna[i]["handlingstyp"]} for i in ids]
+    lista += [{"person": i, "allt": personer[i]["allt"]} for i in pids]
     dnr = ""
     if styrelsen.get("handling_id"):
         r = conn.execute("SELECT lopnr FROM handling WHERE id = ?", (styrelsen["handling_id"],)).fetchone()
         dnr = f" ({r[0]})" if r and r[0] else ""
-    motivering = (f"Bevarandetiden enligt informationshanteringsplanen har gått ut, och det har gått minst sju år. "
+    motivering = (f"Bevarandetiden enligt informationshanteringsplanen har gått ut. "
                   f"Styrelsens beslut om gallring{dnr}.")
     with conn:
         cur = conn.execute("INSERT INTO beslut (arende_id, typ, omfattning, lagrum, motivering, beslutsfattare, beslutat_at) "
@@ -121,7 +124,14 @@ def verkstall(conn, handling_ids, user, store=None, now=None):
                            (BESLUT_TYP, json.dumps(lista, ensure_ascii=False), "29 kap. 16 f § skollagen; arkivlagen 10 §",
                             motivering, str(user["id"]), (now or stockholm_now()).isoformat()))
         beslut_id = cur.lastrowid
-    gallra(conn, ids, beslut_id, store=store, aktor=("ANVANDARE", str(user["id"])))
+        aktor = ("ANVANDARE", str(user["id"]))
+        borta = {"allt": [i for i in pids if personer[i]["allt"]], "kontakt": [i for i in pids if not personer[i]["allt"]]}
+        for vad, vilka in borta.items():
+            sg.ta_bort(conn, vilka, vad == "allt", f"beslut {beslut_id}", aktor)
+    if pids:
+        service.journal_personer(conn, borta, beslut_id)
+    if ids:
+        gallra(conn, ids, beslut_id, store=store, aktor=aktor)
     return beslut_id
 
 
@@ -134,13 +144,20 @@ def registrera_rutter(app):
 
     @app.get("/gallring")
     async def gallring_sida(request: Request):
-        """Handlingar som får gallras nu, och gallringar som är gjorda."""
+        """Det som får gallras nu, handlingar och personer i skolregistret, och gallringar som är gjorda."""
         user = require_role(request, "ADMIN", "BESLUTSFATTARE")
         conn = get_db()
         try:
             lista, stopp = kandidater_och_stoppade(conn)
+            from . import skolregister_gallring as sg
+            personer, personer_stopp = sg.kandidater_och_stoppade(conn)
+            # Bara rektorn får veta vilka elever som är med i ett ärende (docs/reference/roles.md).
+            ser_arenden = user["roll"] == "BESLUTSFATTARE"
+            tid = sg.tider(conn)
             html = render_template("gallring.html", {
-                "active": None, "user": user, "grupper": grupper(lista), "antal": len(lista),
+                "active": None, "user": user, "grupper": grupper(lista), "antal": len(lista) + len(personer),
+                "personer": personer, "personer_stopp": personer_stopp, "ser_arenden": ser_arenden,
+                "planen_saknar_registret": not (sg.NAMN in tid and sg.KONTAKT in tid),
                 "stoppade": stopp,
                 "styrelsen": styrelsens_beslut(conn), "gjorda": gjorda(conn),
                 "kan_besluta": bool(user.get("kan_besluta"))})
@@ -150,19 +167,20 @@ def registrera_rutter(app):
 
     @app.post("/api/gallring")
     async def gallring_verkstall(request: Request):
-        """Gallra de valda handlingarna (den som får besluta, med bekräftelse)."""
+        """Gallra de valda handlingarna och personerna (den som får besluta, med bekräftelse)."""
         user = require_role(request, "BESLUTSFATTARE", "ADMIN")
         form = await request.form()
         if not user.get("kan_besluta"):
             raise HTTPException(403, "Bara den som har delegation att besluta får gallra.")
         if form.get("bekraftar") != "1":
-            raise HTTPException(400, "Kryssa i att du har kontrollerat handlingarna. Gallringen går inte att ångra.",
+            raise HTTPException(400, "Kryssa i att du har kontrollerat det du valde. Gallringen går inte att ångra.",
                                 headers={"X-Fel-Falt": "bekraftar"})
         steg_bekrafta(request, user, form.get("step_up"))
         conn = get_db()
         try:
             try:
-                bid = verkstall(conn, form.getlist("handling_id"), user, store=get_store())
+                bid = verkstall(conn, form.getlist("handling_id"), user, store=get_store(),
+                                person_ids=form.getlist("person_id"))
             except PermissionError as e:
                 raise HTTPException(403, str(e))
             except LookupError as e:
@@ -185,7 +203,7 @@ ARENDETS_TEXT = (
         # Bara huvudet blir kvar i den anonyma kopian. Utan kopia skulle AI-stödet göra en ny.
         "anonym": "CASE WHEN anonym IS NULL THEN NULL ELSE json_object(" + ", ".join(
             f"'{k}', json_extract(anonym, '$.{k}')" for k in ("rubrik", "arende_nr", "typ", "inkom", "avslutad", "handlingar")) + ") END"}),
-    ("arende_deltagare", "arende_id = :aid", {"namn": "NULL", "enhet": "NULL", "person_id": "NULL"}),
+    ("arende_deltagare", "arende_id = :aid", {"namn": "NULL", "enhet": "NULL", "klass_enhet": "NULL", "person_id": "NULL"}),
     ("arende_uppgift", "arende_id = :aid", {
         "data": "NULL", "svar_text": "NULL", "instruktion": "NULL", "ansvarig_epost": "NULL", "ansvarig_namn": "NULL",
         "ansvarig_person_id": "NULL", "klar_av_epost": "NULL",

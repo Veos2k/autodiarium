@@ -10,7 +10,8 @@ Loggen (audit_logg) får bara antal, id och typ – aldrig namn, e-post eller te
 import json
 import re
 import uuid
-from datetime import datetime, timezone
+import zlib
+from datetime import date, datetime, timezone
 
 from .db import logg
 from .infomentor import _las_csv, _las_xlsx, _normalisera, _nyckel_vh, _rensa, _vh_av
@@ -231,11 +232,93 @@ def _matcha_mentor_id(conn, text):
     return traff[0]["id"] if len(traff) == 1 else None
 
 
-def importera_skolregister(conn, rader, ersatt_import=False, nu=None, aktor=("SYSTEM", None)) -> dict:
+class BehoverSvar(ValueError):
+    """Filen har elever som kan vara samma person som någon i registret. fragor: [{"nyckel", "rad", "namn", "klass",
+    "val": [(person_id, text)]}]. Inget är ändrat."""
+
+    def __init__(self, fragor):
+        self.fragor = fragor
+        super().__init__("Filen har elever som kanske redan finns i registret, på rad "
+                         + ", ".join(str(f["rad"]) for f in fragor) + ". Importera filen under Inställningar och svara där.")
+
+
+def fraga_nyckel(rad):
+    """Fältet för svaret om en rad. Namnet och klassen är med, så att ett svar inte gäller en annan fil."""
+    return f"elev_{rad.get('radnummer')}_{zlib.crc32((rad['_namn'] + '|' + _rensa(rad.get('klass'))).lower().encode()):x}"
+
+
+def _nasta_arskurs(fran, till):
+    """Är klassen till årskursen efter klassen fran?"""
+    from .eht_statistik import arskurs
+    steg = ["Förskola", "F", *"123456789"]
+    a, b = arskurs(fran), arskurs(till)
+    return a in steg and b in steg and steg.index(b) == steg.index(a) + 1
+
+
+def _samma_elev(conn, elev_rader, svar):
+    """{radens plats i listan: personens id} för elever som har bytt klass sedan förra filen (beslut av användaren
+    2026-12-23, LA3). Utan e-post känns en elev igen på namnet: en rad och en elev, som har gått upp en årskurs. Kan det
+    vara någon annan frågar vi (BehoverSvar), för fel elev skulle få den andras ärenden."""
+    from .klasslistor import lasar
+    from .service import stockholm_now
+    finns = {}
+    for p in conn.execute("SELECT id, kalla, namn, klass, epost, aktiv, slutade_at FROM person WHERE typ = 'ELEV'"):
+        finns.setdefault(p["namn"].lower(), []).append(p)
+    grupper = {}
+    for i, rad in enumerate(elev_rader):
+        grupper.setdefault(rad["_namn"].lower(), []).append((i, rad, _rensa(rad.get("elev_epost") or rad.get("epost")).lower()))
+    ut, fragor = {}, []
+    i_ar = lasar(stockholm_now().date())
+
+    def lika(p, rad):
+        """Samma klass i år. Den som slutade ett tidigare läsår är troligen någon annan med samma namn."""
+        return (p["klass"] or "").lower() == _rensa(rad.get("klass")).lower() and (
+            p["aktiv"] or not p["slutade_at"] or lasar(date.fromisoformat(p["slutade_at"])) == i_ar)
+    for namn, rader in grupper.items():
+        personer = finns.get(namn, [])
+        adresser = {e for _, _, e in rader if e}
+        kanda = {p["epost"].lower() for p in personer if p["epost"]}
+        rader = [r for r in rader if r[2] not in kanda]
+        # En annan adress är en annan person. Google sköter sina egna elever.
+        personer = [p for p in personer if not (p["epost"] and (p["epost"].lower() in adresser or all(r[2] for r in rader)))]
+        egna = [p for p in personer if p["kalla"] in (KALLA, "MANUELL")]
+        nya = [r for r in rader if not any(lika(p, r[1]) for p in personer)]
+        over = [p for p in egna if not any(lika(p, r[1]) for r in rader)]
+        if not rader or not over or (not nya and not any(
+                p["aktiv"] and _nasta_arskurs(p["klass"], r[1].get("klass")) for p in over for r in rader)):
+            for i, rad, epost in rader:  # samma klass, men filen har fått e-postadresser sedan sist
+                p = [p for p in egna if lika(p, rad) and p["kalla"] == KALLA]
+                if epost and len(p) == 1:
+                    ut[i] = p[0]["id"]
+            continue
+        if len(rader) == len(egna) == 1 and over[0]["aktiv"] and _nasta_arskurs(over[0]["klass"], rader[0][1].get("klass")):
+            ut[rader[0][0]] = over[0]["id"]
+            continue
+        for i, rad, _ in rader:
+            nyckel, val = fraga_nyckel(rad), {str(p["id"]): p for p in egna}
+            s = str(svar.get(nyckel) or "")
+            if s in val:
+                ut[i] = int(s)
+            elif s != "ny":
+                fragor.append({"nyckel": nyckel, "rad": rad.get("radnummer"), "namn": rad["_namn"], "klass": _rensa(rad.get("klass")),
+                               "val": [(p["id"], f"Den som gick i {p['klass'] or 'okänd klass'} och slutade {p['slutade_at'][:4]}" if p["slutade_at"]
+                                        else f"Den som nu står i {p['klass'] or 'ingen klass'}") for p in egna]})
+            else:
+                ut[i] = None
+    if fragor:
+        raise BehoverSvar(fragor)
+    valda = [p for p in ut.values() if p]
+    if len(valda) != len(set(valda)):
+        raise ValueError("Samma elev är vald på två rader. Välj en elev för varje rad.")
+    return ut
+
+
+def importera_skolregister(conn, rader, ersatt_import=False, nu=None, aktor=("SYSTEM", None), svar=None) -> dict:
     """Importera barn/elever, personal, vårdnadshavare och mentorskopplingar (kalla='IMPORT').
 
     Additivt som standard: tidigare importerade rader ligger kvar. Med ersatt_import=True inaktiveras bara
     kalla='IMPORT'-rader av de importerade typerna som saknas i filen. Rör aldrig GOOGLE, MANUELL, DEMO eller INFOMENTOR.
+    En elev som har bytt klass är samma person (_samma_elev). svar: {fraga_nyckel: person_id eller "ny"}.
     """
     from .skolregister import koppla_deltagare, tolka_kon
 
@@ -260,6 +343,7 @@ def importera_skolregister(conn, rader, ersatt_import=False, nu=None, aktor=("SY
     if not personal_rader and not elev_rader:
         raise ValueError("Ingen rad i filen hade ett namn. Inget är ändrat.")
 
+    samma = _samma_elev(conn, elev_rader, svar or {})
     sedda_import = {"ELEV": set(), "PERSONAL": set()}
     importerade_typer = set()
     antal_elever, antal_personal = set(), set()
@@ -307,7 +391,15 @@ def importera_skolregister(conn, rader, ersatt_import=False, nu=None, aktor=("SY
 
         # 2. Barn / elever (e-post är frivillig) + vårdnadshavare + explicit mentor-kolumn.
         importerade_elev_ids = []
-        for rad in elev_rader:
+        # Eleverna som finns lämnar sina gamla nycklar först: Adam i 7A tar över nyckeln från Adam som var i 8A.
+        conn.executemany("UPDATE person SET extern_id = 'flyttas:' || id WHERE id = ? AND kalla = ?",
+                         [(p, KALLA) for p in samma.values() if p])
+        for i, p in samma.items():
+            if p is None:  # en ny elev med samma namn och klass som någon i registret
+                rad = elev_rader[i]
+                conn.execute("UPDATE person SET extern_id = 'flyttas:' || id WHERE kalla = ? AND extern_id = ?",
+                             (KALLA, _extern_id("ELEV", rad["_namn"], _rensa(rad.get("klass")) or None, None)))
+        for i, rad in enumerate(elev_rader):
             importerade_typer.add("ELEV")
             epost = _rensa(rad.get("elev_epost") or rad.get("epost")).lower() or None
             if epost and not _giltig_epost(epost):
@@ -317,8 +409,22 @@ def importera_skolregister(conn, rader, ersatt_import=False, nu=None, aktor=("SY
             telefon = _rensa(rad.get("telefon")) or None
             kon = tolka_kon(rad.get("kon"))
 
-            bef_id = _hitta_befintlig_annan_kalla(conn, "ELEV", rad["_namn"], klass, epost)
-            if bef_id is not None:
+            bef_id = None if i in samma else _hitta_befintlig_annan_kalla(conn, "ELEV", rad["_namn"], klass, epost)
+            if samma.get(i):
+                eid = samma[i]
+                p = conn.execute("SELECT kalla, klass, enhet FROM person WHERE id = ?", (eid,)).fetchone()
+                ext = _extern_id("ELEV", rad["_namn"], klass, epost)
+                bytt = (p["klass"] or "").lower() != (klass or "").lower()
+                if bytt:  # den gamla klassens mentorer och enhet (förskolan) följer inte med
+                    conn.execute("DELETE FROM person_mentor WHERE elev_id = ? AND kalla = ?", (eid, KALLA))
+                conn.execute(
+                    "UPDATE person SET extern_id = CASE WHEN kalla = ? THEN ? ELSE extern_id END, epost = COALESCE(?, epost), "
+                    "namn = ?, fornamn = ?, efternamn = ?, telefon = COALESCE(?, telefon), klass = ?, enhet = ?, "
+                    "kon = COALESCE(?, kon), aktiv = 1, synkad_at = ? WHERE id = ?",
+                    (KALLA, ext, epost, rad["_namn"], rad["_fornamn"], rad["_efternamn"], telefon, klass,
+                     enhet or (None if bytt else p["enhet"]), kon, nu, eid))
+                sedda_import["ELEV"].add(eid)
+            elif bef_id is not None:
                 conn.execute(
                     "UPDATE person SET enhet = COALESCE(enhet, ?), kon = COALESCE(kon, ?), "
                     "telefon = COALESCE(telefon, ?), epost = COALESCE(epost, ?) WHERE id = ?",

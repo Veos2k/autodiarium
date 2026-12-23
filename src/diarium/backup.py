@@ -869,7 +869,7 @@ _ATKOMST = ("anvandare", "anvandare_roll", "session", "betrodd_webblasare", "akt
 def _las_atkomst(conn):
     """Kontona, inloggningarna, jobben, de skyddade personuppgifterna och de öppna hämtlänkarna som gäller nu."""
     ut = {t: [dict(r) for r in conn.execute(f"SELECT * FROM {t}")] for t in _ATKOMST}
-    ut["person"] = [dict(r) for r in conn.execute("SELECT id, kalla, extern_id, aktiv, skydd FROM person")]
+    ut["person"] = [dict(r) for r in conn.execute("SELECT id, kalla, extern_id, aktiv, skydd, slutade_at FROM person")]
     from .service import diarium_id
     ut["diarium"] = diarium_id(conn)
     ut["lankar"] = [dict(r) for r in conn.execute("SELECT token, antal FROM utlamning_lank WHERE aterkallad_at IS NULL")]
@@ -912,8 +912,8 @@ def _satt_atkomst(conn, nu):
                      "losen_hash = NULL, token_hash = NULL WHERE id = ?", (i,))
     for t in _ATKOMST[1:]:
         in_i(t, nu[t])
-    conn.executemany("UPDATE person SET aktiv = ?, skydd = ? WHERE id = ? AND kalla = ? AND extern_id IS ?",
-                     [(p["aktiv"], p["skydd"], p["id"], p["kalla"], p["extern_id"]) for p in nu["person"]])
+    conn.executemany("UPDATE person SET aktiv = ?, skydd = ?, slutade_at = ? WHERE id = ? AND kalla = ? AND extern_id IS ?",
+                     [(p["aktiv"], p["skydd"], p["slutade_at"], p["id"], p["kalla"], p["extern_id"]) for p in nu["person"]])
     conn.executemany("UPDATE utlamning_lank SET aterkallad_at = NULL, antal = ? WHERE token = ?",
                      [(x["antal"], x["token"]) for x in nu["lankar"]])
 

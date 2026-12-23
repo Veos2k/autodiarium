@@ -18,8 +18,8 @@ Kod: `service.journal_lage`, `sakerhetskopia.aterspela_journal`, `backup._satt_a
 
 ## Luckan: skolregistret står inte i informationshanteringsplanen
 
-Registret (tabellen `person`) har namn, klass, e-post, telefon, vårdnadshavare, mentor och kön. Planen,
-gallringsbeslutet och registerförteckningen säger inte hur länge. I dag tas ingen person bort.
+Registret (tabellen `person`) har namn, klass, e-post, telefon, vårdnadshavare, mentor och kön. Före 2026-12-23 sa
+planen, gallringsbeslutet och registerförteckningen inte hur länge, och ingen person togs bort.
 
 ### Vad källorna säger
 
@@ -38,7 +38,7 @@ gallringsbeslutet och registerförteckningen säger inte hur länge. I dag tas i
 Källorna är eniga: **vem som gick i vilken klass bevaras, och kontaktuppgifterna tas bort när de inte behövs.** Att ta
 bort uppgifter ur ett register är gallring och kräver ett beslut.
 
-### Förslag, inte beslutat
+### Beslutat av användaren 2026-12-23, klart samma dag
 
 | Id | Förslag |
 |---|---|
@@ -53,11 +53,22 @@ bort uppgifter ur ett register är gallring och kräver ett beslut.
 GR1, GR6 och GR7 ändrar mallar som varje skolas styrelse fastställer. En skola som redan har fastställt sin plan
 påverkas inte förrän den uppdaterar den.
 
+**Så blev det:**
+- Dagen personen slutade sparas (`person.slutade_at`). De som redan var inaktiva fick dagen för uppdateringen.
+- Kontaktuppgifterna visas så länge personen är med i ett öppet elevärende: skolan måste kunna nå hemmet. En
+  vårdnadshavares uppgifter visas så länge något av barnen går kvar.
+- Vårdnadshavaren gallras med sitt sista barn i registret. Klasslistan har redan raden "Elevförteckningar och klasslistor".
+- Ett öppet ärende, ett gallringsstopp eller en öppen begäran som nämner personen stoppar gallringen.
+- Registratorn ser inte på sidan Gallring vilka elever som är med i ett ärende. Rektorn ser det.
+- En skola med en fastställd plan lägger till raderna med en knapp på planens sida. Raden om olycksfall ändrar den själv.
+
+Kod: `skolregister_gallring.py`, `ihp.SKOLREGISTER`, utlösarna i `db._utlosare_skolregister`. Tester: `test_skolregister_gallring.py`.
+
 **Behöver en jurist eller kommunens arkiv:** om registret verkligen är en egen allmän handling när källan är Google eller
 InfoMentor, och om det räcker att uppgifterna finns kvar där. Förslaget håller i båda fallen: det väntar i sju år om
 skolan inte har ett beslut som säger något annat.
 
-## Ny klass varje år: förslag från 2026-12-23, inte beslutat
+## Ny klass varje år: beslutat av användaren 2026-12-23, klart samma dag
 
 | Id | Förslag |
 |---|---|
@@ -65,3 +76,9 @@ skolan inte har ett beslut som säger något annat.
 | LA2 | Statistik och filter använder den klassen och läsåret, så att 9A 2026/27 och 9A 2029/30 är olika |
 | LA3 | Filimporten känner igen en elev som har gått upp en årskurs. Passar flera frågar den. I dag blir eleven en ny person när filen saknar e-post |
 | LA4 | En elev som har slutat märks ut: "Alma Asp, 9A, slutade 2029" |
+
+LA1: klassen och enheten sparas i ärendet när eleven läggs till (`arende_deltagare.enhet` och `klass_enhet`). Ett
+förskoleärende är kvar under OSL 23:1 när barnet börjar skolan. LA2: läsåret står med när det inte är årets. Sökningen på
+en klass hittar också ärenden för elever som går där nu. LA3: en elev och en rad med samma namn, en årskurs upp, är samma elev.
+Annars frågar importen (`skolregister_import._samma_elev`). Det gäller också en ny elev med samma namn och klass som någon
+som slutade ett tidigare läsår: förut fick hen den gamla elevens ärenden. Tester: `test_lasar_klasser.py`.

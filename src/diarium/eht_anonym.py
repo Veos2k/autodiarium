@@ -78,10 +78,16 @@ def pseudonymer(conn, aid):
                 karta.setdefault(x.strip(), "[namn]")
     # Klassnamn ur skolregistret ("Förskola Ekorren") kan peka ut en elev, som 7A. De blir [klass] i all anonymisering
     # (K13, granskningen 2026-11-18, F5). _KLASS hittar bara klasser som 7A och åk 7.
-    for (k,) in conn.execute("SELECT DISTINCT klass FROM person WHERE klass IS NOT NULL"):
+    for k in _klassnamn(conn):
         if k and len(k.strip()) >= 2:
             karta.setdefault(k.strip(), KLASS)
     return _langst_forst(karta)
+
+
+def _klassnamn(conn):
+    """Klasserna i registret och i ärendena: en klass som ingen går i längre står kvar i de gamla ärendena."""
+    return [r[0] for r in conn.execute("SELECT klass FROM person WHERE klass IS NOT NULL UNION "
+                                       "SELECT enhet FROM arende_deltagare WHERE roll IN ('ELEV', 'KLASS') AND enhet IS NOT NULL")]
 
 
 def _langst_forst(karta):
@@ -92,7 +98,7 @@ def utan_klass_och_kon(conn, varde):
     """En sparad kopia (anonymiserat elevärende, tvättad klagomålstext) från före K13 kan ha kvar ett klassnamn ur
     registret, och en från före 2026-12-22 ord som visar kön. De byts när kopian visas: inget sparat skrivs om och AI-stödet behövs inte (granskningen
     2026-11-18). Strängar, listor och dict, som json.loads ger dem."""
-    klasser = sorted({k.strip() for (k,) in conn.execute("SELECT DISTINCT klass FROM person WHERE klass IS NOT NULL")
+    klasser = sorted({k.strip() for k in _klassnamn(conn)
                       if k and len(k.strip()) >= 2}, key=len, reverse=True)
     # Bara hela ord: klassen "FA" gjorde "knuffade" till "knuf[klass]de" (genomgången 2026-12-05, G9).
     monster = re.compile(r"(?<![\wÅÄÖåäö])(?:" + "|".join(re.escape(k) for k in klasser) + r")(?![\wÅÄÖåäö])",

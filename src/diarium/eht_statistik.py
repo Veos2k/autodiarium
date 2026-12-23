@@ -61,7 +61,7 @@ def elever_per_arende(conn, typer):
     q = ",".join("?" * len(typer))
     ut = {}
     for aid, klass, kon, enhet in conn.execute(
-            "SELECT d.arende_id, COALESCE(pe.klass, d.enhet), pe.kon, pe.enhet FROM arende_deltagare d JOIN arende a ON a.id = d.arende_id "
+            "SELECT d.arende_id, d.enhet, pe.kon, d.klass_enhet FROM arende_deltagare d JOIN arende a ON a.id = d.arende_id "
             f"LEFT JOIN person pe ON pe.id = d.person_id WHERE d.roll = 'ELEV' AND a.typ IN ({q})", typer):
         ut.setdefault(aid, []).append((klass, arskurs(klass, enhet, conn), kon or "SAKNAS"))
     return ut
@@ -197,9 +197,13 @@ def berakna(conn, fran, till, skala, idag, typer, typ_namn, urval=None):
             former[f] = former.get(f, 0) + 1
 
     # 5. Klasserna och könen (elever i periodens ärenden), och hur lång tid ett ärende tar (öppnat till avslutat).
+    # Klassen är den som eleven gick i då (LA1), med läsåret om det inte är det här: 9A är nya elever varje år.
+    from .skolregister import klass_da
     klasser, kon = {}, {}
-    for aid in ids:
+    for a in i_per:
+        aid = a["id"]
         for kl in {e[0] for e in elever.get(aid, []) if e[0]}:
+            kl = klass_da(kl, a["oppnad_at"], idag)
             klasser[kl] = klasser.get(kl, 0) + 1
         for k in {e[2] for e in elever.get(aid, [])}:
             kon[k] = kon.get(k, 0) + 1

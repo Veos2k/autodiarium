@@ -30,7 +30,7 @@ Dokumenterar behandlingen av personuppgifter i diariet.
 - **Uppgifter:** namn, e-post, klass, titel, mentor, vårdnadshavare och deras telefon, elevens kön (bara för statistiken), om personen har skyddade personuppgifter (bara ja eller nej, aldrig sorten eller adressen), och det som står i anmälan och ärendet. Det kan vara känsliga uppgifter. Journaler från skolsköterskan eller psykologen finns inte i diariet.
 - **Varifrån:** Google Workspace (elever, personal och mentorer), en fil från InfoMentor (vårdnadshavare) och personalen.
 - **Mottagare:** elevhälsan och rektorn. Huvudmannen får anmälan utan namn. Huvudmannen och revisorn kan läsa ett avslutat ärende först när namnen är utbytta. Registratorn ser ärendets nummer, rubrik och handlingar, men inte deltagarna.
-- **Lagringstid:** enligt informationshanteringsplanen.
+- **Lagringstid:** enligt informationshanteringsplanen. För den som har slutat visas kontaktuppgifterna inte när inget elevärende är öppet. Namn och klass, och kontaktuppgifter, vårdnadshavare, mentor och kön, tas bort när tiden i planen har gått ut, räknat från dagen personen slutade. Den som är med i ett ärende som finns kvar har kvar namn och senaste klass. Klasslistorna för varje läsår bevaras.
 - **Säkerhet:** varje visning av ett elevärende eller ett elevkort loggas. Mejl från diariet innehåller bara en länk.
 
 ## Behandling: säkerhetskopior

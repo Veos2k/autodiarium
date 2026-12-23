@@ -47,8 +47,9 @@ i det öppna diariet utan ett beslut.{% endcall %}</h2>
             <label class="reglage-rad"><span class="reglage"><input type="checkbox" role="switch" name="skydd" value="1"{% if p.skydd %} checked{% endif %}><span class="reglage-spar" aria-hidden="true"></span></span>
             <span class="skydd-varde">{{ "Ja" if p.skydd else "Nej" }}</span></label>
         </form></dd>
-    {% if not p.aktiv %}<dt>Status</dt><dd><span class="eht-markor">Finns inte längre i registret</span></dd>{% endif %}
+    {% if not p.aktiv %}<dt>Status</dt><dd><span class="eht-markor">Slutade {{ p.slutade_at | dag }}</span></dd>{% endif %}
 </dl>
+{% if not visa_kontakt %}<p class="ledtext" id="kontakt-dold">Kontaktuppgifterna visas inte: {{ "barnen" if p.typ == "VARDNADSHAVARE" else p.namn }} har slutat och inget elevärende är öppet. De tas bort enligt informationshanteringsplanen.</p>{% endif %}
 {% if p.skydd %}{% from "_skydd.html" import skydd_notis %}{{ skydd_notis("kort") }}{% endif %}
 {% if p.typ == "ELEV" and p.aktiv %}
 <details class="lagg-till-del">

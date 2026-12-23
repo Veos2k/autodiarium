@@ -105,8 +105,32 @@ TYPFALT = ("namn", "hantering", "forvaring", "sekretess", "personuppgifter", "be
 MIN_AR = 7  # 29 kap. 16 f § skollagen
 
 
+# Raderna om skolregistret (GR1, docs/plan/2026-12-23_elevregister_lasar_och_gallring.md): namn och klass, och resten.
+SKOLREGISTER = ("Skolregistret i diariet – namn och klass",
+                "Skolregistret i diariet – kontaktuppgifter, vårdnadshavare, mentor och kön")
+
+
 def typer(conn, kod):
-    """Typerna av handlingar i en process: ur den gällande planen, annars ur mallen.
+    """Typerna av handlingar att välja för en handling. Skolregistret är ingen handling man registrerar."""
+    return [t for t in planens_typer(conn, kod) if t.get("namn") not in SKOLREGISTER]
+
+
+def saknar_skolregistret(plan):
+    return not {t.get("namn") for p in plan.get("processer", []) for t in p.get("typer") or []}.issuperset(SKOLREGISTER)
+
+
+def lagg_till_skolregistret(plan):
+    """Mallens rader om skolregistret i en plan som gjordes före dem."""
+    p = next((p for p in plan["processer"] if p["kod"] == "3.1"), None)
+    if not p:
+        raise ValueError("Planen har ingen process 3.1.")
+    har = {t.get("namn") for t in p.get("typer") or []}
+    p["typer"] = (p.get("typer") or []) + [t for t in _typer_mall()["3.1"] if t["namn"] in SKOLREGISTER and t["namn"] not in har]
+    return plan
+
+
+def planens_typer(conn, kod):
+    """Raderna i en process: ur den gällande planen, annars ur mallen.
     Har en ny standardprocess (t.ex. 1.1, 1.2, 2.1) tillkommit efter att planen fastställdes används mallens typer
     för just den processen tills planen uppdaterats (K1, 2026-12-06)."""
     g = gallande(conn)

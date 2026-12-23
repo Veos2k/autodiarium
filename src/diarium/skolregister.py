@@ -353,14 +353,13 @@ def verksamhet_for_arende(conn, arende_id: int) -> str | None:
     if not arende_id:
         return None
     rader = conn.execute(
-        "SELECT d.enhet AS d_enhet, p.klass AS p_klass, p.enhet AS p_enhet "
-        "FROM arende_deltagare d LEFT JOIN person p ON p.id = d.person_id "
+        "SELECT d.enhet, d.klass_enhet FROM arende_deltagare d "
         "WHERE d.arende_id = ? AND d.roll = 'ELEV'",
         (arende_id,),
     ).fetchall()
     if not rader:
         return None
-    typer = {verksamhet_for(r["p_klass"] or r["d_enhet"], r["p_enhet"], conn) for r in rader}
+    typer = {verksamhet_for(r["enhet"], r["klass_enhet"], conn) for r in rader}
     if typer == {"FORSKOLA"}:
         return "FORSKOLA"
     if typer == {"FRITIDSHEM"}:
@@ -371,6 +370,18 @@ def verksamhet_for_arende(conn, arende_id: int) -> str | None:
 def ar_forskola_arende(conn, arende_id: int) -> bool:
     """True när ärendet har minst en ELEV-deltagare och samtliga hör till förskolan."""
     return verksamhet_for_arende(conn, arende_id) == "FORSKOLA"
+
+
+def klass_da(klass, dag, idag=None):
+    """Klassen med läsåret när ärendet är från ett tidigare läsår: 9A i år är andra elever än "9A 2026/27"."""
+    from datetime import date
+    from .eht_statistik import lasar_text
+    from .klasslistor import lasar
+    from .service import stockholm_now
+    if not klass or not dag:
+        return klass
+    ar = lasar(date.fromisoformat(str(dag)[:10]))
+    return klass if ar == lasar(idag or stockholm_now().date()) else f"{klass} {lasar_text(ar)}"
 
 
 def klass_ordning(klass, enhet=None):

@@ -1,0 +1,12 @@
+{# Elever i filen som kanske redan finns i registret (skolregister_import.BehoverSvar). Visas i importformuläret. #}
+<div class="notis varning" id="import-fragor">
+<p><strong>Är det här samma elev?</strong> Inget är importerat än. I registret finns elever med samma namn. Väljer du fel får eleven någon annans ärenden.</p>
+{% for f in fragor %}
+<fieldset>
+    <legend>Rad {{ f.rad }}: {{ f.namn }}{% if f.klass %}, {{ f.klass }}{% endif %}</legend>
+    {% for pid, text in f.val %}<label><input type="radio" name="{{ f.nyckel }}" value="{{ pid }}" required> {{ text }}</label>{% endfor %}
+    <label><input type="radio" name="{{ f.nyckel }}" value="ny" required> En ny elev</label>
+</fieldset>
+{% endfor %}
+<button type="submit">Fortsätt importen</button>
+</div>

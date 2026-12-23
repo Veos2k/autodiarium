@@ -6,49 +6,65 @@
 {% block heading %}Gallring{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/kalendarium", "Till Kalendarium") }}{% endblock %}
 {% block content %}
-<div class="kort-hjalp-rad"><span>Visar bara handlingar som får gallras nu.</span> {% call hjalp("gallring-hjalp", "Om gallring") %}Här står handlingarna vars bevarandetid enligt informationshanteringsplanen har gått ut. Den som har delegation att besluta gallrar dem. Gallringen loggas, skrivs i gallringsjournalen och går inte att ångra. Numret står kvar i diariet, märkt gallrad. Formuläret som hör till handlingen tas bort samtidigt. När den sista handlingen i ett ärende gallras försvinner också ärendets namn och texter.<br><br>Diariet visar bara handlingar som får gallras: det har gått minst sju år sedan de kom in eller upprättades (29 kap. 16 f § skollagen), de har inget gallringsstopp, ingår inte i en öppen begäran, ett pågående överklagande eller ett öppet tillsynsärende, och deras behandling är inte begränsad (artikel 18). Från 2029 krävs också arkivmyndighetens gallringsbeslut för processen.{% endcall %}</div>
+<div class="kort-hjalp-rad"><span>Visar bara det som får gallras nu.</span> {% call hjalp("gallring-hjalp", "Om gallring") %}Här står handlingarna vars bevarandetid enligt informationshanteringsplanen har gått ut. Den som har delegation att besluta gallrar dem. Gallringen loggas, skrivs i gallringsjournalen och går inte att ångra. Numret står kvar i diariet, märkt gallrad. Formuläret som hör till handlingen tas bort samtidigt. När den sista handlingen i ett ärende gallras försvinner också ärendets namn och texter.<br><br>Här står också personer i skolregistret som har slutat, när tiden i planen har gått ut. Deras vårdnadshavare tas bort samtidigt, om inget annat barn finns kvar i registret. Den som är med i ett ärende som finns kvar har kvar namn och senaste klass.<br><br>Diariet visar bara handlingar som får gallras: det har gått minst sju år sedan de kom in eller upprättades, om inte planen har en kortare tid med stöd i kommunens gallringsbeslut (29 kap. 16 f § skollagen). De har inget gallringsstopp, ingår inte i en öppen begäran, ett pågående överklagande eller ett öppet tillsynsärende, och deras behandling är inte begränsad (artikel 18). Från 2029 krävs också arkivmyndighetens gallringsbeslut för processen.{% endcall %}</div>
 
 {% if not styrelsen %}
 <p class="notis varning" id="inget-beslut" role="status"><strong>Styrelsens beslut om gallring är inte underskrivet än.</strong> Inget gallras förrän det gäller. <a href="{{ '/installningar/styrdokument' if user.roll in ('ADMIN', 'SYSADMIN') or user.sysadmin else '/styrdokument' }}">Öppna styrdokumenten</a></p>
 {% endif %}
 
+{% if planen_saknar_registret %}
+<p class="notis info" id="planen-saknar-registret" role="status">Den fastställda planen säger inte hur länge skolregistret sparas, så ingen tas bort ur det. {% if user.roll == "ADMIN" %}<a href="/installningar/ihp">Öppna informationshanteringsplanen</a>{% else %}Registratorn lägger till det i informationshanteringsplanen, och styrelsen fastställer den.{% endif %}</p>
+{% endif %}
+
+{% macro person(p, hinder=none) %}{{ "Skyddade personuppgifter" if p.skydd else p.namn }}{% if p.klass or p.titel %}, {{ p.klass or p.titel }}{% endif %} <small>slutade {{ p.slutade_at | dag }}{% if ser_arenden and not p.allt %}, bara kontaktuppgifterna tas bort{% endif %}{% if hinder %} – {{ hinder }}{% endif %}</small>{% endmacro %}
 <section class="kort" id="kan-gallras">
 <h2><span class="del-ikon">{{ ikon("papperskorg") }}</span>Kan gallras nu ({{ antal }})</h2>
 {% if not antal %}
-<p>Inga handlingar kan gallras nu.</p>
+<p>Inget kan gallras nu.</p>
 {% elif styrelsen and kan_besluta %}
 <form hx-post="/api/gallring" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt" data-kraver-inmatning
-      hx-confirm="Gallra de valda handlingarna? Filerna tas bort. Är det ärendets sista handling tas också ärendets namn och texter bort. Det går inte att ångra.">
+      hx-confirm="Gallra det du har valt? Filerna och uppgifterna tas bort. Är det ärendets sista handling tas också ärendets namn och texter bort. Det går inte att ångra.">
 {% for process, typ, hs in grupper %}
 <fieldset class="gallring-grupp">
     <legend>{{ process }}{% if typ %}, {{ typ }}{% endif %} ({{ hs | length }})</legend>
     {% for h in hs %}<label><input type="checkbox" name="handling_id" value="{{ h.id }}" checked> <a href="/handlingar/{{ h.id }}">{{ h.lopnr or h.id }}</a> <small>från {{ (h.datum or "")[:10] }}, bevaras till {{ h.bevaras_till[:10] }}</small></label>{% endfor %}
 </fieldset>
 {% endfor %}
-    <label><input type="checkbox" name="bekraftar" value="1" required> Jag har kontrollerat att handlingarna inte behövs längre, till exempel i ett ärende som pågår.</label>
-    <div class="knapprad"><button type="submit" class="fara">Gallra de valda handlingarna</button></div>
+{% if personer %}
+<fieldset class="gallring-grupp" id="gallring-personer">
+    <legend>Skolregistret, personer som har slutat ({{ personer | length }})</legend>
+    {% for p in personer %}<label><input type="checkbox" name="person_id" value="{{ p.id }}" checked> {{ person(p) }}</label>{% endfor %}
+</fieldset>
+{% endif %}
+    <label><input type="checkbox" name="bekraftar" value="1" required> Jag har kontrollerat att uppgifterna inte behövs längre, till exempel i ett ärende som pågår.</label>
+    <div class="knapprad"><button type="submit" class="fara">Gallra det valda</button></div>
 </form>
 {% else %}
 {% for process, typ, hs in grupper %}
 <h3>{{ process }}{% if typ %}, {{ typ }}{% endif %} ({{ hs | length }})</h3>
 <ul class="lista">{% for h in hs %}<li><a href="/handlingar/{{ h.id }}">{{ h.lopnr or h.id }}</a> <small>bevaras till {{ h.bevaras_till[:10] }}</small></li>{% endfor %}</ul>
 {% endfor %}
+{% if personer %}
+<h3>Skolregistret, personer som har slutat ({{ personer | length }})</h3>
+<ul class="lista">{% for p in personer %}<li>{{ person(p) }}</li>{% endfor %}</ul>
+{% endif %}
 {% if styrelsen %}<p><small>Bara den som har delegation att besluta kan gallra.</small></p>{% endif %}
 {% endif %}
 </section>
 
-{% if stoppade %}
+{% if stoppade or personer_stopp %}
 <section class="kort" id="stoppade-gallring">
-<h2><span class="del-ikon">{{ ikon("las") }}</span>Hålls kvar av gallringsstopp eller pågående ärende ({{ stoppade | length }})</h2>
-<p><small>Bevarandetiden har gått ut för de här handlingarna, men de kan inte gallras förrän hindret är borta.</small></p>
-<ul class="lista">{% for h in stoppade %}<li><a href="/handlingar/{{ h.id }}">{{ h.lopnr or h.id }}</a> <small>bevaras till {{ h.bevaras_till[:10] }} – {{ h.hinder }}</small></li>{% endfor %}</ul>
+<h2><span class="del-ikon">{{ ikon("las") }}</span>Hålls kvar av gallringsstopp eller pågående ärende ({{ stoppade | length + personer_stopp | length }})</h2>
+<p><small>Bevarandetiden har gått ut, men inget här kan gallras förrän hindret är borta.</small></p>
+<ul class="lista">{% for h in stoppade %}<li><a href="/handlingar/{{ h.id }}">{{ h.lopnr or h.id }}</a> <small>bevaras till {{ h.bevaras_till[:10] }} – {{ h.hinder }}</small></li>{% endfor %}
+{% if ser_arenden %}{% for p in personer_stopp %}<li>{{ person(p, p.hinder) }}</li>{% endfor %}{% elif personer_stopp %}<li>{{ personer_stopp | length }} {{ "person" if personer_stopp | length == 1 else "personer" }} i skolregistret. Rektorn ser vilka.</li>{% endif %}</ul>
 </section>
 {% endif %}
 
 <details class="kort fallbar" id="gjorda">
 <summary><span class="del-ikon">{{ ikon("klocka") }}</span><h2>Gjorda gallringar</h2><span class="kort-om">{% if gjorda %}{{ gjorda | length }} {{ "beslut" }}{% else %}Inga gjorda än{% endif %}</span></summary>
 {% if gjorda %}
-<ul class="lista">{% for g in gjorda %}<li><strong>{{ g.beslutat_at | dag }}</strong> {{ g.handlingar | length }} {{ "handling" if g.handlingar | length == 1 else "handlingar" }}{% if g.namn %}, beslut av {{ g.namn }}{% endif %}<br><small>{{ g.handlingar | map(attribute="lopnr") | map("string") | join(", ") }}</small></li>{% endfor %}</ul>
+<ul class="lista">{% for g in gjorda %}<li><strong>{{ g.beslutat_at | dag }}</strong> {% if g.handlingar %}{{ g.handlingar | length }} {{ "handling" if g.handlingar | length == 1 else "handlingar" }}{% endif %}{% if g.handlingar and g.personer %} och {% endif %}{% if g.personer %}{{ g.personer }} {{ "person" if g.personer == 1 else "personer" }} i skolregistret{% endif %}{% if g.namn %}, beslut av {{ g.namn }}{% endif %}<br><small>{{ g.handlingar | map(attribute="lopnr") | map("string") | join(", ") }}</small></li>{% endfor %}</ul>
 {% else %}<p>Inga gallringar är gjorda än.</p>{% endif %}
 </details>
 {% endblock %}

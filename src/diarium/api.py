@@ -1046,6 +1046,7 @@ async def installningar_skolregister_importera_post(request: Request):
     user = require_role(request, "ADMIN", "SYSADMIN")
     from fastapi.responses import HTMLResponse, RedirectResponse
     from . import skolregister_import as SI
+    from .ui import render_template
     form = await request.form()
     fil = form.get("fil")
     if fil is None or not hasattr(fil, "filename"):
@@ -1060,7 +1061,14 @@ async def installningar_skolregister_importera_post(request: Request):
     ersatt = str(form.get("ersatt_import") or "").strip() in ("1", "true", "on")
     conn = get_db()
     try:
-        antal = SI.importera_skolregister(conn, rader, ersatt_import=ersatt, aktor=("ANVANDARE", str(user["id"])))
+        antal = SI.importera_skolregister(conn, rader, ersatt_import=ersatt, aktor=("ANVANDARE", str(user["id"])),
+                                          svar={k: v for k, v in form.items() if k.startswith("elev_")})
+    except SI.BehoverSvar as e:
+        # Filen ligger kvar i formuläret: svaren och filen skickas tillsammans. Inget sparas på servern.
+        if request.headers.get("hx-request") != "true":
+            raise HTTPException(400, str(e), headers={"X-Fel-Falt": "fil"})
+        return HTMLResponse(render_template("_import_fragor.html", {"fragor": e.fragor}),
+                            headers=kvitto(None, **{"X-Ingen-Omladdning": "1"}))
     except ValueError as e:
         raise HTTPException(400, str(e), headers={"X-Fel-Falt": "fil"})
     finally:
@@ -2523,6 +2531,22 @@ async def ihp_aktivera_egen(request: Request):
         media_type="application/json",
         headers=kvitto("Klart. Er informationshanteringsplan gäller nu och styr bevarandetiderna i diariet.", **{"HX-Refresh": "true"}),
     )
+
+
+@app.post("/api/ihp/skolregistret")
+async def ihp_skolregistret(request: Request):
+    """Lägg raderna om skolregistret i utkastet, för en plan som gjordes före dem (GR1). Styrelsen fastställer sedan planen."""
+    from . import ihp
+    user = require_role(request, "ADMIN")
+    conn = get_db()
+    try:
+        plan = ihp._komplettera(json.loads(ihp.utkast(conn, user=user)["plan_json"]))
+        ihp.spara_utkast(conn, ihp.lagg_till_skolregistret(plan), user)
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    finally:
+        conn.close()
+    return {"ok": True}
 
 
 @app.post("/api/ihp/mall")

@@ -465,6 +465,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/ihp/ai/{jid}/godkann` | ADMIN | Accept the AI's proposed plan change |
 | `POST` | `/api/ihp/andra` | ADMIN | Ask the AI to change the plan draft according to an instruction |
 | `POST` | `/api/ihp/granska` | ADMIN | Let the AI review the plan draft against the laws |
+| `POST` | `/api/ihp/skolregistret` | ADMIN | Add the template's two rows about the school register to the draft, for a plan made before 2026-12-23 |
 | `POST` | `/api/ihp/mall` | ADMIN | Replace the draft with the template |
 | `POST` | `/api/ihp/underskrift` | ADMIN | Turn the reviewed plan draft into a governing document for the board to sign (the plan applies once the signed copy is registered) |
 | `POST` | `/api/ihp/aktivera-egen` | ADMIN | Activate an external, already-adopted IHP directly without AI review or board re-signing (SK6, 2026-12-16): links `handling_id` + `beslut_ref` (`h:<id>` / `a:<id>`, optional `beslut_paragraf`) or `bekraftar=1`, marks `styrdokument.nyckel='ihp'` as `GALLER` and activates the draft's retention periods |

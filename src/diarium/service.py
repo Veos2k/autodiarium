@@ -2317,6 +2317,13 @@ def journal_lage(conn):
                  "skydd": [r[0] for r in conn.execute("SELECT id FROM person WHERE skydd = 1 ORDER BY id")]}})
 
 
+def journal_personer(conn, borta, beslut_id):
+    """Skriv i gallringsjournalen vilka personer i skolregistret som är gallrade, bara med id (GR5). borta: {"allt": [id],
+    "kontakt": [id]}. Anropas efter commit."""
+    _skriv_journal(conn, gallringsjournal_sokvag(), {
+        "ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "personer": borta, "beslut_id": beslut_id})
+
+
 def _skriv_journal(conn, journal, post):
     """En rad i gallringsjournalen utanför databasen (görs om efter en återläsning av en säkerhetskopia). Raden säger
     vilket diarium den gäller: id:n i en export från en annan server är andra handlingar och konton."""
@@ -5860,10 +5867,15 @@ def uppgift_lagg_till(conn, arende_id, text, ansvarig=None, tidsmal_at=None, akt
 
 def deltagar_lista(conn, arende_id):
     """Deltagarna i ärendet, i den ordning de lades till. Namnet får bara stå här (db.py)."""
-    return [dict(r) for r in conn.execute(
-        "SELECT d.id, d.roll, d.namn, d.enhet, d.tillagd_at, d.person_id, COALESCE(p.skydd, 0) AS skydd, d.del_roll "
-        "FROM arende_deltagare d LEFT JOIN person p ON p.id = d.person_id "
+    rader = [dict(r) for r in conn.execute(
+        "SELECT d.id, d.roll, d.namn, d.enhet, d.tillagd_at, d.person_id, COALESCE(p.skydd, 0) AS skydd, d.del_roll, "
+        "p.klass AS klass_nu, p.slutade_at FROM arende_deltagare d LEFT JOIN person p ON p.id = d.person_id "
         "WHERE d.arende_id = ? ORDER BY d.id", (arende_id,))]
+    for d in rader:
+        nu, slutade = d.pop("klass_nu"), d.pop("slutade_at")
+        d["nu"] = (f"slutade {slutade[:4]}" if slutade else
+                   f"går nu i {nu}" if d["roll"] == "ELEV" and nu and d["enhet"] and nu != d["enhet"] else "")
+    return rader
 
 
 _HUVUDMANNEN = re.compile(r"\b(till|[Ss]vara) huvudmannen\b")

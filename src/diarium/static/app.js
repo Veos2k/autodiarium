@@ -1477,6 +1477,9 @@ document.body.addEventListener('change', e => {
     }
 });
 
+// Skolregistret: frågorna om elever med samma namn gäller filen som var vald (skolregister_import.BehoverSvar).
+document.getElementById('skolregister-import-fil')?.addEventListener('change', () => document.getElementById('import-fragor')?.remove());
+
 // Ett formulär som sparar direkt: visa varför det inte sparades, och ta bort ett gammalt fel när det väl sparas.
 const autosparaStatus = form => form.querySelector('[role=status]') || document.querySelector(form.getAttribute('hx-target') || '#saknas');
 const autosparaFel = (form, text, faltnamn) => {

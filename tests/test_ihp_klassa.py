@@ -62,7 +62,8 @@ def test_k1_nio_klassa_processer_kompletta_typer_och_uppsamling(env):
         assert t32["Grövre disciplinära åtgärder (skriftlig varning, omplacering, avstängning, 5 kap. skollagen)"]["bevarande"] == "Bevaras"
         assert t32["Klagomål och synpunkter – rutinmässiga (4 kap. 8 §)"]["bevarande"] == 7
         assert t32["Klagomål mot utbildningen – allvarliga eller principiella (4 kap. 8 §)"]["bevarande"] == "Bevaras"
-        assert t32["Tillbuds- och olycksfallsrapporter i skola och fritidshem – enklare"]["bevarande"] == 7
+        # Bevaras sedan 2026-12-23 (beslut av användaren, GR7): SKR:s gallringsråd 2, och krav på skadestånd i tio år.
+        assert t32["Tillbuds- och olycksfallsrapporter i skola och fritidshem – enklare"]["bevarande"] == "Bevaras"
         assert "Tillbudsrapport i förskola" in t32
 
         t33 = {t["namn"]: t for t in mall["3.3"]}
