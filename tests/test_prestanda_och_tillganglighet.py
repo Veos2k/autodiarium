@@ -106,16 +106,16 @@ def test_p4_sok_arenden_granskning_gallring_publik_pdf_och_gzip(env, monkeypatch
     beslut_scans = [q for q in logg["sql"] if "FROM beslut b" in q and "b.omfattning" in q]
     assert len(beslut_scans) <= 2, f"publika_maskade kördes för ofta på /granskning: {len(beslut_scans)}"
 
-    # 3. bladdra.publik_handling får INTE rasterisera hela PDF:en (_svarta) bara för att se om filen kan visas (P4-9 / F3).
+    # 3. bladdra.publik_handling får INTE rasterisera hela PDF:en (_kopia) bara för att se om filen kan visas (P4-9 / F3).
     from diarium import bladdra
     svarta_anrop = []
-    orig_svarta = bladdra._svarta
+    orig_svarta = bladdra._kopia
 
     def spara_svarta(*a, **kw):
         svarta_anrop.append(True)
         return orig_svarta(*a, **kw)
 
-    monkeypatch.setattr(bladdra, "_svarta", spara_svarta)
+    monkeypatch.setattr(bladdra, "_kopia", spara_svarta)
     c = sqlite3.connect(db_path)
     c.row_factory = sqlite3.Row
     try:

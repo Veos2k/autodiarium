@@ -68,43 +68,6 @@ def test_redact_flera_forekomster_och_flerradig_text():
     assert ut.startswith(b"%PDF")
 
 
-def test_bladdra_svarta_rasteriserad_maskerad_pdf_krymper_inte(env):
-    """När portalen svärtar en redan rastrerad MASKERAD-PDF utifrån originalets textlager ska hela ordets höjd täckas."""
-    import os
-    from diarium import bladdra
-    from diarium.store import Store
-
-    _, _db = env
-    store = Store(os.environ["DIARIUM_STORE"])
-
-    # Original-PDF med textlager
-    orig = pymupdf.open()
-    p = orig.new_page(width=400, height=200)
-    p.insert_text((50, 80), "Från: Lina Berg <lina.b@example.se>", fontsize=12)
-    namn_rc = p.search_for("Lina Berg")[0]
-    orig_bytes = orig.tobytes()
-    # Rastrerad kopia (som en MASKERAD-fil)
-    pix = p.get_pixmap(dpi=150)
-    orig.close()
-
-    mask = pymupdf.open()
-    mp = mask.new_page(width=400, height=200)
-    mp.insert_image(mp.rect, stream=pix.tobytes("png"))
-    mask_bytes = mask.tobytes()
-    mask.close()
-
-    text_sha = store.write(orig_bytes)
-    bas_sha = store.write(mask_bytes)
-    bladdra._svarta.cache_clear()
-    ut = bladdra._svarta(bas_sha, text_sha, ("Lina Berg",), ("Lina", "Berg"))
-    assert ut is not None
-    with pymupdf.open(stream=ut) as doc:
-        # Översta och nedersta delen av namnrutan (tidigare 22 % oskyddat i varje ände) ska nu vara svart
-        top = doc[0].get_pixmap(dpi=150, clip=pymupdf.Rect(namn_rc.x0 + 2, namn_rc.y0 + 1, namn_rc.x1 - 2, namn_rc.y0 + 2.5),
-                                colorspace=pymupdf.csGRAY)
-        assert max(top.samples) < 30
-
-
 def test_eht_anonym_genitiv_versaler_bindestreck_och_chunking(env):
     """Anonymisering ska fånga genitiv (-s), VERSALER, bindestrecksnamn, rubrik och text över 12 000 tecken."""
     from diarium import eht_anonym

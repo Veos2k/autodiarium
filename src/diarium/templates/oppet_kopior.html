@@ -7,7 +7,7 @@
 <section class="kort" id="oppet-kopior" aria-labelledby="oppet-kopior-rubrik">
 <h2 id="oppet-kopior-rubrik">{% if rader %}{{ rader | length }} {{ "handling" if rader | length == 1 else "handlingar" }} att läsa{% else %}Inget att läsa{% endif %}</h2>
 {% if rader %}
-<p>Allmänheten ser filen först när du har läst den svärtade kopian och godkänt den. Du kan också välja att inte visa filen.</p>
+<p>Allmänheten ser filen först när du har läst kopian och godkänt den. Du kan också välja att inte visa filen.</p>
 <ul class="lankar">{% for h in rader %}<li><a href="/handlingar/{{ h.id }}/oppet-kopia">{{ h.diarienr or h.id }}{% if h.beskrivning %}: {{ h.beskrivning }}{% endif %}</a></li>{% endfor %}</ul>
 {% else %}
 <p>Du har läst alla kopior.</p>

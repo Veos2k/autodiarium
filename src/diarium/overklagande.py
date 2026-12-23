@@ -867,7 +867,7 @@ def starta_omprovning(conn, ov_id, user):
     with conn:
         # Rester från före beslutet tas bort, och det gällande beslutets rutor blir förslag igen.
         rester = [r[0] for r in conn.execute(
-            f"SELECT id FROM maskning WHERE status = 'FORSLAG' AND fil_id IN ({','.join('?' * len(fil_ids))})", fil_ids)] if fil_ids else []
+            f"SELECT id FROM maskning WHERE status = 'FORSLAG' AND publik = 0 AND fil_id IN ({','.join('?' * len(fil_ids))})", fil_ids)] if fil_ids else []
         for mid in rester:
             conn.execute("UPDATE maskning SET status = 'BORTTAGEN' WHERE id = ?", (mid,))
         kopior = []
@@ -897,7 +897,7 @@ def _stang_omprovning(conn, ov, user, orsak):
         "SELECT f.id FROM begaran_handling bh JOIN fil f ON f.handling_id = bh.handling_id WHERE bh.begaran_id = ?",
         (ov["begaran_id"],))]
     borta = [r[0] for r in conn.execute(
-        f"SELECT id FROM maskning WHERE status = 'FORSLAG' AND fil_id IN ({','.join('?' * len(fil_ids))})", fil_ids)] if fil_ids else []
+        f"SELECT id FROM maskning WHERE status = 'FORSLAG' AND publik = 0 AND fil_id IN ({','.join('?' * len(fil_ids))})", fil_ids)] if fil_ids else []
     for mid in borta:
         conn.execute("UPDATE maskning SET status = 'BORTTAGEN' WHERE id = ?", (mid,))
     conn.execute("UPDATE overklagande SET omprovning_pagar = 0 WHERE id = ?", (ov["id"],))

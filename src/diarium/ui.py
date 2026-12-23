@@ -1833,10 +1833,10 @@ def register_ui_routes(app):
         if revisor_skyddad(conn, hid):
             if fil_id not in maskade:
                 return None, False
-            pdf_bytes = bladdra.svart_kopia(conn, fil_id)
+            pdf_bytes = bladdra.publik_kopia(conn, fil_id)
             return (pdf_bytes, True) if pdf_bytes else (None, False)
         if fil_id in maskade:
-            pdf_bytes = bladdra.svart_kopia(conn, fil_id)
+            pdf_bytes = bladdra.publik_kopia(conn, fil_id)
             return (pdf_bytes, True) if pdf_bytes else (None, False)
         if f["mime"] == "application/pdf":
             try:
@@ -4188,9 +4188,27 @@ def register_ui_routes(app):
         html = render_template("oppet_arende.html", {"active": "bladdra", "user": get_user(request), "a": a, "oppet": True})
         return Response(html, media_type="text/html")
 
+    def oppet_kopia_filer(conn, hid):
+        """Filerna i allmänhetens version, med sidorna och rutorna för maskningsverktyget (samma som i beslutet)."""
+        from . import bladdra
+        from .beslutsvy import _sidor
+        from .store import get_store
+        ut, nummer = [], 0
+        for f in bladdra.publika_filer(conn, hid, att_maska=True):
+            fil = conn.execute("SELECT id, sha256, mime, roll FROM fil WHERE id = ?", (f["id"],)).fetchone()
+            rutor = [dict(zip(("id", "sida", "x0", "y0", "x1", "y1", "lagrum"), r), kalla="AI")
+                     for r in bladdra.publika_rutor(conn, f["id"])]
+            for r in rutor:
+                nummer += 1
+                r["nr"] = nummer
+            # En maskerad version ur ett beslut är redan bilder: den går inte att maska mer här.
+            ut.append({**f, "rutor": rutor, "maskbar": fil["roll"] != "MASKERAD",
+                       "sidor": _sidor(get_store(), dict(fil), rutor) if fil["roll"] != "MASKERAD" else []})
+        return ut
+
     @app.get("/handlingar/oppet-kopia")
     async def oppet_kopior_lista(request: Request):
-        """Alla handlingar där registratorn ska läsa den svärtade kopian (användaren 2026-12-23)."""
+        """Alla handlingar där registratorn ska läsa kopian för det öppna diariet (användaren 2026-12-23)."""
         from . import bladdra
         from .api import require_role
         user = require_role(request, "ADMIN")
@@ -4209,23 +4227,27 @@ def register_ui_routes(app):
 
     @app.get("/handlingar/{id}/oppet-kopia")
     async def oppet_kopia_sida(request: Request, id: int):
-        """Registratorn läser de svärtade kopiorna som det öppna diariet skulle visa, och godkänner dem
-        (säkerhetsgranskningen pass 03, punkt 10)."""
+        """Registratorn läser kopiorna som det öppna diariet skulle visa, ändrar maskningen och godkänner dem
+        (säkerhetsgranskningen pass 03, punkt 10; docs/plan/2026-12-23_oppet_diarium_maskning.md, ÖD4)."""
         from . import bladdra
         from .api import require_role
         user = require_role(request, "ADMIN")
         conn = get_db()
         try:
-            h = conn.execute("SELECT h.id, h.lopnr, h.beskrivning, h.publik_godkand_at, h.publik_nej_at, a.arende_nr "
+            h = conn.execute("SELECT h.id, h.lopnr, h.beskrivning, h.publik_godkand_at, h.publik_nej_at, h.sekretess_lagrum, "
+                             "a.arende_nr "
                              "FROM handling h LEFT JOIN arende a ON a.id = h.arende_id WHERE h.id = ?", (id,)).fetchone()
             if not h:
                 raise HTTPException(404, "Handlingen finns inte.")
             h = dict(h)
             h["diarienr"] = _dnr(h["lopnr"], h["arende_nr"])
-            filer = [{**f, "kan_visas": bladdra.fil_kan_visas_publikt(conn, f["id"])} for f in bladdra.publika_filer(conn, id)]
+            filer = oppet_kopia_filer(conn, id)
+            lagrum = json.loads(h["sekretess_lagrum"] or "[]")
             kvar = [i for i in bladdra.att_godkanna(conn) if i != id]
+            from .katalog import LAGRUM
             html = render_template("oppet_kopia.html", {
-                "active": "handlingar", "user": user, "h": h, "filer": filer,
+                "active": "handlingar", "user": user, "h": h, "filer": filer, "lagrum_lista": list(LAGRUM),
+                "mask_lagrum": lagrum[0] if lagrum else "",
                 "summa": bladdra.publik_summa(conn, id), "lage": bladdra.publik_lage(conn, id),
                 # Nästa i kön efter den här, annars den första.
                 "kvar": len(kvar), "nasta": next((i for i in kvar if i > id), kvar[0] if kvar else None),
@@ -4236,7 +4258,7 @@ def register_ui_routes(app):
 
     @app.get("/handlingar/{id}/oppet-kopia/{fil_id}")
     async def oppet_kopia_pdf(request: Request, id: int, fil_id: int):
-        """Den svärtade kopian av en fil, för registratorn att läsa innan den godkänns."""
+        """Kopian av en fil med allmänhetens maskning, för registratorn att läsa innan den godkänns."""
         from . import bladdra
         from .api import require_role
         require_role(request, "ADMIN")
@@ -4244,9 +4266,9 @@ def register_ui_routes(app):
         try:
             data = None
             if fil_id in {f["id"] for f in bladdra.publika_filer(conn, id)}:
-                data = bladdra.svart_kopia(conn, fil_id)
+                data = bladdra.publik_kopia(conn, fil_id)
             if not data:
-                raise HTTPException(404, "Det finns ingen svärtad kopia av filen.")
+                raise HTTPException(404, "Det finns ingen kopia av filen.")
         finally:
             conn.close()
         return Response(data, media_type="application/pdf", headers={"Cache-Control": "no-store"})
@@ -4265,7 +4287,7 @@ def register_ui_routes(app):
             data = None
             if f and bladdra.publik_handling(conn, f["handling_id"]) and \
                     fil_id in {x["id"] for x in bladdra.publika_filer(conn, f["handling_id"])}:
-                data = bladdra.publik_pdf(conn, fil_id)  # personuppgifterna svärtade
+                data = bladdra.publik_pdf(conn, fil_id)
             if not data:
                 raise HTTPException(404, "Filen finns inte i det öppna diariet.")
         finally:
@@ -4714,7 +4736,7 @@ def register_ui_routes(app):
                 # Larmets namn i klartext till varningen före godkännandet (användaren 2026-11-09).
                 "larm_namn": _larm_namn(),
                 "makulera_hinder": makulera_hinder(conn, id),
-                # Det öppna diariet visar filen först när registratorn har godkänt den svärtade kopian (pass 03, 10).
+                # Det öppna diariet visar filen först när registratorn har godkänt kopian (pass 03, 10).
                 "oppet_vantar": user["roll"] == "ADMIN" and bool(_bladdra_g.att_godkanna(conn, id)),
                 "oppet_nekad": user["roll"] == "ADMIN" and _bladdra_g.portal_pa(conn)
                     and _bladdra_g.publik_lage(conn, id) == "nekad",

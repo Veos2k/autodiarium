@@ -112,7 +112,7 @@ async def overvaganden(conn, begaran_id):
     rader = conn.execute("""
         SELECT h.beskrivning, bh.status, bh.lagrum, bh.motivering,
                (SELECT COUNT(*) FROM maskning m JOIN fil f ON f.id = m.fil_id
-                WHERE f.handling_id = h.id AND m.status = 'FORSLAG') AS rutor
+                WHERE f.handling_id = h.id AND m.status = 'FORSLAG' AND m.publik = 0) AS rutor
         FROM begaran_handling bh JOIN handling h ON h.id = bh.handling_id
         WHERE bh.begaran_id = ? ORDER BY h.id""", (begaran_id,)).fetchall()
     ej_ut = [r for r in rader if r["status"] in ("DELVIS", "SEKRETESS")]

@@ -759,23 +759,6 @@ def test_listan_over_elevarenden_tvattar_rubriken_mot_arendets_deltagare(env):
         assert "Quistrom" not in text and "Zelda" not in text and "Oro för V" in text, (roll, text)
 
 
-def test_portalen_visar_inte_ett_dokument_med_en_sida_utan_text(env):
-    import os
-    import pymupdf
-    from diarium import bladdra
-    from diarium.store import Store
-    store = Store(os.environ["DIARIUM_STORE"])
-    d = pymupdf.open()
-    d.new_page().insert_text((50, 80), "Protokoll från mötet")
-    skann = pymupdf.open()
-    skann.new_page().insert_text((50, 80), "Brev från Lina Berg")
-    pix = skann[0].get_pixmap(dpi=72)
-    d.new_page().insert_image(pymupdf.Rect(0, 0, 595, 842), stream=pix.tobytes("png"))
-    sha = store.write(d.tobytes())
-    bladdra._svarta.cache_clear()
-    assert bladdra._svarta(sha, sha, (), ()) is None
-
-
 def test_aterstallning_fran_en_export_gor_om_gallringen_efter_exporten(env, tmp_path, monkeypatch):
     _, db = env
     from test_backup_jobb import _kor, _mapp

@@ -84,10 +84,10 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `GET` | `/hamta/{token}` | public (the link) | The public download page for a released decision (opening it does not count as a download) |
 | `POST` | `/hamta/{token}` | public (the link) | Download the released documents (counts as one use); refused (410) if the request has become sensitive since the link was made |
 | `GET` | `/handlingar/{id}` | logged in (REVISOR reads) | A document |
-| `GET` | `/handlingar/oppet-kopia` | ADMIN | All documents whose blacked-out copies wait for the registrar. The link on Idag leads here when there is more than one |
-| `GET` | `/handlingar/{id}/oppet-kopia` | ADMIN | The blacked-out copies that the open diary (`/oppet`) will show, with the forms to approve them or not show them (säkerhetsgranskningen pass 03, punkt 10), and a link to the next one that waits. A file that cannot be blacked out safely (a scan) cannot be approved |
-| `GET` | `/handlingar/{id}/oppet-kopia/{fil_id}` | ADMIN | One blacked-out copy as PDF (`no-store`), before approval. 404 when the file is not public |
-| `POST` | `/api/handlingar/{id}/oppet-kopia` | ADMIN | Approve the blacked-out copies (`summa` = fingerprint of the files and what is blacked out). 204 + `HX-Refresh`; 409 when something changed since the page was shown, or when no file can be shown. Until then `/oppet/filer/…` answers 404. Logged |
+| `GET` | `/handlingar/oppet-kopia` | ADMIN | All documents whose public copies wait for the registrar. The link on Idag leads here when there is more than one |
+| `GET` | `/handlingar/{id}/oppet-kopia` | ADMIN | The copies that the open diary (`/oppet`) will show, with the masking tool, the forms to approve them or not show them (säkerhetsgranskningen pass 03, punkt 10), and a link to the next one that waits. Only what a secrecy rule protects is masked. A marked document without a box cannot be approved |
+| `GET` | `/handlingar/{id}/oppet-kopia/{fil_id}` | ADMIN | One public copy as PDF (`no-store`), before approval. 404 when the file is not public |
+| `POST` | `/api/handlingar/{id}/oppet-kopia` | ADMIN | Approve the copies (`summa` = fingerprint of the files and the boxes). 204 + `HX-Refresh`; 409 when something changed since the page was shown, or when no file can be shown. Until then `/oppet/filer/…` answers 404. Logged |
 | `POST` | `/api/handlingar/{id}/oppet-kopia/neka` | ADMIN | Do not show the files in the open diary (`summa` as above). Also takes back an approval. The document stays in the open diary without a file. 204 + `HX-Refresh`; 409 when something changed. Logged |
 | `GET` | `/handlingar/{id}/ai-lage` | ADMIN, BESLUTSFATTARE | The AI's state for a document (polled while it works) |
 | `GET` | `/begaran/{id}/ai-lage` | Logged in | Whether the AI has finished searching for a request (polled every 5 s; `HX-Refresh` when done, else 204) |
@@ -223,7 +223,7 @@ curl -s -H "Authorization: Bearer $KOD" "https://diarium.skolan.se/api/sok?q=pro
 | `POST` | `/api/begaran/{id}/overvaganden` | ADMIN, BESLUTSFATTARE | The AI drafts the school's considerations (Skolans överväganden) for the decision, from the assessment of each handling. Returns JSON `{"text": ...}`, `null` when everything is released or the AI does not answer. Nothing is saved |
 | `POST` | `/api/begaran/{id}/forbehall-kontroll` | ADMIN, BESLUTSFATTARE (`kan_besluta`) | Advisory legal and safety check of a draft reservation (10 kap. 14 § OSL). Fields `forbehall` (required), optional `forbehall_lagrum` and `motivering`. Runs deterministic checks (anonymous requester, student full names, shortness, missing restriction, lagrum) plus optional local LLM review. Returns JSON `{"ok", "varningar", "kommentar", "forslag", "ai_svarade"}`. Nothing is saved |
 | `GET` | `/api/idag` | ADMIN, BESLUTSFATTARE | Unreviewed documents and open requests with target times (JSON) |
-| `POST` | `/api/maskning` | ADMIN, BESLUTSFATTARE | Add masking boxes (a text, or a drawn box) |
+| `POST` | `/api/maskning` | ADMIN, BESLUTSFATTARE | Add masking boxes (a text, or a drawn box) to a document in an open request, or with `publik=1` to the public version |
 | `POST` | `/api/maskning/{id}/ta-bort` | ADMIN, BESLUTSFATTARE | Remove a masking box before the decision |
 | `POST` | `/api/maskning/{id}/lagrum` | ADMIN, BESLUTSFATTARE | Change the lagrum of a masking box before the decision (`lagrum`) |
 | `POST` | `/api/maskningar/{id}/godkann` | ADMIN, BESLUTSFATTARE | Approve a masking (delegation and step-up) |

@@ -571,20 +571,20 @@ def tool_tjanst_ai_klar(tjanstebegaran_id: int, sokord: list | None = None, val:
 
 
 @mcp.tool(name="maskning_foresla")
-def tool_maskning_foresla(fil_id: int, rutor: list) -> dict:
-    """Föreslå maskning. Varje ruta: {text, lagrum} (servern hittar texten som hela ord på alla sidor), {text, lagrum, sida} (sida räknas från 0) eller {text, lagrum, hela_ord: false} (också en del av ett ord). Koordinater {sida,x0,y0,x1,y1,lagrum} går också."""
+def tool_maskning_foresla(fil_id: int, rutor: list, publik: bool = False) -> dict:
+    """Föreslå maskning. Varje ruta: {text, lagrum} (servern hittar texten som hela ord på alla sidor), {text, lagrum, sida} (sida räknas från 0) eller {text, lagrum, hela_ord: false} (också en del av ett ord). Koordinater {sida,x0,y0,x1,y1,lagrum} går också. publik: allmänhetens version när handlingen klassas, inte en begäran."""
     _check_rate()
     from .store import get_store
     store = get_store()
     conn = connect(_get_db_path())  # auth done in AuthMiddleware
     try:
-        args = {"fil_id": fil_id, "rutor": rutor}
+        args = {"fil_id": fil_id, "rutor": rutor, "publik": publik}
         _audit(conn, "maskning_foresla", args, _vem())
         from .service import begransade
         fil = conn.execute("SELECT handling_id FROM fil WHERE id = ?", (fil_id,)).fetchone()
         if fil and fil["handling_id"] in begransade(conn):
             raise ValueError(f"handling {fil['handling_id']} har begränsad behandling (artikel 18): AI-stödet använder den inte")
-        maskning_foresla(conn, fil_id, rutor, aktor=("AI", _vem()), store=store)
+        maskning_foresla(conn, fil_id, rutor, aktor=("AI", _vem()), store=store, publik=publik)
         return {"fil_id": fil_id}
     finally:
         conn.close()

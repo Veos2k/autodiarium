@@ -272,3 +272,38 @@ def test_maskning_tar_inte_med_raden_under():
     ut = redact.apply_redactions(doc.tobytes(), [{"sida": 0, "x0": rc.x0, "y0": rc.y0 - 1, "x1": rc.x1, "y1": rc.y1 + 1,
                                                   "lagrum": ""}])
     assert morkt(ut) >= fore * 0.9, "raden under ska stå kvar"
+
+
+def test_allmanhetens_version_foreslas_nar_handlingen_klassas(monkeypatch):
+    """ÖD3 (docs/plan/2026-12-23_oppet_diarium_maskning.md): hittar sekretessprövningen ett lagrum föreslås maskning för en
+    okänd sökande, också med de andra lagrummen som prövningen hittade. Hittar den inget maskas inget."""
+    funna, fragor, sparade = ["OSL 23:2 st.2", "OSL 21:3"], [], []
+    verktyg = _verktyg(sparade)
+
+    async def call_tool(namn, args):
+        if namn == "sekretess_att_prova":
+            return [17]
+        if namn == "sekretess_forslag_spara":
+            return {"ok": True}
+        return await verktyg(namn, args)
+
+    async def kanslighet(text, llm):
+        return list(funna), "Eleven pekas ut."
+
+    async def kontrollera(sekretess_text, text, lagrum, skal, llm=None):
+        return lagrum, False, "Stämmer."
+
+    async def llm(prompt, system, schema):
+        fragor.append(prompt)
+        return {"rutor": [{"text": "Gustav", "lagrum": "OSL 23:2 st.2"}, {"text": "Olivia", "lagrum": "OSL 21:3"}], "skal": ""}
+
+    monkeypatch.setattr(agent, "granska_kanslighet", kanslighet)
+    monkeypatch.setattr(agent, "kontrollera_lagrum", kontrollera)
+    monkeypatch.setattr(agent, "_SEKR_MISSLYCKADE", {})
+    asyncio.run(agent.sekretess_natt_once(call_tool, llm, "katalog"))
+    assert "allmänheten: en okänd person" in fragor[-1]
+    assert {(r["text"], r["lagrum"]) for a in sparade for r in a["rutor"]} >= {("Gustav", "OSL 23:2 st.2"), ("Olivia", "OSL 21:3")}
+    assert all(a["publik"] is True for a in sparade)
+    funna.clear(); sparade.clear()
+    asyncio.run(agent.sekretess_natt_once(call_tool, llm, "katalog"))
+    assert sparade == []

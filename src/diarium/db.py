@@ -163,7 +163,8 @@ CREATE TABLE IF NOT EXISTS maskning (
     lagrum TEXT,
     kalla TEXT NOT NULL DEFAULT 'AI',
     status TEXT NOT NULL DEFAULT 'FORSLAG',
-    beslut_id INTEGER REFERENCES beslut(id)
+    beslut_id INTEGER REFERENCES beslut(id),
+    publik INTEGER NOT NULL DEFAULT 0
 );
 
 -- Filer som diarium-watch har läst i inlämningsmapparna: samma fil registreras aldrig två gånger (2026-10-19).
@@ -1519,6 +1520,10 @@ def _nya_kolumner(conn):
     mask_cols = [r[1] for r in conn.execute("PRAGMA table_info(maskning)")]
     if mask_cols and "skapad_av" not in mask_cols:
         conn.execute("ALTER TABLE maskning ADD COLUMN skapad_av TEXT")
+    # Allmänhetens version: rutor som görs när handlingen klassas, inte för en begäran
+    # (docs/plan/2026-12-23_oppet_diarium_maskning.md, ÖD3).
+    if mask_cols and "publik" not in mask_cols:
+        conn.execute("ALTER TABLE maskning ADD COLUMN publik INTEGER NOT NULL DEFAULT 0")
     # nya kolumner för notis
     notis_cols = [r[1] for r in conn.execute("PRAGMA table_info(notis)")]
     if notis_cols and "anvandare_id" not in notis_cols:

@@ -1,5 +1,5 @@
 """Inlämningsmappar, Bläddra och det öppna diariet (användaren 2026-10-10). Det öppna diariet visar bara det som är
-säkert utan inloggning: granskat, allmänt, sekretessen prövad, och med markering bara den maskerade versionen."""
+säkert utan inloggning: granskat, allmänt, sekretessen prövad, och med markering bara en maskerad version."""
 import os
 import re
 import sqlite3
@@ -33,7 +33,7 @@ def _publik_handling(db):
 
 
 def _godkann_oppet(client, hid):
-    """Registratorn läser de svärtade kopiorna och godkänner dem, som på sidan (pass 03, punkt 10)."""
+    """Registratorn läser kopiorna och godkänner dem, som på sidan (pass 03, punkt 10)."""
     from bs4 import BeautifulSoup
     logga_in(client, "ADMIN")
     s = BeautifulSoup(client.get(f"/handlingar/{hid}/oppet-kopia").text, "html.parser")
@@ -45,9 +45,8 @@ def _godkann_oppet(client, hid):
 
 
 def test_en_fil_visas_forst_nar_registratorn_har_godkant_kopian(env):
-    """Säkerhetsgranskningen pass 03, punkt 10: svärtningen hittar bara namnen i avsändare, mottagare och upprättad
-    av. Ett namn i själva texten ser bara en människa. Därför visar det öppna diariet en fil först när registratorn har
-    läst den svärtade kopian. Ändras det som svärtas, gäller godkännandet inte längre."""
+    """Säkerhetsgranskningen pass 03, punkt 10: AI-stödet kan missa något som en sekretessregel skyddar. Därför visar det
+    öppna diariet en fil först när registratorn har läst kopian. Ändras maskningen, gäller godkännandet inte längre."""
     from bs4 import BeautifulSoup
     client, db = env
     anonym = TestClient(client.app)
@@ -82,14 +81,21 @@ def test_en_fil_visas_forst_nar_registratorn_har_godkant_kopian(env):
     assert f"/oppet/filer/{fil}" in anonym.get(f"/oppet/handlingar/{hid}").text
     assert anonym.get(f"/oppet/filer/{fil}").status_code == 200
     assert "Kopian är godkänd" in client.get(f"/handlingar/{hid}/oppet-kopia").text
-    # En ny avsändare ändrar det som svärtas: godkännandet gäller inte, och den gamla summan avvisas.
-    _sql(db, "UPDATE handling SET avsandare = 'Nils Nyman' WHERE id = ?", hid)
+    # Ändrat medvetet (användaren 2026-12-23, docs/plan/2026-12-23_oppet_diarium_maskning.md):
+    # avsändaren styr inte längre vad som maskas. En ny ruta gör det: godkännandet gäller inte, och den gamla summan avvisas.
+    assert _maska(client, fil).status_code == 200
     assert anonym.get(f"/oppet/filer/{fil}").status_code == 404
     r = client.post(f"/api/handlingar/{hid}/oppet-kopia", data={"summa": summa},
                     headers={"X-CSRF": client.cookies.get("csrf")})
     assert r.status_code == 409, r.text
     _godkann_oppet(client, hid)
     assert anonym.get(f"/oppet/filer/{fil}").status_code == 200
+
+
+def _maska(client, fil, **falt):
+    """Rita en ruta i allmänhetens version, som på sidan Kopian i det öppna diariet."""
+    data = {"fil_id": fil, "publik": "1", "lagrum": "OSL 23:2", "sida": 0, "x0": 10, "y0": 10, "x1": 60, "y1": 30, **falt}
+    return client.post("/api/maskning", data=data, headers={"X-CSRF": client.cookies.get("csrf")})
 
 
 def _oppet_form(client, hid, form_id):
@@ -122,8 +128,7 @@ def _tre_som_vantar(client, db):
             _sql(db, "UPDATE handling SET granskad_av = '1', allman_status = 'ALLMAN', sekretess_lagrum = NULL, "
                      "sekretess_falt = NULL, sekretess_ai_at = '2027-01-01', auto_godkand_at = NULL, gallrad_at = NULL, "
                      "makulerad_at = NULL WHERE id = ?", hid)
-            filer = bladdra.publika_filer(conn, hid)
-            if bladdra.att_godkanna(conn, hid) and all(bladdra.fil_kan_visas_publikt(conn, f["id"]) for f in filer):
+            if bladdra.att_godkanna(conn, hid):
                 ids.append(hid)
             else:
                 _sql(db, "UPDATE handling SET granskad_av = NULL WHERE id = ?", hid)
@@ -136,13 +141,13 @@ def _tre_som_vantar(client, db):
 
 
 def test_lanken_med_flera_kopior_visar_alla(env):
-    """Användaren 2026-12-23: Idag sa "Läs 9 svärtade kopior", men länken gick till en enda handling och sidan sa inget
+    """Användaren 2026-12-23: Idag sa "Läs 9 kopior", men länken gick till en enda handling och sidan sa inget
     om de andra. Antalet i länken och antalet i listan ska vara samma, och från en kopia går det att nå nästa."""
     from bs4 import BeautifulSoup
     client, db = env
     ids = _tre_som_vantar(client, db)
     a = BeautifulSoup(client.get("/").text, "html.parser").select_one('#att-gora a[href*="/oppet-kopia"]')
-    assert "Läs 3 svärtade kopior" in a.get_text(" ", strip=True)
+    assert "Läs 3 kopior" in a.get_text(" ", strip=True)
     s = BeautifulSoup(client.get(a["href"]).text, "html.parser")
     assert [x["href"] for x in s.select("#oppet-kopior a[href]")] == [f"/handlingar/{i}/oppet-kopia" for i in ids]
     # Efter ett beslut om den första leder sidan vidare till nästa, och listan har två kvar.
@@ -170,7 +175,7 @@ def test_registratorn_kan_valja_att_inte_visa_filen(env):
     s, _ = _oppet_form(client, hid, "oppet-neka")
     assert "Filen visas inte i det öppna diariet" in s.select_one("#oppet-nekad").get_text(" ", strip=True)
     a = BeautifulSoup(client.get("/").text, "html.parser").select_one('#att-gora a[href*="/oppet-kopia"]')
-    assert "Läs 2 svärtade kopior" in a.get_text(" ", strip=True)
+    assert "Läs 2 kopior" in a.get_text(" ", strip=True)
     # Handlingen står kvar i det öppna diariet, men utan fil.
     sida = anonym.get(f"/oppet/handlingar/{hid}")
     assert sida.status_code == 200 and "/oppet/filer/" not in sida.text
@@ -186,11 +191,12 @@ def test_registratorn_kan_valja_att_inte_visa_filen(env):
     assert _skicka(client, form).status_code == 204
     assert "/oppet/filer/" not in anonym.get(f"/oppet/handlingar/{hid}").text
     # Ändras det som skulle visas, gäller valet inte längre: registratorn får läsa den nya kopian.
-    _sql(db, "UPDATE handling SET avsandare = 'Nils Nyman' WHERE id = ?", hid)
+    # Ändrat medvetet (användaren 2026-12-23, docs/plan/2026-12-23_oppet_diarium_maskning.md): det är rutorna som avgör, inte avsändaren.
     from diarium import bladdra
     from diarium.api import get_db
     conn = get_db()
     try:
+        assert _maska(client, bladdra.publika_filer(conn, hid)[0]["id"]).status_code == 200
         assert bladdra.att_godkanna(conn, hid) == [hid]
     finally:
         conn.close()
@@ -202,21 +208,142 @@ def test_registratorn_kan_valja_att_inte_visa_filen(env):
                            headers={"X-CSRF": client.cookies.get("csrf")}).status_code == 403, roll
 
 
-def test_en_skannad_fil_kan_inte_godkannas(env, monkeypatch):
-    """En skannad sida går inte att svärta säkert, så allmänheten ser den aldrig. Då får sidan inte erbjuda ett
-    godkännande som säger att allmänheten kan läsa kopian. Registratorn kan ta bort den ur kön."""
-    from diarium import bladdra
+def _ny_pdf(db, rader_, skannad=False):
+    """En inkommen PDF som är granskad, allmän och prövad. skannad: sidan är en bild utan text."""
+    import pymupdf
+    from diarium.db import connect
+    from diarium.intake import ingest
+    from diarium.store import get_store
+    d = pymupdf.open()
+    p = d.new_page()
+    for i, rad in enumerate(rader_):
+        p.insert_text((50, 80 + 30 * i), rad, fontsize=12)
+    if skannad:
+        s = pymupdf.open()
+        s.new_page().insert_image(pymupdf.Rect(0, 0, 595, 842), stream=p.get_pixmap(dpi=100).tobytes("png"))
+        d = s
+    data = d.tobytes()
+    conn = connect(db)
+    try:
+        hid = ingest(conn, get_store(), data, "brev.pdf", "application/pdf")
+    finally:
+        conn.close()
+    _sql(db, "UPDATE handling SET granskad_av = '1', granskad_at = '2027-01-01', auto_godkand_at = NULL, beskrivning = "
+             "'Brev till skolan', allman_status = 'ALLMAN', sekretess_lagrum = NULL, sekretess_falt = NULL, "
+             "sekretess_ai_at = '2027-01-01' WHERE id = ?", hid)
+    return hid, data
+
+
+def _portalens_filer(anonym, hid):
+    r = anonym.get(f"/oppet/handlingar/{hid}")
+    return [anonym.get(f"/oppet/filer/{f}").content for f in re.findall(r"/oppet/filer/(\d+)", r.text)]
+
+
+def _portal_pa(client):
+    logga_in(client, "ADMIN")
+    assert client.post("/api/installningar/uppgifter", data={"portal": "pa"},
+                       headers={"X-CSRF": client.cookies.get("csrf")}).status_code == 204
+
+
+def test_inget_maskas_utan_en_sekretessregel(env):
+    """Användaren 2026-12-23: företagsnamn, personal, e-post och raderna Från/Till var svarta. Allt är offentligt om inte
+    en sekretessregel gäller (ÖD1), så filen visas som den är. Det gäller också en skannad sida (ÖD5)."""
     client, db = env
-    hid = _tre_som_vantar(client, db)[0]
-    monkeypatch.setattr(bladdra, "_kan_svarta", lambda *a: False)
-    s, godkann = _oppet_form(client, hid, "oppet-godkann")
-    assert godkann is None and "går inte att visa" in s.select_one("#oppet-gar-inte").get_text(" ", strip=True)
-    neka = s.select_one("form#oppet-neka")
-    summa = neka.select_one("input[name=summa]")["value"]
-    r = client.post(f"/api/handlingar/{hid}/oppet-kopia", data={"summa": summa},
-                    headers={"X-CSRF": client.cookies.get("csrf")})
-    assert r.status_code == 409, r.text
-    assert _skicka(client, neka).status_code == 204
+    _portal_pa(client)
+    anonym = TestClient(client.app)
+    for skannad in (False, True):
+        hid, data = _ny_pdf(db, ["Från: Karin Ek <karin@bygg.example>", "Till: rektor@skolan.example", "Bygg AB, 070-123 45 67"],
+                            skannad)
+        _godkann_oppet(client, hid)
+        filer = _portalens_filer(anonym, hid)
+        assert len(filer) == 1, skannad
+        if not skannad:
+            assert filer == [data], "filen är inte ändrad"
+
+
+def test_sekretessmarkerad_handling_maskas_av_registratorn_och_godkanns(env):
+    """ÖD3 och ÖD4: en sekretessmarkerad handling syns i det öppna diariet först när den har maskningsrutor och
+    registratorn har godkänt kopian. Resten av sidan är kvar."""
+    import pymupdf
+    from bs4 import BeautifulSoup
+    client, db = env
+    _portal_pa(client)
+    anonym = TestClient(client.app)
+    hid, _ = _ny_pdf(db, ["Elsa Andersson har dyslexi.", "Offerten kom från Bygg AB."])
+    _sql(db, "UPDATE handling SET sekretess_lagrum = '[\"OSL 23:2\"]' WHERE id = ?", hid)
+    # Utan rutor går kopian inte att godkänna, men det går att maska på sidan.
+    s, form = _oppet_form(client, hid, "oppet-godkann")
+    assert form is None and "saknar maskerad version" in s.select_one("#oppet-hinder").get_text(" ")
+    fil = s.select_one(".maska-form input[name=fil_id]")["value"]
+    assert client.get(f"/handlingar/{hid}/oppet-kopia/{fil}").status_code == 404
+    assert s.select_one(".maska-form option[selected]")["value"] == "OSL 23:2"
+    assert _maska(client, fil, text="Elsa Andersson har dyslexi", sida="").status_code == 200
+    # Maskad men inte läst: allmänheten ser varken handlingen eller filen.
+    assert anonym.get(f"/oppet/handlingar/{hid}").status_code == 404
+    assert anonym.get(f"/oppet/filer/{fil}").status_code == 404
+    _godkann_oppet(client, hid)
+    ut, = _portalens_filer(anonym, hid)
+    doc = pymupdf.open(stream=ut)
+    assert "Elsa" not in "".join(p.get_text() for p in doc)
+    svart = lambda y: min(doc[0].get_pixmap(clip=pymupdf.Rect(52, y - 8, 180, y), colorspace=pymupdf.csGRAY).samples)  # noqa: E731
+    ljus = lambda y: max(doc[0].get_pixmap(clip=pymupdf.Rect(52, y - 8, 180, y), colorspace=pymupdf.csGRAY).samples)  # noqa: E731
+    assert svart(80) < 60 and ljus(110) > 200, "namnet är täckt, raden om företaget är kvar"
+    # Tas rutan bort är handlingen omaskad igen, och då visas ingenting.
+    s = BeautifulSoup(client.get(f"/handlingar/{hid}/oppet-kopia").text, "html.parser")
+    bort = s.select_one('form[hx-post$="/ta-bort"]')["hx-post"]
+    for roll in ("REVISOR", "EHT"):
+        logga_in(client, roll)
+        assert client.post(bort, headers={"X-CSRF": client.cookies.get("csrf")}).status_code == 403, roll
+        assert _maska(client, fil).status_code == 403, roll
+    logga_in(client, "ADMIN")
+    assert client.post(bort, headers={"X-CSRF": client.cookies.get("csrf")}).status_code == 200
+    assert anonym.get(f"/oppet/handlingar/{hid}").status_code == 404
+    assert anonym.get(f"/oppet/filer/{fil}").status_code == 404
+
+
+def test_allmanhetens_rutor_kommer_inte_med_i_en_begaran(env):
+    """ÖD6: vid en begäran prövas handlingen på nytt. Allmänhetens rutor syns inte där och går inte att besluta om."""
+    client, db = env
+    _portal_pa(client)
+    hid, _ = _ny_pdf(db, ["Elsa Andersson har dyslexi."])
+    fil = rader(db, f"SELECT id FROM fil WHERE handling_id = {hid} AND roll = 'ORIGINAL'")
+    assert _maska(client, fil).status_code == 200
+    mid = rader(db, f"SELECT id FROM maskning WHERE fil_id = {fil}")
+    h = {"X-CSRF": client.cookies.get("csrf")}
+    bid = client.post("/api/begaran", json={"text": "Brevet", "kanal": "TELEFON"}, headers=h).json()["id"]
+    assert client.post(f"/api/begaran/{bid}/handlingar", data={"handling_ids": [hid]}, headers=h).status_code == 200
+    assert _maska(client, fil, publik="").status_code == 200
+    eget = rader(db, f"SELECT id FROM maskning WHERE fil_id = {fil} AND publik = 0")
+    sida = client.get(f"/beslut/{bid}").text
+    assert f"/api/maskning/{eget}/" in sida and f"/api/maskning/{mid}/" not in sida
+    logga_in(client, "BESLUTSFATTARE")
+    r = client.post(f"/api/begaran/{bid}/beslut", headers={"X-CSRF": client.cookies.get("csrf")}, json={
+        "typ": "DELVIS_AVSLAG", "fil_ids": [fil], "maskning_ids": [mid], "lagrum": ["OSL 23:2"], "motivering": "Prövad.",
+        "onskad_form": "HAMTAS", "onskad_form_vald": True, "sekretess_utlamnas": "nej",
+        "checklista": {"andra_system": True, "lagrum_varje_ruta": True, "resten_lamnas_ut": True}})
+    assert (r.status_code, r.headers.get("X-Fel-Falt")) == (400, "maskning_ids"), r.text
+
+
+def test_samma_ruta_laggs_inte_till_igen_nar_handlingen_provas_om(env):
+    """En ny sekretessprövning ger inga dubbla rutor, och en ruta som registratorn har tagit bort kommer inte tillbaka."""
+    from diarium.db import connect
+    from diarium.service import maskning_foresla
+    from diarium.store import get_store
+    client, db = env
+    logga_in(client, "ADMIN")
+    hid, _ = _ny_pdf(db, ["Elsa Andersson har dyslexi."])
+    fil = rader(db, f"SELECT id FROM fil WHERE handling_id = {hid} AND roll = 'ORIGINAL'")
+    conn = connect(db)
+    try:
+        def foresla():
+            maskning_foresla(conn, fil, [{"text": "dyslexi", "lagrum": "OSL 23:2"}], store=get_store(), publik=True)
+            return [tuple(r) for r in conn.execute("SELECT id, status FROM maskning WHERE fil_id = ?", (fil,))]
+        (mid, _), = foresla()
+        assert foresla() == [(mid, "FORSLAG")]
+        assert client.post(f"/api/maskning/{mid}/ta-bort", headers={"X-CSRF": client.cookies.get("csrf")}).status_code == 200
+        assert foresla() == [(mid, "BORTTAGEN")]
+    finally:
+        conn.close()
 
 
 def test_oppet_diarium_visar_bara_det_som_ar_sakert(env):
@@ -228,7 +355,7 @@ def test_oppet_diarium_visar_bara_det_som_ar_sakert(env):
     assert client.post("/api/installningar/uppgifter", data={"portal": "pa"}, headers=h).status_code == 204
     hid = _publik_handling(db)
     r = anonym.get(f"/oppet/handlingar/{hid}")
-    assert r.status_code == 200 and "Avsändare, mottagare och andra personuppgifter visas inte" in r.text
+    assert r.status_code == 200 and "Avsändare och mottagare visas inte" in r.text
     assert rader(db, f"SELECT avsandare FROM handling WHERE id = {hid}") not in r.text.split("<main")[1] \
         if rader(db, f"SELECT avsandare FROM handling WHERE id = {hid}") else True
     sida = anonym.get("/oppet")
@@ -339,9 +466,11 @@ def test_inlamningsmappar(env, tmp_path_factory, monkeypatch):
     assert str(mapp) not in client.get("/installningar").text.split('id="inlamningsmappar"')[1].split("</details>")[0]
 
 
-def test_portalens_pdf_saknar_personuppgifter_och_begaran_fran_portalen(env, monkeypatch):
-    """Portalens kopia har namn och e-post svärtade och är bilder. Vem som helst kan begära ut handlingen därifrån
-    (användaren 2026-10-10)."""
+def test_portalens_sida_saknar_avsandaren_och_begaran_fran_portalen(env, monkeypatch):
+    """Portalens sida visar inte avsändaren, och den som är inloggad kan begära ut handlingen därifrån (användaren
+    2026-10-10). Ändrat medvetet (användaren 2026-12-23, docs/plan/2026-12-23_oppet_diarium_maskning.md):
+    filen svärtas inte längre för namn, e-post, telefon och personnummer. Det provas i
+    test_inget_maskas_utan_en_sekretessregel."""
     import sqlite3
     import pymupdf
     from diarium import bladdra
@@ -356,34 +485,13 @@ def test_portalens_pdf_saknar_personuppgifter_och_begaran_fran_portalen(env, mon
     hid = _publik_handling(db)
     c.execute("UPDATE handling SET avsandare = 'Lina Berg <lina.b@example.se>' WHERE id = ?", (hid,))
     c.commit()
-    bladdra._svarta.cache_clear()
-    # Ändrat medvetet (säkerhetsgranskningen pass 03, punkt 10): filen visas först när registratorn har godkänt den
-    # svärtade kopian.
+    # Ändrat medvetet (säkerhetsgranskningen pass 03, punkt 10): filen visas först när registratorn har godkänt kopian.
     _godkann_oppet(client, hid)
     sida = anonym.get(f"/oppet/handlingar/{hid}").text
     assert "lina" not in sida.lower()
     fil = re.search(r'/oppet/filer/(\d+)', sida).group(1)
     r = anonym.get(f"/oppet/filer/{fil}")
     assert r.status_code == 200 and "handling-" in r.headers["content-disposition"]
-    pdf = pymupdf.open(stream=r.content)
-    assert not "".join(p.get_text() for p in pdf).strip(), "sidorna är bilder, ingen text att kopiera"
-    # Svärtningen själv: en PDF med namn, e-post, telefon och personnummer.
-    doc = pymupdf.open()
-    p = doc.new_page()
-    for i, rad in enumerate(["Från: Lina Berg <lina.b@example.se>", "Till: arkiv@skolan.example", "Datum: 2027-02-08",
-                             "Ring mig på 070-123 45 67, pnr 120101-1234.", "Hälsningar Lina",
-                             "Org.nr 556000-0000. Styrelsen beslutar."]):
-        p.insert_text((50, 60 + 16 * i), rad, fontsize=11)
-    rutor, text = bladdra._rutor(doc, ("Lina Berg", "lina.b@example.se"), ("lina", "berg"))
-    assert text
-    for s, rc in rutor:
-        doc[s].add_redact_annot(rc)
-    doc[0].apply_redactions()
-    kvar = doc[0].get_text()
-    for bort in ("Lina", "lina.b@", "arkiv@", "070-123", "120101-1234"):
-        assert bort not in kvar, bort
-    for star in ("Från:", "Till:", "Datum: 2027-02-08", "556000-0000", "Styrelsen beslutar"):
-        assert star in kvar, star
     # Portalen söker inte i dokumentens text: en träff skulle visa att namnet står i en handling.
     assert f"/oppet/handlingar/{hid}" not in anonym.get("/oppet?q=lina.b").text
 

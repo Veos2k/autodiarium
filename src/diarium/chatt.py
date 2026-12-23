@@ -2067,7 +2067,7 @@ def sidans_sammanhang(conn, sida, user=None):
                                   else namn.get(str(av)) or "en användare")
                 rutor = [dict(x) for x in conn.execute(
                     "SELECT m.status, m.lagrum, COUNT(*) AS antal FROM maskning m JOIN fil f ON f.id = m.fil_id "
-                    "WHERE f.handling_id = ? GROUP BY m.status, m.lagrum", (r["handling_id"],))]
+                    "WHERE f.handling_id = ? AND m.publik = 0 GROUP BY m.status, m.lagrum", (r["handling_id"],))]
                 if rutor:
                     r["maskningsrutor"] = rutor
                 d["handlingar"].append(r)
@@ -2155,8 +2155,8 @@ SIDOR = [
     (r"/begaran/(\d+)/overklaga", "Överklagande i begäran {0}"),
     (r"/beslut/(\d+)", "Beslut i begäran {0}"),
     (r"/handlingar/(\d+)", "handling {0}"),
-    (r"/handlingar/oppet-kopia", "listan med svärtade kopior som registratorn ska läsa för det öppna diariet"),
-    (r"/handlingar/(\d+)/oppet-kopia(?:/\d+)?", "svärtad kopia av handling {0} för det öppna diariet"),
+    (r"/handlingar/oppet-kopia", "listan med kopior som registratorn ska läsa för det öppna diariet"),
+    (r"/handlingar/(\d+)/oppet-kopia(?:/\d+)?", "kopian av handling {0} för det öppna diariet"),
     (r"/arenden/(\d+)", "ärende {0}"),
     (r"/klagomal", "Klagomål till huvudman (översikt)"),
     (r"/klagomal/(\d+)", "klagomål {0}"),

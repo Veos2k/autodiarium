@@ -3346,7 +3346,7 @@ async def begaran_beslut(request: Request, id: int):
             raise HTTPException(400, "Kontrollera att handlingen hör till begäran. Kryssa sedan i rutan.",
                                 headers={"X-Fel-Falt": "ai_invandning_last"})
         rutor = [dict(r) for r in conn.execute(
-            f"SELECT id, lagrum FROM maskning WHERE id IN ({','.join('?' * len(maskning_ids))})", maskning_ids)] \
+            f"SELECT id, lagrum FROM maskning WHERE publik = 0 AND id IN ({','.join('?' * len(maskning_ids))})", maskning_ids)] \
             if maskning_ids else []
         if len(rutor) != len(maskning_ids) or any(not r["lagrum"] for r in rutor):
             raise HTTPException(400, "Varje maskningsruta måste ha ett lagrum.", headers={"X-Fel-Falt": "maskning_ids"})
@@ -5583,7 +5583,7 @@ def _gallringsstopp_fel(e):
 
 @app.post("/api/handlingar/{id}/oppet-kopia")
 async def handling_oppet_kopia_godkann(request: Request, id: int):
-    """Registratorn godkänner de svärtade kopiorna för det öppna diariet (säkerhetsgranskningen pass 03, punkt 10)."""
+    """Registratorn godkänner kopiorna för det öppna diariet (säkerhetsgranskningen pass 03, punkt 10)."""
     from . import bladdra
     from .eht_anonym import Andrad
     user = require_role(request, "ADMIN")
@@ -6060,9 +6060,16 @@ async def maskning_lagg_till(request: Request):
         fil = conn.execute("SELECT sha256 FROM fil WHERE id = ?", (fil_id,)).fetchone()
         if not fil:
             raise HTTPException(404, "Filen finns inte.")
-        lamnad = conn.execute("""SELECT 1 FROM begaran_handling bh JOIN fil f ON f.handling_id = bh.handling_id
-            JOIN begaran b ON b.id = bh.begaran_id WHERE f.id = ? AND b.status = 'NY'""", (fil_id,)).fetchone()
-        if not lamnad:
+        # publik: allmänhetens version, som registratorn ändrar innan hen godkänner kopian
+        # (docs/plan/2026-12-23_oppet_diarium_maskning.md, ÖD4). Annars maskas bara en handling i en öppen begäran.
+        publik = form.get("publik") == "1"
+        if publik:
+            from .bladdra import publika_filer
+            hid = conn.execute("SELECT handling_id FROM fil WHERE id = ?", (fil_id,)).fetchone()[0]
+            if fil_id not in {f["id"] for f in publika_filer(conn, hid, att_maska=True) if f["roll"] != "MASKERAD"}:
+                raise HTTPException(409, "Filen är inte med i allmänhetens version av handlingen.")
+        elif not conn.execute("""SELECT 1 FROM begaran_handling bh JOIN fil f ON f.handling_id = bh.handling_id
+                JOIN begaran b ON b.id = bh.begaran_id WHERE f.id = ? AND b.status = 'NY'""", (fil_id,)).fetchone():
             raise HTTPException(409, "Du kan bara maska handlingar som är med i en öppen begäran.")
         try:
             doc = fitz.open(stream=get_store().read(fil["sha256"]), filetype="pdf")
@@ -6095,13 +6102,15 @@ async def maskning_lagg_till(request: Request):
             doc.close()
         with conn:
             for s, x0, y0, x1, y1 in rutor:
-                conn.execute("INSERT INTO maskning (fil_id, sida, x0, y0, x1, y1, lagrum, kalla, status, skapad_av) "
-                             "VALUES (?, ?, ?, ?, ?, ?, ?, 'ANVANDARE', 'FORSLAG', ?)",
-                         (fil_id, s, x0, y0, x1, y1, lagrum, str(user["id"])))
+                conn.execute("INSERT INTO maskning (fil_id, sida, x0, y0, x1, y1, lagrum, kalla, status, skapad_av, publik) "
+                             "VALUES (?, ?, ?, ?, ?, ?, ?, 'ANVANDARE', 'FORSLAG', ?, ?)",
+                         (fil_id, s, x0, y0, x1, y1, lagrum, str(user["id"]), int(publik)))
             logg(conn, "ANVANDARE", "CREATE", "maskning", fil_id, kanal="WEBB", aktor_id=str(user["id"]),
-                 efter=json.dumps({"antal": len(rutor), "lagrum": lagrum, "text": bool(text)}))
-            from .service import begaran_tidsmal_uppdatera_for_fil
-            begaran_tidsmal_uppdatera_for_fil(conn, fil_id, ("ANVANDARE", str(user["id"])))
+                 efter=json.dumps({"antal": len(rutor), "lagrum": lagrum, "text": bool(text),
+                                   **({"publik": True} if publik else {})}))
+            if not publik:
+                from .service import begaran_tidsmal_uppdatera_for_fil
+                begaran_tidsmal_uppdatera_for_fil(conn, fil_id, ("ANVANDARE", str(user["id"])))
     finally:
         conn.close()
     return JSONResponse({"antal": len(rutor)}, headers={"HX-Refresh": "true"})

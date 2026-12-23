@@ -1,34 +1,33 @@
 {% extends "base.html" %}
 {% from "_tillbaka.html" import tillbaka_lank %}
+{% from "_lagrumsguide.html" import lagrum_alternativ %}
+{% from "_ikoner.html" import tabort_knapp %}
+{% from "_zoom.html" import zoom_bar %}
 {% block title %}Kopian i det öppna diariet{% endblock %}
 {% block heading %}Kopian i det öppna diariet{% endblock %}
 {% block tillbaka %}{{ tillbaka_lank("/handlingar/" ~ h.id, "Till handlingen") }}{% endblock %}
 {% block content %}
-{# Svärtningen hittar bara namnen i avsändare, mottagare och upprättad av. En människa läser kopian innan
-   allmänheten ser den (säkerhetsgranskningen pass 03, punkt 10). #}
+{# Allt är offentligt om inte en sekretessregel gäller. AI-stödet föreslog maskningen när handlingen klassades, och
+   registratorn läser kopian innan allmänheten ser den (docs/plan/2026-12-23_oppet_diarium_maskning.md). #}
 <section class="kort" id="oppet-kopia" aria-labelledby="oppet-kopia-rubrik">
 <h2 id="oppet-kopia-rubrik">Handling {{ h.diarienr or h.id }}{% if h.beskrivning %}: {{ h.beskrivning }}{% endif %}</h2>
 {% if not filer %}
 <p>Det öppna diariet visar inga filer för handlingen.</p>
 {% if hinder %}<ul>{% for x in hinder %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
 {% else %}
-{% set visbara = filer | selectattr("kan_visas") | list %}
-{% if visbara %}
-<p>Det här är kopiorna som allmänheten kan läsa. Namnen i avsändare, mottagare och upprättad av är svärtade, och e-post, telefonnummer och personnummer. Andra namn i texten är inte svärtade.</p>
-<ul class="lankar">{% for f in visbara %}<li><a href="/handlingar/{{ h.id }}/oppet-kopia/{{ f.id }}" target="_blank" rel="noopener">Dokument{% if visbara | length > 1 %} {{ loop.index }}{% endif %} (PDF)</a></li>{% endfor %}</ul>
-{% endif %}
-{% if visbara | length < filer | length %}
-<p class="notis" id="oppet-gar-inte" role="note">{% if visbara %}{{ filer | length - visbara | length }} av filerna går inte att visa.{% else %}Filen går inte att visa i det öppna diariet.{% endif %} Den är till exempel inskannad, och då går det inte att svärta namnen säkert. Den som vill läsa den kan begära ut handlingen.</p>
-{% endif %}
-{% if lage == "godkand" %}
+<p>Allt i handlingen är offentligt om inte en sekretessregel gäller. Det svarta är det som AI-stödet eller du har maskat. Namn på företag, de som arbetar där och skolans personal maskas inte. Allmänheten ser också beskrivningen ovan.</p>
+{% if summa %}<ul class="lankar">{% for f in filer %}<li><a href="/handlingar/{{ h.id }}/oppet-kopia/{{ f.id }}" target="_blank" rel="noopener">Kopian{% if filer | length > 1 %} {{ loop.index }}{% endif %} (PDF)</a>{% if f.rutor %} – {{ f.rutor | length }} {{ "ruta" if f.rutor | length == 1 else "rutor" }} maskade{% endif %}</li>{% endfor %}</ul>{% endif %}
+{% if not summa %}
+<div class="notis varning" id="oppet-hinder" role="note">{% for x in hinder %}<p>{{ x }}</p>{% endfor %}</div>
+{% elif lage == "godkand" %}
 <p class="notis" id="oppet-godkand" role="status">Kopian är godkänd {{ h.publik_godkand_at | dag }}. Allmänheten kan läsa den.</p>
 {% elif lage == "nekad" %}
 <p class="notis" id="oppet-nekad" role="status">Filen visas inte i det öppna diariet. Du valde det {{ h.publik_nej_at | dag }}. Handlingen står kvar i listan utan fil, och den går att begära ut.</p>
-{% elif visbara %}
-<p class="notis varning" role="note">Står det kvar ett namn eller något annat som pekar ut en person? Godkänn inte. Välj Visa inte filen, maska handlingen eller markera sekretess.</p>
+{% else %}
+<p class="notis varning" role="note">Står det något som en sekretessregel skyddar, och som inte är maskat? Maska det nedan innan du godkänner. Ändrar du maskningen efter att du har godkänt, ska kopian läsas igen.</p>
 {% endif %}
-<div class="knapprad">
-{% if visbara and lage != "godkand" %}<form hx-post="/api/handlingar/{{ h.id }}/oppet-kopia" hx-disabled-elt="find button[type=submit]" id="oppet-godkann">
+{% if summa %}<div class="knapprad">
+{% if lage != "godkand" %}<form hx-post="/api/handlingar/{{ h.id }}/oppet-kopia" hx-disabled-elt="find button[type=submit]" id="oppet-godkann">
 <input type="hidden" name="summa" value="{{ summa }}">
 <button type="submit">Godkänn kopian</button>
 </form>{% endif %}
@@ -36,7 +35,61 @@
 <input type="hidden" name="summa" value="{{ summa }}">
 <button type="submit" class="sekundar">Visa inte filen</button>
 </form>{% endif %}
+</div>{% endif %}
+{% for f in filer if f.maskbar %}
+<article class="oppet-maskning" id="oppet-fil-{{ f.id }}" aria-label="Maskning i kopian{% if filer | length > 1 %} {{ loop.index }}{% endif %}">
+{% if f.rutor %}
+<p><strong>Maskningsrutor</strong></p>
+<ol class="rutlista">
+{% for r in f.rutor %}
+<li value="{{ r.nr }}">{% if r.text %}”{{ r.text }}”, {% endif %}sida {{ (r.sida or 0) + 1 }} – {{ r.lagrum }}
+<form hx-post="/api/maskning/{{ r.id }}/ta-bort" hx-disabled-elt="button" class="inline">{{ tabort_knapp("Ta bort ruta " ~ r.nr ~ " på sida " ~ ((r.sida or 0) + 1)) }}</form>
+<form hx-post="/api/maskning/{{ r.id }}/lagrum" hx-disabled-elt="button" class="inline ruta-lagrum">
+<label class="visually-hidden" for="ol-{{ r.id }}">Lagrum för ruta {{ r.nr }}</label>
+<select id="ol-{{ r.id }}" name="lagrum" required>{{ lagrum_alternativ(lagrum_lista, r.lagrum) }}</select>
+<button type="submit" class="sekundar">Byt lagrum</button>
+</form></li>
+{% endfor %}
+</ol>
+{% endif %}
+<details class="maska-mer">
+<summary>Maska mer</summary>
+<form class="maska-form" hx-post="/api/maskning" hx-disabled-elt="button" data-kraver-inmatning>
+<input type="hidden" name="fil_id" value="{{ f.id }}">
+<input type="hidden" name="publik" value="1">
+{% for n in ("sida", "x0", "y0", "x1", "y1") %}<input type="hidden" name="{{ n }}" value="">{% endfor %}
+<fieldset>
+<legend class="visually-hidden">Maska mer</legend>
+<p class="maska-hjalp"><small>Skriv en text, så maskas den överallt i filen. Eller rita en ruta på sidan: dra med musen eller med fingret.</small></p>
+<div class="maska-rad">
+<div class="form-row maska-vad"><label for="om-text-{{ f.id }}">Vad ska maskas?</label>
+<input type="text" id="om-text-{{ f.id }}" name="text">
+<p class="maska-ritad" hidden><span>Ritad ruta på sida <span class="maska-sida"></span></span>
+{{ tabort_knapp("Ta bort den ritade rutan", typ="button") }}</p></div>
+<div class="form-row"><label for="om-lagrum-{{ f.id }}">Lagrum</label>
+<select id="om-lagrum-{{ f.id }}" name="lagrum" required>{{ lagrum_alternativ(lagrum_lista, mask_lagrum) }}</select></div>
+<button type="submit">Spara</button>
 </div>
+</fieldset>
+</form>
+</details>
+{% if f.sidor | selectattr("maskinlast") | list %}<p class="notis skannad-sida" role="note"><strong>Skannad sida.</strong> Diariet har läst texten i bilden. Texten kan vara fel, så en sökning kan missa något. Läs sidan själv, och rita en ruta över det som inte blev maskat.</p>
+{% elif f.sidor | selectattr("utan_text") | list %}<p class="notis skannad-sida" role="note"><strong>Sidan är en bild utan text.</strong> Det går inte att söka i den. Rita en ruta över det som ska maskas.</p>{% endif %}
+<div class="lasram">
+{{ zoom_bar("zoom-o" ~ f.id, f.sidor | length) }}
+<div class="zoom-yta" id="zoom-o{{ f.id }}" data-zoom tabindex="0" aria-label="Filens sidor">
+<div class="sidor">
+{% for s in f.sidor %}
+<figure class="sidram" data-sida="{{ s.nr - 1 }}" data-w="{{ s.w }}" data-h="{{ s.h }}" style="aspect-ratio:{{ s.w }}/{{ s.h }}">
+<img class="sida" src="/filer/{{ f.id }}/sida/{{ s.nr }}.png" alt="Sida {{ s.nr }}"{% if not loop.first %} loading="lazy"{% endif %}>
+{% for r in s.rutor %}<div class="maskruta" data-nr="{{ r.nr }}" title="Ruta {{ r.nr }}: {{ r.lagrum }}" style="left:{{ r.left }}%;top:{{ r.top }}%;width:{{ r.width }}%;height:{{ r.height }}%">{{ r.lagrum }}</div>{% endfor %}
+</figure>
+{% endfor %}
+</div>
+</div>
+</div>
+</article>
+{% endfor %}
 {% endif %}
 {% if kvar %}<p id="oppet-kvar">{{ kvar }} {{ "kopia" if kvar == 1 else "kopior" }} kvar att läsa. <a id="oppet-nasta" href="/handlingar/{{ nasta }}/oppet-kopia">Nästa kopia</a>{% if kvar > 1 %} · <a href="/handlingar/oppet-kopia">Visa alla</a>{% endif %}</p>{% endif %}
 </section>

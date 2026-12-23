@@ -102,8 +102,8 @@ def test_revisor_lasratt_tillsyn_eht_plan_och_maskerad_forhand(env):
         for (hid,) in conn.execute("SELECT id FROM handling WHERE gallrad_at IS NULL AND makulerad_at IS NULL ORDER BY id").fetchall():
             for f in bladdra.publika_filer(conn, hid):
                 # Ändrat medvetet (pass 03, punkt 10): publik_pdf kräver nu registratorns godkännande. Revisorns
-                # förhandsvisning (/granskning) använder den svärtade kopian utan godkännande, svart_kopia.
-                if bladdra.svart_kopia(conn, f["id"]):
+                # förhandsvisning (/granskning) använder kopian utan godkännande, publik_kopia.
+                if bladdra.publik_kopia(conn, f["id"]):
                     pub_fid = f["id"]
                     break
             if pub_fid:

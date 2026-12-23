@@ -3512,7 +3512,7 @@ def begaran_att_granska(conn, max_antal=10):
         r.pop("begaran_text", None)
         r["sekretess_lagrum"] = json.loads(r["sekretess_lagrum"] or "[]")
         r["har_maskning"] = bool(conn.execute(
-            "SELECT 1 FROM maskning m JOIN fil f ON f.id = m.fil_id WHERE f.handling_id = ? AND m.status = 'FORSLAG' LIMIT 1",
+            "SELECT 1 FROM maskning m JOIN fil f ON f.id = m.fil_id WHERE f.handling_id = ? AND m.status = 'FORSLAG' AND m.publik = 0 LIMIT 1",
             (r["handling_id"],)).fetchone())
         ut.append(r)
     return ut
@@ -3739,8 +3739,9 @@ def begaran_ai_klar(conn, begaran_id, sokord=None, fel=None, ai_sokplatser=None,
 
 
 def maskning_foresla(conn, fil_id, rutor, aktor=("AI", None),
-                    modell=None, manual_version=None, store=None):
-    """Lägg in maskningsförslag. Status alltid FORSLAG.
+                    modell=None, manual_version=None, store=None, publik=False):
+    """Lägg in maskningsförslag. Status alltid FORSLAG. publik: allmänhetens version, som görs när handlingen
+    klassas och inte hör till någon begäran (docs/plan/2026-12-23_oppet_diarium_maskning.md, ÖD3).
     
     Varje ruta kan vara:
     - {sida, x0, y0, x1, y1, lagrum} – koordinater (gammal form)
@@ -3802,23 +3803,35 @@ def maskning_foresla(conn, fil_id, rutor, aktor=("AI", None),
             # Koordinat-baserad ruta
             all_rutor.append(ruta)
     
+    if publik:
+        # Prövas handlingen igen läggs samma ruta inte till en gång till, och en ruta som en människa har tagit bort
+        # kommer inte tillbaka.
+        finns = {(r[0], *(round(v, 1) for v in r[1:])) for r in conn.execute(
+            "SELECT sida, x0, y0, x1, y1 FROM maskning WHERE fil_id = ? AND publik = 1", (fil_id,))}
+        all_rutor = [r for r in all_rutor
+                     if (r["sida"], *(round(r[k], 1) for k in ("x0", "y0", "x1", "y1"))) not in finns]
+        if not all_rutor:
+            return
+
     with conn:
         for ruta in all_rutor:
             conn.execute("""
                 INSERT INTO maskning (fil_id, sida, x0, y0, x1, y1,
-                    lagrum, kalla, status)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 'AI', 'FORSLAG')
+                    lagrum, kalla, status, publik)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'AI', 'FORSLAG', ?)
             """, (
                 fil_id,
                 ruta.get("sida"),
                 ruta.get("x0"), ruta.get("y0"),
                 ruta.get("x1"), ruta.get("y1"),
-                ruta.get("lagrum")
+                ruta.get("lagrum"),
+                1 if publik else 0
             ))
         logg(conn, aktor[0], "CREATE", "maskning", fil_id,
-             efter=json.dumps({"antal": len(all_rutor)}),
+             efter=json.dumps({"antal": len(all_rutor), **({"publik": True} if publik else {})}),
              aktor_id=aktor[1], modell=modell, manual_version=manual_version)
-        begaran_tidsmal_uppdatera_for_fil(conn, fil_id, aktor)
+        if not publik:
+            begaran_tidsmal_uppdatera_for_fil(conn, fil_id, aktor)
 
 
 def utkast_skapa(conn, typ, arende_id, text, aktor=("AI", None),

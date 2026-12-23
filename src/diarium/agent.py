@@ -976,12 +976,15 @@ ok = true när maskningen är som du tänkt. skal: en kort mening."""
     return [{k: t[k] for k in ("sida", "x0", "y0", "x1", "y1")} for t in vy["traffar"]]
 
 
-async def foresla_maskning(call_tool, llm, text, hid, lagrum, sokande="", skal_ut=None, kontroll_llm=None):
+async def foresla_maskning(call_tool, llm, text, hid, lagrum, sokande="", skal_ut=None, kontroll_llm=None, publik=False,
+                           fler_lagrum=()):
     """Be språkmodellen hitta exakta texter att maska i handlingens PDF:er och föreslå dem.
     text: det som begärs. sokande: den som begär (tomt = okänd). Citat som inte finns i dokumentet hoppas över.
     skal_ut: en lista som får modellens skäl när den inte hittar något att maska. kontroll_llm: en modell som ser bilder
     och kontrollerar maskningen i varv innan den sparas (MN5 i docs/plan/2026-12-02_maskning_noggrann.md); utan den
-    sparas förslaget direkt, en text i taget. Svarar med antalet rutor (texter utan kontroll).
+    sparas förslaget direkt, en text i taget. Svarar med antalet rutor (texter utan kontroll). publik: allmänhetens
+    version, när handlingen klassas (docs/plan/2026-12-23_oppet_diarium_maskning.md, ÖD3). fler_lagrum: lagrum som
+    prövningen hittade men som inte står på handlingen än (ett rättelseförslag).
 
     Fel hittat av användaren 2026-10-09: dokumentet var en förälders eget mejl om sin dotter. Modellen trodde att det
     var föräldern som begärde handlingen nu, maskade inget och skrev sitt skäl som en ruta. Därför skiljer prompten
@@ -991,7 +994,7 @@ async def foresla_maskning(call_tool, llm, text, hid, lagrum, sokande="", skal_u
         h = await call_tool("handling_hamta", {"id": hid})
         # Varje ruta får det lagrum som skyddar uppgiften under den, bland handlingens lagrum. Med bara prövningens
         # lagrum saknade de andra lagrummen maskning, och beslutet stoppade e-post (demovideon 2026-12-07).
-        alla = list(dict.fromkeys([lagrum] + json.loads(h.get("sekretess_lagrum") or "[]")))
+        alla = list(dict.fromkeys([lagrum, *fler_lagrum] + json.loads(h.get("sekretess_lagrum") or "[]")))
         from .katalog import LAGRUM
         flera = "" if len(alla) == 1 else "\nHandlingen har flera lagrum. Ge varje ruta det lagrum som skyddar just den uppgiften:\n" + \
             "\n".join(f"- {x}: {LAGRUM.get(x, {}).get('skyddar', '')}" for x in alla)
@@ -1054,13 +1057,14 @@ bara stå en gång. Ska inget maskas: rutor = []. skal: en kort mening om varfö
                     rutor = await _kontrollera_maskning(call_tool, kontroll_llm, f["id"], _med_namndelar(
                         [c for c in citat if c["lagrum"] == lg]), fraga, doc_text)
                     if rutor:
-                        await call_tool("maskning_foresla", {"fil_id": f["id"], "rutor": [dict(r, lagrum=lg) for r in rutor]})
+                        await call_tool("maskning_foresla", {"fil_id": f["id"], "rutor": [dict(r, lagrum=lg) for r in rutor],
+                                                             "publik": publik})
                         antal += len(rutor)
                 continue
             for c in citat:
                 try:
                     await call_tool("maskning_foresla", {"fil_id": f["id"], "rutor": [
-                        dict(r, lagrum=c["lagrum"]) for r in _med_namndelar([c])]})
+                        dict(r, lagrum=c["lagrum"]) for r in _med_namndelar([c])], "publik": publik})
                     antal += 1
                 except Exception as e:
                     logging.getLogger(__name__).info("maskning_foresla: %s hittades inte i fil %s: %s", c["text"], f["id"], e)
@@ -1692,12 +1696,17 @@ async def sekretess_natt_steg(session):
     sekretess_text = await _las_sekretesskatalog(session)
     if sekretess_text is None:
         return False
-    await sekretess_natt_once(mcp_call_tool(session), ask_llm, sekretess_text)
+    await sekretess_natt_once(mcp_call_tool(session), ask_llm, sekretess_text, kontroll_llm=ASK_LLM_UTAN_TANKE)
     return True
 
 
-async def sekretess_natt_once(call_tool, llm, sekretess_text=""):
-    """Gå igenom handlingar som ska prövas för sekretess och spara förslag."""
+ALLMANHETEN = "allmänheten: en okänd person som inte behöver säga vem hen är"
+ALLMANHETEN_BEGAR = ("Ingen begäran ännu. Handlingen har just klassats. Föreslå det som ska maskas innan vem som helst "
+                     "får läsa den: bara det som lagrummet skyddar. Allt annat är offentligt.")
+
+
+async def sekretess_natt_once(call_tool, llm, sekretess_text="", kontroll_llm=None):
+    """Gå igenom handlingar som ska prövas för sekretess och spara förslag, med allmänhetens maskning."""
     try:
         att_prova = await call_tool("sekretess_att_prova", {"max_antal": 10 + len(_SEKR_MISSLYCKADE)})
     except Exception as e:
@@ -1810,6 +1819,11 @@ adress döljs inte."""
                 "falt": valt_falt,
                 "motivering": motivering
             })
+            # Allmänhetens version görs nu, när handlingen klassas. Vid en begäran prövas den på nytt för den som begär
+            # (docs/plan/2026-12-23_oppet_diarium_maskning.md, ÖD3 och ÖD6).
+            if kontrollerade:
+                await foresla_maskning(call_tool, llm, ALLMANHETEN_BEGAR, hid, kontrollerade[0], sokande=ALLMANHETEN,
+                                       kontroll_llm=kontroll_llm, publik=True, fler_lagrum=kontrollerade[1:])
         except Exception as e:
             _SEKR_MISSLYCKADE[hid] = time.time()
             logging.getLogger(__name__).warning("sekretess_natt för handling %s misslyckades: %s", hid, e)

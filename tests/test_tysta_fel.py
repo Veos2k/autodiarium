@@ -125,7 +125,7 @@ def test_sekretesskatalog_som_inte_kan_lasas_gor_att_provningen_skippas(capsys, 
 
     anrop = []
 
-    async def falsk_natt(call_tool, llm, sekretess_text=""):
+    async def falsk_natt(call_tool, llm, sekretess_text="", kontroll_llm=None):
         anrop.append(sekretess_text)
 
     monkeypatch.setattr(agent, "sekretess_natt_once", falsk_natt)
@@ -146,7 +146,7 @@ def test_tom_sekretesskatalog_gor_att_provningen_skippas(capsys, monkeypatch):
 
     anrop = []
 
-    async def falsk_natt(call_tool, llm, sekretess_text=""):
+    async def falsk_natt(call_tool, llm, sekretess_text="", kontroll_llm=None):
         anrop.append(sekretess_text)
 
     monkeypatch.setattr(agent, "sekretess_natt_once", falsk_natt)
@@ -166,7 +166,7 @@ def test_lasing_katalog_gar_att_provningen_kors(monkeypatch):
 
     anrop = []
 
-    async def falsk_natt(call_tool, llm, sekretess_text=""):
+    async def falsk_natt(call_tool, llm, sekretess_text="", kontroll_llm=None):
         anrop.append(sekretess_text)
 
     monkeypatch.setattr(agent, "sekretess_natt_once", falsk_natt)

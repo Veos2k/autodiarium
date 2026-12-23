@@ -195,7 +195,7 @@ def _filer(conn, store, handlingar, maskning, med_innehall, skriv_fil=None):
                 for kalla in [f] + kopior:
                     rutor = [{"sida": m["sida"] or 0, "x0": m["x0"] or 0, "y0": m["y0"] or 0, "x1": m["x1"] or 600,
                               "y1": m["y1"] or 800, "lagrum": m["lagrum"]}
-                             for m in conn.execute("SELECT * FROM maskning WHERE fil_id = ? AND status = 'GODKAND'", (kalla["id"],))]
+                             for m in conn.execute("SELECT * FROM maskning WHERE fil_id = ? AND status = 'GODKAND' AND publik = 0", (kalla["id"],))]
                     if rutor and (kalla["mime"] == "application/pdf" or kalla["roll"] == "PDF"):
                         try:
                             data = apply_redactions(_las(store, kalla["sha256"]), rutor)

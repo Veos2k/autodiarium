@@ -168,7 +168,7 @@ def beslut_data(conn, store, user=None, begaran_id=None):
                     fil = conn.execute("SELECT id, sha256, mime FROM fil WHERE id = ?", (kid,)).fetchone()
             h["fil_id"] = fil["id"] if fil else None
             rutor = [dict(r) for r in conn.execute(
-                "SELECT id, sida, x0, y0, x1, y1, lagrum, kalla, skapad_av FROM maskning WHERE fil_id = ? AND status = 'FORSLAG' "
+                "SELECT id, sida, x0, y0, x1, y1, lagrum, kalla, skapad_av FROM maskning WHERE fil_id = ? AND status = 'FORSLAG' AND publik = 0 "
                 "ORDER BY sida, y0", (h["fil_id"],))] if fil else []
             for r in rutor:
                 nummer += 1

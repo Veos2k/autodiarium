@@ -341,12 +341,12 @@ def att_gora(conn, user, now=None):
         if ar:
             ut.append(("klar", f"Lägg klasslistorna för läsåret {lasar_text(ar)} i diariet innan eleverna byter klass",
                        "/installningar#klasslistor", "", 6, f"klasslistor{ar}"))
-        # Det öppna diariet visar en fil först när registratorn har läst den svärtade kopian (pass 03, punkt 10).
+        # Det öppna diariet visar en fil först när registratorn har läst kopian (pass 03, punkt 10).
         from .bladdra import att_godkanna as oppet_att_godkanna
         oppna = oppet_att_godkanna(conn)
         if oppna:
             n = len(oppna)
-            ut.append(("prova", f"Läs {n} {'svärtad kopia' if n == 1 else 'svärtade kopior'} och godkänn "
+            ut.append(("prova", f"Läs {n} {'kopia' if n == 1 else 'kopior'} och godkänn "
                                 f"{'den' if n == 1 else 'dem'} för det öppna diariet",
                        f"/handlingar/{oppna[0]}/oppet-kopia" if n == 1 else "/handlingar/oppet-kopia", "", 7, f"oppet{max(oppna)}"))
         # Styrelsen läser klagomålets text först när registratorn har godkänt tvätten (pass 03, punkt 39).
