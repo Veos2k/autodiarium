@@ -503,7 +503,8 @@ The school's processing activities of personal data and whether each needs a DPI
 ### `installning`
 
 Settings as key and value. See [Configuration](configuration.md#settings-in-the-database). The diarium folder's
-settings (`diariemapp`, `filserver_*`, `diariemapp_intervall`, `diariemapp_kontroll_tid`, `diariemapp_oppna_timmar`) and
+settings (`diariemapp`, `filserver_*`, `diariemapp_intervall`, `diariemapp_kontroll_tid`, `diariemapp_oppna_timmar`,
+`diariemapp_oppna_arbetsdagar`) and
 its state keys (`diariemapp_senast`, `diariemapp_kontroll`, `diariemapp_fel`, `diariemapp_varningar`, `diariemapp_antal`,
 `diariemapp_kor`, `diariemapp_vakt_senast` and the others listed there) are described there too.
 

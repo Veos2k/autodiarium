@@ -112,7 +112,8 @@ _SKOLREGISTER_ICKE_HEMLIGA = (
 _SYSADMIN_NYCKLAR = {"system_tema", "ai_namn", "varumarke_namn", "ovningslage", "styrdokument_mapp"}
 # Diariemappen på filservern: Fråga AI läser läget men ändrar aldrig inställningarna (03-spec §10).
 _DIARIEMAPP_NYCKLAR = {"diariemapp", "filserver_typ", "filserver_url", "filserver_anvandare", "filserver_mapp",
-                       "diariemapp_intervall", "diariemapp_kontroll_tid", "diariemapp_oppna_timmar"}
+                       "diariemapp_intervall", "diariemapp_kontroll_tid", "diariemapp_oppna_timmar",
+                       "diariemapp_oppna_arbetsdagar"}
 
 _HEMLIGA_NYCKLAR = {"smtp_pass", "google_nyckel", "brave_api_key", "mcp_token", "mcp_token_extern", "filserver_losenord"}
 _LOSENORDS_NYCKLAR = {"nytt_losenord", "losenord", "password", "token"}

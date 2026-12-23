@@ -1,10 +1,11 @@
 # Diarieföring för hand
 
-Gäller när Autodiarium inte går att använda. Rutinen ligger också i diariemappen på filservern, i mappen
+Gäller när Autodiarium inte går att använda, eller när ingen registrator är på plats. Rutinen ligger också i diariemappen på filservern, i mappen
 `Diarieföring för hand/` (som `Rutin.md` och `Rutin.pdf`).
 
 ## När används rutinen?
 - **Autodiarium går inte att nå** i mer än en arbetsdag, eller
+- **ingen registrator är på plats** och kan diarieföra i Autodiarium, eller
 - **skolan har slutat använda Autodiarium**, eller
 - **systemadministratören har ställt Autodiarium i läget *Manuellt*** (Inställningar → Diariemapp på filserver).
 
@@ -13,6 +14,8 @@ Den som får registrera för hand: **rektor, registrator och systemadministratö
 ## 1. Starta (görs en gång)
 1. **Skrivrätten öppnas av sig själv.** Ni får en notis i filservern när det har skett:
    - om Autodiarium inte har svarat på några timmar (det står i `LÄS MIG FÖRST` hur många), eller
+   - om ingen registrator har varit inne i Autodiarium på en eller flera arbetsdagar, när skolan har valt det (det står också
+     i `LÄS MIG FÖRST`), eller
    - inom 10 minuter efter att systemadministratören har ställt Autodiarium i läget *Manuellt*.
 
    Ingen behöver ändra några behörigheter.
@@ -52,7 +55,8 @@ Den som får registrera för hand: **rektor, registrator och systemadministratö
 - **Raden i förteckningen sparas,** med datum för gallringen.
 
 ## 5. Tillbaka till Autodiarium
-1. **Systemadministratören startar Autodiarium**, ställer läget på *På* och väljer *Läs in handlingar som förts in för hand*.
+1. **Systemadministratören startar Autodiarium** om det har stannat, ser till att läget är *På* och väljer *Läs in handlingar som
+   förts in för hand*.
 2. **Autodiarium läser in varje rad** med M-nummer i `Manuell diarieförteckning.xlsx` som en ny handling, och behåller:
    - datumet då handlingen kom in
    - avsändaren

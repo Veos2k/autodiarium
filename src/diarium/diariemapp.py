@@ -48,6 +48,7 @@ INSTALLNINGAR = {
     "diariemapp_intervall": (None, "5"),
     "diariemapp_kontroll_tid": (None, "02:30"),
     "diariemapp_oppna_timmar": (None, "4"),
+    "diariemapp_oppna_arbetsdagar": ("DIARIUM_DIARIEMAPP_OPPNA_ARBETSDAGAR", "0"),
 }
 # Sköts av koden, aldrig i PUT /api/installningar.
 TILLSTAND = ("diariemapp_senast", "diariemapp_kontroll", "diariemapp_fel", "diariemapp_varningar", "diariemapp_antal",
@@ -106,6 +107,28 @@ def intervall(conn):
 
 def oppna_timmar(conn):
     return _tal(conn, "diariemapp_oppna_timmar", 1, 72)
+
+
+def oppna_arbetsdagar(conn):
+    return _tal(conn, "diariemapp_oppna_arbetsdagar", 0, 20)
+
+
+def registrator_borta(conn, nu=None):
+    """När en registrator senast var inne, om det är så länge sedan att mappen ska öppnas. Annars None. Bara det som personen
+    själv har gjort räknas (egna loggrader), inte en flik som står öppen (docs/plan/2026-12-23_diariemapp_registrator_borta.md)."""
+    from .service import arbetsdagar_mellan
+    dagar = oppna_arbetsdagar(conn)
+    if not dagar:
+        return None
+    r = conn.execute("SELECT ts FROM audit_logg WHERE aktor_typ = 'ANVANDARE' AND aktor_id IN ("
+                     "SELECT CAST(id AS TEXT) FROM anvandare WHERE roll = 'ADMIN' "
+                     "UNION SELECT CAST(anvandare_id AS TEXT) FROM anvandare_roll WHERE roll = 'ADMIN') "
+                     "ORDER BY ts DESC LIMIT 1").fetchone()
+    senast = _tid(r[0]) if r else None
+    i_gar = (nu or datetime.now(timezone.utc)).astimezone(SE).date() - timedelta(days=1)
+    if senast is None or arbetsdagar_mellan(senast.astimezone(SE).date(), i_gar) < dagar:
+        return None
+    return senast
 
 
 def _satt(conn, nyckel, v):
@@ -342,15 +365,18 @@ def las_mig_text(conn, antal, andrad, version):
     lage_text = ("Manuellt sedan " + sedan.astimezone(SE).strftime("%Y-%m-%d %H:%M") if lage == "manuell" and sedan
                  else LAGEN.get(lage, lage))
     url = epost.publik_url() or "adressen till Autodiarium"
+    dagar = oppna_arbetsdagar(conn)
+    borta = dagar and (", eller när ingen registrator har varit inne i Autodiarium på "
+                       + ("en hel arbetsdag" if dagar == 1 else f"{dagar} arbetsdagar"))
     return f"""# Diariet – kopia på filservern
 
 Det här är en kopia av skolans diarium. Den skrivs av Autodiarium {version} ({url})
-med användaren {varde(conn, "filserver_anvandare")}. Ändra eller ta inte bort något här när läget är "På".
+med användaren {varde(conn, "filserver_anvandare")}. Ändra eller ta inte bort något som Autodiarium har skrivit.
 
 - Läge: {lage_text}
 - Senast ändrad: {andrad}
 - Ärenden: {antal["arenden"]}. Handlingar: {antal["handlingar"]}. Filer: {antal["filer"]}.
-- Vem kan öppna mappen: rektor, registrator och systemadministratör. Bara läsa.
+- Vem kan öppna mappen: rektor, registrator och systemadministratör. Bara läsa, utom när skrivrätten är öppen (se nedan).
 
 ## Hitta
 - Diarieförteckning.xlsx: alla ärenden och handlingar. Sök på diarienumret.
@@ -362,9 +388,9 @@ med användaren {varde(conn, "filserver_anvandare")}. Ändra eller ta inte bort 
 ## Begäran om allmän handling
 Lämnas ut som vanligt genom Autodiarium. Mappen används inte för att lämna ut handlingar.
 
-## Om Autodiarium slutar fungera
-Skrivrätten öppnas av sig själv efter {oppna_timmar(conn)} timmar. Följ "Diarieföring för hand/Rutin.pdf". Ändra inga filer som
-Autodiarium har skrivit.
+## När ni får diarieföra för hand
+Skrivrätten öppnas av sig själv när Autodiarium inte har svarat på {oppna_timmar(conn)} timmar{borta or ""}. Ni får en notis i
+filservern. Följ då "Diarieföring för hand/Rutin.pdf".
 """
 
 
@@ -1554,7 +1580,7 @@ def vakt_status(conn, nu=None, efter_start=True):
     lage = varde(conn, "diariemapp")
     if lage == "av":
         return "av"
-    if lage == "manuell":
+    if lage == "manuell" or registrator_borta(conn, nu):
         return "manuell"
     senast = _tid(_varde_db(conn, "diariemapp_senast"))
     grans = timedelta(minutes=max(30, 3 * intervall(conn)))
@@ -1587,6 +1613,7 @@ def status(conn, nu=None):
     """Läget för sidorna, Idag och Fråga AI. Aldrig lösenordet."""
     nu = nu or datetime.now(timezone.utc)
     varningar = _json(conn, "diariemapp_varningar", [])
+    borta = registrator_borta(conn, nu) if varde(conn, "diariemapp") == "pa" else None
     return {
         "lage": varde(conn, "diariemapp"), "lage_namn": LAGEN.get(varde(conn, "diariemapp"), ""),
         "installd": installd(conn), "vakt": vakt_status(conn, nu),
@@ -1598,6 +1625,7 @@ def status(conn, nu=None):
         "intervall": intervall(conn), "kontroll_tid": varde(conn, "diariemapp_kontroll_tid"),
         "oppna_timmar": oppna_timmar(conn), "pagar": _LAS.locked(),
         "lage_sedan": _varde_db(conn, "diariemapp_lage_sedan"),
+        "borta_sedan": _utc(borta) if borta else None,
     }
 
 
@@ -1643,7 +1671,7 @@ def halsa_del(conn):
 # --- Inställningar och sidor (§10) -------------------------------------------------------------------------------
 
 FALT = ("filserver_typ", "filserver_url", "filserver_anvandare", "filserver_mapp", "filserver_losenord",
-        "diariemapp_intervall", "diariemapp_kontroll_tid", "diariemapp_oppna_timmar")
+        "diariemapp_intervall", "diariemapp_kontroll_tid", "diariemapp_oppna_timmar", "diariemapp_oppna_arbetsdagar")
 
 
 def validera(nyckel, v):
@@ -1679,6 +1707,10 @@ def validera(nyckel, v):
     if nyckel == "diariemapp_oppna_timmar":
         if not v.isdecimal() or not 1 <= int(v) <= 72:
             raise ValueError("Skriv ett antal timmar mellan 1 och 72.")
+        return str(int(v))
+    if nyckel == "diariemapp_oppna_arbetsdagar":
+        if not v.isdecimal() or int(v) > 20:
+            raise ValueError("Skriv ett antal arbetsdagar mellan 0 och 20. 0 stänger av.")
         return str(int(v))
     return v
 

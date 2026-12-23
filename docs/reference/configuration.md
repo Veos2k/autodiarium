@@ -70,6 +70,7 @@ value from a variable as the placeholder, "(från servern)".
 | `DIARIUM_FILSERVER_ANVANDARE` | – | web | The writer account, for example `diarium-spegel`. |
 | `DIARIUM_FILSERVER_LOSENORD` | – | web | The writer's app password. Never shown, logged or given to the chat. |
 | `DIARIUM_FILSERVER_MAPP` | `Diarium` | web | The folder as the writer sees it (the Team folder's mount name). |
+| `DIARIUM_DIARIEMAPP_OPPNA_ARBETSDAGAR` | `0` | web | Open the diarium folder when no registrar has been in Autodiarium for this many whole working days, 0–20 (`0` = off). See `diariemapp_oppna_arbetsdagar` below. |
 
 ### E-mail out
 
@@ -155,6 +156,7 @@ Changed in the browser by a registrar, unless the table says otherwise. Every ch
 | `diariemapp_intervall` | Inställningar → Diariemapp på filserver | Minutes between runs, 2–60 (default `5`). Above 10 the page says the 10-minute goal is not met. |
 | `diariemapp_kontroll_tid` | Inställningar → Diariemapp på filserver | The nightly full check, `HH:MM` Stockholm time (default `02:30`). |
 | `diariemapp_oppna_timmar` | Inställningar → Diariemapp på filserver | Hours without an answer before the guard on the file server opens write access, 1–72 (default `4`). `/diariemapp/vakt` sends it as `minuter`. |
+| `diariemapp_oppna_arbetsdagar` | Inställningar → Diariemapp på filserver | Whole working days without a registrar before the folder opens for writing, 0–20 (default `0` = off; then `DIARIUM_DIARIEMAPP_OPPNA_ARBETSDAGAR`). Counts what people with the role ADMIN did themselves in the audit log, not open browser tabs. Rules: `docs/plan/2026-12-23_diariemapp_registrator_borta.md`. |
 | `ovningslage` | Inställningar → Övningsläge före 2027 (system administrator) | `av` (default) or `pa`. Allows staff to practice with 2026 dates without `FORE_2027` blocking; enables full practice-data reset before 2027 launch. |
 | `ai_aktivitet` | Managed automatically | JSON describing what single AI job currently holds the model (`steg`, `sedan`), cleared when idle. Cannot be set through the API. |
 | `publicera_personuppgiftsbitradesavtal` | Styrdokument → Personuppgiftsbiträdesavtal → Den öppna sidan | `av` (default) or `pa`. All other governing documents in force are always on the public page `/styrdokument` (user decision 2026-11-03). |
