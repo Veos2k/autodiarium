@@ -578,11 +578,13 @@ def test_rattelse_kan_inte_ta_bort_sekretess_eller_satta_okanda_varden(env):
     conn.close()
 
 
-def test_sakerhetskopians_nyckel_godkanns_bara_en_i_taget(tmp_path):
+def test_sakerhetskopians_nyckel_godkanns_bara_en_i_taget(tmp_path, monkeypatch):
     import subprocess
     from diarium import godkannande
     hem = tmp_path / "gpg"
     hem.mkdir(mode=0o700)
+    # Andra testfiler sätter GNUPGHOME för hela processen, till en mapp som kan vara borttagen (2026-12-24).
+    monkeypatch.setenv("GNUPGHOME", str(hem))
     texter = []
     for namn in ("Ett", "Tva"):
         subprocess.run(["gpg", "--homedir", str(hem), "--batch", "--passphrase", "", "--quick-gen-key", f"{namn} <{namn}@x.se>",

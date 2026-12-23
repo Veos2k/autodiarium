@@ -2556,6 +2556,9 @@ main figure.forhand img { max-width: none; width: calc(100% * var(--zoom, 1)); }
 .forhand-ram .zoom-bar { margin-top: 0; }
 /* Beslutsvyn: dokumentet fyller rutans bredd (beslut av användaren 2026-11-23) och växer med zoomen. */
 .granska-yta .zoom-yta .sidram { width: calc(100% * var(--zoom, 1)); max-width: none; margin: 0; }
+/* Kopian i det öppna diariet: samma bredd och zoom som sidan Beslut. */
+.oppet-maskning .sidor { grid-template-columns: 1fr; margin: 0; }
+.oppet-maskning .zoom-yta .sidram { width: calc(100% * var(--zoom, 1)); max-width: none; margin: 0; }
 
 /* Idag: kalendariet som en tabell, en rad per sak: när, vad, öppna (användaren 2026-10-22). */
 .planering .rubrik-rad { display: flex; align-items: baseline; gap: .75rem; flex-wrap: wrap; }

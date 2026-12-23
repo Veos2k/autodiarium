@@ -20,7 +20,8 @@
 {% if not summa %}
 <div class="notis varning" id="oppet-hinder" role="note">{% for x in hinder %}<p>{{ x }}</p>{% endfor %}</div>
 {% elif lage == "godkand" %}
-<p class="notis" id="oppet-godkand" role="status">Kopian är godkänd {{ h.publik_godkand_at | dag }}. Allmänheten kan läsa den.</p>
+<div class="notis" id="oppet-godkand" role="status"><p>Kopian är godkänd {{ h.publik_godkand_at | dag }}. {% if hinder %}Allmänheten kan ändå inte läsa den än:{% else %}Allmänheten kan läsa den.{% endif %}</p>
+{% if hinder %}<ul>{% for x in hinder %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}</div>
 {% elif lage == "nekad" %}
 <p class="notis" id="oppet-nekad" role="status">Filen visas inte i det öppna diariet. Du valde det {{ h.publik_nej_at | dag }}. Handlingen står kvar i listan utan fil, och den går att begära ut.</p>
 {% else %}

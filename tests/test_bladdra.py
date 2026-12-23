@@ -257,8 +257,14 @@ def test_inget_maskas_utan_en_sekretessregel(env):
         _godkann_oppet(client, hid)
         filer = _portalens_filer(anonym, hid)
         assert len(filer) == 1, skannad
+        assert "Allmänheten kan läsa den" in client.get(f"/handlingar/{hid}/oppet-kopia").text
         if not skannad:
             assert filer == [data], "filen är inte ändrad"
+    # Är det öppna diariet avstängt säger sidan det, och inte att allmänheten kan läsa kopian.
+    assert client.post("/api/installningar/uppgifter", data={"portal": "av"},
+                       headers={"X-CSRF": client.cookies.get("csrf")}).status_code == 204
+    sida = client.get(f"/handlingar/{hid}/oppet-kopia").text
+    assert "Allmänheten kan läsa den" not in sida and "avstängt i inställningarna" in sida
 
 
 def test_sekretessmarkerad_handling_maskas_av_registratorn_och_godkanns(env):

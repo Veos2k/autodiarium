@@ -461,8 +461,10 @@ def test_pu3_pu5_pu6_tilldela_personal_i_eht_och_vanligt_arende_samt_sekretess(e
     # 3. Påminnelse om förfallen personaluppgift skickas kl. 08.05 på arbetsdag (aldrig elevnamn).
     c = _db(db)
     mejl.clear()
+    # Appens egen regel: testet räknade julafton som en arbetsdag och föll 2026-12-24.
+    from diarium.service import ar_arbetsdag
     arb_dag = date.today()
-    while arb_dag.weekday() >= 5:
+    while not ar_arbetsdag(arb_dag):
         arb_dag += timedelta(days=1)
     assert personal_uppgift.paminn(c, nu=datetime(arb_dag.year, arb_dag.month, arb_dag.day, 8, 5, tzinfo=TZ), tvinga=True) >= 1
     assert any(m[0] == personal["epost"] and eht_a["arende_nr"] in m[1] + m[2] for m in mejl)

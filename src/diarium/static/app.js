@@ -2977,6 +2977,18 @@ document.body.addEventListener('htmx:afterRequest', e => {
     });
 })();
 
+// Kopian i det öppna diariet: en ritad ruta eller en text som inte är sparad är inte maskad. Då går kopian inte att godkänna.
+document.body.addEventListener('htmx:confirm', e => {
+    if (e.detail.elt.id !== 'oppet-godkann') return;
+    const form = [...document.querySelectorAll('#oppet-kopia .maska-form')].find(f => f.elements.x0.value || f.elements.text.value.trim());
+    if (!form) return;
+    e.preventDefault();
+    form.closest('details').open = true;
+    meddela('Maskningen är inte sparad. Spara den, eller ta bort den, innan du godkänner.', 'fel');
+    rulla(form, 'center');
+    form.querySelector('button[type=submit]:not(.maska-ritad *)').focus({preventScroll: true});
+});
+
 
 // Skapa: dra in filer, visa listan med valda filer, och göm "Hur kom de in?" för det skolan har skrivit.
 // Listan kan ändras innan filerna registreras: nya filer läggs till, och papperskorgen tar bort en fil
