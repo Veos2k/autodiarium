@@ -2298,8 +2298,29 @@ def gallra(conn, handling_ids, beslut_id, store=None, aktor=("SYSTEM", None)):
     _skriv_journal(conn, journal, post)
 
 
+def diarium_id(conn):
+    """Fingeravtrycket av loggens första rad: samma i diariets kopior och exporter, ett annat i ett annat diarium."""
+    r = conn.execute("SELECT hash FROM audit_logg ORDER BY id LIMIT 1").fetchone()
+    return r[0] if r else None
+
+
+def journal_lage(conn):
+    """Skriv i gallringsjournalen vilka konton som gäller och vilka som har skyddade personuppgifter, bara med id. En
+    äldre säkerhetskopia öppnade annars avstängda konton igen och tog bort markeringar (beslut av användaren 2026-12-23,
+    SK1). Anropas efter commit, varje gång ett konto, en roll, en beslutsrätt eller en markering ändras."""
+    from .auth import anvandarens_roller
+    _skriv_journal(conn, gallringsjournal_sokvag(), {
+        "ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "lage": {"konton": [{"id": r["id"], "aktiv": r["aktiv"], "roll": r["roll"], "far_besluta": r["far_besluta"],
+                             "roller": anvandarens_roller(conn, r["id"], r["roll"])}
+                            for r in conn.execute("SELECT id, aktiv, roll, far_besluta FROM anvandare ORDER BY id").fetchall()],
+                 "skydd": [r[0] for r in conn.execute("SELECT id FROM person WHERE skydd = 1 ORDER BY id")]}})
+
+
 def _skriv_journal(conn, journal, post):
-    """En rad i gallringsjournalen utanför databasen (görs om efter en återläsning av en säkerhetskopia)."""
+    """En rad i gallringsjournalen utanför databasen (görs om efter en återläsning av en säkerhetskopia). Raden säger
+    vilket diarium den gäller: id:n i en export från en annan server är andra handlingar och konton."""
+    post = {**post, "diarium": diarium_id(conn)}
     try:
         os.makedirs(os.path.dirname(journal), exist_ok=True)
         fd = os.open(journal, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
@@ -5475,6 +5496,7 @@ def person_skydd_satt(conn, user, person_id, skydd):
                         (1 if skydd else 0, person_id, 1 if skydd else 0)).rowcount:
             logg(conn, "ANVANDARE", "UPDATE", "person", person_id, kanal="EHT", aktor_id=str(user["id"]),
                  orsak="En uppgift på kortet ändrades.")
+    journal_lage(conn)
 
 # --- Ett elevärende per elev (användaren 2026-10-24: "det måste finnas ett ärende per inblandad elev och inte ett
 # gemensamt ärende. detta av sekretesskäl") -------------------------------------------------------------------------

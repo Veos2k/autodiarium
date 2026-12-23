@@ -1079,6 +1079,21 @@ async def installningar_skolregister_importera_post(request: Request):
     return JSONResponse(antal)
 
 
+@app.post("/api/installningar/skolregister/klasslistor")
+async def installningar_klasslistor_post(request: Request):
+    """Spara läsårets klasslistor som en handling i diariet (klasslistor.py). Bara registratorn."""
+    user = require_role(request, "ADMIN")
+    from . import klasslistor
+    conn = get_db()
+    try:
+        ids = klasslistor.spara(conn, get_store(), user)
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    finally:
+        conn.close()
+    return {"handlingar": ids}
+
+
 @app.post("/api/installningar/skolregister/person")
 async def installningar_skolregister_person_post(request: Request):
     """Lägg till en enskild person (barn/elev eller personal) i skolregistret för hand (ADMIN, SYSADMIN)."""
@@ -4194,6 +4209,8 @@ async def anvandare_ta_bort(request: Request, id: int):
             logg(conn, "ANVANDARE", "DELETE", "anvandare", id, aktor_id=str(user["id"]), fore=fore,
                  orsak="Kontot togs bort helt" if helt else "Kontot togs bort; raden finns kvar för loggens skull")
             conn.commit()
+            from .service import journal_lage
+            journal_lage(conn)
         except Exception:
             if conn.in_transaction:
                 conn.rollback()
@@ -4220,6 +4237,8 @@ def _anvandare_andra(request, id, andring):
             logg(conn, "ANVANDARE", "UPDATE", "anvandare", id, aktor_id=str(user["id"]),
                  fore=json.dumps(fore, ensure_ascii=False), efter=json.dumps(efter, ensure_ascii=False))
             conn.commit()
+            from .service import journal_lage
+            journal_lage(conn)
         except Exception:
             if conn.in_transaction:
                 conn.rollback()

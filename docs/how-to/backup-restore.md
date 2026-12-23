@@ -199,7 +199,11 @@ its values, and the MCP key.
 6. Tell the system administrator what date the copy is from. Everything after it must be registered again, for example e-mail
    that came in that day.
 
-Users log in with their old codes. The backup settings, the AI key and the users are in the copy.
+Users log in with the codes and passwords they had when the copy was taken. Ask anyone who changed their password after
+that date to change it again. Accounts, roles and protected persons are set as the last line in the gallring journal says,
+so an account that was closed after the copy stays closed. Everyone must log in again, and download links that were open
+must be sent again. If `varning` says that no active systemadmin is left, run `sudo diarium konto ateraktivera <e-mail>`.
+The backup settings, the AI key and the users are in the copy.
 
 ### Move to a new server
 
@@ -217,7 +221,8 @@ saved, and then signed by this server: the upload is your logged-in approval. A 
 an export this server made, otherwise the restore refuses it. An encrypted export from another server cannot be signed
 here: read it in with `diarium-import`. Then use **Läs in den här exporten** on its row. Type `ÅTERSTÄLL` to confirm. Autodiarium checks the export against
 `MANIFEST.sha256` and the log chain, takes a copy of the diarium as it is now, and then replaces the content with
-the export. Logins, jobs and the backup settings stay. An unencrypted export has no mail password: the current one is
+the export. Jobs and the backup settings stay. An export from this diarium keeps the accounts that apply now; an export
+from another server brings its own accounts, so log in with one of those. An unencrypted export has no mail password: the current one is
 kept. An extract (*utdrag*) or an archive package cannot be read in: they are not the whole diarium.
 
 ## Protect the server and the copies

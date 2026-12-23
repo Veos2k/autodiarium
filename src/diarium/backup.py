@@ -714,7 +714,7 @@ def _jobb_kopia(db_path, store, jobb_id, args):
         resultat["varning"] = "Kopian skickades inte utanför huset: välj molntjänst och nyckel."
 
     _steg(db_path, jobb_id, "Tar bort gamla kopior")
-    borttagna = sakerhetskopia.rensa(mapp, int(dagar), fjarr or None)
+    borttagna = sakerhetskopia.rensa(mapp, int(dagar), fjarr or None) + _rensa_paket(db_path, int(dagar))
     sakerhetskopia._logga_atgard(db_path, "DELETE", "rensning", {"borttagna": borttagna, "dagar": dagar})
     resultat["borttagna"] = borttagna
     _klar(db_path, jobb_id, resultat)
@@ -813,6 +813,21 @@ def _jobb_utdrag(db_path, store, jobb_id, args, startad_av):
     _klar(db_path, jobb_id, {"sokvag": path, "namn": os.path.basename(path)})
 
 
+def _rensa_paket(db_path, dagar):
+    """Ta bort exporter, utdrag och arkivpaket som är äldre än `dagar`. De har kvar det som har gallrats i diariet, och
+    togs förut aldrig bort (beslut av användaren 2026-12-23, SK3). Returnerar namnen."""
+    from .db import connect
+    gransen = (datetime.now(timezone.utc) - timedelta(days=min(max(dagar, 7), 3650))).strftime("%Y-%m-%dT%H:%M:%SZ")
+    conn = connect(db_path)
+    try:
+        gamla = [e["namn"] for e in exporter(conn) if e["tid"] < gransen]
+        for namn in gamla:
+            ta_bort_paket(conn, namn)
+        return gamla
+    finally:
+        conn.close()
+
+
 def _jobb_rensa(db_path, store, jobb_id, args):
     """Ta bort gamla kopior."""
     from .db import connect
@@ -825,7 +840,7 @@ def _jobb_rensa(db_path, store, jobb_id, args):
         conn.close()
 
     _steg(db_path, jobb_id, "Tar bort gamla kopior")
-    borttagna = sakerhetskopia.rensa(mapp, int(dagar), fjarr or None)
+    borttagna = sakerhetskopia.rensa(mapp, int(dagar), fjarr or None) + _rensa_paket(db_path, int(dagar))
     resultat = {"borttagna": borttagna}
     _klar(db_path, jobb_id, resultat)
 
@@ -846,6 +861,61 @@ def _jobb_testa_moln(db_path, store, jobb_id, args):
     if not res["ok"]:
         raise OSError(res["text"])
     _klar(db_path, jobb_id, res)
+
+
+_ATKOMST = ("anvandare", "anvandare_roll", "session", "betrodd_webblasare", "aktivering", "inlogg_steg2", "jobb")
+
+
+def _las_atkomst(conn):
+    """Kontona, inloggningarna, jobben, de skyddade personuppgifterna och de öppna hämtlänkarna som gäller nu."""
+    ut = {t: [dict(r) for r in conn.execute(f"SELECT * FROM {t}")] for t in _ATKOMST}
+    ut["person"] = [dict(r) for r in conn.execute("SELECT id, kalla, extern_id, aktiv, skydd FROM person")]
+    from .service import diarium_id
+    ut["diarium"] = diarium_id(conn)
+    ut["lankar"] = [dict(r) for r in conn.execute("SELECT token, antal FROM utlamning_lank WHERE aterkallad_at IS NULL")]
+    return ut
+
+
+def _satt_atkomst(conn, nu):
+    """Sätt det som gäller nu (_las_atkomst) i den inlästa kopian: en återställning gäller innehållet, inte vem som får
+    logga in. Ett konto som stängdes efter kopian öppnas inte igen, och en elev som har fått skyddade personuppgifter
+    behåller markeringen (beslut av användaren 2026-12-23, SK1). Beslutsrätten följer inte med ett nytt konto:
+    delegationsbeslutet kan saknas i kopian. Anropas i en transaktion.
+
+    En export från en annan server (flytt till en ny server) har sina egna konton. Då följer bara jobben med, och
+    inloggningarna för samma person på samma id."""
+    from .service import diarium_id
+    def in_i(tabell, rader):
+        for r in rader:
+            conn.execute(f"INSERT INTO {tabell} ({', '.join(r)}) VALUES ({', '.join('?' * len(r))})", tuple(r.values()))
+    conn.execute("PRAGMA defer_foreign_keys = ON")  # en ställföreträdare kan stå efter den hen ersätter
+    if diarium_id(conn) != nu["diarium"]:
+        namn = {(r["id"], r["namn"]) for r in conn.execute("SELECT id, namn FROM anvandare")}
+        samma = {r["id"] for r in nu["anvandare"] if (r["id"], r["namn"]) in namn}
+        conn.execute("DELETE FROM jobb")
+        in_i("jobb", nu["jobb"])
+        in_i("session", [s for s in nu["session"] if s["anvandare_id"] in samma])
+        return
+    i_kopian = {r["id"]: r for r in conn.execute("SELECT id, far_besluta, delegation_ref FROM anvandare").fetchall()}
+    for t in _ATKOMST[1:]:
+        conn.execute(f"DELETE FROM {t}")
+    for r in nu["anvandare"]:
+        gammal = i_kopian.pop(r["id"], None)
+        r = {**r, "far_besluta": min(r["far_besluta"], gammal["far_besluta"]) if gammal else 0,
+             "delegation_ref": gammal["delegation_ref"] if gammal else None}
+        if gammal:
+            conn.execute(f"UPDATE anvandare SET {', '.join(k + ' = ?' for k in r)} WHERE id = ?", (*r.values(), r["id"]))
+        else:
+            in_i("anvandare", [r])
+    for i in i_kopian:  # kontot är borttaget
+        conn.execute("UPDATE anvandare SET aktiv = 0, far_besluta = 0, epost = NULL, aterhall_epost = NULL, "
+                     "losen_hash = NULL, token_hash = NULL WHERE id = ?", (i,))
+    for t in _ATKOMST[1:]:
+        in_i(t, nu[t])
+    conn.executemany("UPDATE person SET aktiv = ?, skydd = ? WHERE id = ? AND kalla = ? AND extern_id IS ?",
+                     [(p["aktiv"], p["skydd"], p["id"], p["kalla"], p["extern_id"]) for p in nu["person"]])
+    conn.executemany("UPDATE utlamning_lank SET aterkallad_at = NULL, antal = ? WHERE token = ?",
+                     [(x["antal"], x["token"]) for x in nu["lankar"]])
 
 
 def _jobb_aterstall(db_path, store, jobb_id, args, startad_av):
@@ -908,11 +978,10 @@ def _jobb_aterstall(db_path, store, jobb_id, args, startad_av):
                                                  nyckel_db=db_path)
         resultat["gallrat_igen"] = aterlas_res.get("gallrat_igen", [])
 
-        # Steg 3: Spara session och jobb från den levande databasen
+        # Steg 3: Spara konton, sessioner och jobb från den levande databasen
         levande_conn = connect(db_path)
         try:
-            sessioner = levande_conn.execute("SELECT * FROM session").fetchall()
-            jobbar = levande_conn.execute("SELECT * FROM jobb").fetchall()
+            atkomst = _las_atkomst(levande_conn)
             # Förslagen från AI och besluten om dem är inte handlingar, men de ska finnas kvar
             # (också beslutet att återställa, som annars skulle försvinna med den gamla databasen).
             godk_kol = [r[1] for r in levande_conn.execute("PRAGMA table_info(godkannande)")]
@@ -937,21 +1006,12 @@ def _jobb_aterstall(db_path, store, jobb_id, args, startad_av):
         finally:
             levande_conn.close()
 
-        # Steg 4: Sätt tillbaka session, jobb och inställningar i den inlästa kopian. Allt görs i kopian,
+        # Steg 4: Sätt tillbaka konton, sessioner, jobb och inställningar i den inlästa kopian. Allt görs i kopian,
         # så att ett fel här lämnar diariet orört (slutgranskningen 2026-10-17).
         conn = connect(tmp_db)
         try:
             with conn:
-                conn.execute("DELETE FROM session")
-                conn.execute("DELETE FROM jobb")
-                # Sätt tillbaka sessionerna
-                for s in sessioner:
-                    conn.execute("INSERT INTO session (id_hash, anvandare_id, skapad_at, senast_at) VALUES (?, ?, ?, ?)",
-                                (s[0], s[1], s[2], s[3]))
-                # Sätt tillbaka jobben
-                for j in jobbar:
-                    conn.execute("INSERT INTO jobb (id, typ, status, skapad_at, startad_at, klar_at, startad_av, args, steg, resultat, fel) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                                (j[0], j[1], j[2], j[3], j[4], j[5], j[6], j[7], j[8], j[9], j[10]))
+                _satt_atkomst(conn, atkomst)
                 for kanal, (ts, aktor_typ, aktor_id, atgard, tabell, rad_id, efter) in senaste_loggar:
                     try:
                         uppg = json.loads(efter) if efter else {}
@@ -992,6 +1052,13 @@ def _jobb_aterstall(db_path, store, jobb_id, args, startad_av):
         src.backup(dst)
         src.close()
         dst.close()
+        # Nästa återläsning av samma kopia utgår från det som gäller nu.
+        from .service import journal_lage
+        conn = connect(db_path)
+        try:
+            journal_lage(conn)
+        finally:
+            conn.close()
 
     resultat["kopia" if kopia_namn else "export"] = kopia_namn or export_namn
     _klar(db_path, jobb_id, resultat)
@@ -1083,14 +1150,15 @@ def ta_emot_export(conn, filnamn, kalla, aktor_id):
     else:
         raise ValueError("Välj en export: filen export-….tar.gz från Ladda ner, en zip-fil med mappen export-…, "
                          "eller en krypterad export-….tar.gz.gpg.")
+    os.utime(mal)  # sparas lika länge som en export som gjordes här (_rensa_paket), också när paketet är gammalt
     with conn:
         logg(conn, "ANVANDARE", "CREATE", "backup", None, kanal="export", aktor_id=str(aktor_id),
              efter=json.dumps({"namn": namn, "uppladdad": True}))
     return namn
 
 
-def ta_bort_paket(conn, namn, aktor_id):
-    """Ta bort ett export- eller arkivpaket. Loggas."""
+def ta_bort_paket(conn, namn, aktor_id=None):
+    """Ta bort ett export- eller arkivpaket. Loggas. Utan aktor_id: den dagliga rensningen (_rensa_paket)."""
     paket_lista = exporter(conn)
     exp = next((e for e in paket_lista if e["namn"] == namn), None)
     if exp is None:
@@ -1114,8 +1182,8 @@ def ta_bort_paket(conn, namn, aktor_id):
         os.unlink(sokvag)
     from .db import logg
     with conn:
-        logg(conn, "ANVANDARE", "DELETE", "backup", None, kanal="export",
-             aktor_id=str(aktor_id), efter=json.dumps({"namn": namn}))
+        logg(conn, "ANVANDARE" if aktor_id else "SYSTEM", "DELETE", "backup", None, kanal="export",
+             aktor_id=str(aktor_id) if aktor_id else None, efter=json.dumps({"namn": namn}))
 
 # Schemat
 SE = ZoneInfo("Europe/Stockholm")

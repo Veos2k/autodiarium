@@ -361,6 +361,8 @@ def registrera(conn, store, did, data, filnamn, mime, user, bekraftar):
             namn = _satt_i_kraft(conn, did, ("ANVANDARE", str(user["id"])), nu)
             _notis_alla(conn, nu, hid, user["id"],
                         f"{user['namn']} har registrerat ett nytt delegationsbeslut. Nu får de här besluta om maskning och avslag: {namn}.")
+    from .service import journal_lage
+    journal_lage(conn)
     return hid
 
 
@@ -377,6 +379,9 @@ def aktivera_vantande(conn, idag=None):
             _notis_alla(conn, nu, r["handling_id"], None,
                         f"Det nya delegationsbeslutet gäller från i dag. Nu får de här besluta om maskning och avslag: {namn}.")
         klara.append(r["id"])
+    if klara:
+        from .service import journal_lage
+        journal_lage(conn)
     return klara
 
 
@@ -516,6 +521,8 @@ def registrera_aterkallelse(conn, store, did, data, filnamn, mime, user, bekraft
                          (nu.isoformat(), r["roll"], r["id"], hid,
                           f"{user['namn']} har registrerat ett beslut om återkallelse. Nu får de här inte längre besluta om maskning och avslag: {namn}.",
                           f"/handlingar/{hid}"))
+    from .service import journal_lage
+    journal_lage(conn)
     return hid
 
 
@@ -603,6 +610,8 @@ def registrera_fardigt(conn, store, person_ids, galler_fran, data, filnamn, mime
             namn = _satt_i_kraft(conn, did, aktor, nu)
             _notis_alla(conn, nu, hid, user["id"],
                         f"Ett nytt delegationsbeslut har registrerats. Nu får de här besluta om maskning och avslag: {namn}.")
+    from .service import journal_lage
+    journal_lage(conn)
     return hid
 
 

@@ -405,8 +405,37 @@ def status(conn, nu=None):
             "varningar": varningar}
 
 
+def stang_gammal_atkomst(conn):
+    """Kopians inloggningar, betrodda webbläsare, engångslänkar och hämtlänkar gäller inte efter en återläsning: de kan ha
+    avslutats eller återkallats efter att kopian togs (SK2)."""
+    with conn:
+        for tabell in ("session", "betrodd_webblasare", "aktivering", "inlogg_steg2", "porten_rad", "porten"):
+            conn.execute(f"DELETE FROM {tabell}")
+        conn.execute("UPDATE utlamning_lank SET aterkallad_at = ? WHERE aterkallad_at IS NULL", (_nu().isoformat(),))
+
+
+def _satt_lage(conn, lage):
+    """Kontona och de skyddade personuppgifterna som de var enligt journalen (service.journal_lage). En beslutsrätt tas
+    bort men ges aldrig: delegationsbeslutet kan saknas i kopian."""
+    konton = {k["id"]: k for k in lage["konton"]}
+    with conn:
+        for (i,) in conn.execute("SELECT id FROM anvandare").fetchall():
+            k = konton.get(i)
+            if k is None:  # kontot togs bort efter kopian
+                conn.execute("UPDATE anvandare SET aktiv = 0, far_besluta = 0, epost = NULL, aterhall_epost = NULL, "
+                             "losen_hash = NULL, token_hash = NULL WHERE id = ?", (i,))
+                continue
+            conn.execute("UPDATE anvandare SET aktiv = ?, roll = ?, far_besluta = MIN(far_besluta, ?) WHERE id = ?",
+                         (k["aktiv"], k["roll"], k["far_besluta"], i))
+            conn.execute("DELETE FROM anvandare_roll WHERE anvandare_id = ?", (i,))
+            conn.executemany("INSERT INTO anvandare_roll (anvandare_id, roll) VALUES (?, ?)",
+                             [(i, r) for r in k["roller"] if r != k["roll"]])
+        conn.execute("UPDATE person SET skydd = id IN (SELECT value FROM json_each(?))", (json.dumps(lage["skydd"]),))
+
+
 def aterspela_journal(db_mal, store_mal, kop_tid, journal=None):
-    """Gör om gallringar och makuleringar i gallringsjournalen som skett efter kop_tid ("%Y-%m-%dT%H%M%S").
+    """Gör om gallringar och makuleringar i gallringsjournalen som skett efter kop_tid ("%Y-%m-%dT%H%M%S"), och sätt
+    kontona och de skyddade personuppgifterna som de var senast.
     Returnerar (gallrade handlingar, varning eller None). Används för både kopior och exporter."""
     kop_dt = datetime.strptime(kop_tid, "%Y-%m-%dT%H%M%S")
     from . import service
@@ -415,6 +444,12 @@ def aterspela_journal(db_mal, store_mal, kop_tid, journal=None):
     gallrings_journal = journal if journal is not None else service.gallringsjournal_sokvag()
     gallrat_igen = []
     varning = None
+    lage = None
+    conn = db_connect(db_mal)
+    try:
+        stang_gammal_atkomst(conn)
+    finally:
+        conn.close()
     if not os.path.exists(gallrings_journal):
         gallrat_igen = []
         varning = f"Ingen gallringsjournal hittades ({gallrings_journal}). Kontrollera att inget har gallrats sedan kopian togs."
@@ -422,6 +457,7 @@ def aterspela_journal(db_mal, store_mal, kop_tid, journal=None):
         trasiga = 0
         conn = db_connect(db_mal)
         try:
+            eget_id = service.diarium_id(conn)
             with open(gallrings_journal, encoding="utf-8") as f:
                 for rad in f:
                     rad = rad.strip()
@@ -433,12 +469,13 @@ def aterspela_journal(db_mal, store_mal, kop_tid, journal=None):
                         trasiga += 1
                         continue
                     ts = entry.get("ts")
-                    if not ts:
+                    if not ts or entry.get("diarium", eget_id) != eget_id:
                         continue
                     entry_dt = datetime.strptime(ts, "%Y-%m-%dT%H:%M:%SZ")
                     # Samma sekund som kopian räknas som efter: att gallra igen skadar inte.
                     if entry_dt < kop_dt:
                         continue
+                    lage = entry.get("lage") or lage
                     # Hitta handlingar som finns i dbn och inte är gallrade
                     ids = []
                     for hid in entry.get("handling_ids", []):
@@ -461,11 +498,16 @@ def aterspela_journal(db_mal, store_mal, kop_tid, journal=None):
                         with conn:
                             gallra_arbetstext(conn, ids, f"gallring igen efter återläsning (journal {ts})", ("SYSTEM", None))
                     gallrat_igen.extend(ids)
+            if lage:
+                _satt_lage(conn, lage)
+                if not conn.execute("SELECT 1 FROM anvandare a WHERE a.aktiv = 1 AND (a.roll = 'SYSADMIN' OR EXISTS (SELECT 1 "
+                                    "FROM anvandare_roll r WHERE r.anvandare_id = a.id AND r.roll = 'SYSADMIN'))").fetchone():
+                    varning = "Ingen aktiv systemadmin finns i kopian. Aktivera ett konto med diarium-konto."
         finally:
             conn.close()
         gallrat_igen = sorted(gallrat_igen)
         if trasiga:
-            varning = f"{trasiga} trasig(e) rad(er) i gallringsjournalen."
+            varning = " ".join(filter(None, (varning, f"{trasiga} trasig(e) rad(er) i gallringsjournalen.")))
     return gallrat_igen, varning
 
 

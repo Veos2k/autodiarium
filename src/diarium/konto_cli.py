@@ -103,6 +103,8 @@ def _val_avaktivera(conn, args):
     _avsluta(conn, anv, "avaktiverat konto")
     logg(conn, "SYSTEM", "UPDATE", "anvandare", anv["id"], orsak="Avaktiverat konto")
     conn.commit()
+    from .service import journal_lage
+    journal_lage(conn)
     print("Avaktiverat. Ingen kan logga in, inga viktiga beslut fattas.")
     return 0
 
@@ -115,6 +117,8 @@ def _val_ateraktivera(conn, args):
     conn.execute("UPDATE anvandare SET aktiv = 1 WHERE id = ?", (anv["id"],))
     logg(conn, "SYSTEM", "UPDATE", "anvandare", anv["id"], orsak="Återaktiverat konto")
     conn.commit()
+    from .service import journal_lage
+    journal_lage(conn)
     print("Återaktiverat.")
     return 0
 

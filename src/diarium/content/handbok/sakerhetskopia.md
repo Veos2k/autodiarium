@@ -39,7 +39,7 @@ Gör så här om diariet har gått sönder eller om något stort blev fel:
 1. Öppna sidan Säkerhetskopia och gå till **Kopior**.
 2. Välj den senaste kopian som är hel, öppna "Återställ diariet från den här kopian" och skriv **ÅTERSTÄLL**.
 3. Först tas en ny kopia av diariet som det är nu. Det går alltså att ångra.
-4. Sedan läses den valda kopian in. Allt som hände i diariet efter kopian försvinner. Inloggningarna, jobblistan, förslagen från AI och inställningarna för säkerhetskopian (mapp, tider, molntjänst och nyckel) behålls. Det som gallrades efter kopian gallras igen, med hjälp av gallringsjournalen.
+4. Sedan läses den valda kopian in. Allt som hände i diariet efter kopian försvinner. Kontona, inloggningarna, jobblistan, förslagen från AI och inställningarna för säkerhetskopian (mapp, tider, molntjänst och nyckel) behålls. Ett konto som stängdes efter kopian öppnas alltså inte igen, och en elev som har fått skyddade personuppgifter behåller markeringen. Ett delegationsbeslut som registrerades efter kopian måste registreras igen. Det som gallrades efter kopian gallras igen, med hjälp av gallringsjournalen.
 5. Skriv ner vad som hände efter kopians datum och registrera det igen, till exempel mejl som kom in samma dag.
 
 Diariet signerar varje kopia och export med en nyckel som bara servern har. En kopia som någon har ändrat, eller som inte gjordes av det här diariet, läses inte in. Då står det under **Gör nu** varför. Välj en annan kopia. En export från en annan server laddar du upp på sidan först. Då kontrolleras och signeras den.
@@ -49,13 +49,13 @@ Under **Kopior** står serverns publika nyckel, en rad med 44 tecken. Den är in
 Återställningen görs bara på sidan, aldrig av AI:n. Har servern själv gått sönder, så att webbsidan inte fungerar, behöver IT läsa tillbaka kopian på en ny server. Hur det går till står i driftsguiden `docs/how-to/backup-restore.md`.
 
 ## Gallringsjournalen
-Varje gallring skrivs också i en fil utanför databasen, gallringsjournalen. Den ligger bredvid kopiorna. När en kopia läses tillbaka gallras allt i journalen som är nyare än kopian igen. Så kommer gallrade handlingar aldrig tillbaka av misstag.
+Varje gallring skrivs också i en fil utanför databasen, gallringsjournalen. Den ligger bredvid kopiorna. När en kopia läses tillbaka gallras allt i journalen som är nyare än kopian igen. Så kommer gallrade handlingar aldrig tillbaka av misstag. Journalen säger också vilka konton som gäller och vilka personer som har skyddade personuppgifter, bara med nummer. Det används om servern har gått förlorad.
 
 ## Export och arkivpaket
 - En **export** är allt i diariet i öppna format: en fil per tabell (JSON), två listor för människor (CSV) och alla originalfiler. Exporten kan läsas tillbaka i ett tomt diarium, till exempel vid flytt till en ny server. Välj helst krypterad export.
 - Ett **arkivpaket** är ett E-ARK-paket enligt Riksarkivets förvaltningsgemensamma specifikationer (FGS Paketstruktur och FGS Ärendehantering). Det är till för att lämna diariet till ett e-arkiv. Du kan välja ett år. Varje PDF får en PDF/A-kopia bredvid originalet. Paketet kontrolleras med E-ARK:s officiella validerare och veraPDF, och resultatet visas när jobbet är klart.
 - Från 2029 bestämmer arkivmyndigheten i kommunen hur leveransen ska se ut. Samråd med kommunen i god tid — på [Kalendarium](/kalendarium#arkivmyndighet) finns en påminnelse med 1-klicks klarmarkering när samrådet är genomfört.
-- En export och ett arkivpaket innehåller personuppgifter och uppgifter som omfattas av sekretess. Ladda bara ner dem till en skyddad dator, och ta bort dem när de inte behövs.
+- En export och ett arkivpaket innehåller personuppgifter och uppgifter som omfattas av sekretess. Ladda bara ner dem till en skyddad dator, och ta bort dem när de inte behövs. Exporter, utdrag och arkivpaket tas bort av sig själva efter lika många dagar som kopiorna.
 
 ## Fråga AI
 AI-stödet i chatten kan:

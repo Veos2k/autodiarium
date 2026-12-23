@@ -784,6 +784,14 @@
     <span>Hämtar …</span></p>
     <div id="skolregister-hamta" aria-live="polite"></div>
 </form>
+{% if user.roll == "ADMIN" %}
+<h4 id="klasslistor">Läsårets klasslistor</h4>
+<p>Registret visar bara klasserna som de är nu. Lägg listorna i diariet i juni, innan eleverna byter klass. Där bevaras de.</p>
+{% for h in klasslistor %}<p role="status"><a href="/handlingar/{{ h.id }}">{{ h.beskrivning }}</a>, sparad {{ h.datum }}</p>{% endfor %}
+<form hx-post="/api/installningar/skolregister/klasslistor" hx-disabled-elt="find button">
+    <button type="submit"{% if klasslistor %} class="sekundar"{% endif %}>{{ "Lägg in listorna igen" if klasslistor else "Lägg klasslistorna i diariet" }}</button>
+</form>
+{% endif %}
 <h4>Vårdnadshavare från InfoMentor</h4>
 <p>Exportera klasslistan med vårdnadshavare ur InfoMentor och ladda upp den här. De som är tillagda för hand på Elevkortet ligger kvar.</p>
 {% if infomentor_senast %}

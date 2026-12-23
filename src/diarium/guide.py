@@ -335,6 +335,12 @@ def att_gora(conn, user, now=None):
                                 + (f" senast {k['senast']}" if k["senast"] else ""),
                        k["lank"], "", 0, f"k{k['arende_id']}"))
     if roll == "ADMIN":
+        from . import klasslistor
+        from .eht_statistik import lasar_text
+        ar = klasslistor.behovs(conn, now.date())
+        if ar:
+            ut.append(("klar", f"Lägg klasslistorna för läsåret {lasar_text(ar)} i diariet innan eleverna byter klass",
+                       "/installningar#klasslistor", "", 6, f"klasslistor{ar}"))
         # Det öppna diariet visar en fil först när registratorn har läst den svärtade kopian (pass 03, punkt 10).
         from .bladdra import att_godkanna as oppet_att_godkanna
         oppna = oppet_att_godkanna(conn)
@@ -848,6 +854,7 @@ KLART_API = [
     ("POST", r"/api/installningar/skolregister/importera", "Klart. Skolregistret är importerat."),
     ("POST", r"/api/installningar/skolregister/person/\d+/aktiv", "Klart. Personens status är ändrad."),
     ("POST", r"/api/installningar/skolregister/person", "Klart. Personen är tillagd i skolregistret."),
+    ("POST", r"/api/installningar/skolregister/klasslistor", "Klart. Läsårets klasslistor är sparade i diariet."),
     ("POST", r"/api/installningar/skolregister/hamta", "Klart. Skolregistret är hämtat."),
     ("POST", r"/api/installningar/skolregister", "Klart. Skolregistrets inställningar är sparade."),
     ("POST", r"/api/installningar/infomentor", "Klart. Vårdnadshavarna är importerade."),

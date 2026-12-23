@@ -267,7 +267,7 @@
 {% else %}
 <p>Inga exporter eller arkivpaket ännu.</p>
 {% endif %}
-<p><small>En export, ett arkivpaket och ett utdrag utan maskning innehåller personuppgifter och sekretessuppgifter. Ladda bara ner den till en dator som är skyddad, och ta bort den när den inte behövs.</small></p>
+<p><small>En export, ett arkivpaket och ett utdrag utan maskning innehåller personuppgifter och sekretessuppgifter. Ladda bara ner den till en dator som är skyddad, och ta bort den när den inte behövs. Här tas de bort av sig själva efter {{ o.installningar.backup_dagar.varde }} dagar, som kopiorna.</small></p>
 {# Ladda upp en export från en annan server (analysen 2026-11-02, 2.2). Den hamnar i listan ovan och läses in därifrån. #}
 <details class="aterstall" id="ladda-upp-export">
 <summary>Ladda upp en export</summary>
@@ -321,7 +321,7 @@
 <input type="number" id="backup_dagar" name="backup_dagar" value="{{ o.installningar.backup_dagar.varde }}" min="7" max="3650" class="kort-tal" aria-describedby="backup_dagar_hjalp">
 </div>
 </div>
-<p class="falt-hjalp"><small id="backup_dagar_hjalp">Äldre kopior tas bort, så att gallring och radering får effekt även i kopiorna.</small></p>
+<p class="falt-hjalp"><small id="backup_dagar_hjalp">Äldre kopior, exporter, utdrag och arkivpaket tas bort, så att gallring och radering får effekt även där.</small></p>
 <div class="form-row kryss">
 <input type="hidden" name="provlas_pa" value="0">
 <input type="checkbox" name="provlas_pa" value="1" id="provlas_pa"{% if o.installningar.provlas_pa.varde == "1" %} checked{% endif %}>

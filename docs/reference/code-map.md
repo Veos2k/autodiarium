@@ -99,6 +99,7 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `redact.py` | Masking a PDF: black boxes, rasterising the page, checking that no text is left under a box |
 | `delegation.py` | Delegation decisions: draft, signed copy, who may decide. A decision registered before its start day waits (`VANTAR`) and `aktivera_vantande` puts it in force that day (pass 03, punkt 11–12) |
 | `delegation_rutter.py` | The delegation, governing-document draft and calendar API routes (`/api/delegation/…`, `/api/styrdokument/…`, `/kalendarium.ics`, `/api/kalendarium/…`). Moved out of `api.py` 2026-11-22 |
+| `klasslistor.py` | The school year's class lists as documents in the diary (KL1), and the reminder on Idag in June and July. The register itself only knows the current class |
 | `kalendarium.py` | Calendar of review dates (governing documents, plan, law wiki, gallring, archive package, 2029 rules), targeted compliance reminders (conditional PUB agreement, DPIA status, municipal archive authority consultation `#arkivmyndighet`) and own events; reminders on Idag and by e-mail; .ics export |
 | `styrdokument.py` | Governing documents the board adopts: templates, PDF with control code, paper or digital signature, registration, overview of what applies and what is missing; publishing and the file-server copies |
 | `styrdok_arbete.py` | Styrelsens rum ([plan](../plan/2026-12-14_styrelsens_rum.md)): versions of a governing document, check-out and check-in with a time-limited lock, the differences between versions |

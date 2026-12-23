@@ -5475,6 +5475,9 @@ def register_ui_routes(app):
                 "elever": conn.execute("SELECT COUNT(*) FROM person WHERE typ = 'ELEV' AND aktiv = 1").fetchone()[0],
                 "personal": conn.execute("SELECT COUNT(*) FROM person WHERE typ = 'PERSONAL' AND aktiv = 1").fetchone()[0],
             }
+            from . import klasslistor as _klasslistor
+            from .service import stockholm_now as _nu
+            klasslistor = _klasslistor.sparade(conn, _klasslistor.lasar(_nu().date()))
             epost_karantan_antal = conn.execute("SELECT COUNT(*) FROM epost_karantan").fetchone()[0]
             from . import diariemapp as _diariemapp
             dm = _diariemapp.sida_data(conn)  # diariemappen på filservern (03-spec §10); aldrig lösenordet
@@ -5570,7 +5573,7 @@ def register_ui_routes(app):
             "skolregister_import_senast": skolregister_import_senast,
             "skolregister_personal": skolregister_personal,
             "skolregister_icke_google": skolregister_icke_google,
-            "skolregister_antal": skolregister_antal,
+            "skolregister_antal": skolregister_antal, "klasslistor": klasslistor,
         })
         return Response(html, media_type="text/html")
 
