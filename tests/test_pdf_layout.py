@@ -237,3 +237,14 @@ def test_konsekvensbedomningen_som_styrelsen_skriver_under_har_riktiga_tabeller(
     assert [int(rad[0]) for rad in risker] == list(range(1, 15)) and all(all(rad) for rad in risker)
     allt = "".join(_sidor(pdf))
     assert "|" not in allt and "efterforskningsförbudet" in allt, "inga lodstreck, och långa ord delas inte"
+    assert "Utan åtgärder\när risken" not in allt, "mallens radbrytningar mitt i en mening följer inte med"
+    assert "Ort och datum: ______________________________\n______________________________\nOrdförande\n" in allt
+
+
+def test_styrdokumentens_stycken_hanger_ihop_som_pa_webbsidan():
+    from diarium.styrdokument import _hela_stycken
+    text = ("# Rubrik\nEn mening som\nfortsätter här.\n\n- Punkt ett\n  fortsätter\n  - Underpunkt\n1. Första\n2. Andra\n   raden\na) Ett\nb) Två\n"
+            "| A | B |\n|---|---|\n| 1 | 2 |\n\nMed två mellanslag  \nblir det en ny rad.\n---\nSlut")
+    assert _hela_stycken(text) == (
+        "# Rubrik\nEn mening som fortsätter här.\n\n- Punkt ett fortsätter\n  - Underpunkt\n1. Första\n2. Andra raden\na) Ett\nb) Två\n"
+        "| A | B |\n|---|---|\n| 1 | 2 |\n\nMed två mellanslag  \nblir det en ny rad.\n---\nSlut")
