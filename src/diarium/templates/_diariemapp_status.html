@@ -7,7 +7,7 @@
 <dt>Senaste kontroll</dt><dd>{% if dm.kontroll %}{{ dm.kontroll | datum }}: {% if dm.att_se_over %}<a href="/diariemapp">{{ dm.att_se_over }} att se över</a>{% else %}OK{% endif %}{% else %}Ingen ännu{% endif %}</dd>
 {% if dm.vantar %}<dt>Förda för hand</dt><dd><a href="/diariemapp/inlasning">{{ dm.vantar }} väntar på att läsas in</a></dd>{% endif %}
 <dt>Vakten på filservern</dt><dd>{% if dm.vakt_senast %}Hörde senast av sig {{ dm.vakt_senast | datum }}{% if dm.vakt_tyst is not none and dm.vakt_tyst > 30 %} <span class="badge badge-varning">Tyst</span>{% endif %}{% else %}<span class="badge badge-varning">Har aldrig hört av sig</span> Vakten är inte installerad.{% endif %}</dd>
-<dt>Svar till vakten</dt><dd>{{ {"ok": "Bara läsa", "manuell": "Får skriva (för hand)", "fel": "Ingen ändring (inte uppdaterad)", "av": "Av"}[dm.vakt] }}</dd>
+<dt>Svar till vakten</dt><dd>{{ {"ok": "Bara läsa", "manuell": "Får skriva (för hand)", "fel": "Ingen ändring (inte uppdaterad)", "av": "Av"}[dm.vakt] }}{% if dm.borta_sedan %}: ingen registrator har varit inne sedan {{ dm.borta_sedan | datum }}{% endif %}</dd>
 {% endif %}
 </dl>
 {% if dm.lage != "av" and not dm.installd %}<p class="notis varning" role="status">Filservern är inte inställd.</p>{% endif %}

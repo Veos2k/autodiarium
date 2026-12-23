@@ -121,8 +121,8 @@ case "$onskat/${orsak:-}" in
     kort="Diarium: Autodiarium svarar inte. Mappen Diarium går nu att skriva i."
     lang="Autodiarium har inte svarat sedan $(date -d "@$(cat "$STATE/nere_sedan")" "+%-d/%-m kl. %H.%M"). Ni kan nu diarieföra för hand i mappen Diarium, enligt rutinen i mappen 'Diarieföring för hand'. Mappen blir skrivskyddad igen när Autodiarium är tillbaka och har läst in det som förts in för hand." ;;
   skriva/manuell)
-    kort="Diarium: manuellt läge. Mappen Diarium går nu att skriva i."
-    lang="Autodiarium är i läget Manuellt. Diarieför för hand i mappen Diarium, enligt rutinen i mappen 'Diarieföring för hand'." ;;
+    kort="Diarium: mappen Diarium går nu att skriva i."
+    lang="Autodiarium är i läget Manuellt, eller så är ingen registrator på plats. Diarieför för hand i mappen Diarium, enligt rutinen i mappen 'Diarieföring för hand'." ;;
   *)
     kort="Diarium: Autodiarium sköter mappen Diarium igen. Den är skrivskyddad."
     lang="Autodiarium svarar och har läst in allt som förts in för hand. Diarieför i Autodiarium som vanligt." ;;

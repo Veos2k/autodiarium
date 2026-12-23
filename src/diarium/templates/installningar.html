@@ -974,11 +974,11 @@ Siv Sandberg;Fritidspedagog;siv@exempelskolan.se;Fritidshem;Fritidshemmet</code>
     {% if f.kalla == "sparat" %}
     <div class="form-row"><label class="kryss"><input type="checkbox" name="filserver_losenord_ta_bort" value="1"> Ta bort sparat lösenord</label></div>
     {% endif %}
-    {% for k, etikett, hjalptext in [("diariemapp_intervall", "Uppdatera var (minuter)", "2–60. Över 10 minuter når mappen inte målet att vara uppdaterad inom 10 minuter."), ("diariemapp_kontroll_tid", "Full kontroll kl.", "Varje natt, till exempel 02:30."), ("diariemapp_oppna_timmar", "Öppna skrivrätten efter (timmar)", "Om Autodiarium inte svarar så här länge öppnar vakten skrivrätten. 1–72.")] %}
+    {% for k, etikett, hjalptext in [("diariemapp_intervall", "Uppdatera var (minuter)", "2–60. Över 10 minuter når mappen inte målet att vara uppdaterad inom 10 minuter."), ("diariemapp_kontroll_tid", "Full kontroll kl.", "Varje natt, till exempel 02:30."), ("diariemapp_oppna_timmar", "Öppna skrivrätten efter (timmar)", "Om Autodiarium inte svarar så här länge öppnar vakten skrivrätten. 1–72."), ("diariemapp_oppna_arbetsdagar", "Öppna när ingen registrator varit inne på (arbetsdagar)", "0 är av. Med 1 öppnas skrivrätten natten efter en arbetsdag då ingen registrator har varit inne. Den stängs när en registrator loggar in igen.")] %}
     {% set f = dm.falt[k] %}
     <div class="form-row">
         <label for="{{ k }}">{{ etikett }}</label>
-        <input type="text" inputmode="{{ 'numeric' if k != 'diariemapp_kontroll_tid' else 'text' }}" id="{{ k }}" name="{{ k }}" value="{{ f.varde }}" placeholder="{{ f.standard }}" autocomplete="off">
+        <input type="text" inputmode="{{ 'numeric' if k != 'diariemapp_kontroll_tid' else 'text' }}" id="{{ k }}" name="{{ k }}" value="{{ f.varde }}" placeholder="{{ (f.server ~ ' (från servern)') if f.server else f.standard }}" autocomplete="off">
         <small>{{ hjalptext }}</small>
     </div>
     {% endfor %}

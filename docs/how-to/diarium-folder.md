@@ -82,6 +82,7 @@ administrator changes the settings; the registrar sees the status.
 | Uppdatera var (minuter) | 2–60, default 5. Above 10 the 10-minute goal is not met |
 | Full kontroll kl. | The nightly check, default 02:30 |
 | Öppna skrivrätten efter (timmar) | 1–72, default 4. The guard opens write access when Autodiarium has not answered this long |
+| Öppna när ingen registrator varit inne på (arbetsdagar) | 0–20, default 0 = off. With 1, the folder opens the night after a working day when no registrar has done anything in Autodiarium. Weekends and public holidays do not count, an open browser tab does not count, and a holiday is no exception. It closes within 10 minutes when a registrar logs in again |
 
 Click **Bekräfta ändringarna**, then **Testa anslutningen**. It logs in, finds the folder, writes and deletes a test
 file, and says which step failed ("Inloggningen misslyckades", "Mappen finns inte", "Får inte skriva").
@@ -109,7 +110,7 @@ and gets `{"status": "ok"|"manuell"|"fel"|"av", "minuter": N}`:
 | status | When | The guard does |
 |---|---|---|
 | `ok` | På, a complete run recently, nothing written by hand | readers may only read |
-| `manuell` | Manuellt, or hand-written files, unread hand rows or own files changed by hand | readers may write |
+| `manuell` | Manuellt, no registrar for the chosen number of working days, or hand-written files, unread hand rows or own files changed by hand | readers may write |
 | `fel` | På, but no complete run recently (file server down, wrong password, just restarted) | no change |
 | `av` | Av | no change |
 
@@ -128,7 +129,9 @@ administrator.
 The routine for staff is in the app (Hjälp → *Diarieföring för hand*) and in the folder as
 `Diarieföring för hand/Rutin.pdf`. In short:
 
-1. The system administrator sets **Läge: Manuellt** (or Autodiarium has been unreachable for the set number of hours).
+1. The system administrator sets **Läge: Manuellt** (or Autodiarium has been unreachable for the set number of hours, or no
+   registrar has been in for the set number of working days: then the mode is still På, and Autodiarium keeps writing its own
+   files).
    Autodiarium writes one last `LÄS MIG FÖRST` ("Läge: Manuellt sedan …") and then nothing. The guard opens write
    access within 10 minutes.
 2. Staff number documents `M-ÅÅÅÅ-NNNN` (cases `M-ÅÅÅÅ-NNN`), write a row in `Manuell diarieförteckning.xlsx` and save
