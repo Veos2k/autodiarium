@@ -4471,8 +4471,67 @@ def _radbryt(text, font_namn, storlek, max_bredd):
     return rader
 
 
+# Raden under rubrikraden i en markdown-tabell: |---|---|
+TABELL_DELARE = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$")
+_CELL_STL, _CELL_STEG, _CELL_LUFT = 9, 9 * 1.3, 4  # textstorlek, radavstånd och luft runt texten i en tabellcell
+
+
+def _pdf_tabell(b):
+    """Tabellens rader som listor av celler, rubrikraden först. None när blocket inte är en tabell."""
+    rader = b.split("\n")
+    if len(rader) < 2 or "|" not in rader[0] or not TABELL_DELARE.match(rader[1]):
+        return None
+    ut = []
+    for rad in [rader[0], *rader[2:]]:
+        rad = re.sub(r"^\||(?<!\\)\|$", "", rad.strip())
+        ut.append([c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", rad)])
+    antal = max(map(len, ut))
+    return [rad + [""] * (antal - len(rad)) for rad in ut]
+
+
+def _dela_fore_tabell(b):
+    """En tabell direkt efter en textrad blir ett eget block, som på webbsidan."""
+    rader = b.split("\n")
+    for i in range(1, len(rader) - 1):
+        if "|" in rader[i] and "|" not in rader[i - 1] and TABELL_DELARE.match(rader[i + 1]):
+            return ["\n".join(rader[:i]), "\n".join(rader[i:])]
+    return [b]
+
+
+def _kolumnbredder(rader, bredd):
+    """Kolumnerna delar på bredden efter hur mycket text de har. Så länge det går blir ingen smalare än sitt längsta ord."""
+    font, teckenbredd = _pdf_font("hebo")  # rubrikraden är fet, och fet text är bredast
+    luft = 2 * _CELL_LUFT + 1
+
+    def matt(s):
+        return sum(teckenbredd.get(t) or teckenbredd.setdefault(t, font.char_lengths(t, fontsize=1.0)[0]) for t in s) * _CELL_STL
+
+    kolumner = list(zip(*rader))
+    hela = [max(map(matt, k)) + luft for k in kolumner]
+    if sum(hela) <= bredd:
+        return [h + (bredd - sum(hela)) / len(hela) for h in hela]
+    text = [sum(map(matt, k)) for k in kolumner]
+    ut = [max((matt(o) for c in k for o in c.split()), default=0) + luft for k in kolumner]
+    if sum(ut) > bredd:  # inte ens de längsta orden ryms bredvid varandra: då får ord delas
+        return [u * bredd / sum(ut) for u in ut]
+    while (kvar := bredd - sum(ut)) > 0.5:
+        trang = [i for i in range(len(ut)) if ut[i] < hela[i]]  # de som fortfarande bryter rader
+        summa = sum(text[i] for i in trang)
+        for i in trang:
+            ut[i] = min(hela[i], ut[i] + kvar * text[i] / summa)
+    return ut
+
+
+def _cellrader(celler):
+    return max(1, *map(len, celler))
+
+
+def _rad_hojd(celler):
+    return _cellrader(celler) * _CELL_STEG + 2 * _CELL_LUFT
+
+
 def pdf_fran_markdown(text, sidfot=None):
-    """Enkel A4-PDF av mallens markdown: # och ## blir rubriker, tomrad skiljer stycken.
+    """Enkel A4-PDF av mallens markdown: # och ## blir rubriker, tomrad skiljer stycken, och tabeller ritas med ramar.
     TextWriter används i stället för HTML-motorn, som gör ligaturer (ﬀ) som förstör sökning och kopiering.
     sidfot (t.ex. "Delegationsbeslut · Kontrollkod D5-A1B2C3") skrivs med "· Sida X av Y" längst ned på varje sida, i liten grå
     text. Platsen för den dras av från sidans kapacitet, så brödtexten når aldrig fram till den."""
@@ -4490,6 +4549,7 @@ def pdf_fran_markdown(text, sidfot=None):
             block += [rad1, rest.strip()]
         elif b.strip():
             block.append(b.strip())
+    block = [d for b in block for d in _dela_fore_tabell(b)]
 
     def stil(b):  # (font, font_namn, storlek, avstånd före, rader)
         if b.startswith("## "):
@@ -4501,9 +4561,29 @@ def pdf_fran_markdown(text, sidfot=None):
         rader = _radbryt(t, fn, sz, rect_bredd - sz * 0.2)
         return f, fn, sz, fore, rader
 
+    def tabell(b):
+        """Ett block per tabellrad: ((kolumnbredder, rubrikrad), "tabell", storlek, avstånd före, rader). Rubrikraden ligger i
+        samma block som första raden, så att den aldrig hamnar ensam sist på en sida."""
+        text_rader = _pdf_tabell(b)
+        har_rubriker = any(text_rader[0])
+        if not har_rubriker:  # | | | överst: tabellen har inga rubriker
+            text_rader = text_rader[1:]
+        if not text_rader:
+            return []
+        bredder = _kolumnbredder(text_rader, rect_bredd)
+        lagda = [[_radbryt(c, "hebo" if har_rubriker and i == 0 else "helv", _CELL_STL, w - 2 * _CELL_LUFT)
+                  for c, w in zip(rad, bredder)] for i, rad in enumerate(text_rader)]
+        rubrik = lagda[0] if har_rubriker and _rad_hojd(lagda[0]) < (botten - marg) / 3 else None
+        grupper = [lagda[:2], *([rad] for rad in lagda[2:])] if rubrik else [[rad] for rad in lagda]
+        return [((bredder, rubrik), "tabell", _CELL_STL, 0 if i else 6, g) for i, g in enumerate(grupper)]
+
     def prova(blk, y, fore):
         """Mät hur långt ned blocket når från y: (y efter blocket, ryms hela blocket på sidan)."""
-        font, _, storlek, _, rader = blk
+        font, fn, storlek, _, rader = blk
+        if fn == "tabell":
+            rubrik = font[1] if y <= marg and rader[0] is not font[1] else None  # upprepas överst på sidan
+            slut = y + fore + sum(map(_rad_hojd, [rubrik, *rader] if rubrik else rader))
+            return slut, slut <= botten
         if y + fore + storlek * 1.5 > botten:
             return y, False
         if not rader:
@@ -4547,26 +4627,64 @@ def pdf_fran_markdown(text, sidfot=None):
         elif not avsnitt:
             avsnitt.append([])
         avsnitt[-1].append(b)
-    sida, tw, y = None, None, hojd
+    sida, ramar, tw, y = None, None, None, hojd
+
+    def skriv_sida():
+        if sida is not None:
+            ramar.commit()
+            tw.write_text(sida)
 
     def ny_sida():
-        nonlocal sida, tw, y
-        if tw:
-            tw.write_text(sida)
+        nonlocal sida, ramar, tw, y
+        skriv_sida()
         sida = doc.new_page(width=bredd, height=hojd)
-        tw, y = pymupdf.TextWriter(sida.rect), marg
+        ramar, tw, y = sida.new_shape(), pymupdf.TextWriter(sida.rect), marg
+
+    def rita_rad(bredder, celler, rubrik):
+        nonlocal y
+        x, h = marg, _rad_hojd(celler)
+        for b, rader in zip(bredder, celler):
+            ramar.draw_rect((x, y, x + b, y + h))
+            ramar.finish(color=(0.6, 0.6, 0.6), fill=(0.93, 0.93, 0.93) if rubrik else None, width=0.5)
+            for i, rad in enumerate(rader):
+                if rad.strip():
+                    tw.append((x + _CELL_LUFT, y + _CELL_LUFT + _CELL_STL * vanlig.ascender + i * _CELL_STEG), rad,
+                              font=fet if rubrik else vanlig, fontsize=_CELL_STL)
+            x += b
+        y += h
+
+    def rita_tabell(bredder, rubrik, fore, rader):
+        nonlocal y
+        if sida is None:
+            ny_sida()
+        if y > marg:
+            y += fore
+        elif rubrik and rader[0] is not rubrik:
+            rita_rad(bredder, rubrik, True)
+        for celler in rader:
+            while (plats := int((botten - y - 2 * _CELL_LUFT) / _CELL_STEG)) < _cellrader(celler):
+                if plats > 0 and celler is not rubrik:  # raden är längre än en sida: skriv det som ryms
+                    rita_rad(bredder, [c[:plats] for c in celler], False)
+                    celler = [c[plats:] for c in celler]
+                ny_sida()
+                if rubrik and celler is not rubrik:
+                    rita_rad(bredder, rubrik, True)
+            rita_rad(bredder, celler, celler is rubrik)
 
     for sek in avsnitt:
-        sek = [stil(b) for b in sek]
+        sek = [blk for b in sek for blk in (tabell(b) if _pdf_tabell(b) else [stil(b)])]
         if sida is not None and y > marg and not ryms(sek, y):
             # Avsnittet ryms inte på resten av sidan: hela avsnittet på en ny sida om det ryms där,
             # annars åtminstone rubriken tillsammans med sitt första block.
             if ryms(sek, marg, 0) or not borjan_ok(sek, y):
                 ny_sida()
         for blk in sek:
-            font, _, storlek, fore, rader = blk
+            font, fn, storlek, fore, rader = blk
             if sida is not None and y > marg and not prova(blk, y, fore)[1] and prova(blk, marg, 0)[1]:
                 ny_sida()  # ett block som ryms på en ny sida delas inte
+            if fn == "tabell":
+                rita_tabell(*font, fore, rader)
+                continue
             fore = 0 if y <= marg else fore
             radsteg = storlek * 1.35
             x0 = marg + storlek * 0.2
@@ -4586,8 +4704,7 @@ def pdf_fran_markdown(text, sidfot=None):
                 kvar = kvar[max_rader:]
                 if kvar:
                     y = hojd
-    if tw:
-        tw.write_text(sida)
+    skriv_sida()
     if sidfot:
         grå = (0.4, 0.4, 0.4)
         for i, sd in enumerate(doc, 1):

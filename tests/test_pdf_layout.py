@@ -1,7 +1,10 @@
 """PDF av markdown (pdf_fran_markdown): avsnitt och block bryts inte mitt itu när de ryms på en sida,
 och en rubrik lämnas aldrig ensam sist på en sida. Underskriftsblocket i styrelsens beslut ska sitta ihop."""
+import re
+
 import pymupdf as fitz
 import pytest
+from bs4 import BeautifulSoup
 
 from diarium.service import pdf_fran_markdown
 from test_delegation import _avregistrera, _utkast  # noqa: F401
@@ -158,3 +161,79 @@ def test_langt_stycke_tar_inte_orimligt_lang_tid_och_ingen_text_tappas():
     assert sum(t.count("lorem") for t in sidor) == text.count("lorem"), "ingen text tappas mellan sidorna"
     for p in fitz.open(stream=pdf):
         assert max(b[3] for b in p.get_text("blocks") if "Sida" not in b[4]) <= 842 - 60 - 10 + 8, "brödtexten når inte sidfoten"
+
+
+def _tabellrader(pdf):
+    """Alla rader i de ritade tabellerna, sida för sida, med texten i varje cell."""
+    return [[" ".join((c or "").split()) for c in rad] for p in fitz.open(stream=pdf) for t in p.find_tables() for rad in t.extract()]
+
+
+def _over_sidfoten(pdf):
+    return all(max(b[3] for b in p.get_text("blocks") if "Sida" not in b[4]) <= 842 - 60 - 10 + 8 for p in fitz.open(stream=pdf))
+
+
+def test_tabell_ritas_som_tabell():
+    pdf = pdf_fran_markdown("""# Titel
+
+Text före.
+
+| Nr | Risk | Åtgärder |
+|---|---|---|
+| 1 | Fel person ser en handling | Roller; varje visning loggas |
+| 2 | En kopia stjäls | Kopian är krypterad |
+
+Text efter.""")
+    assert _tabellrader(pdf) == [["Nr", "Risk", "Åtgärder"],
+                                 ["1", "Fel person ser en handling", "Roller; varje visning loggas"],
+                                 ["2", "En kopia stjäls", "Kopian är krypterad"]]
+    text = "".join(_sidor(pdf))
+    assert "|" not in text and "---" not in text
+    assert text.index("Text före") < text.index("Risk") < text.index("krypterad") < text.index("Text efter")
+
+
+def test_tabell_utan_rubriker_far_ingen_tom_rubrikrad():
+    pdf = pdf_fran_markdown("| | |\n|---|---|\n| Huvudman | Exempelskolan |\n| Kommun | Grannby |")
+    assert _tabellrader(pdf) == [["Huvudman", "Exempelskolan"], ["Kommun", "Grannby"]]
+
+
+def test_lodstreck_utan_tabell_ar_vanlig_text():
+    assert "Telefon 08-123 | e-post a@skolan.example" in _sidor(pdf_fran_markdown("Telefon 08-123 | e-post a@skolan.example\nHälsningar"))[0]
+
+
+def test_lang_tabell_delas_mellan_raderna_med_rubrikraden_pa_varje_sida():
+    rader = "\n".join(f"| R{i}. | {f'o{i}x ' * 40}| Låg |" for i in range(40))
+    pdf = pdf_fran_markdown(f"# Titel\n\nInledning.\n\n| Nr | Risk | Efter |\n|---|---|---|\n{rader}", sidfot="Dok · Kontrollkod X")
+    sidor = _sidor(pdf)
+    assert len(sidor) > 1 and all("Risk" in t and "Efter" in t for t in sidor)
+    for i in range(40):
+        pa = [t for t in sidor if f"R{i}." in t.split()]
+        assert len(pa) == 1 and pa[0].split().count(f"o{i}x") == 40, "raden ligger hel på en sida"
+    assert _over_sidfoten(pdf)
+
+
+def test_ord_som_inte_ryms_bredvid_varandra_delas_i_stallet_for_att_rinna_ut():
+    pdf = pdf_fran_markdown("| A | B |\n|---|---|\n" + f"| {'x' * 90} | {'y' * 90} |")
+    sida = fitz.open(stream=pdf)[0]
+    assert max(w[2] for w in sida.get_text("words")) <= sida.rect.width - 60
+    assert [len("".join(c.split())) for c in _tabellrader(pdf)[1]] == [90, 90]
+
+
+def test_tabellrad_langre_an_en_sida_delas_och_ingen_text_tappas():
+    pdf = pdf_fran_markdown(f"# Titel\n\n| Nr | Risk |\n|---|---|\n| 1 | {'lorem ' * 3000}|\n| 2 | Sist |", sidfot="Dok · Kontrollkod X")
+    sidor = _sidor(pdf)
+    assert sum(t.split().count("lorem") for t in sidor) == 3000 and "Sist" in sidor[-1] and _over_sidfoten(pdf)
+
+
+def test_konsekvensbedomningen_som_styrelsen_skriver_under_har_riktiga_tabeller(env):
+    client, db = env
+    rita = _klient(client, "ADMIN")
+    sida = BeautifulSoup(rita.get("/installningar/styrdokument/konsekvensbedomning").text, "html.parser")
+    text = re.sub(r"\{\{\s*\w+\s*\}\}", "ifyllt", sida.find("textarea", attrs={"name": "text"}).text)
+    r = rita.post("/api/styrdokument/konsekvensbedomning/utkast", data={"text": text},
+                  headers={"X-CSRF": rita.cookies.get("csrf", "")})
+    assert r.status_code == 200, r.text
+    pdf = rita.get(f"/api/styrdokument/{r.json()['id']}/pdf").content
+    risker = [rad for rad in _tabellrader(pdf) if len(rad) == 6 and rad[0].isdigit()]
+    assert [int(rad[0]) for rad in risker] == list(range(1, 15)) and all(all(rad) for rad in risker)
+    allt = "".join(_sidor(pdf))
+    assert "|" not in allt and "efterforskningsförbudet" in allt, "inga lodstreck, och långa ord delas inte"

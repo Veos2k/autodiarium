@@ -374,7 +374,7 @@ jinja_env.globals["arende_typer"] = ARENDE_TYPER
 from .eht_anonym import KON_ORD  # noqa: E402
 jinja_env.globals["kon_ord"] = "|".join(KON_ORD)  # påminnelsen under fält med data-hen (app.js)
 # Två sorters klagomål och vad de gäller (K7–K11, docs/plan/2026-11-16_styrelsens_sidor.md).
-from .service import KLAGOMAL_TYPER, OMRADEN, huvudman_ord  # noqa: E402
+from .service import KLAGOMAL_TYPER, OMRADEN, TABELL_DELARE, huvudman_ord  # noqa: E402
 from . import inlamning as _inlamning
 from . import assistent as _assistent  # noqa: E402
 jinja_env.globals["klagomal_typer"] = KLAGOMAL_TYPER
@@ -984,9 +984,6 @@ class _SakraAttributExt(markdown.extensions.Extension):
 _LISTRAD = re.compile(r"(?:[-*+]|\d+\.) ")
 
 
-_TABELL_DELARE = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$")
-
-
 def _lucka_fore_listor(text):
     """En lista eller tabell direkt efter en textrad blir annars löptext i Python-Markdown.
     Lägg in en tom rad före listor och tabeller (beslut av användaren 2026-12-03)."""
@@ -997,7 +994,7 @@ def _lucka_fore_listor(text):
             i_kod = not i_kod
         if not i_kod and ut and ut[-1].strip():
             ar_lista = _LISTRAD.match(rad) and not _LISTRAD.match(ut[-1]) and not ut[-1].startswith(("#", " ", "\t", "|", ">"))
-            ar_tabell = ("|" in rad and idx + 1 < len(rader) and _TABELL_DELARE.match(rader[idx + 1])
+            ar_tabell = ("|" in rad and idx + 1 < len(rader) and TABELL_DELARE.match(rader[idx + 1])
                          and "|" not in ut[-1])
             if ar_lista or ar_tabell:
                 ut.append("")
