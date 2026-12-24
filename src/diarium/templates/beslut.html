@@ -103,9 +103,14 @@
             <span class="handling-meta">{% if h.allman_status == "FORE_2027" %}<span class="badge badge-varning">Från före 2027 (inte allmän)</span> · {% endif %}{{ h.provning }}{% if h.rutor %} · {{ h.rutor | length }} masknings{{ "ruta" if h.rutor | length == 1 else "rutor" }}{% elif h.status == "DELVIS" and not h.utdrag %} · <span class="badge badge-varning">Inget maskat än</span>{% endif %}</span>
         </summary>
         <p class="handling-oppna"><small><a href="/handlingar/{{ h.id }}">Öppna handlingen {{ h | diarienr }} i diariet</a></small></p>
-        <div class="granska-yta{% if h.sidor %} med-sidor{% endif %}">
+        {% if h.bilagor_saknas %}<p class="notis varning" role="note"><strong>Mejlet har bilagor som inte finns i diariet som egna filer:</strong> {{ h.bilagor_saknas | join(", ") }}. De lämnas inte ut. Öppna handlingen, spara bilagorna och lägg in dem i diariet först.</p>{% endif %}
+        {% for f in h.filer or [{}] %}
+        {% set fid = h.id ~ ("-" ~ f.id if f.bilaga else "") %}
+        <div class="granska-yta{% if f.sidor %} med-sidor{% endif %}">
         {# Beslut av användaren 2026-11-23: uppgifter och maskningsverktyg först i två kolumner, därefter förhandsgranskningen i full bredd. #}
+        {% if f.bilaga %}<h4 class="bilaga-rubrik">Bilaga {{ f.bilaga }}: {{ f.namn }}</h4>{% endif %}
         <div class="granska-verktyg">
+        {% if not f.bilaga %}
         <div class="ai-utkast">
             <span class="ai-utkast-label">{{ "Diariets prövning" if h.utdrag else ("Registratorns beredning" if dold_ai else "AI-utkast") }} – du beslutar</span>
             <p><strong>{{ h.provning }}</strong>{% if h.lagrum %} – {% set lank = h.lagrum | lagrum_lank %}{% if lank %}<a href="{{ lank }}" target="_blank" rel="noopener" title="Läs om {{ h.lagrum }} i lagwikin">{{ h.lagrum }}</a>{% else %}{{ h.lagrum }}{% endif %}{% set info = h.lagrum | lagrum_info %}{% if info %}<br><small class="lagrum-kort">Skyddar: {{ info.skyddar }}</small>{% endif %}{% endif %}</p>
@@ -122,13 +127,14 @@
             {% else %}<p class="ai-invandning" role="note">En person lade till handlingen. AI-stödet har inte prövat den ännu: varken om den hör till begäran eller om något ska maskas.</p>{% endif %}
             {% endif %}
         </div>
-        {% if h.sidor %}
+        {% endif %}
+        {% if f.sidor %}
         <div class="maskning-verktyg">
             {% if not user.kan_besluta %}<p><small>Du kan förbereda maskningen: lägga till och ta bort rutor. Den som får besluta prövar den sedan.</small></p>{% endif %}
-            {% if h.rutor %}
+            {% if f.rutor %}
             <p><strong>Maskningsrutor</strong></p>
             <ol class="rutlista">
-            {% for r in h.rutor %}
+            {% for r in f.rutor %}
                 <li value="{{ r.nr }}">{% if r.text %}”{{ r.text }}”, {% endif %}sida {{ (r.sida or 0) + 1 }} – {% set lank = r.lagrum | lagrum_lank %}{% set info = r.lagrum | lagrum_info %}{% if lank %}<a href="{{ lank }}" target="_blank" rel="noopener" title="{% if info %}{{ info.skyddar }}{% endif %}">{{ r.lagrum }}</a>{% else %}{{ r.lagrum }}{% endif %} <small>({{ ("du" if r.skapad_av == user.id|string else "förberedd ruta") if dold_ai else ("AI:n" if r.kalla == "AI" else ("du" if r.skapad_av == user.id|string else "egen ruta")) }})</small>
                     <form hx-post="/api/maskning/{{ r.id }}/ta-bort" hx-disabled-elt="button" class="inline">
                         {{ tabort_knapp("Ta bort ruta " ~ r.nr ~ " på sida " ~ ((r.sida or 0) + 1)) }}
@@ -143,21 +149,21 @@
             {% endif %}
             {# En ruta för båda sätten att maska (beslut av användaren 2026-09-27): skriv en text, eller rita på sidan. #}
             {% if not b.omprovning %}
-            <details class="maska-mer"{% if h.status == "DELVIS" and not h.rutor %} open{% endif %}>
+            <details class="maska-mer"{% if h.status == "DELVIS" and not f.rutor %} open{% endif %}>
             <summary>Maska mer</summary>
             <form class="maska-form" hx-post="/api/maskning" hx-disabled-elt="button" data-kraver-inmatning>
-                <input type="hidden" name="fil_id" value="{{ h.fil_id }}">
-                {% for f in ("sida", "x0", "y0", "x1", "y1") %}<input type="hidden" name="{{ f }}" value="">{% endfor %}
+                <input type="hidden" name="fil_id" value="{{ f.id }}">
+                {% for falt in ("sida", "x0", "y0", "x1", "y1") %}<input type="hidden" name="{{ falt }}" value="">{% endfor %}
                 <fieldset>
                     <legend class="visually-hidden">Maska mer</legend>
-                    <p class="maska-hjalp"><small>Skriv en text, så maskas den överallt i handlingen. Eller rita en ruta på sidan: dra med musen eller med fingret.</small></p>
+                    <p class="maska-hjalp"><small>Skriv en text, så maskas den överallt i {{ "filen" if h.filer | length > 1 else "handlingen" }}. Eller rita en ruta på sidan: dra med musen eller med fingret.</small></p>
                     <div class="maska-rad">
-                        <div class="form-row maska-vad"><label for="mt-text-{{ h.id }}">Vad ska maskas?</label>
-                            <input type="text" id="mt-text-{{ h.id }}" name="text" placeholder="Till exempel ett namn">
+                        <div class="form-row maska-vad"><label for="mt-text-{{ fid }}">Vad ska maskas?</label>
+                            <input type="text" id="mt-text-{{ fid }}" name="text" placeholder="Till exempel ett namn">
                             <p class="maska-ritad" hidden><span>Ritad ruta på sida <span class="maska-sida"></span></span>
                                 {{ tabort_knapp("Ta bort den ritade rutan", typ="button") }}</p></div>
-                        <div class="form-row"><label for="mt-lagrum-{{ h.id }}">Lagrum</label>
-                            <select id="mt-lagrum-{{ h.id }}" name="lagrum" required>{{ lagrum_alternativ(lagrum_lista, h.mask_lagrum) }}</select></div>
+                        <div class="form-row"><label for="mt-lagrum-{{ fid }}">Lagrum</label>
+                            <select id="mt-lagrum-{{ fid }}" name="lagrum" required>{{ lagrum_alternativ(lagrum_lista, h.mask_lagrum) }}</select></div>
                         <button type="submit">Spara</button>
                     </div>
                     {{ lagrum_forklaring(h.mask_lagrum) }}
@@ -168,7 +174,7 @@
             {% else %}<p><small>Du kan bara ta bort rutor vid en omprövning. Du kan inte maska mer.</small></p>{% endif %}
         </div>
         {% endif %}
-        {% if b.status == "NY" %}
+        {% if b.status == "NY" and not f.bilaga %}
         <form hx-post="/api/begaran/{{ b.id }}/ta-bort" hx-disabled-elt="button" class="inline ta-bort-handling"
               hx-confirm="Ta bort {{ h.beskrivning }} från begäran? Handlingen finns kvar i diariet.">
             <input type="hidden" name="handling_id" value="{{ h.id }}">
@@ -177,21 +183,22 @@
         {% endif %}
         </div>
         <div class="granska-dok">
-        {% if h.sidor %}
-        {% if h.pdf_kopia %}<p><small>Du ser och maskar en PDF-kopia. Originalet sparas oförändrat i diariet.</small></p>{% endif %}
-        {% if h.sidor | selectattr("maskinlast") | list %}<p class="notis skannad-sida" role="note"><strong>Skannad sida.</strong> Diariet har läst texten i bilden. Texten kan vara fel, så en sökning kan missa ett namn. Läs sidan själv, och rita en ruta över det som inte blev maskat.</p>
-        {% elif h.sidor | selectattr("utan_text") | list %}<p class="notis skannad-sida" role="note"><strong>Sidan är en bild utan text.</strong> Det går inte att söka i den. Rita en ruta över det som ska maskas.</p>{% endif %}
+        {% if f.sidor %}
+        {% if f.pdf_kopia %}<p><small>Du ser och maskar en PDF-kopia. Originalet sparas oförändrat i diariet.</small></p>{% endif %}
+        {% if f.sidor | selectattr("maskinlast") | list %}<p class="notis skannad-sida" role="note"><strong>Skannad sida.</strong> Diariet har läst texten i bilden. Texten kan vara fel, så en sökning kan missa ett namn. Läs sidan själv, och rita en ruta över det som inte blev maskat.</p>
+        {% elif f.sidor | selectattr("utan_text") | list %}<p class="notis skannad-sida" role="note"><strong>Sidan är en bild utan text.</strong> Det går inte att söka i den. Rita en ruta över det som ska maskas.</p>{% endif %}
         {# Delvis sekretess utan rutor lämnar ut allt (fel hittat av användaren 2026-10-09). #}
-        {% if h.status == "DELVIS" and not h.rutor and not h.utdrag %}<p class="notis varning inget-maskat" role="status"><strong>Inget är maskat.</strong> Bedömningen är delvis sekretess, men handlingen har inga maskningsrutor. Lämnas den ut så här syns allt. Lägg till rutor över det som ska döljas, eller ändra bedömningen.</p>{% endif %}
-        <details class="sidvisning"{% if h.rutor or h.status == "DELVIS" %} open{% endif %}>
-            <summary>{% if h.rutor %}Föreslagen maskning ({{ h.rutor | length }} {{ "ruta" if h.rutor | length == 1 else "rutor" }}){% else %}Visa handlingen ({{ h.sidor | length }} {{ "sida" if h.sidor | length == 1 else "sidor" }}){% endif %}</summary>
+        {% if h.status == "DELVIS" and not h.rutor and not h.utdrag %}<p class="notis varning inget-maskat" role="status"><strong>Inget är maskat.</strong> Bedömningen är delvis sekretess, men handlingen har inga maskningsrutor. Lämnas den ut så här syns allt. Lägg till rutor över det som ska döljas, eller ändra bedömningen.</p>
+        {% elif h.rutor and not f.rutor and h.filer | length > 1 %}<p class="notis" role="note">Inget är maskat i {{ "bilagan" if f.bilaga else "mejlet eller brevet" }}. Läs {{ "den" if f.bilaga else "det" }} innan du beslutar.</p>{% endif %}
+        <details class="sidvisning"{% if f.rutor or h.status == "DELVIS" %} open{% endif %}>
+            <summary>{% if f.rutor %}Föreslagen maskning ({{ f.rutor | length }} {{ "ruta" if f.rutor | length == 1 else "rutor" }}){% else %}Visa {{ "bilagan" if f.bilaga else "handlingen" }} ({{ f.sidor | length }} {{ "sida" if f.sidor | length == 1 else "sidor" }}){% endif %}</summary>
         <div class="lasram">
-        {{ zoom_bar("zoom-b" ~ b.id ~ "-h" ~ h.id, h.sidor | length) }}
-        <div class="zoom-yta" id="zoom-b{{ b.id }}-h{{ h.id }}" data-zoom tabindex="0" aria-label="Handlingens sidor">
+        {{ zoom_bar("zoom-b" ~ b.id ~ "-h" ~ fid, f.sidor | length) }}
+        <div class="zoom-yta" id="zoom-b{{ b.id }}-h{{ fid }}" data-zoom tabindex="0" aria-label="Handlingens sidor">
         <div class="sidor">
-            {% for s in h.sidor %}
+            {% for s in f.sidor %}
             <figure class="sidram" data-sida="{{ s.nr - 1 }}" data-w="{{ s.w }}" data-h="{{ s.h }}" style="aspect-ratio:{{ s.w }}/{{ s.h }}">
-                <img class="sida" src="/filer/{{ h.fil_id }}/sida/{{ s.nr }}.png" alt="Sida {{ s.nr }} av {{ h.beskrivning }}"{% if loop.first %} fetchpriority="high"{% else %} loading="lazy"{% endif %}>
+                <img class="sida" src="/filer/{{ f.id }}/sida/{{ s.nr }}.png" alt="Sida {{ s.nr }} av {{ h.beskrivning }}"{% if loop.first %} fetchpriority="high"{% else %} loading="lazy"{% endif %}>
                 {% for r in s.rutor %}
                 <div class="maskruta{% if r.kalla != 'AI' %} egen{% endif %}" data-nr="{{ r.nr }}" data-lagrum="{{ r.lagrum }}" title="Ruta {{ r.nr }}: {{ r.lagrum }}"
                      style="left:{{ r.left }}%;top:{{ r.top }}%;width:{{ r.width }}%;height:{{ r.height }}%">{{ r.lagrum }}</div>
@@ -202,11 +209,12 @@
         </div>
         </div>
         </details>
-        {% elif h.fil_id %}
-        <p><a href="/filer/{{ h.fil_id }}">Öppna filen</a>. Filen går inte att göra om till PDF, så den kan inte maskas här. Lämna ut den hel, eller avslå.</p>
+        {% elif f.id %}
+        <p><a href="/filer/{{ f.id }}">Öppna filen</a>. Filen går inte att göra om till PDF, så den kan inte maskas här. Lämna ut den hel, eller avslå.</p>
         {% endif %}
         </div>
         </div>
+        {% endfor %}
         {% if not (loop.first and loop.last) %}<p class="knapprad handling-nasta">{% if loop.last %}<a class="knapp sekundar" href="#beslut-form-{{ b.id }}">Till beslutet</a>{% else %}<a class="knapp sekundar" href="#h{{ b.id }}-{{ loop.nextitem.id }}">Nästa handling</a>{% endif %}</p>{% endif %}
     </details>
     {% endfor %}
@@ -280,7 +288,7 @@
         <fieldset>
             <legend class="visually-hidden">Maskningar som ingår i beslutet</legend>
             {% for r in b.rutor %}
-            <label><input type="checkbox" name="maskning_ids" value="{{ r.id }}" checked> Ruta {{ r.nr }}{% if r.text %} (”{{ r.text }}”){% endif %} på sida {{ (r.sida or 0) + 1 }} – {% set lank = r.lagrum | lagrum_lank %}{% set info = r.lagrum | lagrum_info %}{% if lank %}<a href="{{ lank }}" target="_blank" rel="noopener" title="{% if info %}{{ info.skyddar }}{% endif %}">{{ r.lagrum }}</a>{% else %}{{ r.lagrum }}{% endif %}</label>
+            <label><input type="checkbox" name="maskning_ids" value="{{ r.id }}" checked> Ruta {{ r.nr }}{% if r.text %} (”{{ r.text }}”){% endif %}{% if r.bilaga %} i bilaga {{ r.bilaga }}{% endif %} på sida {{ (r.sida or 0) + 1 }} – {% set lank = r.lagrum | lagrum_lank %}{% set info = r.lagrum | lagrum_info %}{% if lank %}<a href="{{ lank }}" target="_blank" rel="noopener" title="{% if info %}{{ info.skyddar }}{% endif %}">{{ r.lagrum }}</a>{% else %}{{ r.lagrum }}{% endif %}</label>
             {% endfor %}
         </fieldset>
         </details>

@@ -1743,6 +1743,9 @@ details.maska-mer > summary { cursor: pointer; font-weight: 600; color: var(--pr
 /* Pröva handling i Beslut (beslut av användaren 2026-11-23): bedömning och maskningsverktyg först i två kolumner,
    därefter dokumentet i full bredd under för bästa läsbarhet. */
 .granska-yta { display: flex; flex-direction: column; gap: 1.25rem; }
+.granska-yta + .granska-yta { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--border); }
+.bilaga-rubrik { margin: 0; overflow-wrap: anywhere; }
+.granska-verktyg > .maskning-verktyg:only-child { grid-column: 1 / -1; }
 .granska-verktyg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: stretch; }
 .granska-verktyg > .ai-utkast { margin: 0; min-width: 0; }
 .granska-verktyg > .ai-utkast:only-child,

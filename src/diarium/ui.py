@@ -303,10 +303,13 @@ def las_epost(data):
     import email
     import email.policy
     import html as _html
+    from .intake import epost_bilagor
     msg = email.message_from_bytes(data, policy=email.policy.default)
+    bilagor = epost_bilagor(msg)
+    delar = [p for _, p in bilagor]
     text, html_text = None, None
     for part in msg.walk():
-        if part.get_content_disposition() == "attachment" or part.is_multipart():
+        if any(part is p for p in delar) or part.is_multipart():
             continue
         try:
             if part.get_content_type() == "text/plain" and text is None:
@@ -329,7 +332,8 @@ def las_epost(data):
         "fran": str(msg.get("From", "")), "till": str(msg.get("To", "")), "kopia": str(msg.get("Cc", "") or ""),
         "datum": datum, "amne": str(msg.get("Subject", "")),
         "text": (text or "").strip(),
-        "bilagor": [p.get_filename() or "bilaga" for p in msg.walk() if p.get_content_disposition() == "attachment"],
+        "bilagor": [namn for namn, _ in bilagor],
+        "bilder": [p.get_filename() for p in msg.walk() if p.get_filename() and not p.is_multipart() and not any(p is d for d in delar)],
     }
 
 

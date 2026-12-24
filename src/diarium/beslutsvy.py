@@ -55,6 +55,14 @@ def _sidor(store, fil, rutor):
     return sidor
 
 
+def _bilagor_i_mejlet(store, sha):
+    from .ui import las_epost
+    try:
+        return las_epost(store.read(sha))["bilagor"]
+    except (FileNotFoundError, ValueError):
+        return []  # gallrad eller makulerad
+
+
 def _omprovning(conn, begaran_id):
     """Om skolan prövar begärans beslut på nytt efter ett överklagande: det som sidan Beslut visar om det, annars None."""
     from . import overklagande as ov
@@ -156,26 +164,32 @@ def beslut_data(conn, store, user=None, begaran_id=None):
             h_lagrum = json.loads(h["sekretess_lagrum"] or "[]")
             h["mask_lagrum"] = h["lagrum"] or (h_lagrum[0] if h_lagrum else "")
             h["provning"] = PROVNING.get(h["status"], h["status"])
-            fil = conn.execute("SELECT id, sha256, mime FROM fil WHERE handling_id = ? AND roll = 'ORIGINAL' "
-                               "ORDER BY id LIMIT 1", (h["id"],)).fetchone()
-            h["original_id"] = fil["id"] if fil else None
-            if fil:
+            # Mejlet och varje bilaga för sig: allt som lämnas ut ska synas och gå att maska (användaren 2026-12-24).
+            h["filer"], bilaga = [], 0
+            for original in conn.execute("SELECT id, sha256, mime, roll, ursprungsnamn FROM fil WHERE handling_id = ? "
+                                         "AND roll IN ('ORIGINAL', 'BILAGA') ORDER BY id", (h["id"],)).fetchall():
                 # Maskning görs i en PDF-kopia när originalet inte är en PDF eller har skannade sidor. Originalet
                 # ändras aldrig (se pdfkopia.py).
-                from .pdfkopia import pdf_kopia
-                kid = pdf_kopia(conn, store, fil["id"])
-                if kid and kid != fil["id"]:
-                    h["pdf_kopia"] = fil["mime"] != "application/pdf"
-                    fil = conn.execute("SELECT id, sha256, mime FROM fil WHERE id = ?", (kid,)).fetchone()
-            h["fil_id"] = fil["id"] if fil else None
-            rutor = [dict(r) for r in conn.execute(
-                "SELECT id, sida, x0, y0, x1, y1, lagrum, kalla, skapad_av FROM maskning WHERE fil_id = ? AND status = 'FORSLAG' AND publik = 0 "
-                "ORDER BY sida, y0", (h["fil_id"],))] if fil else []
-            for r in rutor:
-                nummer += 1
-                r["nr"] = nummer
-            h["rutor"] = rutor
-            h["sidor"] = _sidor(store, dict(fil) if fil else None, rutor)
+                from .pdfkopia import ar_mejl, pdf_kopia
+                kid = pdf_kopia(conn, store, original["id"]) or original["id"]
+                fil = dict(conn.execute("SELECT id, sha256, mime FROM fil WHERE id = ?", (kid,)).fetchone())
+                fil["namn"] = original["ursprungsnamn"] or "fil"
+                fil["pdf_kopia"] = kid != original["id"] and original["mime"] != "application/pdf"
+                if original["roll"] == "BILAGA":
+                    bilaga += 1
+                    fil["bilaga"] = bilaga
+                if original["roll"] == "ORIGINAL" and ar_mejl(original["mime"], original["ursprungsnamn"]):
+                    h["bilagor_i_mejlet"] = _bilagor_i_mejlet(store, original["sha256"])
+                fil["rutor"] = [dict(r) for r in conn.execute(
+                    "SELECT id, sida, x0, y0, x1, y1, lagrum, kalla, skapad_av FROM maskning WHERE fil_id = ? "
+                    "AND status = 'FORSLAG' AND publik = 0 ORDER BY sida, y0", (kid,))]
+                for r in fil["rutor"]:
+                    nummer += 1
+                    r["nr"], r["bilaga"] = nummer, fil.get("bilaga")
+                fil["sidor"] = _sidor(store, fil, fil["rutor"])
+                h["filer"].append(fil)
+            h["rutor"] = [r for f in h["filer"] for r in f["rutor"]]
+            h["bilagor_saknas"] = [n for n in h.get("bilagor_i_mejlet", ()) if n not in {f["namn"] for f in h["filer"]}]
             handlingar.append(h)
         b["handlingar"] = handlingar
         # Skolans diarieutdrag: diariet gjorde det, och det dolda står inte i filen (L1). Ingen AI-granskning och ingen

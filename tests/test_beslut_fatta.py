@@ -103,7 +103,8 @@ def test_beslut_html_app_js_och_standardavgifter(tmp_path):
     # Beslut av användaren 2026-12-15: "AI-förslag"-taggen visas inte för beslutsfattare när registratorn redan granskat (dold_ai).
     assert "and not dold_ai %} <span class=\"tagg\">AI-förslag</span>" in html
     js = (Path(diarium.__file__).parent / "static" / "app.js").read_text(encoding="utf-8")
-    assert "htmx:configRequest" in js and "X-CSRF" in js and "closest('details.handling" in js
+    # Ändrat medvetet (användaren 2026-12-24): varje bilaga har en egen yta och ett eget formulär att rita för.
+    assert "htmx:configRequest" in js and "X-CSRF" in js and "closest('.granska-yta, article')" in js
 
     conn = connect(str(tmp_path / "ny.db"))
     try:

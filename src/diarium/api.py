@@ -3302,7 +3302,7 @@ async def begaran_beslut(request: Request, id: int):
         else:
             fil_ids = [r[0] for r in conn.execute(
                 "SELECT f.id FROM begaran_handling bh JOIN fil f ON f.handling_id = bh.handling_id "
-                "WHERE bh.begaran_id = ? AND f.roll = 'ORIGINAL'", (id,))]
+                "WHERE bh.begaran_id = ? AND f.roll IN ('ORIGINAL', 'BILAGA') ORDER BY f.handling_id, f.id", (id,))]
             # Lagrummen från prövningen av varje handling (sekretess eller delvis sekretess).
             lagrum = [r[0] for r in conn.execute(
                 "SELECT DISTINCT lagrum FROM begaran_handling WHERE begaran_id = ? AND status IN ('DELVIS', 'SEKRETESS') "
@@ -3397,6 +3397,11 @@ async def begaran_beslut(request: Request, id: int):
         body["onskad_form_vald"] = bool(vald_form)
         if not body.get("onskad_form") and b["onskad_form"] in ONSKAD_FORMER:
             body["onskad_form"] = b["onskad_form"]
+        from .pdfkopia import ar_mejl, pdf_kopia
+        for fid in fil_ids:  # före transaktionen: pdf_kopia sparar själv
+            f = conn.execute("SELECT mime, ursprungsnamn FROM fil WHERE id = ?", (fid,)).fetchone()
+            if f and ar_mejl(f["mime"], f["ursprungsnamn"]):
+                pdf_kopia(conn, store, fid)
         try:
             with conn:
                 for r in rutor:

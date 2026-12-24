@@ -527,11 +527,14 @@ def urval_handlingar(conn, ov):
     fil_ids = om.get("fil_ids", [])
     med, sedda, med_handlingar = [], set(), set()
     for fid in fil_ids:
-        f = conn.execute("SELECT f.id, f.sha256, f.roll, f.handling_id, h.beskrivning, h.sekretess_lagrum FROM fil f "
-                         "JOIN handling h ON h.id = f.handling_id WHERE f.id = ?", (fid,)).fetchone()
+        f = conn.execute("SELECT f.id, f.sha256, f.roll, f.handling_id, h.beskrivning, h.sekretess_lagrum, k.roll AS kalla_roll "
+                         "FROM fil f JOIN handling h ON h.id = f.handling_id "
+                         "JOIN fil k ON k.id = COALESCE(f.harledd_fran, f.id) WHERE f.id = ?", (fid,)).fetchone()
         if not f or f["sha256"] in sedda:
             continue
         beskr = f["beskrivning"] or f"handling {f['handling_id']}"
+        if f["kalla_roll"] == "BILAGA":
+            beskr += ", bilaga"
         if f["roll"] == "MASKERAD":
             titel = f"{beskr} (maskad)"
         else:
@@ -539,7 +542,7 @@ def urval_handlingar(conn, ov):
                 continue  # original utlämnat med förbehåll omfattas fortfarande av sekretess (F8)
             bh = conn.execute("SELECT status FROM begaran_handling WHERE begaran_id = ? AND handling_id = ?",
                               (ov["begaran_id"], f["handling_id"])).fetchone()
-            if f["roll"] != "ORIGINAL" or not bh or bh["status"] != "OFFENTLIG" or json.loads(f["sekretess_lagrum"] or "[]"):
+            if f["roll"] not in ("ORIGINAL", "BILAGA", "PDF") or not bh or bh["status"] != "OFFENTLIG" or json.loads(f["sekretess_lagrum"] or "[]"):
                 continue
             titel = f"{beskr} (lämnades ut hel)"
         sedda.add(f["sha256"])
@@ -576,12 +579,18 @@ def paket_bilagor(conn, store, ov, yttrande_pdf_):
     beslut = conn.execute("SELECT * FROM beslut WHERE id = ?", (ov["beslut_id"],)).fetchone()
     nr_beslut = _arendenr(conn, conn.execute("SELECT arende_id FROM begaran WHERE id = ?", (ov["begaran_id"],)).fetchone()[0])
     bilagor, ej = [], []
-    fil_id = _fil_id(conn, ov["handling_id"])
-    pdf = _pdf_av_fil(conn, store, fil_id) if fil_id else None
-    if pdf:
-        bilagor.append((f"Överklagandet (kom in {ov['inkom_at']})", pdf))
-    else:
-        ej.append("överklagandet (filen går inte att göra om till PDF)")
+    # Kom överklagandet med mejl är brevet ofta en bilaga: alla filer följer med.
+    filer = conn.execute("SELECT id, roll, ursprungsnamn FROM fil WHERE handling_id = ? AND roll IN ('ORIGINAL', 'BILAGA') ORDER BY id",
+                         (ov["handling_id"],)).fetchall()
+    for f in filer:
+        titel = f"Överklagandet (kom in {ov['inkom_at']})" + (f", bilagan {f['ursprungsnamn']}" if f["roll"] == "BILAGA" else "")
+        pdf = _pdf_av_fil(conn, store, f["id"])
+        if pdf:
+            bilagor.append((titel, pdf))
+        else:
+            ej.append(titel + " (går inte att göra om till PDF)")
+    if not filer:
+        ej.append("överklagandet (filen finns inte)")
     bilagor.append(("Skolans yttrande", yttrande_pdf_))
     if beslut["dokument_fil_id"]:
         bpdf = _pdf_av_fil(conn, store, beslut["dokument_fil_id"])
@@ -760,26 +769,30 @@ def omprovning_pagar(conn, begaran_id):
 
 def _mask_rader(conn, mask_ids):
     return [dict(r) for r in conn.execute(
-        f"SELECT m.*, f.handling_id FROM maskning m JOIN fil f ON f.id = m.fil_id "
+        f"SELECT m.*, f.handling_id, COALESCE(f.harledd_fran, f.id) AS kalla_fil FROM maskning m JOIN fil f ON f.id = m.fil_id "
         f"WHERE m.id IN ({','.join('?' * len(mask_ids))})", list(mask_ids))] if mask_ids else []
 
 
 def _utlamnat(conn, beslut):
-    """Det ett beslut lämnade ut: ({handling_id: [maskrutor]}, dolda). Ett avslag lämnar inget ut."""
+    """Det ett beslut lämnade ut: {originalfil: [maskrutor]}. Ett avslag lämnar inget ut."""
     om = json.loads(beslut["omfattning"] or "{}") if beslut["typ"] != "AVSLAG" else {}
-    handl = {}
-    for fid in om.get("fil_ids", []):
-        r = conn.execute("SELECT handling_id FROM fil WHERE id = ?", (fid,)).fetchone()
+    return _per_fil(conn, om.get("fil_ids", []), om.get("maskning_ids", []))
+
+
+def _per_fil(conn, fil_ids, maskning_ids):
+    filer = {}
+    for fid in fil_ids:
+        r = conn.execute("SELECT COALESCE(harledd_fran, id) FROM fil WHERE id = ?", (int(fid),)).fetchone()
         if r:
-            handl.setdefault(r[0], [])
-    for m in _mask_rader(conn, om.get("maskning_ids", [])):
-        handl.setdefault(m["handling_id"], []).append(m)
-    return handl
+            filer.setdefault(r[0], [])
+    for m in _mask_rader(conn, [int(x) for x in maskning_ids]):
+        filer.setdefault(m["kalla_fil"], []).append(m)
+    return filer
 
 
 def _ruta_i(ny, gammal, tol=0.5):
-    """Ligger den nya rutan helt inom den gamla (samma sida)?"""
-    return (ny["sida"] or 0) == (gammal["sida"] or 0) and None not in (ny["x0"], gammal["x0"]) and (
+    """Ligger den nya rutan helt inom den gamla (samma fil och sida)?"""
+    return (ny["kalla_fil"], ny["sida"] or 0) == (gammal["kalla_fil"], gammal["sida"] or 0) and None not in (ny["x0"], gammal["x0"]) and (
         ny["x0"] >= gammal["x0"] - tol and ny["y0"] >= gammal["y0"] - tol
         and ny["x1"] <= gammal["x1"] + tol and ny["y1"] <= gammal["y1"] + tol)
 
@@ -795,33 +808,24 @@ def kontrollera_omprovning(conn, ov, typ, fil_ids, maskning_ids, forbehall=""):
         raise ValueError("Du kan inte lägga till ett förbehåll vid omprövning av ett beslut som inte hade något "
                          "förbehåll. En omprövning får bara lämna ut mer, aldrig inskränka mer.")
     gammalt = _utlamnat(conn, gammalt_beslut)
-    if typ == "AVSLAG":
-        nytt, nya_rutor = {}, []
-    else:
-        nytt = {}
-        for fid in fil_ids:
-            r = conn.execute("SELECT handling_id FROM fil WHERE id = ?", (int(fid),)).fetchone()
-            if r:
-                nytt.setdefault(r[0], [])
-        nya_rutor = _mask_rader(conn, [int(x) for x in maskning_ids])
-        for m in nya_rutor:
-            nytt.setdefault(m["handling_id"], []).append(m)
+    nytt = {} if typ == "AVSLAG" else _per_fil(conn, fil_ids, maskning_ids)
 
-    def namn(hid):
-        r = conn.execute("SELECT beskrivning FROM handling WHERE id = ?", (hid,)).fetchone()
-        return f"”{r[0]}”" if r and r[0] else f"handling {hid}"
-    for hid in gammalt:
-        if hid not in nytt:
-            raise ValueError(f"Det nya beslutet lämnar inte ut {namn(hid)}, som det förra beslutet lämnade ut. "
+    def namn(fid):
+        r = conn.execute("SELECT h.id, h.beskrivning, f.roll, f.ursprungsnamn FROM fil f JOIN handling h ON h.id = f.handling_id "
+                         "WHERE f.id = ?", (fid,)).fetchone()
+        return (f"”{r[1]}”" if r[1] else f"handling {r[0]}") + (f" (bilagan {r[3]})" if r[2] == "BILAGA" else "")
+    for fid in gammalt:
+        if fid not in nytt:
+            raise ValueError(f"Det nya beslutet lämnar inte ut {namn(fid)}, som det förra beslutet lämnade ut. "
                              "En omprövning får bara lämna ut mer, aldrig mindre.")
-    for hid, gamla_rutor in gammalt.items():
-        for m in nytt[hid]:
+    for fid, gamla_rutor in gammalt.items():
+        for m in nytt[fid]:
             if not any(_ruta_i(m, g) for g in gamla_rutor):
-                raise ValueError(f"Det nya beslutet döljer mer i {namn(hid)} än det förra beslutet gjorde. "
+                raise ValueError(f"Det nya beslutet döljer mer i {namn(fid)} än det förra beslutet gjorde. "
                                  "En omprövning får bara lämna ut mer, aldrig mindre. Ta bort rutan.")
     lyft_forbehall = bool(gammalt_forbehall) and not bool(nytt_forbehall)
     mer = set(nytt) - set(gammalt) or lyft_forbehall or any(
-        not any(_ruta_i(g, m) for m in nytt[hid]) for hid, gamla in gammalt.items() for g in gamla)
+        not any(_ruta_i(g, m) for m in nytt[fid]) for fid, gamla in gammalt.items() for g in gamla)
     if not mer:
         if gammalt_forbehall:
             raise ValueError("Det nya beslutet lämnar inte ut mer än det förra. Ta bort förbehållet, ta bort en "
@@ -838,8 +842,10 @@ def ar_helt_utlamnande(conn, begaran_id, beslut):
     if om.get("maskning_ids") or om.get("forbehall"):
         return False
     alla = {r[0] for r in conn.execute("SELECT f.id FROM begaran_handling bh JOIN fil f ON f.handling_id = bh.handling_id "
-                                       "WHERE bh.begaran_id = ? AND f.roll = 'ORIGINAL'", (begaran_id,))}
-    return alla <= set(om.get("fil_ids", []))
+                                       "WHERE bh.begaran_id = ? AND f.roll IN ('ORIGINAL', 'BILAGA')", (begaran_id,))}
+    ut = om.get("fil_ids", [])  # ett mejl lämnas ut som sin PDF-kopia
+    return alla <= {r[0] for r in conn.execute(
+        f"SELECT COALESCE(harledd_fran, id) FROM fil WHERE id IN ({','.join('?' * len(ut))})", ut)}
 
 
 def _har_handlingar(conn, begaran_id):

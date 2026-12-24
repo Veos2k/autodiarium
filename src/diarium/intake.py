@@ -708,6 +708,20 @@ def _datum_ur_text(text):
         return None
 
 
+def epost_bilagor(msg):
+    """Mejlets bilagor som [(namn, del)]. Apple Mail skickar en bifogad PDF eller bild som "inline" i stället för
+    "attachment": den är en bilaga om den har ett namn och inte visas i mejlets HTML-text (cid:), som en logotyp gör."""
+    html = b"".join(p.get_payload(decode=True) or b"" for p in msg.walk() if p.get_content_type() == "text/html")
+
+    def ar_bilaga(p):
+        if p.get_content_disposition() == "attachment":
+            return True
+        cid = (p.get("Content-ID") or "").strip(" <>")
+        return bool(p.get_filename()) and not p.is_multipart() and not (cid and f"cid:{cid}".encode() in html)
+    return [(p.get_filename() or ("bifogat-mejl.eml" if p.get_content_type() == "message/rfc822" else "bilaga"), p)
+            for p in msg.walk() if ar_bilaga(p)]
+
+
 def originalets_datum(msg, data):
     """(datum, vidarebefordrat) för ett mejl. vidarebefordrat är sant för ett bifogat mejl (message/rfc822), eller när
     ämnet börjar med VB:/Fwd: eller texten har en markör för vidarebefordran. datum är originalets Date, eller None när
@@ -900,34 +914,31 @@ def ingest(conn, store, data, ursprungsnamn="handling.eml", mime="application/em
             """, (handling_id, sha, "application/eml", len(data), ursprungsnamn, body_text, inkom_at))
 
             # Parsea bilagor
-            for part in msg.walk():
-                if part.get_content_disposition() == "attachment":
-                    bilaga_data = part.get_content()
-                    if isinstance(bilaga_data, email.message.Message):
-                        # Ett bifogat mejl (vidarebefordrat som bilaga) är ett Message, inte byte: spara det som .eml.
-                        bilaga_data = bilaga_data.as_bytes()
-                    if isinstance(bilaga_data, str):
-                        bilaga_data = bilaga_data.encode("utf-8")
-                    bilaga_sha = store.write(bilaga_data)
+            for bilaga_namn, part in epost_bilagor(msg):
+                bilaga_data = part.get_content()
+                if isinstance(bilaga_data, email.message.Message):
+                    # Ett bifogat mejl (vidarebefordrat som bilaga) är ett Message, inte byte: spara det som .eml.
+                    bilaga_data = bilaga_data.as_bytes()
+                if isinstance(bilaga_data, str):
+                    bilaga_data = bilaga_data.encode("utf-8")
+                bilaga_sha = store.write(bilaga_data)
 
-                    # Extrahera text från bilaga (nu med fullt filtext-stöd)
-                    bilaga_mine = part.get_content_type()
-                    bilaga_namn = part.get_filename() or (
-                        "bifogat-mejl.eml" if bilaga_mine == "message/rfc822" else "bilaga")
-                    if not bilaga_mine or bilaga_mine == "application/octet-stream":
-                        bilaga_mine = gissa_mime(bilaga_namn, bilaga_data)
-                    bilaga_text = filtext(bilaga_data, bilaga_mine, bilaga_namn)
+                # Extrahera text från bilaga (nu med fullt filtext-stöd)
+                bilaga_mine = part.get_content_type()
+                if not bilaga_mine or bilaga_mine == "application/octet-stream":
+                    bilaga_mine = gissa_mime(bilaga_namn, bilaga_data)
+                bilaga_text = filtext(bilaga_data, bilaga_mine, bilaga_namn)
 
-                    conn.execute("""
-                        INSERT INTO fil (handling_id, sha256, mime, storlek,
-                            ursprungsnamn, roll, extraherad_text, skapad_at)
-                        VALUES (?, ?, ?, ?, ?, 'BILAGA', ?, ?)
-                    """, (
-                        handling_id, bilaga_sha,
-                        bilaga_mine, len(bilaga_data),
-                        bilaga_namn,
-                        bilaga_text, inkom_at
-                    ))
+                conn.execute("""
+                    INSERT INTO fil (handling_id, sha256, mime, storlek,
+                        ursprungsnamn, roll, extraherad_text, skapad_at)
+                    VALUES (?, ?, ?, ?, ?, 'BILAGA', ?, ?)
+                """, (
+                    handling_id, bilaga_sha,
+                    bilaga_mine, len(bilaga_data),
+                    bilaga_namn,
+                    bilaga_text, inkom_at
+                ))
         else:
             # Enskild fil
             # Om mime är tom eller okänd, gissa rätt mime

@@ -287,7 +287,7 @@ def kanslig_utlamning(conn, begaran_id, typ, fil_ids, maskning_ids=(), uttryckli
     Regeln. Ett avslag lämnar inget ut, så det är aldrig känsligt. I övrigt är utlämnandet känsligt om
       1. en utlämnad fil hör till en handling vars sekretessmarkering (handling.sekretess_lagrum) eller
          prövning i begäran (begaran_handling med status DELVIS eller SEKRETESS och lagrum) anger ett lagrum
-         som INTE har en godkänd maskning i just den filen med samma lagrum. Det som är maskat med lagrummet
+         som INTE har en godkänd maskning i handlingen (mejlet eller någon bilaga) med samma lagrum. Det som är maskat med lagrummet
          lämnas inte ut. Det som har lagrummet men inte är maskat lämnas ut trots sekretessen, till exempel till
          en vårdnadshavare (12 kap. 3 § OSL) eller någon annan som beslutsfattaren har prövat att hen får se det; eller
       2. beslutsfattaren själv har kryssat i att sekretessbelagda uppgifter lämnas ut (uttryckligt). Kryssrutan
@@ -298,31 +298,29 @@ def kanslig_utlamning(conn, begaran_id, typ, fil_ids, maskning_ids=(), uttryckli
          som lämnas ut har fortfarande sekretess mot alla andra (beslut av användaren 2026-10-22).
 
     Diarieutdraget i begäran är aldrig känsligt för sin prövning: det dolda står inte i filen (L1).
-    Filerna kan vara de som ska prövas (original och maskningar) eller de som beslutet lagrade (MASKERAD fil med
-    harledd_fran till originalet). Maskningar i en PDF-kopia räknas till originalet.
+    Filerna kan vara de som ska prövas (original och maskningar) eller de som beslutet lagrade (maskerade filer och
+    PDF-kopior).
     Varje skäl är {"handling_id", "beskrivning", "lagrum": [...], "text"}."""
     if typ == "AVSLAG":
         return []
-    maskade = {}  # originalfil -> lagrum som är maskade i den
+    maskade = {}  # handling -> lagrum som är maskade i den
     for mid in maskning_ids or ():
-        m = conn.execute("""SELECT m.lagrum, f.id AS fil_id, f.roll, f.harledd_fran FROM maskning m
-                            JOIN fil f ON f.id = m.fil_id WHERE m.id = ?""", (mid,)).fetchone()
+        m = conn.execute("SELECT m.lagrum, f.handling_id FROM maskning m JOIN fil f ON f.id = m.fil_id WHERE m.id = ?",
+                         (mid,)).fetchone()
         if m and m["lagrum"]:
-            orig = m["harledd_fran"] if m["roll"] == "PDF" and m["harledd_fran"] else m["fil_id"]
-            maskade.setdefault(orig, set()).add(m["lagrum"])
+            maskade.setdefault(m["handling_id"], set()).add(m["lagrum"])
     skal, sedda = [], set()
     for fid in fil_ids or ():
-        f = conn.execute("SELECT id, roll, handling_id, harledd_fran FROM fil WHERE id = ?", (fid,)).fetchone()
+        f = conn.execute("SELECT handling_id FROM fil WHERE id = ?", (fid,)).fetchone()
         if not f or f["handling_id"] in sedda:
             continue
-        orig = f["harledd_fran"] if f["roll"] == "MASKERAD" and f["harledd_fran"] else f["id"]
         h = conn.execute("SELECT id, beskrivning FROM handling WHERE id = ?", (f["handling_id"],)).fetchone()
         markerat, till = _markerat(conn, begaran_id, h["id"])
         namn = h["beskrivning"] or f"Handling {h['id']}"
-        omaskat = sorted(markerat - maskade.get(orig, set()))
+        omaskat = sorted(markerat - maskade.get(h["id"], set()))
         if omaskat:
             sedda.add(h["id"])
-            har_annan_mask = bool(maskade.get(orig))
+            har_annan_mask = bool(maskade.get(h["id"]))
             skal_text = (f"{namn} ({', '.join(omaskat)}) saknar maskning med det lagrummet"
                          if har_annan_mask else f"{namn} ({', '.join(omaskat)}) lämnas ut utan maskning")
             skal.append({"handling_id": h["id"], "beskrivning": namn, "lagrum": omaskat, "text": skal_text})

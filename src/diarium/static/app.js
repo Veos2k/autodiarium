@@ -2925,8 +2925,8 @@ document.body.addEventListener('htmx:afterRequest', e => {
 // då visar "Ritad ruta på sida N" i stället för textfältet. Papperskorgen tar bort den ritade rutan.
 (() => {
     document.querySelectorAll('figure.sidram[data-w]').forEach(fig => {
-        // Varje handling är en egen hopfällbar sektion (tidigare en article).
-        const art = fig.closest('details.handling, article'), form = art && art.querySelector('.maska-form');
+        // Mejlet och varje bilaga har en egen yta med ett eget formulär. I det öppna diariet är det en article.
+        const art = fig.closest('.granska-yta, article'), form = art && art.querySelector('.maska-form');
         if (!form) return;
         fig.classList.add('ritbar');
         fig.querySelector('img')?.setAttribute('draggable', 'false');

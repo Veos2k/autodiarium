@@ -4944,6 +4944,7 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
         fil_ids, maskning_ids = [], []
 
     # En maskning i en PDF-kopia hör till originalet: originalet lämnas då ut som maskad PDF-kopia.
+    from .pdfkopia import ar_mejl
     kopia_av = {}
     for fid in fil_ids:
         # En bild kan ha två kopior: den första utan text och en sökbar (pdfkopia.pdf_kopia).
@@ -5012,6 +5013,11 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
             """, (f["handling_id"], sha, f["mime"], len(redacted_bytes), f["ursprungsnamn"], fid, now.isoformat()))
             masked_fid = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
             omfattning_fil_ids.append(masked_fid)
+        elif ar_mejl(f["mime"], f["ursprungsnamn"]):
+            kopia = conn.execute("SELECT MAX(id) FROM fil WHERE harledd_fran = ? AND roll = 'PDF'", (fid,)).fetchone()[0]
+            if not kopia:
+                raise ValueError("Mejlet har ingen PDF-kopia, så det kan inte lämnas ut. Ladda om sidan och försök igen.")
+            omfattning_fil_ids.append(kopia)
         else:
             omfattning_fil_ids.append(fid)
 
@@ -5057,21 +5063,27 @@ def beslut_fatta(conn, store, begaran_id, typ, fil_ids, maskning_ids, lagrum,
     sokande = (beg["sokande"] or "").strip() or "anonym"
     
     # Hämta beskrivningar för filerna
-    utlamnas_parts = []
+    utlamnas_parts, bilaga_nr = {}, {}
     for fid in fil_ids:
-        f_row = conn.execute("SELECT h.beskrivning FROM fil f JOIN handling h ON f.handling_id = h.id WHERE f.id = ?", (fid,)).fetchone()
-        if f_row and f_row[0]:
-            utlamnas_parts.append(f_row[0])
-    utlamnas = ", ".join(utlamnas_parts) if utlamnas_parts else ""
+        f_row = conn.execute("SELECT h.id, h.beskrivning, f.roll FROM fil f JOIN handling h ON f.handling_id = h.id WHERE f.id = ?", (fid,)).fetchone()
+        if f_row:
+            namn, antal = utlamnas_parts.get(f_row[0], (f_row[1], 0))
+            if f_row[2] == "BILAGA":
+                antal += 1
+                bilaga_nr[fid] = antal
+            utlamnas_parts[f_row[0]] = (namn, antal)
+    utlamnas = ", ".join(namn + (f" (med {antal} {'bilaga' if antal == 1 else 'bilagor'})" if antal else "")
+                         for namn, antal in utlamnas_parts.values() if namn)
     
     # Maskerade uppgifter
     maskerat_parts = []
     for mid in maskning_ids:
-        m = conn.execute("SELECT h.beskrivning, m.sida, m.lagrum FROM maskning m JOIN fil f ON m.fil_id = f.id "
+        m = conn.execute("SELECT h.beskrivning, m.sida, m.lagrum, m.fil_id FROM maskning m JOIN fil f ON m.fil_id = f.id "
                          "JOIN handling h ON h.id = f.handling_id WHERE m.id = ?", (mid,)).fetchone()
         if m:
-            beskr, sida, lagrum_m = m
-            maskerat_parts.append(f"{beskr or 'Handling'}, sida {(sida or 0) + 1}: {lagrum_m}")
+            beskr, sida, lagrum_m, m_fil = m
+            nr = bilaga_nr.get(kopia_av.get(m_fil, m_fil))
+            maskerat_parts.append(f"{beskr or 'Handling'}{f', bilaga {nr}' if nr else ''}, sida {(sida or 0) + 1}: {lagrum_m}")
     # Diarieutdraget: det som står som [sekretess] lämnas inte ut (L1). Prövningens motivering säger vad och varför.
     utdrag = diarieutdrag_i_begaran(conn, begaran_id)
     for fid in fil_ids if utdrag else ():

@@ -25,12 +25,17 @@ def _ext(namn):
     return os.path.splitext((namn or "").lower())[1]
 
 
+def ar_mejl(mime, namn):
+    """Mejlfilen har bilagorna inuti sig. Därför lämnas aldrig filen ut, bara PDF-kopian och de bilagor som prövats."""
+    return _ext(namn) == ".eml" or mime in ("application/eml", "message/rfc822")
+
+
 def kan_konverteras(mime, namn):
     """Går filen att göra en PDF-kopia av? Inte för PDF (den maskas direkt) och inte för okända format."""
     e = _ext(namn)
     if mime == "application/pdf" or e in (".pdf", ".heic", ".heif", ".msg"):
         return False
-    return (e in KONTOR | BILD | TEXT or e == ".eml" or mime == "application/eml"
+    return (e in KONTOR | BILD | TEXT or ar_mejl(mime, namn)
             or (mime or "").startswith(("image/", "text/")))
 
 
@@ -96,7 +101,7 @@ def _bild_till_pdf(data, namn):
 def skapa_pdf(data, mime, namn, text=""):
     """PDF-bytes för filen, eller None om det inte går."""
     e = _ext(namn)
-    if e == ".eml" or mime == "application/eml":
+    if ar_mejl(mime, namn):
         from .ui import las_epost
         try:
             m = las_epost(data)
@@ -106,6 +111,8 @@ def skapa_pdf(data, mime, namn, text=""):
                           (("Från", "fran"), ("Till", "till"), ("Datum", "datum"), ("Ämne", "amne")) if m.get(k))
         bilagor = m.get("bilagor") or []
         bil = ("\n\nBilagor: " + ", ".join(str(b.get("namn", b) if isinstance(b, dict) else b) for b in bilagor)) if bilagor else ""
+        if m.get("bilder"):
+            bil += "\n\nBilder i texten som bara syns i mejlet: " + ", ".join(m["bilder"])
         return text_till_pdf(huvud + "\n\n" + (m.get("text") or text or "") + bil, m.get("amne") or namn)
     if e in KONTOR:
         return _kontor_till_pdf(data, namn) or (text_till_pdf(text, namn) if (text or "").strip() else None)
