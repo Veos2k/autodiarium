@@ -34,8 +34,15 @@ bildläsning, och maskning med en text ("maska Lina Berg") hittar ingenting. Fö
   förut: ingen text får finnas kvar under en ruta (`redact.py`).
 - S4. **En människa godkänner alltid.** Sidan säger "Skannad sida. … Texten kan vara fel." Portalen (`bladdra.py`)
   publicerar aldrig en maskinläst sida, och textkällorna vägrar en maskinläst källa (stänger hellre än läcker).
+  Ändrat 2026-12-24: portalen visar en skannad sida när registratorn har läst och godkänt kopian
+  (docs/plan/2026-12-23_oppet_diarium_maskning.md, ÖD5).
 - S5. Utan Tesseract, eller utan text på sidan, ritar användaren rutan med musen eller med fingret. Det fungerar
   utan AI-stödet.
+- S6. (Beslut av användaren 2026-12-24.) En skannad sida eller en bild som ligger på sidan eller upp och ned vrids rätt i
+  kopian när den kommer in. Originalet ändras aldrig. Tesseract säger vad som är upp. Sidan vrids bara när den blir
+  tydligt lättare att läsa: ett foto utan text, eller en sida där det inte går att avgöra, lämnas som den är. En sida
+  som redan har text provas bara när filen kommer in. Handlingar som kom in tidigare ändras inte. Handlingens sida visar
+  den rättvända kopian.
 
 ## Del B: felregistrerat ärende
 

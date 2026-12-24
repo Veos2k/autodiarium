@@ -4550,9 +4550,11 @@ def register_ui_routes(app):
             # annars texten. Ingen inbäddning (X-Frame-Options DENY), så filen kan aldrig köra något i sidan.
             forhand = None
             if not handling["gallrad_at"] and user["roll"] != "REVISOR":
-                fl = [dict(r) for r in conn.execute("SELECT id, mime, sha256, extraherad_text FROM fil WHERE handling_id = ? "
-                                                    "AND roll != 'OCR' ORDER BY id", (id,))]
+                fl = [dict(r) for r in conn.execute("SELECT id, mime, sha256, extraherad_text, roll, harledd_fran FROM fil "
+                                                    "WHERE handling_id = ? AND roll != 'OCR' ORDER BY id", (id,))]
                 pdf = next((f for f in fl if f["mime"] == "application/pdf"), None)
+                if pdf:  # en skannad PDF: kopian är rättvänd och går att söka i
+                    pdf = next((f for f in reversed(fl) if f["roll"] == "PDF" and f["harledd_fran"] == pdf["id"]), pdf)
                 bild = next((f for f in fl if f["mime"] in VISAS_I_WEBBLASAREN and f["mime"].startswith("image/")), None)
                 text = next((f["extraherad_text"] for f in fl if (f["extraherad_text"] or "").strip()), None)
                 if pdf:

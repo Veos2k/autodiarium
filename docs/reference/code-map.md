@@ -96,8 +96,8 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | `watch.py` | The scanner folder and IMAP polling, and putting waiting delegation decisions in force (`aktivera_delegation`) |
 | `ocr.py` | Page images for text recognition, and saving the recognised text as a derived file |
 | `pdfkopia.py` | PDF copies of documents that are not PDF, for masking and release; the original is never changed |
-| `skanning.py` | Local text recognition (Tesseract via PyMuPDF) for scanned pages: an invisible text layer over the unchanged image, so that a scanned page can be searched, classified and masked without the AI |
-| `redact.py` | Masking a PDF: black boxes, rasterising the page, checking that no text is left under a box |
+| `skanning.py` | Local text recognition (Tesseract via PyMuPDF) for scanned pages: a page that lies sideways or upside down is turned upright in the copy, and an invisible text layer is put over the image, so that a scanned page can be searched, classified and masked without the AI |
+| `redact.py` | Masking a PDF: each page becomes an image, and the black boxes are painted on it |
 | `delegation.py` | Delegation decisions: draft, signed copy, who may decide. A decision registered before its start day waits (`VANTAR`) and `aktivera_vantande` puts it in force that day (pass 03, punkt 11–12) |
 | `delegation_rutter.py` | The delegation, governing-document draft and calendar API routes (`/api/delegation/…`, `/api/styrdokument/…`, `/kalendarium.ics`, `/api/kalendarium/…`). Moved out of `api.py` 2026-11-22 |
 | `klasslistor.py` | The school year's class lists as documents in the diary (KL1), and the reminder on Idag in June and July. The register itself only knows the current class |

@@ -955,7 +955,7 @@ def ingest(conn, store, data, ursprungsnamn="handling.eml", mime="application/em
     # PDF-kopia av det som inte är PDF, så att handlingen kan maskas om den begärs ut. Originalet ändras aldrig.
     try:
         from .pdfkopia import pdf_kopior_for_handling
-        pdf_kopior_for_handling(conn, store, handling_id)
+        pdf_kopior_for_handling(conn, store, handling_id, ny=True)
     except Exception as e:
         # Utan PDF-kopia kan handlingen inte maskas: felet ska inte försvinna tyst (sekretessrisk).
         # Intaget stoppas inte: handlingen finns ändå.

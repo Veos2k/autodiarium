@@ -7,7 +7,7 @@ ska maskas och lämnas ut: maskning görs i en kopia, aldrig i originalet (2 kap
 Kopian görs när handlingen kommer in. För äldre handlingar görs den när den behövs (beslutsvyn, AI-stödets förslag på
 maskning). Kontorsdokument konverteras med LibreOffice när det finns, annars skrivs texten ut. Bilder blir en PDF-sida
 med bilden. Mejl skrivs ut med avsändare, mottagare, datum, ämne och text. En PDF behöver ingen kopia, utom när den har
-skannade sidor utan text: då gör servern en sökbar kopia med texten (skanning.py). Den senaste kopian är den som maskas.
+skannade sidor utan text: då gör servern en sökbar kopia med texten (skanning.py), och vrider en sida som ligger fel. Den senaste kopian är den som maskas.
 """
 import html
 import io
@@ -124,10 +124,11 @@ def skapa_pdf(data, mime, namn, text=""):
 SOKBAR = " (sökbar kopia).pdf"  # namnet på en kopia där servern har läst texten i de skannade sidorna
 
 
-def pdf_kopia(conn, store, fil_id):
+def pdf_kopia(conn, store, fil_id, ny=False):
     """Id för den fil som kan maskas: den senaste PDF-kopian, annars originalet om det är en PDF. Kopian görs om den
     saknas. Har filen skannade sidor utan text läser servern texten en gång (skanning.py) och gör en sökbar kopia,
-    om ingen har börjat maska i den gamla. None om filen inte går att göra om till PDF."""
+    om ingen har börjat maska i den gamla. En skannad sida som ligger fel vrids rätt i kopian. ny: filen kommer in nu.
+    None om filen inte går att göra om till PDF."""
     from . import skanning
     f = conn.execute("SELECT id, handling_id, sha256, mime, ursprungsnamn, extraherad_text, roll FROM fil WHERE id = ?",
                      (fil_id,)).fetchone()
@@ -152,7 +153,7 @@ def pdf_kopia(conn, store, fil_id):
     if not pdf:
         return None
     try:
-        last = skanning.lagg_till_text(pdf)
+        last = skanning.lagg_till_text(pdf, ny)
     except Exception as e:
         print(f"pdf_kopia {fil_id}: texten i den skannade sidan gick inte att läsa: {e}")
         last = None
@@ -193,14 +194,14 @@ def pdf_kopia(conn, store, fil_id):
     return nytt
 
 
-def pdf_kopior_for_handling(conn, store, handling_id):
+def pdf_kopior_for_handling(conn, store, handling_id, ny=False):
     """Gör PDF-kopior av handlingens original och bilagor som inte är PDF, och sökbara kopior av skannade PDF:er.
     Fel stoppar aldrig intaget."""
     ut = []
     for f in conn.execute("SELECT id FROM fil WHERE handling_id = ? AND roll IN ('ORIGINAL', 'BILAGA') ORDER BY id",
                           (handling_id,)).fetchall():
         try:
-            k = pdf_kopia(conn, store, f[0])
+            k = pdf_kopia(conn, store, f[0], ny)
         except Exception:
             k = None
         if k and k != f[0]:

@@ -137,3 +137,97 @@ def test_s5_texten_ar_inte_maskinlast_i_en_vanlig_pdf():
     d.new_page().insert_text((72, 72), "Vanlig text")
     assert not skanning.maskinlast(d[0])
     assert skanning.lagg_till_text(d.tobytes()) is None
+
+
+def _vrid(png, grader):
+    """Bilden vriden medurs, som när papperet låg fel i skannern."""
+    from PIL import Image
+    import io
+    ut = io.BytesIO()
+    Image.open(io.BytesIO(png)).rotate(-grader, expand=True).save(ut, "PNG", dpi=(200, 200))
+    return ut.getvalue()
+
+
+def _sida_ur(db, fil_id):
+    from diarium.store import get_store
+    return pymupdf.open(stream=get_store().read(rader(db, f"SELECT sha256 FROM fil WHERE id = {fil_id}")), filetype="pdf")
+
+
+@tesseract
+@pytest.mark.parametrize("som_pdf", [False, True])
+@pytest.mark.parametrize("grader", [90, 180, 270])
+def test_s6_en_vriden_skanning_ratas_upp_nar_den_kommer_in(env, grader, som_pdf):
+    """Användaren 2026-12-24: en skanning som ligger på sidan eller upp och ned vrids rätt när den kommer in i diariet, så
+    att texten går att läsa, söka och maska. Originalet är den allmänna handlingen och ändras inte."""
+    import hashlib
+    client, db = env
+    logga_in(client, "ADMIN")
+    data = _vrid(_skannad_png(), grader)
+    if som_pdf:
+        data = pymupdf.open(stream=data, filetype="png").convert_to_pdf()
+    hid = _ladda_upp(client, "vriden.pdf" if som_pdf else "vriden.png", data, "application/pdf" if som_pdf else "image/png")
+    assert rader(db, f"SELECT sha256 FROM fil WHERE handling_id = {hid} AND roll = 'ORIGINAL'") == hashlib.sha256(data).hexdigest()
+    kopia = rader(db, f"SELECT id FROM fil WHERE handling_id = {hid} AND roll = 'PDF'")
+    sida = _sida_ur(db, kopia)[0]
+    assert sida.rect.height > sida.rect.width and sida.rotation == 0
+    (rutor, _), = hitta(sida, "Åsa Björklund")
+    assert len(rutor) == 1 and rutor[0].width > 3 * rutor[0].height, "namnet står på en vågrät rad"
+    assert rutor[0].y0 < sida.rect.height / 3, "och högt upp på sidan, som på papperet"
+    # Handlingens sida visar den rättvända kopian (T4).
+    assert f'src="/filer/{kopia}/sida/1.png"' in client.get(f"/handlingar/{hid}").text
+
+
+@tesseract
+def test_s6_en_kort_vriden_sida_ratas_upp_men_ett_foto_vrids_inte():
+    """En enda rad räcker för att se vad som är upp. Går det inte att avgöra (ett foto utan text) ändras inget."""
+    from PIL import Image, ImageFilter
+    import io
+    d = pymupdf.open()
+    d.new_page().insert_text((60, 90), "Underskrivet av styrelsen", fontsize=14)
+    kort = d[0].get_pixmap(dpi=200).tobytes("png")
+
+    def forst(png):
+        pdf = pymupdf.open(stream=png, filetype="png").convert_to_pdf()
+        ut = skanning.lagg_till_text(pdf)
+        return pymupdf.open(stream=ut[0] if ut else pdf, filetype="pdf")[0]
+    ratt = forst(_vrid(kort, 90))
+    assert ratt.rect.height > ratt.rect.width and "Underskrivet av styrelsen" in " ".join(ratt.get_text().split())
+    foto = io.BytesIO()
+    Image.effect_noise((2339, 1654), 80).filter(ImageFilter.GaussianBlur(6)).save(foto, "PNG", dpi=(200, 200))
+    liggande = forst(foto.getvalue())
+    assert liggande.rect.width > liggande.rect.height
+
+
+@tesseract
+def test_s6_en_vriden_sida_med_skannerns_egen_text_ratas_ocksa_upp():
+    """Skannern har redan lagt till osynlig text, men sidan ligger ändå fel. Texten följer med när sidan vrids."""
+    pdf, _ = skanning.lagg_till_text(_skannad_pdf())
+    d = pymupdf.open(stream=pdf, filetype="pdf")
+    d[0].set_rotation(90)
+    ut, ny_text = skanning.lagg_till_text(d.tobytes())
+    sida = pymupdf.open(stream=ut, filetype="pdf")[0]
+    assert sida.rotation == 0 and sida.rect.height > sida.rect.width and ny_text == ""
+    (rutor, _), = hitta(sida, "Åsa Björklund")
+    assert rutor[0].width > 3 * rutor[0].height
+    assert skanning.lagg_till_text(ut) is None, "en rättvänd sida med text ändras inte igen"
+
+
+@tesseract
+def test_s6_en_rattvand_skanning_med_text_provas_bara_nar_den_kommer_in(env, monkeypatch):
+    """Sidan Beslut frågar efter kopian varje gång den visas. Då får Tesseract inte starta om och om igen."""
+    from diarium.db import connect
+    from diarium.pdfkopia import pdf_kopia
+    from diarium.store import get_store
+    client, db = env
+    logga_in(client, "ADMIN")
+    pdf, _ = skanning.lagg_till_text(_skannad_pdf())
+    hid = _ladda_upp(client, "med_text.pdf", pdf, "application/pdf")
+    fil = rader(db, f"SELECT id FROM fil WHERE handling_id = {hid} AND roll = 'ORIGINAL'")
+    assert rader(db, f"SELECT COUNT(*) FROM fil WHERE handling_id = {hid} AND roll = 'PDF'") == 0
+    monkeypatch.setattr(skanning, "_tesseract", lambda *a: pytest.fail("Tesseract startades igen"))
+    conn = connect(db)
+    try:
+        assert pdf_kopia(conn, get_store(), fil) == fil
+    finally:
+        conn.close()
+
