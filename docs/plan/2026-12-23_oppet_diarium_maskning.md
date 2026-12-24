@@ -47,3 +47,17 @@ e-postadress). Därför gäller bara offentlighets- och sekretesslagen här, ing
 | ÖD4–ÖD7, sidan, skannade sidor, begäran för sig | Klart 2026-12-23 (tests/test_bladdra.py) |
 | Handlingar som redan är sekretessmarkerade | Inga förslag görs i efterhand. De syns inte i det öppna diariet förrän registratorn maskar dem på sidan, eller handlingen prövas igen |
 | Långa handlingar | AI-stödet läser de första 8 000 tecknen i varje fil, som vid en begäran. Registratorn läser resten |
+
+## Tillägg 2026-12-24 (beslut av användaren 2026-12-24: 1–3)
+
+1. **Inget försvinner utan svart ruta.** Det svarta målas på bilden av sidan (redact.apply_redactions). Förut togs varje
+   tecken som rutan nuddade bort, så en ruta som gick in lite på nästa rad tog bort hela den raden utan att det syntes.
+   Ett tecken som rutan täcker till mer än hälften blir helt svart. Mindre än så: det som ligger utanför rutan syns.
+2. **Beslutet stoppas när en ritad ruta eller en text inte är sparad**, på samma sätt som kopian i det öppna diariet.
+3. **OSL 31:16** (affärsförhållanden hos ett företag som gör affärer med skolan) finns i listan över lagrum och i lagwikin.
+   Tröskeln är hög ("av särskild anledning"). Vanliga offerter, avtal och fakturor är offentliga. AI-stödets första
+   prövning föreslår inte lagrummet, men kontrollen kan byta till det.
+
+Hittat vid testet och rättat: **på en sida som är sparad vriden i PDF:en hamnade en ritad ruta fel**, och texten som skulle
+maskas syntes. Rutor sparas nu i sidans koordinater före vridning, som texten har. Rutor som ritades på en vriden sida före
+rättningen ligger kvar på fel ställe: de visas nu där de verkligen är, och måste ritas om.

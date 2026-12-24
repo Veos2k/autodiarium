@@ -2,6 +2,7 @@
 import asyncio
 
 import pymupdf
+import pytest
 
 from test_ui_flows import env  # noqa: F401
 
@@ -66,6 +67,93 @@ def test_redact_flera_forekomster_och_flerradig_text():
     ])
     doc.close()
     assert ut.startswith(b"%PDF")
+
+
+def _bild(pdf, dpi=100):
+    with pymupdf.open(stream=pdf) as d:
+        return d[0].get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY)
+
+
+def _tre_rader():
+    d = pymupdf.open()
+    p = d.new_page(width=400, height=200)
+    for i, rad in enumerate(["Rad ett om bussen", "Rad två om Lina Berg", "Rad tre om bilen"]):
+        p.insert_text((50, 60 + 15 * i), rad, fontsize=11)
+    rader = [pymupdf.Rect(x["bbox"]) for b in p.get_text("dict")["blocks"] for x in b["lines"]]
+    return d.tobytes(), rader
+
+
+@pytest.mark.parametrize("over", [1, 4, 6])
+def test_inget_forsvinner_utan_svart_ruta(over):
+    """Användaren 2026-12-24: en ritad ruta som gick in lite på nästa rad tog bort hela den raden, utan att något blev svart.
+    Allt som inte är svart ska se ut som i originalet."""
+    from diarium.redact import apply_redactions
+    pdf, rader = _tre_rader()
+    ruta = pymupdf.Rect(45, rader[1].y0, 300, rader[2].y0 + over)
+    fore = _bild(pdf)
+    efter = _bild(apply_redactions(pdf, [{"sida": 0, "x0": ruta.x0, "y0": ruta.y0, "x1": ruta.x1, "y1": ruta.y1, "lagrum": ""}]))
+    k = 100 / 72
+    for y in range(fore.height):
+        for x in range(fore.width):
+            if ruta.x0 * k + 1 < x < ruta.x1 * k - 1 and ruta.y0 * k + 1 < y < ruta.y1 * k - 1:
+                assert efter.pixel(x, y)[0] < 40, f"inte svart i rutan: {x}, {y}"
+            elif y > ruta.y1 * k + 2 or y < ruta.y0 * k - 2:
+                assert abs(efter.pixel(x, y)[0] - fore.pixel(x, y)[0]) < 90, f"ändrat utanför rutan: {x}, {y}"
+
+
+def test_en_rad_som_rutan_tacker_till_mer_an_halften_blir_helt_svart():
+    """Underkanten på bokstäverna får inte sticka fram under en slarvigt ritad ruta."""
+    from diarium.redact import apply_redactions
+    pdf, rader = _tre_rader()
+    r = rader[1]
+    ut = _bild(apply_redactions(pdf, [{"sida": 0, "x0": 45, "y0": r.y0, "x1": 300, "y1": r.y0 + r.height * 0.6, "lagrum": ""}]))
+    k = 100 / 72
+    for y in range(int(r.y0 * k) + 2, int(r.y1 * k) - 1):
+        assert all(ut.pixel(x, y)[0] < 40 for x in range(int(r.x0 * k) + 1, int(r.x1 * k) - 1)), y
+
+
+@pytest.mark.parametrize("vridning", [0, 90, 180, 270])
+def test_ritad_ruta_hamnar_ratt_pa_en_vriden_sida(env, vridning):
+    """En sida som är sparad vriden (en liggande skanning): rutan som man ritar på det man ser ska täcka just det, och
+    samma ruta ska visas på samma ställe. En sökt text ska också hamna rätt."""
+    from test_bladdra import _maska
+    from test_ui_flows import logga_in, rader
+    from diarium import bladdra
+    from diarium.db import connect
+    from diarium.intake import ingest
+    from diarium.store import get_store
+    from bs4 import BeautifulSoup
+    client, db = env
+    logga_in(client, "ADMIN")
+    d = pymupdf.open()
+    p = d.new_page(width=400, height=300)
+    p.insert_text((50, 80), "HEMLIG", fontsize=20)
+    p.insert_text((50, 200), "Offentlig", fontsize=20)
+    p.set_rotation(vridning)
+    pdf = d.tobytes()
+    visas = [pymupdf.Rect(p.search_for(t)[0]) * p.rotation_matrix for t in ("HEMLIG", "Offentlig")]
+    for sokt in (False, True):
+        conn = connect(db)
+        hid = ingest(conn, get_store(), pdf + (b"\n%sokt" if sokt else b""), "vriden.pdf", "application/pdf")
+        fil = conn.execute("SELECT id FROM fil WHERE handling_id = ? AND roll = 'ORIGINAL'", (hid,)).fetchone()[0]
+        conn.close()
+        h = visas[0]
+        falt = {"text": "HEMLIG", "sida": ""} if sokt else {"x0": h.x0, "y0": h.y0, "x1": h.x1, "y1": h.y1}
+        r = _maska(client, fil, **falt)
+        assert r.status_code == 200, r.text
+        conn = connect(db)
+        ut = _bild(bladdra.publik_kopia(conn, fil), 72)
+        conn.close()
+        inuti = [ut.pixel(x, y)[0] for x in range(int(h.x0) + 2, int(h.x1) - 1) for y in range(int(h.y0) + 2, int(h.y1) - 1)]
+        assert sum(b > 100 for b in inuti) < 0.2 * len(inuti), "bara lagrummet i vitt syns i det svarta"
+        o = visas[1]
+        ljus = [ut.pixel(x, y)[0] for x in range(int(o.x0), int(o.x1)) for y in range(int(o.y0), int(o.y1))]
+        assert max(ljus) > 200 and min(ljus) < 100, "det offentliga står kvar"
+        # Sidan visar rutan där den är.
+        s = BeautifulSoup(client.get(f"/handlingar/{hid}/oppet-kopia").text, "html.parser").select_one(".maskruta")
+        stil = dict(x.split(":") for x in s["style"].split(";"))
+        w, hojd = (400, 300) if vridning % 180 == 0 else (300, 400)
+        assert abs(float(stil["left"][:-1]) * w / 100 - h.x0) < 1 and abs(float(stil["top"][:-1]) * hojd / 100 - h.y0) < 1, stil
 
 
 def test_eht_anonym_genitiv_versaler_bindestreck_och_chunking(env):

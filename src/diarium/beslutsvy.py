@@ -42,10 +42,11 @@ def _sidor(store, fil, rutor):
                 r["text"] = _text_inuti(doc[nr - 1], fitz.Rect(r["x0"], r["y0"], r["x1"], r["y1"]))[:80]
             except Exception:
                 r["text"] = ""
+            visas = fitz.Rect(r["x0"], r["y0"], r["x1"], r["y1"]) * doc[nr - 1].rotation_matrix
             pa_sidan.append({
                 "id": r["id"], "nr": r.get("nr"), "lagrum": r["lagrum"] or "", "kalla": r.get("kalla"),
-                "left": round(100 * r["x0"] / w, 2), "top": round(100 * r["y0"] / h, 2),
-                "width": round(100 * (r["x1"] - r["x0"]) / w, 2), "height": round(100 * (r["y1"] - r["y0"]) / h, 2),
+                "left": round(100 * visas.x0 / w, 2), "top": round(100 * visas.y0 / h, 2),
+                "width": round(100 * visas.width / w, 2), "height": round(100 * visas.height / h, 2),
             })
         # Skannad sida: texten är maskinläst (kan vara fel), eller saknas helt (bara ritade rutor går).
         from .skanning import maskinlast

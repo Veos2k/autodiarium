@@ -79,6 +79,8 @@ LAGRUM = {
     "OSL 39:2": {"skyddar": "övrig personaladministration: anställds hälsotillstånd (t.ex. sjukskrivning, rehabilitering), omplacering, pensionering (inte anställning, disciplinansvar eller beslut)", "skaderekvit": "rakt", "galler_inte": "Gäller anställds hälsa, omplacering och pension. Inte anställning, lön, disciplinärende eller beslut."},
     "OSL 39:3": {"skyddar": "personaladministration: personliga förhållanden vid risk för våld/allvarligt men; personalens adress, telefon m.m.", "skaderekvit": "rakt", "galler_inte": "Gäller personalens kontaktuppgifter vid risk för våld eller allvarligt men. Inte vanliga tjänstekontaktuppgifter."},
     "OSL 19:1": {"skyddar": "huvudmannens affärs- eller driftförhållanden (undantag enligt 19:1 a: antagning i avslutade ärenden, anställning, lön, antal elever, grupper, betyg/resultat, lärartäthet, enskilda elever/vårdnadshavare)", "skaderekvit": "rakt", "galler_inte": "Gäller huvudmannens affärs- och driftförhållanden. Undantagen i 19:1 a är offentliga: antagning i avslutade ärenden, anställning, lön, antal elever, grupper, betyg och resultat, lärartäthet."},
+    # 31 kap. 16 § OSL (användaren 2026-12-24). Huvudmannen jämställs med en myndighet (2 kap. 3 a § OSL).
+    "OSL 31:16": {"skyddar": "affärs- eller driftförhållanden hos ett företag som gör affärer med huvudmannen, om det av särskild anledning kan antas att företaget lider skada (villkoren i ett avtal: högst två år från att avtalet slöts)", "skaderekvit": "rakt", "galler_inte": "Tröskeln är hög: det krävs en särskild anledning i det enskilda fallet. En vanlig offert, faktura eller ett vanligt avtal är offentligt, liksom totalpris, företagets namn och kontaktpersoner. Huvudmannens egna affärer är 19:1."},
 }
 
 

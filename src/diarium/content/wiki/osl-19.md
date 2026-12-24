@@ -5,7 +5,7 @@ lagrum: ["OSL 19:1", "OSL 19:1 a"]
 kalla_fil: ["docs/lagkallor/utdrag/osl-19-kap.md"]
 kalla_url: https://data.riksdagen.se/dokument/sfs-2009-400.text
 senast_granskad: 
-relaterade: ["osl-2-3a", "osl-39"]
+relaterade: ["osl-2-3a", "osl-31", "osl-39"]
 ---
 
 # Affärs- och driftförhållanden – 19 kap. OSL

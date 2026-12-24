@@ -127,78 +127,73 @@ def visa(pdf_bytes, rutor, dpi=100, max_bilder=4):
 
 
 def apply_redactions(pdf_bytes, rutor):
-    """Tillämpa redaktioner på PDF.
+    """PDF:en med rutorna svarta. Varje sida blir en bild: ingen text finns kvar att kopiera.
 
-    Args:
-        pdf_bytes: Original PDF som bytes.
-        rutor: List av {sida, x0, y0, x1, y1, lagrum}
+    rutor: [{sida, x0, y0, x1, y1, lagrum}] i sidans koordinater före vridning, som texten har.
 
-    Returns:
-        Rastrerad PDF (bilder) som bytes, ingen text kvar.
-    """
+    Det svarta målas på bilden av sidan. Därför försvinner aldrig något utan att det syns (användaren 2026-12-24: en
+    ritad ruta som gick in lite på nästa rad tog bort hela den raden). Ett tecken med mittpunkten i rutan täcks helt,
+    samma regel som _text_inuti."""
     doc = pymupdf.open(stream=pdf_bytes)
     out = None
     try:
-        # Gruppera rutor per sida
-        rutor_per_sida = {}
-        for ruta in rutor:
-            sida = ruta["sida"]
-            rutor_per_sida.setdefault(sida, []).append(ruta)
+        per_sida = {}
+        for r in rutor:
+            per_sida.setdefault(r["sida"], []).append((pymupdf.Rect(r["x0"], r["y0"], r["x1"], r["y1"]), r.get("lagrum")))
 
-        rects = {s: [pymupdf.Rect(r["x0"], r["y0"], r["x1"], r["y1"]) for r in rl]
-                 for s, rl in rutor_per_sida.items()}
-        # Originaltext under varje ruta och antal förekomster på sidan före redaktion, för verifiering
-        orig = {s: [_text_inuti(doc[s], rc) for rc in rl] for s, rl in rects.items()}
-        fore_text = {s: " ".join(doc[s].get_text().split()) for s in rects}
-
-        for s, rl in rutor_per_sida.items():
-            page = doc[s]
-            # Osynlig OCR-text följer inte bokstäverna exakt: rutan görs större i stället för mindre.
-            ocr = maskinlast(page)
-            for ruta, rc, o in zip(rl, rects[s], orig[s]):
-                if ocr:
-                    page.add_redact_annot(rc + (-1.5, -1.5, 1.5, 1.5), fill=(0, 0, 0))
-                    continue
-                # En ruta över en rad text kan nudda raden över/under (några punkters radöverlapp, hittat 2026-10-10).
-                # Krymp därför högst 3 pt när det faktiskt finns textlager under rutan. På skannade/bildbaserade PDF:er
-                # (inget textlager under rutan) eller höga flerradiga rutor får rutan aldrig krympas med 40 %.
-                m = min(3.0, rc.height * 0.2) if (o and rc.height > 6) else 0.0
-                page.add_redact_annot(pymupdf.Rect(rc.x0, rc.y0 + m, rc.x1, rc.y1 - m), fill=(0, 0, 0))
-            page.apply_redactions()  # en gång per sida
-
-        # Verifiera före rastrering: inget kvar under rutorna och antalet förekomster på sidan har minskat
-        # (samma ord på ett annat ställe på sidan som inte ska maskas får inte ge falskt larm).
-        for s, rl in rects.items():
-            page_text = " ".join(doc[s].get_text().split())
-            for ruta, rc, o in zip(rutor_per_sida[s], rl, orig[s]):
-                if _text_inuti(doc[s], rc):
-                    raise ValueError(f"text kvar under maskning sida {s}")
-                if o and fore_text[s].count(o) > 0 and page_text.count(o) >= fore_text[s].count(o):
-                    raise ValueError(f"maskerad text finns kvar sida {s}")
-
-        # Lagrumsetiketten skrivs i rutan först efter kontrollen, så att rutor som överlappar inte ger falskt larm.
-        for s, rl in rects.items():
-            for ruta, rc in zip(rutor_per_sida[s], rl):
-                if ruta.get("lagrum"):
-                    doc[s].insert_textbox(rc, ruta["lagrum"], fontsize=min(9, max(4, rc.height * 0.6)),
-                                          color=(1, 1, 1), align=1)
-
-        # Rastrera varje sida (200 dpi i drift; pixmap direkt utan omväg via PNG-kodning/-avkodning)
         out = pymupdf.open()
         mat = pymupdf.Matrix(RASTER_DPI / 72, RASTER_DPI / 72)
-        for page in doc:
+        for s, page in enumerate(doc):
+            ytor = _svarta_ytor(page, per_sida[s]) if s in per_sida else []
             pix = page.get_pixmap(matrix=mat)
+            if ytor:
+                # En svart sida med lagrummen i vitt. Rutornas delar av den kopieras in i bilden.
+                with pymupdf.open() as mall:
+                    svart = mall.new_page(width=page.rect.width, height=page.rect.height)
+                    svart.draw_rect(svart.rect, color=(0, 0, 0), fill=(0, 0, 0))
+                    for yta, lagrum in ytor:
+                        if lagrum:
+                            svart.insert_textbox(yta, lagrum, fontsize=min(9, max(4, yta.height * 0.6)),
+                                                 color=(1, 1, 1), align=1)
+                    svart_pix = svart.get_pixmap(matrix=mat)
+                for yta, _ in ytor:
+                    pix.copy(svart_pix, (yta * mat).irect & pix.irect)
             out_page = out.new_page(width=page.rect.width, height=page.rect.height)
-            out_page.insert_image(page.rect, pixmap=pix)
+            out_page.insert_image(out_page.rect, pixmap=pix)
 
         # Rensa metadata
         out.set_metadata({})
         out.del_xml_metadata()
 
-        # Exportera som PDF
         # Komprimera bilderna: annars blir en sida över 10 MB.
         return out.tobytes(garbage=3, deflate=True, deflate_images=True)
     finally:
         doc.close()
         if out is not None:
             out.close()
+
+
+def _svarta_ytor(page, rutor):
+    """Tar bort tecknen under rutorna. Svarar med [(ytan som ska bli svart, lagrum)] som sidan visas (efter vridning)."""
+    tecken = [t for t in _tecken(page)[1] if t]
+    # Osynlig OCR-text följer inte bokstäverna exakt: rutan görs lite större.
+    kant = 1.5 if maskinlast(page) else 0
+    ut = []
+    for ruta, lagrum in rutor:
+        yta = ruta + (-kant, -kant, kant, kant)
+        rader = {}
+        for t, rad in tecken:
+            mitt = (t.tl + t.br) / 2
+            if ruta.contains(mitt):
+                yta |= t
+                rader.setdefault(rad, []).append(mitt)
+        # Tecknen tas också bort: i en del typsnitt sticker bokstaven ut utanför sin egen ruta. Ett smalt streck genom
+        # radens mitt räcker, och når inte raderna runt omkring.
+        for mitt in rader.values():
+            xs, ys = [m.x for m in mitt], [m.y for m in mitt]
+            streck = pymupdf.Rect(min(xs), min(ys), max(xs), max(ys))
+            for r in [streck] if min(streck.width, streck.height) < 1 else [pymupdf.Rect(m, m) for m in mitt]:
+                page.add_redact_annot(r + (-0.2, -0.2, 0.2, 0.2), fill=False)
+        ut.append((yta * page.rotation_matrix, lagrum))
+    page.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE)
+    return ut

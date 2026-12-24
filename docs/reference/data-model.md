@@ -530,7 +530,7 @@ All columns: `id`, `startad_at`, `klar_at`, `status`, `resultat_json`
 
 ### `maskning`
 
-A masking box on a page of a file (`x0`–`y1` in PDF points). `status`: `FORSLAG`, `GODKAND` or `BORTTAGEN`. `kalla`: `AI` or a person. `publik` = 1: the public version for the open diary, proposed when the document is classified; it is never part of a request.
+A masking box on a page of a file (`x0`–`y1` in PDF points, before the page rotation). `status`: `FORSLAG`, `GODKAND` or `BORTTAGEN`. `kalla`: `AI` or a person. `publik` = 1: the public version for the open diary, proposed when the document is classified; it is never part of a request.
 
 All columns: `id`, `fil_id`, `sida`, `x0`, `y0`, `x1`, `y1`, `lagrum`, `kalla`, `status`, `beslut_id`, `skapad_av`, `publik`
 

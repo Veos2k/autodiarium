@@ -47,6 +47,7 @@ känsliga uppgifter en gång till och lägger till det som saknas.
 | Personalsocial verksamhet: företagshälsovård, personalkonsulent | OSL 39:1 | samtal med företagshälsovården |
 | Personalens adress eller telefon när det finns risk för våld eller allvarligt men | OSL 39:3 | en lärare som hotats |
 | Huvudmannens affärsförhållanden, när ett avslöjande kan skada huvudmannen: pågående upphandling, förhandling, kalkyler | OSL 19:1 | anbud i en pågående upphandling |
+| Ett företags affärshemlighet, när det finns en särskild anledning att tro att företaget tar skada | OSL 31:16 | företaget har visat hur det räknar fram sitt pris, och en konkurrent skulle ha nytta av det |
 
 Välj alltid den mest precisa raden. OSL 23:1 gäller bara förskolan och OSL 23:3 bara fritidshemmet, aldrig
 grundskolan. OSL 25:1 gäller bara skolsköterska och skolläkare. Ett läkarintyg som en vårdnadshavare skickar till
@@ -113,6 +114,7 @@ diariet även när handlingen är markerad.
 - **Fel:** Dölja socialsekreterarens namn. Namnet pekar inte ut eleven.
 - **Rätt:** En faktura för läroböcker → ingen markering.
 - **Fel:** `OSL 19:1` på en faktura bara för att den har ett belopp.
+- **Fel:** `OSL 31:16` på en vanlig offert bara för att den har ett pris eller en kontaktperson.
 
 ## Stoppa och eskalera
 - Du är osäker på om en uppgift är känslig: markera, och skriv vad du är osäker på i `motivering`.
@@ -120,6 +122,6 @@ diariet även när handlingen är markerad.
 - Handlingen gäller skyddade personuppgifter, hot eller våld: sätt larm.
 
 ## Lagstöd
-- OSL 23:1, 23:2 (första och andra stycket), 23:3, 25:1, 21:1, 21:3, 39:1–3, 19:1
+- OSL 23:1, 23:2 (första och andra stycket), 23:3, 25:1, 21:1, 21:3, 39:1–3, 19:1, 31:16
 - 5 kap. 2 § OSL: uppgifter i diariet som omfattas av sekretess skiljs ut
-- Förklaringarna finns i lagwikin: /wiki/osl-23, /wiki/osl-21, /wiki/osl-25, /wiki/osl-39, /wiki/osl-5
+- Förklaringarna finns i lagwikin: /wiki/osl-23, /wiki/osl-21, /wiki/osl-25, /wiki/osl-39, /wiki/osl-31, /wiki/osl-5

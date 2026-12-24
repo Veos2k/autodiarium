@@ -155,7 +155,7 @@ De här hänvisningarna finns i lagen men är inte med i listan över kända lag
 
 Ingen sida i lagwikin är granskad av jurist. Varje sida sammanfattar lagen och länkar till lagtexten. Sidorna finns i `src/diarium/content/wiki/`:
 
-`ai-forordningen`, `arkivlagen`, `begrepp`, `dataskyddslagen`, `gdpr`, `osl-12`, `osl-13`, `osl-19`, `osl-2-3a`, `osl-21`, `osl-23`, `osl-25`, `osl-39`, `osl-4`, `osl-5`, `osl-6`, `overgang-2027`, `skollagen-29`, `skollagen-6`, `tf-2-kap`.
+`ai-forordningen`, `arkivlagen`, `begrepp`, `dataskyddslagen`, `gdpr`, `osl-12`, `osl-13`, `osl-19`, `osl-2-3a`, `osl-21`, `osl-23`, `osl-25`, `osl-31`, `osl-39`, `osl-4`, `osl-5`, `osl-6`, `overgang-2027`, `skollagen-29`, `skollagen-6`, `tf-2-kap`.
 
 ## Underlag
 

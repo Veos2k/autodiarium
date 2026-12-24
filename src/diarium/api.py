@@ -6097,7 +6097,8 @@ async def maskning_lagg_till(request: Request):
                     raise HTTPException(400, "Rutan är för liten. Rita en större ruta.")
                 if x0 < 0 or y0 < 0 or x1 > sid.width + 1 or y1 > sid.height + 1:
                     raise HTTPException(400, "Rutan är utanför sidan.")
-                rutor = [(s, x0, y0, x1, y1)]
+                # Rutan är ritad på sidan som den visas. Texten och maskningen räknar på sidan före vridning.
+                rutor = [(s, *(fitz.Rect(x0, y0, x1, y1) * doc[s].derotation_matrix))]
         finally:
             doc.close()
         with conn:
