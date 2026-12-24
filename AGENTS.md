@@ -62,7 +62,8 @@ The local model (Strata on port 8080) belongs to the autodiarium app (AI-stödet
 | Data model docs | `docs/reference/data-model.md` |
 | UI conventions & component catalog | `docs/reference/ui-conventions.md` — canonical Jinja macros/partials, CSS classes, `data-*` JS hooks, filters |
 | Law texts | `docs/lagkallor/*.txt` (quote these, not memory) |
-| Demo seed and users | `tests/seed_demo.py` — Rita Registrator (ADMIN), Bo Beslutsfattare (BESLUTSFATTARE, may decide), Rut Revisor (REVISOR), Sam Systemadmin (SYSADMIN), Eva Elevhälsa (EHT), Hugo Huvudman (HUVUDMAN) |
+| Demo on alien.1-up.se | `demo/skapa.py` builds it (made-up school, every workflow), `demo/TESTA.md` says what to try as whom |
+| Test seed and users | `tests/seed_demo.py` — Rita Registrator (ADMIN), Bo Beslutsfattare (BESLUTSFATTARE, may decide), Rut Revisor (REVISOR), Sam Systemadmin (SYSADMIN), Eva Elevhälsa (EHT), Hugo Huvudman (HUVUDMAN) |
 
 ---------------------------------------------------------------------------------------------------------------
 ## 3. How to make a change (follow in order)
@@ -142,7 +143,8 @@ Then check the change on https://alien.1-up.se (log in as the right role). Alway
 **Release for schools:** tag only after the full suite is green and the change is checked on the demo:
 `git tag -a v<YYYY.MM.DD> -m "<what changed, Swedish>" && git push origin v<YYYY.MM.DD>` (a second release the same
 day: `.2`). Schools install tags only, with `deploy/diarium-uppdatera` (beslut: `docs/plan/2026-11-13_drift_flera_servrar.md`, D3).
-The demo DB (`/tmp/diarium-demo/d.db`) is live: the background services change it between your checks.
+The demo DB (`~/.local/share/autodiarium-demo/d.db`) is live: the background services change it between your checks.
+Build a new one with `uv run --with time-machine python demo/skapa.py <empty dir>` (about 3 minutes, needs the language model).
 
 ---------------------------------------------------------------------------------------------------------------
 ## 8. Juniors

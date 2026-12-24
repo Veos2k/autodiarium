@@ -10,7 +10,8 @@ src/diarium/            the application (Python package)
   templates/            Jinja2 page templates (Swedish)
   static/               style sheet, scripts (htmx, app.js), icons, theme artwork
   content/              texts that are data: handbooks, law wiki, templates, the AI's instructions, themes, tags
-tests/                  pytest tests, the demo data (seed_demo.py) and the end-to-end test with a real model
+demo/                   builds the demo: a made-up school with examples for every workflow (skapa.py, TESTA.md)
+tests/                  pytest tests, their test data (seed_demo.py) and the end-to-end test with a real model
 docs/                   this documentation, the law sources the wiki is written from, research notes
 deploy/                 systemd units, example settings, Caddy example, the helpers `diarium` and `diarium-uppdatera`
 pyproject.toml, uv.lock the package, its commands and the exact library versions
@@ -175,7 +176,7 @@ pyproject.toml, uv.lock the package, its commands and the exact library versions
 | File | Checks |
 |---|---|
 | `conftest.py` | Replaces the language model, the law text downloads and the SPARQL queries in all tests |
-| `seed_demo.py` | Not a test: makes the demo diarium |
+| `seed_demo.py` | Not a test: makes the diarium that the tests use |
 | `test_mcp.py` | The exact list of AI tools |
 | `test_docs.py` | That every route, command, environment variable and AI tool is in the reference documentation |
 | `test_klickbarhet.py`, `test_knappar.py` | The UI rules: every button works, one primary button per form |

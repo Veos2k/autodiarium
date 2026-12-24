@@ -279,6 +279,7 @@ the backup schedule and the law wiki check, unless `DIARIUM_SCHEMA=0`. Behind a 
 uv sync                                         # with the development tools
 uv run pytest -q                                # the test suite
 uv run python tests/seed_demo.py /tmp/demo      # a demo diarium with invented data
+uv run --with time-machine python demo/skapa.py /tmp/demo2   # a school with examples for every workflow (needs the language model)
 uv run python tests/seed_demo.py /tmp/demo --tom   # a demo diarium with only the four demo users
 ```
 
