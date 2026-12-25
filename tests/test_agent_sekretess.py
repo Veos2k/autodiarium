@@ -3,6 +3,8 @@ import asyncio
 
 import httpx
 
+import pytest
+
 from diarium import agent
 from diarium.agent import rensa_larm
 from diarium.service import klipp_vid_mening, notis_text
@@ -26,7 +28,18 @@ def test_kategorier_kanslighet_men_larm_och_klipp():
 
     async def trasig(prompt, system=None, schema=None):
         raise TimeoutError()
-    assert asyncio.run(agent.granska_kanslighet("text", trasig)) == ([], "")
+    # Ändrat medvetet (användaren 2026-12-25): förut blev felet ([], ""), och handlingen sparades som prövad utan att modellen hade läst den.
+    with pytest.raises(TimeoutError):
+        asyncio.run(agent.granska_kanslighet("text", trasig))
+
+    anrop = []
+
+    async def call_tool(namn, args):
+        anrop.append(namn)
+        return {"sekretess_att_prova": [9001], "handling_hamta": {
+            "id": 9001, "filer": [{"roll": "ORIGINAL", "extraherad_text": "Melvin har dyslexi."}]}}.get(namn, {"ok": True})
+    asyncio.run(agent.sekretess_natt_once(call_tool, trasig))
+    assert "sekretess_forslag_spara" not in anrop and agent._SEKR_MISSLYCKADE.pop(9001)
 
     def svar(men, kat):
         async def _llm(prompt, system=None, schema=None):

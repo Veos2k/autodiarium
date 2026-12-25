@@ -797,7 +797,8 @@ def _ar_tydlig_grundskola_utan_forskola(text):
 
 _granska_sekretessandring_riktig = granska_sekretessandring
 async def granska_kanslighet(handling_text, llm=None, begaran=""):
-    """Tredje passet. Returnerar (lagrum som borde finnas med, skäl). Går det inte, ([], "").
+    """Tredje passet. Returnerar (lagrum som borde finnas med, skäl). Svarar inte modellen går felet vidare: ett tomt svar
+    betyder "inget känsligt" och får aldrig komma från ett fel. Den som anropar provar igen.
     begaran: texten i en begäran som handlingen ska lämnas ut i (plan 2026-12-11_nyckelstatus_och_namngivna_elever,
     A2–A3). Samma handling kan vara harmlös ensam men känslig när begäran gäller till exempel en kränkningsutredning."""
     llm = llm or ask_llm
@@ -815,15 +816,11 @@ async def granska_kanslighet(handling_text, llm=None, begaran=""):
         },
         "required": ["vem", "identifierbar", "men", "kategorier", "skal"],
     }
-    try:
-        sammanhang = (f"Handlingen ska lämnas ut som svar på den här begäran. Pröva uppgifterna också i begärans "
-                      f"sammanhang (gäller begäran en utredning, hör handlingen till den):\n{begaran[:2000]}\n\n"
-                      if begaran else "")
-        svar = await llm(f"{sammanhang}Handling:\n{handling_text[:6000]}\n\nVem handlar uppgifterna om, går personen att "
-                         "identifiera, och vilka känsliga uppgifter finns? Skriv skälet i högst tre korta meningar.", GRANSKNING_SYSTEM, schema)
-    except Exception as e:
-        print(f"granska_kanslighet misslyckades: {type(e).__name__}: {e}")
-        return [], ""
+    sammanhang = (f"Handlingen ska lämnas ut som svar på den här begäran. Pröva uppgifterna också i begärans "
+                  f"sammanhang (gäller begäran en utredning, hör handlingen till den):\n{begaran[:2000]}\n\n"
+                  if begaran else "")
+    svar = await llm(f"{sammanhang}Handling:\n{handling_text[:6000]}\n\nVem handlar uppgifterna om, går personen att "
+                     "identifiera, och vilka känsliga uppgifter finns? Skriv skälet i högst tre korta meningar.", GRANSKNING_SYSTEM, schema)
     kategorier = list(svar.get("kategorier") or [])
     skal = (svar.get("skal") or "").strip()
     identifierbar = svar.get("identifierbar") or "JA"  # saknas svaret: hellre en markering för mycket
@@ -1516,16 +1513,14 @@ Utgå från handlingens sekretessmarkering när den finns. Välj det lagrum som 
             handlingar = {}
             for v in val:
                 hid = v.get("handling_id")
-                try:
-                    h = await call_tool("handling_hamta", {"id": hid})
-                    handlingar[hid] = h
-                    doc_texts[hid] = json.dumps(h, ensure_ascii=False, default=str)
-                except Exception as e:
-                    logging.getLogger(__name__).warning("handling_hamta för %s misslyckades: %s", hid, e)
+                h = await call_tool("handling_hamta", {"id": hid})
+                handlingar[hid] = h
+                doc_texts[hid] = json.dumps(h, ensure_ascii=False, default=str)
             
             # Granska känslighet med begäran som sammanhang (A3 i docs/plan/2026-12-11_nyckelstatus_och_namngivna_elever.md),
             # också när nattens prövning inte hittade något: handlingen kan vara känslig just i den här begäran.
-            # Handlingar som redan har ett lagrum behöver ingen ny fråga.
+            # Handlingar som redan har ett lagrum behöver ingen ny fråga. Går en handling inte att pröva avbryts hela
+            # förslaget (f nedan): annars föreslogs den som offentlig utan att någon hade läst den.
             for v in val:
                 hid = v.get("handling_id")
                 h = handlingar.get(hid)
@@ -1534,20 +1529,17 @@ Utgå från handlingens sekretessmarkering när den finns. Välj det lagrum som 
                 doc_text = doc_texts.get(hid)
                 if not doc_text:
                     continue
-                try:
-                    lagrum_funna, skal3 = await granska_kanslighet(doc_text, llm, begaran=text)
-                    if lagrum_funna:
-                        if v.get("status") == "OFFENTLIG":
-                            v["status"] = "DELVIS"
-                            v["lagrum"] = lagrum_funna[0]
-                            v["motivering"] = (v.get("motivering", "") +
-                                f" AI-granskningen hittade känslig uppgift ({lagrum_funna[0]}): {skal3}").strip()
-                        elif not v.get("lagrum"):
-                            v["lagrum"] = lagrum_funna[0]
-                            v["motivering"] = (v.get("motivering", "") +
-                                f" AI-granskningen hittade ({lagrum_funna[0]}): {skal3}").strip()
-                except Exception as e:
-                    logging.getLogger(__name__).warning("granska_kanslighet för handling %s misslyckades: %s", hid, e)
+                lagrum_funna, skal3 = await granska_kanslighet(doc_text, llm, begaran=text)
+                if lagrum_funna:
+                    if v.get("status") == "OFFENTLIG":
+                        v["status"] = "DELVIS"
+                        v["lagrum"] = lagrum_funna[0]
+                        v["motivering"] = (v.get("motivering", "") +
+                            f" AI-granskningen hittade känslig uppgift ({lagrum_funna[0]}): {skal3}").strip()
+                    elif not v.get("lagrum"):
+                        v["lagrum"] = lagrum_funna[0]
+                        v["motivering"] = (v.get("motivering", "") +
+                            f" AI-granskningen hittade ({lagrum_funna[0]}): {skal3}").strip()
             
             # Kontrollera lagrum för varje vald handling som har ett.
             for v in val:

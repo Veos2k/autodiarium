@@ -40,6 +40,26 @@ def test_samma_handling_vald_tva_ganger_blir_en_rad(demo):
     assert [r[0] for r in rader] == [hid]
 
 
+def test_modellen_faller_bort_i_sekretessprovningen_inget_foreslas_som_offentligt(demo):
+    """Förut föreslogs handlingen som OFFENTLIG fast ingen hade läst den (GPU:n stannade 2026-12-25)."""
+    from diarium.agent import begaran_forslag_once
+    bid, hid = _alkoholfallet(demo)
+    demo.execute("UPDATE handling SET sekretess_lagrum = NULL WHERE id = ?", (hid,))
+    demo.commit()
+    manus, fragor = _manus(_sok(hid), val=[
+        {"handling_id": hid, "status": "OFFENTLIG", "lagrum": "", "skal": "Anmälan om alkohol.", "motivering": ""}])
+
+    async def llm(prompt, system_prompt=None, schema=None):
+        if "kategorier" in (schema or {}).get("properties", {}):
+            raise RuntimeError("503 Service Unavailable")
+        return await manus(prompt, system_prompt, schema)
+    asyncio.run(begaran_forslag_once(call_tool, llm))
+    demo.commit()
+    assert fragor["val"], "felet ska komma i sekretessprövningen, inte tidigare"
+    assert demo.execute("SELECT COUNT(*) FROM begaran_handling WHERE begaran_id = ?", (bid,)).fetchone()[0] == 0
+    assert "503" in demo.execute("SELECT ai_fel FROM begaran WHERE id = ?", (bid,)).fetchone()[0]
+
+
 def test_valet_gar_till_val_llm(demo, monkeypatch):
     from diarium import agent
     bid, hid = _alkoholfallet(demo)
