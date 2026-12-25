@@ -2,6 +2,7 @@
 systemadministratören). Logiken finns i backup.py, sakerhetskopia.py och godkannande.py. Flyttat ur api.py
 2026-11-03, som ett första steg i att dela upp de stora modulerna efter område (analysen 2026-11-02, 4.1)."""
 import os
+import re
 
 from fastapi import File, HTTPException, Request, UploadFile
 from fastapi.responses import Response
@@ -88,6 +89,10 @@ def registrera_rutter(app):
                 raise HTTPException(400, "Återställningen görs på sidan Säkerhetskopia, inte i chatten.")
             if bekraftelse != "ÅTERSTÄLL":
                 raise HTTPException(400, "Skriv ÅTERSTÄLL med stora bokstäver för att bekräfta.")
+            export_namn = str(form.get("export", "")).strip()
+            val_namn = export_namn or kopia
+            if not val_namn or "/" in val_namn or "\\" in val_namn or ".." in val_namn or not re.fullmatch(r"[A-Za-z0-9._-]+", val_namn):
+                raise HTTPException(400, "Ogiltigt namn på säkerhetskopia eller export.")
             steg_bekrafta(request, user, form.get("step_up"))
     
         # Build args
@@ -101,9 +106,11 @@ def registrera_rutter(app):
             args["pdfa"] = pdfa == "1"
             args["fran"], args["till"] = _period_ur(form, kravs=False)
         elif typ == "ATERSTALL":
-            args["kopia"] = kopia
-            if str(form.get("export", "")).strip():  # en hel export i stället för en kopia (användaren 2026-11-02)
-                args = {"export": str(form.get("export")).strip()}
+            export_namn = str(form.get("export", "")).strip()
+            if export_namn:  # en hel export i stället för en kopia (användaren 2026-11-02)
+                args = {"export": export_namn}
+            else:
+                args["kopia"] = kopia
         elif typ == "UTDRAG":
             from .utdrag import FORMAT as UTDRAG_FORMAT
             args["fran"], args["till"] = _period_ur(form, kravs=True)

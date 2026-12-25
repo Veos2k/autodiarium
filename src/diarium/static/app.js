@@ -1887,6 +1887,13 @@ document.body.addEventListener('htmx:afterRequest', e => {
         }
         let oppenVal = null;
         try { oppenVal = lager.getItem(OPPEN_KEY); } catch (_) {}
+        const smalSkarm = window.matchMedia && window.matchMedia('(max-width: 640px)').matches;
+        if (smalSkarm) {
+            // På smala mobilskärmar (<= 640 px) ska chatten inte täcka nästa sida automatiskt vid sidbyte.
+            if (chattEl.open) sjalvVik(false);
+            synkPrick();
+            return;
+        }
         if (oppenVal === '1') {
             avbrytStangning();
             skrivAuto(null);
@@ -2908,9 +2915,13 @@ document.body.addEventListener('htmx:afterRequest', e => {
         const r = await fetch('/api/sidhjalp?' + new URLSearchParams({sida: location.pathname + location.search}));
         if (!r.ok) return;
         const s = (await r.json()).sida, div = document.createElement('div'), p = document.createElement('p');
-        const chip = document.createElement('span');
-        chip.className = 'fas fas-' + s.fas; chip.textContent = s.fas_namn;
-        p.append(chip, ' ', s.text);
+        if (s && s.fas) {
+            const chip = document.createElement('span');
+            chip.className = 'fas fas-' + s.fas; chip.textContent = s.fas_namn || '';
+            p.append(chip, ' ', s.text || '');
+        } else {
+            p.textContent = (s && s.text) || 'Det finns ingen fast sidhjälp för den här sidan än. Skriv din fråga här nedanför.';
+        }
         const tips = document.createElement('p');
         tips.className = 'chatt-tips'; tips.textContent = 'Skriv en fråga om du undrar något mer.';
         div.append(p, tips);

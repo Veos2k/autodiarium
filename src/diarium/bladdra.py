@@ -425,13 +425,17 @@ def publik_kopia(conn, fil_id):
 
 
 def publik_summa(conn, hid, maskade=None):
-    """Kontrollsumma för det portalen skulle visa för handlingen: filerna och rutorna. Ändras något (en ny fil, en ny
-    ruta, en maskerad version), gäller ett godkännande inte längre. None: inga filer att visa."""
+    """Kontrollsumma för det portalen skulle visa för handlingen: filerna, rutorna och sekretesslagrummen. Ändras något
+    (en ny fil, en ny ruta, en maskerad version eller ett ändrat sekretesslagrum), gäller ett godkännande inte längre.
+    None: inga filer att visa."""
     import hashlib
     filer = [(f["id"], _indata(conn, f["id"])) for f in publika_filer(conn, hid, maskade=maskade)]
     if not filer:
         return None
-    return hashlib.sha256(json.dumps(filer, ensure_ascii=False).encode("utf-8")).hexdigest()[:32]
+    r = conn.execute("SELECT sekretess_lagrum FROM handling WHERE id = ?", (hid,)).fetchone()
+    lagrum = sorted(json.loads(r[0] or "[]")) if r and r[0] else []
+    payload = {"filer": filer, "lagrum": lagrum} if lagrum else filer
+    return hashlib.sha256(json.dumps(payload, ensure_ascii=False).encode("utf-8")).hexdigest()[:32]
 
 
 def publik_godkand(conn, hid, maskade=None):

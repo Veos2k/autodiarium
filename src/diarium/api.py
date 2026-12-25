@@ -1810,12 +1810,20 @@ async def handling_spara(request: Request, id: int):
     """
     user = require_role(request, "ADMIN")
     form = await request.form()
-    nya = {k: form[k] for k in ("beskrivning", "datum", "riktning", "avsandare", "mottagare", "upprattad_av",
-                                "allman_status", "process_kod", "handlingstyp", "kanal") if k in form}
-    for k in ("sekretess_lagrum", "sekretess_falt", "taggar"):
-        nya[k] = form.getlist(k)
+    _bidi_re = re.compile(r"[\x00\u202a-\u202e\u2066-\u2069]")
+    nya = {k: _bidi_re.sub("", str(form[k])) for k in ("beskrivning", "datum", "riktning", "avsandare", "mottagare",
+                                                        "upprattad_av", "allman_status", "process_kod", "handlingstyp",
+                                                        "kanal") if k in form}
+    har_kryss = "har_kryss" in form
+    har_sekretess = har_kryss or "sekretess_kontroll_id" in form
+    for k in ("sekretess_lagrum", "sekretess_falt"):
+        if har_sekretess or k in form:
+            nya[k] = form.getlist(k)
+    if har_kryss or "taggar" in form:
+        nya["taggar"] = form.getlist("taggar")
     # Beskrivningen kan inte döljas (rutan finns inte längre): ett inskickat värde ignoreras.
-    nya["sekretess_falt"] = [f for f in nya["sekretess_falt"] if f != "beskrivning"]
+    if "sekretess_falt" in nya:
+        nya["sekretess_falt"] = [f for f in nya["sekretess_falt"] if f != "beskrivning"]
     conn = get_db()
     try:
         # AI-stödet kan ha fyllt i förslag efter att sidan visades. Då sparas bara det man själv ändrade (resten är
@@ -3575,6 +3583,11 @@ async def installningar_put(request: Request):
             raise HTTPException(400, f"Inställningen {k} sköts av diariet och kan inte ändras här.")
     if "huvudman_storlek" in body and body["huvudman_storlek"] not in ("STOR", "MINDRE"):
         raise HTTPException(400, "huvudman_storlek är STOR eller MINDRE.")
+    if "ai_namn" in body:
+        ai_namn = " ".join(str(body["ai_namn"] or "").split()).strip()
+        if len(ai_namn) > 40 or any(c in ai_namn for c in "<>&\"'"):
+            raise HTTPException(400, "AI-stödets namn får vara högst 40 tecken och inte innehålla specialtecken.")
+        body["ai_namn"] = ai_namn
     for k in body:
         if k in backup.NYCKLAR:
             try:
@@ -6572,9 +6585,13 @@ def _chatt_strom(user, fraga, historik, sida, steg=None, svar_html=None):
             skicka("fel", {"status": 504, "detail": TIMEOUT_TEXT})
         except httpx.HTTPError:
             skicka("fel", {"status": 503, "detail": NERE_TEXT})
-        except Exception:
-            logging.getLogger(__name__).exception("chatten")
-            skicka("fel", {"status": 500, "detail": "Något gick fel. Försök igen."})
+        except Exception as e:
+            from .agent import AiUpptagen
+            if isinstance(e, AiUpptagen):
+                skicka("fel", {"status": 503, "detail": str(e) or "AI-stödet är upptaget just nu. Försök igen om en stund."})
+            else:
+                logging.getLogger(__name__).exception("chatten")
+                skicka("fel", {"status": 500, "detail": "Något gick fel. Försök igen."})
         finally:
             conn.close()
             skicka(None, None)

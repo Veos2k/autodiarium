@@ -30,7 +30,7 @@
     {% endif %}
     {% if user and ovningslage() %}
     <div class="warning-banner" id="ovningslage-banner" role="status">
-        <strong>Övningsläge</strong> – diariet används för övning. Systemadministratören kan nollställa övningsdata under <a href="/installningar#ovningslage">Inställningar</a> inför skarpt bruk 2027.
+        <strong>Övningsläge</strong> – diariet används för övning. Systemadministratören kan nollställa övningsdata under {% if user.sysadmin or user.roll == "ADMIN" %}<a href="/installningar#ovningslage">Inställningar</a>{% else %}Inställningar{% endif %} inför skarpt bruk 2027.
     </div>
     {% endif %}
 

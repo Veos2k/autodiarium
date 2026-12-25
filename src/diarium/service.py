@@ -81,7 +81,7 @@ LOGG_NAMNFALT = frozenset({"avsandare", "mottagare", "beskrivning", "upprattad_a
                            "sokande_kontakt", "rubrik", "namn", "fornamn", "efternamn", "epost", "kontakt", "telefon",
                            "granskad_av", "kontroll_notering", "begaran_text", "svar", "svar_utkast", "skal",
                            "forlangd_skal", "text", "kommentar", "vad", "titel", "personnummer", "adress",
-                           "ombud_namn", "ombud_foretrader", "postadress", "notering", "q",
+                           "ombud_namn", "ombud_foretrader", "postadress", "notering", "q", "personer",
                            # AI-stödets arbete säger vad en handling handlar om; revisorn ser inget av det (G13).
                            "sokord", "taggar", "fel"})
 
@@ -100,6 +100,14 @@ def logg_utan_namn(conn):
         for x in [a["namn"]] + (a["namn"] or "").split():
             if x and len(x.strip()) >= 2 and x.strip()[:1].isupper():
                 namn.add(x.strip())
+    for b in conn.execute("SELECT sokande, ombud_namn, ombud_foretrader FROM begaran"):
+        for f in (b["sokande"], b["ombud_namn"], b["ombud_foretrader"]):
+            s = (f or "").strip()
+            if s and len(s) >= 2 and s[:1].isupper():
+                namn.add(s)
+                for del_ in re.split(r"[\s,;/()]+", s):
+                    if len(del_) >= 2 and del_[:1].isupper():
+                        namn.add(del_)
     monster = (re.compile("(?<![\\wåäöÅÄÖ])(?:" + "|".join(re.escape(x) for x in sorted(namn, key=len, reverse=True))
                           + ")(?![\\wåäöÅÄÖ])") if namn else None)
     epost = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
@@ -789,6 +797,20 @@ def klassa(conn, handling_id, avsikt, allman_status, process_kod,
         sekretess_lagrum = sorted(set(sekretess_lagrum or []) | set(bef_lagrum))
         if "sekretess_falt" not in person:
             sekretess_falt = sorted(set(sekretess_falt or []) | set(bef_falt))
+    # Skyddad identitet / OSL 23:2 st.3 / OSL 21:3: dölj alltid avsändare (resp. mottagare) automatiskt
+    # så att namn/adress aldrig exponeras i sök eller för revisor när AI missar sekretess_falt (QA 2026-12-25).
+    skyddad_lagrum = {"OSL 23:2 st.3", "OSL 21:3", "OSL 21:3 a"}
+    if larm == "skyddad_identitet" and "sekretess_lagrum" not in person and not sekretess_lagrum:
+        sekretess_lagrum = ["OSL 23:2 st.3"]
+    if "sekretess_falt" not in person and sekretess_lagrum and (
+        larm == "skyddad_identitet" or (set(sekretess_lagrum) & skyddad_lagrum)
+    ):
+        extra_falt = set(sekretess_falt or [])
+        if (avsandare or "").strip():
+            extra_falt.add("avsandare")
+        if riktning == "UTGAENDE" and (mottagare or "").strip():
+            extra_falt.add("mottagare")
+        sekretess_falt = sorted(extra_falt)
 
     # R1: FORE_2027 check på datum eller lagrat inkom_at / upprattad_at (avstängd i övningsläge)
     from .ovningslage import ovningslage_pa
@@ -1134,6 +1156,16 @@ def sekretess_forslag_spara(conn, handling_id, lagrum, falt, motivering, aktor, 
             if av_person:
                 lagrum = sorted(set(lagrum) | set(json.loads(row["sekretess_lagrum"] or "[]")))
                 nytt_lagrum = json.dumps(lagrum, ensure_ascii=False)
+            if "sekretess_falt" not in av_person and lagrum and (
+                row["ai_larm"] == "skyddad_identitet" or (set(lagrum) & {"OSL 23:2 st.3", "OSL 21:3", "OSL 21:3 a"})
+            ):
+                extra = set(falt or [])
+                if (row["avsandare"] or "").strip():
+                    extra.add("avsandare")
+                if row["riktning"] == "UTGAENDE" and (row["mottagare"] or "").strip():
+                    extra.add("mottagare")
+                falt = sorted(extra)
+                nytt_falt = json.dumps(falt, ensure_ascii=False) if falt else None
             if behall:
                 falt = sorted(set(falt or []) | behall)
                 nytt_falt = json.dumps(falt, ensure_ascii=False)

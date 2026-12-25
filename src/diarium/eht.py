@@ -1675,7 +1675,7 @@ def personer_sok(conn, q="", klass=""):
             villkor.append("p.klass = ?")
             param.append(klass)
         traffar = [dict(r) for r in conn.execute(
-            f"SELECT p.id, p.typ, p.namn, p.klass, p.titel, {oppna_sql} AS oppna, {alla_sql} AS alla, "
+            f"SELECT p.id, p.typ, p.namn, p.klass, p.titel, p.skydd, {oppna_sql} AS oppna, {alla_sql} AS alla, "
             f"(SELECT GROUP_CONCAT(m.namn, ', ') FROM person_mentor pm JOIN person m ON m.id = pm.mentor_id "
             f"WHERE pm.elev_id = p.id) AS mentorer FROM person p WHERE {' AND '.join(villkor)} "
             f"ORDER BY p.typ, p.klass, p.namn LIMIT 200", (*typer, *typer, *param))]
@@ -1969,7 +1969,7 @@ def register(app):
         try:
             if not _kl.finns(conn, arende_id):
                 raise HTTPException(404, "Klagomålet finns inte.")
-            a = conn.execute("SELECT arende_nr, status FROM arende WHERE id = ?", (arende_id,)).fetchone()
+            a = conn.execute("SELECT id, arende_nr, status FROM arende WHERE id = ?", (arende_id,)).fetchone()
             if user["roll"] == "HUVUDMAN" and huvudman_ansvar.har_sjalv_jav(conn, user["id"], "KLAGOMAL", arende_id):
                 html = render_template("klagomal_sida.html", {"active": "klagomal", "user": user, "arende": dict(a),
                                                               "klagomal": None, "eget_jav": True})

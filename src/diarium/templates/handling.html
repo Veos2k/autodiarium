@@ -42,6 +42,11 @@
 {% elif handling.gallrad_at %}
 <div class="notis" role="status"><p><strong>Handlingen är gallrad</strong> {{ handling.gallrad_at | datum }}, enligt informationshanteringsplanen. Filen och personuppgifterna är borttagna.</p></div>
 {% endif %}
+{% if handling.begransad_at %}
+<div class="notis varning" role="status" id="begransad-banner">
+    <p><strong>Begränsad behandling (GDPR art. 18)</strong> sedan {{ handling.begransad_at | dag }}{% if handling.begransad_skal %}: {{ handling.begransad_skal }}{% endif %}. Handlingen får bara lagras och inte gallras eller behandlas vidare förrän begränsningen hävs.</p>
+</div>
+{% endif %}
 {% if handling.ai_begaran and user.roll in ("ADMIN", "BESLUTSFATTARE") and not handling.gallrad_at %}
 <div class="notis varning" role="status" id="ai-begaran">
     <p><strong>AI-stödet tror att handlingen är en {{ "begäran om allmän handling" if handling.ai_begaran == "TF" else "begäran enligt GDPR" }}.</strong>
@@ -94,7 +99,7 @@
 <form id="uppgifter" hx-post="/api/handlingar/{{ handling.id }}" hx-disabled-elt="button"{% if handling.granskad_av %} data-spara-vid-andring{% endif %}>
 {% if skapa_lista %}<input type="hidden" name="skapa" value="{{ skapa_lista }}">{% endif %}
 {% if arende_tillbaka %}<input type="hidden" name="arende_tillbaka" value="{{ arende_tillbaka }}">{% endif %}
-<input type="hidden" name="laddad" value="{{ laddad }}"><input type="hidden" name="andrade" value="">
+<input type="hidden" name="laddad" value="{{ laddad }}"><input type="hidden" name="andrade" value=""><input type="hidden" name="har_kryss" value="1">
 <table class="fakta redigera">
     <tr class="fakta-span-2 fakta-beskrivning"><th scope="row"><label for="f-beskrivning">Beskrivning</label> {% call hjalp("tips-beskrivning") %}Högst 80 tecken. Inga namn, personnummer eller känsliga uppgifter. Beskrivningen visas alltid i diariet.{% endcall %}</th>
         <td><input type="text" id="f-beskrivning" name="beskrivning" data-handling="{{ handling.id }}" value="{{ handling.beskrivning or '' }}" maxlength="80" required aria-describedby="tips-beskrivning">
@@ -170,6 +175,8 @@
 <p class="notis varning" role="note" id="sekretess-vantar"><strong>AI-stödet har larmat om den här handlingen
 ({{ larm_namn.get(handling.ai_larm, handling.ai_larm) }}), och sekretessen är inte prövad än.</strong>
 Pröva sekretessen först, eller klicka <strong>Jag har prövat sekretessen – godkänn</strong>. Då godkänns handlingen, och det sparas i loggen.</p>
+{% elif handling.ai_larm and not handling.granskad_av %}
+<p class="notis varning" role="note" id="larm-banner"><strong>AI-stödet har larmat om den här handlingen ({{ larm_namn.get(handling.ai_larm, handling.ai_larm) }}).</strong> Kontrollera handlingen, sekretessen och om fält ska döljas innan du godkänner den.</p>
 {% endif %}
 {% if not handling.process_kod and not handling.granskad_av %}
 {# Utan process räknas ingen bevarandetid fram, så godkännandet varnar och kräver ett eget val (användaren 2026-11-09). #}

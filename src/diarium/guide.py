@@ -493,6 +493,12 @@ _SIDOR = [
                             "eller avvisa."),
     (r"/tjanst(?:/\d+)?", "prova", "Här prövar registratorn, rektorn eller elevhälsan personalens begäranden om uppgifter "
                                    "för sitt arbete i skolan (visas i 7 dagar på Min sida utan nedladdning)."),
+    (r"/handlingar/oppet-kopia", "skicka", "Här granskar och godkänner registratorn vilka filer och maskade kopior som får "
+                                           "visas i det öppna diariet."),
+    (r"/handlingar/\d+/oppet-kopia", "skicka", "Läs kopian noga och kontrollera att alla sekretesskyddade uppgifter är maskade "
+                                               "innan du godkänner den för det öppna diariet."),
+    (r"/statistik", "klar", "Här ser du nyckeltal, trender över tid och kan exportera underlag i Excel, CSV, PDF eller PowerPoint."),
+    (r"/elevarenden(?:/\d+)?", "klar", "Här visas avslutade elevärenden i anonymiserad form utan elev- eller vårdnadshavarnamn."),
     # Styrelsens rum (docs/plan/2026-12-14_styrelsens_rum.md).
     (r"/installningar/styrdokument", "klar", "Här står alla styrdokument med läget: saknas, väntar på underskrift, dags att "
                                              "se över eller gäller. Öppna ett dokument för att läsa, kommentera eller ändra det."),

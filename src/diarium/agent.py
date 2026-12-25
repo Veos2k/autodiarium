@@ -779,6 +779,13 @@ async def granska_sekretessandring(handling_text, fore, efter, skal, sekretess_t
                     f"Handlingen innehåller uppgifter som identifierar en elev ({id_txt}) tillsammans med känsligt "
                     f"innehåll ({kans_txt}). Sekretessmarkeringen bör inte tas bort på det angivna skälet."
                 )[:900]
+        # Symmetrisk spärr vid tillägg av sekretess: om modellen själv bedömer att inget känsligt finns och
+        # personens skäl inte stämmer med handlingen (eller rekommenderar att ta bort markeringen), får den
+        # aldrig returnera instammer=True (QA 2026-12-25).
+        if (not fore_lagrum and efter_lagrum and instammer is True
+                and svar.get("har_kansligt_innehall") is False
+                and svar.get("skal_stammer_med_handlingen") is False):
+            instammer = False
         return {"instammer": instammer, "kommentar": kommentar}
     except Exception as e:
         print("granska_sekretessandring misslyckades: " + str(e))

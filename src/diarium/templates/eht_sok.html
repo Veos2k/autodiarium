@@ -139,7 +139,7 @@
     <thead><tr><th scope="col">Namn</th><th scope="col">Klass eller titel</th><th scope="col">Mentor</th><th scope="col">Elevärenden</th></tr></thead>
     <tbody>
     {% for p in personer %}
-    <tr><td class="beskrcell"><a href="/eht/personer/{{ p.id }}">{{ p.namn }}</a>{% if p.typ == "PERSONAL" %} <span class="eht-markor">Personal</span>{% elif p.typ == "VARDNADSHAVARE" %} <span class="eht-markor">Vårdnadshavare</span>{% endif %}</td>
+    <tr><td class="beskrcell"><a href="/eht/personer/{{ p.id }}">{{ p.namn }}</a>{% if p.skydd %} <span class="skydd-markor" title="Skyddade personuppgifter">{{ ikon("skold") }}<span class="dold">Skyddade personuppgifter</span></span>{% endif %}{% if p.typ == "PERSONAL" %} <span class="eht-markor">Personal</span>{% elif p.typ == "VARDNADSHAVARE" %} <span class="eht-markor">Vårdnadshavare</span>{% endif %}</td>
         <td class="partcell" data-etikett="Klass">{{ p.klass or p.titel or "–" }}</td>
         <td class="partcell" data-etikett="Mentor">{{ p.mentorer or "–" }}</td>
         <td class="partcell nowrap" data-etikett="Elevärenden">{% if p.oppna %}<span class="eht-markor varning">{{ p.oppna }} öppna</span>{% endif %}

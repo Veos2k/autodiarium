@@ -18,7 +18,7 @@ handlingar. Raderna tas bort ett år efter svaret; loggen finns kvar.</p>
 <td data-etikett="Vad det gäller"><a href="/tjanst/{{ t.id }}">{{ (t.vad or "–") | truncate(80) }}</a></td>
 <td data-etikett="Uppdrag">{{ uppdrag[t.uppdrag] }}</td>
 <td data-etikett="Läge">{{ t.status_text }}</td>
-<td data-etikett="Utlämnat">{% set ut = t.handlingar | selectattr("status", "equalto", "UTLAMNAD") | list %}{{ ut | length }}{% if t.oppnade %}. Öppnad {{ (t.oppnade | map(attribute="oppnad_at") | max) | datum }}{% elif ut %}. Inte öppnad{% endif %}</td>
+<td data-etikett="Utlämnat">{% set ut = t.handlingar | selectattr("status", "equalto", "UTLAMNAD") | list %}{% if not ut %}–{% else %}{{ ut | length }} {{ "handling" if ut | length == 1 else "handlingar" }}{% if t.oppnade %} · Öppnad {{ (t.oppnade | map(attribute="oppnad_at") | max) | datum }}{% else %} · Inte öppnad{% endif %}{% endif %}</td>
 </tr>{% endfor %}</tbody></table></div>
 {% else %}<p class="tom-text tom-ruta" id="tjanst-tomt">Inga begäranden än.</p>{% endif %}
 </section>

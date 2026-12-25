@@ -850,7 +850,9 @@ def lage(conn, arende_id):
 
 
 def nasta_steg(conn, arende_id):
-    for nyckel, text, vem, klar, _datum in lage(conn, arende_id):
+    laget = lage(conn, arende_id)
+    sist = max((n for n, s in enumerate(laget) if s[3]), default=-1)
+    for nyckel, text, vem, klar, _datum in laget[sist + 1:]:
         if not klar:
             return nyckel, text, vem
     return None, None, None

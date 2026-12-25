@@ -286,7 +286,8 @@ def fil_svar(fil, data, original=False):
     huvudmannens väg till filerna i ett klagomål (eht.klagomal_fil)."""
     from urllib.parse import quote
     mime = fil["mime"] or "application/octet-stream"
-    namn = quote(fil["ursprungsnamn"] or "fil")
+    ren_namn = os.path.basename((fil["ursprungsnamn"] or "fil").replace("\\", "/")).strip() or "fil"
+    namn = quote(ren_namn)
     if mime.startswith("text/"):
         mime = "text/plain; charset=utf-8"
     visas = mime in VISAS_I_WEBBLASAREN or mime.startswith("text/plain")
@@ -4688,7 +4689,7 @@ def register_ui_routes(app):
             ar_verk = verksamhet_for_arende(conn, arende["id"]) if arende else None
             soktext = f"{handling.get('beskrivning') or ''} {(arende or {}).get('rubrik') or ''}".lower()
             har_forskola_ord = bool(re.search(r"f[öo]rskol(?!eklass)", soktext))
-            har_fritids_ord = "fritids" in soktext
+            har_fritids_ord = bool(re.search(r"\bfritids(?:hem\w*|plats\w*|et)?\b", soktext))
             if "forskola" in tag_slugs or ar_verk == "FORSKOLA" or har_forskola_ord:
                 sekretess_verksamhet_tips = ("Förskola: OSL 23:1 har omvänt skaderekvisit (sekretess som huvudregel "
                                              "för barns och familjers personliga förhållanden).")

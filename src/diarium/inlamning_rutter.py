@@ -262,7 +262,13 @@ def registrera_rutter(app):
                 if steg:
                     _chatt.pagaende_fel(steg, NERE_TEXT)
                 return JSONResponse({"detail": NERE_TEXT}, status_code=503)
-            except Exception:
+            except Exception as e:
+                from .agent import AiUpptagen
+                if isinstance(e, AiUpptagen):
+                    svar = str(e) or "AI-stödet är upptaget just nu. Försök igen om en stund."
+                    if steg:
+                        _chatt.pagaende_fel(steg, svar)
+                    return JSONResponse({"detail": svar}, status_code=503)
                 logging.getLogger(__name__).exception("personalingangens chatt")
                 svar = "Något gick fel. Försök igen, eller fråga registratorn."
                 if steg:
@@ -306,22 +312,31 @@ def registrera_rutter(app):
             s = pt.hitta(conn, request)
             if not s:
                 return pt.sida(conn, val="fil", status=403)
+            _OTILLATNA_ANDELSER = frozenset({
+                ".exe", ".bat", ".cmd", ".sh", ".msi", ".scr", ".com", ".ps1", ".vbs", ".dll",
+            })
             filer, total = [], 0
             for f in form.getlist("filer"):
                 if not hasattr(f, "read") or not (f.filename or "").strip():
                     continue
+                ren_namn = os.path.basename(f.filename.strip().replace("\\", "/")).strip()[:120] or "fil"
+                ext = os.path.splitext(ren_namn)[1].lower()
+                if ext in _OTILLATNA_ANDELSER:
+                    v, _, _ = li.las(form, [("x", b"x", None)])
+                    return _sida(conn, v=v, fel=f"Filtypen {ext} kan inte lämnas in här. Spara filen som PDF eller bild i stället.",
+                                 falt="filer", status=400, porten=s)
                 if len(filer) >= li.MAX_FILER:  # fler läses inte in; las() säger att det är för många
-                    filer.append((f.filename.strip()[:200], b"x", None))
+                    filer.append((ren_namn, b"x", None))
                     break
                 data = await f.read(MAX_FIL + 1)
                 total += len(data)
                 if len(data) > MAX_FIL or total > li.MAX_TOTAL:
                     v, _, _ = li.las(form, [("x", b"x", None)])
-                    fel = (f"Filen {f.filename} är för stor. Största storlek är {MAX_FIL // 1_000_000} MB."
+                    fel = (f"Filen {ren_namn} är för stor. Största storlek är {MAX_FIL // 1_000_000} MB."
                            if len(data) > MAX_FIL else
                            f"Filerna är för stora tillsammans. Lämna in högst {li.MAX_TOTAL // 1_000_000} MB åt gången.")
                     return _sida(conn, v=v, fel=fel, falt="filer", status=413, porten=s)
-                filer.append((f.filename.strip()[:200], data, f.content_type))
+                filer.append((ren_namn, data, f.content_type))
             v, fel, falt = li.las(form, filer, doman=anmal_doman_krav(conn), epost=s["epost"])
             ip = request.client.host if request.client else "?"
             t = time.time()
@@ -358,7 +373,8 @@ def registrera_rutter(app):
         conn = get_db()
         try:
             filer = li.hitta(conn, token) if li.pa(conn) else []
-            if not filer:
+            s = pt.hitta(conn, request)
+            if not filer or (s and (filer[0].get("epost") or "").lower() != (s["epost"] or "").lower()):
                 return _sida(conn, "ogiltig", status=404)
             return _sida(conn, "bekrafta", filer=filer, token_url=quote(token, safe=""))
         finally:
@@ -370,6 +386,10 @@ def registrera_rutter(app):
         from starlette.background import BackgroundTask
         conn = get_db()
         try:
+            filer = li.hitta(conn, token) if li.pa(conn) else []
+            s = pt.hitta(conn, request)
+            if not filer or (s and (filer[0].get("epost") or "").lower() != (s["epost"] or "").lower()):
+                return _sida(conn, "ogiltig", status=404)
             ids = li.bekrafta(conn, token) if li.pa(conn) else []
             if not ids:
                 return _sida(conn, "ogiltig", status=404)
@@ -383,6 +403,10 @@ def registrera_rutter(app):
         """Personen avbröt filinlämningen i bekräftelsesteget: utkastet raderas och personen återgår till /lamna-in."""
         conn = get_db()
         try:
+            filer = li.hitta(conn, token) if li.pa(conn) else []
+            s = pt.hitta(conn, request)
+            if not filer or (s and (filer[0].get("epost") or "").lower() != (s["epost"] or "").lower()):
+                return _sida(conn, "ogiltig", status=404)
             ids = li.kasta(conn, token) if li.pa(conn) else []
             if not ids:
                 return _sida(conn, "ogiltig", status=404)

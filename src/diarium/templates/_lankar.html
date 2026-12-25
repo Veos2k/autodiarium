@@ -1,6 +1,7 @@
 {# Länkarna till en begäran. Renderas också ensam av POST /api/begaran/{id}/ny-lank, med den nya länken en gång. #}
 <section id="lankar">
-<h3>Länken till {{ "handlingarna" if valda else "beslutet" }}</h3>
+{% set bara_beslut = (not valda) or (beslut and beslut[-1].utfall == "AVSLAG") %}
+<h3>Länken till {{ "beslutet" if bara_beslut else "handlingarna" }}</h3>
 <ul class="lista">
 {% for x in lankar %}<li>{% if x.status == "GILTIG" %}<strong>Gäller</strong>{% elif x.status == "SLUT" %}Använd{% elif x.status == "UTGANGEN" %}Har gått ut{% elif x.status == "SPARRAD" %}Spärrad{% else %}Stängd{% endif %}.
 Hämtad {{ x.antal }} av {{ x.max_antal }} {{ "gång" if x.max_antal == 1 else "gånger" }}{% if x.senast_hamtad_at %}, senast {{ x.senast_hamtad_at | datum }}{% endif %}. Gäller till {{ (x.giltig_till | datum).split(" ")[0] }}.
@@ -14,7 +15,7 @@ Hämtad {{ x.antal }} av {{ x.max_antal }} {{ "gång" if x.max_antal == 1 else "
 <select id="ny-max" name="max_antal"><option value="1">en gång</option><option value="2">två gånger</option><option value="3" selected>tre gånger</option></select></div>
 <div class="knapprad"><button type="submit" class="sekundar">Ny länk</button>
 {% if lankar[0].status == "GILTIG" %}<button type="button" class="fara" hx-post="/api/begaran/{{ b.id }}/aterkalla" hx-disabled-elt="this"
- hx-confirm="Stänga länken? Personen kan inte hämta handlingarna med den längre.">Stäng länk</button>{% endif %}</div>
+ hx-confirm="Stänga länken? Personen kan inte hämta {{ 'beslutet' if bara_beslut else 'handlingarna' }} med den längre.">Stäng länk</button>{% endif %}</div>
 </form>
 <p><small>Länken visas bara när den görs. Behöver personen den igen, gör en ny länk: den stänger den gamla. Ge fler dagar eller hämtningar på <a href="/hamtlankar#lank-{{ lankar[0].id }}">Hämtlänkar</a>.</small></p>
 {% endif %}

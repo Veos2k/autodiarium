@@ -208,7 +208,7 @@ def raderingen(d):
 
 
 # --- Personalingången ---------------------------------------------------------------------------------------------------
-@steg(7, "11:40")
+@steg(1, "11:40")
 def tjanst_utlamnad(d):
     """Farida har fått protokollet. Det syns på hennes sida i sju dagar."""
     d.personal("Farida Rahimi").post("/lamna-in/tjanst", {"uppdrag": "UNDERVISAR", "vad": "Anteckningarna från arbetslagets möte om friluftsdagen.", "varfor": "Jag ska boka bussen."})

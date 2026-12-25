@@ -634,7 +634,10 @@ def filtext(data, mime, namn=""):
 
 def handling_text(conn, handling_id):
     """All sökbar text i en handlings filer. Äldre uppladdningar saknar sparad text (fil är append-only),
-    så den läses då ur filen i lagret."""
+    så den läses då ur filen i lagret. Makulerade och gallrade handlingars filer är borttagna och hoppas över."""
+    h = conn.execute("SELECT makulerad_at, gallrad_at FROM handling WHERE id = ?", (handling_id,)).fetchone()
+    if h and (h[0] or h[1]):
+        return ""
     delar = []
     # PDF-kopian har samma text som originalet: den räknas inte två gånger.
     for f in conn.execute("SELECT sha256, mime, ursprungsnamn, extraherad_text FROM fil WHERE handling_id = ? "

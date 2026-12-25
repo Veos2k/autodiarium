@@ -348,19 +348,27 @@ async def _ai_strangar(texter, llm=None, vad="ett avslutat elevärende"):
     return hittade[:max(200, 200 * len(bitar))]
 
 
-def _rensare(strangar, skydd):
+def _rensare(strangar, skydd, okanslig=False):
     """Funktionen som tar bort det AI-stödet hittade. Varje sak byts ut, och dess ord med stor bokstav var för sig:
     koden kan redan ha bytt en del av den (till exempel efternamnet), och då hittas resten bara som ett eget ord.
-    skydd: pseudonymerna och märkena som ska stå kvar."""
+    skydd: pseudonymerna och märkena som ska stå kvar. okanslig=True används när en människa själv anger ord i dolj."""
     ord_ = {w for s in strangar for w in re.findall(r"[A-ZÅÄÖ][\wåäöÅÄÖ-]{2,}", s)}
     skydd_ord = {w for p in skydd for w in p.split()}
 
     def rensa(t):
         for s in sorted(set(strangar), key=len, reverse=True):
             if s not in skydd:
-                t = t.replace(s, BORTTAGET)
+                if okanslig:
+                    t = re.sub(re.escape(s), BORTTAGET, t, flags=re.IGNORECASE)
+                else:
+                    t = t.replace(s, BORTTAGET)
         for w in sorted(ord_ - skydd_ord, key=len, reverse=True):
-            t = _ersatt_ord(t, w, BORTTAGET)
+            if okanslig:
+                genitiv = r"(?:[:']?[sS])?" if w and w[-1].lower() not in "sxz" else ""
+                t = re.sub(rf"(?<![\wÅÄÖåäö]){re.escape(w)}({genitiv})(?![\wÅÄÖåäö])",
+                           lambda m: BORTTAGET + (m.group(1) or ""), t, flags=re.IGNORECASE)
+            else:
+                t = _ersatt_ord(t, w, BORTTAGET)
         return t
     return rensa
 
@@ -579,7 +587,7 @@ def godkann(conn, aid, user, summa, dolj=""):
         ord_ = dolj_lista(dolj)
         if ord_:
             skydd = set(pseudonymer(conn, aid).values()) | {KLASS, BORTTAGET, "[namn]"}
-            ny = _dolj_i(json.loads(a["anonym"]), _rensare(ord_, skydd))
+            ny = _dolj_i(json.loads(a["anonym"]), _rensare(ord_, skydd, okanslig=True))
             conn.execute("UPDATE arende SET anonym = ?, anonym_godkand_at = NULL, anonym_godkand_av = NULL WHERE id = ?",
                          (json.dumps(ny, ensure_ascii=False), aid))
             logg(conn, "ANVANDARE", "UPDATE", "arende", aid, efter=json.dumps({"anonym_dolt": len(ord_)}),

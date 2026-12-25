@@ -394,8 +394,23 @@ def _forslag_senast():
     return arbetsdagar_fram(_nu(), BEGARAN_DAGAR).strftime("%Y-%m-%d")
 
 
+def _anvandare_namn(conn, anvandare_id) -> str:
+    rad = conn.execute("SELECT namn FROM anvandare WHERE id = ?", (int(anvandare_id),)).fetchone()
+    return (rad["namn"] or "").strip().casefold() if rad else ""
+
+
+def _i_klagomal_jav(jav_json, namn_cf: str) -> bool:
+    if not namn_cf or not jav_json:
+        return False
+    try:
+        lista = json.loads(jav_json)
+    except (ValueError, TypeError):
+        return False
+    return any(isinstance(j, dict) and (j.get("namn") or "").strip().casefold() == namn_cf for j in lista)
+
+
 def sjalv_jav_set(conn, anvandare_id):
-    """Mängder av klagomål (arende_id) och anmälningar (anmalan_id) som ledamoten själv har anmält jäv på (P3-EXT-03)."""
+    """Mängder av klagomål (arende_id) och anmälningar (anmalan_id) där ledamoten har jäv (eget eller antecknat)."""
     if not anvandare_id:
         return {"KLAGOMAL": set(), "ANMALAN": set()}
     ut = {"KLAGOMAL": set(), "ANMALAN": set()}
@@ -404,17 +419,32 @@ def sjalv_jav_set(conn, anvandare_id):
     ).fetchall():
         if sort in ut:
             ut[sort].add(int(oid))
+    namn_cf = _anvandare_namn(conn, anvandare_id)
+    if namn_cf:
+        for aid, jav_json in conn.execute(
+            "SELECT arende_id, jav FROM klagomal WHERE jav IS NOT NULL AND jav != '' AND jav != '[]'"
+        ).fetchall():
+            if _i_klagomal_jav(jav_json, namn_cf):
+                ut["KLAGOMAL"].add(int(aid))
     return ut
 
 
 def har_sjalv_jav(conn, anvandare_id, sort, objekt_id) -> bool:
-    """Sant om anvandare_id har anmält eget jäv för (sort, objekt_id)."""
+    """Sant om anvandare_id har anmält eget jäv eller är antecknad som jävig i klagomålet."""
     if not anvandare_id or sort not in ("KLAGOMAL", "ANMALAN"):
         return False
-    return conn.execute(
+    if conn.execute(
         "SELECT 1 FROM huvudman_jav WHERE anvandare_id = ? AND sort = ? AND objekt_id = ?",
         (int(anvandare_id), sort, int(objekt_id)),
-    ).fetchone() is not None
+    ).fetchone() is not None:
+        return True
+    if sort == "KLAGOMAL":
+        namn_cf = _anvandare_namn(conn, anvandare_id)
+        if namn_cf:
+            rad = conn.execute("SELECT jav FROM klagomal WHERE arende_id = ?", (int(objekt_id),)).fetchone()
+            if rad and _i_klagomal_jav(rad["jav"], namn_cf):
+                return True
+    return False
 
 
 def anmal_sjalv_jav(conn, user, sort, objekt_id):

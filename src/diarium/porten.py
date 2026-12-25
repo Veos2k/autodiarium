@@ -47,6 +47,42 @@ PRIVATA_DOMANER = {
 }
 
 
+_ELEV_ORD = frozenset({"elev", "elever", "student"})
+
+
+def _norm_epost_nyckel(epost: str) -> tuple[str, str]:
+    """Normaliserar en e-postadress för elevmatchning: tar bort +tagg och punkter i lokaldelen (Google Workspace)."""
+    lokal, _, dom = (epost or "").strip().lower().rpartition("@")
+    bas = lokal.split("+", 1)[0].replace(".", "")
+    return bas, dom
+
+
+def _ar_elevadress(conn, a: str) -> bool:
+    """Sant om adressen matchar ett elevmönster (inkl. +tagg, _, -, student, subdomän) eller en elev i skolregistret."""
+    lokal, _, e_dom = a.rpartition("@")
+    bas = lokal.split("+", 1)[0]
+    lokal_delar = [t for t in re.split(r"[._-]+", bas) if t]
+    dom_delar = [d for d in e_dom.split(".")[:-1] if d]
+    if any(t in _ELEV_ORD for t in lokal_delar) or any(d in _ELEV_ORD for d in dom_delar):
+        return True
+    if conn is None:
+        return False
+    nyckel = _norm_epost_nyckel(a)
+    if not nyckel[0] or not nyckel[1]:
+        return False
+    # Skolregistret: om adressen (även med +tagg eller punkt-trick) tillhör en elev — och inte en anställd — spärras den.
+    personal_nycklar = {
+        _norm_epost_nyckel(r[0])
+        for r in conn.execute("SELECT epost FROM person WHERE typ = 'PERSONAL' AND epost IS NOT NULL AND epost != ''")
+    }
+    if nyckel in personal_nycklar:
+        return False
+    for (ep,) in conn.execute("SELECT epost FROM person WHERE typ = 'ELEV' AND epost IS NOT NULL AND epost != ''"):
+        if _norm_epost_nyckel(ep) == nyckel:
+            return True
+    return False
+
+
 def prova(conn, epost):
     """(adressen i små bokstäver, fel). Giltig adress, aldrig en elevs (P2), och på skolans domän om den är satt."""
     from .eht import anmal_doman_krav
@@ -54,8 +90,8 @@ def prova(conn, epost):
     a = " ".join(str(epost or "").split()).lower()
     if not a or len(a) > 200 or _epost_adress(a) != a:
         return a, "Skriv din e-postadress på jobbet."
-    lokal, _, e_dom = a.rpartition("@")
-    if lokal == "elev" or lokal.endswith(".elev") or lokal.startswith("elev.") or e_dom.startswith("elev."):
+    _, _, e_dom = a.rpartition("@")
+    if _ar_elevadress(conn, a):
         return a, ("Sidan är för skolans personal. Är du elev? Prata med en vuxen på skolan som du litar på. "
                    "Är någon i fara, ring 112.")
     doman = anmal_doman_krav(conn)
