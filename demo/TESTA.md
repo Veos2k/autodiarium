@@ -20,7 +20,7 @@ AI-stödet läser inkorgen när demon startar. Det tar ungefär en minut per han
 | Datorhuset Syd: offert | Offentlig, fast den har priser |
 | Frida Alm, Åsmyraposten | Blir en begäran om tre saker. Skolinspektionens beslut är en bilaga i ett mejl: på sidan Beslut har mejlet och bilagan var sin del |
 | Anonym: alla klasslistor | Blir en begäran. Skolan får inte fråga vem det är |
-| Socialtjänsten om Casper | Sekretess, larm om oro för barn. En myndighet som begär uppgifter |
+| Socialtjänsten om Casper | Sekretess. Inget larm: socialtjänsten vet redan. En myndighet som begär uppgifter |
 | Pia Lundin om Vera | Larm om kränkning. Skapa ett elevärende av den |
 | Maria Wallin: handskrivet brev | Skannat upp och ned. Ska vara rättvänt och gå att söka i |
 | Folke föll på fritids | Mobilfoto på sidan. Olycksfall med benbrott |

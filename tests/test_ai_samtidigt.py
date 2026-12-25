@@ -41,6 +41,10 @@ def test_bekrafta_begaran_och_klassningens_partial():
     assert k({"begar": "INGEN", "citat": ""}) is None
     assert k({"begar": "TF", "citat": " "}) is None
     assert k(OSError("ingen modell")) is None
+    # Agenten skickar handlingen som JSON: en begäran över två rader, och med citattecken, ska ändå kännas igen.
+    text = json.dumps({"text": 'Hej!\nJag begär att få ta del av\nskolans avtal om "skolmat".'}, ensure_ascii=False)
+    assert k({"begar": "TF", "citat": 'Jag begär att få ta del av skolans avtal om "skolmat".'}) == "TF"
+    assert k({"begar": "TF", "citat": "Jag begär att få ta del av alla betyg."}) is None
 
     fick = []
 

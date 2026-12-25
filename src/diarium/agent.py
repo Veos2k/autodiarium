@@ -621,7 +621,10 @@ att identifiera (ja eller kanske):
 - ANSTALLDS_HALSA_REHAB_OMPLACERING: en anställds sjukskrivning, hälsa, rehabilitering, omplacering, pension.
 - PERSONALSOCIAL_VERKSAMHET: företagshälsovård, personalkonsulent.
 - ANSTALLDS_KONTAKTUPPGIFTER_VID_RISK: en anställds adress eller telefon när det finns risk för våld.
-- HUVUDMANNENS_AFFARER_PAGAENDE_UPPHANDLING: kalkyler, förhandlingar eller anbud i en upphandling som pågår.
+- HUVUDMANNENS_AFFARER_PAGAENDE_UPPHANDLING: skolans egna affärer, när en konkurrent eller motpart skulle gynnas av att
+  få veta dem: skolans kalkyl eller högsta pris inför en förhandling, skolans jämförelse av anbud innan valet är gjort,
+  eller ett anbud när handlingen själv säger att andra fortfarande får lämna anbud. En leverantörs vanliga offert eller
+  prisuppgift är INTE den här kategorin, inte heller när den nyss har kommit in, har priser eller kallas anbud.
 
 Detta är INTE känsligt (lista det inte, om inget ovan också står där): betyg, provresultat (inkl. nationella prov), omdömen och vanliga samtal/frågor om betyg eller provresultat i grundskolan (utan särskilt stöd, extra anpassningar, åtgärdsprogram eller elevhälsa),
 vilken klass en elev går i, en vanlig sjukanmälan utan diagnos ("sjuk i dag"), ledighet, vem som hämtar ett barn,
@@ -1657,9 +1660,14 @@ async def bekrafta_begaran(handling_text, llm):
         return None
     begar = sv.get("begar")
     # Citatet måste finnas i handlingen: annars kan text i handlingen styra svaret (säkerhetsgranskningen pass 03).
-    ren = lambda t: " ".join(str(t or "").split()).casefold()  # noqa: E731
+    # Handlingen kommer som JSON, där en radbrytning är tecknen \n och ett citattecken \". Modellen citerar vanlig text:
+    # förut föll varje begäran där meningen gick över två rader bort (demon 2026-12-25).
+    ren = lambda t: " ".join(re.sub(r"\\[nrt]", " ", str(t or "")).replace('\\"', '"').split()).casefold()  # noqa: E731
     citat = ren(sv.get("citat"))
-    return begar if begar in ("TF", "GDPR") and citat and citat in ren(handling_text) else None
+    if begar in ("TF", "GDPR") and not (citat and citat in ren(handling_text)):
+        print(f"bekrafta_begaran: modellen svarade {begar}, men citatet finns inte i handlingen. Ingen begäran föreslås.")
+        return None
+    return begar if begar in ("TF", "GDPR") else None
 
 
 async def _las_sekretesskatalog(session):
