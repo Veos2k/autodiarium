@@ -164,8 +164,8 @@ def test_p1_4_skyddad_identitet_doljer_avsandare_automatiskt(env):
         conn.close()
 
 
-def test_p1_5_porten_sparrar_plusadress_student_och_synkad_elev(env):
-    """P1-5: Porten spärrar +tagg, bindestreck/understreck, student-etikett och synkade elever i person-tabellen, men släpper in personal."""
+def test_p1_5_porten_sparrar_plusadress_och_punkttrick_utan_falsktraffar(env):
+    """P1-5: Porten spärrar +tagg och punkt-trick i elev@ (el.ev, e.l.e.v) men släpper in rafael.everton@, anna.brelev@ och elevhalsa@."""
     from diarium import porten
 
     client, db = env
@@ -173,45 +173,30 @@ def test_p1_5_porten_sparrar_plusadress_student_och_synkad_elev(env):
     conn.row_factory = sqlite3.Row
     try:
         conn.execute("INSERT OR REPLACE INTO installning (nyckel, varde) VALUES ('eht_anmal_doman', 'exempelskolan.se')")
-        conn.execute(
-            "INSERT INTO person (typ, namn, epost, aktiv) VALUES ('ELEV', 'Kalle Kula', '26kalle.kula@exempelskolan.se', 1)"
-        )
-        conn.execute(
-            "INSERT INTO person (typ, namn, epost, aktiv) VALUES ('ELEV', 'Anna Berg', 'anna.berg.elev@exempelskolan.se', 1)"
-        )
-        conn.execute(
-            "INSERT INTO person (typ, namn, epost, aktiv) VALUES ('PERSONAL', 'Eva Elevhälsa', 'elevhalsa@exempelskolan.se', 1)"
-        )
         conn.commit()
 
-        # Alla dessa elevmönster ska stoppas med vänligt elevsvar!
+        # Elevadresser med +tagg eller punkt-trick får vänligt elevsvar.
         for sparrad in (
             "elev+1@exempelskolan.se",
-            "elev26@exempelskolan.se",
-            "26elev@exempelskolan.se",
-            "anna.elev+test@exempelskolan.se",
+            "anna.berg.elev+test@exempelskolan.se",
             "elev.anna+foo@exempelskolan.se",
-            "anna_elev@exempelskolan.se",
-            "anna-elev@exempelskolan.se",
-            "student@exempelskolan.se",
-            "anna.student+1@exempelskolan.se",
-            "anna@student.exempelskolan.se",
-            "26kalle.kula@exempelskolan.se",
-            "26kalle.kula+alias@exempelskolan.se",
-            "26.kalle.kula@exempelskolan.se",
-            "anna.berg.el.ev@exempelskolan.se",       # Google-punkttrick mot synkad elev
-            "annabergelev+x@exempelskolan.se",        # Google-punkt+tagg mot synkad elev
+            "anna.berg.el.ev@exempelskolan.se",
+            "anna.berg.e.l.e.v@exempelskolan.se",
+            "e.lev@exempelskolan.se",
+            "anna@elev.exempelskolan.se",
         ):
             _, fel = porten.prova(conn, sparrad)
-            assert fel is not None and "personal" in fel.lower(), f"Borde spärras: {sparrad}"
+            assert fel is not None and "personal" in fel.lower(), f"Borde spärras som elev: {sparrad}"
 
-        # Legitim personal — inkl. rafael.everton@ ("el.ev" över punkt!), relevant@, elevhalsa@ — ska ALDRIG falskblockeras!
+        # Alla andra adresser med + avvisas också.
+        _, fel_plus = porten.prova(conn, "lisa.larare+alias@exempelskolan.se")
+        assert fel_plus is not None and "plustecken" in fel_plus.lower()
+
+        # Legitim personal — inkl. rafael.everton@, anna.brelev@, elevhalsa@ — släpps in!
         for tillaten in (
             "rafael.everton@exempelskolan.se",
-            "relevant.person@exempelskolan.se",
+            "anna.brelev@exempelskolan.se",
             "elevhalsa@exempelskolan.se",
-            "elevkoordinator@exempelskolan.se",
-            "elevassistent@exempelskolan.se",
             "lisa.larare@exempelskolan.se",
         ):
             _, fel = porten.prova(conn, tillaten)

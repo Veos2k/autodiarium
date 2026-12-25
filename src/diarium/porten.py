@@ -47,41 +47,15 @@ PRIVATA_DOMANER = {
 }
 
 
-_ELEV_ORD = frozenset({"elev", "elever", "student"})
-_ELEV_TOKEN_RE = re.compile(r"^(?:elev|elever|student)\d*$|^\d+(?:elev|elever|student)$")
-
-
-def _norm_epost_nyckel(epost: str) -> tuple[str, str]:
-    """Normaliserar en e-postadress för elevmatchning: tar bort +tagg och punkter i lokaldelen (Google Workspace)."""
-    lokal, _, dom = (epost or "").strip().lower().rpartition("@")
-    bas = lokal.split("+", 1)[0].replace(".", "")
-    return bas, dom
-
-
-def _ar_elevadress(conn, a: str) -> bool:
-    """Sant om adressen matchar ett elevmönster (inkl. +tagg, _, -, siffror, student, subdomän) eller en elev i skolregistret.
-    Matchar hela avgränsade delar så t.ex. rafael.everton@ eller elevhalsa@ aldrig falskblockeras."""
-    lokal, _, e_dom = a.rpartition("@")
-    bas = lokal.split("+", 1)[0]
-    lokal_delar = [t for t in re.split(r"[._-]+", bas) if t]
-    dom_delar = [d for d in e_dom.split(".")[:-1] if d]
-    if any(_ELEV_TOKEN_RE.match(t) for t in lokal_delar) or any(d in _ELEV_ORD for d in dom_delar):
-        return True
-    if conn is None:
-        return False
-    nyckel = _norm_epost_nyckel(a)
-    if not nyckel[0] or not nyckel[1]:
-        return False
-    # Skolregistret: om adressen (även med +tagg eller punkt-trick) tillhör en elev — och inte en anställd — spärras den.
-    personal_nycklar = {
-        _norm_epost_nyckel(r[0])
-        for r in conn.execute("SELECT epost FROM person WHERE typ = 'PERSONAL' AND epost IS NOT NULL AND epost != ''")
-    }
-    if nyckel in personal_nycklar:
-        return False
-    for (ep,) in conn.execute("SELECT epost FROM person WHERE typ = 'ELEV' AND epost IS NOT NULL AND epost != ''"):
-        if _norm_epost_nyckel(ep) == nyckel:
+def _slutar_pa_elev(lokal: str) -> bool:
+    """Sant om lokaldelen är eller slutar på .elev, även med punkter insatta i ordet (t.ex. el.ev)."""
+    s = ""
+    for d in reversed([d for d in lokal.split(".") if d]):
+        s = d + s
+        if s == "elev":
             return True
+        if len(s) >= 4:
+            return False
     return False
 
 
@@ -92,10 +66,13 @@ def prova(conn, epost):
     a = " ".join(str(epost or "").split()).lower()
     if not a or len(a) > 200 or _epost_adress(a) != a:
         return a, "Skriv din e-postadress på jobbet."
-    _, _, e_dom = a.rpartition("@")
-    if _ar_elevadress(conn, a):
+    lokal, _, e_dom = a.rpartition("@")
+    bas = lokal.split("+", 1)[0]
+    if _slutar_pa_elev(bas) or bas.startswith("elev.") or e_dom.startswith("elev."):
         return a, ("Sidan är för skolans personal. Är du elev? Prata med en vuxen på skolan som du litar på. "
                    "Är någon i fara, ring 112.")
+    if "+" in lokal:
+        return a, "Använd din vanliga e-postadress på jobbet, utan plustecken (+)."
     doman = anmal_doman_krav(conn)
     if doman and e_dom != doman:
         return a, f"Använd din e-postadress på jobbet, den som slutar på @{doman}."
