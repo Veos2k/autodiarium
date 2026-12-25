@@ -177,6 +177,9 @@ def test_p1_5_porten_sparrar_plusadress_student_och_synkad_elev(env):
             "INSERT INTO person (typ, namn, epost, aktiv) VALUES ('ELEV', 'Kalle Kula', '26kalle.kula@exempelskolan.se', 1)"
         )
         conn.execute(
+            "INSERT INTO person (typ, namn, epost, aktiv) VALUES ('ELEV', 'Anna Berg', 'anna.berg.elev@exempelskolan.se', 1)"
+        )
+        conn.execute(
             "INSERT INTO person (typ, namn, epost, aktiv) VALUES ('PERSONAL', 'Eva Elevhälsa', 'elevhalsa@exempelskolan.se', 1)"
         )
         conn.commit()
@@ -184,6 +187,8 @@ def test_p1_5_porten_sparrar_plusadress_student_och_synkad_elev(env):
         # Alla dessa elevmönster ska stoppas med vänligt elevsvar!
         for sparrad in (
             "elev+1@exempelskolan.se",
+            "elev26@exempelskolan.se",
+            "26elev@exempelskolan.se",
             "anna.elev+test@exempelskolan.se",
             "elev.anna+foo@exempelskolan.se",
             "anna_elev@exempelskolan.se",
@@ -194,12 +199,16 @@ def test_p1_5_porten_sparrar_plusadress_student_och_synkad_elev(env):
             "26kalle.kula@exempelskolan.se",
             "26kalle.kula+alias@exempelskolan.se",
             "26.kalle.kula@exempelskolan.se",
+            "anna.berg.el.ev@exempelskolan.se",       # Google-punkttrick mot synkad elev
+            "annabergelev+x@exempelskolan.se",        # Google-punkt+tagg mot synkad elev
         ):
             _, fel = porten.prova(conn, sparrad)
             assert fel is not None and "personal" in fel.lower(), f"Borde spärras: {sparrad}"
 
-        # Legitim personal (inkl. elevhalsa@, elevkoordinator@, +tagg på personal) ska släppas in!
+        # Legitim personal — inkl. rafael.everton@ ("el.ev" över punkt!), relevant@, elevhalsa@ — ska ALDRIG falskblockeras!
         for tillaten in (
+            "rafael.everton@exempelskolan.se",
+            "relevant.person@exempelskolan.se",
             "elevhalsa@exempelskolan.se",
             "elevkoordinator@exempelskolan.se",
             "elevassistent@exempelskolan.se",

@@ -48,6 +48,7 @@ PRIVATA_DOMANER = {
 
 
 _ELEV_ORD = frozenset({"elev", "elever", "student"})
+_ELEV_TOKEN_RE = re.compile(r"^(?:elev|elever|student)\d*$|^\d+(?:elev|elever|student)$")
 
 
 def _norm_epost_nyckel(epost: str) -> tuple[str, str]:
@@ -58,12 +59,13 @@ def _norm_epost_nyckel(epost: str) -> tuple[str, str]:
 
 
 def _ar_elevadress(conn, a: str) -> bool:
-    """Sant om adressen matchar ett elevmönster (inkl. +tagg, _, -, student, subdomän) eller en elev i skolregistret."""
+    """Sant om adressen matchar ett elevmönster (inkl. +tagg, _, -, siffror, student, subdomän) eller en elev i skolregistret.
+    Matchar hela avgränsade delar så t.ex. rafael.everton@ eller elevhalsa@ aldrig falskblockeras."""
     lokal, _, e_dom = a.rpartition("@")
     bas = lokal.split("+", 1)[0]
     lokal_delar = [t for t in re.split(r"[._-]+", bas) if t]
     dom_delar = [d for d in e_dom.split(".")[:-1] if d]
-    if any(t in _ELEV_ORD for t in lokal_delar) or any(d in _ELEV_ORD for d in dom_delar):
+    if any(_ELEV_TOKEN_RE.match(t) for t in lokal_delar) or any(d in _ELEV_ORD for d in dom_delar):
         return True
     if conn is None:
         return False
