@@ -66,6 +66,13 @@ def test_p2_13_klagomal_nasta_steg_hoppar_over_valfri_beredare(env):
         conn.commit()
         nyckel, _text, _vem = klagomal.nasta_steg(conn, aid)
         assert nyckel == "svar", f"Fick {nyckel!r} i stället för 'svar'"
+        # Bara beredaren är valfri: kvittensen och jävet ligger kvar som nästa steg fast yttrandet redan är begärt.
+        aid = service.arende_skapa(conn, "Kall mat", typ=klagomal.TYP, aktor=("ANVANDARE", "1"))
+        klagomal.uppdatera(conn, aid, aktor=("ANVANDARE", "1"), vad="Kall mat", kanal="E-post")
+        klagomal.begar_yttrande(conn, aid, aktor=("ANVANDARE", "1"))
+        assert klagomal.nasta_steg(conn, aid)[0] == "kvittera"
+        klagomal.kvittera(conn, aid, aktor=("ANVANDARE", "1"))
+        assert klagomal.nasta_steg(conn, aid)[0] == "jav"
     finally:
         conn.close()
 
