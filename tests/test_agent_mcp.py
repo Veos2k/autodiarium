@@ -83,6 +83,30 @@ def test_agenten_ordnar_hela_inkorgen(mcp_server):
     assert "elevradet@skolan.example" in c.execute("SELECT avsandare FROM handling WHERE id = ?", (mejl,)).fetchone()[0]
 
 
+def test_modellen_faller_bort_i_bekraftelsen_registratorn_far_anda_fragan(mcp_server):
+    """Första passet sa begäran och den andra frågan fick inget svar: handlingen ska inte gå att godkänna i klump."""
+    from diarium.agent import process_inkorg_once
+    from diarium.intake import ingest
+    from diarium.store import Store
+    c = sqlite3.connect(mcp_server)
+    store = Store(os.environ["DIARIUM_STORE"])
+    hid = {typ: ingest(c, store, text.encode(), f"{typ}.txt", "text/plain") for typ, text in
+           (("TF", "Jag vill ta del av protokollen."), ("GDPR", "Jag vill ha mina personuppgifter."))}
+    c.commit()
+
+    async def llm(prompt, system_prompt=None, schema=None):
+        if "begar" in (schema or {}).get("properties", {}):
+            raise RuntimeError("503 Service Unavailable")
+        return {"avsikt": "gdpr_begaran" if "personuppgifter." in prompt else "tf_begaran", "allman_status": "ALLMAN",
+                "process_kod": "1.2", "riktning": "INKOMMEN", "datum": "2026-09-10", "avsandare": "Anna", "mottagare": "",
+                "beskrivning": "Begäran", "sekretess_lagrum": [], "sekretess_falt": [], "motivering": "En begäran.",
+                "larm": None, "taggar": []}
+
+    asyncio.run(process_inkorg_once("demo-mcp-token", llm_func=llm))
+    for typ, h in hid.items():
+        assert c.execute("SELECT process_kod, ai_begaran FROM handling WHERE id = ?", (h,)).fetchone() == ("1.2", typ)
+
+
 def test_en_enda_vantande_begaran_far_forslag(mcp_server):
     """En lista med ett element kommer som ett block. Agenten ska ändå se begäran."""
     db = mcp_server

@@ -1640,7 +1640,7 @@ async def bekrafta_begaran(handling_text, llm):
 
     Första passet gör mycket på en gång och tog ibland ett samtal eller en ansökan för en begäran (fel hittat av
     användaren 2026-10-09: en tjänsteanteckning om en arg vårdnadshavare blev en begäran med eget ärende). Den här
-    frågan gör bara en sak. Svarar modellen inte, skapas ingen begäran: registratorn kan alltid skapa den själv."""
+    frågan gör bara en sak. Svarar modellen inte går felet vidare, och den som anropar litar på första passet."""
     schema = {"type": "object", "properties": {
         "begar": {"type": "string", "enum": ["TF", "GDPR", "INGEN"]},
         "citat": {"type": "string", "maxLength": 300}}, "required": ["begar", "citat"]}
@@ -1653,11 +1653,7 @@ async def bekrafta_begaran(handling_text, llm):
     # schema, så vi tar funktionen under (fel i demon 2026-10-15: "got multiple values for argument 'schema'",
     # och ingen begäran skapades av ett mejl).
     llm = getattr(llm, "func", llm)
-    try:
-        sv = await llm(prompt, KONTROLL_SYSTEM, schema)
-    except Exception as e:
-        print("bekrafta_begaran misslyckades: " + str(e))
-        return None
+    sv = await llm(prompt, KONTROLL_SYSTEM, schema)
     begar = sv.get("begar")
     # Citatet måste finnas i handlingen: annars kan text i handlingen styra svaret (säkerhetsgranskningen pass 03).
     # Handlingen kommer som JSON, där en radbrytning är tecknen \n och ett citattecken \". Modellen citerar vanlig text:
@@ -2138,7 +2134,12 @@ async def process_inkorg_once(token, llm_func=None):
                 # Check if begäran
                 avsikt = klassa_result.get("avsikt", "")
                 if avsikt in ("tf_begaran", "gdpr_begaran"):
-                    typ = await bekrafta_begaran(handling_text, llm_func)
+                    try:
+                        typ = await bekrafta_begaran(handling_text, llm_func)
+                    except Exception as e:
+                        # Hellre en fråga för mycket till registratorn än en begäran som ingen får veta om (användaren 2026-12-25).
+                        typ = "TF" if avsikt == "tf_begaran" else "GDPR"
+                        print(f"bekrafta_begaran misslyckades, begäran föreslås ändå: {type(e).__name__}: {e}")
                 if avsikt in ("tf_begaran", "gdpr_begaran") and typ:
                     try:
                         await session.call_tool("begaran_skapa", {

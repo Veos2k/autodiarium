@@ -40,7 +40,9 @@ def test_bekrafta_begaran_och_klassningens_partial():
     assert k({"begar": "TF", "citat": "Jag vill ta del av alla betyg."}) is None, "citatet finns inte i handlingen"
     assert k({"begar": "INGEN", "citat": ""}) is None
     assert k({"begar": "TF", "citat": " "}) is None
-    assert k(OSError("ingen modell")) is None
+    # Ändrat medvetet (användaren 2026-12-25): förut blev felet None, och begäran föreslogs aldrig.
+    with pytest.raises(OSError):
+        k(OSError("ingen modell"))
     # Agenten skickar handlingen som JSON: en begäran över två rader, och med citattecken, ska ändå kännas igen.
     text = json.dumps({"text": 'Hej!\nJag begär att få ta del av\nskolans avtal om "skolmat".'}, ensure_ascii=False)
     assert k({"begar": "TF", "citat": 'Jag begär att få ta del av skolans avtal om "skolmat".'}) == "TF"
